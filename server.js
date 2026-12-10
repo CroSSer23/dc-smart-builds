@@ -81,8 +81,75 @@ async function refresh() {
   }
 }
 
+
+const crypto = require('crypto');
+const REPORTS = process.env.REPORTS_DIR || path.join(__dirname, 'data', 'reports');
+const PASS = process.env.REPORTS_PASS || '';
+const MAX_BODY = 3 * 1024 * 1024;
+const lastPost = new Map();
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function authed(req) {
+  if (!PASS) return false;
+  const h = req.headers.authorization || '';
+  if (!h.startsWith('Basic ')) return false;
+  const [, pw] = Buffer.from(h.slice(6), 'base64').toString().split(':');
+  const a = Buffer.from(pw || ''), b = Buffer.from(PASS);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function listReports() {
+  if (!fs.existsSync(REPORTS)) return [];
+  return fs.readdirSync(REPORTS).filter(n => n.endsWith('.json')).sort().reverse().map(n => {
+    try { const r = JSON.parse(fs.readFileSync(path.join(REPORTS, n), 'utf8')); return { id: n.slice(0, -5), ...r }; } catch (e) { return null; }
+  }).filter(Boolean);
+}
+
+function postReport(req, res) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const t = Date.now();
+  if (t - (lastPost.get(ip) || 0) < 20000) { res.writeHead(429); return res.end('{"error":"too fast"}'); }
+  let size = 0; const chunks = [];
+  req.on('data', c => { size += c.length; if (size > MAX_BODY) { res.writeHead(413); res.end('{"error":"too big"}'); req.destroy(); } else chunks.push(c); });
+  req.on('end', () => {
+    if (size > MAX_BODY) return;
+    let r;
+    try { r = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) { res.writeHead(400); return res.end('{"error":"bad json"}'); }
+    const comment = String(r.comment || '').slice(0, 4000).trim();
+    if (!comment) { res.writeHead(400); return res.end('{"error":"empty comment"}'); }
+    lastPost.set(ip, t);
+    const id = new Date(t).toISOString().replace(/[-:]/g, '').replace(/\..*/, '') + '-' + crypto.randomBytes(3).toString('hex');
+    const doc = { at: new Date(t).toISOString(), comment, version: String(r.version || '').slice(0, 40), hero: String(r.hero || '').slice(0, 80), state: String(r.state || '').slice(0, 200), log: String(r.log || '').slice(0, MAX_BODY), done: false };
+    fs.mkdirSync(REPORTS, { recursive: true });
+    fs.writeFileSync(path.join(REPORTS, id + '.json'), JSON.stringify(doc));
+    console.log('report', id, doc.hero, comment.slice(0, 80));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, id }));
+  });
+}
+
+function adminPage(req, res, url) {
+  if (!authed(req)) { res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="reports"' }); return res.end('auth required'); }
+  const m = url.match(/^\/reports\/([\w-]+)(\/(log|done))?$/);
+  if (m) {
+    const file = path.join(REPORTS, m[1] + '.json');
+    if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+    const r = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (m[3] === 'log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename=' + m[1] + '.log' }); return res.end(r.log); }
+    if (m[3] === 'done' && req.method === 'POST') { r.done = !r.done; fs.writeFileSync(file, JSON.stringify(r)); res.writeHead(303, { Location: '/reports' }); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end('<meta charset=utf-8><title>' + m[1] + '</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}pre{white-space:pre-wrap;background:#1b1b1b;padding:12px}a{color:#8cf}</style><a href=/reports>&larr; all</a><h2>' + esc(r.at) + ' ' + esc(r.hero) + ' v' + esc(r.version) + '</h2><p><b>' + esc(r.comment) + '</b></p><p>' + esc(r.state) + '</p><p><a href=/reports/' + m[1] + '/log>download log</a> (' + Math.round(r.log.length / 1024) + ' KB)</p><pre>' + esc(r.log.slice(-60000)) + '</pre>');
+  }
+  const rows = listReports().map(r => '<tr style="opacity:' + (r.done ? .45 : 1) + '"><td>' + esc(r.at.replace('T', ' ').slice(0, 16)) + '</td><td>' + esc(r.hero) + '</td><td>' + esc(r.version) + '</td><td><a href=/reports/' + r.id + '>' + esc(r.comment.slice(0, 140)) + '</a></td><td><form method=post action=/reports/' + r.id + '/done><button>' + (r.done ? 'reopen' : 'fixed') + '</button></form></td></tr>').join('');
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end('<meta charset=utf-8><title>Bug reports</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}td{padding:6px 10px;border-bottom:1px solid #333;vertical-align:top}a{color:#8cf}</style><h2>Bug reports</h2><table>' + rows + '</table>');
+}
+
 http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
+  if (url === '/report' && req.method === 'POST') return postReport(req, res);
+  if (url === '/reports' || url.startsWith('/reports/')) return adminPage(req, res, url);
   if (url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify(state));
