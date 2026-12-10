@@ -1,0 +1,3 @@
+const fs=require('fs');
+function unflatten(v){const c=new Array(v.length);function h(i){if(i===-1)return undefined;if(i===-3)return NaN;if(i===-4)return Infinity;if(i===-5)return -Infinity;if(i===-6)return -0;if(i===-2)return null;if(c[i]!==undefined)return c[i];const x=v[i];if(x===null||typeof x!=='object'){c[i]=x;return x;}if(Array.isArray(x)){if(typeof x[0]==='string'){const t=x[0];if(t==='Date')return c[i]=new Date(x[1]);if(t==='Set'){const s=new Set();c[i]=s;for(let k=1;k<x.length;k++)s.add(h(x[k]));return s;}if(t==='Map'){const m=new Map();c[i]=m;for(let k=1;k<x.length;k+=2)m.set(h(x[k]),h(x[k+1]));return m;}}const a=[];c[i]=a;for(const k of x)a.push(h(k));return a;}const o={};c[i]=o;for(const k in x)o[k]=h(x[k]);return o;}return h(0);}
+module.exports=unflatten;
