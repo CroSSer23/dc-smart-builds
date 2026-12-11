@@ -112,17 +112,17 @@ function listReports() {
 function postReport(req, res) {
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
   const t = Date.now();
-  if (t - (lastPost.get(ip) || 0) < 20000) { res.writeHead(429); return res.end('{"error":"too fast"}'); }
+  if (t - (lastPost.get(ip) || 0) < 20000) { console.log('report rejected 429', ip.replace(/\d+$/, 'x')); res.writeHead(429); return res.end('{"error":"too fast"}'); }
   if (lastPost.size > 5000) for (const [k, v] of lastPost) if (t - v >= 20000) lastPost.delete(k);
   lastPost.set(ip, t);
   let size = 0; const chunks = [];
-  req.on('data', c => { size += c.length; if (size > MAX_BODY) { res.writeHead(413); res.end('{"error":"too big"}'); req.destroy(); } else chunks.push(c); });
+  req.on('data', c => { size += c.length; if (size > MAX_BODY) { console.log('report rejected 413', size); res.writeHead(413); res.end('{"error":"too big"}'); req.destroy(); } else chunks.push(c); });
   req.on('end', () => {
     if (size > MAX_BODY) return;
     let r;
-    try { r = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) { res.writeHead(400); return res.end('{"error":"bad json"}'); }
+    try { r = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) { console.log('report rejected bad json', size, String(e.message).slice(0, 120)); res.writeHead(400); return res.end('{"error":"bad json"}'); }
     const comment = String(r.comment || '').slice(0, 4000).trim();
-    if (!comment) { res.writeHead(400); return res.end('{"error":"empty comment"}'); }
+    if (!comment) { console.log('report rejected empty comment', size); res.writeHead(400); return res.end('{"error":"empty comment"}'); }
     const id = new Date(t).toISOString().replace(/[-:]/g, '').replace(/\..*/, '') + '-' + crypto.randomBytes(3).toString('hex');
     const doc = { at: new Date(t).toISOString(), comment, version: String(r.version || '').slice(0, 40), hero: String(r.hero || '').slice(0, 80), state: String(r.state || '').slice(0, 200), log: String(r.log || '').slice(0, MAX_BODY), done: false };
     try {
