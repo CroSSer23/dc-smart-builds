@@ -155,6 +155,7 @@ function adminPage(req, res, url) {
 
 http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
+  if (url === '/dc_smart_builds.json' || url === '/report') console.log('hit', req.method, url, String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim().replace(/\d+$/, 'x'), String(req.headers['user-agent'] || '').slice(0, 40));
   if (url === '/report' && req.method === 'POST') return postReport(req, res);
   if (url === '/reports' || url.startsWith('/reports/')) return adminPage(req, res, url);
   if (url === '/health') {
