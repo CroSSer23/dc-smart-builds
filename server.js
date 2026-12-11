@@ -94,7 +94,10 @@ function authed(req) {
   if (!PASS) return false;
   const h = req.headers.authorization || '';
   if (!h.startsWith('Basic ')) return false;
-  const [, pw] = Buffer.from(h.slice(6), 'base64').toString().split(':');
+  const dec = Buffer.from(h.slice(6), 'base64').toString();
+  const i = dec.indexOf(':');
+  if (i < 0) return false;
+  const pw = dec.slice(i + 1);
   const a = Buffer.from(pw || ''), b = Buffer.from(PASS);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
@@ -107,9 +110,11 @@ function listReports() {
 }
 
 function postReport(req, res) {
-  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
   const t = Date.now();
   if (t - (lastPost.get(ip) || 0) < 20000) { res.writeHead(429); return res.end('{"error":"too fast"}'); }
+  if (lastPost.size > 5000) for (const [k, v] of lastPost) if (t - v >= 20000) lastPost.delete(k);
+  lastPost.set(ip, t);
   let size = 0; const chunks = [];
   req.on('data', c => { size += c.length; if (size > MAX_BODY) { res.writeHead(413); res.end('{"error":"too big"}'); req.destroy(); } else chunks.push(c); });
   req.on('end', () => {
@@ -118,11 +123,12 @@ function postReport(req, res) {
     try { r = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) { res.writeHead(400); return res.end('{"error":"bad json"}'); }
     const comment = String(r.comment || '').slice(0, 4000).trim();
     if (!comment) { res.writeHead(400); return res.end('{"error":"empty comment"}'); }
-    lastPost.set(ip, t);
     const id = new Date(t).toISOString().replace(/[-:]/g, '').replace(/\..*/, '') + '-' + crypto.randomBytes(3).toString('hex');
     const doc = { at: new Date(t).toISOString(), comment, version: String(r.version || '').slice(0, 40), hero: String(r.hero || '').slice(0, 80), state: String(r.state || '').slice(0, 200), log: String(r.log || '').slice(0, MAX_BODY), done: false };
-    fs.mkdirSync(REPORTS, { recursive: true });
-    fs.writeFileSync(path.join(REPORTS, id + '.json'), JSON.stringify(doc));
+    try {
+      fs.mkdirSync(REPORTS, { recursive: true });
+      fs.writeFileSync(path.join(REPORTS, id + '.json'), JSON.stringify(doc));
+    } catch (e) { res.writeHead(500); return res.end('{"error":"write failed"}'); }
     console.log('report', id, doc.hero, comment.slice(0, 80));
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true, id }));
@@ -135,7 +141,8 @@ function adminPage(req, res, url) {
   if (m) {
     const file = path.join(REPORTS, m[1] + '.json');
     if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
-    const r = JSON.parse(fs.readFileSync(file, 'utf8'));
+    let r;
+    try { r = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { res.writeHead(500); return res.end('corrupt report'); }
     if (m[3] === 'log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename=' + m[1] + '.log' }); return res.end(r.log); }
     if (m[3] === 'done' && req.method === 'POST') { r.done = !r.done; fs.writeFileSync(file, JSON.stringify(r)); res.writeHead(303, { Location: '/reports' }); return res.end(); }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
