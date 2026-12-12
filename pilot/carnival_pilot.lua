@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.2.2"
+local DC_VERSION = "1.2.3"
 
 local __loaders, __loaded = {}, {}
 local function __require(name)
@@ -13751,6 +13751,7 @@ local function learn_wall_cell(x, y, ttl)
 	end
 	run.wall_cells[key] = until_t
 	run.wall_version = (run.wall_version or 0) + 1
+	if t >= (run.wall_reset_at or 0) + 3 then run.wall_reset_at = t + 3 end
 end
 
 shared.learn_wall = learn_wall_cell
@@ -13967,7 +13968,7 @@ end
 
 function plates.route_scale(t)
 	if not run.route_grid or t >= (run.route_until or 0) or run.in_airlock or run.ten_left
-		or t < (run.finale_commit_until or 0) or t < (shared.dodge_until or 0) or t < (shared.cog_until or 0) then return 0 end
+		or t < (run.finale_commit_until or 0) then return 0 end
 	local left = (run.route_deadline or math.huge) - t
 	if left >= 0 and left <= 10 then return 0 end
 	return run.backstage_since and 0.48 or 1.65
@@ -14274,6 +14275,8 @@ local function ensure_path(pos, goal, force)
 		and c.scale == scale and not (c.points and not c.dead and (c.points[#c.points] - pos):Length2D() < 40 and d_goal > 140) then
 		return c
 	end
+	local old = not force and c and c.points and #c.points > 0 and not c.dead and c.walls == (run.wall_version or 0)
+		and (c.goal - goal):Length2D() < goal_tol and (c.points[#c.points] - pos):Length2D() >= 40 and (scale > 0 or (c.scale or 0) <= 0) and c or nil
 	local points, plen, used_native
 	local native_path = GridNav.BuildPath(pos, goal, false)
 	if not (native_path and #native_path > 0 and ((native_path[#native_path] - goal):Length2D() < 520 or (native_path[#native_path] - goal):Length2D() < d_goal - 200)) then
@@ -14317,6 +14320,24 @@ local function ensure_path(pos, goal, force)
 		points, plen = plates.simplify_path(pos, native_path)
 		if plates.path_hits_walls(points, t, pos) then points, plen = nil, nil end
 		used_native = points ~= nil
+	end
+	if old and points and plen and old.walls == (run.wall_version or 0) then
+		local oi = math.max(1, math.min(#old.points, old.idx or 1))
+		local rest = table.move(old.points, oi, #old.points, 1, {})
+		local orem = (rest[1] - pos):Length2D()
+		for i = 2, #rest do orem = orem + (rest[i] - rest[i - 1]):Length2D() end
+		local keep = plen >= orem * 0.8 and not plates.path_hits_walls(rest, t, pos)
+			and ((rest[1] - pos):Length2D() < 60 or plates.clear_line_wide(pos, rest[1], 20))
+		local prev = pos
+		for i = 1, math.min(#rest, 12) do
+			if not keep then break end
+			if plates.hot_segment(prev, rest[i], goal, scale) then keep = false end
+			prev = rest[i]
+		end
+		if keep then
+			old.until_t, old.scale = t + (scale > 0 and 0.85 or 2.2), scale
+			return old
+		end
 	end
 	local ttl = points and (scale > 0 and 0.85 or 2.2) or 1.2
 	c = {goal = goal, until_t = t + ttl, built_at = t, points = points, idx = 1, len = plen,
@@ -18007,9 +18028,12 @@ function PILOT.step(c)
 		end
 		if bd and bd > 1 then
 			local a0 = math.atan(c.hy - by, c.hx - bx)
-			for _, da in ipairs({0, 0.6, -0.6}) do
-				local x, y = c.hx + math.cos(a0 + da) * 750, c.hy + math.sin(a0 + da) * 750
-				if plates.grid_ok(x, y, c.pos.z) then away = Vector(x, y, c.pos.z) break end
+			for _, r in ipairs({750, 450}) do
+				for _, da in ipairs({0, 0.6, -0.6}) do
+					local x, y = c.hx + math.cos(a0 + da) * r, c.hy + math.sin(a0 + da) * r
+					if walkable(x, y, c.pos.z, c.hx, c.hy, t) then away = Vector(x, y, c.pos.z) break end
+				end
+				if away then break end
 			end
 		end
 	end
@@ -18668,7 +18692,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		end
 		if not evade and threatened <= allowance * 0.70 and (hp > 0.25 or (pull or 0) >= 1.5) and (dest_goal - pos):Length2D() > 140 then
 			set_task("to_exit")
-			walk_to(dest_goal, target == nil and #units > 0 and (pull or 0) < 1.8)
+			walk_to(dest_goal, target == nil and #units > 0 and #units < 8 and (pull or 0) < 1.8)
 			return true
 		end
 		local x, y, here_c, best_c, mx, my = best_spot(hx, hy, pos.z, units, buffer or 0, goal, pull)
@@ -18678,7 +18702,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		if here_c - best_c > 0.30 and d_keep_new <= d_keep_now + 80 then return move(x, y, "to_exit") end
 		if not evade and (hp > 0.25 or (pull or 0) >= 1.5) and (dest_goal - pos):Length2D() > 140 then
 			set_task("to_exit")
-			walk_to(dest_goal, target == nil and #units > 0 and (pull or 0) < 1.8)
+			walk_to(dest_goal, target == nil and #units > 0 and #units < 8 and (pull or 0) < 1.8)
 			return true
 		end
 		if evade and mx then return move(mx, my, "evade") end
