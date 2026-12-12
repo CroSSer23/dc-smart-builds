@@ -85,7 +85,8 @@ async function refresh() {
 const crypto = require('crypto');
 const REPORTS = process.env.REPORTS_DIR || path.join(__dirname, 'data', 'reports');
 const PASS = process.env.REPORTS_PASS || '';
-const MAX_BODY = 3 * 1024 * 1024;
+const MAX_BODY = Number(process.env.REPORTS_MAX_MB || 20) * 1024 * 1024;
+const TTL_MS = Number(process.env.REPORTS_TTL_DAYS || 7) * 86400000;
 const lastPost = new Map();
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -104,10 +105,27 @@ function authed(req) {
 
 function listReports() {
   if (!fs.existsSync(REPORTS)) return [];
-  return fs.readdirSync(REPORTS).filter(n => n.endsWith('.json')).sort().reverse().map(n => {
-    try { const r = JSON.parse(fs.readFileSync(path.join(REPORTS, n), 'utf8')); return { id: n.slice(0, -5), ...r }; } catch (e) { return null; }
+  const names = fs.readdirSync(REPORTS);
+  const metas = new Set(names.filter(n => n.endsWith('.meta.json')));
+  return names.filter(n => n.endsWith('.json') && !n.endsWith('.meta.json')).sort().reverse().map(n => {
+    const id = n.slice(0, -5);
+    const src = metas.has(id + '.meta.json') ? id + '.meta.json' : n;
+    try { const r = JSON.parse(fs.readFileSync(path.join(REPORTS, src), 'utf8')); return { id, ...r }; } catch (e) { return null; }
   }).filter(Boolean);
 }
+
+function pruneReports() {
+  if (!fs.existsSync(REPORTS)) return;
+  const cut = Date.now() - TTL_MS;
+  let n = 0;
+  for (const name of fs.readdirSync(REPORTS)) {
+    const p = path.join(REPORTS, name);
+    try { if (fs.statSync(p).mtimeMs < cut) { fs.unlinkSync(p); n++; } } catch (e) {}
+  }
+  if (n) console.log('pruned', n, 'report files older than', TTL_MS / 86400000, 'days');
+}
+pruneReports();
+setInterval(pruneReports, 6 * 3600000);
 
 function postReport(req, res) {
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
@@ -128,6 +146,8 @@ function postReport(req, res) {
     try {
       fs.mkdirSync(REPORTS, { recursive: true });
       fs.writeFileSync(path.join(REPORTS, id + '.json'), JSON.stringify(doc));
+      const { log, ...meta } = doc;
+      fs.writeFileSync(path.join(REPORTS, id + '.meta.json'), JSON.stringify({ ...meta, size: log.length }));
     } catch (e) { res.writeHead(500); return res.end('{"error":"write failed"}'); }
     console.log('report', id, doc.hero, comment.slice(0, 80));
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -144,7 +164,14 @@ function adminPage(req, res, url) {
     let r;
     try { r = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { res.writeHead(500); return res.end('corrupt report'); }
     if (m[3] === 'log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename=' + m[1] + '.log' }); return res.end(r.log); }
-    if (m[3] === 'done' && req.method === 'POST') { r.done = !r.done; fs.writeFileSync(file, JSON.stringify(r)); res.writeHead(303, { Location: '/reports' }); return res.end(); }
+    if (m[3] === 'done' && req.method === 'POST') {
+      r.done = !r.done;
+      fs.writeFileSync(file, JSON.stringify(r));
+      const { log, ...meta } = r;
+      fs.writeFileSync(path.join(REPORTS, m[1] + '.meta.json'), JSON.stringify({ ...meta, size: log.length }));
+      res.writeHead(303, { Location: '/reports' });
+      return res.end();
+    }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end('<meta charset=utf-8><title>' + m[1] + '</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}pre{white-space:pre-wrap;background:#1b1b1b;padding:12px}a{color:#8cf}</style><a href=/reports>&larr; all</a><h2>' + esc(r.at) + ' ' + esc(r.hero) + ' v' + esc(r.version) + '</h2><p><b>' + esc(r.comment) + '</b></p><p>' + esc(r.state) + '</p><p><a href=/reports/' + m[1] + '/log>download log</a> (' + Math.round(r.log.length / 1024) + ' KB)</p><pre>' + esc(r.log.slice(-60000)) + '</pre>');
   }
