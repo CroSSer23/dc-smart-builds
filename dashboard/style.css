@@ -19,6 +19,11 @@ button,select{color:inherit;font:inherit;font-size:13px;border:1px solid #393b3b
 button:hover,select:hover,button[aria-pressed=true]{background:#383939;color:white}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #refresh{display:grid;place-items:center;padding:0;width:35px}
+.download{display:inline-flex;align-items:center;justify-content:center;background:var(--gold);color:#201b13;border-radius:6px;font-size:13px;font-weight:600;height:35px;padding:0 13px;text-decoration:none;white-space:nowrap}
+.download:hover{background:#f5d49b}
+.download svg{margin-right:7px}
+.download span{white-space:pre}
+@media(max-width:640px){header .wrap.line{height:auto;min-height:66px;display:grid;grid-template-columns:1fr auto auto;gap:0 6px;padding:9px 0}header #status{grid-row:2;grid-column:1;max-width:none;margin:0 0 0 36px;text-align:left;font-size:11px}.download,#refresh{grid-row:1/3}.download{grid-column:2;padding:0 9px}.download span{display:none}#refresh{grid-column:3}}
 .period{gap:2px;padding:3px;border-radius:8px;background:var(--panel);border:1px solid var(--border)}
 .period button,#reset{border:0;background:transparent;color:var(--muted);height:28px}
 .period button[aria-pressed=true],.period button:hover{background:#393b3b;color:white}
