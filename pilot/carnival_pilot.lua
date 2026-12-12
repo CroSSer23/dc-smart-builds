@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.2.0"
+local DC_VERSION = "1.2.1"
 
 local __loaders, __loaded = {}, {}
 local function __require(name)
@@ -3878,7 +3878,10 @@ local function largo_switch_ult(hero, ult, push, tag, want_on, t)
 	end
 	mark(target_ab)
 	largo_mem.last_toggle = t
-	largo_mem.pending_toggle = {want = want_on, at = t, mode = mode, uflags = uflags, name = Ability.GetName(target_ab) or "?"}
+	local sh = __require("assets.dc_shared") or {}
+	largo_mem.pending_toggle = {want = want_on, at = t, mode = mode, uflags = uflags, name = Ability.GetName(target_ab) or "?",
+		clean = not (NPC.IsStunned(hero) or NPC.HasState(hero, SILENCED) or NPC.HasState(hero, HEXED) or t < (sh.dodge_until or 0) or t < (sh.cog_until or 0))}
+	if want_on then largo_mem.last_on_mode, largo_mem.last_on_at = mode, t end
 end
 
 local function largo_note_ready(hero, s)
@@ -4083,7 +4086,7 @@ function fight.largo_step(hero, ctx)
 	if (largo_mem.last_seen or 0) > t + 30 then
 		largo_mem.next_beat, largo_mem.on, largo_mem.leave_at, largo_mem.diag = 0, false, nil, false
 		largo_mem.toggled_on_at, largo_mem.last_toggle, largo_mem.song_since = 0, 0, nil
-		largo_mem.ult_mode, largo_mem.pending_toggle = nil, nil
+		largo_mem.ult_mode, largo_mem.pending_toggle, largo_mem.ult_mode_ok, largo_mem.toggle_fail, largo_mem.last_on_at = nil, nil, false, 0, nil
 		largo_mem.beat_t0, largo_mem.last_beat_idx, largo_mem.last_prev_tick, largo_mem.last_strum_at, largo_mem.using_pt = nil, 0, 0, 0, false
 		largo_mem.phase_off, largo_mem.phase_locked, largo_mem.phase_seq_idx = -0.05, false, 1
 		largo_mem.check_hit_at, largo_mem.miss_streak = 0, 0
@@ -4092,7 +4095,14 @@ function fight.largo_step(hero, ctx)
 
 	local in_song = largo_is_singing(hero, ult, blitz, hustle, elixir, t, frog, lick, croak)
 	if largo_mem.pending_toggle and (t - largo_mem.pending_toggle.at) >= 0.45 then
-		if in_song ~= largo_mem.pending_toggle.want then
+		if in_song ~= largo_mem.pending_toggle.want and largo_mem.pending_toggle.clean then
+			largo_mem.toggle_fail = (largo_mem.toggle_fail or 0) + 1
+		elseif in_song == largo_mem.pending_toggle.want then
+			largo_mem.toggle_fail = 0
+			if in_song and largo_mem.pending_toggle.mode == largo_mem.ult_mode then largo_mem.ult_mode_ok = true end
+		end
+		if in_song ~= largo_mem.pending_toggle.want and not largo_mem.ult_mode_ok and (largo_mem.toggle_fail or 0) >= 2 then
+			largo_mem.toggle_fail = 0
 			largo_mem.ult_mode = (largo_mem.pending_toggle.mode == "toggle") and "cast" or "toggle"
 			local ok_ts, tv = pcall(Ability.GetToggleState, ult)
 			largo_log("переключили режим ульта -> %s (ab=%s fl=%s ts=%s want=%s in=%s)",
@@ -4111,6 +4121,9 @@ function fight.largo_step(hero, ctx)
 		if ok_ts and tv == true then server_singing = true end
 	end
 	if server_singing and not largo_mem.on then
+		if largo_mem.last_on_at and t - largo_mem.last_on_at >= 0 and t - largo_mem.last_on_at < 1.5 then
+			largo_mem.ult_mode, largo_mem.ult_mode_ok, largo_mem.toggle_fail = largo_mem.last_on_mode or largo_mem.ult_mode, true, 0
+		end
 		largo_mem.song_since = t
 		local rmod = largo_rhapsody_mod(hero, t)
 		largo_mem.beat_t0 = (rmod and Modifier.GetCreationTime(rmod)) or t
@@ -4289,7 +4302,7 @@ function fight.largo_step(hero, ctx)
 		end
 
 		local want_song = ((not ctx.dodge_only and (bossish or hurt_team or (#ctx.units >= 3 and heavy >= 2)))
-			or (ctx.dodge_only and urgent_heal)) and ctx.mana >= 0.15
+			or (ctx.dodge_only and urgent_heal)) and ctx.mana >= (urgent_heal and 0.22 or 0.30)
 		if want_song and has_songs and ult and Ability.GetLevel(ult) > 0 and ready(hero, ult)
 			and (t - (largo_mem.last_toggle or 0)) >= 1.8 then
 			largo_switch_ult(hero, ult, ctx.push, ctx.tag, true, t)
@@ -4332,12 +4345,12 @@ function fight.largo_step(hero, ctx)
 	local clean_exit_win = (since_strum >= 0.08 and since_strum <= 0.45) or since_strum > 2.5
 	local cycle_out = basic_back and #ctx.units > 0 and not hurt_team and clean_exit_win
 		and (t - (largo_mem.song_since or t)) >= 12.0 and ctx.mana >= 0.22
-	if can_toggle_off and (ctx.mana < 0.08 or cycle_out) then
+	if can_toggle_off and (ctx.mana < 0.15 or cycle_out) then
 		largo_switch_ult(hero, ult, ctx.push, ctx.tag, false, t)
 		largo_mem.toggled_on_at = 0
 		largo_mem.check_hit_at = 0
 		largo_mem.miss_streak = 0
-		largo_log(ctx.mana < 0.08 and "ноты выключены (мало маны)" or "выход из нот под Frogstomp/Croak")
+		largo_log(ctx.mana < 0.15 and "ноты выключены (мало маны)" or "выход из нот под Frogstomp/Croak")
 		return "song"
 	end
 	return "songmode"
@@ -4352,6 +4365,7 @@ function fight.largo_beat_tick(hero, tag, push)
 		largo_mem.on, largo_mem.song_since, largo_mem.beat_t0, largo_mem.last_beat_idx = false, nil, nil, 0
 		largo_mem.last_prev_tick, largo_mem.last_strum_at, largo_mem.check_hit_at, largo_mem.miss_streak, largo_mem.using_pt = 0, 0, 0, 0, false
 		largo_mem.phase_off, largo_mem.phase_locked, largo_mem.phase_seq_idx, largo_mem.diag_song = -0.05, false, 1, false
+		largo_mem.ult_mode_ok, largo_mem.toggle_fail, largo_mem.last_on_at = false, 0, nil
 	end
 	local in_song = false
 	for _, s in ipairs({blitz, hustle, elixir}) do
@@ -11381,6 +11395,7 @@ function ext.reset()
 	ext.seen_logs = {}
 	ext.umb_warn_logged = false
 	ext.ignore_until = 0
+	ext.xr_t, ext.xr_d, ext.xr_last = nil, nil, nil
 	ext.stuck_pos = nil
 	ext.stuck_since = 0
 	ext.leave_seen_allies = {}
@@ -17539,6 +17554,18 @@ function PILOT.panic(c, ex, fast)
 	local ctx = fight.context(hero, c.units, c.target or fight.nearest(c.hx, c.hy, c.units), TAG, ext.enabled())
 	ctx.kiting = true
 	ctx.min_hits = 1
+	if run._is_largo and fight.largo_step then
+		local ls, lcp = fight.largo_step(hero, ctx)
+		if ls == "basic" then
+			run.next_order = t + math.max(0.28, (lcp or 0.25) + 0.14)
+			log("pilot panic largo", ls, fight.last_cast_nm or "?")
+			return true
+		elseif ls == "song" then
+			run.next_order = t + 0.06
+			log("pilot panic largo", ls, fight.last_cast_nm or "?")
+			return true
+		end
+	end
 	local exx, exy = ex and ex.x or nil, ex and ex.y or nil
 	local best
 	for _, ab in ipairs(fight.combo_order(hero)) do
@@ -18487,16 +18514,6 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	if kl and (t >= kl.until_t or t < (shared.dodge_until or 0) + 0.8 or fight.dist(hx, hy, kl.x, kl.y) < 60) then
 		run.kite_lock, kl = nil, nil
 	end
-	local hold_fire = t < (run.no_shoot_until or 0) and t > (run.no_shoot_until or 0) - 0.8 and not (target and (target.hp or math.huge) <= (NPC.GetMinDamage(hero) or 0) + (NPC.GetBonusDamage(hero) or 0))
-	if not exit_rush then
-		if evade then
-			if ready and target and adjacent == 0 and threatened <= math.max(1.5, limit * 0.25) then return shoot() end
-		elseif ready and target and blocked < 9 and not (kl and hp < 0.4) and not hold_fire and (threatened <= allowance or (adjacent <= 2.2 and hp >= 0.4)
-			or easy_pack
-			or (hp >= 0.56 and adjacent < limit * 0.65)
-			or (hp >= 0.4 and attack_buff_up(hero))) then return shoot() end
-	end
-
 	local hug = boss_near
 	if ranged then
 		local reach_cap = range - (NPC.GetHullRadius(hero) or 24) - 150
@@ -18504,6 +18521,18 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			if not u.ranged and fight.dist(hx, hy, u.x, u.y) < reach_cap then hug = true break end
 		end
 	end
+	local one_hit = target and (target.hp or math.huge) <= (NPC.GetMinDamage(hero) or 0) + (NPC.GetBonusDamage(hero) or 0)
+	local orb = ranged and hug and not boss_near
+	local hold_fire = t < (run.no_shoot_until or 0) and t > (run.no_shoot_until or 0) - 0.8 and not one_hit
+	if not exit_rush then
+		if evade then
+			if ready and target and adjacent == 0 and threatened <= math.max(1.5, limit * 0.25) then return shoot() end
+		elseif ready and target and blocked < 9 and not (kl and hp < 0.4) and not hold_fire and (orb and (adjacent == 0 or threatened <= allowance * 0.6 or one_hit) or not orb and (threatened <= allowance or (adjacent <= 2.2 and hp >= 0.4)
+			or easy_pack
+			or (hp >= 0.56 and adjacent < limit * 0.65)
+			or (hp >= 0.4 and attack_buff_up(hero)))) then return shoot() end
+	end
+
 	if hug and buffer then buffer = buffer + 80 end
 	if #units == 1 and not units[1].big and not units[1].hero then allowance = allowance * 1.5 end
 	if threatened > allowance then
@@ -18865,8 +18894,10 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		if largo_state == "basic" then
 			run.next_order = now() + math.max(0.28, (largo_cp or 0.25) + 0.14)
 			run.last_move = nil
+			log("brain", "largo", fight.last_cast_nm or largo_state, "units", #units)
 			return true
 		elseif largo_state == "song" then
+			log("brain", "largo", fight.last_cast_nm or largo_state, "units", #units)
 			run.next_order = now() + 0.06
 			return true
 		end
@@ -26458,7 +26489,19 @@ local function selfplay_on_update_body()
 		return
 	end
 	if t < run.next_order then return end
-	if (shared.dodge_until or 0) > t + 2.5 then shared.dodge_until = t + 2.5 end
+	local xr = Entity.IsAlive(hero) and ext.reason ~= "manual" and t >= (shared.cog_until or 0)
+		and t >= (run.greedy_until or 0)
+		and (run.backstage_since ~= nil or run.backstage_open or run.arrow ~= nil)
+		and hp_frac(hero) > 0.34
+	if xr then
+		local enc_l = (run.encounter or ""):lower()
+		if enc_l:find("boss", 1, true) or enc_l:find("cogliacci", 1, true) then xr = false end
+	end
+	if not xr or t - (ext.xr_last or -100) > 1.5 or t < (ext.xr_last or -100) or t < (ext.xr_t or -100) then
+		ext.xr_t, ext.xr_d, ext.xr_last = nil, nil, nil
+	end
+	local ycap = xr and 0.8 or 2.5
+	if (shared.dodge_until or 0) > t + ycap then shared.dodge_until = t + ycap end
 	if t < (shared.dodge_until or 0) and ext.reason ~= "manual" and ext.safe_no_dodge(t) then
 		ext.clear_dodge()
 	end
@@ -26469,7 +26512,23 @@ local function selfplay_on_update_body()
 	end
 	if t < (shared.dodge_until or 0) then
 		local broke_stuck = false
-		if Entity.IsAlive(hero) and ext.reason ~= "manual" and not hero_restricted(hero) then
+		if xr then
+			local door = run.arrow or exit_spot(hero)
+			if door then
+				local dd = (door - Entity.GetAbsOrigin(hero)):Length2D()
+				ext.xr_last = t
+				if not ext.xr_t or dd <= ext.xr_d - 150 or hero_restricted(hero) then
+					ext.xr_t, ext.xr_d = t, dd
+				elseif t - ext.xr_t >= 3.0 then
+					log("exit yield breaker", string.format("%.0f -> %.0f in %.1fs", ext.xr_d, dd, t - ext.xr_t))
+					ext.xr_t, ext.xr_d = nil, nil
+					ext.clear_dodge()
+					ext.ignore_until = t + 1.5
+					broke_stuck = true
+				end
+			end
+		end
+		if not broke_stuck and Entity.IsAlive(hero) and ext.reason ~= "manual" and not hero_restricted(hero) then
 			local hpos = Entity.GetAbsOrigin(hero)
 			if not ext.stuck_pos or (hpos - ext.stuck_pos):Length2D() > 45 then
 				ext.stuck_pos = hpos
