@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.2.5"
+local DC_VERSION = "1.2.6"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -39914,6 +39914,8 @@ local function send()
 	local comment = (ui.comment:Get() or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	if comment == "" then return status(S.empty) end
 	if os.clock() - st.last < 20 then return status(S.wait) end
+	local request = {}
+	st.manual = request
 	st.busy, st.last = true, os.clock()
 	status(S.sending)
 	local ok_l, log_text = pcall(read_log)
@@ -39930,6 +39932,8 @@ local function send()
 		data = body,
 		timeout = 60,
 	}, function(res)
+		if st.manual ~= request then return end
+		st.manual = nil
 		st.busy = false
 		if tonumber(res and res.code) == 200 then
 			ui.comment:Set("")
@@ -39942,6 +39946,7 @@ local function send()
 		end
 	end, "dc_bugreport")
 	if not ok or sent == false then
+		st.manual = nil
 		st.busy = false
 		status(S.fail)
 		if Log and Log.Write then Log.Write("[DC-BugReport] request error: " .. tostring(sent)) end
@@ -39952,64 +39957,177 @@ ui.auto = menu:Find("Auto send runs") or menu:Switch("Auto send runs", true)
 pcall(ui.auto.ForceLocalization, ui.auto, S.auto)
 pcall(ui.auto.ToolTip, ui.auto, S.auto_tip)
 
-local function send_auto(rep)
-	st.busy, st.last = true, os.clock()
-	rep.tries = (rep.tries or 0) + 1
-	local ok_r, runs = pcall(read_runs)
-	if not ok_r then runs = "read_runs error: " .. tostring(runs) end
-	local ok_l, log_text = pcall(read_log)
-	if not ok_l then log_text = "read_log error: " .. tostring(log_text) end
-	local body = "{" .. table.concat({
-		'"comment":' .. jstr("[auto] " .. tostring(rep.summary or "run")),
-		'"version":' .. jstr("pilot-" .. DC_VERSION),
-		'"hero":' .. jstr(rep.hero or hero_name()),
-		'"state":' .. jstr(game_state()),
-		'"log":' .. jstr("===== RUNS dc_pilot_runs.jsonl =====\n" .. runs .. "\n\n" .. log_text),
-	}, ",") .. "}"
-	local function retry(why)
-		st.busy = false
-		if rep.tries < 4 then
-			rep.next_at = os.clock() + 30
-		else
-			shared.auto_report = nil
-		end
-		if Log and Log.Write then Log.Write("[DC-AutoReport] " .. why .. " try " .. tostring(rep.tries)) end
-	end
-	local ok, sent = pcall(HTTP.Request, "POST", URL, {
-		headers = {["Content-Type"] = "application/json", ["User-Agent"] = "dc-autoreport"},
-		data = body,
-		timeout = 60,
-	}, function(res)
-		if tonumber(res and res.code) == 200 then
-			st.busy = false
-			if shared.auto_report == rep then shared.auto_report = nil end
-			if Log and Log.Write then Log.Write("[DC-AutoReport] sent " .. tostring(rep.summary)) end
-		else
-			retry("http " .. tostring(res and res.code))
-		end
-	end, "dc_autoreport")
-	if not ok or sent == false then retry("request error: " .. tostring(sent)) end
-end
-
 ui.send = menu:Find("Send bug report") or menu:Button("Send bug report", function() end)
 ui.send:SetCallback(function() send() end)
 pcall(ui.send.ForceLocalization, ui.send, S.send)
 pcall(ui.send.ToolTip, ui.send, S.send_tip)
 
-function bugreport.OnUpdate()
-	if st.busy and os.clock() - st.last > 75 then
-		st.busy = false
-		status(S.fail)
+local codec = __require("assets.JSON")
+local dir = Engine.GetCheatDirectory():gsub("[\\/]$", "")
+local logfile = dir .. "\\dc_autoreport.log"
+local pending = dir .. "\\dc_autoreport.pending"
+local queue = {}
+local ru = S == TEXT.ru
+local label = menu:Find("Auto report status") or menu:Label("Auto report status")
+local function note(event, rep, detail, message)
+	local text = string.format("%s v%s %s %s %s", os.date("%Y-%m-%d %H:%M:%S"), DC_VERSION, event, rep and rep.id or "", detail or "")
+	if message then pcall(label.ForceLocalization, label, (ru and "Автоотчёт · " or "Auto report · ") .. message) end
+	if Log and Log.Write then pcall(Log.Write, "[DC-AutoReport] " .. text) end
+	pcall(function()
+		local f = io.open(logfile, "ab")
+		if not f then return end
+		if (f:seek("end") or 0) > 65536 then f:close() f = io.open(logfile, "wb") end
+		if f then f:write(text, "\n") f:close() end
+	end)
+end
+shared.report_note = note
+
+local function persist()
+	local ok, saved = pcall(function()
+		local rows = {}
+		for _, r in ipairs(queue) do rows[#rows+1] = tostring(r.tries) .. "\t" .. r.line .. "\n" end
+		local f = io.open(pending, "wb")
+		if not f then return false end
+		local wrote = f:write(table.concat(rows))
+		return f:close() and wrote ~= nil
+	end)
+	if not ok or not saved then note("PENDING_WRITE_ERROR") end
+end
+
+local function enqueue(record, line, tries)
+	local hero = record.hero
+	if type(hero) ~= "string" or not hero:match("^npc_dota_hero_[%w_]+$") or type(record.deaths) ~= "table" then
+		note("SKIP_INVALID_RECORD")
+		return
 	end
-	local rep = shared.auto_report
-	if rep and not st.busy and os.clock() - st.last >= 22 and os.clock() >= (rep.next_at or 0) then
-		if ui.auto:Get() then send_auto(rep) else shared.auto_report = nil end
+	local id = tostring(tonumber(record.started) or 0) .. "/" .. hero:sub(15)
+	local rep = {id=id, hero=hero, line=line, restored=tries~=nil, tries=tries or 0}
+	if not ui.auto:Get() then
+		note("SKIP_AUTO_OFF", rep, nil, ru and "отключён" or "disabled")
+		return
 	end
-	if st.reset_at and os.clock() > st.reset_at then
+	for _, r in ipairs(queue) do if r.id == id then return end end
+	rep.summary = string.format("%s, round %s, deaths %d, %s", tostring(record.result), tostring(record.round or "?"), #record.deaths, hero)
+	queue[#queue+1] = rep
+	if not tries then persist() end
+	note(tries and "RESTORED" or "QUEUED", rep, rep.summary, ru and "в очереди" or "queued")
+end
+shared.enqueue_report = enqueue
+
+local function restore_pending()
+	if not io or not io.open then return end
+	local f = io.open(pending, "rb")
+	if not f then return end
+	local raw = f:read("a") or ""
+	f:close()
+	if raw == "" then return end
+	for row in raw:gmatch("[^\r\n]+") do
+		local tries, line = row:match("^(%d+)\t({.+})$")
+		local ok, record = pcall(codec.decode, codec, line or "")
+		if tries and ok and type(record)=="table" then
+			enqueue(record, line, math.min(tonumber(tries), 3))
+		else note("PENDING_READ_ERROR") end
+	end
+	persist()
+end
+
+local function complete(token, code, error_tag, receipt)
+	if st.active ~= token then return end
+	local rep = token.rep
+	st.busy, st.active = false, nil
+	if queue[1] ~= rep then return end
+	local ok = code == 200
+	local reason = code and ("HTTP " .. tostring(code)) or error_tag or "NETWORK"
+	if error_tag and code then reason = reason .. " " .. error_tag end
+	local detail = reason .. " try=" .. rep.tries
+	if ok then
+		table.remove(queue, 1)
+		note("SENT", rep, detail .. (receipt and (" id=" .. receipt) or ""), (ru and "отправлен" or "sent") .. " · HTTP 200")
+	elseif rep.tries < 4 then
+		if code == 413 then rep.body, rep.compact = nil, true detail = detail .. " compact" end
+		rep.next_at = os.clock() + 30
+		note("RETRY", rep, detail .. " delay=30s", reason .. (ru and " · повтор через 30 с" or " · retry in 30s"))
+	else
+		table.remove(queue, 1)
+		note("FAILED", rep, detail, (ru and "ошибка · " or "failed · ") .. reason)
+	end
+	persist()
+end
+
+local function send_auto(rep)
+	local token = {rep=rep}
+	st.busy, st.last, st.active = true, os.clock(), token
+	rep.tries = rep.tries + 1
+	persist()
+	local ok, sent = pcall(function()
+		if not rep.body then
+			local runs, log_text = rep.line, ""
+			if not rep.restored and not rep.compact then
+				local ok_r, history = pcall(read_runs)
+				if ok_r and history then
+					if history:match("([^\r\n]+)[\r\n]*$") == rep.line then runs = history
+					else runs = history .. "\n" .. rep.line end
+				else note("RUNS_READ_ERROR", rep) end
+				local ok_l, trace = pcall(read_log)
+				if ok_l then log_text = trace or "" else note("TRACE_READ_ERROR", rep) end
+			end
+			rep.body = "{" .. table.concat({
+				'"comment":' .. jstr("[auto] " .. rep.summary),
+				'"version":' .. jstr("pilot-" .. DC_VERSION),
+				'"hero":' .. jstr(rep.hero),
+				'"state":' .. jstr(rep.restored and "restored" or "run_end"),
+				'"log":' .. jstr("===== RUNS dc_pilot_runs.jsonl =====\n" .. runs .. "\n\n" .. log_text),
+			}, ",") .. "}"
+		end
+		note("SENDING", rep, "try=" .. rep.tries .. " bytes=" .. #rep.body, (ru and "отправка " or "sending ") .. rep.tries .. "/4")
+		return HTTP.Request("POST", URL, {
+			headers = {["Content-Type"]="application/json", ["User-Agent"]="dc-autoreport"},
+			data = rep.body, timeout = 60,
+		}, function(res)
+			if st.active ~= token then return end
+			local code = tonumber(res and res.code)
+			local receipt, err
+			pcall(function()
+				if code == 200 then
+					local data = res.response or res.data or res.body
+					if type(data) == "string" then receipt = data:match('"id"%s*:%s*"(%d+T%d+%-%x+)"') end
+				else
+					local msg = tostring(res and (res.error_message or res.error) or ""):lower()
+					err = msg:find("refused",1,true) and "REFUSED" or (msg:find("timeout") or msg:find("timed out")) and "TIMEOUT" or msg:find("resolve") and "DNS" or tonumber(res and res.error_code) and ("NET_" .. tostring(res.error_code)) or nil
+				end
+			end)
+			complete(token, code, err, receipt)
+		end, "dc_autoreport")
+	end)
+	if not ok or sent == false then complete(token, nil, ok and "REQUEST_FALSE" or "REQUEST_EXCEPTION") end
+end
+
+local function pump()
+	local t = os.clock()
+	if st.busy and t - st.last > 75 then
+		if st.active then complete(st.active, nil, "CALLBACK_TIMEOUT")
+		else st.manual = nil st.busy = false status(S.fail) end
+	end
+	if queue[1] and not ui.auto:Get() then
+		note("CANCEL_AUTO_OFF", queue[1], "count=" .. #queue, ru and "отключён" or "disabled")
+		queue = {}
+		persist()
+	end
+	local rep = queue[1]
+	if rep and not st.busy and t - st.last >= 22 and t >= (rep.next_at or 0) then send_auto(rep) end
+	if st.reset_at and t > st.reset_at then
 		st.reset_at = nil
 		pcall(ui.send.ForceLocalization, ui.send, S.send)
 	end
 end
+
+function bugreport.OnPreReload()
+	if queue[1] then note("RELOAD_PENDING", queue[1], "count=" .. #queue) end
+end
+bugreport.OnUpdate = pump
+bugreport.OnFrame = pump
+note("INIT", nil, ui.auto:Get() and "auto=on" or "auto=off", ui.auto:Get() and (ru and "ожидание" or "waiting") or (ru and "отключён" or "disabled"))
+if not pcall(restore_pending) then note("RESTORE_ERROR") end
 
 return bugreport
 end)()}
@@ -40417,8 +40535,7 @@ local function recover()
 		if out then
 			out:write(line, "\n")
 			out:close()
-			shared.auto_report = {hero = saved.hero, summary = string.format("%s, round %s, deaths %d, %s",
-				tostring(saved.result), tostring(saved.round or "?"), #saved.deaths, tostring(saved.hero or "?"))}
+			if not pcall(shared.enqueue_report, saved, line) then shared.report_note("QUEUE_ERROR") end
 		end
 	end
 	clear_checkpoint()
@@ -40441,7 +40558,8 @@ end
 local function finish(reason)
 	local record = current
 	current, was_alive, last_hit, sample, next_read, next_result = nil, nil, nil, nil, nil, nil
-	if not record or not enabled:Get() then return end
+	if not record then return end
+	if not enabled:Get() then shared.report_note("SKIP_HISTORY_OFF") return end
 	if record.result == "active" then record.result = reason end
 	local line = json:encode(record)
 	local f = io and io.open and io.open(file, "ab")
@@ -40450,14 +40568,14 @@ local function finish(reason)
 		local closed = f:close()
 		if ok and closed then
 			clear_checkpoint()
-			refresh(record)
-			if reason ~= "reload" then
-				shared.auto_report = {hero = record.hero, summary = string.format("%s, round %s, deaths %d, %s",
-					tostring(record.result), tostring(record.round or "?"), #record.deaths, tostring(record.hero or "?"))}
-			end
+			pcall(refresh, record)
+			if reason ~= "reload" or record.result == "win" or record.result == "loss" then
+				if not pcall(shared.enqueue_report, record, line) then shared.report_note("QUEUE_ERROR") end
+			else shared.report_note("SKIP_RELOAD") end
 			return
 		end
 	end
+	shared.report_note("HISTORY_WRITE_ERROR")
 	Log.Write("[CarnivalPilot] Cannot save dc_pilot_runs.jsonl")
 end
 
@@ -40609,9 +40727,11 @@ function history.OnUpdate()
 	if next_read and t < next_read and next_read - t <= 0.11 then return end
 	next_read = t + 0.1
 	if not enabled:Get() then
+		if not shared.history_off then shared.history_off = true shared.report_note("SKIP_HISTORY_OFF") end
 		current, sample, was_alive, last_hit = nil, nil, nil, nil
 		return
 	end
+	shared.history_off = nil
 	local state = GameRules.GetGameState()
 	if state == Enum.GameState.DOTA_GAMERULES_STATE_POST_GAME then return end
 	if not run.on or state ~= Enum.GameState.DOTA_GAMERULES_STATE_GAME_IN_PROGRESS then
@@ -40663,6 +40783,7 @@ function history.OnUpdate()
 end
 
 function history.OnGameEnd()
+	if not current and not resume then shared.report_note("SKIP_NO_RUN") end
 	shared.round_num = nil
 	local pending = resume ~= nil and not current
 	if pending then
@@ -40689,7 +40810,9 @@ function history.OnPreReload()
 end
 
 pcall(probe)
-pcall(recover)
+shared.report_note("HISTORY", nil, enabled:Get() and "record=on" or "record=off")
+if write_err then shared.report_note("HISTORY_IO_ERROR") end
+if not pcall(recover) then shared.report_note("RECOVERY_ERROR") end
 refresh(nil)
 pcall(restore)
 return history
