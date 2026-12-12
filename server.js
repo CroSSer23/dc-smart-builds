@@ -9,6 +9,7 @@ const REFRESH_MS = Number(process.env.REFRESH_MIN || 20) * 60000;
 const CACHE = process.env.CACHE_FILE || path.join(__dirname, 'data', 'dc_smart_builds.json');
 const ALIAS = { timbersaw: 'shredder', windranger: 'windrunner', 'bex-and-bogg': 'bex' };
 const FILES = { '/fetch.js': true, '/unflatten.js': true };
+const PILOT = { '/pilot/latest.txt': true, '/pilot/carnival_pilot.lua': true };
 const UA = { 'User-Agent': 'Mozilla/5.0 (dc-smart-builds)' };
 
 let body = fs.existsSync(CACHE) ? fs.readFileSync(CACHE) : null;
@@ -219,6 +220,12 @@ http.createServer((req, res) => {
   if (url === '/') {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end(['Dark Carnival Smart Build data', '', '/dc_smart_builds.json  builds (refresh every ' + REFRESH_MS / 60000 + ' min, last ' + state.at + ')', '/fetch.js  local updater: node fetch.js [out.json]', '/unflatten.js  helper for fetch.js', '/health  status', ''].join('\n'));
+  }
+  if (PILOT[url]) {
+    const f = path.join(__dirname, url.slice(1));
+    if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return fs.createReadStream(f).pipe(res);
   }
   if (FILES[url]) {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Content-Disposition': 'inline; filename=' + url.slice(1) });
