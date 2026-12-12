@@ -1,5 +1,24 @@
 
-local DC_VERSION = "1.2.3"
+local DC_VERSION = "1.2.4"
+
+local Config = (function()
+	local c = type(Config) == "table" and Config or {}
+	local mem = {}
+	local rs, ri, ws, wi = c.ReadString, c.ReadInt, c.WriteString, c.WriteInt
+	if not (rs and ri and ws and wi) and Log and Log.Write then
+		Log.Write("[CarnivalPilot] Config API missing, settings kept in memory")
+	end
+	return {
+		ReadString = rs or function(s, n, d)
+			local v = mem[tostring(s) .. "\0" .. tostring(n)]
+			if v == nil then return d end
+			return tostring(v)
+		end,
+		ReadInt = ri or function(s, n, d) return tonumber(mem[tostring(s) .. "\0" .. tostring(n)]) or d end,
+		WriteString = ws or function(s, n, v) mem[tostring(s) .. "\0" .. tostring(n)] = v end,
+		WriteInt = wi or function(s, n, v) mem[tostring(s) .. "\0" .. tostring(n)] = v end,
+	}
+end)()
 
 local __loaders, __loaded = {}, {}
 local function __require(name)
@@ -2192,7 +2211,9 @@ function team.target_score(u)
 	if not u or u.decoy then return -999 end
 	local name = (u.name or ""):lower()
 	local score = 0
-	if u.hero then
+	if u.prio_destroy then
+		score = u.prio_destroy
+	elseif u.hero then
 		score = 1050
 	elseif u.big and (is_boss_name(name) or (NPC.IsBoss and u.npc and NPC.IsBoss(u.npc))) then
 		score = 1000
@@ -2603,6 +2624,29 @@ end
 
 fight.brawl = false
 
+local PRIO_DESTROY_SPECS = {
+	{"ice_spire", 1400, true},
+	{"homing_missile", 1390, true},
+	{"nether_ward", 1380, true},
+	{"tidehunter_anchor", 1370, true},
+	{"weak_man_tonic_vessel", 1360, false},
+	{"boss_aghanim_crystal", 1350, true},
+	{"undying_clown_tombstone", 1340, true},
+	{"broodmother_egg", 1280, false},
+	{"plague_ward", 1260, false},
+	{"jester_jack_in_the_box", 1220, false},
+	{"warcry_orbit_shield", 1180, true},
+	{"zealot_mound", 1150, false},
+}
+
+local function match_prio_destroy(lname)
+	for i = 1, #PRIO_DESTROY_SPECS do
+		local sp = PRIO_DESTROY_SPECS[i]
+		if lname:find(sp[1], 1, true) then return sp[2], sp[3] end
+	end
+	return nil, false
+end
+
 function fight.enemies(hero, center, radius)
 	local f = cur_frame()
 	local cx, cy = center.x, center.y
@@ -2629,14 +2673,17 @@ function fight.enemies(hero, center, radius)
 						and name ~= "npc_dota_cogliacci_impalement_dagger" and name ~= "npc_dota_cogliacci_bounce_ball" then
 						local x, y, vx, vy, oz = motion(npc, nil, now_t)
 						if not is_hero then is_hero = NPC.IsHero(npc) end
-						local big = is_hero or NPC.IsBoss(npc) or NPC.IsAncient(npc) or name:find("_automaton$") ~= nil
-							or name:find("cogliacci", 1, true) ~= nil
+						local prio_d, atk_only
+						if not brawl then prio_d, atk_only = match_prio_destroy(name:lower()) end
+						atk_only = atk_only == true
+						local big = not prio_d and (is_hero or NPC.IsBoss(npc) or NPC.IsAncient(npc) or name:find("_automaton$") ~= nil
+							or name:find("cogliacci", 1, true) ~= nil)
 						local hp, max = Entity.GetHealth(npc), math.max(1, Entity.GetMaxHealth(npc))
-						local weight = is_hero and 4 or big and 3 or 1
+						local weight = is_hero and 4 or big and 3 or (prio_d and not atk_only and 2.6 or 1)
 						weight = weight + (1 - hp / max) * 0.5
 						all[#all + 1] = {npc = npc, name = name, x = x, y = y, z = oz, vx = vx, vy = vy, hero = is_hero, big = big, hp = hp,
-							weight = weight, hull = NPC.GetHullRadius(npc) or 24, immune = NPC.HasState(npc, MAGIC_IMMUNE),
-							visible = NPC.IsVisible(npc)}
+							weight = weight, hull = NPC.GetHullRadius(npc) or 24, immune = NPC.HasState(npc, MAGIC_IMMUNE) or atk_only,
+							visible = NPC.IsVisible(npc), prio_destroy = prio_d, attack_only = atk_only}
 					end
 				end
 			end
@@ -2900,7 +2947,7 @@ function fight.best_circle(hx, hy, units, radius, range, delay, focus)
 		local px = u.x + u.vx * t_lead
 		local py = u.y + u.vy * t_lead
 		local dx, dy = px - hx, py - hy
-		if dx * dx + dy * dy <= reach_lim2 then
+		if not u.attack_only and dx * dx + dy * dy <= reach_lim2 then
 			m = m + 1
 			pxs[m], pys[m], ws[m] = px, py, u.weight
 			local lim = radius + u.hull * 0.5
@@ -3024,7 +3071,7 @@ function fight.best_line(hx, hy, units, width, length, speed, delay, focus)
 		local u = units[i]
 		local ux, uy = u.x - hx, u.y - hy
 		local d2 = ux * ux + uy * uy
-		if d2 <= max_u_r2 then
+		if d2 <= max_u_r2 and not u.attack_only then
 			local t = base_d
 			if has_spd then t = t + math.sqrt(d2) / speed end
 			if t > 1.2 then t = 1.2 end
@@ -3088,7 +3135,7 @@ end
 function fight.best_unit(hx, hy, units, range, radius, focus, magic)
 	local reach = range + 150
 	local reach2 = reach * reach
-	if focus and focus.visible ~= false and not (magic and focus.immune) then
+	if focus and focus.visible ~= false and not focus.attack_only and not (magic and focus.immune) then
 		local fdx, fdy = hx - focus.x, hy - focus.y
 		if fdx * fdx + fdy * fdy <= reach2 then return focus end
 	end
@@ -3096,7 +3143,7 @@ function fight.best_unit(hx, hy, units, range, radius, focus, magic)
 	local has_rad = radius and radius > 0
 	for i = 1, #units do
 		local u = units[i]
-		if not (magic and u.immune) and u.visible ~= false then
+		if not (magic and u.immune) and not u.attack_only and u.visible ~= false then
 			local dx, dy = hx - u.x, hy - u.y
 			local d2 = dx * dx + dy * dy
 			local d = math.sqrt(d2)
@@ -7135,6 +7182,12 @@ function hb.cast_vec(ab, sx, sy, ex, ey, ctx)
 	end
 	return false
 end
+hb.SKIP_AUTOCAST = {
+	lina_dragon_slave = "off", hoodwink_acorn_shot = true, snapfire_firesnap_cookie = true, axe_culling_blade = true,
+	marci_grapple = true, marci_grapple_throw = true, mars_spear = true, shredder_timber_chain = true,
+	dawnbreaker_celestial_hammer = true, marci_rebound = true, marci_companion_run = true,
+	techies_suicide = true, techies_suicide_launch = true,
+}
 function fight.ensure_autocasts(hero, ctx, allow_fn)
 	if not hero or not Entities.Contains(hero) or not Entity.IsAlive(hero) or NPC.HasState(hero, SILENCED) then return false end
 	local t = GameRules.GetGameTime()
@@ -7148,8 +7201,16 @@ function fight.ensure_autocasts(hero, ctx, allow_fn)
 		if hb.valid_ab(ab) and (Ability.GetLevel(ab) or 0) > 0 and not Ability.IsHidden(ab) then
 			local beh = hb.ab_beh(ab)
 			if type(B_AUTOCAST) == "number" and B_AUTOCAST > 0 and has(beh, B_AUTOCAST) then
+				local ok_n, an = pcall(Ability.GetName, ab)
+				local skip = ok_n and type(an) == "string" and hb.SKIP_AUTOCAST[(an:lower():gsub("_dc$", ""))]
 				local ok_s, st = pcall(Ability.GetAutoCastState, ab)
-				if ok_s and not st and (not allow_fn or allow_fn(ab)) then
+				if skip then
+					if skip == "off" and ok_s and st then
+						pcall(Ability.ToggleMod, ab, false, ctx and ctx.push == true or false, true, (ctx and ctx.tag) or "dc_ac")
+						log("autocast off", an)
+						return true
+					end
+				elseif ok_s and not st and (not allow_fn or allow_fn(ab)) then
 					pcall(Ability.ToggleMod, ab, false, ctx and ctx.push == true or false, true, (ctx and ctx.tag) or "dc_ac")
 					return true
 				end
@@ -12236,7 +12297,7 @@ local function on_event(name, data)
 			if enc_fb:find("cogliacci_transformed", 1, true) or enc_fb:find("ringmaster", 1, true) or enc_fb:find("final", 1, true) then shared.final_boss_killed = true end
 		end
 	elseif name == "ui_notification" and data.notification_type == 0 then
-		local prev_exit = run.exit_last or run.exit_cache or run.last_al_pos or (hero and Entity.GetAbsOrigin(hero) or nil)
+		local prev_exit = run.exit_last or (run.exit_cache and run.exit_cache.pos) or run.last_al_pos or (hero and Entity.GetAbsOrigin(hero) or nil)
 		if prev_exit then run.prev_room_pos = Vector(prev_exit.x, prev_exit.y, prev_exit.z or 0) end
 		if plates.retire_airlock then plates.retire_airlock() end
 		run.backstage_open, run.backstage_event, run.ten_left, run.exit_cache, run.walls, run.stuck_dirs, run.ground = false, false, nil, nil, nil, nil, nil
@@ -12270,7 +12331,7 @@ local function on_event(name, data)
 		run.last_boss_pos, run.boss_center_pt = nil, nil
 		run.opened_chests, run.chest_watch, run.chest_loot_until, run.channel_wait = {}, nil, nil, nil
 		run.loot_crate_skip, run.quest_chest_retry = nil, nil
-		run.obj_done, run.outpost_abort_at, run.op_target = nil, nil, nil
+		run.obj_done, run.outpost_abort_at, run.op_target, run.op_tries = nil, nil, nil, nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_meta = nil, {}, nil
 		run.stage_start_at = now()
 		run.stage_start_pos = hero and Entity.GetAbsOrigin(hero) or run.stage_start_pos
@@ -13478,6 +13539,9 @@ local function nearest_pickup(hero, radius, opts)
 								if not NPC.GetItemByIndex(hero, sl) then has_free = true; break end
 							end
 							if not has_free then skip_kind = true end
+						end
+						if not skip_kind and safe_only and shared.danger_at and (shared.danger_at(o.x, o.y) or 0) > 0.25 then
+							skip_kind = true
 						end
 						if not skip_kind and check_path then
 							if not plates.near_path_ok(pos, o, 110) then
@@ -16163,18 +16227,20 @@ local SHOOTERS = {
 local DECOY_KEYS = {"coffin", "casket", "tombstone", "crypt", "summon_box", "summoning"}
 
 local DANGER_W = {
-	death_prophet = 2.0,
-	frog_shaman = 1.8,
-	giga_melee_frog = 2.0,
-	giga_frog = 1.8,
-	bubble_frog = 1.6,
-	bubble_cannon = 1.6,
-	cosmic_horror = 1.6,
-	side_gunner = 1.35,
-	stun_frog = 1.5,
-	automaton = 1.5,
-	pugna_automaton = 1.2,
+	{"death_prophet", 2.0},
+	{"frog_shaman", 1.8},
+	{"giga_melee_frog", 2.0},
+	{"giga_frog", 1.8},
+	{"bubble_frog", 1.6},
+	{"bubble_cannon", 1.6},
+	{"cosmic_horror", 1.6},
+	{"side_gunner", 1.35},
+	{"stun_frog", 1.5},
+	{"pugna_automaton", 1.2},
+	{"automaton", 1.5},
 }
+
+local CASTER_BOSS_KEYS = {"lich_automaton", "pugna_automaton", "morphling_automaton", "boss_cogliacci", "practice_cogliacci", "boss_aghanim"}
 
 local function size_up(units, hero)
 	local hmax = (hero and Entity.GetMaxHealth(hero)) or 700
@@ -16196,8 +16262,16 @@ local function size_up(units, hero)
 		local name = u.name or NPC.GetUnitName(npc)
 		local lname = name and name:lower() or ""
 		u.decoy = false
-		for _, k in ipairs(DECOY_KEYS) do
-			if lname:find(k, 1, true) then u.decoy = true break end
+		if not u.prio_destroy then
+			for _, k in ipairs(DECOY_KEYS) do
+				if lname:find(k, 1, true) then u.decoy = true break end
+			end
+		end
+		u.caster_boss = false
+		if u.big and not u.hero then
+			for _, k in ipairs(CASTER_BOSS_KEYS) do
+				if lname:find(k, 1, true) then u.caster_boss = true break end
+			end
 		end
 		local idx = Entity.GetIndex(npc)
 		local st = sc[idx]
@@ -16211,6 +16285,7 @@ local function size_up(units, hero)
 			if not st then sc.n = sc.n + 1 end
 			sc[idx] = {npc = npc, dmg = dmg, ranged = ranged, atk_rng = atk_rng, until_t = t_now + 0.75}
 		end
+		if u.caster_boss then ranged = true end
 		local base_w = u.hero and 4 or u.big and 2.8 or 1
 		local big_push = u.big and big_push_base or 1.0
 		local w = math.max(base_w, math.min(u.big and 9.0 or 5.5, dmg / dmg_div)) * big_push
@@ -16225,8 +16300,8 @@ local function size_up(units, hero)
 		if not u.hero and htk >= 8 and dmg >= dmg_div * 1.1 then w = w * 1.6 end
 		if ranged then w = w * 0.6 end
 		local dw = 1
-		for k, mult in pairs(DANGER_W) do
-			if name and name:find(k, 1, true) then dw = mult break end
+		for _, kw in ipairs(DANGER_W) do
+			if name and name:find(kw[1], 1, true) then dw = kw[2] break end
 		end
 		if dw ~= 1 then w = w * dw end
 		u.reach = atk_rng + (u.hull or 24) + (ranged and 0 or 60)
@@ -16236,6 +16311,11 @@ local function size_up(units, hero)
 			w = math.max(w, 2.5)
 		end
 		u.threat, u.ranged, u.caster = w, ranged, cast ~= nil
+		if u.prio_destroy then
+			u.hits_to_kill = u.attack_only and 4 or htk
+			u.reach, u.threat, u.ranged, u.caster = 0, 0.25, true, false
+		end
+		if u.caster_boss then run.jl("j_caster_boss", 10, (lname:gsub("^npc_dota_", "")), string.format("threat %.1f reach %.0f", w, u.reach)) end
 	end
 end
 
@@ -17139,12 +17219,30 @@ local function target_in_range(hero, units, hx, hy, range, z)
 			if u.big and spot.is_boss_unit(u.name, u.npc) then boss_on = true break end
 		end
 	end
+	local box_ok = false
+	if has_real and not fight.brawl then
+		local box
+		for _, u in ipairs(units) do
+			if u.decoy and (u.name or ""):find("summon_box", 1, true) then box = u break end
+		end
+		if box then
+			local pm = run.pilot and t - (run.pilot.at or -9) < 0.6 and run.pilot.mode
+			local hpf = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
+			local clowns, close = 0, false
+			for _, u in ipairs(units) do
+				if (u.name or ""):find("box_clown", 1, true) then clowns = clowns + 1 end
+				if not u.decoy and not u.ranged and fight.dist(hx, hy, u.x, u.y) < (u.reach or 150) + 95 then close = true end
+			end
+			box_ok = not close and hpf >= 0.45 and pm ~= "escape" and pm ~= "panic" and not PILOT.yielding(t)
+			run.jl("j_box", 2, string.format("hp %.0f d %.0f clowns %d me %.2f ok %s", box.hp or 0, fight.dist(hx, hy, box.x, box.y), clowns, hpf, tostring(box_ok)))
+		end
+	end
 	local best, best_score
 	for _, u in ipairs(units) do
 		local dx, dy = hx - u.x, hy - u.y
 		local lim = range + (u.hull or 24)
 		local d2 = dx * dx + dy * dy
-		if d2 <= lim * lim and not (has_real and u.decoy) and PILOT.visible(u) then
+		if d2 <= lim * lim and not (has_real and u.decoy and not (box_ok and (u.name or ""):find("summon_box", 1, true))) and PILOT.visible(u) then
 			local d = math.sqrt(d2)
 			local dps, reach, support = PILOT.pressure(tm, u, d, t)
 			local score = PILOT.rank(tm, u, d, dps, reach, support, t, boss_on)
@@ -17459,7 +17557,7 @@ function PILOT.rank(tm, u, d, dps, reach, support, t, boss_on)
 	end
 	if u.caster or u.ranged then value = value * 1.12 end
 	if u.npc == run.focus then value = value * 1.18 end
-	local priority = u.hero and 3 or u.big and spot.is_boss_unit(u.name, u.npc) and 2 or u.big and boss_on and 1 or (u.name or ""):find("pie_catapult", 1, true) and 2 or (u.name or ""):find("death_prophet", 1, true) and 2 or 0
+	local priority = u.prio_destroy and 4 or u.hero and 3 or u.big and spot.is_boss_unit(u.name, u.npc) and 2 or u.big and boss_on and 1 or (u.name or ""):find("pie_catapult", 1, true) and 2 or (u.name or ""):find("death_prophet", 1, true) and 2 or 0
 	return priority + value / (1 + value), ttk
 end
 
@@ -17793,21 +17891,27 @@ function PILOT.escape(c, ex)
 		run.spot = nil
 		local recovering = t < (p.kite_until or 0) or t < (run.exit_push_ban or 0)
 		local wp = not recovering and ex and waypoint(c.pos, ex) or nil
-		if wp and (PILOT.blocked(c, wp) or near_wall(wp.x, wp.y, hx, hy, t)) then wp = nil end
+		if wp and near_wall(wp.x, wp.y, hx, hy, t) then wp = nil end
+		local blk = wp and PILOT.blocked(c, wp) or false
+		if blk and not c.esc_soft then wp, blk = nil, false end
+		if blk and t >= (p.skirt_log or 0) then
+			p.skirt_log = t + 2
+			log("pilot", "escape lane blocked, skirting toward goal")
+		end
 		run.party_shape = nil
-		local bx, by, _, _, mx, my = best_spot(hx, hy, z, c.units, math.max(c.buffer or 0, 240), wp, wp and 2.0 or 0.04, c.ally, recovering)
+		local bx, by, _, _, mx, my = best_spot(hx, hy, z, c.units, math.max(c.buffer or 0, 240), wp, wp and (blk and 0.5 or 2.0) or 0.04, c.ally, recovering)
 		local x, y = bx, by
 		if fight.dist(hx, hy, x, y) < 60 then x, y = mx, my end
 		if not x then
 			p.lock, p.esc_chk = nil, nil
-			if wp then return false end
+			if wp and not blk then return false end
 			if not c.pending and #c.units > 0 and t >= (p.root_check or 0) then
 				p.root_check = t + 0.25
 				if not PILOT.panic(c, nil, true) and c.ready and c.target then c.shoot() end
 			end
 			return true
 		end
-		lk = {x = x, y = y, until_t = t + 0.6, kite = wp == nil}
+		lk = {x = x, y = y, until_t = t + 0.6, kite = wp == nil or blk == true}
 		p.lock = lk
 	end
 	if PILOT.mobility(c, lk, (not lk.kite) and ex or nil) then
@@ -18037,6 +18141,7 @@ function PILOT.step(c)
 			end
 		end
 	end
+	c.esc_soft = ex ~= nil and not team_pt
 	ex = ex or away
 	if mode == "panic" then
 		if PILOT.panic(c, ex, ttd < 1.5) then return true end
@@ -18224,13 +18329,21 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local target = target_in_range(hero, units, hx, hy, range, pos.z)
 	local boss_tgt, boss_chase, target_ir = nil, nil, target
 	for _, u in ipairs(units) do if u.big and spot.is_boss_unit(u.name, u.npc) then boss_tgt = u; break end end
-	if boss_tgt and target ~= boss_tgt and not goal and not exit_rush and not run.survive_boss and hp >= 0.45
-		and spot.is_reachable(pos, boss_tgt)
-		and t >= (run.boss_block_until or 0) and PILOT.visible(boss_tgt) and not spot.is_bad_target(boss_tgt.npc, t)
-		and fight.dist(hx, hy, boss_tgt.x, boss_tgt.y) <= 2400 then
-		boss_chase = boss_tgt
-		if target then run.jl("j_boss_pri", 2, (NPC.GetUnitName(target.npc) or "?"):gsub("^npc_dota_", "")) end
-		target = nil
+	if boss_tgt and target ~= boss_tgt then
+		local why = (target and target.prio_destroy) and "prio" or goal and "goal" or exit_rush and "rush" or run.survive_boss and "survive"
+			or hp < 0.45 and "hp" or not spot.is_reachable(pos, boss_tgt) and "unreach"
+			or t < (run.boss_block_until or 0) and "block" or not PILOT.visible(boss_tgt) and "vis"
+			or spot.is_bad_target(boss_tgt.npc, t) and "bad" or fight.dist(hx, hy, boss_tgt.x, boss_tgt.y) > 2400 and "far" or nil
+		if not why then
+			boss_chase = boss_tgt
+			if target then
+				run.jl("j_boss_pri", 2, string.format("%s over %s hp %.2f n %d", (NPC.GetUnitName(boss_tgt.npc) or "?"):gsub("^npc_dota_", ""),
+					(NPC.GetUnitName(target.npc) or "?"):gsub("^npc_dota_", ""), hp, #units))
+			end
+			target = nil
+		else
+			run.jl("j_boss_gate", 2, why, string.format("hp %.2f n %d", hp, #units))
+		end
 	end
 	local nearest = fight.nearest(hx, hy, units)
 	if not boss_chase and not boss_tgt and not ranged and not goal and not exit_rush and hp >= 0.45 and t >= (run.boss_block_until or 0)
@@ -19338,7 +19451,7 @@ local function outpost_done(npc)
 	for _, m in ipairs(NPC.GetModifiers(npc) or {}) do
 		local mn = (Modifier.GetName(m) or ""):lower()
 		if mn:find("complete", 1, true) or mn:find("captured", 1, true) or mn:find("finished", 1, true)
-			or mn:find("activated", 1, true) or mn:find("claimed", 1, true) or mn:find("disabled", 1, true) then
+			or mn:find("claimed", 1, true) or mn:find("disabled", 1, true) then
 			run.obj_done = run.obj_done or {}
 			run.obj_done[npc] = true
 			return true
@@ -19762,7 +19875,16 @@ local function optional_step(hero)
 		end
 	end
 	if #outposts > 0 then
-		if __hero_channel_like(hero) then
+		local all_ops_done = true
+		for _, op in ipairs(outposts) do
+			if not outpost_done(op) then all_ops_done = false break end
+		end
+		if all_ops_done and run.channel_wait then
+			run.channel_wait = nil
+			if __reset_pchan then __reset_pchan() end
+			log("outpost: all done -> drop channel wait")
+		end
+		if not all_ops_done and __hero_channel_like(hero) then
 			local hp_ch_now = hp_frac(hero)
 			local foes_now = ui.fight:Get() and fight.enemies(hero, pos, 520) or {}
 			if hp_ch_now <= 0.32 or #foes_now >= 10 or (#foes_now >= 6 and hp_ch_now <= 0.62) then
@@ -19794,9 +19916,15 @@ local function optional_step(hero)
 			local chan_dur = now() - (cw_prev.chan_start or now())
 			run.channel_wait = nil
 			if __reset_pchan then __reset_pchan() end
+			local cp_ok = Entities.Contains(cw_prev.npc)
+			if cp_ok then
+				log("outpost: channel end", string.format("idx=%d dur=%.1f done=%s mod=%s", Entity.GetIndex(cw_prev.npc), chan_dur,
+					tostring(outpost_done(cw_prev.npc)), tostring(NPC.HasModifier(cw_prev.npc, "modifier_dark_carnival_channel_outpost_complete"))))
+			end
 			if chan_dur >= 2.2 and not NPC.IsStunned(hero) then
 				run.obj_done = run.obj_done or {}
 				run.obj_done[cw_prev.npc] = true
+				if cp_ok then log("outpost: done via chan", string.format("idx=%d dur=%.1f", Entity.GetIndex(cw_prev.npc), chan_dur)) end
 			end
 		end
 		local spell = NPC.GetAbility(hero, "ability_dark_carnival_channel_outpost")
@@ -19860,33 +19988,46 @@ local function optional_step(hero)
 				set_task("optional", "outpost_clear")
 				return true
 			end
-			local tries = (cw and cw.npc == free and cw.tries or 0) + 1
-			if tries >= 5 then
+			local can_spell = spell ~= nil and Ability.IsCastable(spell, NPC.GetMana(hero))
+			if d > 165 and not (can_spell and d <= 220) and not stalled(pos, fpos, 1.8) then
+				move_to(fpos, false)
+				run.channel_wait = {npc = free, until_t = t_now + 0.45}
+				set_task("optional", "channel")
+				return true
+			end
+			run.op_tries = run.op_tries or {}
+			local tries = (run.op_tries[free] or 0) + 1
+			run.op_tries[free] = tries
+			local op_idx = Entity.GetIndex(free)
+			if tries >= 7 then
 				run.obj_done = run.obj_done or {}
 				run.obj_done[free] = true
 				run.channel_wait = nil
-				Log.Write(string.format("[SelfPlay] outpost: %d попыток без сигнала завершения — считаем захваченным, идём дальше", tries))
+				Log.Write(string.format("[SelfPlay] outpost: %d попыток без сигнала завершения — считаем захваченным, идём дальше", tries - 1))
+				log("outpost: done via tries", string.format("idx=%d", op_idx))
 				set_task("optional", "outpost")
 				return true
 			end
-			local can_spell = spell ~= nil and Ability.IsCastable(spell, NPC.GetMana(hero))
-			if can_spell and (tries % 3 == 0) then
-				Ability.CastTarget(spell, free, false, ext.enabled(), true, TAG)
-				log("cast", Ability.GetName(spell) or "channel_outpost", string.format("d=%.0f", d))
-				run.channel_wait = {npc = free, until_t = t_now + 1.6, tries = tries}
-			elseif d > 210 then
-				move_to(fpos, false)
-				run.channel_wait = {npc = free, until_t = t_now + 0.65, tries = tries}
-			else
-				run.last_move = nil
+			run.last_move = nil
+			local mode_lbl = "interact43"
+			if tries == 1 or tries == 5 then
 				if not order_interact(free) then
 					order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, free, nil, nil, true)
+					mode_lbl = "attack_fb"
 				end
-				if tries <= 3 or tries % 5 == 0 then
-					log("channel: interact outpost", string.format("d=%.0f try=%d", d, math.floor(tries)))
-				end
-				run.channel_wait = {npc = free, until_t = t_now + 1.9, tries = tries}
+			elseif (tries == 2 or tries == 6) and can_spell then
+				Ability.CastTarget(spell, free, false, ext.enabled(), true, TAG)
+				mode_lbl = Ability.GetName(spell) or "cast_capture"
+			elseif tries == 2 or tries == 4 then
+				if tries == 4 and d > 105 then move_to(fpos, false) end
+				order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, free, nil, nil, true)
+				mode_lbl = "attack"
+			else
+				order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_TARGET, free, nil, nil, true)
+				mode_lbl = "move_target"
 			end
+			log("channel: outpost", mode_lbl, string.format("idx=%d d=%.0f try=%d", op_idx, d, tries))
+			run.channel_wait = {npc = free, until_t = t_now + 1.6}
 			set_task("optional", "channel")
 			return true
 		end
@@ -21347,6 +21488,80 @@ function sready.offset_pt(room_o, off, fallback_z)
 	return Vector(room_o.x + off[1], room_o.y + off[2], z)
 end
 
+function sready.rope_dir(hero, pos, al_hint)
+	if rope.dir == 1 or rope.dir == -1 then return rope.dir end
+	if rope.dir_retry and now() < rope.dir_retry then return 1 end
+	pos = pos or Entity.GetAbsOrigin(hero)
+	local ve, vw = 0, 0
+	local function vote_edge(p)
+		if not p or not GridNav.IsTraversable(p) then return end
+		local e_void = (not GridNav.IsTraversable(Vector(p.x + 180, p.y, p.z)))
+			and (not GridNav.IsTraversable(Vector(p.x + 320, p.y, p.z)))
+		local w_void = (not GridNav.IsTraversable(Vector(p.x - 180, p.y, p.z)))
+			and (not GridNav.IsTraversable(Vector(p.x - 320, p.y, p.z)))
+		if e_void and not w_void and GridNav.IsTraversable(Vector(p.x - 180, p.y, p.z)) then
+			ve = ve + 1
+		elseif w_void and not e_void and GridNav.IsTraversable(Vector(p.x + 180, p.y, p.z)) then
+			vw = vw + 1
+		end
+	end
+	if hero then
+		for _, pe in ipairs(plates.ally_info(hero)) do
+			if pe.pos and (pe.pos - pos):Length2D() < 2600 then vote_edge(pe.pos) end
+		end
+	end
+	vote_edge(pos)
+	local dir, src = nil, nil
+	if rope.logic and rope.logic ~= false and math.abs(rope.logic.x - pos.x) > 300 then
+		dir, src = (rope.logic.x > pos.x) and 1 or -1, "logic"
+	elseif ve > vw then dir, src = 1, "edge"
+	elseif vw > ve then dir, src = -1, "edge"
+	else
+		local ex_r = exit_spot(hero)
+		if ex_r and math.abs(ex_r.x - pos.x) > 2000 then
+			dir, src = (ex_r.x > pos.x) and 1 or -1, "exit"
+		end
+	end
+	local al = al_hint or rope.entry_airlock
+	if not dir and al then
+		if math.abs(pos.x - al.x) > 240 then
+			dir, src = (pos.x > al.x) and 1 or -1, "airlock"
+		else
+			for _, e in ipairs(plates.get_scene_lists() or {}) do
+				if Entities.Contains(e) then
+					local m = plates.prop_model(e)
+					if m and m:find("entrance_door", 1, true) then
+						local eo = Entity.GetAbsOrigin(e)
+						if eo and (eo - al):Length2D() < 650 and math.abs(eo.x - al.x) > 60 then
+							dir, src = (eo.x > al.x) and 1 or -1, "door"
+							break
+						end
+					end
+				end
+			end
+			if not dir then
+				local e_ok = GridNav.IsTraversable(Vector(al.x + 1100, al.y, pos.z))
+					and not GridNav.IsTraversable(Vector(al.x + 1380, al.y, pos.z))
+				local w_ok = GridNav.IsTraversable(Vector(al.x - 1100, al.y, pos.z))
+					and not GridNav.IsTraversable(Vector(al.x - 1380, al.y, pos.z))
+				if e_ok and not w_ok then dir, src = 1, "probe" elseif w_ok and not e_ok then dir, src = -1, "probe" end
+			end
+		end
+	end
+	if dir then
+		rope.dir = dir
+		log("rope: dir", dir, src)
+		return dir
+	end
+	rope.dir_retry = now() + 0.5
+	return 1
+end
+
+function sready.rope_pt(room_o, off, fallback_z)
+	local dir = rope.dir or 1
+	return sready.offset_pt(room_o, {off[1] * dir, off[2], off[3]}, fallback_z)
+end
+
 function sready.find_room_origin(hero, kind)
 	local rc = sready._room_c
 	if not rc then rc = {}; sready._room_c = rc end
@@ -21515,6 +21730,10 @@ function sready._find_room_origin_raw(hero, kind)
 		end
 		if rcnt >= 2 then
 			local ctr = Vector(rx / rcnt, ry / rcnt, pos.z)
+			if not rope.dir and math.abs(ctr.x - pos.x) > 300 then
+				rope.dir = (ctr.x > pos.x) and 1 or -1
+				log("rope: dir", rope.dir, "rope_model")
+			end
 			rope.derived_origin = ctr
 			return ctr
 		end
@@ -21522,7 +21741,7 @@ function sready._find_room_origin_raw(hero, kind)
 			return rope.derived_origin
 		end
 		local ref_sp = run.stage_start_pos or pos
-		local best_al, best_ad = nil, 750
+		local best_al, best_ad = nil, 2600
 		for _, al in ipairs(airlocks or {}) do
 			if Entities.Contains(al) then
 				local ao = Entity.GetAbsOrigin(al)
@@ -21533,7 +21752,17 @@ function sready._find_room_origin_raw(hero, kind)
 			end
 		end
 		if best_al then
-			local ctr = Vector(best_al.x + 4462, best_al.y, pos.z)
+			rope.entry_airlock = best_al
+			local dir = sready.rope_dir(hero, pos, best_al)
+			local ctr = Vector(best_al.x + dir * 4462, best_al.y, pos.z)
+			if rope.dir then rope.derived_origin = ctr end
+			return ctr
+		end
+		local ex_r = exit_spot(hero)
+		if ex_r and math.abs(ex_r.x - pos.x) > 2000 then
+			local dir = (ex_r.x > pos.x) and 1 or -1
+			rope.dir = rope.dir or dir
+			local ctr = Vector(ex_r.x - dir * 4713, ex_r.y, pos.z)
 			rope.derived_origin = ctr
 			return ctr
 		end
@@ -21997,7 +22226,7 @@ function sready.gather(hero, pos, anchor, opts)
 		local rope_o = sready.find_room_origin(hero, "rope")
 		if rope_o then
 			for _, off in ipairs(sready.MAP_OFFSETS.rope.pts) do
-				local pt = sready.offset_pt(rope_o, off, pos.z)
+				local pt = sready.rope_pt(rope_o, off, pos.z)
 				local best_pd, snap = 160, nil
 				for _, pr in ipairs(props) do
 					if sready.is_button_model(pr.model) and math.abs(pr.pos.z - pt.z) <= 85 then
@@ -22989,6 +23218,7 @@ function sready.rope_mount(hero)
 	local t = now()
 	rope.bad_ents = rope.bad_ents or {}
 	local allies = sready.mount_allies(hero, {rope = true})
+	local dir = sready.rope_dir(hero, pos)
 	local walking_allies, ready_allies = {}, {}
 	for _, a in ipairs(allies) do
 		if NPC.HasModifier(a.unit, ROPE_WALKING) then
@@ -22999,7 +23229,7 @@ function sready.rope_mount(hero)
 	end
 	local function lane_occupied(o)
 		for _, wa in ipairs(walking_allies) do
-			if math.abs(wa.pos.y - o.y) < 88 and wa.pos.x >= o.x - 160 then
+			if math.abs(wa.pos.y - o.y) < 88 and (wa.pos.x - o.x) * dir >= -160 then
 				return true
 			end
 		end
@@ -23052,7 +23282,7 @@ function sready.rope_mount(hero)
 		local room_o = sready.find_room_origin(hero, "rope")
 		if room_o then
 			for i, off in ipairs(sready.MAP_OFFSETS.rope.pts) do
-				local pt = sready.offset_pt(room_o, off, pos.z)
+				local pt = sready.rope_pt(room_o, off, pos.z)
 				if #ready_allies > 0 and math.abs(ready_allies[1].pos.x - pt.x) < 350 then
 					pt = Vector(ready_allies[1].pos.x, pt.y, pt.z)
 				end
@@ -23104,7 +23334,7 @@ function sready.rope_mount(hero)
 			else
 				local ay0 = ref_allies[1].pos.y
 				for dx = 0, 1200, 48 do
-					local probe = Vector(pos.x + dx, ay0, pos.z)
+					local probe = Vector(pos.x + dir * dx, ay0, pos.z)
 					if GridNav.IsTraversable(probe) then
 						launch_x = probe.x
 					elseif launch_x then
@@ -23117,7 +23347,7 @@ function sready.rope_mount(hero)
 					for _, k in ipairs({-3, -2, -1, 1, 2, 3}) do
 						local cy = ra.pos.y + k * 195
 						local cand = Vector(launch_x, cy, pos.z)
-						if GridNav.IsTraversable(cand) and not GridNav.IsTraversable(Vector(cand.x + 180, cy, pos.z)) then
+						if GridNav.IsTraversable(cand) and not GridNav.IsTraversable(Vector(cand.x + dir * 180, cy, pos.z)) then
 							add_cand("lane_" .. ai .. "_" .. k, nil, cand, 2.1, false)
 						end
 					end
@@ -23142,8 +23372,12 @@ function sready.rope_mount(hero)
 					if rope_hit == nil then rope_hit = cn:lower():find("tight_rope", 1, true) ~= nil; rcm[cn] = rope_hit end
 				end
 				if rope_hit then
+					local ok_ow, ow = pcall(Entity.GetOwner, e)
+					if ok_ow and ow and Entity.IsEntity(ow) and Entity.IsHero(ow) then rope_hit = false end
+				end
+				if rope_hit then
 					local ok_o, o = pcall(Entity.GetAbsOrigin, e)
-					if ok_o and o and (o - pos):Length2D() < 2400 then
+					if ok_o and o and (math.abs(o.x) > 1 or math.abs(o.y) > 1) and (o - pos):Length2D() < 2400 then
 						add_cand("rope_ab_" .. tostring(Entity.GetIndex(e)), nil, o, 1.45, true)
 					end
 				end
@@ -23964,7 +24198,8 @@ local function rope_setup(hero, pos, is_ready)
 		end
 	end
 	local room_o = sready.find_room_origin(hero, "rope")
-	local entry_anchor = room_o and sready.offset_pt(room_o, {-3520, 0, 0}, pos.z) or nil
+	if room_o then sready.rope_dir(hero, pos) end
+	local entry_anchor = room_o and sready.rope_pt(room_o, {-3520, 0, 0}, pos.z) or nil
 	local anchor = entry_anchor or (rope.logic and rope_pad_offset and (rope.logic + rope_pad_offset)) or nil
 	if sready.rope_mount(hero) then return true end
 	if sready.step(hero, "balance act", anchor, {rope = true, strict = true, quad_ok = true}) then return true end
@@ -24316,6 +24551,7 @@ local function sideshow_step(hero, forced_kind)
 			rope.curtain_open, rope.was_ready, rope.was_plate_only, rope.ready_pos, rope.pre_curtain_pos, rope.ready_last_t = false, false, false, nil, nil, nil
 			rope.prev_scan_pos, rope.finished, rope.bad_ents, rope.tgt = nil, false, {}, nil
 			rope.mount_id, rope.mount_since, rope.mount_flip = nil, nil, 0
+			rope.dir, rope.dir_retry, rope.entry_airlock = nil, nil, nil
 			rope.last_nav_clear, rope.ally_ready_cleared, rope.open_t = 0, false, nil
 		end
 		local jump_ab = NPC.GetAbility(hero, "dark_carnival_tight_rope_jump")
@@ -24342,10 +24578,17 @@ local function sideshow_step(hero, forced_kind)
 			set_task("sideshow", "balance act: wait after death")
 			return true
 		end
-		if rope.finished or (rope.start_seen and (pos - rope.start_seen):Length2D() > 700) then
+		if rope.finished or (rope.start_seen and math.abs(pos.x - rope.start_seen.x) > 4500) then
+			if not rope.finished then log("rope: crossed", string.format("dx=%.0f", pos.x - rope.start_seen.x)) end
 			rope.finished = true
 			set_task("sideshow", "balance act: done")
 			return true
+		end
+		if rope.start_seen and math.abs(pos.x - rope.start_seen.x) < 400 then
+			rope.start_seen = nil
+			rope.bad_ents = {}
+			rope.tgt, rope.mount_id, rope.mount_since = nil, nil, nil
+			log("rope: back at start -> remount")
 		end
 		if not rope.logic and t >= (rope.logic_scan_t or 0) then
 			rope.logic_scan_t = t + 1.0
@@ -24391,13 +24634,14 @@ local function sideshow_step(hero, forced_kind)
 		if rope.curtain_open then
 			rope.open_t = rope.open_t or t
 			local lane_ref = ((not rope.was_plate_only) and rope.ready_pos) or (is_ready and pos) or nil
+			local rdir = sready.rope_dir(hero, pos)
 			if lane_ref and t - rope.open_t > 2.0 and t - rope.open_t < 14.0
-				and math.abs(pos.y - lane_ref.y) < 140 and pos.x - lane_ref.x < 280 then
+				and math.abs(pos.y - lane_ref.y) < 140 and (pos.x - lane_ref.x) * rdir < 280 then
 				if sready.rope_mount(hero) then return true end
 				set_task("sideshow", "balance act: onto rope")
 				if t >= (rope.fwd_next or 0) then
 					rope.fwd_next = t + 0.5
-					move_to(Vector(lane_ref.x + 320, lane_ref.y, pos.z), false)
+					move_to(Vector(lane_ref.x + rdir * 320, lane_ref.y, pos.z), false)
 				end
 				return true
 			end
@@ -24414,7 +24658,7 @@ local function sideshow_step(hero, forced_kind)
 			if sready.rope_mount(hero) then return true end
 			if sready.step(hero, "balance act", nil, {rope = true, strict = true}) then return true end
 			local ro_c = sready.find_room_origin(hero, "rope")
-			local anc_c = ro_c and sready.offset_pt(ro_c, {-3520, 0, 0}, pos.z) or nil
+			local anc_c = ro_c and sready.rope_pt(ro_c, {-3520, 0, 0}, pos.z) or nil
 			if anc_c and (anc_c - pos):Length2D() > 260 and plates.near_path_ok(pos, anc_c, 160) then
 				set_task("sideshow", "balance act: into room")
 				walk_to(anc_c, false)
@@ -24454,6 +24698,11 @@ local function sideshow_step(hero, forced_kind)
 			side.brawl_done = true
 			if run.brawl_state then run.brawl_state.done = true end
 			if open_b and sready.post_round_loot(hero, pos) then return true end
+			local hb = run.brawl_state
+			if not open_b and hb and hb.hold_until and t < hb.hold_until then
+				set_task("sideshow", "brawl: wait exit")
+				return true
+			end
 			return false
 		end
 		local bs = run.brawl_state
@@ -24569,24 +24818,53 @@ local function sideshow_step(hero, forced_kind)
 			end
 		end
 
+		local tally = NPC.HasModifier(hero, "modifier_dark_carnival_player_battle_damage_tally")
+		if any_real_enemy then bs.saw_real = true end
+		if tally then bs.saw_tally = true end
 		if cur_left ~= nil and cur_left > 0 then
 			bs.min_left = bs.min_left and math.min(bs.min_left, cur_left) or cur_left
+			bs.zero_at, bs.flip_at = nil, nil
 		elseif bs.started_at and (t - bs.started_at) >= 12.0 and cur_left == 0 and bs.min_left and bs.min_left <= 4 then
-			fight.brawl = false
-			run.brawl_done = true
-			side.brawl_done = true
-			bs.done = true
-			plates.clear_nav_cache()
-			log("brawl: round ended (timer 0)")
-			return false
+			if not bs.zero_at then
+				bs.zero_at = t
+				log("brawl: timer 0, waiting for gate", "real=" .. tostring(any_real_enemy), "tally=" .. tostring(tally))
+			end
+			local flip = not any_real_enemy and not tally and (bs.saw_real or bs.saw_tally)
+			bs.flip_at = flip and (bs.flip_at or t) or nil
+			local pvp_over = bs.flip_at ~= nil and (t - bs.flip_at) >= 1.5
+			if pvp_over or (t - bs.zero_at) >= 25 then
+				fight.brawl = false
+				run.brawl_done = true
+				side.brawl_done = true
+				bs.done = true
+				plates.clear_nav_cache()
+				if pvp_over then
+					bs.hold_until = t + 15
+					log("brawl: round ended (pvp over) -> hold in arena")
+					set_task("sideshow", "brawl: wait exit")
+					return true
+				end
+				log("brawl: round ended (timer 0 fallback)")
+				return false
+			end
 		end
 
 		fight.brawl = true
 		local near_foes = fight.enemies(hero, pos, 540)
 		local hp_b = hp_frac(hero)
+		local function pick_log(tag, drop, info)
+			if bs.pick_logged == drop then return end
+			bs.pick_logged = drop
+			local nd = 9999
+			for _, u in ipairs(fight.enemies(hero, pos, 1300)) do
+				if u.hero then nd = math.min(nd, math.sqrt((u.x - pos.x) ^ 2 + (u.y - pos.y) ^ 2)) end
+			end
+			log("brawl pick", tag, tostring(info.kind), string.format("hp=%.2f hero_d=%.0f", hp_b, nd))
+		end
 		if hp_b < 0.68 and #fight.enemies(hero, pos, 300) == 0 then
 			local hdrop, hinfo = nearest_pickup(hero, 1100, {fast = true, safe_only = true, heal_priority = true, heal_only = true, hp_thresh = 0.78, check_path = true})
 			if hdrop and hinfo and plates.approach_pickup(hero, hdrop, hinfo, 2.6) then
+				pick_log("heal", hdrop, hinfo)
 				set_task("sideshow", "brawl heal")
 				return true
 			end
@@ -24595,6 +24873,7 @@ local function sideshow_step(hero, forced_kind)
 			local bdrop, binfo = nearest_pickup(hero, 950, {fast = true, safe_only = true, check_path = true})
 			if bdrop and binfo and (binfo.kind == "life" or binfo.kind == "coin" or binfo.kind == "tome" or binfo.kind == "affix" or hp_b < 0.76) then
 				if plates.approach_pickup(hero, bdrop, binfo, 2.8) then
+					pick_log("loot", bdrop, binfo)
 					set_task("sideshow", "brawl loot")
 					return true
 				end
@@ -25436,12 +25715,7 @@ local function stage_step(hero)
 			if critical or (hp < 0.45 and #units >= 4) then
 				run.jl("j_rush_guard", 1, critical and "critical" or "low_hp_crowd", crowded and "crowded" or "open", #units, string.format("hp %.2f", hp))
 				run.exit_push, run.rush_commit_until = nil, nil
-				if critical and crowded then
-					shared.goal = nil
-					combat_step(hero, units, nil, nil, nil, nil, true, true)
-				else
-					combat_step(hero, units, exit_wp, 5.2, nil, exit_goal, true)
-				end
+				combat_step(hero, units, exit_wp, 5.2, nil, exit_goal, true)
 				set_task("backstage")
 				return true
 			end
@@ -30766,7 +31040,7 @@ local function read_craftable_specials(specials, counts)
 				and not (cname == "item_trident" and ITEM_DATA.item_dc_trident)
 				and not B.eats_reserved(cname, B.stats_view())
 				and not (B.same_count and B.same_count(counts, cname) > 0)
-				and not (boot_br and B.is_wrong_boot_sibling and B.is_wrong_boot_sibling(cname, boot_br)) then
+				and not (boot_br and B.is_wrong_boot_sibling and B.is_wrong_boot_sibling(cname, boot_br, counts)) then
 				local rec_p, need_ok, non_rec_n, parts_sum = nil, true, 0, 0
 				local rem = {}
 				for ok, oc in pairs(counts) do rem[ok] = oc end
@@ -31406,11 +31680,46 @@ function B.owned_boot_branch(counts)
 	end
 	return nil, false
 end
-function B.is_wrong_boot_sibling(name, branch)
+B.NON_STACK_BASE = {
+	item_dragon_lance = {"item_hydras_breath", "item_hurricane_pike", "item_dc_ballista", "item_abyssal_blade"},
+	item_specialists_array = {"item_hydras_breath"},
+	item_lesser_crit = {"item_greater_crit", "item_bloodthorn"},
+	item_maelstrom = {"item_mjollnir", "item_gungir"},
+	item_basher = {"item_abyssal_blade"},
+	item_echo_sabre = {"item_harpoon"},
+	item_sange = {"item_sange_and_yasha", "item_kaya_and_sange", "item_dc_trident"},
+	item_yasha = {"item_sange_and_yasha", "item_yasha_and_kaya", "item_dc_trident"},
+	item_kaya = {"item_kaya_and_sange", "item_yasha_and_kaya", "item_dc_trident"},
+}
+function B.has_finished_parent_of(name, counts)
+	local list = name and counts and B.NON_STACK_BASE[name]
+	if not list then return nil end
+	for _, p in ipairs(list) do
+		if B.same_count(counts, p) > 0 and not (B.DUAL_SWORDS[p] and B.trident_target(nil)) then return p end
+	end
+	return nil
+end
+function B.phase_sub_branch(counts)
+	if not counts or B.owned_boot_branch(counts) == "t3_done" then return nil end
+	local has_mom = B.same_count(counts, "item_mask_of_madness") > 0
+	local has_arm = B.same_count(counts, "item_armlet") > 0
+	if has_mom and not has_arm then return "slippers" end
+	if has_arm and not has_mom then return "sabatons" end
+	return nil
+end
+function B.is_wrong_boot_sibling(name, branch, counts)
 	if not branch or not name then return false end
 	local req = B.BOOT_SIBLING_BRANCH[name]
-	if not req then return false end
-	return branch == "t3_done" or branch ~= req
+	if req then return branch == "t3_done" or branch ~= req end
+	local sub = counts and B.phase_sub_branch(counts)
+	if name == "item_mask_of_madness" or name == "item_armlet" then
+		if sub == (name == "item_armlet" and "slippers" or "sabatons") then return true end
+		if B.plan_index(name) then return false end
+		return branch == "t3_done" or branch == "arcane" or branch == "tranquil" or branch == "treads"
+	end
+	if name == "item_berserkers_sabatons" then return sub == "slippers" end
+	if name == "item_slippers_of_the_abyss" then return sub == "sabatons" end
+	return false
 end
 
 function B.pair_upgrade_info(name, counts, v)
@@ -31535,7 +31844,11 @@ function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_co
 	local c = B.item_cost(name, fallback_cost)
 	local raw_comp = B.is_raw_component(name)
 	local parent, pshare, pdepth, is_boot_parent = B.core_part_of(name, v, counts)
-	local pair_parent, pair_auto_bm = B.owned_pair_upgrade(name, counts, v)
+	local pair_parent, pair_auto_bm, pair_sib = B.owned_pair_upgrade(name, counts, v)
+	local dup_fin = B.has_finished_parent_of(name, counts)
+	if dup_fin and not is_upgrade and not (pair_parent and pair_sib and not B.same_item(pair_parent, dup_fin)) then
+		return 0.30, "dup_base", false
+	end
 	if pair_parent and not parent then
 		parent, pshare, pdepth = pair_parent, pair_auto_bm and 0.55 or 0.45, 1
 		is_boot_parent = ITEM_DATA[pair_parent] and ITEM_DATA[pair_parent].boots == true or false
@@ -31565,7 +31878,8 @@ function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_co
 		end
 	end
 	local boot_branch = B.owned_boot_branch(counts)
-	if B.is_wrong_boot_sibling(name, boot_branch) then
+	local phase_sub = B.phase_sub_branch(counts)
+	if B.is_wrong_boot_sibling(name, boot_branch, counts) then
 		return 0.34, "wrong_boot_part", false
 	end
 	if d and d.boots and best_boot_c <= 550 and c >= 900 and counts then
@@ -31579,6 +31893,10 @@ function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_co
 			return 0.48, "boot_vs_mek", false
 		elseif has_vam and name ~= "item_power_treads" and name ~= "item_treads_of_ermacor" then
 			return 0.48, "boot_vs_vam", false
+		elseif phase_sub == "slippers" and name ~= "item_phase_boots" and name ~= "item_slippers_of_the_abyss" and not B.plan_index(name) then
+			return 0.46, "boot_vs_mom", false
+		elseif phase_sub == "sabatons" and name ~= "item_phase_boots" and name ~= "item_berserkers_sabatons" and not B.plan_index(name) then
+			return 0.46, "boot_vs_armlet", false
 		end
 	end
 	local no_boots_yet = d and d.boots == true and best_boot_c == 0
@@ -31804,11 +32122,18 @@ function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_co
 		end
 	elseif d and d.boots and (is_upgrade or (is_boot_parent and pdepth == 1)) and best_boot_c >= 900 and c >= best_boot_c + 1000 then
 		local ok_t3 = not (name == "item_guardian_greaves" and ((prof and prof.attacker) or not greaves_planned))
-		if ok_t3 and mult < 1.32 then
-			mult = 1.32
-			tag = "boot_t3"
+		local phase_match = (phase_sub == "slippers" and name == "item_slippers_of_the_abyss")
+			or (phase_sub == "sabatons" and name == "item_berserkers_sabatons")
+		local t3_floor = phase_match and 1.48 or 1.32
+		if ok_t3 and mult < t3_floor then
+			mult = t3_floor
+			tag = phase_match and "boot_finish" or "boot_t3"
 			is_core = true
 		end
+	elseif phase_sub == "slippers" and name == "item_talisman_of_evasion" and boot_branch == "phase" then
+		mult = math.max(mult, 1.36)
+		tag = "boot_part->slippers"
+		is_core = true
 	elseif pair_parent and not raw_comp and (free_slots or 0) >= 1 and mult < 1.26 then
 		mult = 1.26
 		tag = "pair->" .. pair_parent:gsub("^item_", "")
@@ -32256,7 +32581,8 @@ function B.has_pending_upgrades(state, v)
 					local pc = B.item_cost(parent, 0)
 					if pc > oc + 250 then
 						local boot_br = B.owned_boot_branch(counts)
-						local boot_conflict = pd.boots == true and boot_br ~= nil and B.is_wrong_boot_sibling(owned, boot_br)
+						local boot_conflict = pd.boots == true and boot_br ~= nil
+							and (B.is_wrong_boot_sibling(owned, boot_br, counts) or B.is_wrong_boot_sibling(parent, boot_br, counts))
 						local uses_owned = false
 						if not boot_conflict then
 							for _, part in ipairs(pd.parts) do
@@ -32271,7 +32597,7 @@ function B.has_pending_upgrades(state, v)
 							local it = v and B.item_stat(v, parent)
 							local solid_stat = it and (it.n or 0) >= 20 and (it.rate or 0) >= 0.08
 								and (it.wr or 0) >= bwr - 0.025
-							local boot_upg = is_boot and pd.boots == true and pc >= 2400
+							local boot_upg = (is_boot or owned == "item_mask_of_madness" or owned == "item_armlet") and pd.boots == true and pc >= 2400
 							if in_path or in_smart or in_plan or solid_stat or boot_upg or (is_raw_or_semi and pc >= 2000) or (oc < 2400 and pc >= 3400) then
 								found_upg = true
 								break
@@ -35818,11 +36144,12 @@ function B.try_swap_weak_slot(money, final_s, t)
 				local used_by_card = B.is_part_of and B.is_part_of(nm, best_card.item, 1)
 				local filled = filled_by_slot[slot] or 0
 				if (not is_boot) and (not used_by_card) and oc < 2400 and filled <= 1 then
-					local wrong_boot = B.is_wrong_boot_sibling(nm, boot_br)
+					local wrong_boot = B.is_wrong_boot_sibling(nm, boot_br, shop.counts)
+					local dup_base = B.has_finished_parent_of(nm, shop.counts) ~= nil
 					local is_raw = B.is_raw_component(nm)
 					local is_junk = B.EARLY_JUNK[nm] == true
 					local pri = nil
-					if wrong_boot and new_c >= 3800 then
+					if (wrong_boot or dup_base) and new_c >= 3800 then
 						pri = 5000 - filled * 800 - oc
 					elseif (is_raw or is_junk) and oc <= 1500 and filled == 0 then
 						pri = 4200 - oc
@@ -36642,8 +36969,16 @@ function B.try_auto_socket_loose(sync_only)
 		end)
 	end
 
+	local in_inv, any_inv = {}, false
+	for s = 0, 14 do
+		local it_s = NPC.GetItemByIndex(hero, s)
+		if it_s then in_inv[Entity.GetIndex(it_s)] = true end
+	end
+	for _, af in ipairs(hero_affs) do
+		if in_inv[af.idx] then any_inv = true break end
+	end
 	local target_aff = nil
-	local hero_excess = mgr_has_data or (not gview) or (#hero_affs + #hero_sock > filled_hero_total)
+	local hero_excess = mgr_has_data or (not gview) or any_inv or (#hero_affs + #hero_sock > filled_hero_total)
 	if #hero_affs > 0 and hero_excess then
 		local ab_left = {}
 		for k, cnt in pairs(filled_by_ab) do ab_left[k] = cnt end
@@ -36672,7 +37007,7 @@ function B.try_auto_socket_loose(sync_only)
 			if (not B.slotted_affixes[af.idx]) and ((B.loose_fail or {})[af.idx] or 0) <= t then
 				local norm = af.name:gsub("_dc_", "_")
 				local cov = nil
-				if not mgr_has_data then
+				if not mgr_has_data and not in_inv[af.idx] then
 					for ab_k, rem in pairs(ab_left) do
 						if rem > 0 and norm:find(ab_k, 1, true) then cov = ab_k break end
 					end
@@ -36690,7 +37025,7 @@ function B.try_auto_socket_loose(sync_only)
 			return a.idx < b.idx
 		end)
 		target_aff = unmatched[1]
-		if (not target_aff) and gview and (#hero_affs + #hero_sock > filled_hero_total) then
+		if (not target_aff) and (any_inv or (gview and (#hero_affs + #hero_sock > filled_hero_total))) then
 			target_aff = fallback[1]
 		end
 	end
@@ -36716,6 +37051,15 @@ function B.try_auto_socket_loose(sync_only)
 			B.place_socket(nil, hint, ent, best_sock.item, best_sock.sock, nil, t)
 		end
 		return
+	end
+	local loose_n = 0
+	for _, af in ipairs(hero_affs) do
+		if not B.slotted_affixes[af.idx] then loose_n = loose_n + 1 end
+	end
+	if loose_n > 0 and t >= (B.loose_diag_next or 0) then
+		B.loose_diag_next = t + 10
+		Log.Write(string.format("[Build] Loose hero affix idle: hero_affs=%d hero_sock=%d filled_hero=%d mgr=%s avail=%d inv=%s",
+			#hero_affs, #hero_sock, filled_hero_total, tostring(mgr_has_data), #available, tostring(any_inv)))
 	end
 	B.loose_open_next = t + 1.5
 end
@@ -36863,16 +37207,17 @@ local function send_purchase(pick, way, forced_part)
 			end
 		end
 		if is_free_craft then
-			if way == 1 and item_id then
+			if way == 1 and (rid or item_id) then
+				local nid = rid or item_id
 				net.send("dark_carnival_buy_item", {
-					{"item_id", item_id},
+					{"item_id", nid},
 					{"affix_id", -1},
 					{"affix_level", 0},
 					{"shop_item_index", -1},
 					{"shop_component_index", -1},
 				})
-				Log.Write(string.format("[Build] Бесплатный крафт 0g (net #%d): %s (way=1)",
-					math.floor(item_id), tostring(pick.item):gsub("^item_", "")))
+				Log.Write(string.format("[Build] Бесплатный крафт 0g (net %s#%d): %s (way=1)",
+					rid and "recipe " or "", math.floor(nid), tostring(pick.item):gsub("^item_", "")))
 				return true, nil
 			end
 			if way <= 3 and not pick.synthetic then
@@ -36882,18 +37227,19 @@ local function send_purchase(pick, way, forced_part)
 						tostring(pick.item or "?"):gsub("^item_", "")))
 					return true, nil
 				end
-				if not no_click then return false, nil end
+				if not no_click and not rid then return false, nil end
 			end
-			if rid then
+			local fid = (way >= 4 and rid and item_id) and item_id or rid
+			if fid then
 				net.send("dark_carnival_buy_item", {
-					{"item_id", rid},
+					{"item_id", fid},
 					{"affix_id", -1},
 					{"affix_level", 0},
 					{"shop_item_index", -1},
 					{"shop_component_index", -1},
 				})
-				Log.Write(string.format("[Build] Бесплатный крафт 0g (net recipe #%d): %s (way=4)",
-					math.floor(rid), rec_name:gsub("^item_recipe_", "")))
+				Log.Write(string.format("[Build] Бесплатный крафт 0g (net %s#%d): %s (way=%d)",
+					fid == rid and "recipe " or "", math.floor(fid), tostring(pick.item):gsub("^item_", ""), way))
 				return true, nil
 			end
 			return false, "free craft failed"
@@ -39997,7 +40343,7 @@ journal:ToolTip(ru and "Пишет в dc_selfplay_trace.log цели, решен
 	or "Writes targets, exit decisions, room and shop summaries to dc_selfplay_trace.log.")
 local status = group:Find("Run summary") or group:Label("Run summary")
 local detail = group:Find("Last death") or group:Label("Last death")
-local current, was_alive, last_hit, sample, next_read, next_result, my_hero
+local current, was_alive, last_hit, sample, next_read, next_result, my_hero, resume, gr_proxy
 local file = Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\dc_pilot_runs.jsonl"
 local ckpt = file:gsub("%.jsonl$", "_current.json")
 local write_err = nil
@@ -40061,6 +40407,10 @@ local function recover()
 	if raw == "" then return end
 	local ok_d, saved = pcall(json.decode, json, raw)
 	if ok_d and type(saved) == "table" and type(saved.deaths) == "table" then
+		if saved.result == "active" and saved.reloaded then
+			resume = saved
+			return
+		end
 		if saved.result == "active" then saved.result = "crash" end
 		local ok_e, line = pcall(json.encode, json, saved)
 		local out = ok_e and line and io.open(file, "ab")
@@ -40145,6 +40495,32 @@ local function post_result()
 	if win ~= loss then return win and "win" or "loss" end
 end
 
+local function engine_outcome(lobby_only)
+	local winner
+	local ok_l, raw = pcall(GameRules.GetLobbyObjectJson)
+	local mo = ok_l and type(raw) == "string" and raw:match('"match_outcome"%s*:%s*"?([%w_]+)')
+	if mo == "2" or mo and mo:find("RadVictory", 1, true) then winner = 2 end
+	if mo == "3" or mo and mo:find("DireVictory", 1, true) then winner = 3 end
+	local src = winner and "lobby" or "winner"
+	if not winner and not lobby_only then
+		if not (gr_proxy and Entities.Contains(gr_proxy)) then
+			gr_proxy = nil
+			for _, e in ipairs(Entities.GetAll() or {}) do
+				if Entity.GetClassName(e) == "CDOTAGamerulesProxy" then gr_proxy = e break end
+			end
+		end
+		if gr_proxy then
+			for _, fld in ipairs({"m_pGameRules.m_nGameWinner", "m_nGameWinner"}) do
+				local ok_w, w = pcall(Entity.GetField, gr_proxy, fld, false)
+				if ok_w and (w == 2 or w == 3) then winner = w break end
+			end
+		end
+	end
+	if not winner then return end
+	local team = my_hero and Entities.Contains(my_hero) and Entity.GetTeamNum(my_hero) or 2
+	return winner == team and "win" or "loss", src
+end
+
 function history.OnEntityHurt(data)
 	if not current or not data or not data.target or data.target ~= my_hero or not data.damage or data.damage <= 0 then return end
 	if not shared.run.on or not Engine.IsInGame() or Engine.GetLevelNameShort() ~= "camp" then return end
@@ -40201,9 +40577,15 @@ function history.OnFrame()
 	next_result = os.clock() + 0.6
 	if not Engine.IsInGame() or Engine.GetLevelNameShort() ~= "camp" then return end
 	if GameRules.GetGameState() ~= Enum.GameState.DOTA_GAMERULES_STATE_POST_GAME then return end
-	local ok, result = pcall(post_result)
+	if shared.final_boss_killed then current.final_boss = true end
+	local ok, result, src = pcall(engine_outcome)
+	if not (ok and result) then
+		ok, result = pcall(post_result)
+		src = "panel"
+	end
 	if ok and result then
 		current.result = result
+		Log.Write("[CarnivalPilot] run result " .. result .. " (" .. tostring(src) .. ")")
 		refresh(current)
 	end
 end
@@ -40240,6 +40622,18 @@ function history.OnUpdate()
 	if not hero or not Entities.Contains(hero) then return end
 	my_hero = hero
 	local alive = Entity.IsAlive(hero)
+	if not current and resume then
+		local r = resume
+		resume, current = nil, r
+		if r.hero == NPC.GetUnitName(hero) and type(r.last) == "number" and os.time() - (tonumber(r.reloaded) or 0) <= 600 and t >= r.last - 1 and t - r.last <= 90 then
+			r.reloaded = nil
+			next_result = 0
+			checkpoint()
+			Log.Write(string.format("[CarnivalPilot] run resumed after reload, deaths %d", #r.deaths))
+		else
+			finish("reload")
+		end
+	end
 	if not current then
 		if not alive then return end
 		current = {hero = NPC.GetUnitName(hero), started = os.time(), first = t, deaths = {}, result = "active"}
@@ -40270,11 +40664,28 @@ end
 
 function history.OnGameEnd()
 	shared.round_num = nil
+	local pending = resume ~= nil and not current
+	if pending then
+		current, resume = resume, nil
+		if os.time() - (tonumber(current.reloaded) or 0) > 600 then finish("reload") end
+	end
+	if current and current.result == "active" then
+		local ok, result = pcall(engine_outcome, true)
+		result = ok and result or (current.final_boss or shared.final_boss_killed) and "win" or nil
+		if result then
+			current.result = result
+			Log.Write("[CarnivalPilot] run result " .. result .. " at game end")
+		end
+	end
 	finish("unknown")
 end
 
 function history.OnPreReload()
-	finish("reload")
+	if current then
+		current.reloaded = os.time()
+		checkpoint()
+		current = nil
+	end
 end
 
 pcall(probe)
@@ -40899,6 +41310,7 @@ local function reset_match()
 	match.team_auras = {}
 	shared.tg_safe_leave = nil
 	shared.final_boss_killed = nil
+	shared.run_stage = nil
 end
 
 local function read_dota_duration()
@@ -40947,6 +41359,11 @@ local function parse_int_label(txt)
 	end
 	local clean = s:gsub("[%s,]", "")
 	return tonumber(clean:match("^(%d+)$"))
+end
+
+local function final_stage()
+	local s = tostring(shared.run_stage ~= "" and shared.run_stage or match.stage or ""):lower()
+	return s:find("cogliacci_transformed", 1, true) or s:find("ringmaster", 1, true) or s:find("final", 1, true)
 end
 
 local function read_post_game_ui(want_hero, want_persona, want_match_id, expect_diff, expect_dur)
@@ -42427,7 +42844,8 @@ function tg.OnFrame()
 			local outcome = shared.tg_safe_leave and "safe_leave"
 				or pg.outcome
 				or (shared.final_boss_killed and "win")
-				or "loss"
+				or (not final_stage() and "loss")
+				or "unknown"
 			send_match_log(outcome, pg)
 		end
 	else
@@ -42648,7 +43066,7 @@ function tg.OnGameEnd()
 
 		local fb_out = shared.tg_safe_leave and "safe_leave"
 			or (shared.final_boss_killed and "win")
-			or (match.was_post_game and "loss")
+			or (match.was_post_game and not final_stage() and "loss")
 			or "unknown"
 		match.pending_post = {
 			snap = snap,
