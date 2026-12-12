@@ -143,7 +143,7 @@ function postReport(req, res) {
     const comment = String(r.comment || '').slice(0, 4000).trim();
     if (!comment) { console.log('report rejected empty comment', size); res.writeHead(400); return res.end('{"error":"empty comment"}'); }
     const id = new Date(t).toISOString().replace(/[-:]/g, '').replace(/\..*/, '') + '-' + crypto.randomBytes(3).toString('hex');
-    const doc = { at: new Date(t).toISOString(), comment, version: String(r.version || '').slice(0, 40), hero: String(r.hero || '').slice(0, 80), state: String(r.state || '').slice(0, 200), log: String(r.log || '').slice(0, MAX_BODY), done: false };
+    const doc = { at: new Date(t).toISOString(), manual: /dc-bugreport/i.test(req.headers['user-agent'] || ''), comment, version: String(r.version || '').slice(0, 40), hero: String(r.hero || '').slice(0, 80), state: String(r.state || '').slice(0, 200), log: String(r.log || '').slice(0, MAX_BODY), done: false };
     try {
       fs.mkdirSync(REPORTS, { recursive: true });
       fs.writeFileSync(path.join(REPORTS, id + '.json'), JSON.stringify(doc));
@@ -208,8 +208,10 @@ function adminPage(req, res, url) {
   res.end('<meta charset=utf-8><title>Bug reports</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}td{padding:6px 10px;border-bottom:1px solid #333;vertical-align:top}a{color:#8cf}</style><h2>Bug reports</h2><table>' + rows + '</table>');
 }
 
+const serveStats = require('./dashboard/stats.js').mount(REPORTS);
 http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
+  if (serveStats(req, res, url)) return;
   if (url === '/dc_smart_builds.json' || url === '/report') console.log('hit', req.method, url, String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim().replace(/\d+$/, 'x'), String(req.headers['user-agent'] || '').slice(0, 40));
   if (url === '/report' && req.method === 'POST') return postReport(req, res);
   if (url === '/reports' || url.startsWith('/reports/')) return adminPage(req, res, url);

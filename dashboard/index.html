@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carnival Pilot • Статистика забегов</title>
+<link rel="stylesheet" href="/stats/style.css">
+<script src="/stats/app.js" defer></script>
+</head>
+<body>
+<header><div class="wrap line">
+<div class="brand"><svg viewBox="0 0 48 44" fill="currentColor" width="41" aria-hidden="true"><path d="M2 10Q12 8 17 17L24 3 31 17Q36 8 46 10L39 29 24 42 9 29ZM9 17Q12 26 22 27 19 20 9 17M39 17Q29 20 26 27 36 26 39 17M17 31Q24 39 31 31Q24 34 17 31" fill-rule="evenodd"/><circle cx="24" cy="2" r="2"/><circle cx="2" cy="8" r="2"/><circle cx="46" cy="8" r="2"/></svg>Carnival Pilot</div>
+<div id="status" role="status">Загрузка данных…</div>
+<button id="refresh" aria-label="Обновить статистику" title="Обновить"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M20 15a8.5 8.5 0 0 1-16 1l-1-2"/></svg></button>
+</div></header>
+<main class="wrap">
+<div class="line title"><h1>Статистика забегов</h1>
+<div class="period" id="period"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button><button data-days="0" aria-pressed="true">Всё время</button></div>
+</div>
+<div class="filters">
+<select id="level" aria-label="Сложность"><option value="">Все сложности</option></select>
+<select id="hero" aria-label="Герой"><option value="">Все герои</option></select>
+<select id="round" aria-label="Финальный раунд"><option value="">Все раунды</option></select>
+<button id="reset">Сбросить</button>
+<span class="scope">Только автоотчёты</span>
+</div>
+<section id="totals" aria-label="Сводка"></section>
+<div id="empty" hidden></div>
+<div class="grid">
+<section class="chart">
+<div class="line"><h2>Исход по раундам</h2><div class="key"><i></i>Победы <i></i>Поражения</div></div>
+<div id="bars"></div>
+<div id="caption">Выберите раунд на графике для фильтрации</div>
+</section>
+<section><h2>Сложность</h2><div id="levels"></div></section>
+<section><div class="line"><h2>Мета героев</h2><select id="sort" aria-label="Сортировка героев"><option value="rank">По рейтингу</option><option value="n">По играм</option><option value="wr">По винрейту</option></select></div>
+<div id="heroes"></div>
+<p>Рейтинг учитывает размер выборки. До 3 игр герой остаётся вне рейтинга.</p></section>
+<section><div class="line"><h2>Где проигрывают</h2><span id="losses"></span></div>
+<div id="rooms"></div><p>Доля всех поражений в выборке по последней комнате забега.</p></section>
+</div>
+<details><summary>Как считается статистика</summary>
+<p>Учитываются только автоматические отчёты Carnival Pilot с результатом win или loss и соответствующей записью забега. Повторная отправка того же забега не увеличивает счётчик. Отчёты нескольких ботов одной команды считаются отдельно. Ручные жалобы, вылеты и неопределённые исходы исключены.</p>
+<p>Периоды считаются по дате получения отчёта в UTC. Раунд — последний зафиксированный в забеге. Победа на графике означает окончание всего забега на этом раунде. Комната поражения определяется по последнему состоянию героя или по журналу комнаты. Неизвестные значения остаются в общей статистике.</p>
+<p>Винрейт — доля побед среди завершённых забегов. Для рейтинга используем нижнюю границу 95% интервала Уилсона при 3 и более играх. Сравнивайте героев на одной сложности. Обновление каждую минуту.</p></details>
+</main>
+</body></html>
