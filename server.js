@@ -155,14 +155,38 @@ function postReport(req, res) {
   });
 }
 
+function splitLog(log) {
+  const out = { runs: '', debug: '', trace: '' };
+  let rest = String(log || '');
+  const th = '===== SELFPLAY TRACE =====';
+  const ti = rest.indexOf(th);
+  if (ti >= 0) { out.trace = rest.slice(ti + th.length).replace(/^\n/, ''); rest = rest.slice(0, ti); }
+  const rh = '===== RUNS dc_pilot_runs.jsonl =====';
+  if (rest.startsWith(rh)) {
+    const lines = rest.slice(rh.length).replace(/^\n/, '').split('\n');
+    let k = 0;
+    while (k < lines.length && lines[k].startsWith('{')) k++;
+    out.runs = lines.slice(0, k).join('\n');
+    rest = lines.slice(k).join('\n');
+  }
+  out.debug = rest.replace(/^\n+/, '').replace(/\n+$/, '');
+  return out;
+}
+const PARTS = { runs: 'dc_pilot_runs.jsonl', debug: 'debug.log', trace: 'dc_selfplay_trace.log' };
+
 function adminPage(req, res, url) {
   if (!authed(req)) { res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="reports"' }); return res.end('auth required'); }
-  const m = url.match(/^\/reports\/([\w-]+)(\/(log|done))?$/);
+  const m = url.match(/^\/reports\/([\w-]+)(\/(log|done|runs|debug|trace))?$/);
   if (m) {
     const file = path.join(REPORTS, m[1] + '.json');
     if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
     let r;
     try { r = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { res.writeHead(500); return res.end('corrupt report'); }
+    if (PARTS[m[3]]) {
+      const part = splitLog(r.log)[m[3]];
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename=' + m[1] + '_' + PARTS[m[3]] });
+      return res.end(part);
+    }
     if (m[3] === 'log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename=' + m[1] + '.log' }); return res.end(r.log); }
     if (m[3] === 'done' && req.method === 'POST') {
       r.done = !r.done;
@@ -172,8 +196,11 @@ function adminPage(req, res, url) {
       res.writeHead(303, { Location: '/reports' });
       return res.end();
     }
+    const sp = splitLog(r.log);
+    const links = Object.keys(PARTS).map(k => '<a href=/reports/' + m[1] + '/' + k + '>' + PARTS[k] + '</a> (' + Math.round(sp[k].length / 1024) + ' KB)').join(' &middot; ');
+    const secs = Object.keys(PARTS).filter(k => sp[k]).map(k => '<h3>' + PARTS[k] + ' <small>(last 40 KB)</small></h3><pre>' + esc(sp[k].slice(-40000)) + '</pre>').join('');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end('<meta charset=utf-8><title>' + m[1] + '</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}pre{white-space:pre-wrap;background:#1b1b1b;padding:12px}a{color:#8cf}</style><a href=/reports>&larr; all</a><h2>' + esc(r.at) + ' ' + esc(r.hero) + ' v' + esc(r.version) + '</h2><p><b>' + esc(r.comment) + '</b></p><p>' + esc(r.state) + '</p><p><a href=/reports/' + m[1] + '/log>download log</a> (' + Math.round(r.log.length / 1024) + ' KB)</p><pre>' + esc(r.log.slice(-60000)) + '</pre>');
+    return res.end('<meta charset=utf-8><title>' + m[1] + '</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}pre{white-space:pre-wrap;background:#1b1b1b;padding:12px;max-height:480px;overflow:auto}a{color:#8cf}</style><a href=/reports>&larr; all</a><h2>' + esc(r.at) + ' ' + esc(r.hero) + ' v' + esc(r.version) + '</h2><p><b>' + esc(r.comment) + '</b></p><p>' + esc(r.state) + '</p><p>' + links + ' &middot; <a href=/reports/' + m[1] + '/log>all in one</a> (' + Math.round(r.log.length / 1024) + ' KB)</p>' + secs);
   }
   const rows = listReports().map(r => '<tr style="opacity:' + (r.done ? .45 : 1) + '"><td>' + esc(r.at.replace('T', ' ').slice(0, 16)) + '</td><td>' + esc(r.hero) + '</td><td>' + esc(r.version) + '</td><td><a href=/reports/' + r.id + '>' + esc(r.comment.slice(0, 140)) + '</a></td><td><form method=post action=/reports/' + r.id + '/done><button>' + (r.done ? 'reopen' : 'fixed') + '</button></form></td></tr>').join('');
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
