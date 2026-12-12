@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.2.4"
+local DC_VERSION = "1.2.5"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -43095,6 +43095,7 @@ local BASE = "https://lua.vadymloves.beer/pilot/"
 local CFG = "dc_pilot_update"
 local NAME = "carnival_pilot.lua"
 local EVERY, RETRY, MIN_SIZE = 3600, 600, 500000
+local AUTO_RETRY, AUTO_RETRY_MAX = 90, 3
 
 local lang_w = Menu.Find("SettingsHidden", "", "", "", "Main", "Language")
 local lang_n = lang_w and lang_w:List()[lang_w:Get() + 1]
@@ -43111,7 +43112,14 @@ local S = RU and {
 	err_write = "Cannot write the script file", err_path = "Script file not found",
 }
 
-local st = {st = "idle", latest = nil, err = nil, next_check = 0, first = true, path = nil, reload_at = nil, shown = nil}
+local st = {st = "idle", latest = nil, err = nil, next_check = 0, first = true, path = nil, reload_at = nil, shown = nil, retry_at = nil, retries = 0}
+
+local function plan_retry()
+	if not upd.ui_auto:Get() or st.retries >= AUTO_RETRY_MAX then return end
+	st.retries = st.retries + 1
+	st.retry_at = os.clock() + AUTO_RETRY
+	Log.Write(string.format("[CarnivalPilot] update failed (%s), retry %d/%d in %ds", tostring(st.err), st.retries, AUTO_RETRY_MAX, AUTO_RETRY))
+end
 
 local function num(v)
 	local a, b, c = tostring(v or ""):match("^(%d+)%.(%d+)%.(%d+)$")
@@ -43183,6 +43191,7 @@ local function check(manual)
 			return
 		end
 		Config.WriteInt(CFG, "checked", os.time())
+		if st.latest ~= v then st.retries, st.retry_at = 0, nil end
 		st.latest = v
 		if num(v) <= num(DC_VERSION) then
 			st.st = "latest"
@@ -43210,6 +43219,7 @@ install = function()
 	end, function(body, got)
 		if not body then
 			st.st, st.err = "error", got and "err_file" or "err_net"
+			plan_retry()
 			return
 		end
 		local old = read(path)
@@ -43232,7 +43242,7 @@ install = function()
 			end
 			pcall(os.remove, tmp)
 		end
-		st.st = "done"
+		st.st, st.retries, st.retry_at = "done", 0, nil
 		Log.Write("[CarnivalPilot] updated to " .. want)
 	end)
 end
@@ -43259,7 +43269,15 @@ end
 
 function upd.OnFrame()
 	local now = os.clock()
-	if (st.st == "checking" or st.st == "loading") and now - (st.since or now) > 45 then st.st, st.err = "error", "err_net" end
+	if (st.st == "checking" or st.st == "loading") and now - (st.since or now) > 45 then
+		local was = st.st
+		st.st, st.err = "error", "err_net"
+		if was == "loading" then plan_retry() end
+	end
+	if st.retry_at and now >= st.retry_at then
+		st.retry_at = nil
+		if st.st == "error" and upd.ui_auto:Get() then install() end
+	end
 	if st.reload_at and now >= st.reload_at then
 		st.reload_at = nil
 		pcall(Engine.ReloadScriptSystem)
