@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.2.1"
+local DC_VERSION = "1.2.2"
 
 local __loaders, __loaded = {}, {}
 local function __require(name)
@@ -2164,6 +2164,7 @@ function team.formation_cost(fctx, x, y)
 	return c
 end
 local PRIO_PATTERNS = {
+	{"death_prophet", 770},
 	{"stun_frog", 760},
 	{"bubble_frog", 745},
 	{"bubble_cannon", 745},
@@ -16131,6 +16132,7 @@ end
 
 local CASTER_REACH = {
 	npc_dota_dark_carnival_stun_frog = 650,
+	npc_dota_dark_carnival_death_prophet = 750,
 }
 
 local SHOOTERS = {
@@ -16140,6 +16142,7 @@ local SHOOTERS = {
 local DECOY_KEYS = {"coffin", "casket", "tombstone", "crypt", "summon_box", "summoning"}
 
 local DANGER_W = {
+	death_prophet = 2.0,
 	frog_shaman = 1.8,
 	giga_melee_frog = 2.0,
 	giga_frog = 1.8,
@@ -17435,7 +17438,7 @@ function PILOT.rank(tm, u, d, dps, reach, support, t, boss_on)
 	end
 	if u.caster or u.ranged then value = value * 1.12 end
 	if u.npc == run.focus then value = value * 1.18 end
-	local priority = u.hero and 3 or u.big and spot.is_boss_unit(u.name, u.npc) and 2 or u.big and boss_on and 1 or (u.name or ""):find("pie_catapult", 1, true) and 2 or 0
+	local priority = u.hero and 3 or u.big and spot.is_boss_unit(u.name, u.npc) and 2 or u.big and boss_on and 1 or (u.name or ""):find("pie_catapult", 1, true) and 2 or (u.name or ""):find("death_prophet", 1, true) and 2 or 0
 	return priority + value / (1 + value), ttk
 end
 
@@ -17885,7 +17888,7 @@ function PILOT.vitals(hero, t)
 end
 
 function PILOT.step(c)
-	if not (ui.pilot and ui.pilot:Get()) or (c.boss and c.hp >= (run.pilot and 0.45 or 0.3)) or fight.brawl then
+	if not (ui.pilot and ui.pilot:Get()) or (c.boss and c.hp >= (c.ranged and 0.45 or 0.3) + (run.pilot and 0.15 or 0)) or fight.brawl then
 		run.pilot = nil
 		return false
 	end
@@ -17993,6 +17996,24 @@ function PILOT.step(c)
 	else
 		ex = PILOT.exit_pos(hero, c.goal or c.anchor, c.goal_final, c.pos.z)
 	end
+	local away
+	if c.boss and not team_pt and not c.free_kite and not (c.goal or c.goal_final) and (mode == "escape" or mode == "panic") then
+		local bx, by, bd
+		for _, u in ipairs(c.units) do
+			if u.big and u.x and u.y then
+				local d = fight.dist(c.hx, c.hy, u.x, u.y)
+				if not bd or d < bd then bx, by, bd = u.x, u.y, d end
+			end
+		end
+		if bd and bd > 1 then
+			local a0 = math.atan(c.hy - by, c.hx - bx)
+			for _, da in ipairs({0, 0.6, -0.6}) do
+				local x, y = c.hx + math.cos(a0 + da) * 750, c.hy + math.sin(a0 + da) * 750
+				if plates.grid_ok(x, y, c.pos.z) then away = Vector(x, y, c.pos.z) break end
+			end
+		end
+	end
+	ex = ex or away
 	if mode == "panic" then
 		if PILOT.panic(c, ex, ttd < 1.5) then return true end
 		log("pilot", "panic -> escape", "nothing left to cast")
@@ -18002,6 +18023,7 @@ function PILOT.step(c)
 	if mode == "escape" then
 		local dest = ex
 		if not team_pt and not c.free_kite and c.anchor and not (c.goal_final or c.goal) then dest = PILOT.exit_pos(hero, nil, nil, c.pos.z) end
+		dest = dest or away
 		if p.em_try and not c.pending then
 			p.em_try = nil
 			if #c.units > 0 and not PILOT.held(hero) and PILOT.panic(c, dest, true) then return true end
@@ -33091,14 +33113,6 @@ function B.life_urgent(life)
 	return left <= 1 or (left == 2 and B.is_late_shop())
 end
 
-function B.life_deferred(life, money)
-	if not life or B.life_urgent(life) then return false end
-	if (life.filled or 0) >= 2 and not B.is_late_shop() then return true end
-	local st = shop.save_target
-	local price = life.price or life.cost or 0
-	return st ~= nil and st.kind ~= "life" and (st.cost or 0) > 0 and (money or 0) - price < st.cost
-end
-
 local function life_option(life)
 	local urgent = B.life_urgent(life)
 	life.cost = life.price
@@ -33462,7 +33476,7 @@ local function plan_shop(options, money, inventory, prof)
 	end
 	for _ = 1, #options do
 		if #picked >= 10 then break end
-		local priority = life and not life.order and money >= life.cost and not B.life_deferred(life, money)
+		local priority = life and not life.order and money >= life.cost
 		local urgent = priority and B.life_urgent(life)
 		state.money = money
 		local lam = eff_lambda(money, state)
@@ -33496,7 +33510,7 @@ local function plan_shop(options, money, inventory, prof)
 				end
 				if not blocked_by_save then
 					local net = quality_ok(o) and (o.gain - lam * o.cost) or -9999
-					if net > 0 and (not priority or (not urgent and B.before_life(o))) and (not best or net > best_net) then
+					if net > 0 and (not priority or (not urgent and B.before_life(o) and money - o.cost >= life.cost)) and (not best or net > best_net) then
 						best, best_net = o, net
 					end
 					o.net = net
@@ -35601,6 +35615,16 @@ function B.slot_aug_worth(slot, nm, v)
 	return best
 end
 
+function B.finish_cost(tgt, nm)
+	local inside = {}
+	for _, p in ipairs((ITEM_DATA[nm] or {}).parts or {}) do inside[p] = true end
+	local cost = 0
+	for _, p in ipairs((ITEM_DATA[tgt] or {}).parts or {}) do
+		if not inside[p] and B.count_owned(p) == 0 then cost = cost + ((ITEM_DATA[p] or {}).c or 0) end
+	end
+	return cost
+end
+
 function B.disassemble_duals_for_trident(t)
 	local hero = Heroes.GetLocal()
 	local player = Players and Players.GetLocal and Players.GetLocal() or nil
@@ -35612,7 +35636,7 @@ function B.disassemble_duals_for_trident(t)
 		local nm = it and Ability.GetName(it)
 		local blk, tgt = B.dual_blocks_trident(nm, v)
 		local need = blk and B.DISASM_FOR[tgt][nm]
-		if blk and (need == true or B.count_owned(need) == 0) and B.slot_aug_worth(slot, nm, v) <= 300 then
+		if blk and (need == true or B.count_owned(need) == 0) and B.slot_aug_worth(slot, nm, v) <= 300 and gold() - (ui.max_lives:Get() and not buyer.skip["life:0"] and shop.specials and shop.specials.life and shop.specials.life.price or 0) >= B.finish_cost(tgt, nm) then
 			local ok_d, can_d = pcall(Item.IsDisassemblable, it)
 			local key = Entity.GetIndex(it)
 			local rec = buyer.disasm[key] or {at = 0, n = 0}
@@ -35645,7 +35669,7 @@ function B.unlock_reserved_parts(t, only)
 	end
 	buyer.unlock = buyer.unlock or {}
 	local found = false
-	for tgt in pairs(B.DISASM_FOR) do
+	for tgt in pairs(only and {[only] = true} or B.DISASM_FOR) do
 		local td = ITEM_DATA[tgt]
 		if td and td.parts and (not only or only == tgt) and not have[tgt] then
 			local rk = (tgt:gsub("^item_", ""):gsub("^dc_", ""))
@@ -37007,9 +37031,11 @@ local function log_shop_plan(money)
 	local gnote = money == 0 and ("/" .. tostring(B.last_gold_src or "?")) or ""
 	local ph = B.build_phase(shop.state, shop.view)
 	local ph_ru = ph == "affixes" and "примочки" or (ph == "upgrade" and "апгрейд" or "сбор")
-	Log.Write(string.format("[Build] План (%s, gold=%d%s, offers=%d, items=%d/%d [%s], lam=%.2f): %s%s%s",
+	local lf = shop.specials and shop.specials.life
+	local life_txt = lf and string.format(" | life %d/%d %dg", math.floor(lf.filled or 0), math.floor(lf.total or 0), math.floor(lf.price or 0)) or " | life -"
+	Log.Write(string.format("[Build] План (%s, gold=%d%s, offers=%d, items=%d/%d [%s], lam=%.2f): %s%s%s%s",
 		src, math.floor(money), gnote, math.floor(off_n), math.floor(cap_n), math.floor(B.max_items_cap()), ph_ru, shop.lambda or 0.95,
-		#items > 0 and table.concat(items, " ") or "копить", save_txt, craft_txt))
+		#items > 0 and table.concat(items, " ") or "копить", save_txt, craft_txt, life_txt))
 end
 
 local function auto_buy()
@@ -37323,7 +37349,7 @@ local function auto_buy()
 	local life = shop.specials and shop.specials.life
 	local life_key = life and pick_key(life) or "life:0"
 	local want_max_life = ui.max_lives:Get() and life and life.price and life.price > 0 and not buyer.skip[life_key]
-	local can_buy_life = want_max_life and money >= life.price and not B.life_deferred(life, money)
+	local can_buy_life = want_max_life and money >= life.price
 	local pick
 	if can_buy_life and B.life_urgent(life) then
 		pick = life
@@ -37332,7 +37358,7 @@ local function auto_buy()
 		for i, p in ipairs(shop.picked or {}) do
 			if can_buy_life and i > 1 then break end
 			local k = pick_key(p)
-			local core = B.before_life(p)
+			local core = can_buy_life and B.before_life(p) and money - math.max(p.cost or 0, p.parts_sum or 0) >= life.price
 			if not buyer.skip[k] and p.kind ~= "life" and (not can_buy_life or core) then
 				if p.kind == "craft" and (p.cost or 0) <= money then
 					if buyer.craft_disabled then
@@ -37601,7 +37627,9 @@ function build.OnUpdate()
 	B.tick_close_grid()
 	if selfplay_on() and t_upd >= (B._unlock_next or 0) then
 		B._unlock_next = t_upd + 0.5
-		B.unlock_reserved_parts(t_upd)
+		if not B.unlock_reserved_parts(t_upd) and not is_shop then
+			for dual in pairs(B.DUAL_SWORDS) do B.unlock_reserved_parts(t_upd, dual) end
+		end
 	end
 	B.check_socket_moves(t_upd)
 	if buyer.pending_tool or buyer.tool_job or (buyer.socket and buyer.socket.tool_visit) then
