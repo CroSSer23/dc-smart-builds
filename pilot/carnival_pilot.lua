@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.3.5"
+local DC_VERSION = "1.3.6"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -12037,6 +12037,7 @@ local function order(kind, target, pos, ability, skip_clip)
 		ext.last_cmd = pos and {hero = hero, id = TAG, kind = kind, pos = Vector(pos.x, pos.y, pos.z or 0), t = t} or nil
 	elseif kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET and target then
 		ext.last_cmd = {hero = hero, id = TAG, kind = kind, target = target, t = t}
+		run.atk_order_t = t
 	else
 		ext.last_cmd = nil
 	end
@@ -12083,7 +12084,7 @@ end
 
 local path_length
 
-local function stalled(pos, goal, patience)
+local function stalled(pos, goal, patience, loiter)
 	local p = run.progress
 	local d = path_length and path_length(pos, goal) or (pos - goal):Length2D()
 	local t = now()
@@ -12096,6 +12097,26 @@ local function stalled(pos, goal, patience)
 	end
 	if d < p.best - 100 then p.best, p.best_pos, p.since = d, pos, t end
 	local still_walking = (t - p.moved_at) < 3.5 and (t - p.since) < (patience or 6) * 2.5
+	if loiter and d > 700 then
+		local L = run.loiter
+		if (run.atk_order_t or 0) > t then run.atk_order_t = nil end
+		if not L or t - L.last > 2.5 or t < L.last then
+			L = {x = pos.x, y = pos.y, t = t, last = t, hold = 0}
+			run.loiter = L
+		end
+		L.last = t
+		if t < L.hold and L.fired and L.fired ~= loiter then
+			L.fired = nil
+			return true, p.best_pos, t - p.since
+		end
+		if (pos.x - L.x) ^ 2 + (pos.y - L.y) ^ 2 > 810000 or (run.atk_order_t or 0) > L.t then
+			L.x, L.y, L.t = pos.x, pos.y, t
+		elseif t - L.t > (patience or 6) + 4 then
+			log("loiter: no net progress", loiter, string.format("%.1fs near %.0f,%.0f", t - L.t, L.x, L.y))
+			L.hold, L.fired, L.x, L.y, L.t = t + 1.5, loiter, pos.x, pos.y, t
+			return true, p.best_pos, t - p.since
+		end
+	end
 	return (not still_walking) and (t - p.since > (patience or 6)), p.best_pos, t - p.since
 end
 
@@ -19307,7 +19328,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 					end
 				end
 			end
-			if stalled(pos, nvec, 3.0) then
+			if stalled(pos, nvec, 3.0, not is_boss_stage and "fight") then
 				if boss_chase and nearest == boss_chase and #units > 1 then
 					if nearest == run.coffin_tgt then spot.mark_bad_target(nearest.npc, t, 6) end
 					run.boss_block_until = t + 2.5
@@ -26709,7 +26730,7 @@ local function stage_step(hero)
 		end
 		if target then
 			local tvec = Vector(target.x, target.y, pos.z)
-			if stalled(pos, tvec, 2.8) then
+			if stalled(pos, tvec, 2.8, not is_boss_stage and "hunt") then
 				spot.mark_bad_target(target.npc, t_now, 9)
 				run.progress, run.walk_direct = nil, nil
 				log("unreachable hunt target skipped", target.name or "?")
@@ -38467,7 +38488,6 @@ function B.try_auto_socket_loose(sync_only)
 		local ent = B.live_affix(target_aff.idx, handles[target_aff.idx], target_aff.name)
 		local ent_ow = ent and Entity.GetOwner(ent)
 		if ent and (ent_ow == nil or ent_ow == hero) then
-			if not in_inv[target_aff.idx] and B.open_loose_ui(target_aff.idx, t) then return end
 			B.place_socket(nil, hint, ent, best_sock.item, best_sock.sock, nil, t)
 		end
 		return
@@ -38476,7 +38496,6 @@ function B.try_auto_socket_loose(sync_only)
 	for _, af in ipairs(hero_affs) do
 		if not B.slotted_affixes[af.idx] then loose_n = loose_n + 1 end
 	end
-	if loose_n > 0 and B.open_loose_ui("idle:" .. loose_n, t) then B.loose_open_next = t + 1.5 return end
 	if loose_n > 0 and t >= (B.loose_diag_next or 0) then
 		B.loose_diag_next = t + 10
 		Log.Write(string.format("[Build] Loose hero affix idle: hero_affs=%d hero_sock=%d filled_hero=%d mgr=%s avail=%d inv=%s",
