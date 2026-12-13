@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.2.6"
+local DC_VERSION = "1.2.7"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -25139,6 +25139,7 @@ local function airlock_step(hero)
 			return true
 		end
 		if cd > 360 then
+			if cd < (cw.best_d or math.huge) - 60 then cw.best_d, cw.started = cd, t end
 			walk_to(cpos)
 			return true
 		end
@@ -25396,6 +25397,11 @@ local function airlock_step(hero)
 	run.chest_watch = nil
 	run.talk_watch = nil
 	run.approach_watch = nil
+	if run.in_airlock and os.clock() < (shared.orb_pump_hold_until or 0) and now() - (run.airlock_at or now()) < 120 then
+		if NPC.IsRunning(hero) then order(ORDER.DOTA_UNIT_ORDER_STOP) end
+		set_task("hold", "orb pump")
+		return true
+	end
 	if wants("StandOnPressurePlate") or run.in_airlock then
 		if stand_on_plate(hero) then return true end
 	end
@@ -28591,6 +28597,27 @@ do
 	ui.profile = dbg_menu:Find("Profile Shop Performance") or dbg_menu:Switch("Profile Shop Performance", false, "\u{f201}")
 	ui.profile:ForceLocalization(S.profile)
 	ui.profile:ToolTip(S.profile_tip)
+	local ru = language_code == "ru"
+	ui.orb_probe = dbg_menu:Find("Invoker Orb Probe") or dbg_menu:Button("Invoker Orb Probe", function() end)
+	ui.orb_probe:SetCallback(function() ui.orb_probe_req = true end)
+	ui.orb_probe:ForceLocalization(ru and "Проба сфер Инвокера (БЕТА, непротестовано)" or "Invoker orb probe (BETA, untested)")
+	ui.orb_probe:ToolTip(ru and "Убирает предмет с примочкой на сферу в рюкзак и возвращает (число циклов и паузу задают ползунки ниже), пишет статы в лог [OrbProbe]" or "Moves the orb-augment item to the backpack and back (cycles and delay from the sliders below), logs stats as [OrbProbe]")
+	ui.local_cheats = dbg_menu:Find("Local Test Cheats") or dbg_menu:Switch("Local Test Cheats", false, "\u{f0e7}")
+	ui.local_cheats:ForceLocalization(ru and "Читы для локального теста" or "Local test cheats")
+	ui.local_cheats:ToolTip(ru and "sv_cheats, god mode, host_timescale 3. Только в своём лобби. Выключение возвращает timescale 1" or "sv_cheats, god mode, host_timescale 3. Own lobby only. Off restores timescale 1")
+	ui.orb_auto = dbg_menu:Find("Invoker Orb Autotest") or dbg_menu:Button("Invoker Orb Autotest", function() end)
+	ui.orb_auto:SetCallback(function() ui.orb_auto_req = true end)
+	ui.orb_auto:ForceLocalization(ru and "Автотест сфер Инвокера (БЕТА, непротестовано)" or "Invoker orb autotest (BETA, untested)")
+	ui.orb_auto:ToolTip(ru and "Своё лобби: читы и timescale 3, бот фармит, пока примочка на сферу не встанет в предмет и не будет свободного слота рюкзака, потом timescale 1 и проба N циклов, лог [OrbProbe]" or "Own lobby: cheats and timescale 3, bot farms until an orb augment is socketed and a backpack slot is free, then timescale 1 and an N-cycle probe, log [OrbProbe]")
+	ui.orb_cycles = dbg_menu:Find("Orb Probe Cycles") or dbg_menu:Slider("Orb Probe Cycles", 1, 300, 20, "%d")
+	ui.orb_cycles:ForceLocalization(ru and "Циклов перекладки" or "Probe cycles")
+	ui.orb_cycles:ToolTip(ru and "Сколько раз убрать и вернуть предмет: и для пробы, и для автотеста" or "How many move-out/move-back cycles, for both probe and autotest")
+	ui.orb_delay = dbg_menu:Find("Orb Probe Delay") or dbg_menu:Slider("Orb Probe Delay", 1, 500, 80, "%dms")
+	ui.orb_delay:ForceLocalization(ru and "Пауза перекладки" or "Move delay")
+	ui.orb_delay:ToolTip(ru and "Пауза после каждой команды перемещения. Меньше = быстрее. Если статы начнут отставать или предмет не успевает переехать, подними" or "Pause after each move order. Lower = faster. Raise it if stats lag or moves fail")
+	ui.orb_pump = dbg_menu:Find("Orb Pump Between Rounds") or dbg_menu:Switch("Orb Pump Between Rounds", false)
+	ui.orb_pump:ForceLocalization(ru and "Качать сферу между раундами (БЕТА, непротестовано)" or "Orb pump between rounds (BETA, untested)")
+	ui.orb_pump:ToolTip(ru and "Invoker: в шлюзе между раундами перекладывает предмет с примочкой на сферу в рюкзак и обратно (каждая перекладка даёт статы). Это эксплойт, его могут заметить и наказать. Прерывается при враге в 1300, смерти, старте раунда или открытом магазине, предмет возвращается на место" or "Invoker: in the airlock between rounds moves the orb-augment item to the backpack and back (each move gives stats). This is an exploit and may be detected. Stops on an enemy within 1300, death, round start or open shop, the item is put back")
 end
 
 local font = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600)
@@ -32298,6 +32325,7 @@ function B.is_other_hero_ability(id)
 end
 
 local function augment_worth(aug, host, prof, v, state)
+	if (B.autotest or (ui.orb_pump and ui.orb_pump:Get() and hero_key() == "invoker")) and B.ORB_AFFIX[B.affix_name(aug) or ""] then aug.fit = "great" return 60000, false, true end
 	local rarity = aug.rarity or 1
 	if rarity < 0 then
 		local loss = 0
@@ -35201,8 +35229,627 @@ function B.find_offer(slot, item_name)
 	return nil
 end
 
+B.ORB_AFFIX = {
+	item_dark_carnival_affix_invoker_quas_level = "quas",
+	item_dark_carnival_affix_invoker_wex_level = "wex",
+	item_dark_carnival_affix_invoker_exort_level = "exort",
+}
+
+function B.orb_stats(hero)
+	local out = {}
+	for _, k in ipairs({"Strength", "Agility", "Intellect"}) do
+		local v
+		for _, fn in ipairs({"Get" .. k .. "Total", "Get" .. k}) do
+			if v == nil and type(Hero[fn]) == "function" then
+				local ok, r = pcall(Hero[fn], hero)
+				if ok and type(r) == "number" then v = r end
+			end
+		end
+		if v == nil and Entity.GetField then
+			for _, f in ipairs({"m_fl" .. k .. "Total", "m_fl" .. k}) do
+				if v == nil then
+					local ok, r = pcall(Entity.GetField, hero, f)
+					if ok and type(r) == "number" then v = r end
+				end
+			end
+		end
+		out[k] = v
+	end
+	for _, o in ipairs({"quas", "wex", "exort"}) do
+		local ab = NPC.GetAbility(hero, "invoker_" .. o) or NPC.GetAbility(hero, "invoker_" .. o .. "_dc")
+		local ok, lv = pcall(Ability.GetLevel, ab)
+		out[o] = ab and ok and lv or nil
+	end
+	return out
+end
+
+function B.orb_fmt(st)
+	local function f(v) return v and string.format("%.1f", v) or "?" end
+	return string.format("Q%s W%s E%s | STR %s AGI %s INT %s", tostring(st.quas), tostring(st.wex), tostring(st.exort),
+		f(st.Strength), f(st.Agility), f(st.Intellect))
+end
+
+function B.orb_move(hero, item, slot)
+	local hud = Panorama.GetPanelByName("DotaHud", false)
+	if not (hud and hud:IsValid()) then return false end
+	local js = string.format(
+		"try{var ot=(typeof dotaunitorder_t!=='undefined'&&dotaunitorder_t.DOTA_UNIT_ORDER_MOVE_ITEM)||19;var oi=(typeof PlayerOrderIssuer_t!=='undefined'&&PlayerOrderIssuer_t.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY)||3;if(typeof Game!=='undefined'&&Game.PrepareUnitOrders){Game.PrepareUnitOrders({OrderType:ot,TargetIndex:%d,AbilityIndex:%d,UnitIndex:%d,OrderIssuer:oi,Queue:false,ShowEffects:false});}}catch(e){}",
+		math.floor(slot), math.floor(Entity.GetIndex(item)), math.floor(Entity.GetIndex(hero)))
+	return pcall(Engine.RunScript, js, hud) == true
+end
+
+function B.orb_slot_of(hero, item)
+	local want = Entity.GetIndex(item)
+	for s = 0, 8 do
+		local it = NPC.GetItemByIndex(hero, s)
+		if it and Entities.Contains(it) and Entity.GetIndex(it) == want then return s end
+	end
+	return nil
+end
+
+function B.orb_probe_start(cycles, dl, known)
+	if buyer.socket or buyer.tool_job or B.socket_move or B.close_grid_plan or shop_open() then Log.Write("[OrbProbe] занят сокет/магазин, позже") return end
+	local hero = Heroes.GetLocal()
+	if not (hero and Entities.Contains(hero) and Entity.IsAlive(hero)) then Log.Write("[OrbProbe] нет живого героя") return end
+	if hero_key() ~= "invoker" then Log.Write("[OrbProbe] герой не Invoker: " .. hero_key()) return end
+	local handles, host, host_slot, orb, seen = {}, nil, nil, nil, nil
+	if known and known.item and Entities.Contains(known.item) then
+		local ks = B.orb_slot_of(hero, known.item)
+		if ks and ks <= 5 then host, host_slot, orb = known.item, ks, known.orb end
+	end
+	for idx, nm in pairs(host and {} or affix_set(handles)) do
+		local o = B.ORB_AFFIX[nm]
+		local aff = handles[idx]
+		if o and aff and Entities.Contains(aff) then
+			local owner = Entity.GetOwner(aff)
+			local slot = owner and owner ~= hero and Entities.Contains(owner) and B.orb_slot_of(hero, owner)
+			Log.Write(string.format("[OrbProbe] примочка %s lv=%s в %s слот %s", o, tostring(select(2, pcall(Ability.GetLevel, aff))),
+				owner and owner ~= hero and Entities.Contains(owner) and tostring(Ability.GetName(owner)) or "?", tostring(slot)))
+			if slot and slot <= 5 and not host then host, host_slot, orb = owner, slot, o end
+			seen = seen or o
+		end
+	end
+	local st0 = B.orb_stats(hero)
+	Log.Write("[OrbProbe] старт: " .. B.orb_fmt(st0))
+	if not host and seen then
+		local gv = read_grid(true)
+		for _, cell in ipairs(gv and gv.cells or {}) do
+			if cell.slot <= 5 and not host then
+				for _, sk in ipairs(cell.sockets or {}) do
+					local ab = (sk.ability or ""):lower()
+					local ti = (sk.title or ""):upper()
+					if ab:find("invoker_" .. seen, 1, true) or ti:find(seen:upper(), 1, true) then
+						local it = NPC.GetItemByIndex(hero, cell.slot)
+						if it and Entities.Contains(it) then host, host_slot, orb = it, cell.slot, seen end
+					end
+				end
+			end
+		end
+		if host then Log.Write(string.format("[OrbProbe] хост найден по окну гнёзд: слот %d", host_slot)) end
+	end
+	local scan
+	if not host and seen then
+		scan = {}
+		for s = 0, 5 do
+			local it = NPC.GetItemByIndex(hero, s)
+			if it and Entities.Contains(it) then scan[#scan + 1] = {item = it, slot = s} end
+		end
+		if #scan > 0 then
+			host, host_slot, orb = scan[1].item, scan[1].slot, seen
+			Log.Write(string.format("[OrbProbe] владелец примочки не виден, ищу перебором %d предметов по падению уровня %s", #scan, seen))
+		else
+			scan = nil
+		end
+	end
+	if not host then Log.Write("[OrbProbe] нет примочки на сферу в слотах 0-5") return end	local bp
+	for s = 6, 8 do
+		if not NPC.GetItemByIndex(hero, s) then bp = s break end
+	end
+	if not bp then Log.Write("[OrbProbe] рюкзак полон, освободи слот 6-8") return end
+	B.orb_probe = {hero = hero, item = host, name = Ability.GetName(host), home = host_slot, bp = bp, orb = orb,
+		cycle = 0, cycles = cycles or 3, phase = scan and "scan_out" or "out", scan = scan, scan_i = 1, at = 0, dl = dl or 0.35, deadline = 0, st0 = st0, base = st0, back_tries = 0}
+	Log.Write(string.format("[OrbProbe] предмет %s слот %d, сфера %s, рюкзак %d, циклов %d", B.orb_probe.name, host_slot, orb, bp, B.orb_probe.cycles))
+end
+
+function B.orb_probe_step(t)
+	local p = B.orb_probe
+	if not p then return false end
+	if p.pump then return B.orb_pump_step(p, t) end
+	local hero = p.hero
+	if not (Entities.Contains(hero) and Entities.Contains(p.item)) then
+		Log.Write("[OrbProbe] герой или предмет пропал, стоп")
+		B.orb_probe = nil
+		return false
+	end
+	if t < p.at then return true end
+	local cur = B.orb_slot_of(hero, p.item)
+	if p.phase == "scan_out" then
+		B.orb_move(hero, p.item, p.bp)
+		p.phase, p.at, p.deadline = "scan_wait", t + p.dl, t + 3
+	elseif p.phase == "scan_wait" then
+		if cur == p.bp then
+			local st1 = B.orb_stats(hero)
+			local was, now_lv = p.st0[p.orb] or 0, st1[p.orb] or 0
+			p.found = now_lv < was
+			Log.Write(string.format("[OrbProbe] перебор: %s слот %d -> %s %d->%d %s", tostring(p.name), p.home, p.orb, was, now_lv, p.found and "ЭТО ОН" or "нет"))
+			B.orb_move(hero, p.item, p.home)
+			p.phase, p.at, p.deadline = "scan_back", t + p.dl, t + 3
+		elseif t > p.deadline then
+			Log.Write("[OrbProbe] перебор: предмет не ушёл в рюкзак, стоп")
+			p.phase, p.at = "restore", t
+		else
+			p.at = t
+		end
+	elseif p.phase == "scan_back" then
+		if cur == p.home then
+			if p.found then
+				local st = B.orb_stats(hero)
+				p.st0, p.base, p.scan = st, st, nil
+				Log.Write(string.format("[OrbProbe] хост: %s слот %d, начинаю %d циклов", tostring(p.name), p.home, p.cycles))
+				p.phase, p.at = "out", t + p.dl * 2
+			else
+				p.scan_i = p.scan_i + 1
+				local nx = p.scan and p.scan[p.scan_i]
+				while nx and not Entities.Contains(nx.item) do
+					p.scan_i = p.scan_i + 1
+					nx = p.scan[p.scan_i]
+				end
+				if not nx then
+					Log.Write("[OrbProbe] перебор: ни один предмет в слотах 0-5 не снижает уровень сферы, стоп")
+					B.orb_probe = nil
+					return false
+				end
+				p.item, p.home, p.name = nx.item, nx.slot, Ability.GetName(nx.item)
+				p.phase, p.at = "scan_out", t + p.dl
+			end
+		elseif t > p.deadline then
+			Log.Write("[OrbProbe] перебор: предмет не вернулся, возвращаю")
+			p.phase, p.at = "restore", t
+		else
+			p.at = t
+		end
+	elseif p.phase == "out" then
+		B.orb_move(hero, p.item, p.bp)
+		p.phase, p.at, p.deadline = "wait_out", t + p.dl, t + 3
+	elseif p.phase == "wait_out" then
+		if cur == p.bp then
+			local st1 = B.orb_stats(hero)
+			if not p.pump or (p.cycle + 1) % 10 == 0 then Log.Write(string.format("[OrbProbe] #%d в рюкзаке: %s", p.cycle + 1, B.orb_fmt(st1))) end
+			B.orb_move(hero, p.item, p.home)
+			p.phase, p.at, p.deadline = "wait_back", t + p.dl, t + 3
+		elseif t > p.deadline then
+			Log.Write("[OrbProbe] предмет не ушёл в рюкзак за 3 с, стоп")
+			p.phase, p.at = "restore", t
+		else
+			p.at = t
+		end
+	elseif p.phase == "wait_back" then
+		if cur == p.home then
+			p.phase, p.at = "measure", t + p.dl * 2 + 0.05
+		elseif t > p.deadline then
+			Log.Write("[OrbProbe] предмет не вернулся за 3 с, возвращаю")
+			p.phase, p.at = "restore", t
+		else
+			p.at = t
+		end
+	elseif p.phase == "measure" then
+		local st2 = B.orb_stats(hero)
+		p.cycle = p.cycle + 1
+		local function d(k) return (st2[k] and p.st0[k]) and string.format("%+.1f", st2[k] - p.st0[k]) or "?" end
+		local okc, cd = pcall(Ability.GetCooldown, p.item)
+		if not p.pump or p.cycle % 10 == 0 then
+			Log.Write(string.format("[OrbProbe] #%d вернул: %s | дельта STR %s AGI %s INT %s | кд предмета %s",
+				p.cycle, B.orb_fmt(st2), d("Strength"), d("Agility"), d("Intellect"), okc and string.format("%.1f", cd or 0) or "?"))
+		end
+		local g = 0
+		for _, k in ipairs({"Strength", "Agility", "Intellect"}) do
+			if st2[k] and p.st0[k] then g = g + st2[k] - p.st0[k] end
+		end
+		p.pos = (p.pos or 0) + (g > 0.05 and 1 or 0)
+		p.st0 = st2
+		if p.cycle >= p.cycles then
+			local function tot(k) return (st2[k] and p.base[k]) and string.format("%+.1f", st2[k] - p.base[k]) or "?" end
+			local function avg(k) return (st2[k] and p.base[k]) and string.format("%+.2f", (st2[k] - p.base[k]) / p.cycle) or "?" end
+			Log.Write(string.format("[OrbProbe] итог за %d циклов: STR %s AGI %s INT %s", p.cycle, tot("Strength"), tot("Agility"), tot("Intellect")))
+			Log.Write(string.format("[OrbProbe] в среднем за цикл: STR %s AGI %s INT %s | рост в %d/%d циклах: %s", avg("Strength"), avg("Agility"), avg("Intellect"), p.pos, p.cycle, p.pos == p.cycle and "стабильно" or "нестабильно"))
+			B.orb_probe = nil
+			return false
+		end
+		p.phase, p.at = "out", t + p.dl
+	elseif p.phase == "restore" then
+		if cur == p.home or (cur and cur <= 5) then
+			Log.Write("[OrbProbe] предмет на месте, стоп")
+			B.orb_probe = nil
+			return false
+		end
+		p.back_tries = p.back_tries + 1
+		if p.back_tries > 10 then
+			Log.Write("[OrbProbe] не смог вернуть предмет из рюкзака, верни вручную: " .. tostring(p.name))
+			B.orb_probe = nil
+			return false
+		end
+		B.orb_move(hero, p.item, p.home)
+		p.at = t + 0.5
+	end
+	return true
+end
+
+function B.between_rounds()
+	local p = B._dc_hud
+	if not (p and p:IsValid()) then
+		local t = os.clock()
+		if t < (B._dc_hud_next or 0) then return false end
+		B._dc_hud_next = t + 1
+		local root = Panorama.GetPanelByName("DotaHud", false)
+		p = root and root:FindChildTraverse("DarkCarnivalGameHUD") or nil
+		B._dc_hud = p
+		if not p then return false end
+	end
+	return p:HasClass("Airlock") == true
+end
+
+function B.orb_pump_abort(hero)
+	if not ui.orb_pump:Get() then return "выключено" end
+	if not Entity.IsAlive(hero) then return "герой умер" end
+	if not B.between_rounds() then return "раунд начался" end
+	if shop_open() then return "открыт магазин" end
+	for _, u in ipairs(__require("assets.dc_fight").enemies(hero, Entity.GetAbsOrigin(hero), 1300) or {}) do
+		if u.npc and Entities.Contains(u.npc) and not NPC.IsIllusion(u.npc) then return "враг рядом " .. tostring(u.name) end
+	end
+	return nil
+end
+
+function B.orb_pump_free_bp(hero)
+	local free = {}
+	for s = 6, 8 do
+		if not NPC.GetItemByIndex(hero, s) then free[#free + 1] = s end
+	end
+	return free
+end
+
+function B.orb_pump_sig(hero)
+	local ids = {}
+	for s = 0, 5 do
+		local it = NPC.GetItemByIndex(hero, s)
+		if it and Entities.Contains(it) then ids[#ids + 1] = Entity.GetIndex(it) end
+	end
+	table.sort(ids)
+	return table.concat(ids, ",")
+end
+
+function B.orb_pump_resolve(hero, list)
+	local out = {}
+	for s = 0, 5 do
+		local it = NPC.GetItemByIndex(hero, s)
+		if it and Entities.Contains(it) then
+			local id = Entity.GetIndex(it)
+			for _, h in ipairs(list) do
+				if h.idx == id then out[#out + 1] = {item = it, idx = id, home = s, orb = h.orb, name = Ability.GetName(it)} end
+			end
+		end
+	end
+	return out
+end
+
+function B.orb_pump_save(p)
+	local list, names = {}, {}
+	for _, h in ipairs(p.hosts) do
+		list[#list + 1] = {idx = h.idx, orb = h.orb}
+		names[#names + 1] = string.format("%s (%s, слот %d)", tostring(h.name), tostring(h.orb), h.home)
+	end
+	B.orb_pump_cache = {sig = p.sig, hosts = list}
+	Log.Write("[OrbPump] предметы с примочкой на сферу: " .. (#names > 0 and table.concat(names, ", ") or "нет"))
+end
+
+function B.orb_pump_begin(hero, t)
+	if #B.orb_pump_free_bp(hero) == 0 then
+		local rnd = B.current_round()
+		if B.orb_pump_full_warn ~= rnd then
+			B.orb_pump_full_warn = rnd
+			Log.Write("[OrbPump] рюкзак полон, освободи слот 6-8")
+		end
+		B.orb_pump_next = t + 3
+		return
+	end
+	local handles, hosts, scan, nseen, open = {}, {}, {}, 0, false
+	for idx, nm in pairs(affix_set(handles)) do
+		local o, aff = B.ORB_AFFIX[nm], handles[idx]
+		if o and aff and Entities.Contains(aff) then
+			nseen = nseen + 1
+			local owner = Entity.GetOwner(aff)
+			local slot = owner and owner ~= hero and Entities.Contains(owner) and B.orb_slot_of(hero, owner)
+			if slot and slot <= 5 then
+				local oid, dup = Entity.GetIndex(owner), false
+				for _, h in ipairs(hosts) do if h.idx == oid then dup = true end end
+				if not dup then hosts[#hosts + 1] = {item = owner, idx = oid, home = slot, orb = o, name = Ability.GetName(owner)} end
+			else
+				open = true
+			end
+		end
+	end
+	if nseen == 0 then
+		B.orb_pump_cache, B.orb_pump_next = nil, t + 5
+		return
+	end
+	local p = {pump = true, hero = hero, round = B.current_round(), t0 = t, at = 0, cycle = 0, batches = 0, back_tries = 0,
+		moving = {}, rot = 1, sig = B.orb_pump_sig(hero) .. "|" .. nseen, dl = ui.orb_delay:Get() / 1000}
+	local c = B.orb_pump_cache
+	if c and c.sig == p.sig then
+		if #c.hosts == 0 then B.orb_pump_next = t + 5 return end
+		p.hosts = B.orb_pump_resolve(hero, c.hosts)
+		if #p.hosts < #c.hosts then B.orb_pump_cache = nil return end
+		p.base, p.phase = B.orb_stats(hero), "out"
+	else
+		if open then
+			for s = 0, 5 do
+				local it = NPC.GetItemByIndex(hero, s)
+				if it and Entities.Contains(it) then
+					local id, known = Entity.GetIndex(it), false
+					for _, h in ipairs(hosts) do if h.idx == id then known = true end end
+					if not known then scan[#scan + 1] = {item = it, idx = id, home = s, name = Ability.GetName(it)} end
+				end
+			end
+		end
+		p.hosts = hosts
+		if #scan > 0 then
+			p.scan, p.scan_i, p.phase = scan, 1, "scan_out"
+			Log.Write(string.format("[OrbPump] ищу предметы с примочкой: %d по владельцу, перебираю %d предметов", #hosts, #scan))
+		else
+			B.orb_pump_save(p)
+			if #hosts == 0 then return end
+			p.base, p.phase = B.orb_stats(hero), "out"
+		end
+	end
+	B.orb_probe = p
+end
+
+function B.orb_pump_out(p, t)
+	local free = B.orb_pump_free_bp(p.hero)
+	if #free == 0 then
+		p.ending, p.phase, p.moving = "рюкзак полон", "restore", {}
+		return
+	end
+	local batch, n = {}, math.min(#free, #p.hosts)
+	for k = 1, n do
+		local h = p.hosts[(p.rot + k - 2) % #p.hosts + 1]
+		h.bp = free[k]
+		batch[k] = h
+		B.orb_move(p.hero, h.item, h.bp)
+	end
+	p.rot = (p.rot + n - 1) % #p.hosts + 1
+	p.moving, p.phase, p.deadline = batch, "wait_out", t + 3
+end
+
+function B.orb_pump_step(p, t)
+	local hero = p.hero
+	if not Entities.Contains(hero) then
+		B.orb_probe = nil
+		return false
+	end
+	if p.phase ~= "restore" then
+		local why = B.orb_pump_abort(hero)
+		for _, m in ipairs(p.moving) do
+			if not why and not Entities.Contains(m.item) then why = "предмет пропал" end
+		end
+		if why then p.ending, p.phase, p.at = why, "restore", 0 end
+	end
+	if t < p.at then return true end
+	if p.phase == "scan_out" then
+		local s = p.scan[p.scan_i]
+		local free = B.orb_pump_free_bp(hero)
+		if #free == 0 then
+			p.ending, p.phase = "рюкзак полон", "restore"
+			return true
+		end
+		s.bp, p.lv, p.arr = free[1], B.orb_stats(hero), nil
+		B.orb_move(hero, s.item, s.bp)
+		p.moving, p.phase, p.deadline = {s}, "scan_wait", t + 3
+	elseif p.phase == "scan_wait" then
+		local s = p.scan[p.scan_i]
+		if B.orb_slot_of(hero, s.item) == s.bp then
+			p.arr = p.arr or (t + p.dl)
+			if t < p.arr then return true end
+			local st = B.orb_stats(hero)
+			for _, o in ipairs({"quas", "wex", "exort"}) do
+				if not s.orb and (st[o] or 0) < (p.lv[o] or 0) then s.orb = o end
+			end
+			Log.Write(string.format("[OrbPump] перебор: %s слот %d -> %s", tostring(s.name), s.home, s.orb and ("примочка " .. s.orb) or "нет"))
+			B.orb_move(hero, s.item, s.home)
+			p.phase, p.deadline = "scan_back", t + 3
+		elseif t > p.deadline then
+			p.ending, p.phase = "предмет не ушёл в рюкзак за 3 с", "restore"
+		end
+	elseif p.phase == "scan_back" then
+		local s = p.scan[p.scan_i]
+		if B.orb_slot_of(hero, s.item) == s.home then
+			if s.orb then p.hosts[#p.hosts + 1] = s end
+			p.moving = {}
+			p.scan_i = p.scan_i + 1
+			while p.scan[p.scan_i] and not Entities.Contains(p.scan[p.scan_i].item) do p.scan_i = p.scan_i + 1 end
+			if p.scan[p.scan_i] then
+				p.phase = "scan_out"
+			else
+				p.scan = nil
+				B.orb_pump_save(p)
+				if #p.hosts == 0 then
+					B.orb_probe = nil
+					return false
+				end
+				p.base = B.orb_stats(hero)
+				B.orb_pump_out(p, t)
+			end
+		elseif t > p.deadline then
+			p.ending, p.phase = "предмет не вернулся за 3 с", "restore"
+		end
+	elseif p.phase == "out" then
+		B.orb_pump_out(p, t)
+	elseif p.phase == "wait_out" then
+		local all = true
+		for _, h in ipairs(p.moving) do
+			if B.orb_slot_of(hero, h.item) ~= h.bp then all = false end
+		end
+		if all then
+			for _, h in ipairs(p.moving) do B.orb_move(hero, h.item, h.home) end
+			p.phase, p.deadline = "wait_back", t + 3
+		elseif t > p.deadline then
+			p.ending, p.phase = "предмет не ушёл в рюкзак за 3 с", "restore"
+		end
+	elseif p.phase == "wait_back" then
+		local all = true
+		for _, h in ipairs(p.moving) do
+			if B.orb_slot_of(hero, h.item) ~= h.home then all = false end
+		end
+		if all then
+			p.cycle, p.batches, p.moving = p.cycle + #p.moving, p.batches + 1, {}
+			if p.batches % 10 == 0 then
+				Log.Write(string.format("[OrbPump] %d перекладок: %s", p.cycle, B.orb_fmt(B.orb_stats(hero))))
+			end
+			B.orb_pump_out(p, t)
+		elseif t > p.deadline then
+			p.ending, p.phase = "предмет не вернулся за 3 с", "restore"
+		end
+	elseif p.phase == "restore" then
+		local done = p.back_tries > 0
+		for _, m in ipairs(p.moving) do
+			local cur = Entities.Contains(m.item) and B.orb_slot_of(hero, m.item)
+			if p.back_tries == 0 or (cur and cur > 5) then
+				if cur and cur > 5 then done = false end
+				if cur then B.orb_move(hero, m.item, m.home) end
+			end
+		end
+		p.back_tries = p.back_tries + 1
+		if done or p.back_tries > 12 then
+			if not done then Log.Write("[OrbPump] не смог вернуть предмет из рюкзака, верни вручную") end
+			B.orb_probe = nil
+			B.orb_pump_next = t + 0.5
+			B.orb_pump_report(p, p.ending)
+			return false
+		end
+		p.at = t + 0.3
+	end
+	return true
+end
+
+function B.orb_pump_report(p, why)
+	local st = Entities.Contains(p.hero) and B.orb_stats(p.hero) or {}
+	local base = p.base or st
+	local function d(k) return (st[k] and base[k]) and st[k] - base[k] or 0 end
+	local s, a, i = d("Strength"), d("Agility"), d("Intellect")
+	local tot = B.orb_pump_total or {s = 0, a = 0, i = 0, n = 0}
+	tot.s, tot.a, tot.i, tot.n = tot.s + s, tot.a + a, tot.i + i, tot.n + p.cycle
+	B.orb_pump_total = tot
+	if p.cycle == 0 then return end
+	Log.Write(string.format("[OrbPump] шлюз раунда %s: %d перекладок, STR/AGI/INT %+.1f/%+.1f/%+.1f за %.1f с, всего за матч %+.1f/%+.1f/%+.1f (%d перекладок)%s",
+		tostring(p.round), p.cycle, s, a, i, os.clock() - p.t0, tot.s, tot.a, tot.i, tot.n,
+		(why and why ~= "раунд начался") and (", пауза: " .. why) or ""))
+end
+
+function B.orb_pump_tick(t)
+	if not ui.orb_pump:Get() or B.autotest then return end
+	local hero = Heroes.GetLocal()
+	if not (hero and Entities.Contains(hero)) or hero_key() ~= "invoker" or not B.between_rounds() then return end
+	local sh = __require("assets.dc_shared")
+	local p, c = B.orb_probe, B.orb_pump_cache
+	if (p and p.pump) or (c and #c.hosts > 0 and #B.orb_pump_free_bp(hero) > 0) then sh.orb_pump_hold_until = os.clock() + 1.5 end
+	if p or t < (B.orb_pump_next or 0) then return end
+	B.orb_pump_next = t + 0.25
+	if dialog or buyer.socket or buyer.tool_job or B.socket_move or B.close_grid_plan or B.orb_pump_abort(hero) then return end
+	local now = GameRules.GetGameTime()
+	if now < (sh.dodge_until or 0) or now < (sh.cog_until or 0)
+		or (sh.globe_active and sh.globe_active(hero)) or (sh.cog_wheels and sh.cog_wheels(hero, now)) then return end
+	B.orb_pump_begin(hero, t)
+end
+
+function B.local_cheats_apply(on)
+	local cmds = on and {"sv_cheats true", "dota_hero_god_mode true", "host_timescale 3"} or {"host_timescale 1", "dota_hero_god_mode false"}
+	for _, c in ipairs(cmds) do pcall(Engine.ExecuteCommand, c) end
+	Log.Write("[LocalTest] " .. table.concat(cmds, "; "))
+end
+
+function B.orb_host(hero)
+	local handles = {}
+	for idx, nm in pairs(affix_set(handles)) do
+		local aff = handles[idx]
+		if B.ORB_AFFIX[nm] and aff and Entities.Contains(aff) then
+			local owner = Entity.GetOwner(aff)
+			local slot = owner and owner ~= hero and Entities.Contains(owner) and B.orb_slot_of(hero, owner)
+			if slot and slot <= 5 then return owner, slot end
+			local loose = false
+			for _, q in ipairs(B.loose_queue or {}) do if q == idx then loose = true end end
+			if not loose and not (owner and owner == hero and B.slotted_affixes and B.slotted_affixes[idx] == nil and B.seen_affixes == nil) then return true, nil end
+		end
+	end
+	return nil
+end
+
+function B.autotest_sp(on)
+	local w = PAGES.find(PAGES.main, "Self-Play", "Enable")
+	if w then pcall(w.Set, w, on) end
+end
+
+function B.autotest_end(msg)
+	local a = B.autotest
+	if not a then return end
+	B.autotest = nil
+	Log.Write("[OrbProbe] " .. msg)
+	if a.sp_prev ~= nil and a.sp_prev ~= selfplay_on() then
+		B.autotest_sp(a.sp_prev)
+		Log.Write("[OrbProbe] autotest: Self-Play возвращён в " .. tostring(a.sp_prev))
+	end
+end
+
+function B.autotest_start(cycles)
+	if B.autotest or B.orb_probe then Log.Write("[OrbProbe] autotest уже идёт") return end
+	if hero_key() ~= "invoker" then Log.Write("[OrbProbe] autotest: нужен Invoker") return end
+	B.local_cheats_apply(true)
+	local sp = selfplay_on()
+	if not sp then B.autotest_sp(true) end
+	local ok_gt, gt = pcall(GameRules.GetGameTime)
+	B.autotest = {phase = "farm", cycles = cycles, dl = ui.orb_delay and ui.orb_delay:Get() / 1000 or 0.35, sp_prev = sp, t0 = ok_gt and gt or 0, next = 0}
+	Log.Write(string.format("[OrbProbe] autotest старт: циклов %d, Self-Play был %s, фарм до примочки на сферу", cycles, tostring(sp)))
+end
+
+function B.autotest_tick(t)
+	local a = B.autotest
+	if not a then return end
+	if a.phase == "probe" then
+		if not B.orb_probe then B.autotest_end("autotest done") end
+		return
+	end
+	if t < a.next then return end
+	a.next = t + 0.5
+	local ok_gt, gt = pcall(GameRules.GetGameTime)
+	if ok_gt and gt and gt - a.t0 > 1500 then
+		pcall(Engine.ExecuteCommand, "host_timescale 1")
+		B.autotest_end("autotest: 25 игровых минут без примочки на сферу, стоп, host_timescale 1")
+		return
+	end
+	if B.orb_probe or shop_open() or dialog or buyer.socket or buyer.tool_job or B.socket_move or B.close_grid_plan then return end
+	local hero = Heroes.GetLocal()
+	if not (hero and Entities.Contains(hero) and Entity.IsAlive(hero)) then return end
+	if not B.orb_host(hero) then return end
+	local bp
+	for s = 6, 8 do
+		if not NPC.GetItemByIndex(hero, s) then bp = s break end
+	end
+	if not bp then
+		a.full_since = a.full_since or t
+		if t - a.full_since > 10 and not a.full_logged then
+			a.full_logged = true
+			Log.Write("[OrbProbe] autotest: примочка стоит, но рюкзак полон, нужен свободный слот 6-8")
+		end
+		return
+	end
+	a.full_since = nil
+	pcall(Engine.ExecuteCommand, "host_timescale 1")
+	Log.Write("[OrbProbe] autotest: условия есть, host_timescale 1, старт проверки")
+	B.orb_probe_start(a.cycles, a.dl)
+	if B.orb_probe then a.phase = "probe" else a.next = t + 3 end
+end
+
 function B.try_swap_backpack()
 	local t = os.clock()
+	if B.orb_probe then return end
 	if B.swap_disabled or t < (B.swap_next or 0) then return end
 	if not Engine.IsInGame() or Engine.GetLevelNameShort() ~= "camp" then return end
 	if not selfplay_on() or shop_open() then return end
@@ -36118,6 +36765,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 
 	local filled_by_slot = {}
 	local gview = B.read_grid and B.read_grid(true) or nil
+	if not (gview and gview.cells) then return false end
 	if gview and gview.cells then
 		for _, cell in ipairs(gview.cells) do
 			if cell.slot ~= nil then
@@ -37984,12 +38632,36 @@ function B.cancel_tool()
 end
 
 function build.OnUpdate()
+	local p = B.orb_probe
+	if p and not (ui.enable:Get() and in_mode()) then
+		if p.phase ~= "restore" then p.phase, p.at = "restore", 0 end
+		B.orb_probe_step(os.clock())
+	end
+	local cheats_on = ui.local_cheats:Get()
+	if cheats_on ~= B.cheats_state then
+		if cheats_on or B.cheats_state ~= nil then B.local_cheats_apply(cheats_on) end
+		B.cheats_state = cheats_on
+	end
+	if ui.orb_probe_req or ui.orb_auto_req then
+		if not in_mode() then
+			ui.orb_probe_req, ui.orb_auto_req = nil, nil
+			Log.Write("[OrbProbe] не карта Dark Carnival (camp), кнопка пропущена")
+		elseif not ui.enable:Get() then
+			pcall(ui.enable.Set, ui.enable, true)
+			Log.Write("[OrbProbe] Подсказки были выключены, включил для пробы")
+		end
+	end
 	if not ui.enable:Get() or not in_mode() then B.cancel_tool() return end
 	local t_upd = os.clock()
 	local active_b = buyer.tool_job ~= nil or dialog ~= nil or buyer.socket ~= nil or B.close_grid_plan ~= nil
 	if t_upd < (B._upd_next or 0) then return end
-	B._upd_next = t_upd + (active_b and 0.08 or 0.14)
+	B._upd_next = t_upd + (B.orb_probe and 0 or active_b and 0.08 or 0.14)
 	shop.profile_enabled = ui.profile:Get()
+	if ui.orb_probe_req then ui.orb_probe_req = nil; if not B.orb_probe then B.orb_probe_start(math.floor(ui.orb_cycles:Get()), ui.orb_delay:Get() / 1000) end end
+	if ui.orb_auto_req then ui.orb_auto_req = nil; B.autotest_start(math.floor(ui.orb_cycles:Get())) end
+	B.autotest_tick(t_upd)
+	B.orb_pump_tick(t_upd)
+	if B.orb_probe_step(t_upd) then return end
 	recover_dialog()
 	update_sockets()
 	local is_shop = shop_open()
@@ -38231,6 +38903,12 @@ end
 
 function build.OnGameEnd()
 	B.cancel_tool()
+	if B.autotest then
+		pcall(Engine.ExecuteCommand, "host_timescale 1")
+		B.autotest_end("autotest: конец игры, стоп, host_timescale 1")
+	end
+	B.orb_probe, B.cheats_state = nil, nil
+	B.orb_pump_total, B.orb_pump_cache, B.orb_pump_next, B.orb_pump_full_warn, B._dc_hud = nil, nil, nil, nil, nil
 	B._ally_aura_c, B._run_vec_c = nil, nil
 	dialog, shop.offers, shop.picked, shop.save_target, shop.state, shop.view = nil, {}, nil, nil, nil, nil
 	buyer.active, buyer.socket, buyer.done, buyer.gold, buyer.plan_logged = nil, nil, false, nil, false
@@ -39839,16 +40517,20 @@ local function read_log()
 		if size > TAIL then raw = raw:gsub("^[^\n]*\n", "", 1) end
 		f:close()
 	end
-	local out, skip = {}, false
+	local own = {"[CarnivalPilot]", "[Build", "[SelfPlay", "[Self-Play]", "[DCAutoplay]", "[DCQueue]", "[DC-", "[Stats]", "[dump]", "[bdump]", "[OrbProbe]", "[OrbPump]", "[LocalTest]"}
+	local out, skip = {}, true
 	for line in raw:gmatch("[^\n]*") do
 		if line:find("[script='", 1, true) then
 			skip = not (line:find("carnival_pilot", 1, true) or line:find("dark_carnival", 1, true))
-		elseif not (skip and (line:find("^%s") or line:find("^stack traceback"))) then
-			skip = false
+		elseif not (line:find("^%s") or line:find("^stack traceback")) then
+			skip = true
+			for _, tag in ipairs(own) do
+				if line:sub(1, #tag) == tag then skip = false break end
+			end
 		end
 		if not skip and line ~= "" then out[#out + 1] = line end
 	end
-	local text = table.concat(out, "\n")
+	local text = table.concat(out, "\n"):gsub("7656119%d%d%d%d%d%d%d%d%d%d", "7656119**********"):gsub("([Uu]sers[\\/])[^\\/\n]+", "%1***")
 	if #text > KEEP then text = text:sub(-KEEP):gsub("^[^\n]*\n", "", 1) end
 	local trace = ""
 	local tf = io.open(dir .. "\\dc_selfplay_trace.log", "rb")
@@ -40829,7 +41511,9 @@ local shared = __require("assets.dc_shared")
 local ACH = __require("assets.dc_ach")
 
 local CFG = "dc_tg"
-local DEFAULT_SERVER_URL = "https://dc-party-tg-bot.shukuchhi02.workers.dev"
+local SERVER_URLS = { "http://2.26.150.224", "https://dc-party-tg-bot.shukuchhi02.workers.dev" }
+local DEFAULT_SERVER_URL = SERVER_URLS[1]
+local srv_state = { active_idx = 1, retry_primary_at = 0 }
 local DUMP_DIR = Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\assets\\data\\"
 local PARTY_DUMP_FILE = DUMP_DIR .. "dc_party_dump.txt"
 local MATCH_DUMP_FILE = DUMP_DIR .. "dc_match_dump.txt"
@@ -41078,32 +41762,52 @@ local function get_steam_info()
 end
 
 local function post_json(path, payload, cb, tag)
-	local base = get_base_url()
-	if base == "" or not base:find("^https?://") then
-		if cb then cb(false, nil, "no_url") end
-		return false
-	end
 	local body = j_encode(payload)
 	if not body then
 		if cb then cb(false, nil, "bad_json") end
 		return false
 	end
-	local ok, sent = pcall(HTTP.Request, "POST", base .. path, {
-		headers = {
-			["Content-Type"] = "application/json",
-			["User-Agent"] = "DarkCarnival/2.6",
-		},
-		data = body,
-		timeout = 10,
-	}, function(res)
-		local code = tonumber(res and res.code) or 0
-		local data = j_decode(res and res.response)
-		if cb then cb(code >= 200 and code < 300 and type(data) == "table" and data.ok == true, data, code) end
-	end, tag or "dc_tg")
-	if not ok or sent == false then
-		if cb then cb(false, nil, "send_fail") end
-		return false
+	local n = #SERVER_URLS
+	local start_idx = srv_state.active_idx
+	if start_idx > n or (start_idx > 1 and os.clock() >= srv_state.retry_primary_at) then start_idx = 1 end
+	local order = { start_idx }
+	for i = 1, n do
+		if i ~= start_idx then order[#order + 1] = i end
 	end
+	local function attempt(pos)
+		local sidx = order[pos]
+		local ok, sent = pcall(HTTP.Request, "POST", SERVER_URLS[sidx] .. path, {
+			headers = {
+				["Content-Type"] = "application/json",
+				["User-Agent"] = "DarkCarnival/2.6",
+			},
+			data = body,
+			timeout = pos < #order and 6 or 10,
+		}, function(res)
+			local code = tonumber(res and res.code) or 0
+			local data = j_decode(res and res.response)
+			local good = code >= 200 and code < 300 and type(data) == "table"
+			if good or (code >= 400 and code < 500 and type(data) == "table") then
+				if sidx ~= srv_state.active_idx then
+					srv_state.active_idx = sidx
+					srv_state.retry_primary_at = os.clock() + 60
+				end
+				if cb then cb(good and data.ok == true, data, code) end
+			elseif pos < #order then
+				attempt(pos + 1)
+			elseif cb then
+				cb(false, data, code)
+			end
+		end, tag or "dc_tg")
+		if not ok or sent == false then
+			if pos < #order then
+				attempt(pos + 1)
+			elseif cb then
+				cb(false, nil, "send_fail")
+			end
+		end
+	end
+	attempt(1)
 	return true
 end
 
