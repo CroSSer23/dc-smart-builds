@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.2.8"
+local DC_VERSION = "1.2.9"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -11192,6 +11192,7 @@ function ext.on_order(src, data)
 
 	local ord = data.order
 	local t = now()
+	if src == "prep" and id ~= TAG and not data.queue and (ext.block_orders[ord] or ext.yield_orders[ord]) then ext.foreign_t = t end
 	local cmd = ext.last_cmd
 	if data.npc ~= hero or (id ~= TAG and id ~= "dc_combo") or not ext.block_orders[ord] or data.queue then
 		ext.last_cmd = nil
@@ -11894,7 +11895,7 @@ local function move_to(pos, attack_move)
 	if (origin - pos):Length2D() < 40 and not run.backstage_since then return end
 	local last = run.last_move
 	attack_move = attack_move == true
-	if last and last.pos and last.attack == attack_move and (last.pos - pos):Length2D() < 60 and t < last.until_t and NPC.IsRunning(hero) then return end
+	if last and last.pos and last.attack == attack_move and (last.pos - pos):Length2D() < 60 and t < (last.until_t or 0) and NPC.IsRunning(hero) then return end
 	order(attack_move and ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, pos)
 	run.last_move = {pos = pos, attack = attack_move, until_t = t + 1.5}
 	shared.goal = {x = pos.x, y = pos.y, until_t = t + 2}
@@ -11938,7 +11939,7 @@ local function talk_to(npc)
 			return
 		end
 	end
-	if last and last.npc == npc and t < last.until_t then return end
+	if last and last.npc == npc and t < (last.until_t or 0) then return end
 	order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_TARGET, npc)
 	run.last_move = {npc = npc, pos = Entity.GetAbsOrigin(npc), until_t = t + 1.5}
 end
@@ -17860,6 +17861,8 @@ function PILOT.escape(c, ex)
 	local p = run.pilot
 	local chk = p.esc_chk
 	if t < (run.next_order or 0) or PILOT.yielding(t) then return true end
+	local gap = t - (p.esc_seen or t)
+	p.esc_seen = t
 	if PILOT.held(hero) then
 		p.esc_chk, p.lock = nil, nil
 		if not NPC.IsStunned(hero) and #c.units > 0 and t >= (p.root_check or 0) then
@@ -17870,6 +17873,12 @@ function PILOT.escape(c, ex)
 	end
 	if chk and (t - chk.t > 1.5 or chk.t < math.max(shared.dodge_until or 0, shared.cog_until or 0)) then
 		p.esc_chk, p.lock = nil, nil
+	elseif chk and (gap > 0.45 or (ext.foreign_t or -99) >= chk.t) then
+		p.esc_chk = nil
+		if t >= (p.esc_skip_log or 0) then
+			p.esc_skip_log = t + 2
+			log("pilot", "escape check reset", gap > 0.45 and string.format("gap %.2f", gap) or "foreign order")
+		end
 	elseif chk and t - chk.t >= 0.5 then
 		local remaining = fight.dist(hx, hy, chk.x, chk.y)
 		if remaining >= 70 and chk.d - remaining < 35 then
@@ -17881,7 +17890,7 @@ function PILOT.escape(c, ex)
 			dirs[#dirs + 1] = {a = math.atan(chk.y - hy, chk.x - hx), until_t = t + 2}
 			run.stuck_dirs = dirs
 			p.lock, run.spot, run.mv, run.last_move = nil, nil, nil, nil
-			log("pilot", "escape stuck, kiting")
+			log("pilot", "escape stuck, kiting", string.format("prog %.0f rem %.0f sent %s run %s", chk.d - remaining, remaining, chk.sent and "y" or "n", NPC.IsRunning(hero) and "y" or "n"))
 		end
 		p.esc_chk = nil
 	end
@@ -17922,10 +17931,12 @@ function PILOT.escape(c, ex)
 		p.esc_chk = nil
 		return true
 	end
+	local o0 = run.last_order_t
+	local moved = c.move(lk.x, lk.y, "escape")
 	if not p.esc_chk or p.esc_chk.x ~= lk.x or p.esc_chk.y ~= lk.y then
-		p.esc_chk = {x = lk.x, y = lk.y, d = fight.dist(hx, hy, lk.x, lk.y), t = t}
+		p.esc_chk = {x = lk.x, y = lk.y, d = fight.dist(hx, hy, lk.x, lk.y), t = t, sent = run.last_order_t ~= o0}
 	end
-	return c.move(lk.x, lk.y, "escape")
+	return moved
 end
 
 function PILOT.strafe(c, ex)
@@ -19147,7 +19158,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	if not largo_in_song and focus and not on_the_move and not no_attack then
 		local last = run.last_move
 		local idle = not NPC.IsAttacking(hero) and not NPC.IsRunning(hero)
-		if not (last and last.attack_target == focus.npc and (now() < last.until_t or not idle)) then
+		if not (last and last.attack_target == focus.npc and last.until_t and (now() < last.until_t or not idle)) then
 			order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, focus.npc)
 			run.last_move = {attack_target = focus.npc, pos = Entity.GetAbsOrigin(focus.npc), until_t = now() + 3}
 		end
@@ -19309,7 +19320,7 @@ end
 
 local function attack(npc)
 	local last = run.last_move
-	if last and last.attack_target == npc and now() < last.until_t then return end
+	if last and last.attack_target == npc and now() < (last.until_t or 0) then return end
 	order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc)
 	run.last_move = {attack_target = npc, pos = Entity.GetAbsOrigin(npc), until_t = now() + 3}
 end
@@ -25874,6 +25885,15 @@ local function stage_step(hero)
 		elseif not door_camped and hp > 0.32 and (t_now < (run.rush_commit_until or 0) or (run.walk_detour and t_now < run.walk_detour.until_t)) then
 			direct_commit = true
 		end
+		do
+			local defer = direct_commit and not crowded and finale_phase < 3 and #units > 0 and run.pilot and (run.pilot.mode == "escape" or run.pilot.mode == "panic") and t_now - (run.pilot.at or -9) < 0.6
+			local path = rush_fight and "fight" or (crowded and "crowded") or (defer and "defer_pilot") or (direct_commit and "commit") or ((ui.fight:Get() and #units > 0) and "pull") or "walk"
+			if path ~= run.j_exit_path and os.clock() >= (run.jgate.j_exit or 0) then
+				run.j_exit_path = path
+				run.jl("j_exit", 0.2, string.format("path %s rosh %s camped %s commit %s eff %.0f hp %.2f", path,
+					roshan_live and roshan_dist and string.format("%.0f", roshan_dist) or "-", tostring(door_camped), tostring(direct_commit and true or false), eff_exit, hp))
+			end
+		end
 		if rush_fight then
 			if combat_step(hero, units, exit_wp, 2.2, nil, exit_goal, false) then
 				set_task("backstage", "fight")
@@ -26683,6 +26703,18 @@ local function selfplay_on_update_body()
 	local alive = Entity.IsAlive(hero)
 	local globe = alive and shared.globe_active(hero)
 	local wheels = alive and not globe and shared.cog_wheels(hero, t)
+	if (globe and true or false) ~= (run.globe_was == true) then
+		local gp = Entity.GetAbsOrigin(hero)
+		if globe then
+			run.globe_was, run.globe_from, run.globe_at = true, gp, t
+			log("globe", "mount", NPC.HasModifier(hero, "modifier_dark_carnival_rolling_globe_on_ball") and "ball" or "dash")
+		else
+			log("globe", "dismount", string.format("%.1fs moved %.0f", t - (run.globe_at or t), run.globe_from and (gp - run.globe_from):Length2D() or 0))
+			run.globe_was, run.globe_from, run.globe_at = nil, nil, nil
+			run.path, run.progress, run.walk_detour = nil, nil, nil
+			if run.pilot then run.pilot.lock, run.pilot.esc_chk = nil, nil end
+		end
+	end
 	if alive and not globe and not wheels and not combo_held() then
 		local yld = PILOT.yielding(t)
 		if not yld and t >= (shared.cog_until or 0) and t >= (shared.dodge_until or 0) and ui.fight:Get()
@@ -27169,6 +27201,7 @@ function selfplay.OnGameEnd()
 	run.channel_wait, run.nav_far_log, run.skirt, run.exit_min_dist, run.finale_commit_until = nil, nil, nil, nil, nil
 	run.route_grid, run.exit_blocked_goal, run.route_deadline = nil, nil, nil
 	run.exit_push, run.exit_push_ban, run.combat_since = nil, nil, nil
+	run.globe_was, run.globe_from, run.globe_at, run.j_exit_path = nil, nil, nil, nil
 	shared.dodge_until, shared.kiting_until, shared.goal, shared.cog_until = 0, 0, nil, 0
 	Config.WriteString("dc_shared", "shop_done", "")
 	run.wall_cells, run.walls, run.path, run.progress, run.hold_override, run.goal_stuck, run.safe, run.hold = nil, nil, nil, nil, nil, nil, nil, nil
@@ -28598,20 +28631,22 @@ do
 	ui.profile:ForceLocalization(S.profile)
 	ui.profile:ToolTip(S.profile_tip)
 	local ru = language_code == "ru"
-	ui.orb_probe = dbg_menu:Find("Invoker Orb Probe") or dbg_menu:Button("Invoker Orb Probe", function() end)
-	ui.orb_probe:SetCallback(function() ui.orb_probe_req = true end)
-	ui.orb_probe:ForceLocalization(ru and "Проба сфер Инвокера (БЕТА, непротестовано)" or "Invoker orb probe (BETA, untested)")
-	ui.orb_probe:ToolTip(ru and "Убирает предмет с примочкой на сферу в рюкзак и возвращает (число циклов и паузу задают ползунки ниже), пишет статы в лог [OrbProbe]" or "Moves the orb-augment item to the backpack and back (cycles and delay from the sliders below), logs stats as [OrbProbe]")
-	ui.local_cheats = dbg_menu:Find("Local Test Cheats") or dbg_menu:Switch("Local Test Cheats", false, "\u{f0e7}")
-	ui.local_cheats:ForceLocalization(ru and "Читы для локального теста" or "Local test cheats")
-	ui.local_cheats:ToolTip(ru and "sv_cheats, god mode, host_timescale 3. Только в своём лобби. Выключение возвращает timescale 1" or "sv_cheats, god mode, host_timescale 3. Own lobby only. Off restores timescale 1")
-	ui.orb_auto = dbg_menu:Find("Invoker Orb Autotest") or dbg_menu:Button("Invoker Orb Autotest", function() end)
-	ui.orb_auto:SetCallback(function() ui.orb_auto_req = true end)
-	ui.orb_auto:ForceLocalization(ru and "Автотест сфер Инвокера (БЕТА, непротестовано)" or "Invoker orb autotest (BETA, untested)")
-	ui.orb_auto:ToolTip(ru and "Своё лобби: читы и timescale 3, бот фармит, пока примочка на сферу не встанет в предмет и не будет свободного слота рюкзака, потом timescale 1 и проба N циклов, лог [OrbProbe]" or "Own lobby: cheats and timescale 3, bot farms until an orb augment is socketed and a backpack slot is free, then timescale 1 and an N-cycle probe, log [OrbProbe]")
-	ui.orb_cycles = dbg_menu:Find("Orb Probe Cycles") or dbg_menu:Slider("Orb Probe Cycles", 1, 300, 20, "%d")
-	ui.orb_cycles:ForceLocalization(ru and "Циклов перекладки" or "Probe cycles")
-	ui.orb_cycles:ToolTip(ru and "Сколько раз убрать и вернуть предмет: и для пробы, и для автотеста" or "How many move-out/move-back cycles, for both probe and autotest")
+	if DC_DEV_BUILD then
+		ui.orb_probe = dbg_menu:Find("Invoker Orb Probe") or dbg_menu:Button("Invoker Orb Probe", function() end)
+		ui.orb_probe:SetCallback(function() ui.orb_probe_req = true end)
+		ui.orb_probe:ForceLocalization(ru and "Проба сфер Инвокера (БЕТА, непротестовано)" or "Invoker orb probe (BETA, untested)")
+		ui.orb_probe:ToolTip(ru and "Убирает предмет с примочкой на сферу в рюкзак и возвращает (число циклов и паузу задают ползунки ниже), пишет статы в лог [OrbProbe]" or "Moves the orb-augment item to the backpack and back (cycles and delay from the sliders below), logs stats as [OrbProbe]")
+		ui.local_cheats = dbg_menu:Find("Local Test Cheats") or dbg_menu:Switch("Local Test Cheats", false, "\u{f0e7}")
+		ui.local_cheats:ForceLocalization(ru and "Читы для локального теста" or "Local test cheats")
+		ui.local_cheats:ToolTip(ru and "sv_cheats, god mode, host_timescale 3. Только в своём лобби. Выключение возвращает timescale 1" or "sv_cheats, god mode, host_timescale 3. Own lobby only. Off restores timescale 1")
+		ui.orb_auto = dbg_menu:Find("Invoker Orb Autotest") or dbg_menu:Button("Invoker Orb Autotest", function() end)
+		ui.orb_auto:SetCallback(function() ui.orb_auto_req = true end)
+		ui.orb_auto:ForceLocalization(ru and "Автотест сфер Инвокера (БЕТА, непротестовано)" or "Invoker orb autotest (BETA, untested)")
+		ui.orb_auto:ToolTip(ru and "Своё лобби: читы и timescale 3, бот фармит, пока примочка на сферу не встанет в предмет и не будет свободного слота рюкзака, потом timescale 1 и проба N циклов, лог [OrbProbe]" or "Own lobby: cheats and timescale 3, bot farms until an orb augment is socketed and a backpack slot is free, then timescale 1 and an N-cycle probe, log [OrbProbe]")
+		ui.orb_cycles = dbg_menu:Find("Orb Probe Cycles") or dbg_menu:Slider("Orb Probe Cycles", 1, 300, 20, "%d")
+		ui.orb_cycles:ForceLocalization(ru and "Циклов перекладки" or "Probe cycles")
+		ui.orb_cycles:ToolTip(ru and "Сколько раз убрать и вернуть предмет: и для пробы, и для автотеста" or "How many move-out/move-back cycles, for both probe and autotest")
+	end
 	ui.orb_delay = dbg_menu:Find("Orb Probe Delay") or dbg_menu:Slider("Orb Probe Delay", 1, 500, 80, "%dms")
 	ui.orb_delay:ForceLocalization(ru and "Пауза перекладки" or "Move delay")
 	ui.orb_delay:ToolTip(ru and "Пауза после каждой команды перемещения. Меньше = быстрее. Если статы начнут отставать или предмет не успевает переехать, подними" or "Pause after each move order. Lower = faster. Raise it if stats lag or moves fail")
@@ -36625,7 +36660,8 @@ end
 function B.disassemble_duals_for_trident(t)
 	local hero = Heroes.GetLocal()
 	local player = Players and Players.GetLocal and Players.GetLocal() or nil
-	if not (hero and player and Entity.IsAlive(hero)) or B.free_total_slots() < 1 then return false end
+	if not (hero and player and Entity.IsAlive(hero)) then return false end
+	local free = B.free_total_slots()
 	local v = shop.view or B.stats_view()
 	buyer.disasm = buyer.disasm or {}
 	for slot = 0, 8 do
@@ -36633,7 +36669,17 @@ function B.disassemble_duals_for_trident(t)
 		local nm = it and Ability.GetName(it)
 		local blk, tgt = B.dual_blocks_trident(nm, v)
 		local need = blk and B.DISASM_FOR[tgt][nm]
-		if blk and (need == true or B.count_owned(need) == 0) and B.slot_aug_worth(slot, nm, v) <= 300 and gold() - (ui.max_lives:Get() and not buyer.skip["life:0"] and shop.specials and shop.specials.life and shop.specials.life.price or 0) >= B.finish_cost(tgt, nm) then
+		local why = blk and (need == true or B.count_owned(need) == 0) and (free < 1 and "no free slot"
+			or gold() - (ui.max_lives:Get() and not buyer.skip["life:0"] and shop.specials and shop.specials.life and shop.specials.life.price or 0) < B.finish_cost(tgt, nm) and "gold"
+			or B.slot_aug_worth(slot, nm, v) > 300 and "socket worth" or "ok")
+		if why and why ~= "ok" then
+			buyer.disasm_note = buyer.disasm_note or {}
+			if t >= (buyer.disasm_note[nm .. why] or 0) then
+				buyer.disasm_note[nm .. why] = t + 30
+				Log.Write("[Build] shop: keep " .. nm .. " for " .. tgt .. ": " .. why)
+			end
+		end
+		if why == "ok" then
 			local ok_d, can_d = pcall(Item.IsDisassemblable, it)
 			local key = Entity.GetIndex(it)
 			local rec = buyer.disasm[key] or {at = 0, n = 0}
@@ -37187,27 +37233,18 @@ function B.check_socket_moves(t)
 	if not move or t < (B.socket_check_at or 0) then return end
 	B.socket_check_at = t + 0.25
 	local expired = t >= move.until_t
-	local landed, view, hero
+	local hero = Heroes.GetLocal()
+	local item_ok = move.item ~= nil and Entities.Contains(move.item)
 	local affix = move.idx and B.live_affix(move.idx, move.affix, move.name)
-	if Entities.Contains(move.item) and (not move.idx or affix) then
+	local view, filled, in_inv
+	if item_ok and hero then
 		local ok, grid = pcall(read_grid, true)
 		view = ok and grid or nil
-		hero = Heroes.GetLocal()
-		for _, cell in ipairs(hero and view and view.cells or {}) do
+		for _, cell in ipairs(view and view.cells or {}) do
 			if NPC.GetItemByIndex(hero, cell.slot) == move.item then
-				for _, sock in ipairs(cell.sockets) do
-					if sock.index == move.index and sock.empty == false then
-						if move.idx then
-							landed = Entity.GetOwner(affix) == move.item
-							if not landed then
-								landed = true
-								for slot = 0, 14 do
-									if NPC.GetItemByIndex(hero, slot) == affix then landed = false break end
-								end
-							end
-						else
-							landed = B.same_augment(move.aug, sock)
-						end
+				for _, sock in ipairs(cell.sockets or {}) do
+					if sock.index == move.index then
+						filled = sock.empty == false and (move.idx ~= nil or B.same_augment(move.aug, sock))
 						break
 					end
 				end
@@ -37215,29 +37252,39 @@ function B.check_socket_moves(t)
 			end
 		end
 	end
-	if not landed and move.idx and affix and Entities.Contains(move.item) then
-		hero = hero or Heroes.GetLocal()
-		if Entity.GetOwner(affix) == move.item then
-			landed = true
-		elseif hero and (t - (move.until_t - 5)) >= 0.6 then
-			local in_inv = false
-			for slot = 0, 14 do
-				if NPC.GetItemByIndex(hero, slot) == affix then in_inv = true break end
-			end
-			landed = not in_inv
+	if affix and hero then
+		in_inv = false
+		for slot = 0, 14 do
+			if NPC.GetItemByIndex(hero, slot) == affix then in_inv = true break end
 		end
 	end
-	if not landed and move.idx and not affix and (t - (move.until_t - 5)) >= 0.6 then landed = true end
-	if not landed and not expired then return end
+	local state
+	if not item_ok then
+		state = "lost"
+	elseif move.idx then
+		if affix and Entity.GetOwner(affix) == move.item then
+			state = "landed"
+		elseif hero and not in_inv then
+			if filled then state = "landed" elseif expired then state = "left" end
+		end
+	elseif filled then
+		state = "landed"
+	end
+	if not state and not expired then return end
 	B.socket_move = nil
 	if buyer.socket == move.job then buyer.socket = nil end
-	if landed then
-		if Entities.Contains(move.item) then
+	if state == "landed" then
+		if item_ok then
 			B.filled_socks = B.filled_socks or {}
 			B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = os.clock() + 300
 		end
 		B.prune_socket_queue(hero, move.idx, affix)
 		Log.Write(string.format("[Build] Socket %d confirmed on %s", move.index, Ability.GetName(move.item)))
+	elseif state == "left" then
+		B.prune_socket_queue(hero, move.idx, affix)
+		Log.Write(string.format("[Build] Scroll left inventory, socket %d unconfirmed", move.index))
+	elseif state == "lost" then
+		Log.Write("[Build] Scroll placement dropped: destination item lost")
 	else
 		Log.Write("[Build] Scroll placement deferred: destination unconfirmed")
 		if move.idx then
@@ -37246,8 +37293,8 @@ function B.check_socket_moves(t)
 		end
 	end
 	if view and B.same_augment(view.placing, move.aug) and grid_open() then B.schedule_close_grid(t, 0.05) end
-	B.loose_next = t + (landed and 0.75 or 8)
-	B.socket_retry_at = t + (landed and 0.75 or 8)
+	B.loose_next = t + (state and 0.75 or 8)
+	B.socket_retry_at = t + (state and 0.75 or 8)
 end
 
 function B.place_socket(job, aug, affix, item, sock, panel, t)
@@ -38259,7 +38306,7 @@ local function auto_buy()
 		local act = buyer.active
 		force_read_shop(t)
 		if B.count_owned(act.item) > act.before_count then
-			Log.Write("[Build] Собрано полностью: " .. tostring(act.item))
+			Log.Write(string.format("[Build] Собрано полностью: %s (%.1fs, free %d)", tostring(act.item), t - (act.started or t), B.free_total_slots()))
 			buyer.active = nil
 			B.sockets_full_sig = nil
 			buyer.next = t + 0.35
@@ -38637,7 +38684,7 @@ function build.OnUpdate()
 		if p.phase ~= "restore" then p.phase, p.at = "restore", 0 end
 		B.orb_probe_step(os.clock())
 	end
-	local cheats_on = ui.local_cheats:Get()
+	local cheats_on = ui.local_cheats and ui.local_cheats:Get() or false
 	if cheats_on ~= B.cheats_state then
 		if cheats_on or B.cheats_state ~= nil then B.local_cheats_apply(cheats_on) end
 		B.cheats_state = cheats_on
@@ -40683,7 +40730,7 @@ local function enqueue(record, line, tries)
 		return
 	end
 	local id = tostring(tonumber(record.started) or 0) .. "/" .. hero:sub(15)
-	local rep = {id=id, hero=hero, line=line, restored=tries~=nil, tries=tries or 0}
+	local rep = {id=id, hero=hero, line=line, restored=tries~=nil, tries=tries or 0, ver=type(record.version)=="string" and record.version or nil}
 	if not ui.auto:Get() then
 		note("SKIP_AUTO_OFF", rep, nil, ru and "отключён" or "disabled")
 		return
@@ -40758,6 +40805,8 @@ local function send_auto(rep)
 				'"version":' .. jstr("pilot-" .. DC_VERSION),
 				'"hero":' .. jstr(rep.hero),
 				'"state":' .. jstr(rep.restored and "restored" or "run_end"),
+				'"key":' .. jstr(rep.id),
+				'"record_version":' .. jstr(rep.ver or "unknown"),
 				'"log":' .. jstr("===== RUNS dc_pilot_runs.jsonl =====\n" .. runs .. "\n\n" .. log_text),
 			}, ",") .. "}"
 		end
@@ -41143,7 +41192,7 @@ journal:ToolTip(ru and "Пишет в dc_selfplay_trace.log цели, решен
 	or "Writes targets, exit decisions, room and shop summaries to dc_selfplay_trace.log.")
 local status = group:Find("Run summary") or group:Label("Run summary")
 local detail = group:Find("Last death") or group:Label("Last death")
-local current, was_alive, last_hit, sample, next_read, next_result, my_hero, resume, gr_proxy
+local current, was_alive, last_hit, sample, next_read, next_result, my_hero, resume, gr_proxy, post_seen
 local file = Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\dc_pilot_runs.jsonl"
 local ckpt = file:gsub("%.jsonl$", "_current.json")
 local write_err = nil
@@ -41239,7 +41288,7 @@ end
 
 local function finish(reason)
 	local record = current
-	current, was_alive, last_hit, sample, next_read, next_result = nil, nil, nil, nil, nil, nil
+	current, was_alive, last_hit, sample, next_read, next_result, post_seen = nil, nil, nil, nil, nil, nil, nil
 	if not record then return end
 	if not enabled:Get() then shared.report_note("SKIP_HISTORY_OFF") return end
 	if record.result == "active" then record.result = reason end
@@ -41374,9 +41423,16 @@ end
 
 function history.OnFrame()
 	if not current or current.result ~= "active" or os.clock() < (next_result or 0) then return end
-	next_result = os.clock() + 0.6
+	next_result = os.clock() + 0.1
 	if not Engine.IsInGame() or Engine.GetLevelNameShort() ~= "camp" then return end
 	if GameRules.GetGameState() ~= Enum.GameState.DOTA_GAMERULES_STATE_POST_GAME then return end
+	next_result = os.clock() + 0.6
+	if not post_seen then
+		post_seen = true
+		local hp = Heroes.GetLocal()
+		current.post_dead = not (hp and Entity.IsAlive(hp))
+		Log.Write("[CarnivalPilot] post_game seen, looking up result")
+	end
 	if shared.final_boss_killed then current.final_boss = true end
 	local ok, result, src = pcall(engine_outcome)
 	if not (ok and result) then
@@ -41438,7 +41494,7 @@ function history.OnUpdate()
 	end
 	if not current then
 		if not alive then return end
-		current = {hero = NPC.GetUnitName(hero), started = os.time(), first = t, deaths = {}, result = "active"}
+		current = {hero = NPC.GetUnitName(hero), started = os.time(), first = t, deaths = {}, result = "active", version = DC_VERSION}
 		next_result = 0
 	end
 	if alive and (not current.items_at or t - current.items_at >= 2) then
@@ -41474,12 +41530,13 @@ function history.OnGameEnd()
 	end
 	if current and current.result == "active" then
 		local ok, result = pcall(engine_outcome, true)
-		result = ok and result or (current.final_boss or shared.final_boss_killed) and "win" or nil
+		result = ok and result or (current.final_boss or shared.final_boss_killed) and "win" or (post_seen and current.post_dead) and "loss" or nil
 		if result then
 			current.result = result
 			Log.Write("[CarnivalPilot] run result " .. result .. " at game end")
 		end
 	end
+	if current then Log.Write("[CarnivalPilot] game end, result " .. tostring(current.result) .. ", post_game " .. (post_seen and "seen" or "not seen")) end
 	finish("unknown")
 end
 
