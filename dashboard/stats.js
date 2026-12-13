@@ -1,12 +1,43 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { createHash } = require('node:crypto');
 const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
 
 const heroes = new Set(('arc_warden axe bex crystal_maiden dark_seer dawnbreaker dazzle gyrocopter hoodwink invoker keeper_of_the_light kez kunkka largo legion_commander lina marci mars mirana muerta oracle shredder slark snapfire sniper spirit_breaker techies troll_warlord ursa venomancer void_spirit windrunner').split(' '));
 const rooms = new Set(('giga_frog primal_beast undying clown_confluence gaolers holdout_stadium cogliacci cogliacci_transformed bubble_frogs cosmic_horrors melee_clowns cosmic_siphon ranged_clowns stun_frogs cosmic_impale cosmic_tentacle_valley frog_shaman giant_clowns life_stealer_automaton pugna_automaton tidehunter_automaton acrobat splitting_horrors submerge broodmother cosmic_ogre_seals pie_catapults cosmic_tusks frog_mystics jester_archers lich_automaton morphling_automaton sven_automaton rolling_globe player_battle').split(' '));
-const summary = /^\[auto\] (win|loss), round (\?|\d{1,2}), deaths (\d{1,4}), npc_dota_hero_([a-z_]+)$/;
+const summary = /^\[auto\] (win|loss|unknown|crash), round (\?|\d{1,2}), deaths (\d{1,4}), npc_dota_hero_([a-z_]+)$/;
+const word = (v,re,max=64) => typeof v==='string' && v.length<=max && re.test(v) ? v : '';
+const unit = v => word(v,/^[a-z][a-z0-9_]*$/);
+const roomOf = v => { const r = String(v||'').replace(/^(?:combat_\d+|bonus|sideshow|minigame)_/,''); return rooms.has(r) ? r : ''; };
+
+function journal(log, round) {
+  const start = log.indexOf('===== SELFPLAY TRACE =====');
+  if (start<0 || !round) return;
+  const segment = log.slice(start).split('trace flush: game end').slice(0,-1).reverse().find(s=>s.includes(' j_room '));
+  if (!segment) return;
+  let list = [], prev = 0;
+  for (const m of segment.matchAll(/ j_room (\w{1,64}) round (\d{1,2}) ([^\n]*)/g)) {
+    const r = Number(m[2]);
+    if (r<prev) list = [];
+    prev = r;
+    list.push(m);
+  }
+  if (!list.length || Number(list[list.length-1][2])!==round) return;
+  const hurt = new Map(), rd = [];
+  for (const m of list.slice(-30)) {
+    const x = /^dur \d+s idle \d+s dmg (\d{1,9}) deaths (\d{1,4}) .*?\| hurt:([^|]*)/.exec(m[3]);
+    if (!x) continue;
+    for (const h of x[3].split(',')) {
+      const y = /^\s*([a-z][a-z0-9_]{0,63}(?:\/[a-z][a-z0-9_]{0,63})?) (\d{1,9})\s*$/.exec(h);
+      if (y) hurt.set(y[1],(hurt.get(y[1])||0)+Number(y[2]));
+    }
+    rd.push([roomOf(m[1]),Number(m[2]),Number(x[1]),Number(x[2])]);
+  }
+  return {room:roomOf(list[list.length-1][1]), rd:rd.length?rd:undefined, hurt:[...hurt].sort((a,b)=>b[1]-a[1]).slice(0,12)};
+}
+
 function parse(doc) {
   const m = summary.exec(doc.comment);
   if (doc.manual || !m || !heroes.has(m[4]) || doc.hero !== 'npc_dota_hero_' + m[4] || typeof doc.log !== 'string') return;
@@ -29,36 +60,24 @@ function parse(doc) {
   const difficulty = Number(run.difficulty);
   const level = Number.isInteger(difficulty) && difficulty>=1 && difficulty<=100 ? difficulty : 0;
   const last = run.last_alive || {};
-  let room = Number(last.round ?? round) === round ? last.room : '';
-  if (!room && round) {
-    const start = doc.log.indexOf('===== SELFPLAY TRACE =====');
-    if (start>=0) {
-      const tail = doc.log.slice(start).split('trace flush: game end');
-      const segment = tail.slice(0,-1).reverse().find(s=>s.includes(' j_room '));
-      const matches = segment?.matchAll(/ j_room (\w+) round (\d+) /g);
-      const lastRoom = matches && Array.from(matches).pop();
-      if (lastRoom && Number(lastRoom[2])===round) room = lastRoom[1];
-    }
-  }
-  room = String(room || '').replace(/^(?:combat_\d+|bonus|sideshow|minigame)_/,'');
-  if (!rooms.has(room)) room = '';
-  const id = createHash('sha256').update(JSON.stringify([hero,run.started,run.first ?? null])).digest('hex');
-  return {id,day:new Date(at).toISOString().slice(0,10),hero,level,round,room,result};
+  const j = journal(doc.log, round);
+  const room = roomOf(Number(last.round ?? round) === round ? last.room : '') || j?.room || '';
+  const items = (Array.isArray(run.items) ? run.items : []).map(x=>word(x,/^item_[a-z0-9_]+$/)).filter(Boolean).slice(0,9);
+  const dd = run.deaths.slice(-40).map(d=>[roomOf(d?.room),unit(d?.source),unit(d?.ability),word(d?.task,/^[a-z][a-z_]*$/,32)]);
+  const key = word(run.key,/^[\w.:-]+$/,80);
+  const id = createHash('sha256').update(JSON.stringify(key ? ['k',key] : [hero,run.started])).digest('hex');
+  const ver = word(run.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20) || word(doc.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20);
+  const out = {id,at:new Date(at).toISOString().slice(0,16)+'Z',day:new Date(at).toISOString().slice(0,10),hero,level,round,room,result,deaths:run.deaths.length,ver,items,dd};
+  if (j?.rd) { out.rd = j.rd; out.hurt = j.hurt; }
+  return out;
 }
 
-function aggregate(entries) {
-  const groups = new Map();
-  for (const {day,hero,level,round,room,result} of entries) {
-    const key = [day,hero,level,round,room].join(':');
-    if (!groups.has(key)) groups.set(key,{day,hero,level,round,room,w:0,l:0});
-    groups.get(key)[result==='win'?'w':'l']++;
-  }
-  return Array.from(groups.values());
-}
+const decisive = x => x.result==='win' || x.result==='loss';
+const better = (a,b) => !b || decisive(a)>decisive(b) || (decisive(a)===decisive(b) && a.at>=b.at);
 
 function index(folder) {
   const data = path.join(folder,'.stats');
-  const file = path.join(data,'runs-v1.json');
+  const file = path.join(data,'runs-v2.json');
   fs.mkdirSync(data,{recursive:true});
   const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {seen:[],entries:[]};
   const seen = new Set(saved.seen);
@@ -71,7 +90,7 @@ function index(folder) {
       const meta = path.join(folder,name.replace('.json','.meta.json'));
       if (!fs.existsSync(meta) || summary.test(JSON.parse(fs.readFileSync(meta,'utf8')).comment)) {
         const x = parse(JSON.parse(fs.readFileSync(path.join(folder,name),'utf8')));
-        if (x && !games.has(x.id)) games.set(x.id,x);
+        if (x && better(x,games.get(x.id))) games.set(x.id,x);
       }
       seen.add(name);
       changed = true;
@@ -81,17 +100,17 @@ function index(folder) {
     fs.writeFileSync(file+'.tmp',JSON.stringify({seen:files.filter(n=>seen.has(n)),entries:[...games.values()]}),{mode:0o600});
     fs.renameSync(file+'.tmp',file);
   }
-  return aggregate(games.values());
+  return [...games.values()].sort((a,b)=>a.at<b.at?1:-1).map(({id,...x})=>x);
 }
 
 function mount(folder) {
-  let body, updated=0, running=false;
+  let body, gz, updated=0, running=false;
   const assets = new Map([['/stats',['index.html','text/html']],['/stats/app.js',['app.js','text/javascript']],['/stats/style.css',['style.css','text/css']]]);
   function refresh() {
     if (running) return;
     const worker = new Worker(__filename,{workerData:{folder}});
     running=true;
-    worker.on('message',rows=>{updated=Date.now();body=JSON.stringify({asOf:new Date(updated).toISOString(),rows});});
+    worker.on('message',runs=>{updated=Date.now();body=JSON.stringify({asOf:new Date(updated).toISOString(),runs});gz=zlib.gzipSync(body);});
     worker.on('error',()=>console.warn('Stats index unavailable'));
     worker.on('exit',()=>{running=false;});
   }
@@ -110,12 +129,13 @@ function mount(folder) {
       res.setHeader('Content-Type',type+'; charset=utf-8');
       fs.createReadStream(path.join(__dirname,name)).on('error',()=>{res.statusCode=500;res.end();}).pipe(res);
     } else {
-      const stale = Date.now()-updated>100000;
-      res.writeHead(body && !stale ? 200:503,{'Content-Type':'application/json'});
-      res.end(body || '{}');
+      const ok = body && Date.now()-updated<=100000;
+      const zip = ok && /\bgzip\b/.test(req.headers['accept-encoding']||'');
+      res.writeHead(ok ? 200:503,{'Content-Type':'application/json','Vary':'Accept-Encoding',...(zip?{'Content-Encoding':'gzip'}:{})});
+      res.end(zip ? gz : ok ? body : '{}');
     }
     return true;
   };
 }
 if (!isMainThread && workerData?.folder) parentPort.postMessage(index(workerData.folder));
-module.exports={mount,parse,index,aggregate};
+module.exports={mount,parse,index};

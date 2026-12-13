@@ -21,7 +21,7 @@ test('one result from last matching run only',()=>{
 test('manual, unrelated and synthetic reports cannot count',()=>{
   for(const change of [{manual:true},{comment:'review'},{hero:'npc_dota_hero_axe'},{log:'bad'}])
     assert.equal(parse({...doc(),...change}),undefined);
-  for(const result of ['crash','active','unknown','reload','safe_leave']){
+  for(const result of ['active','reload','safe_leave']){
     const r=doc([{...run,result}]);r.comment=r.comment.replace('loss',result);
     assert.equal(parse(r),undefined);
   }
@@ -35,20 +35,56 @@ test('unknown room and difficulty are not imputed',()=>{
   z.log+='[SelfPlay] 200 j_room combat_15_cogliacci round 14 dur 60s\n[SelfPlay] 201 trace flush: game end\n';
   assert.equal(parse(z).room,'cogliacci');
 });
-test('ingestion, repeat, restart, pruning, public allowlist',t=>{
+test('unknown and crash runs kept for the feed',()=>{
+  const r=doc([{...run,result:'crash',version:'1.3.0'}]);r.comment=r.comment.replace('loss','crash');
+  const x=parse(r);
+  assert.equal(x.result,'crash');
+  assert.equal(x.ver,'1.3.0');
+  assert.equal(x.at,'2026-12-12T19:40Z');
+});
+test('public fields are allowlisted',()=>{
+  const x=parse(doc([{...run,items:['item_dc_khanda','C:\\Users\\me','item_black_king_bar'],version:'7656119812345678',
+    deaths:[{room:'combat_15_cogliacci',source:'cogliacci_box_clown',ability:'Users/me',task:'escape'}]}]));
+  assert.deepEqual(x.items,['item_dc_khanda','item_black_king_bar']);
+  assert.deepEqual(x.dd,[['cogliacci','cogliacci_box_clown','','escape']]);
+  assert.equal(x.ver,'');
+  assert.ok(!JSON.stringify(x).includes('Users'));
+});
+test('room journal gives damage taken of the reported game only',()=>{
+  const z=doc();
+  const jr=(room,r,dmg,d,hurt)=>'[SelfPlay] 1 j_room '+room+' round '+r+' dur 60s idle 5s dmg '+dmg+' deaths '+d+' gold 1 -> 2 | tasks: fight 5s | idle_by:  | hurt: '+hurt+' \n';
+  z.log+=jr('combat_9_sven_automaton',9,999,0,'x 999')+'[SelfPlay] 2 trace flush: game end\n'+
+    jr('combat_13_gaolers',13,5000,1,'gaoler 4000, boss_cogliacci/cogliacci_spotlight 1000')+
+    jr('combat_15_cogliacci',14,8000,1,'cogliacci_box_clown 6000, boss_cogliacci/cogliacci_spotlight 2000')+
+    '[SelfPlay] 3 trace flush: game end\n'+jr('combat_1_bubble_frogs',1,10,0,'frog 10');
+  const x=parse(z);
+  assert.deepEqual(x.rd,[['gaolers',13,5000,1],['cogliacci',14,8000,1]]);
+  assert.deepEqual(x.hurt,[['cogliacci_box_clown',6000],['boss_cogliacci/cogliacci_spotlight',3000],['gaoler',4000]].sort((a,b)=>b[1]-a[1]));
+  const y=doc([{...run,round:12}]);y.comment=y.comment.replace('round 14','round 12');y.log+=z.log.slice(doc().log.length);
+  assert.equal(parse(y).rd,undefined);
+});
+test('ingestion, dedup, restart, pruning',t=>{
   const d=fs.mkdtempSync(path.join(os.tmpdir(),'cp-stats-'));
   t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
-  const put=(k,x)=>fs.writeFileSync(path.join(d,'20261212T191155-aaaaa'+k+'.json'),JSON.stringify(x));
-  put(1,{...doc(),comment:'manual'});
+  const put=(k,x)=>fs.writeFileSync(path.join(d,'20261212T1911'+k+'-aaaaaa.json'),JSON.stringify(x));
+  put(10,{...doc(),comment:'manual'});
   assert.deepEqual(index(d),[]);
-  put(2,doc());put(3,{...doc(),done:true});
+  put(11,doc());put(12,{...doc(),at:'2026-12-12T19:45:00Z'});
   const rows=index(d);
-  assert.deepEqual(rows,[{day:'2026-12-12',hero:'shredder',level:5,round:14,room:'cogliacci',w:0,l:1}]);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].at,'2026-12-12T19:45Z');
+  assert.equal(rows[0].id,undefined);
   assert.deepEqual(index(d),rows);
+  const u=doc([{...run,result:'unknown',first:99}]);u.comment=u.comment.replace('loss','unknown');u.at='2026-12-12T20:00:00Z';
+  put(13,u);
+  assert.equal(index(d)[0].result,'loss');
   for (const name of fs.readdirSync(d)) if(name.endsWith('.json')) fs.unlinkSync(path.join(d,name));
   assert.deepEqual(index(d),rows);
   const w=doc([{...run,started:run.started+1,result:'win'}]);
   w.comment=w.comment.replace('loss','win');
-  put(4,w);
-  assert.deepEqual(index(d),[{...rows[0],w:1}]);
+  put(14,w);
+  assert.deepEqual(index(d).map(x=>x.result),['loss','win']);
+  const k=doc([{...run,started:run.started+5,key:'abc-1'}]);
+  put(15,k);put(16,{...k,log:k.log.replace(String(run.started+5),String(run.started+6))});
+  assert.equal(index(d).length,3);
 });
