@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.3.3"
+local DC_VERSION = "1.3.4"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -3223,7 +3223,10 @@ local function cast_point(ability, x, y, ctx)
 	Ability.CastPosition(ability, Vector(x, y, Entity.GetAbsOrigin(ctx.hero).z), false, ctx.push == true, true, ctx.tag)
 	mark(ability)
 	local name = Ability.GetName(ability)
-	if name:find("^shredder_chakram") then chakram_spot[name] = Vector(x, y, Entity.GetAbsOrigin(ctx.hero).z) end
+	if name:find("^shredder_chakram") then
+		chakram_spot[name] = Vector(x, y, Entity.GetAbsOrigin(ctx.hero).z)
+		if fight._ch_empty then fight._ch_empty[name] = nil end
+	end
 	return true
 end
 
@@ -6332,13 +6335,26 @@ function fight.recall_chakram(hero, tag, push)
 		local back = spot and NPC.GetAbility(hero, pair[2])
 		if back and not Ability.IsHidden(back) and ready(hero, back) then
 			local hx, hy = origin(hero)
-			local empty = #fight.enemies(hero, spot, 300) == 0
-			local far = dist(hx, hy, spot.x, spot.y) > 1100
+			local t_now = GameRules.GetGameTime()
+			local thr = NPC.GetAbility(hero, pair[1])
+			local thrown = thr and sent[Entity.GetIndex(thr)]
+			fight._ch_empty = fight._ch_empty or {}
+			local e_since = fight._ch_empty[pair[1]]
+			if #fight.enemies(hero, spot, 300) > 0 or (e_since and t_now < e_since) then
+				e_since = nil
+			elseif not e_since then
+				e_since = t_now
+			end
+			fight._ch_empty[pair[1]] = e_since
+			local landed = not thrown or t_now < thrown or t_now - thrown >= 1.6
+			local empty = e_since ~= nil and t_now - e_since >= 1.0 and landed
+			local far = dist(hx, hy, spot.x, spot.y) > 1600
 			local dry = NPC.GetMana(hero) < NPC.GetMaxMana(hero) * 0.15
 			if empty or far or dry then
 				Ability.CastNoTarget(back, false, push == true, true, tag)
 				mark(back)
 				chakram_spot[pair[1]] = nil
+				fight._ch_empty[pair[1]] = nil
 				return true
 			end
 		elseif back and Ability.IsHidden(back) then
@@ -37683,6 +37699,73 @@ try {
 } catch (e) {}
 ]]
 
+B.OPEN_LOOSE_AUG_JS = [[
+(function () {
+  try {
+    var hud = $.GetContextPanel();
+    if (!hud || !hud.IsValid || !hud.IsValid()) return;
+    var sw = hud.actuallayoutwidth || 1920, sh = hud.actuallayoutheight || 1080;
+    var inv = hud.FindChildTraverse ? (hud.FindChildTraverse('inventory_items') || hud.FindChildTraverse('inventory')) : null;
+    var invRight = sw * 0.72, invTop = sh * 0.78, invBot = sh;
+    if (inv && inv.GetPositionWithinWindow && (inv.actuallayoutwidth || 0) > 40) {
+      var ip = inv.GetPositionWithinWindow();
+      invRight = ip.x + inv.actuallayoutwidth; invTop = ip.y; invBot = ip.y + (inv.actuallayoutheight || 180);
+    }
+    var skip = {inventoryaugmentgrid: 1, dotadarkcarnivalaugmentdetails: 1, darkcarnivalshop: 1, shoppanel: 1, npcdialogpanel: 1,
+      minimap_container: 1, abilities: 1, ability_list: 1, scoreboard: 1, topbar: 1, quickbuy: 1, hudchat: 1, combat_events: 1, killcam: 1};
+    var bad = function (id) { return /souvenir|relic|activator|backpack|stash|courier|glyph|radar|buyback|neutral|aghanim|shop|tpscroll/.test(id); };
+    var looseId = /loose|pending|unassigned|floating|unslotted|held|free|pickup|queued/;
+    var augWord = /augment|affix|gear/;
+    var isBtn = function (p) { var t = p.paneltype || ''; return t === 'Button' || t === 'ToggleButton' || t === 'TextButton'; };
+    var best = null, bestPri = 0, bestY = -1;
+    var walk = function (p, d) {
+      if (!p || d > 16 || p.visible === false) return;
+      var pid = (p.id || '').toLowerCase();
+      if (skip[pid] || pid.indexOf('inventory_slot_') === 0 || pid.indexOf('tooltip') !== -1 || bad(pid)) return;
+      if ((p.paneltype || '').indexOf('Details') !== -1) return;
+      if (p.BHasClass && (p.BHasClass('Hidden') || p.BHasClass('Collapsed'))) return;
+      if (p.actualopacity !== undefined && p.actualopacity <= 0.05) return;
+      var pw = p.actuallayoutwidth || 0, ph = p.actuallayoutheight || 0;
+      if (pw >= 20 && pw <= 130 && ph >= 20 && ph <= 130 && p.enabled !== false && p.GetPositionWithinWindow) {
+        var pos = p.GetPositionWithinWindow();
+        var right = pos.x >= invRight - 20 && pos.x <= invRight + 220 && pos.y >= invTop - 80 && pos.y <= invBot + 25;
+        var low = pos.y >= sh * 0.70 && pos.x >= sw * 0.50 && pos.x <= sw * 0.92;
+        var aug = augWord.test(pid) || (p.BHasClass && (p.BHasClass('AugmentGear') || p.BHasClass('LooseAugment') || p.BHasClass('PendingAugment')));
+        var pri = 0;
+        if (aug && looseId.test(pid)) pri = 5;
+        else if (aug && right) pri = 4;
+        else if (aug && low) pri = 2;
+        if (pri > 0) {
+          var c = p, k = 0;
+          while (c && !isBtn(c) && k < 4 && c.GetParent) { c = c.GetParent(); k++; }
+          if (!c || !isBtn(c) || (c.actuallayoutwidth || 999) > 160 || bad((c.id || '').toLowerCase())) c = p;
+          if (pri > bestPri || (pri === bestPri && pos.y > bestY)) { best = c; bestPri = pri; bestY = pos.y; }
+        }
+      }
+      var n = p.GetChildCount ? p.GetChildCount() : 0;
+      for (var i = 0; i < n; i++) walk(p.GetChild(i), d + 1);
+    };
+    walk(hud, 0);
+    if (best) $.DispatchEvent('Activated', best, 'mouse');
+  } catch (e) {}
+})();
+
+]]
+
+function B.open_loose_ui(key, t)
+	B.loose_open_tries = B.loose_open_tries or {}
+	local n = B.loose_open_tries[key] or 0
+	if n >= 3 then return false end
+	if t < (B.loose_ui_next or 0) then return true end
+	local ok_h, hud = pcall(Panorama.GetPanelByName, "DotaHud", false)
+	if not (ok_h and hud) then return false end
+	B.loose_open_tries[key] = n + 1
+	B.loose_ui_next = t + 2.5
+	pcall(Engine.RunScript, B.OPEN_LOOSE_AUG_JS, hud)
+	Log.Write(string.format("[Build] Opening loose affix UI (%d/3) for %s", n + 1, tostring(key)))
+	return true
+end
+
 function B.schedule_close_grid(t, delay)
 	B.close_grid_plan = {at = (t or os.clock()) + (delay or 0.35), tries = 0}
 end
@@ -38325,6 +38408,7 @@ function B.try_auto_socket_loose(sync_only)
 		local ent = B.live_affix(target_aff.idx, handles[target_aff.idx], target_aff.name)
 		local ent_ow = ent and Entity.GetOwner(ent)
 		if ent and (ent_ow == nil or ent_ow == hero) then
+			if not in_inv[target_aff.idx] and B.open_loose_ui(target_aff.idx, t) then return end
 			B.place_socket(nil, hint, ent, best_sock.item, best_sock.sock, nil, t)
 		end
 		return
@@ -38333,6 +38417,7 @@ function B.try_auto_socket_loose(sync_only)
 	for _, af in ipairs(hero_affs) do
 		if not B.slotted_affixes[af.idx] then loose_n = loose_n + 1 end
 	end
+	if loose_n > 0 and B.open_loose_ui("idle:" .. loose_n, t) then B.loose_open_next = t + 1.5 return end
 	if loose_n > 0 and t >= (B.loose_diag_next or 0) then
 		B.loose_diag_next = t + 10
 		Log.Write(string.format("[Build] Loose hero affix idle: hero_affs=%d hero_sock=%d filled_hero=%d mgr=%s avail=%d inv=%s",
