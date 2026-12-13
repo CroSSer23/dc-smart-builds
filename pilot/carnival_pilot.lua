@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.3.4"
+local DC_VERSION = "1.3.5"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -7806,19 +7806,16 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 	if chg and hb.ready_ok(hero, chg, ctx) and ctx.hp >= 0.46 and not ctx.kiting
 		and not hb.has_mod(hero, "modifier_spirit_breaker_charge_of_darkness") then
 		local f = ctx.focus
-		if f and f.npc and (f.big or f.hero) then
-			local fd = dist(hx, hy, f.x, f.y)
-			if fd > 420 and fd <= 1600 then
-				local ok_f, cp_f, in_f = hb.cast_tgt(chg, f.npc, ctx)
-				if ok_f then return ok_f, cp_f, in_f end
-			end
-		end
-		local best_u, best_d = nil, 1601
+		local cap = math.min(hb.ab_range(hero, chg, 1600), 2000)
+		local best_u, best_s = nil, -1
 		for i = 1, #units do
 			local u = units[i]
 			local d = dist(hx, hy, u.x, u.y)
-			if d > 420 and d < best_d and (u.big or u.hero or #units >= 3) then
-				best_d, best_u = d, u
+			if d > 420 and d <= cap and u.visible ~= false and not u.attack_only and not u.prio_destroy
+				and not NPC.IsIllusion(u.npc) and (u.big or u.hero or #units >= 3) then
+				local s = d + 150 * math.min(hb.enemies_in(units, u.x, u.y, 350) - 1, 4)
+					+ ((u.big or u.hero) and 300 or 0) + ((f and f.npc == u.npc) and 150 or 0)
+				if s > best_s then best_s, best_u = s, u end
 			end
 		end
 		if best_u then
@@ -11122,7 +11119,7 @@ function ext.log_once(key, msg)
 end
 
 local function hero_restricted(hero)
-	if NPC.IsStunned(hero) or __hero_channel_like(hero) then return true end
+	if NPC.IsStunned(hero) or __hero_channel_like(hero) or ext.charging(hero, now()) then return true end
 	for _, st in ipairs(ext.ctrl_states) do
 		if NPC.HasState(hero, st) then return true end
 	end
@@ -11204,7 +11201,7 @@ function ext.umb_warn(t)
 	end
 	if ext.umb_dodge then
 		local ok, v = pcall(ext.umb_dodge.Get, ext.umb_dodge)
-		if ok and v == false then warn = true end
+		if ok and v == false and not ext.chg_off then warn = true end
 	elseif cb_on == false then
 		warn = true
 	end
@@ -11269,6 +11266,49 @@ function ext.clear_dodge()
 	ext.stuck_pos = nil
 	ext.stuck_since = 0
 	if ext.reason ~= "manual" then ext.reason = nil end
+end
+
+ext.chg_abs = {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}
+ext.chg_stop = {}
+for _, k in ipairs({"DOTA_UNIT_ORDER_MOVE_TO_POSITION", "DOTA_UNIT_ORDER_MOVE_TO_TARGET", "DOTA_UNIT_ORDER_MOVE_TO_DIRECTION",
+	"DOTA_UNIT_ORDER_ATTACK_MOVE", "DOTA_UNIT_ORDER_ATTACK_TARGET", "DOTA_UNIT_ORDER_HOLD_POSITION",
+	"DOTA_UNIT_ORDER_STOP", "DOTA_UNIT_ORDER_PATROL"}) do
+	local v = ORDER[k]
+	if v ~= nil then ext.chg_stop[v] = true end
+end
+
+function ext.charging(hero, t)
+	if not hero or not Entity.IsAlive(hero) then ext.chg_since = nil return false end
+	local ct = ext.chg_t or -99
+	local on = NPC.HasModifier(hero, "modifier_spirit_breaker_charge_of_darkness") or (t >= ct and t - ct < 0.35)
+	if not on then
+		for _, n in ipairs(ext.chg_abs) do
+			local ab = NPC.GetAbility(hero, n)
+			if ab and Ability.IsInAbilityPhase(ab) then on = true break end
+		end
+	end
+	if not on then ext.chg_since = nil return false end
+	ext.chg_since = ext.chg_since or t
+	return t - ext.chg_since < 6
+end
+
+function ext.chg_dodger(off)
+	if off then
+		if ext.chg_off then return end
+		ext.probe_umbrella()
+		local w = ext.umb_dodge
+		if not w then return end
+		local ok, v = pcall(w.Get, w)
+		if ok and v == true and pcall(w.Set, w, false) then
+			ext.chg_off = true
+			log("charge: umbrella dodger paused")
+		end
+	elseif ext.chg_off then
+		ext.chg_off = nil
+		local w = ext.umb_dodge
+		if w then pcall(w.Set, w, true) end
+		log("charge: umbrella dodger resumed")
+	end
 end
 
 function ext.on_order(src, data)
@@ -11411,6 +11451,7 @@ end
 
 function ext.tick(hero, t)
 	if not ext.enabled() then return end
+	ext.chg_dodger(ext.charging(hero, t))
 	if not Entity.IsAlive(hero) then
 		ext.prev_pos = nil
 		ext.target_pos = nil
@@ -11574,6 +11615,8 @@ function ext.tick(hero, t)
 end
 
 function ext.reset()
+	ext.chg_dodger(false)
+	ext.chg_t, ext.chg_since = nil, nil
 	ext.wr_post, ext.wr_guard, ext.wr_released, run.combat_approach = nil, nil, nil, nil
 	ext.sent_pending = false
 	ext.sent_confirmed = false
@@ -16682,7 +16725,7 @@ function shared.cog_wheels(hero, t)
 		local ok, on = pcall(sw.Get, sw)
 		return ok and on == false
 	end
-	if disabled(ext.umb_dodge) or (not ext.umb_dodge and (disabled(ext.umb_main) or ext.running_dodger(t) == false)) then
+	if (disabled(ext.umb_dodge) and not ext.chg_off) or (not ext.umb_dodge and (disabled(ext.umb_main) or ext.running_dodger(t) == false)) then
 		shared.cog_until = 0
 		return false
 	end
@@ -27075,6 +27118,7 @@ end
 
 local function selfplay_on_update_body()
 	if not ui.enable:Get() then
+		ext.chg_dodger(false)
 		run._ui_en = false
 		run.route_grid = nil
 		run.on, run.armed = false, false
@@ -27095,6 +27139,7 @@ local function selfplay_on_update_body()
 	end
 	shared.sp_on = run.on
 	if not run.on or not in_mode() then
+		ext.chg_dodger(false)
 		ext.wr_post, run.combat_approach = nil, nil
 		run.route_grid = nil
 		set_task("off")
@@ -27238,6 +27283,7 @@ local function selfplay_on_update_body()
 	run._ui_side_or_obj = ui.sideshows:Get() or ui.objectives:Get()
 	run._ui_spot = (ui.spotlight and ui.spotlight:Get()) == true
 	if combo_held() then
+		ext.chg_dodger(false)
 		ext.wr_post = nil
 		ext.leave_countdown_at = nil
 		set_task("paused")
@@ -27439,6 +27485,7 @@ function selfplay.OnUpdate()
 		return
 	end
 	local key = tostring(err)
+	if ext.chg_off then pcall(ext.chg_dodger, false) end
 	run.err_seen = run.err_seen or {}
 	if not run.err_seen[key] then
 		run.err_seen[key] = true
@@ -27470,6 +27517,17 @@ function selfplay.OnPrepareUnitOrders(data)
 		local name = (Ability.GetName(data.ability) or ""):gsub("_dc$", "")
 		if PILOT.BLINK_ITEMS[name] or PILOT.BLINK_SPELLS[name] then
 			fight.note_blink(data.npc, data.position.x, data.position.y)
+		end
+	end
+	if data and data.npc and data.npc == Heroes.GetLocal() then
+		if data.order == ORDER.DOTA_UNIT_ORDER_CAST_TARGET and data.ability then
+			local ok_n, an = pcall(Ability.GetName, data.ability)
+			if ok_n and type(an) == "string" and an:find("^spirit_breaker_charge_of_darkness") then ext.chg_t = now() end
+		elseif ext.chg_stop[data.order] and type(data.identifier) == "string" and data.identifier ~= ""
+			and ext.charging(data.npc, now())
+			and not Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE1) and not Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE2) then
+			ext.sent_pending = false
+			return false
 		end
 	end
 	ext.on_order("prep", data)
@@ -27681,6 +27739,7 @@ function selfplay.OnGameEnd()
 end
 
 function selfplay.OnPreReload()
+	pcall(ext.chg_dodger, false)
 	if shared.dbg_ring then shared.dbg_ring.flush_at = 0 pcall(log, "trace flush: reload") end
 	ext.release_camera()
 end
