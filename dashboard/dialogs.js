@@ -126,7 +126,7 @@
     const query = words(title);
     if (!query.size) return;
     const matches = window.boardUI.state().posts
-      .filter(p => !p.demo && p.id !== id)
+      .filter(p => p.id !== id)
       .map(p => {
         const tokens = words(p.title);
         const hits = [...tokens].filter(word => query.has(word)).length;
@@ -240,12 +240,12 @@
 
   function view(dialog, main, post) {
     const { user } = window.boardUI.state();
-    const { comments = [], history = [], demo, id } = post;
+    const { comments = [], history = [], id } = post;
     const latest = [...history].sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
     const reply = latest.find(item => item.reply);
     function refresh(state, scrollToComments = false) {
       if (!dialog.open) return;
-      const updated = state.posts.find(p => !p.demo && p.id === id);
+      const updated = state.posts.find(p => p.id === id);
       if (!updated) return dialog.close();
       main.replaceChildren();
       view(dialog, main, updated);
@@ -260,7 +260,6 @@
     const tags = el('div', null, 'bd-row');
     tags.append(el('small', `#${id} · ${types[post.type]}`), el('span', statuses[post.status], 'bd-tag'));
     if (post.pinned) tags.append(el('small', 'Закреплено'));
-    if (demo) tags.append(el('small', 'Демо · только чтение'));
     main.append(tags, el('h2', post.title), meta(post), el('p', post.body));
     if (post.type === 'bug') {
       for (const [key, label] of Object.entries({
@@ -270,22 +269,21 @@
         if (post[key]) main.append(el('strong', label), el('p', post[key]));
       }
     }
-    if (!demo && post.image) main.append(screenshot(post));
+    if (post.image) main.append(screenshot(post));
     if (post.version) main.append(el('strong', 'Версия обновления · ' + post.version));
     if (reply) {
       const answer = el('article', null, 'bd-dev');
       answer.append(el('strong', 'Ответ разработчика · ' + statuses[reply.status]), meta(reply), el('p', reply.reply));
       main.append(answer);
     }
-    if (demo) main.append(el('small', 'Голосов · ' + post.votes));
-    else {
+    {
       const actions = el('div', null, 'bd-row');
       const vote = button('', user ? async () => {
         vote.disabled = true;
         error.textContent = '';
         try {
           const state = await window.boardUI.send('vote', { id });
-          const next = state.posts.find(p => !p.demo && p.id === id);
+          const next = state.posts.find(p => p.id === id);
           if (next) updateVote(next);
         } catch (err) {
           error.textContent = err.message;
@@ -313,7 +311,6 @@
       entry.append(meta(comment), el('p', comment.body));
       main.append(entry);
     }
-    if (demo) return;
     if (!user) return main.append(button('Войти, чтобы комментировать', login));
     const form = el('form');
     field(form, 'Ваш комментарий', 'body', '', 1500, 1, 'textarea');
@@ -326,8 +323,8 @@
     const { user, posts } = window.boardUI.state();
     if (mode === 'view' || mode === 'edit') {
       if (!post) return;
-      if (!post.demo) post = posts.find(p => !p.demo && p.id === post.id) || post;
-      if (mode === 'edit' && (post.demo || (user && user.name !== post.author))) mode = 'view';
+      post = posts.find(p => p.id === post.id) || post;
+      if (mode === 'edit' && user && user.name !== post.author) mode = 'view';
     }
     if (!user && (mode === 'create' || mode === 'edit')) {
       return open('auth', null, () => open(mode, post, after));

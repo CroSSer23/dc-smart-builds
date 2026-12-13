@@ -23,23 +23,7 @@ const labels={new:'Предложения',accepted:'Взяли на реали�
 const badges={accepted:'Принято',doing:'В работе',done:'Решено',declined:'Отклонено'};
 const types={idea:'Идея',improvement:'Улучшение',bug:'Ошибка'};
 for(const [v,l] of Object.entries(labels))$('phase').add(new Option(l,v));
-const examples=[
- ['new','idea','Выбор награды в конце этапа','Хочу заранее выбрать, что важнее для героя — золото или дополнительная жизнь.',24,''],
- ['new','improvement','Держаться ближе к команде','На пятой сложности герой иногда уходит за крипами в соседний зал и остаётся один.',18,''],
- ['new','bug','Зависание при выборе способности','После повышения уровня герой останавливается у входа в зал.',12,''],
- ['accepted','improvement','Приоритет целей для каждого героя','Дать возможность выбирать между боссом и ближайшим противником.',16,'Начнём с настройки приоритета для героев дальнего боя.'],
- ['accepted','idea','Показывать маршрут группы','Добавить отметку места сбора на мини-карте.',9,'Сначала проверим, насколько заметна метка в бою.'],
- ['doing','improvement','Сократить паузу после уклонения','Иногда герой медлит перед следующей атакой.',21,'Сравниваем задержки в бою и при движении между залами.'],
- ['doing','bug','Застревание у лавки','Герой возвращается к торговцу после покупки.',11,'Получилось повторить в двух комнатах. Проверяем маршрут.'],
- ['done','bug','Ошибка при получении награды','Награда не засчитывалась после перехода в новый зал.',13,'Исправили повторную обработку награды.'],
- ['done','improvement','Быстрее выбирать способности','Ускорить выбор навыка после повышения уровня.',8,'Убрали повторную проверку уже выбранного навыка.'],
- ['declined','idea','Всегда показывать все маршруты','Отображать все возможные пути поверх игрового поля.',3,'Линии закрывают подсказки об опасности. Оставим только активный путь.']
-].map(([status,type,title,body,votes,reply],i)=>{
- const created=new Date(Date.UTC(2026,11,12-i)).toISOString(),author=['Lumi','Mori','Fox','Rey'][i%4];
- return {id:184-i,demo:true,status,type,title,body,votes,author,created,version:'',comments:i<3?[{author:'Niko',created,body:['Особенно полезно перед боссом.','Тоже заметил на выходе из лавки.','У меня повторилось на втором раунде.'][i]}]:[],
- history:[{created,status:'new',author,reply:''},...reply?[{status,created,author:'Разработчик',reply}]:[]]};
-});
-let state={user:null,posts:[]},demo=false,mine=false,loaded=false,seq=0;
+let state={user:null,posts:[]},mine=false,seq=0;
 const date=v=>new Date(v).toLocaleDateString('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'});
 function notice(t){$('notice').textContent=t}
 async function send(action,payload){
@@ -49,12 +33,9 @@ async function send(action,payload){
  if(!res.ok)throw Error(data.error||'Не удалось обновить доску');
  if(n<seq && !payload)return state;
  state=data;
- if(!loaded)demo=!data.posts.length&&!data.user;
- if(payload)demo=action==='logout'&&!data.posts.length;
  if(action==='post'||action==='logout')clear();
- loaded=true;
  $('username').textContent=state.user?.name||'Войти';
- $('profileName').textContent=state.user?.name||'';
+ $('profileName').textContent=state.user ? state.user.name+(state.user.dev?' · Разработчик':'') : '';
  $('online').textContent='Доска онлайн';
  $('dot').className='up';
  notice('');render();return state;
@@ -81,7 +62,7 @@ function card(p){
  const bottom=el('div','ticketBottom');
  const v=el('button','voter');
  v.innerHTML=icon('vote');v.append(String(p.votes));v.setAttribute('aria-label','Голосов '+p.votes);
- v.setAttribute('aria-pressed',String(Boolean(p.voted)));v.disabled=!!p.demo;
+ v.setAttribute('aria-pressed',String(Boolean(p.voted)));
  v.onclick=async()=>{
   if(!state.user)return boardDialog('auth');
   v.disabled=true;try{await send('vote',{id:p.id})}catch(e){notice(e.message);v.disabled=false}
@@ -94,16 +75,13 @@ function card(p){
 }
 function render(){
  const q=$('query').value.toLowerCase().trim(),phase=$('phase').value,kind=$('kind').value;
- const posts=demo?examples:state.posts;
+ const posts=state.posts;
  const filtered=posts.filter(p=>(!mine||p.author===state.user?.name)&&(!phase||p.status===phase)&&(!kind||kind===p.type)&&
  [p.title,p.body,p.author,'#'+p.id,...p.history.map(h=>h.reply)].join(' ').toLowerCase().includes(q))
  .sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||($('order').value==='pop'?b.votes-a.votes:0)||b.created.localeCompare(a.created));
- $('board').classList.toggle('examples',demo);
  $('mine').setAttribute('aria-pressed',String(mine));
  $('filtersBtn').classList.toggle('active',!!(kind||phase||mine||$('order').value==='date'));
- $('demoToggle').textContent=demo?'Открыть доску':'Примеры';
- $('note').textContent=demo?'Демонстрационные карточки. Создайте публикацию, чтобы начать обсуждение на настоящей доске.':
- 'Открыто '+posts.filter(p=>!['done','declined'].includes(p.status)).length+' · Готово '+posts.filter(p=>p.status==='done').length+' · '+(posts.length?'Последнее изменение '+date(posts.flatMap(p=>[p.created,...p.history.map(x=>x.created),...p.comments.map(x=>x.created)]).sort().at(-1)):'Пока нет публикаций');
+ $('note').textContent= 'Открыто '+posts.filter(p=>!['done','declined'].includes(p.status)).length+' · Готово '+posts.filter(p=>p.status==='done').length+' · '+(posts.length?'Последнее изменение '+date(posts.flatMap(p=>[p.created,...p.history.map(x=>x.created),...p.comments.map(x=>x.created)]).sort().at(-1)):'Пока нет публикаций');
  $('lanes').replaceChildren();
  for(const k of ['new','accepted','doing','done']){
   const group=filtered.filter(p=>p.status===k);
@@ -133,16 +111,15 @@ function clear(){
 function filters(on){$('filterBar').hidden=!on;$('filtersBtn').setAttribute('aria-expanded',String(on))}
 $('filtersBtn').onclick=()=>filters($('filterBar').hidden);
 $('clearFilter').onclick=()=>{clear();render()};
-$('demoToggle').onclick=()=>{demo=!demo;clear();render()};
-$('mine').onclick=()=>{if(!state.user)return boardDialog('auth');mine=!mine;demo=false;render()};
-$('myPosts').onclick=()=>{clear();mine=true;demo=false;filters(true);render();location.hash='board'};
+$('mine').onclick=()=>{if(!state.user)return boardDialog('auth');mine=!mine;render()};
+$('myPosts').onclick=()=>{clear();mine=true;filters(true);render();location.hash='board'};
 $('create').onclick=()=>boardDialog('create');
 $('account').onclick=()=>state.user?location.hash='profile':boardDialog('auth');
 $('signout').onclick=async()=>{try{await send('logout',{});location.hash='board'}catch(e){alert(e.message)}};
 for(const id of ['kind','phase','order','query'])$(id).oninput=render;
 function route(){
  let id=location.hash.slice(1);
- if(!['board','runs','faq','about','profile'].includes(id)||id==='profile'&&!state.user)id='board';
+ if(!['board','runs','faq','about','profile'].includes(id)||id==='profile'&&!state.user)id='runs';
  for(const p of document.querySelectorAll('.page'))p.hidden=p.id!==id;
  for(const a of document.querySelectorAll('.rail a'))a.classList.toggle('current',a.hash==='#'+id);
  document.title=($(id).querySelector('h1').textContent)+' · Carnival Pilot';

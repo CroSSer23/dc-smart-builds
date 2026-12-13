@@ -10,13 +10,13 @@
 <script defer src="/stats/app.js"></script>
 </head><body>
 <div class="sky"></div>
-<div class="mast"><a href="#board" class="logo" aria-label="Доска Dark Carnival"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill-rule="evenodd" d="M3 4 17 5 23 3 44 5 58 2 61 9 59 16 61 25 60 47 62 59 54 61 40 59 35 61 17 59 4 61 2 48 5 30 3 17 5 11ZM9 10 16 11 54 48 53 55 45 52 10 16ZM36 14 48 12 51 16 48 26ZM13 38 26 49 15 51 12 48Z"/></svg></a>
+<div class="mast"><a href="#runs" class="logo" aria-label="Статистика забегов"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill-rule="evenodd" d="M3 4 17 5 23 3 44 5 58 2 61 9 59 16 61 25 60 47 62 59 54 61 40 59 35 61 17 59 4 61 2 48 5 30 3 17 5 11ZM9 10 16 11 54 48 53 55 45 52 10 16ZM36 14 48 12 51 16 48 26ZM13 38 26 49 15 51 12 48Z"/></svg></a>
 <div class="identity"><strong>DARK CARNIVAL</strong><span>Community Development Board</span></div>
 <i>Ваши идеи помогают сделать скрипт лучше</i>
 <button id="account" class="quiet"><span data-icon="user"></span><span id="username">Войти</span></button></div>
 <aside class="rail"><nav>
-<a href="#board"><span data-icon="board"></span>Доска идей</a>
 <a href="#runs"><span data-icon="chart"></span>Статистика</a>
+<a href="#board"><span data-icon="board"></span>Доска объявлений</a>
 <a href="#faq"><span data-icon="book"></span>FAQ и установка</a>
 <a href="#about"><span data-icon="info"></span>О скрипте</a>
 </nav>
@@ -36,7 +36,7 @@
 <button id="mine" aria-pressed="false">Мои публикации</button><button id="clearFilter">Сбросить</button></div>
 <div id="notice" role="status"></div>
 <div id="lanes"></div>
-<div class="footnote"><span data-icon="info"></span><div><b>Спасибо за обратную связь!</b><p id="note"></p></div><button id="demoToggle"></button></div>
+<div class="footnote"><span data-icon="info"></span><div><b>Спасибо за обратную связь!</b><p id="note"></p></div></div>
 </div>
 <div id="runs" class="page" hidden><div class="statsTools"><div id="status" role="status">Загрузка данных…</div>
 <button id="refresh" aria-label="Обновить статистику" title="Обновить"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M20 15a8.5 8.5 0 0 1-16 1l-1-2"/></svg></button>
