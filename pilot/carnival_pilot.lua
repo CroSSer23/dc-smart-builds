@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.3.2"
+local DC_VERSION = "1.3.3"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -2379,7 +2379,7 @@ fight.ITEMS = {
 	item_slippers_of_the_abyss = {role = "buff", when = "danger"},
 	item_silver_edge = {role = "buff", when = "big"},
 	item_invis_sword = {role = "buff", when = "big"},
-	item_bloodstone = {role = "buff", when = "danger"},
+	item_bloodstone = {role = "buff", when = "hurt", skip_mod = "modifier_item_bloodstone_active"},
 	item_minotaur_horn = {role = "buff", when = "danger"},
 	item_conjurers_catalyst = {role = "buff", when = "big"},
 	item_dc_conjurers_catalyst = {role = "buff", when = "big"},
@@ -3510,10 +3510,15 @@ function fight.cast_spell(ability, ctx)
 		if info.kind == "self" then
 			local tgt = hero
 			local ahp, _, au = ally_stats(ctx)
+			local kiss = (Ability.GetName(ability) or ""):find("snakekiss", 1, true) ~= nil
 			if au then
 				local ap = Entity.GetAbsOrigin(au)
 				local d = dist(hx, hy, ap.x, ap.y)
-				if ahp < 0.60 and ctx.hp > ahp + 0.25 and (range <= 0 or d <= range + 80) then tgt = au end
+				if ((ahp < 0.60 and ctx.hp > ahp + 0.25) or (kiss and ahp < ctx.hp and ahp < 0.65)) and (range <= 0 or d <= range + 80) then tgt = au end
+			end
+			if kiss then
+				local thp = tgt == hero and ctx.hp or ahp
+				if thp >= 0.65 or (tgt == hero and thp >= 0.30 and NPC.HasModifier(hero, "modifier_item_bloodstone_active")) then return false end
 			end
 			Ability.CastTarget(ability, tgt, false, ctx.push == true, true, ctx.tag)
 			mark(ability)
@@ -6872,7 +6877,8 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 				local kw = rd.SELF_SAVE_SPELLS[i]
 				local ok_kw = true
 				if kw == "blade_fury" and magic_imm then ok_kw = false
-				elseif kw == "cold_embrace" and not (self_hp < 0.28 or self_ttk < 0.9) then ok_kw = false end
+				elseif kw == "cold_embrace" and not (self_hp < 0.28 or self_ttk < 0.9) then ok_kw = false
+				elseif kw == "snakekiss" and self_hp >= 0.30 and NPC.HasModifier(hero, "modifier_item_bloodstone_active") then ok_kw = false end
 				if ok_kw then
 					local ab = rd.find_spell(spells, kw)
 					if ab and rd.cast_spell_on(hero, ab, hero, nil, 0, tag, push) then
@@ -8195,7 +8201,7 @@ function hb.venomancer(hero, ctx, allow_fn)
 			if ahp < hp then target, hp = ally, ahp end
 		end
 		local locket = big and hb.has_mod(hero, "modifier_item_dark_carnival_relic_serpent_locket")
-		if hp < 0.82 or (locket and hp < 0.92) then
+		if (hp < 0.65 or (locket and hp < 0.80)) and not (target == hero and hp >= 0.30 and hb.has_mod(hero, "modifier_item_bloodstone_active")) then
 			offer(kiss, hp < 0.32 and 9 or hp < 0.45 and 2.4 or hp < 0.65 and 1.6 or 0.4, target)
 		end
 	end
@@ -17633,7 +17639,7 @@ function PILOT.team(hero, hx, hy, t)
 	local me = PILOT.unit_stat(hero, t)
 	tm = {hero = hero, list = {}, dps = 0, at = t, until_t = t + 0.25,
 		hull = NPC.GetHullRadius(hero) or 24, arm = NPC.GetArmorDamageMultiplier(hero) or 1,
-		hit = math.max(1, me.dmg), aps = me.aps, rng = me.rng, ms = me.ms}
+		hit = math.max(1, me.dmg), aps = me.aps, rng = me.rng, ms = me.ms, cap = (Entity.GetMaxHealth(hero) or 4000) * 0.25}
 	if fight.brawl then return tm end
 	local ok_r, allies = pcall(Heroes.InRadius, Vector(hx, hy, 0), 1200, Entity.GetTeamNum(hero), Enum.TeamType.TEAM_FRIEND, true, true)
 	if ok_r and type(allies) == "table" then
@@ -17683,7 +17689,7 @@ function PILOT.pressure(tm, u, d, t)
 	local gap = d - s.rng - (u.hull or 24) - tm.hull
 	local reach = math.max(0, gap) / s.ms
 	local share, support = PILOT.share(tm, u, s, gap)
-	local dps = s.dmg * s.aps * tm.arm * (s.elite and 1.35 or 1) * share
+	local dps = math.min(s.dmg * s.aps * tm.arm * (s.elite and 1.35 or 1) * share, math.max(tm.cap or 1000, (run.pilot and run.pilot.real or 0) * 2))
 	if reach + math.min(s.ap, 1) > 1.5 then dps = 0 end
 	return dps, reach, support
 end
@@ -18270,7 +18276,7 @@ function PILOT.step(c)
 		if p.emergency and n > 0 and mode ~= "escape" and mode ~= "panic" then p.em_try = true end
 		nxt = "escape"
 	elseif n == 0 then
-		local hold = (mode == "escape" or mode == "panic") and (risk > 1 or c.hp < 0.35) and t - (p.risk_t or 0) < 2.5
+		local hold = (mode == "escape" or mode == "panic") and (risk > 1 and (real > 1 or c.hp < 0.9) or c.hp < 0.35) and t - (p.risk_t or 0) < 2.5
 		p.w_panic, p.w_strafe = nil, nil
 		if not hold then nxt = "off" elseif mode == "panic" then nxt = "escape" end
 	elseif mode == "escape" or mode == "panic" then
@@ -32339,7 +32345,7 @@ function B.pair_upgrade_info(name, counts, v)
 	if not best_p then
 		for cname, pd in pairs(ITEM_DATA) do
 			local pc = (pd and pd.c) or 0
-			if pd and pd.parts and pc >= 3400 and not (B.SUPPORT_AURA[cname] and not (v and v.path and B.path_step(v, cname))) then
+			if pd and pd.parts and pc >= 3400 and not (B.SUPPORT_AURA[cname] and cname ~= "item_guardian_greaves" and not (v and v.path and B.path_step(v, cname))) then
 				local ok, auto_comb, sib, miss, _, sib_c = eval_parent(cname)
 				if ok and (auto_comb or (miss == 0 and (sib_c or 0) >= 1200 and pc >= (sib_c or 0) + 1200)) then
 					consider(cname, 1000)
@@ -37575,7 +37581,7 @@ function B.can_reroll(money, life, want_max_life)
 	elseif money >= 4500 then
 		if paid < 4 and cost <= math.min(800, money * 0.14) and (money - cost) >= 2600 then return true, cost end
 	elseif money >= 2800 then
-		if paid < 3 and cost <= math.min(500, money * 0.13) and (money - cost) >= 1700 then return true, cost end
+		if paid < 3 and cost <= math.min(phase == "upgrade" and 650 or 500, money * (phase == "upgrade" and 0.16 or 0.13)) and (money - cost) >= 1700 then return true, cost end
 	elseif money >= 1400 and unpinned_offers >= 2 and (all_weak or (st and (st.real_items or 0) <= 2)) then
 		local max_p = all_weak and 2 or 1
 		if paid < max_p and cost <= math.min(220, money * 0.12) and (money - cost) >= 1000 then return true, cost end
@@ -37824,7 +37830,7 @@ function B.check_socket_moves(t)
 		if affix and Entity.GetOwner(affix) == move.item then
 			state = "landed"
 		elseif hero and not in_inv then
-			if filled then state = "landed" elseif expired then state = "left" end
+			if filled then state = "landed" elseif expired then state = move.inv and "left" or "missed" end
 		end
 	elseif filled then
 		state = "landed"
@@ -37842,6 +37848,20 @@ function B.check_socket_moves(t)
 	elseif state == "left" then
 		B.prune_socket_queue(hero, move.idx, affix)
 		Log.Write(string.format("[Build] Scroll left inventory, socket %d unconfirmed", move.index))
+	elseif state == "missed" then
+		B.loose_miss = B.loose_miss or {}
+		B.loose_miss[move.idx] = (B.loose_miss[move.idx] or 0) + 1
+		if B.loose_miss[move.idx] >= 2 then B.prune_socket_queue(hero, move.idx, affix) end
+		B.loose_fail = B.loose_fail or {}
+		B.loose_fail[move.idx] = t + 20
+		B.sock_hide_until = t + 20
+		B.loose_queue = B.loose_queue or {}
+		local q_has = false
+		for _, q in ipairs(B.loose_queue) do if q == move.idx then q_has = true break end end
+		if not q_has then B.loose_queue[#B.loose_queue + 1] = move.idx end
+		B.filled_socks = B.filled_socks or {}
+		B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = t + 20
+		Log.Write(string.format("[Build] Loose affix move unconfirmed (try %d), socket %d on %s", B.loose_miss[move.idx], move.index, Ability.GetName(move.item)))
 	elseif state == "lost" then
 		Log.Write("[Build] Scroll placement dropped: destination item lost")
 	else
@@ -37881,7 +37901,11 @@ function B.place_socket(job, aug, affix, item, sock, panel, t)
 		B.loose_next = t + 1.2
 		return
 	end
-	B.socket_move = {job = job, aug = aug, idx = idx, affix = affix, name = name,
+	local hero, inv = affix and Heroes.GetLocal(), false
+	for slot = 0, hero and 14 or -1 do
+		if NPC.GetItemByIndex(hero, slot) == affix then inv = true break end
+	end
+	B.socket_move = {job = job, aug = aug, idx = idx, affix = affix, name = name, inv = inv,
 		item = item, index = sock.index, until_t = t + 5}
 	B.sockets_full_sig = nil
 	if job then job.sent, job.until_t = true, t + 5 end
@@ -38111,7 +38135,7 @@ function B.try_auto_socket_loose(sync_only)
 	end
 	B.last_inv_sig = cur_sig
 	if B.sockets_full_sig and B.sockets_full_sig == cur_sig then return end
-	if gview and #available == 0 then
+	if gview and #available == 0 and t >= (B.sock_hide_until or 0) then
 		for _, qidx in ipairs(B.loose_queue or {}) do
 			if cur[qidx] and not B.slotted_affixes[qidx] then B.deferred_loose[qidx] = true end
 		end
@@ -38232,8 +38256,7 @@ function B.try_auto_socket_loose(sync_only)
 		if in_inv[af.idx] then any_inv = true break end
 	end
 	local target_aff = nil
-	local hero_excess = mgr_has_data or (not gview) or any_inv or (#hero_affs + #hero_sock > filled_hero_total)
-	if #hero_affs > 0 and hero_excess then
+	if #hero_affs > 0 then
 		local ab_left = {}
 		for k, cnt in pairs(filled_by_ab) do ab_left[k] = cnt end
 		for _, af in ipairs(hero_affs) do
