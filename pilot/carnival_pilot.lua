@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.3.0"
+local DC_VERSION = "1.3.1"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -3534,7 +3534,7 @@ function fight.cast_spell(ability, ctx)
 		mark(ability)
 		return true
 	elseif info.kind == "unit" then
-		local u = fight.best_unit(hx, hy, units, math.max(range, 150), info.radius, (precious(ability) and info.radius > 0) and nil or ctx.focus, true)
+		local u = fight.best_unit(hx, hy, units, math.max(range, 150), info.radius, not (precious(ability) and info.radius > 0) and ctx.focus or nil, true)
 		if not u then return false end
 		if dist(hx, hy, u.x, u.y) > math.max(range, 150) + 150 then return false end
 		local area_score, area_hits = 0, 0
@@ -6056,8 +6056,10 @@ function fight.panic_plan(ability, ctx, ex, ey)
 	dtype = (ok_t and type(dtype) == "number") and dtype or 2
 	local delay = info.delay or 0
 	local best
+	local mhp0 = Entity.GetMaxHealth(hero) or 0
+	local low = mhp0 > 0 and (Entity.GetHealth(hero) or 0) / mhp0 < 0.3
 	local function try(score, kills, hits, victims, x, y)
-		if hits > 0 and (not best or score > best.score) then
+		if hits > 0 and not (low and (kills or 0) < 1) and (not best or score > best.score) then
 			best = {score = score, kills = kills, hits = hits, victims = victims, x = x, y = y, kind = kind, ab = ability}
 		end
 	end
@@ -6108,10 +6110,6 @@ function fight.panic_plan(ability, ctx, ex, ey)
 			local reach = math.min(cr, len)
 			try(s, k, h, victims, hx + ca * reach, hy + sa * reach)
 		end
-	end
-	if best and (best.kills or 0) < 1 then
-		local mhp = Entity.GetMaxHealth(hero) or 0
-		if mhp > 0 and (Entity.GetHealth(hero) or 0) / mhp < 0.3 then return nil end
 	end
 	return best
 end
@@ -11987,7 +11985,9 @@ local function order(kind, target, pos, ability, skip_clip)
 		return (ok2 and n2) or "entity"
 	end)
 	local ok_ab, ab_n = pcall(function() return ability and Ability.GetName(ability) or "" end)
+	local ok_hp, hpos = pcall(Entity.GetAbsOrigin, hero)
 	local o_txt = tostring(kind) .. " " .. tostring((ok_nm and nm) or "") .. " " .. (pos and string.format("%.0f,%.0f", pos.x, pos.y) or "") .. " " .. tostring((ok_ab and ab_n) or "")
+		.. ((kind == ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION and ok_hp and hpos) and string.format(" @%.0f,%.0f", hpos.x, hpos.y) or "")
 	local o_t = now()
 	if o_txt ~= run.j_order or o_t >= (run.j_order_t or 0) + 2 then
 		run.j_order, run.j_order_t = o_txt, o_t
@@ -15315,10 +15315,13 @@ walk_to = function(goal, attack_move)
 			local bp = GridNav.BuildPath(pos, snapped_g, false)
 			local engine_pt = snapped_g
 			if bp and #bp >= 2 and not plates.path_hits_walls(bp, t, pos) then
+				local far
 				for _, bpt in ipairs(bp) do
 					local bd = (bpt - pos):Length2D()
-					if bd >= 480 and bd <= 950 then engine_pt = bpt break end
+					if bd > 950 then break end
+					if bd >= 120 then far = bpt end
 				end
+				engine_pt = far or bp[3] or bp[2]
 			end
 			if direct_ok(engine_pt) then
 				run.walk_direct = {goal = goal, pt = engine_pt, until_t = t + 2.5, chk_x = pos.x, chk_y = pos.y, chk_t = t}
@@ -17360,11 +17363,10 @@ local function target_in_range(hero, units, hx, hy, range, z)
 			if u.big and spot.is_boss_unit(u.name, u.npc) then boss_on = true break end
 		end
 	end
-	local box_ok = false
+	local box_ok, box = false, nil
 	if has_real and not fight.brawl then
-		local box
 		for _, u in ipairs(units) do
-			if u.decoy and (u.name or ""):find("summon_box", 1, true) then box = u break end
+			if u.decoy and (u.name or ""):find("summon_box", 1, true) and (not box or (run.coffin_tgt and u.npc == run.coffin_tgt.npc)) then box = u end
 		end
 		if box then
 			local pm = run.pilot and t - (run.pilot.at or -9) < 0.6 and run.pilot.mode
@@ -17384,12 +17386,12 @@ local function target_in_range(hero, units, hx, hy, range, z)
 		local dx, dy = hx - u.x, hy - u.y
 		local lim = range + (u.hull or 24)
 		local d2 = dx * dx + dy * dy
-		if d2 <= lim * lim and not (has_real and u.decoy and not (box_ok and (u.name or ""):find("summon_box", 1, true))) and PILOT.visible(u) then
+		if d2 <= lim * lim and not (has_real and u.decoy and not (box_ok and u == box)) and PILOT.visible(u) then
 			local d = math.sqrt(d2)
 			local dps, reach, support = PILOT.pressure(tm, u, d, t)
 			local score = PILOT.rank(tm, u, d, dps, reach, support, t, boss_on)
 			if preferred == u then score = score + 0.18 end
-			if box_ok and u.decoy and (u.name or ""):find("summon_box", 1, true) then score = 1e9 end
+			if box_ok and u == box then score = 1e9 end
 			if not best or score > best_score then
 				local los = not origin or d <= 185 or clear_line(origin, Vector(u.x, u.y, u.z or z))
 				if not los then score = score * 0.65 end
@@ -18405,6 +18407,11 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 		< (cog and radius * 0.72 or math.min(radius - 35, math.max(330, b.reach or 0)))
 	local front = dx * fx + dy * fy > 0.57 * dist
 	if ready and not close and (ranged or not front or cog) then return end
+	if ready and close and ranged and not cog then
+		local me = Heroes.GetLocal()
+		local mh = me and Entity.GetMaxHealth(me) or 0
+		if mh > 0 and (Entity.GetHealth(me) or 0) / mh >= 0.5 then return end
+	end
 	local ring = spot.active and spot.best and ui.spotlight and ui.spotlight:Get()
 	local function score(x, y)
 		local d = fight.dist(x, y, b.x, b.y)
@@ -18573,8 +18580,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 				run.coffin_tgt = u
 				if fight.dist(hx, hy, u.x, u.y) <= range + (u.hull or 24) then target, target_ir = u, u
 				else target, boss_chase = nil, u end
+				break
 			end
-			break
 		end
 	end
 	local cog = boss_tgt and (boss_tgt.name or ""):find("cogliacci", 1, true)
@@ -18767,7 +18774,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		or (boss_fight_mode and hp >= (careful and 0.45 or 0.28)
 			and (Entity.GetHealth(hero) or 0) > 1.6 * ((t - (run.burst_t or -99) < 10) and (run.burst_v or 0) or 0))
 	local pump_target = target
-	if pump_target and pump_target.decoy and boss_tgt then pump_target = boss_tgt end
+	if pump_target and pump_target.decoy and boss_tgt and pump_target ~= run.coffin_tgt then pump_target = boss_tgt end
 	local boss_near = false
 	if ranged then
 		for _, u in ipairs(units) do
@@ -18861,7 +18868,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	if pump and pump_target and not evade and not pinched and not boss_near then
 		set_task(fight.brawl and "arena" or "boss")
 		order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, pump_target.npc)
-		run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
+		run.swing = {target = pump_target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, pump_target.npc) + point + 0.05}
 		run.last_shot = t
 		run.spot, run.mv = nil, nil
 		return true
@@ -30607,16 +30614,6 @@ local function strip_dc(name)
 	return (name:gsub("_dc$", ""))
 end
 
-function B.veno_d5()
-	local ok, active = pcall(function()
-		if not (Engine.IsInGame() and Engine.GetLevelNameShort() == "camp") then return false end
-		local hero = Heroes.GetLocal()
-		return hero and Entities.Contains(hero) and strip_dc(NPC.GetUnitName(hero)) == "npc_dota_hero_venomancer"
-			and B.match_difficulty() == 5
-	end)
-	return ok and active == true
-end
-
 local function ability_factor(ability)
 	local hero = Heroes.GetLocal()
 	if not hero then return nil end
@@ -31919,6 +31916,16 @@ B = {
 	swap_next = 0,
 	sockets_full_sig = nil,
 }
+
+function B.veno_d5()
+	local ok, active = pcall(function()
+		if not (Engine.IsInGame() and Engine.GetLevelNameShort() == "camp") then return false end
+		local hero = Heroes.GetLocal()
+		return hero and Entities.Contains(hero) and strip_dc(NPC.GetUnitName(hero)) == "npc_dota_hero_venomancer"
+			and B.match_difficulty() == 5
+	end)
+	return ok and active == true
+end
 
 function B.clamp(x, lo, hi)
 	if x < lo then return lo end
@@ -33494,7 +33501,7 @@ local function slot_change(item, consumed, state, prof, v, fallback_cost, is_pin
 	if gain > 0 and mult >= 1 and not is_pinned and not is_ach_r and not ach_rp
 		and (item == "item_bloodstone" or item == "item_octarine_core" or item == "item_dc_trident")
 		and not B.NEVER_BUY[item] and B.same_count(state.counts, item) == 0 then
-		if B.veno_d5() then
+		if B.veno_d5 and B.veno_d5() then
 			if item ~= "item_dc_trident" then gain = gain * 1.06 end
 			gain = gain * 1.04
 		end
@@ -38419,7 +38426,7 @@ do
 	function B.wr_begin(pick, part, reason)
 		B.wr_end("unverified", true)
 		if not shared then return end
-		shared.wr_trial = B.veno_d5()
+		shared.wr_trial = B.veno_d5 and B.veno_d5() or false
 		if not (shared.wr_choice and shared.wr_confirm) then return end
 		local selected = pick and pick.item
 		if not pick then selected = "reroll"
@@ -42200,7 +42207,7 @@ function history.OnFrame()
 	if ok and result == "win" then resolve(result, src) return end
 	if ok and result == "loss" then loss_source = src end
 	ok, result = pcall(post_result, false)
-	if ok and result == "win" then resolve(result, "panel")
+	if ok and result == "win" and not loss_source then resolve(result, "panel")
 	elseif ok and result == "loss" then loss_source = "panel" end
 end
 
@@ -43463,7 +43470,7 @@ local function send_match_log(outcome, pg_info, snap_override)
 
 	local mid = (snap.match_id and snap.match_id ~= 0) and tostring(snap.match_id) or ("local_" .. tostring(os.time()))
 	if match.sent_mid == mid then return end
-	match.logged = true
+	if not snap_override then match.logged = true end
 	match.sent_mid = mid
 
 	local pg = type(pg_info) == "table" and pg_info or {}
@@ -44760,7 +44767,7 @@ function tg.OnUpdateEx()
 						break
 					end
 				end
-				if not pid or pid == "" then
+				if (not pid or pid == "") and from_sid == "" then
 					for _, inv in ipairs(gc_party.invites or {}) do
 						if inv.party_id and inv.party_id ~= "" then pid = inv.party_id; break end
 					end
