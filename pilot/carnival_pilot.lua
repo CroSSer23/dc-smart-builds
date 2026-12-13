@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.2.7"
+local DC_VERSION = "1.2.8"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -41526,6 +41526,7 @@ end
 local TEXT = {
 	en = {
 		tg_grp = "Telegram & Party",
+		open_bot = "Open @CarnivalScriptbot", open_bot_tip = "Opens @CarnivalScriptbot in your browser so you can get your /key and link Telegram.",
 		key = "TG Key", key_tip = "Get your personal key in @CarnivalScriptbot via /key and paste it here.\nVerifies automatically or via the button below.",
 		apply = "Verify Key",
 		logs = "Match Logs to TG", logs_tip = "Sends Win/Loss, duration, damage dealt, healing and difficulty to Telegram after each match.",
@@ -41563,6 +41564,7 @@ local TEXT = {
 	},
 	ru = {
 		tg_grp = "Telegram и пати",
+		open_bot = "Открыть @CarnivalScriptbot", open_bot_tip = "Открывает @CarnivalScriptbot в браузере, чтобы получить ключ командой /key и привязать Telegram.",
 		key = "ТГ-ключ", key_tip = "Возьмите личный ключ в @CarnivalScriptbot командой /key и вставьте сюда.\nПроверяется автоматически или кнопкой ниже.",
 		apply = "Проверить ключ",
 		logs = "Итоги матчей в ТГ", logs_tip = "Отправляет в Telegram итог игры (Победа/Поражение, время, урон, лечение, сложность).",
@@ -41638,6 +41640,11 @@ end
 ui.apply = key_gear:Find("Verify Key") or key_gear:Button("Verify Key", function() end)
 ui.apply:Icon("\u{f00c}")
 ui.apply:ForceLocalization(S.apply)
+
+ui.open_bot = grp:Find("Open TG Bot") or grp:Button("Open TG Bot", function() end)
+ui.open_bot:Icon("\u{f1d8}")
+ui.open_bot:ForceLocalization(S.open_bot)
+ui.open_bot:ToolTip(S.open_bot_tip)
 
 ui.status = grp:Find("TG Party Status") or grp:Label("TG Party Status")
 pcall(function() ui.status:ForceLocalization(S.unlinked) end)
@@ -41833,6 +41840,10 @@ local function render_status()
 	if ptxt ~= auth.shown_party then
 		auth.shown_party = ptxt
 		pcall(function() ui.party_status:ForceLocalization(ptxt) end)
+	end
+	if (not auth.verified) ~= auth._vis_open_bot then
+		auth._vis_open_bot = not auth.verified
+		if ui.open_bot and ui.open_bot.Visible then pcall(ui.open_bot.Visible, ui.open_bot, auth._vis_open_bot) end
 	end
 	local show_party = (ui.party_on and ui.party_on:Get() == true) or auth.remote_search == true
 	if show_party ~= auth._vis_party then
@@ -43355,6 +43366,7 @@ local next_sync_t = 0
 local init_verified = false
 local key_debounce_t = 0
 ui.apply:SetCallback(function() verify_key(false) end)
+ui.open_bot:SetCallback(function() auth.open_bot_req = true end)
 ui.key:SetCallback(function()
 	save_creds()
 	key_debounce_t = os.clock() + 0.65
@@ -43621,6 +43633,12 @@ end
 
 function tg.OnFrame()
 	local t = os.clock()
+	if auth.open_bot_req then
+		auth.open_bot_req = nil
+		local js = "try { $.DispatchEvent('ExternalBrowserGoToURL', 'https://t.me/CarnivalScriptbot'); } catch (e) {}"
+		local opened = run_dash_js(js, "DotaDashboard") or run_dash_js(js, "DotaHud")
+		Log.Write("[DC-TG] " .. (opened and "Открываю Telegram-бота: " or "Не смог открыть браузер, ссылка: ") .. "https://t.me/CarnivalScriptbot")
+	end
 	shared.tg_party_on = ((ui.party_on:Get() == true) or auth.remote_search == true) and ui.manage_aq:Get() == true
 
 	if match.pending_post then
