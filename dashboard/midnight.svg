@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 540" preserveAspectRatio="xMidYMid slice">
+<defs>
+<radialGradient id="mist"><stop stop-color="#835052"/><stop offset=".52" stop-color="#3f3842"/><stop offset="1" stop-color="#12131a"/></radialGradient>
+<linearGradient id="canvas" x2="0" y2="1"><stop stop-color="#17151e"/><stop offset=".65" stop-color="#49282e"/><stop offset="1" stop-color="#120f19"/></linearGradient>
+<radialGradient id="light"><stop stop-color="#fd7946" stop-opacity=".75"/><stop offset="1" stop-color="#9c3922" stop-opacity="0"/></radialGradient>
+<filter id="fog"><feTurbulence type="fractalNoise" baseFrequency=".009 .014" numOctaves="6" seed="27"/><feColorMatrix type="saturate" values="0"/></filter>
+<g id="peak">
+<path d="M0 0V-50" stroke="#0f0f17" stroke-width="3"/>
+<path fill="#100e17" d="M0-48C-16-58-25-36-52-47L-39-36-60-28C-35-19-25-36 0-26Z"/>
+<path d="M-248 177Q-73 139 0 0Q72 142 248 177L216 177V340H-216V177Z" fill="url(#canvas)"/>
+<g fill="#110f19"><path d="M0 0Q-54 142-186 177L-230 173Q-80 139 0 0M0 0Q-34 151-83 176L-131 179Q-46 137 0 0M0 0Q-8 154-23 177H23Q8 154 0 0M0 0Q34 151 83 176L131 179Q46 137 0 0M0 0Q54 142 186 177L230 173Q80 139 0 0"/>
+<circle r="7"/><path d="M-216 172H216V342H-216Z"/></g>
+<g fill="none" stroke="#ac6450" opacity=".38" stroke-width="1.4"><path d="M-234 175Q-86 141 0 0Q52 131 151 174M0 0Q-32 153-91 176M0 0Q82 147 238 176"/></g>
+<path d="M-230 174Q-200 214-166 174Q-142 211-106 174Q-75 211-43 174Q0 210 43 174Q75 211 106 174Q142 211 166 174Q200 214 230 174" stroke="#c06548" stroke-width="3.5" fill="none" stroke-dasharray="1 11" stroke-linecap="round"/>
+<ellipse cy="212" rx="121" ry="65" fill="url(#light)"/>
+<path fill="#180f18" d="M-90 174H90L130 344H80Q31 272 0 189Q-31 272-80 344H-130Z"/>
+<path d="M-7 181H7L4 195H-4Z" fill="#ffae66"/>
+</g>
+</defs>
+<rect width="1440" height="540" fill="url(#mist)"/>
+<g opacity=".54"><use href="#peak" transform="translate(430 203) scale(.73)"/><use href="#peak" transform="translate(1270 174) scale(.84)"/><use href="#peak" transform="translate(730 177) scale(.78)"/></g>
+<use href="#peak" transform="translate(1060 92) scale(1.42)"/>
+<g fill="none" stroke="#14131b" stroke-width="2"><path d="M218 118Q622 530 1060 94Q1250 324 1470 186"/><path d="M375 445 810 141 1350 470M810 140Q775 321 534 465"/></g>
+<path d="M218 119Q622 530 1060 94Q1250 324 1470 186" stroke="#251923" stroke-width="19" stroke-dasharray="13 18" fill="none"/>
+<use href="#peak" transform="translate(810 141) scale(1.05)"/>
+<use href="#peak" transform="translate(590 278) scale(.79)"/>
+<use href="#peak" transform="translate(1330 280) scale(.97)"/>
+<rect width="1440" height="540" filter="url(#fog)" opacity=".31" style="mix-blend-mode:soft-light"/>
+</svg>

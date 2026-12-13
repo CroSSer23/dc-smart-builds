@@ -1,0 +1,182 @@
+.boardDialog {
+  --bd-line: #34333b;
+  --bd-muted: #bbb8c2;
+  --bd-red: #8a393b;
+  box-sizing: border-box;
+  width: min(660px, 94vw);
+  max-width: none;
+  max-height: 90vh;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 68px;
+  color-scheme: dark;
+  color: #f4f2f5;
+  background: #19191f;
+  border: 1px solid var(--bd-line);
+  border-radius: 14px;
+  box-shadow: 0 24px 80px #0008;
+  font: 15px/1.5 "Segoe UI", sans-serif;
+  overflow-wrap: anywhere;
+  scrollbar-color: #514951 transparent;
+}
+.boardDialog[data-mode="auth"] { width: min(420px, 94vw); }
+.boardDialog::backdrop { background: rgb(6 5 10 / 72%); }
+.boardDialog * { box-sizing: border-box; min-width: 0; }
+.boardDialog [hidden],
+.boardDialog .bd-error:empty,
+.boardDialog .bd-similar:empty { display: none; }
+
+.boardDialog .bd-top,
+.boardDialog .bd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.boardDialog .bd-top {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  justify-content: space-between;
+  padding: 10px 16px 10px 24px;
+  background: #201d23;
+  border-bottom: 1px solid var(--bd-line);
+}
+.boardDialog .bd-content,
+.boardDialog form,
+.boardDialog fieldset,
+.boardDialog article,
+.boardDialog .bd-similar,
+.boardDialog label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.boardDialog .bd-content { padding: 24px; }
+.boardDialog h2,
+.boardDialog h3,
+.boardDialog p { margin: 0; color: inherit; }
+.boardDialog h2 { font-size: 23px; line-height: 1.25; }
+.boardDialog h3 { font-size: 17px; padding-top: 16px; border-top: 1px solid var(--bd-line); }
+.boardDialog p { white-space: pre-wrap; font-size: 15px; color: #e1dee5; }
+.boardDialog h2 + small,
+.boardDialog strong + p { margin-top: -9px; }
+.boardDialog small { color: var(--bd-muted); font-size: 13px; }
+.boardDialog .bd-tag {
+  padding: 3px 9px;
+  color: #f6c6c6;
+  background: #392328;
+  border-radius: 5px;
+  font-size: 13px;
+}
+.boardDialog img { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+.boardDialog article,
+.boardDialog .bd-similar {
+  gap: 7px;
+  background: #202027;
+  padding: 14px 16px;
+  border-radius: 8px;
+}
+.boardDialog article.bd-dev {
+  background: #2b2026;
+  border-left: 3px solid var(--bd-red);
+}
+.boardDialog .bd-dev strong { color: #f3b4b5; }
+.boardDialog details {
+  padding: 12px 15px;
+  border: 1px solid var(--bd-line);
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+}
+.boardDialog summary { cursor: pointer; font-weight: 600; }
+.boardDialog details > :is(form, article) { margin-top: 14px; }
+.boardDialog label { gap: 6px; color: #dcd9e1; font-size: 14px; }
+.boardDialog .bd-check { display: flex; align-items: center; cursor: pointer; gap: 9px; }
+.boardDialog input[type="checkbox"] {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--bd-red);
+}
+.boardDialog input:not([type="checkbox"]),
+.boardDialog textarea,
+.boardDialog select,
+.boardDialog button {
+  font: inherit;
+  color: #f4f2f5;
+  border: 1px solid #45434e;
+  border-radius: 7px;
+  background: #131318;
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  padding: 9px 12px;
+}
+.boardDialog textarea { min-height: 84px; resize: vertical; }
+.boardDialog input::file-selector-button {
+  color: inherit;
+  background: #302e37;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 4px;
+  margin-right: 10px;
+  cursor: pointer;
+}
+.boardDialog button {
+  width: auto;
+  background: #25252d;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color .15s;
+}
+.boardDialog button:hover { background: #35343f; }
+.boardDialog button[aria-pressed="true"] {
+  background: #44252a;
+  border-color: #995357;
+  color: #ffd9da;
+}
+.boardDialog button.bd-main {
+  background: var(--bd-red);
+  border-color: #a04b4d;
+  justify-self: end;
+  padding-inline: 20px;
+}
+.boardDialog button.bd-main:hover { background: #a04447; }
+.boardDialog button.bd-close {
+  font: 24px/1 "Segoe UI", sans-serif;
+  background: transparent;
+  color: var(--bd-muted);
+  padding: 0;
+  width: 40px;
+  border: 0;
+}
+.boardDialog button.bd-close:hover { color: white; background: #35343f; }
+.boardDialog button.bd-link {
+  background: transparent;
+  border: 0;
+  padding: 3px 0;
+  min-height: 28px;
+  text-align: left;
+  color: #f0babb;
+}
+.boardDialog button.bd-link:hover { text-decoration: underline; }
+.boardDialog button:disabled,
+.boardDialog[inert] { opacity: .7; cursor: progress; }
+.boardDialog :focus-visible { outline: 2px solid #e2999c; outline-offset: 2px; }
+.boardDialog .bd-error { color: #ffa9a9; font-size: 14px; }
+
+@media (max-width: 540px) {
+  .boardDialog .bd-top { padding: 6px 8px 6px 16px; }
+  .boardDialog .bd-content { padding: 16px; }
+  .boardDialog h2 { font-size: 20px; }
+  .boardDialog button.bd-main { justify-self: stretch; }
+  .boardDialog :is(input, textarea, select) { font-size: 16px; }
+}

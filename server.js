@@ -208,9 +208,11 @@ function adminPage(req, res, url) {
   res.end('<meta charset=utf-8><title>Bug reports</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}td{padding:6px 10px;border-bottom:1px solid #333;vertical-align:top}a{color:#8cf}</style><h2>Bug reports</h2><table>' + rows + '</table>');
 }
 
+const serveBoard = require('./dashboard/board.js').mount(REPORTS);
 const serveStats = require('./dashboard/stats.js').mount(REPORTS);
 http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
+  if (serveBoard(req, res, url)) return;
   if (serveStats(req, res, url)) return;
   if (url === '/dc_smart_builds.json' || url === '/report') console.log('hit', req.method, url, String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim().replace(/\d+$/, 'x'), String(req.headers['user-agent'] || '').slice(0, 40));
   if (url === '/report' && req.method === 'POST') return postReport(req, res);

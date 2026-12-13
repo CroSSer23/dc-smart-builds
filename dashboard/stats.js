@@ -129,6 +129,12 @@ function index(folder) {
 function mount(folder) {
   let body, gz, updated=0, running=false;
   const assets = new Map([['/stats',['index.html','text/html']],['/stats/app.js',['app.js','text/javascript']],['/stats/style.css',['style.css','text/css']]]);
+  for (const [name,type] of Object.entries({'portal.css':'text/css','portal.js':'text/javascript','dialogs.css':'text/css','dialogs.js':'text/javascript','midnight.svg':'image/svg+xml'}))
+    assets.set('/stats/'+name,[name,type]);
+  const read = name=>fs.readFileSync(path.join(__dirname,name),'utf8');
+  const header = read('index.html').replace('<!--GUIDE-->',()=>read('guide.html'));
+  const latest = read('../pilot/latest.txt').trim();
+  const portal = header.replace('PILOT_VERSION', /^\d+\.\d+\.\d+$/.test(latest) ? 'v'+latest : 'Pilot');
   function refresh() {
     if (running) return;
     const worker = new Worker(__filename,{workerData:{folder}});
@@ -150,6 +156,7 @@ function mount(folder) {
     if (assets.has(url)) {
       const [name,type] = assets.get(url);
       res.setHeader('Content-Type',type+'; charset=utf-8');
+      if(name==='index.html'){res.end(portal);return true;}
       fs.createReadStream(path.join(__dirname,name)).on('error',()=>{res.statusCode=500;res.end();}).pipe(res);
     } else {
       const ok = body && Date.now()-updated<=100000;

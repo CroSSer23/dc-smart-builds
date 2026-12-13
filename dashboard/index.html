@@ -1,19 +1,46 @@
 <!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Carnival Pilot • Статистика забегов</title>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dark Carnival · Carnival Pilot</title>
 <link rel="stylesheet" href="/stats/style.css">
-<script src="/stats/app.js" defer></script>
-</head>
-<body>
-<header><div class="wrap line">
-<div class="brand"><svg viewBox="0 0 48 44" fill="currentColor" width="41" aria-hidden="true"><path d="M2 10Q12 8 17 17L24 3 31 17Q36 8 46 10L39 29 24 42 9 29ZM9 17Q12 26 22 27 19 20 9 17M39 17Q29 20 26 27 36 26 39 17M17 31Q24 39 31 31Q24 34 17 31" fill-rule="evenodd"/><circle cx="24" cy="2" r="2"/><circle cx="2" cy="8" r="2"/><circle cx="46" cy="8" r="2"/></svg>Carnival Pilot</div>
-<div id="status" role="status">Загрузка данных…</div>
-<a class="download" href="/pilot/carnival_pilot.lua" download="carnival_pilot.lua" aria-label="Скачать скрипт Carnival Pilot" title="Скачать carnival_pilot.lua"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Скачать<span> скрипт</span></a>
+<link rel="stylesheet" href="/stats/portal.css">
+<link rel="stylesheet" href="/stats/dialogs.css">
+<script defer src="/stats/dialogs.js"></script>
+<script defer src="/stats/portal.js"></script>
+<script defer src="/stats/app.js"></script>
+</head><body>
+<div class="sky"></div>
+<div class="mast"><a href="#board" class="logo" aria-label="Доска Dark Carnival"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill-rule="evenodd" d="M3 4 17 5 23 3 44 5 58 2 61 9 59 16 61 25 60 47 62 59 54 61 40 59 35 61 17 59 4 61 2 48 5 30 3 17 5 11ZM9 10 16 11 54 48 53 55 45 52 10 16ZM36 14 48 12 51 16 48 26ZM13 38 26 49 15 51 12 48Z"/></svg></a>
+<div class="identity"><strong>DARK CARNIVAL</strong><span>Community Development Board</span></div>
+<i>Ваши идеи помогают сделать скрипт лучше</i>
+<button id="account" class="quiet"><span data-icon="user"></span><span id="username">Войти</span></button></div>
+<aside class="rail"><nav>
+<a href="#board"><span data-icon="board"></span>Доска идей</a>
+<a href="#runs"><span data-icon="chart"></span>Статистика</a>
+<a href="#faq"><span data-icon="book"></span>FAQ и установка</a>
+<a href="#about"><span data-icon="info"></span>О скрипте</a>
+</nav>
+<div class="project"><div><i id="dot"></i><span id="online">Подключение…</span></div><span>Carnival Pilot · PILOT_VERSION</span>
+<a href="/pilot/carnival_pilot.lua" download="carnival_pilot.lua"><span data-icon="download"></span>Скачать скрипт</a></div>
+</aside>
+<main class="portal">
+<div id="board" class="page" hidden>
+<div class="intro"><div><h1>Доска сообщества</h1><p>Предложения, баги и обратная связь по Carnival Pilot</p></div>
+<div class="actions"><label class="search"><span data-icon="search"></span><input type="search" id="query" placeholder="Поиск по идеям…" aria-label="Поиск по идеям"></label>
+<button class="quiet" id="filtersBtn" aria-label="Фильтры" aria-expanded="false" title="Фильтры"><span data-icon="sliders"></span></button>
+<button class="primary" id="create"><span data-icon="plus"></span>Предложить идею</button></div></div>
+<div id="filterBar" hidden>
+<select id="kind" aria-label="Тип"><option value="">Все типы</option><option value="idea">Идеи</option><option value="bug">Ошибки</option><option value="improvement">Улучшения</option></select>
+<select id="phase" aria-label="Статус"><option value="">Все статусы</option></select>
+<select id="order" aria-label="Сортировка"><option value="pop">По популярности</option><option value="date">По дате</option></select>
+<button id="mine" aria-pressed="false">Мои публикации</button><button id="clearFilter">Сбросить</button></div>
+<div id="notice" role="status"></div>
+<div id="lanes"></div>
+<div class="footnote"><span data-icon="info"></span><div><b>Спасибо за обратную связь!</b><p id="note"></p></div><button id="demoToggle"></button></div>
+</div>
+<div id="runs" class="page" hidden><div class="statsTools"><div id="status" role="status">Загрузка данных…</div>
 <button id="refresh" aria-label="Обновить статистику" title="Обновить"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M20 15a8.5 8.5 0 0 1-16 1l-1-2"/></svg></button>
-</div></header>
-<main class="wrap">
+</div>
 <div class="line title"><h1>Статистика забегов</h1>
 <div class="period" id="period"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button><button data-days="0" aria-pressed="true">Всё время</button></div>
 </div>
@@ -53,5 +80,7 @@
 <p>Учитываются только автоматические отчёты Carnival Pilot с результатом win или loss и соответствующей записью забега. Повторная отправка того же забега не увеличивает счётчик. Отчёты нескольких ботов одной команды считаются отдельно. Ручные жалобы исключены. Вылеты и неопределённые исходы не входят в винрейт, но видны в ленте матчей и статистике смертей. Если один забег прислан несколько раз, например после перезагрузки скрипта, учитывается один отчёт с итогом.</p>
 <p>Периоды считаются по дате получения отчёта в UTC. Раунд — последний зафиксированный в забеге. Победа на графике означает окончание всего забега на этом раунде. Комната поражения определяется по последнему состоянию героя или по журналу комнаты. Неизвестные значения остаются в общей статистике.</p>
 <p>Винрейт — доля побед среди завершённых забегов. Для рейтинга используем нижнюю границу 95% интервала Уилсона при 3 и более играх. Сравнивайте героев на одной сложности. Обновление каждую минуту.</p></details>
-</main>
-</body></html>
+</div>
+<!--GUIDE-->
+<div id="profile" class="page guide" hidden><h1>Мой профиль</h1><h2 id="profileName"></h2><button id="myPosts">Мои публикации</button> <button id="signout">Выйти</button></div>
+</main></body></html>
