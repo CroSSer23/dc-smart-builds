@@ -18,6 +18,9 @@ const results={win:['Победа','win'],loss:['Поражение','lose'],unk
 const avg=(a,f)=>a.length?(a.reduce((s,x)=>s+f(x),0)/a.length).toLocaleString('ru-RU',{maximumFractionDigits:1}):'—';
 const tally=(list,f)=>{const m=new Map();for(const x of list)for(const [k,v=1] of f(x))m.set(k,(m.get(k)||0)+v);return [...m].sort((a,b)=>b[1]-a[1])};
 let all=[],days=0,loaded=false,page=1;
+const open=new Set();
+const cap=(id,list)=>open.has(id)?list:list.slice(0,10);
+const toggle=(id,list)=>list.length>10?'<button class="all" data-all="'+id+'">'+(open.has(id)?'Свернуть':'Показать все ('+list.length+')')+'</button>':'';
 function totals(rows){
   let w=0,l=0;
   for (const r of rows){w+=r.w;l+=r.l}
@@ -73,17 +76,18 @@ function render(){
   $('levels').innerHTML=n?table(['Уровень','Игр','Поб.','Пор.','Винрейт'],groups(data,'level').sort((a,b)=>a.id-b.id).map(x=>'<tr><td>'+pick('level',x.id,difficulty(x.id))+'</td>'+numeric(x)+'</tr>').join('')):blank('Нет данных по сложности');
   const order=$('sort').value;
   const sorted=groups(data,'hero').sort((a,b)=>b[order]-a[order]||b.n-a.n||b.w-a.w||a.id.localeCompare(b.id));
-  $('heroes').innerHTML=n?table(['Герой','Игр','Поб.','Пор.','Винрейт',''],sorted.map((x,i)=>{
+  $('heroes').innerHTML=n?table(['Герой','Игр','Поб.','Пор.','Винрейт',''],cap('heroes',sorted).map((x,i)=>{
     const name=heroName(x.id);
     const icon='<span class="face">'+name.slice(0,2)+'<img alt="" loading="lazy" src="https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/'+x.id+'.png"></span>';
     const rank=order==='rank'&&x.n<3?'–':i+1;
     return '<tr><td>'+pick('hero',x.id,'<span class="pos '+(rank<=3&&x.n>=3?'lead':'')+'">'+rank+'</span>'+icon+name)+'</td>'+numeric(x)+'<td class="heroBar">'+track(x.w,x.l)+'</td></tr>';
-  }).join('')):blank('Нет игр по героям');
+  }).join(''))+toggle('heroes',sorted):blank('Нет игр по героям');
   $('losses').textContent='Всего '+l;
-  $('rooms').innerHTML=l?table(['Комната','','Пор.','Доля'],groups(data.filter(r=>r.l),'room').sort((a,b)=>b.l-a.l).map(x=>{
+  const lossRooms=groups(data.filter(r=>r.l),'room').sort((a,b)=>b.l-a.l);
+  $('rooms').innerHTML=l?table(['Комната','','Пор.','Доля'],cap('rooms',lossRooms).map(x=>{
     const rr=[...new Set(data.filter(r=>r.room===x.id&&r.l).map(r=>r.round))].sort((a,b)=>a-b).map(n=>n||'?');
     return '<tr><td>'+(roomNames[x.id]||'Комната не определена')+'<small>Раунд '+rr.join(', ')+'</small></td><td><div class="track fail"><i style="width:'+100*x.l/l+'%"></i></div></td><td class="lose">'+x.l+'</td><td>'+pct(x.l,l)+'</td></tr>';
-  }).join('')):blank(n?'В этой выборке нет поражений':'Нет данных о поражениях');
+  }).join(''))+toggle('rooms',lossRooms):blank(n?'В этой выборке нет поражений':'Нет данных о поражениях');
   profile(data);
   feed(runs);
   deaths(runs);
@@ -111,7 +115,7 @@ function feed(runs){
 function deaths(runs){
   const dim=$('deathBy').value,col={room:0,source:1,ability:2,task:3}[dim];
   const list=runs.flatMap(r=>r.dd);
-  const known=list.filter(d=>d[col]),rows=tally(known,d=>[[d[col]]]).slice(0,12);
+  const known=list.filter(d=>d[col]),rows=tally(known,d=>[[d[col]]]).slice(0,15);
   const name=k=>dim==='room'?(roomNames[k]||'Комната не определена'):dim==='task'?esc(k):esc(unitName(k));
   $('deathTotal').textContent='Всего '+list.length+(known.length<list.length?' · определено '+known.length:'');
   $('deathTable').innerHTML=known.length?share(rows,known.length,name):blank(list.length?'Для этих смертей нет данных':'Нет смертей в выборке');
@@ -120,9 +124,9 @@ function deaths(runs){
   if(!rd.length){$('dmgRooms').innerHTML=blank('В отчётах этой выборки нет журнала комнат');$('dmgSources').innerHTML='';return}
   const visits=new Map();
   for(const [room,,dmg,d] of rd.flatMap(r=>r.rd)){const v=visits.get(room)||{n:0,dmg:0,d:0};v.n++;v.dmg+=dmg;v.d+=d;visits.set(room,v)}
-  const top=[...visits].sort((a,b)=>b[1].dmg/b[1].n-a[1].dmg/a[1].n).slice(0,12);
+  const top=[...visits].sort((a,b)=>b[1].dmg/b[1].n-a[1].dmg/a[1].n).slice(0,8);
   $('dmgRooms').innerHTML=table(['Комната','Заходов','Урон в среднем','Смертей'],top.map(([k,v])=>'<tr><td>'+(roomNames[k]||'Комната не определена')+'</td><td>'+v.n+'</td><td>'+Math.round(v.dmg/v.n).toLocaleString('ru-RU')+'</td><td>'+v.d+'</td></tr>').join(''));
-  const src=tally(rd,r=>r.hurt).slice(0,10),sum=tally(rd,r=>r.hurt).reduce((s,x)=>s+x[1],0);
+  const src=tally(rd,r=>r.hurt).slice(0,6),sum=tally(rd,r=>r.hurt).reduce((s,x)=>s+x[1],0);
   $('dmgSources').innerHTML=share(src,sum,k=>esc(unitName(k)));
 }
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.remove()},true);
@@ -135,6 +139,7 @@ document.addEventListener('click',e=>{
   }else if(b.dataset.days!==undefined)days=+b.dataset.days;
   else if(b.id==='reset'){days=0;for(const k of ['level','hero','round'])$(k).value=''}
   else if(b.id==='more'){page++;render();return}
+  else if(b.dataset.all){open.has(b.dataset.all)?open.delete(b.dataset.all):open.add(b.dataset.all);render();return}
   else return;
   page=1;
   render();

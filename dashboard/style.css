@@ -44,7 +44,7 @@ select{padding-right:8px}
 .track{display:flex;flex:1;border-radius:3px;overflow:hidden;background:#373939;height:7px;gap:2px}
 .track i,.key i,.col i{background:var(--green)}
 .track i+i,.key i+i,.col i+i,.track.fail i{background:var(--red)}
-.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;align-items:start}
+.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;align-items:stretch}
 section:not(#totals){padding:19px 22px 16px;background:var(--panel);border:1px solid var(--border);border-radius:11px;min-width:0}
 .grid section:nth-child(-n+2){align-self:stretch}
 .key{gap:6px;font-size:12px}
@@ -93,7 +93,8 @@ h3{font-size:14px;font-weight:600;margin:16px 0 0;color:var(--muted)}
 #deathTable td:nth-child(2),#dmgSources td:nth-child(2){width:22%}
 #feed,#dmgRooms,#builds{overflow-x:auto}
 #dmgRooms th{white-space:normal;line-height:1.2}
-#more{margin-top:12px}
+#more,.all{margin-top:12px}
+.all{width:100%}
 #feed th:nth-child(-n+3),#feed td:nth-child(-n+3){text-align:left}
 p{margin:13px 0 0;line-height:1.55}
 details{margin:22px 0 38px}
