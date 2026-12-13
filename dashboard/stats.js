@@ -17,25 +17,47 @@ function journal(log, round) {
   if (start<0 || !round) return;
   const segment = log.slice(start).split('trace flush: game end').slice(0,-1).reverse().find(s=>s.includes(' j_room '));
   if (!segment) return;
-  let list = [], prev = 0;
-  for (const m of segment.matchAll(/ j_room (\w{1,64}) round (\d{1,2}) ([^\n]*)/g)) {
-    const r = Number(m[2]);
-    if (r<prev) list = [];
+  let list = [], shops = [], prev = 0;
+  for (const m of segment.matchAll(/ j_(room|shop) ([^\n]*)/g)) {
+    if (m[1]==='shop') {
+      const x = /^round (\d{1,2}) gold (\d{1,7}) -> (\d{1,7}), .*?bought (\d{1,3})/.exec(m[2]);
+      if (x) shops.push([Number(x[1]),Number(x[2])-Number(x[3]),Number(x[4])]);
+      continue;
+    }
+    const x = /^(\w{1,64}) round (\d{1,2}) (.*)/.exec(m[2]);
+    if (!x) continue;
+    const r = Number(x[2]);
+    if (r<prev) list = [], shops = [];
     prev = r;
-    list.push(m);
+    list.push(x);
   }
   if (!list.length || Number(list[list.length-1][2])!==round) return;
   const hurt = new Map(), rd = [];
   for (const m of list.slice(-30)) {
-    const x = /^dur \d+s idle \d+s dmg (\d{1,9}) deaths (\d{1,4}) .*?\| hurt:([^|]*)/.exec(m[3]);
+    const x = /^dur (\d{1,6})s idle \d+s dmg (\d{1,9}) deaths (\d{1,4}) .*?\| hurt:([^|]*)/.exec(m[3]);
     if (!x) continue;
     const tasks = new Set(Array.from((/\| tasks:([^|]*)/.exec(m[3])||['',''])[1].matchAll(/([a-z_]+) \d+s/g),t=>t[1]));
-    const pairs = x[3].split(',').map(h=>/^\s*([a-z][a-z0-9_]{0,63}(?:\/[a-z][a-z0-9_]{0,63})?) (\d{1,9})\s*$/.exec(h)).filter(Boolean);
+    const pairs = x[4].split(',').map(h=>/^\s*([a-z][a-z0-9_]{0,63}(?:\/[a-z][a-z0-9_]{0,63})?) (\d{1,9})\s*$/.exec(h)).filter(Boolean);
     if (!pairs.some(y=>tasks.has(y[1])))
       for (const y of pairs) hurt.set(y[1],(hurt.get(y[1])||0)+Number(y[2]));
-    rd.push([roomOf(m[1]),Number(m[2]),Number(x[1]),Number(x[2])]);
+    rd.push([roomOf(m[1]),Number(m[2]),Number(x[2]),Number(x[3]),Number(x[1])]);
   }
-  return {room:roomOf(list[list.length-1][1]), rd:rd.length?rd:undefined, hurt:[...hurt].sort((a,b)=>b[1]-a[1]).slice(0,12)};
+  return {room:roomOf(list[list.length-1][1]), rd:rd.length?rd:undefined, hurt:[...hurt].sort((a,b)=>b[1]-a[1]).slice(0,12), shop:shops.filter(x=>x[0]<=round&&x[1]>=0).slice(-30)};
+}
+
+function timeline(run, items) {
+  const snaps = run.deaths.filter(d=>Array.isArray(d?.items)&&Number.isFinite(d.time)).map(d=>[Number(d.round)||0,d.time,d.items]);
+  if (Number.isFinite(run.items_at)) snaps.push([Number(run.round)||0,run.items_at,items]);
+  snaps.sort((a,b)=>a[1]-b[1]);
+  const out = [];
+  let prev = [];
+  for (const [r,t,list] of snaps) {
+    const now = [...new Set(list.map(x=>word(x,/^item_[a-z0-9_]+$/)).filter(Boolean))].slice(0,9);
+    const add = now.filter(x=>!prev.includes(x)), rem = prev.filter(x=>!now.includes(x));
+    if (add.length || rem.length) out.push([r,Math.round(t),add,rem]);
+    prev = now;
+  }
+  return out.slice(-40);
 }
 
 function parse(doc) {
@@ -63,12 +85,13 @@ function parse(doc) {
   const j = journal(doc.log, round);
   const room = roomOf(Number(last.round ?? round) === round ? last.room : '') || j?.room || '';
   const items = (Array.isArray(run.items) ? run.items : []).map(x=>word(x,/^item_[a-z0-9_]+$/)).filter(Boolean).slice(0,9);
-  const dd = run.deaths.slice(-40).map(d=>[roomOf(d?.room),unit(d?.source),unit(d?.ability),word(d?.task,/^[a-z][a-z_]*$/,32)]);
+  const dd = run.deaths.slice(-40).map(d=>[roomOf(d?.room),unit(d?.source),unit(d?.ability),word(d?.task,/^[a-z][a-z_]*$/,32),Number(d?.round)||0,Math.round(Number(d?.time))||0]);
   const key = word(run.key,/^[\w.:-]+$/,80);
   const id = createHash('sha256').update(JSON.stringify(key ? ['k',key] : [hero,run.started])).digest('hex');
   const ver = word(run.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20) || word(doc.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20);
-  const out = {id,at:new Date(at).toISOString().slice(0,16)+'Z',day:new Date(at).toISOString().slice(0,10),hero,level,round,room,result,deaths:run.deaths.length,ver,items,dd};
+  const out = {id,at:new Date(at).toISOString().slice(0,16)+'Z',day:new Date(at).toISOString().slice(0,10),hero,level,round,room,result,deaths:run.deaths.length,ver,items,dd,it:timeline(run,items),dur:Math.round(Number(run.last))||0};
   if (j?.rd) { out.rd = j.rd; out.hurt = j.hurt; }
+  if (j?.shop.length) out.shop = j.shop;
   return out;
 }
 
@@ -77,7 +100,7 @@ const better = (a,b) => !b || decisive(a)>decisive(b) || (decisive(a)===decisive
 
 function index(folder) {
   const data = path.join(folder,'.stats');
-  const file = path.join(data,'runs-v3.json');
+  const file = path.join(data,'runs-v4.json');
   fs.mkdirSync(data,{recursive:true});
   const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {seen:[],entries:[]};
   const seen = new Set(saved.seen);

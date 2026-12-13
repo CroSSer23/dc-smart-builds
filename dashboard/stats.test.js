@@ -46,7 +46,7 @@ test('public fields are allowlisted',()=>{
   const x=parse(doc([{...run,items:['item_dc_khanda','C:\\Users\\me','item_black_king_bar'],version:'7656119812345678',
     deaths:[{room:'combat_15_cogliacci',source:'cogliacci_box_clown',ability:'Users/me',task:'escape'}]}]));
   assert.deepEqual(x.items,['item_dc_khanda','item_black_king_bar']);
-  assert.deepEqual(x.dd,[['cogliacci','cogliacci_box_clown','','escape']]);
+  assert.deepEqual(x.dd,[['cogliacci','cogliacci_box_clown','','escape',0,0]]);
   assert.equal(x.ver,'');
   assert.ok(!JSON.stringify(x).includes('Users'));
 });
@@ -58,14 +58,25 @@ test('room journal gives damage taken of the reported game only',()=>{
     jr('combat_15_cogliacci',14,8000,1,'cogliacci_box_clown 6000, boss_cogliacci/cogliacci_spotlight 2000')+
     '[SelfPlay] 3 trace flush: game end\n'+jr('combat_1_bubble_frogs',1,10,0,'frog 10');
   const x=parse(z);
-  assert.deepEqual(x.rd,[['gaolers',13,5000,1],['cogliacci',14,8000,1]]);
+  assert.deepEqual(x.rd,[['gaolers',13,5000,1,60],['cogliacci',14,8000,1,60]]);
   assert.deepEqual(x.hurt,[['cogliacci_box_clown',6000],['boss_cogliacci/cogliacci_spotlight',3000],['gaoler',4000]].sort((a,b)=>b[1]-a[1]));
   const f=doc();
   f.log+=jr('combat_15_cogliacci',14,700,1,'fight 500, escape 200').replace('fight 5s','fight 5s, escape 2s')+'[SelfPlay] 4 trace flush: game end\n';
-  assert.deepEqual(parse(f).rd,[['cogliacci',14,700,1]]);
+  assert.deepEqual(parse(f).rd,[['cogliacci',14,700,1,60]]);
   assert.deepEqual(parse(f).hurt,[]);
   const y=doc([{...run,round:12}]);y.comment=y.comment.replace('round 14','round 12');y.log+=z.log.slice(doc().log.length);
   assert.equal(parse(y).rd,undefined);
+});
+test('item timeline from death snapshots and shop journal',()=>{
+  const r=doc([{...run,items:['item_boots','item_bfury','item_sange'],items_at:900.4,
+    deaths:[{time:300.2,round:3,items:['item_boots']},{time:600,round:7,items:['item_boots','item_yasha','C:\\x']}]}]);
+  r.comment=r.comment.replace('deaths 1','deaths 2');
+  r.log+='[SelfPlay] 1 j_room combat_13_gaolers round 13 dur 60s\n[SelfPlay] 1 j_shop round 13 gold 907 -> 107, rerolls 0 paid + 0 free, bought 2, skipped 0 []\n'+
+    '[SelfPlay] 2 j_room combat_15_cogliacci round 14 dur 60s\n[SelfPlay] 3 trace flush: game end\n';
+  const x=parse(r);
+  assert.deepEqual(x.it,[[3,300,['item_boots'],[]],[7,600,['item_yasha'],[]],[14,900,['item_bfury','item_sange'],['item_yasha']]]);
+  assert.deepEqual(x.shop,[[13,800,2]]);
+  assert.equal(x.rd,undefined);
 });
 test('ingestion, dedup, restart, pruning',t=>{
   const d=fs.mkdtempSync(path.join(os.tmpdir(),'cp-stats-'));

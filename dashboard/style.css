@@ -95,7 +95,24 @@ h3{font-size:14px;font-weight:600;margin:16px 0 0;color:var(--muted)}
 #dmgRooms th{white-space:normal;line-height:1.2}
 #more,.all{margin-top:12px}
 .all{width:100%}
-#feed th:nth-child(-n+3),#feed td:nth-child(-n+3){text-align:left}
+#feed th:nth-child(-n+3),#feed tr.run td:nth-child(-n+3){text-align:left}
+tr.run{cursor:pointer}
+tr.run:hover,tr.run[aria-expanded=true]{background:#232525}
+tr.open>td{height:auto;padding:4px 0 18px;text-align:left;white-space:normal}
+.match{border-left:2px solid var(--gold);padding:6px 0 0 16px;max-width:calc(100vw - 48px);overflow-x:auto}
+.match table{font-size:13px}
+.match th,.match td{text-align:left}
+.match td:first-child,.match th:first-child{width:70px}
+.match td{height:32px}
+.match small{display:block;color:var(--muted);font-size:11px}
+.facts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;color:var(--muted);font-size:13px}
+.facts b{color:var(--ink);font-weight:600;margin-left:4px}
+.steps{list-style:none;margin:10px 0 0;padding:0}
+.steps li{padding:6px 0;border-top:1px solid var(--border);line-height:1.7}
+.steps b{font-weight:500;font-size:12px;color:var(--muted);margin-right:8px}
+.steps span,.facts .build span{display:inline-block;background:#262828;border-radius:4px;padding:0 6px;margin:2px 4px 2px 0;font-size:12px}
+.steps .add{color:var(--green)}
+.steps .rem{color:var(--muted);text-decoration:line-through}
 p{margin:13px 0 0;line-height:1.55}
 details{margin:22px 0 38px}
 summary{cursor:pointer;color:var(--ink)}

@@ -12,7 +12,7 @@ const blank=msg=>'<div class="blank">'+msg+'</div>';
 const itemNames={ultimate_scepter:"Aghanim's Scepter",aghanims_shard:"Aghanim's Shard",lesser_crit:'Crystalys',greater_crit:'Daedalus',travel_boots:'Boots of Travel',basher:'Skull Basher',sphere:"Linken's Sphere",heart:'Heart of Tarrasque',cyclone:"Eul's Scepter",bfury:'Battle Fury',mjollnir:'Mjollnir',monkey_king_bar:'Monkey King Bar',black_king_bar:'Black King Bar'};
 const words=s=>s.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
 const itemName=i=>{const k=i.replace(/^item_/,'');return itemNames[k]||words(k.replace(/^dc_/,''))};
-const unitName=u=>u?u.split('/').map(x=>words(x.replace(/^npc_dota_(?:hero_|creature_)?/,''))).join(' · '):'Не определено';
+const unitName=u=>u?u.split('/').map(x=>words(x.replace(/^npc_dota_(?:hero_|creature_)?/,'').replace(/^dark_carnival_/,''))).join(' · '):'Не определено';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const results={win:['Победа','win'],loss:['Поражение','lose'],unknown:['Неизвестно','dim'],crash:['Вылет','crash']};
 const avg=(a,f)=>a.length?(a.reduce((s,x)=>s+f(x),0)/a.length).toLocaleString('ru-RU',{maximumFractionDigits:1}):'—';
@@ -106,10 +106,31 @@ function profile(data){
   const top=[...builds.values()].sort((a,b)=>b.n-a.n||b.w-a.w).slice(0,6);
   $('builds').innerHTML=top.length?table(['Финальные предметы','Игр','Поб.'],top.map(b=>'<tr><td class="build">'+b.items.map(i=>'<span>'+esc(itemName(i))+'</span>').join('')+'</td><td>'+b.n+'</td><td class="'+(b.w?'win':'')+'">'+b.w+'</td></tr>').join('')):blank(by==='w'?'В выборке нет побед':'Нет данных о сборках');
 }
+const clock=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+const chips=(list,cls='')=>list.map(i=>'<span class="'+cls+'">'+esc(itemName(i))+'</span>').join('');
+function detail(r){
+  const byRound=new Map();
+  const row=n=>{if(!byRound.has(n))byRound.set(n,{round:n,room:'',dmg:null,deaths:0,dur:null,spent:null,bought:null});return byRound.get(n)};
+  if(r.rd)for(const [room,n,dmg,,dur] of r.rd)Object.assign(row(n),{room,dmg,dur});
+  for(const d of r.dd){const x=row(d[4]);x.room=x.room||d[0];x.deaths++}
+  for(const [n,spent,bought] of r.shop||[]){const x=row(n);x.spent=(x.spent||0)+spent;x.bought=(x.bought||0)+bought}
+  const rounds=[...byRound.values()].filter(x=>x.round).sort((a,b)=>a.round-b.round);
+  const num=v=>v==null?'—':v.toLocaleString('ru-RU');
+  const roundsHtml=rounds.length?table(['Раунд','Комната','Время','Урон по герою','Смертей','Лавка'],rounds.map(x=>'<tr><td>'+x.round+'</td><td>'+(roomNames[x.room]||'—')+'</td><td>'+(x.dur==null?'—':clock(x.dur))+'</td><td>'+num(x.dmg)+'</td><td class="'+(x.deaths?'lose':'')+'">'+x.deaths+'</td><td>'+(x.bought==null?'—':x.bought+' шт. · '+num(x.spent))+'</td></tr>').join('')):blank('Нет данных по раундам');
+  const itHtml=r.it&&r.it.length?'<ol class="steps">'+r.it.map(([n,t,add,rem])=>'<li><b>Раунд '+(n||'?')+' · '+clock(t)+'</b>'+chips(add,'add')+chips(rem,'rem')+'</li>').join('')+'</ol>':blank('Нет снимков инвентаря');
+  const ddHtml=r.dd.length?table(['Время','Раунд','Комната','Кто убил','Задача'],r.dd.map(d=>'<tr><td>'+(d[5]?clock(d[5]):'—')+'</td><td>'+(d[4]||'?')+'</td><td>'+(roomNames[d[0]]||'—')+'</td><td>'+(d[1]?esc(unitName(d[1]))+(d[2]?'<small>'+esc(unitName(d[2]))+'</small>':''):'—')+'</td><td>'+esc(d[3]||'—')+'</td></tr>').join('')):blank('Без смертей');
+  return '<div class="match"><div class="facts"><span>Длительность <b>'+(r.dur?clock(r.dur):'—')+'</b></span><span>Смертей <b>'+r.deaths+'</b></span><span class="build">'+chips(r.items)+'</span></div>'+
+    '<div class="pair"><div><h3>По раундам</h3>'+roundsHtml+'</div><div><h3>Сборка по ходу игры</h3>'+itHtml+'<p>Инвентарь в момент каждой смерти и в конце забега: зелёным появилось, зачёркнуто ушло.</p></div></div>'+
+    '<h3>Смерти</h3>'+ddHtml+'</div>';
+}
+let openMatch='';
 function feed(runs){
   const shown=runs.slice(0,page*15);
   $('feedCount').textContent=runs.length?'Показано '+shown.length+' из '+runs.length:'';
-  $('feed').innerHTML=shown.length?table(['Время','Герой','Сложность','Итог','Раунд','Смертей','Версия'],shown.map(r=>{const [t,c]=results[r.result]||['—',''];return '<tr><td>'+new Date(r.at).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</td><td>'+heroName(r.hero)+'</td><td>'+difficulty(r.level)+'</td><td class="'+c+'">'+t+'</td><td>'+(r.round||'?')+'</td><td>'+r.deaths+'</td><td>'+esc(r.ver||'—')+'</td></tr>'}).join('')):blank('Нет матчей с такими фильтрами');
+  $('feed').innerHTML=shown.length?table(['Время','Герой','Сложность','Итог','Раунд','Смертей','Версия'],shown.map(r=>{
+    const [t,c]=results[r.result]||['—',''],k=esc(r.k),on=r.k===openMatch;
+    return '<tr class="run" data-match="'+k+'" tabindex="0" aria-expanded="'+on+'"><td>'+new Date(r.at).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</td><td>'+heroName(r.hero)+'</td><td>'+difficulty(r.level)+'</td><td class="'+c+'">'+t+'</td><td>'+(r.round||'?')+'</td><td>'+r.deaths+'</td><td>'+esc(r.ver||'—')+'</td></tr>'+(on?'<tr class="open"><td colspan="7">'+detail(r)+'</td></tr>':'');
+  }).join('')):blank('Нет матчей с такими фильтрами');
   $('more').hidden=shown.length>=runs.length;
 }
 function deaths(runs){
@@ -130,7 +151,18 @@ function deaths(runs){
   $('dmgSources').innerHTML=src.length?share(src,sum,k=>esc(unitName(k))):blank('Источники урона не записаны');
 }
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.remove()},true);
+const toggleMatch=e=>{
+  const tr=e.target.closest('tr.run');
+  if(!tr||(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' '))return false;
+  e.preventDefault();
+  openMatch=openMatch===tr.dataset.match?'':tr.dataset.match;
+  render();
+  document.querySelector('tr.run[data-match="'+openMatch+'"]')?.focus();
+  return true;
+};
+document.addEventListener('keydown',toggleMatch);
 document.addEventListener('click',e=>{
+  if(toggleMatch(e))return;
   const b=e.target.closest('button');
   if(!b)return;
   if(b.dataset.pick){
@@ -152,7 +184,7 @@ async function refresh(){
     const res=await fetch('/stats/data.json',{cache:'no-store',signal:AbortSignal.timeout(15000)});
     if(!res.ok)throw Error();
     const d=await res.json();
-    all=d.runs.map(r=>({...r,w:+(r.result==='win'),l:+(r.result==='loss')}));
+    all=d.runs.map(r=>({...r,k:r.at+r.hero+r.level+r.round+r.deaths+r.dur,w:+(r.result==='win'),l:+(r.result==='loss')}));
     options('hero',heroName);
     options('level',difficulty);
     options('round',n=>n?'Раунд '+n:'Раунд неизвестен');
