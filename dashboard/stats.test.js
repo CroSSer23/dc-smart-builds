@@ -60,6 +60,10 @@ test('room journal gives damage taken of the reported game only',()=>{
   const x=parse(z);
   assert.deepEqual(x.rd,[['gaolers',13,5000,1],['cogliacci',14,8000,1]]);
   assert.deepEqual(x.hurt,[['cogliacci_box_clown',6000],['boss_cogliacci/cogliacci_spotlight',3000],['gaoler',4000]].sort((a,b)=>b[1]-a[1]));
+  const f=doc();
+  f.log+=jr('combat_15_cogliacci',14,700,1,'fight 500, escape 200').replace('fight 5s','fight 5s, escape 2s')+'[SelfPlay] 4 trace flush: game end\n';
+  assert.deepEqual(parse(f).rd,[['cogliacci',14,700,1]]);
+  assert.deepEqual(parse(f).hurt,[]);
   const y=doc([{...run,round:12}]);y.comment=y.comment.replace('round 14','round 12');y.log+=z.log.slice(doc().log.length);
   assert.equal(parse(y).rd,undefined);
 });

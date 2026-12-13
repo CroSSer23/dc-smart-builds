@@ -29,10 +29,10 @@ function journal(log, round) {
   for (const m of list.slice(-30)) {
     const x = /^dur \d+s idle \d+s dmg (\d{1,9}) deaths (\d{1,4}) .*?\| hurt:([^|]*)/.exec(m[3]);
     if (!x) continue;
-    for (const h of x[3].split(',')) {
-      const y = /^\s*([a-z][a-z0-9_]{0,63}(?:\/[a-z][a-z0-9_]{0,63})?) (\d{1,9})\s*$/.exec(h);
-      if (y) hurt.set(y[1],(hurt.get(y[1])||0)+Number(y[2]));
-    }
+    const tasks = new Set(Array.from((/\| tasks:([^|]*)/.exec(m[3])||['',''])[1].matchAll(/([a-z_]+) \d+s/g),t=>t[1]));
+    const pairs = x[3].split(',').map(h=>/^\s*([a-z][a-z0-9_]{0,63}(?:\/[a-z][a-z0-9_]{0,63})?) (\d{1,9})\s*$/.exec(h)).filter(Boolean);
+    if (!pairs.some(y=>tasks.has(y[1])))
+      for (const y of pairs) hurt.set(y[1],(hurt.get(y[1])||0)+Number(y[2]));
     rd.push([roomOf(m[1]),Number(m[2]),Number(x[1]),Number(x[2])]);
   }
   return {room:roomOf(list[list.length-1][1]), rd:rd.length?rd:undefined, hurt:[...hurt].sort((a,b)=>b[1]-a[1]).slice(0,12)};
@@ -77,7 +77,7 @@ const better = (a,b) => !b || decisive(a)>decisive(b) || (decisive(a)===decisive
 
 function index(folder) {
   const data = path.join(folder,'.stats');
-  const file = path.join(data,'runs-v2.json');
+  const file = path.join(data,'runs-v3.json');
   fs.mkdirSync(data,{recursive:true});
   const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {seen:[],entries:[]};
   const seen = new Set(saved.seen);

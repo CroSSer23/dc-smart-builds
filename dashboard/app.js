@@ -127,7 +127,7 @@ function deaths(runs){
   const top=[...visits].sort((a,b)=>b[1].dmg/b[1].n-a[1].dmg/a[1].n).slice(0,8);
   $('dmgRooms').innerHTML=table(['Комната','Заходов','Урон в среднем','Смертей'],top.map(([k,v])=>'<tr><td>'+(roomNames[k]||'Комната не определена')+'</td><td>'+v.n+'</td><td>'+Math.round(v.dmg/v.n).toLocaleString('ru-RU')+'</td><td>'+v.d+'</td></tr>').join(''));
   const src=tally(rd,r=>r.hurt).slice(0,6),sum=tally(rd,r=>r.hurt).reduce((s,x)=>s+x[1],0);
-  $('dmgSources').innerHTML=share(src,sum,k=>esc(unitName(k)));
+  $('dmgSources').innerHTML=src.length?share(src,sum,k=>esc(unitName(k))):blank('Источники урона не записаны');
 }
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.remove()},true);
 document.addEventListener('click',e=>{
