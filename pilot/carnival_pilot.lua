@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.3.1"
+local DC_VERSION = "1.3.2"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -32255,6 +32255,15 @@ function B.pair_upgrade_info(name, counts, v)
 		if cname == "item_trident" and ITEM_DATA.item_dc_trident then return false end
 		if B.eats_reserved(cname, v) then return false end
 		if B.same_count(counts, cname) > 0 then return false end
+		if B.DISASM_FOR[cname] then
+			for dn in pairs(B.DISASM_FOR[cname]) do
+				if B.same_count(counts, dn) > 0 then
+					for _, dp in ipairs((ITEM_DATA[dn] or {}).parts or {}) do
+						if B.same_item(dp, name) then return false end
+					end
+				end
+			end
+		end
 		local d = ITEM_DATA[cname]
 		if not (d and d.parts and #d.parts >= 2) then return false end
 		if d.boots and owned_boot_c >= 900 and owned_boot and not B.is_part_of(owned_boot, cname, 1) then
@@ -32346,11 +32355,34 @@ function B.owned_pair_upgrade(name, counts, v)
 	return p, auto_comb, sib, miss
 end
 
+B.SWORDS = {item_yasha = true, item_sange = true, item_kaya = true}
+
+function B.sword_redundant(name, counts)
+	if not (name and counts) then return false end
+	local mine = B.SWORDS[name] and {name} or B.DUAL_SWORDS[name] and (ITEM_DATA[name] or {}).parts
+	if not mine then return false end
+	if B.same_count(counts, "item_dc_trident") > 0 or B.same_count(counts, "item_trident") > 0 then return true end
+	local have = {}
+	for k, cnt in pairs(counts) do
+		if cnt > 0 then
+			if B.SWORDS[k] and not B.DUAL_SWORDS[name] then have[k] = true
+			elseif B.DUAL_SWORDS[k] then
+				for _, p in ipairs((ITEM_DATA[k] or {}).parts or {}) do have[p] = true end
+			end
+		 end
+	end
+	for _, p in ipairs(mine) do
+		if have[p] then return true end
+	end
+	return false
+end
+
 function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_cost, is_upgrade, consumed_max_c, base_worth)
 	if not name or B.NEVER_BUY[name] then return 0, "banned", false end
 	if prof and not prof.attacker and (name == "item_mask_of_madness" or name == "item_morbid_mask") then
 		return 0, "banned_caster", false end
 	if B.same_count(counts, name) > 0 then return 0.25, "copy", false end
+	if B.sword_redundant(name, counts) then return 0, "dup_sword", false end
 	local d = ITEM_DATA[name]
 	local c = B.item_cost(name, fallback_cost)
 	local raw_comp = B.is_raw_component(name)
@@ -35722,7 +35754,7 @@ function B.next_unowned_part(offer, skip_idx, max_price)
 	local bought_at = (buyer and buyer.bought_at) or nil
 	for _, part in ipairs(offer.parts or {}) do
 		local bought_recently = bought_at and part.item and bought_at[part.item] and (os.clock() - bought_at[part.item]) < 2.6
-		if not bought_recently and not part.owned and part.index ~= nil then
+		if not bought_recently and not part.owned and part.index ~= nil and not (part.item and B.SWORDS[part.item] and B.sword_redundant(part.item, shop.counts or {})) then
 			local can_buy = (part.item and ITEM_IDS[part.item]) or B.part_panel_valid(part)
 			if not part.recipe then
 				any_non_recipe = true
@@ -35737,7 +35769,7 @@ function B.next_unowned_part(offer, skip_idx, max_price)
 	if best then return best end
 	if any_non_recipe then return nil end
 	for _, part in ipairs(offer.parts or {}) do
-		if not part.owned and part.index ~= nil and part.index ~= skip_idx and not part.disabled then
+		if not part.owned and part.index ~= nil and part.index ~= skip_idx and not part.disabled and not (part.item and B.SWORDS[part.item] and B.sword_redundant(part.item, shop.counts or {})) then
 			local can_buy = (part.item and ITEM_IDS[part.item]) or B.part_panel_valid(part)
 			local p = part.price or 0
 			if can_buy and (not max_price or (p > 0 and p <= max_price)) then
@@ -37080,6 +37112,9 @@ function B.trident_target(v, tgt)
 	tgt = tgt or "item_dc_trident"
 	if B.count_owned(tgt) > 0 then return false end
 	if B.plan_index(tgt) then return true end
+	for _, p in ipairs((ITEM_DATA[tgt] or {}).parts or {}) do
+		if p:find("^item_recipe_") and B.count_owned(p) > 0 then return true end
+	end
 	if buyer.crafted_items and buyer.crafted_items[tgt] then return true end
 	for _, o in ipairs(shop.offers or {}) do
 		if o.item == tgt and o.pinned then return true end
@@ -37146,9 +37181,39 @@ function B.finish_cost(tgt, nm)
 	for _, p in ipairs((ITEM_DATA[nm] or {}).parts or {}) do inside[p] = true end
 	local cost = 0
 	for _, p in ipairs((ITEM_DATA[tgt] or {}).parts or {}) do
-		if not inside[p] and B.count_owned(p) == 0 then cost = cost + ((ITEM_DATA[p] or {}).c or 0) end
+		if not inside[p] and B.count_owned(p) == 0 and (p:find("^item_recipe_") or B.missing_parts(tgt, nm) > 0) then cost = cost + ((ITEM_DATA[p] or {}).c or 0) end
 	end
 	return cost
+end
+
+function B.missing_parts(tgt, nm)
+	local inside = {}
+	for _, p in ipairs((ITEM_DATA[nm] or {}).parts or {}) do inside[p] = true end
+	local hero = Heroes.GetLocal()
+	local seen_self = false
+	for slot = 0, 8 do
+		local it = hero and NPC.GetItemByIndex(hero, slot)
+		local on = it and Ability.GetName(it)
+		if on == nm and not seen_self then seen_self = true
+		elseif on then
+			inside[on] = true
+			if B.DUAL_SWORDS[on] then
+				for _, p in ipairs((ITEM_DATA[on] or {}).parts or {}) do inside[p] = true end
+			end
+		end
+	end
+	local n = 0
+	for _, p in ipairs((ITEM_DATA[tgt] or {}).parts or {}) do
+		if not inside[p] and not p:find("^item_recipe_") then n = n + 1 end
+	end
+	return n
+end
+
+function B.recipe_owned(tgt)
+	for _, p in ipairs((ITEM_DATA[tgt] or {}).parts or {}) do
+		if p:find("^item_recipe_") and B.count_owned(p) == 0 then return false end
+	end
+	return true
 end
 
 function B.disassemble_duals_for_trident(t)
@@ -37163,9 +37228,9 @@ function B.disassemble_duals_for_trident(t)
 		local nm = it and Ability.GetName(it)
 		local blk, tgt = B.dual_blocks_trident(nm, v)
 		local need = blk and B.DISASM_FOR[tgt][nm]
-		local why = blk and (need == true or B.count_owned(need) == 0) and (free < 1 and "no free slot"
+		local why = blk and (need == true or B.count_owned(need) == 0) and (B.missing_parts(tgt, nm) > 0 and "missing part" or free < 1 and "no free slot"
 			or gold() - (ui.max_lives:Get() and not buyer.skip["life:0"] and shop.specials and shop.specials.life and shop.specials.life.price or 0) < B.finish_cost(tgt, nm) and "gold"
-			or B.slot_aug_worth(slot, nm, v) > 300 and "socket worth" or "ok")
+			or not (B.missing_parts(tgt, nm) == 0 and B.recipe_owned(tgt)) and B.slot_aug_worth(slot, nm, v) > 300 and "socket worth" or "ok")
 		if why and why ~= "ok" then
 			buyer.disasm_note = buyer.disasm_note or {}
 			if t >= (buyer.disasm_note[nm .. why] or 0) then
@@ -39323,7 +39388,7 @@ function build.OnUpdate()
 	B.tick_close_grid()
 	if selfplay_on() and t_upd >= (B._unlock_next or 0) then
 		B._unlock_next = t_upd + 0.5
-		if not B.unlock_reserved_parts(t_upd) and not is_shop then
+		if not B.unlock_reserved_parts(t_upd) and not is_shop and not B.trident_target(nil) then
 			for dual in pairs(B.DUAL_SWORDS) do B.unlock_reserved_parts(t_upd, dual) end
 		end
 	end
