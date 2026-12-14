@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.3.9"
+local DC_VERSION = "1.4.0"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -45039,7 +45039,7 @@ local PAGES = __require("assets.dc_menu")
 local shared = __require("assets.dc_shared")
 
 local URL = "https://lua.vadymloves.beer/report"
-local TAIL = 6 * 1024 * 1024
+local TAIL = 1024 * 1024
 local KEEP = 2 * 1024 * 1024
 
 local TEXT = {
@@ -45104,10 +45104,10 @@ local function read_log()
 	local tf = io.open(dir .. "\\dc_selfplay_trace.log", "rb")
 	if tf then
 		local ts = tf:seek("end") or 0
-		tf:seek("set", math.max(0, ts - 8 * 1024 * 1024))
+		tf:seek("set", math.max(0, ts - 1024 * 1024))
 		trace = tf:read("a") or ""
 		tf:close()
-		if ts > 8 * 1024 * 1024 then trace = trace:gsub("^[^\n]*\n", "", 1) end
+		if ts > 1024 * 1024 then trace = trace:gsub("^[^\n]*\n", "", 1) end
 	end
 	local ring = shared.dbg_ring
 	if ring and ring.n > 0 then
@@ -45315,7 +45315,8 @@ local function send_auto(rep)
 			if not rep.restored and not rep.compact then
 				local ok_r, history = pcall(read_runs)
 				if ok_r and history then
-					if history:match("([^\r\n]+)[\r\n]*$") == rep.line then runs = history
+					local h = history:gsub("[\r\n]+$", "")
+					if (h:match(".*\n([^\r\n]+)") or h:match("^[^\r\n]+$")) == rep.line then runs = history
 					else runs = history .. "\n" .. rep.line end
 				else note("RUNS_READ_ERROR", rep) end
 				local ok_l, trace = pcall(read_log)
@@ -45788,7 +45789,7 @@ local function recover()
 		if out then
 			out:write(line, "\n")
 			out:close()
-			if not pcall(shared.enqueue_report, saved, line) then shared.report_note("QUEUE_ERROR") end
+			if not pcall(shared.enqueue_report, saved, line, 0) then shared.report_note("QUEUE_ERROR") end
 		end
 	end
 	clear_checkpoint()
@@ -45801,7 +45802,8 @@ local function restore()
 	f:seek("set", math.max(0, size - 1048576))
 	local tail = f:read("a") or ""
 	f:close()
-	local row = tail:match("([^\r\n]+)[\r\n]*$")
+	local body = tail:gsub("[\r\n]+$", "")
+	local row = body:match(".*\n([^\r\n]+)") or body:match("^[^\r\n]+$")
 	if row then
 		local saved = json:decode(row)
 		if type(saved) == "table" and type(saved.deaths) == "table" then refresh(saved) end
