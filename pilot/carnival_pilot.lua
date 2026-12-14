@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.3.8"
+local DC_VERSION = "1.3.9"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -32586,9 +32586,9 @@ do
 	ui.orb_delay = dbg_menu:Find("Orb Probe Delay") or dbg_menu:Slider("Orb Probe Delay", 1, 500, 80, "%dms")
 	ui.orb_delay:ForceLocalization(ru and "Пауза перекладки" or "Move delay")
 	ui.orb_delay:ToolTip(ru and "Пауза после каждой команды перемещения. Меньше = быстрее. Если статы начнут отставать или предмет не успевает переехать, подними" or "Pause after each move order. Lower = faster. Raise it if stats lag or moves fail")
-	ui.orb_pump = dbg_menu:Find("Orb Pump Between Rounds") or dbg_menu:Switch("Orb Pump Between Rounds", false)
-	ui.orb_pump:ForceLocalization(ru and "Качать сферу между раундами (БЕТА, непротестовано)" or "Orb pump between rounds (BETA, untested)")
-	ui.orb_pump:ToolTip(ru and "Invoker: в шлюзе между раундами перекладывает предмет с примочкой на сферу в рюкзак и обратно (каждая перекладка даёт статы). Это эксплойт, его могут заметить и наказать. Прерывается при враге в 1300, смерти, старте раунда или открытом магазине, предмет возвращается на место" or "Invoker: in the airlock between rounds moves the orb-augment item to the backpack and back (each move gives stats). This is an exploit and may be detected. Stops on an enemy within 1300, death, round start or open shop, the item is put back")
+	ui.orb_pump = ab_menu:Find("Invoker Orb Abuse") or ab_menu:Switch("Invoker Orb Abuse", false, "\u{f0e7}")
+	ui.orb_pump:ForceLocalization(ru and "Абуз сфер Инвокера" or "Invoker orb abuse")
+	ui.orb_pump:ToolTip(ru and "Invoker: магазин в приоритете берёт примочки QUAS/WEX/EXORT LEVELS, бережёт предметы с ними и держит слот рюкзака свободным, а в шлюзе между раундами бот сам перекладывает эти предметы в рюкзак и обратно (каждая перекладка даёт статы). Покупает только при включённом Self-Play. Это эксплойт, его могут заметить и наказать. Стоп при враге в 1300, смерти, старте раунда, магазине, диалоге NPC или если статы не растут, предмет возвращается на место" or "Invoker: the shop prioritizes QUAS/WEX/EXORT LEVELS augments, protects the items holding them and keeps a backpack slot free; in the airlock between rounds the bot moves those items to the backpack and back by itself (each move gives stats). Buys only with Self-Play on. This is an exploit and may be detected. Stops on an enemy within 1300, death, round start, shop, NPC dialog or when stats do not grow; items are put back")
 end
 
 local font = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600)
@@ -36351,8 +36351,21 @@ function B.is_other_hero_ability(id)
 	return false
 end
 
+function B.orb_affix(aug)
+	if not aug then return nil end
+	local o = B.ORB_AFFIX[B.affix_name(aug) or ""]
+	if o then return o end
+	local k = (aug.ability or ""):lower():match("invoker_(%a+)")
+	return (k == "quas" or k == "wex" or k == "exort") and k or nil
+end
+
+function B.orb_on()
+	return ui.orb_pump ~= nil and ui.orb_pump:Get() == true and hero_key() == "invoker"
+end
+
 local function augment_worth(aug, host, prof, v, state)
-	if (B.autotest or (ui.orb_pump and ui.orb_pump:Get() and hero_key() == "invoker")) and B.ORB_AFFIX[B.affix_name(aug) or ""] then aug.fit = "great" return 60000, false, true end
+	aug.orb = ((B.autotest or B.orb_on()) and (aug.rarity or 1) >= 0 and B.orb_affix(aug) ~= nil) or nil
+	if aug.orb then aug.fit = "great" return 60000, false, true end
 	local rarity = aug.rarity or 1
 	if rarity < 0 then
 		local loss = 0
@@ -36757,9 +36770,10 @@ function B.target_relic_part(item, counts)
 	return best_relic, math.max(0, best_sib), best_tot
 end
 
-function B.cap_allows(item, consumed_n, state, is_core, cost, has_pair, is_pinned, view)
+function B.cap_allows(item, consumed_n, state, is_core, cost, has_pair, is_pinned, view, is_orb)
 	if not B.is_cap_item(item) then return true end
 	local bp_free0 = (state and state.bp_free) or 0
+	if is_orb and B.orb_on() and bp_free0 >= 1 and not B.is_raw_component(item) and not B.EARLY_JUNK[item] then return true end
 	if ACH.is_target_relic(item) and B.count_owned(item) == 0
 		and ((state and (state.free or 0) > 0) or bp_free0 >= 1 or B.is_final_shop()) then
 		return true
@@ -36821,7 +36835,11 @@ local function inventory_state(prof, v)
 		for _, cell in ipairs(gview.cells) do
 			if (cell.slot or 9) <= 5 then
 				for _, sock in ipairs(cell.sockets or {}) do
-					if sock.empty then state.empty_sockets = state.empty_sockets + 1 end
+					if sock.empty then state.empty_sockets = state.empty_sockets + 1
+					elseif B.orb_on() and B.orb_affix(sock) then
+						state.orb_slots = state.orb_slots or {}
+						state.orb_slots[cell.slot] = true
+					end
 				end
 			end
 		end
@@ -36843,7 +36861,7 @@ local function inventory_state(prof, v)
 			cost = r.cost,
 			base = bw,
 			mult = mult,
-			value = bw * math.max(mult, 0.35),
+			value = bw * math.max(mult, 0.35) + ((state.orb_slots and state.orb_slots[r.slot]) and 60000 or 0),
 			boots = d and d.boots == true or false,
 			survival = B.SURVIVAL[name] == true,
 			raw = B.is_semi_component(name),
@@ -36855,7 +36873,7 @@ local function inventory_state(prof, v)
 		end
 	end
 	state.free = 6 - #state.equipped
-	state.bp_free = 3 - #state.backpack
+	state.bp_free = math.max(0, 3 - #state.backpack - (B.orb_on() and 1 or 0))
 	return state
 end
 
@@ -36920,7 +36938,7 @@ local function slot_change(item, consumed, state, prof, v, fallback_cost, is_pin
 	local guided_tight = (c_parent ~= nil and c_depth == 1) or (c_pair ~= nil and (pair_miss or 99) <= 1)
 	local is_ach_r = ACH.is_target_relic(item) and B.count_owned(item) == 0
 	local ach_rp, ach_rp_sib = B.target_relic_part(item, state.counts)
-	if not is_ach_r and not B.cap_allows(item, used_n, state, is_core, c, c_pair ~= nil, is_pinned, v) then
+	if not is_ach_r and not B.cap_allows(item, used_n, state, is_core, c, c_pair ~= nil, is_pinned, v, B.cap_orb == item) then
 		return -9999, bw * mult, nil, used_eq, used_bp, nil, mult, tag .. "+cap", is_core, used_n
 	end
 
@@ -37100,7 +37118,7 @@ local function place_purchase(item, state, fallback_cost, worth, mult, used_eq, 
 	target[#target + 1] = entry
 	state.counts[item] = (state.counts[item] or 0) + 1
 	state.equipped, state.backpack = kept_eq, kept_bp
-	state.free, state.bp_free = 6 - #kept_eq, 3 - #kept_bp
+	state.free, state.bp_free = 6 - #kept_eq, math.max(0, 3 - #kept_bp - (B.orb_on() and 1 or 0))
 	state.cap_items, state.real_items, state.surv_owned = 0, 0, 0
 	for _, e in ipairs(kept_eq) do B.count_equipped(state, e.name, e.cost) end
 	return true
@@ -37312,8 +37330,10 @@ local function card_option(offer, prof, v, init_state)
 
 	local aug_pos, aug_neg, has_great_aug, best_fit = 0, 0, false, nil
 	local fit_rank = {curse = 4, great = 3, good = 2, weak = 1, bad = 0}
+	offer.orb = nil
 	for _, aug in ipairs(offer.augments) do
 		local aw, _, is_great = augment_worth(aug, offer.item, prof, v, init_state)
+		if aug.orb then offer.orb = true end
 		aug.worth = aw
 		if aw >= 0 then
 			aug_pos = aug_pos + aw
@@ -37328,7 +37348,9 @@ local function card_option(offer, prof, v, init_state)
 	offer.cost, offer.aug_total, offer.aug_fit = cost, aug_pos + aug_neg, best_fit
 	offer.worth = function(state)
 		if (B.dual_blocks_trident(offer.item, v) or B.eats_reserved(offer.item, v)) and not (offer.aug_fit == "great" or (cost > 0 and offer.aug_total >= cost * 0.5)) then return -9999 end
+		B.cap_orb = offer.orb and offer.item or nil
 		local gain, _, replaced, _, _, _, mult, tag, is_core, used_n = slot_change(offer.item, consumed, state, prof, v, cost, offer.pinned)
+		B.cap_orb = nil
 		local pair_p_co, pair_auto_co = B.pair_upgrade_info(offer.item, state and state.counts, v)
 		offer.tag, offer.mult, offer.is_core = tag, mult, is_core
 		offer.pair_target = pair_p_co
@@ -37349,6 +37371,7 @@ local function card_option(offer, prof, v, init_state)
 			min_m = 0.35
 			offer.tag = "ach_part->" .. tostring(ach_rp):gsub("^item_dc_", ""):gsub("^item_", "")
 		end
+		if offer.orb then min_m = 0.0 end
 		if mult < min_m then return gain + aug_neg * 1.65, replaced end
 		if aug_neg < 0 and not is_core and mult < 1.15 then
 			return gain + aug_pos * 0.45 + aug_neg * 1.95 - 450, replaced
@@ -37399,7 +37422,7 @@ local function scroll_option(entry, prof, v, init_state)
 	if is_curse then w = math.min(w or -1500, -1500); top_scroll = false end
 	entry.aug.worth = w
 	entry.top_scroll = top_scroll
-	entry.is_curse = is_curse
+	entry.is_curse, entry.orb = is_curse, entry.aug.orb == true and not is_curse
 	entry.tag = is_curse and "curse_scroll" or (top_scroll and "top_scroll" or "scroll")
 	entry.worth = function(state)
 		if is_curse then return -9999 end
@@ -37490,8 +37513,10 @@ local function lto_option(entry, prof, v, is_bot)
 		entry.apply = function() end
 	else
 		local aug_pos, aug_neg, has_great_aug = 0, 0, false
+		entry.orb = nil
 		for _, aug in ipairs(entry.augments or {}) do
 			local aw, _, is_great = augment_worth(aug, item, prof, v, nil)
+			if aug.orb then entry.orb = true end
 			if aug.fit == "curse" then entry.aug_fit = "curse" end
 			aug.worth = aw
 			if aw >= 0 then
@@ -37502,7 +37527,9 @@ local function lto_option(entry, prof, v, is_bot)
 			end
 		end
 		entry.worth = function(state)
+			B.cap_orb = entry.orb and item or nil
 			local gain, _, replaced, _, _, _, mult, tag, is_core = slot_change(item, {}, state, prof, v, entry.price)
+			B.cap_orb = nil
 			local lto_ach_r = ACH.is_target_relic(item) and B.count_owned(item) == 0 and aug_neg >= 0
 			local lto_ach_p, lto_ach_sib = nil, 0
 			if not lto_ach_r and aug_neg >= 0 then
@@ -37511,7 +37538,7 @@ local function lto_option(entry, prof, v, is_bot)
 			entry.is_ach_relic = lto_ach_r
 			entry.is_ach_relic_part = lto_ach_p ~= nil
 			entry.tag, entry.mult, entry.is_core = lto_ach_r and "lto:ach_relic" or ("lto:" .. (tag or "")), mult, is_core
-			if mult < (lto_ach_r and 0.0 or (lto_ach_p and 0.35 or 0.76)) then return gain + aug_neg * 1.65, replaced end
+			if mult < ((lto_ach_r or entry.orb) and 0.0 or (lto_ach_p and 0.35 or 0.76)) then return gain + aug_neg * 1.65, replaced end
 			if aug_neg < 0 and not is_core and mult < 1.15 then
 				return gain + aug_pos * 0.45 + aug_neg * 1.95 - 450, replaced
 			end
@@ -37823,7 +37850,7 @@ local function plan_shop(options, money, inventory, prof)
 
 	state.money = money
 	local function quality_ok(o)
-		return not o.replaced or o.kind == "craft" or o.is_core or (o.mult or 0) >= 0.92 or ACH.is_target_relic(o.item)
+		return o.orb or not o.replaced or o.kind == "craft" or o.is_core or (o.mult or 0) >= 0.92 or ACH.is_target_relic(o.item)
 	end
 	local function score(o)
 		local g, rep = o.worth(state)
@@ -37971,6 +37998,7 @@ local function plan_shop(options, money, inventory, prof)
 						and not o.is_ach_relic
 						and not o.is_ach_relic_part
 						and not o.is_boots_upgrade
+						and not o.orb
 						and not (o.is_upgrade and (o.mult or 0) >= 0.96)
 						and not (o.item and B.is_part_of(o.item, save_target.item)) then
 						if (money - o.cost) < save_target.cost * 0.62 then
@@ -39622,6 +39650,7 @@ function B.orb_pump_abort(hero)
 	if not Entity.IsAlive(hero) then return "герой умер" end
 	if not B.between_rounds() then return "раунд начался" end
 	if shop_open() then return "открыт магазин" end
+	if dialog then return "диалог NPC" end
 	for _, u in ipairs(__require("assets.dc_fight").enemies(hero, Entity.GetAbsOrigin(hero), 1300) or {}) do
 		if u.npc and Entities.Contains(u.npc) and not NPC.IsIllusion(u.npc) then return "враг рядом " .. tostring(u.name) end
 	end
@@ -39833,7 +39862,16 @@ function B.orb_pump_step(p, t)
 			if p.batches % 10 == 0 then
 				Log.Write(string.format("[OrbPump] %d перекладок: %s", p.cycle, B.orb_fmt(B.orb_stats(hero))))
 			end
-			B.orb_pump_out(p, t)
+			if p.batches == 4 and p.base and p.base.Strength then
+				local st = B.orb_stats(hero)
+				if st.Strength and (st.Strength + (st.Agility or 0) + (st.Intellect or 0)) - (p.base.Strength + (p.base.Agility or 0) + (p.base.Intellect or 0)) < 1 then
+					B.orb_pump_nogain = (B.orb_pump_nogain or 0) + 1
+					p.ending, p.phase, p.at = "нет прироста статов", "restore", 0
+					return true
+				end
+				B.orb_pump_nogain = 0
+			end
+			p.phase, p.at = "out", t + p.dl
 		elseif t > p.deadline then
 			p.ending, p.phase = "предмет не вернулся за 3 с", "restore"
 		end
@@ -39848,7 +39886,10 @@ function B.orb_pump_step(p, t)
 		end
 		p.back_tries = p.back_tries + 1
 		if done or p.back_tries > 12 then
-			if not done then Log.Write("[OrbPump] не смог вернуть предмет из рюкзака, верни вручную") end
+			if not done then
+				Log.Write("[OrbPump] не смог вернуть предмет из рюкзака, повторю")
+				B.orb_pump_lost, B.orb_pump_lost_at = p.moving, t + 1
+			end
 			B.orb_probe = nil
 			B.orb_pump_next = t + 0.5
 			B.orb_pump_report(p, p.ending)
@@ -39874,18 +39915,31 @@ function B.orb_pump_report(p, why)
 end
 
 function B.orb_pump_tick(t)
-	if not ui.orb_pump:Get() or B.autotest then return end
 	local hero = Heroes.GetLocal()
-	if not (hero and Entities.Contains(hero)) or hero_key() ~= "invoker" or not B.between_rounds() then return end
+	if not (hero and Entities.Contains(hero)) then return end
+	if B.orb_pump_lost and not B.orb_probe and t >= (B.orb_pump_lost_at or 0) then
+		B.orb_pump_lost_at = t + 1
+		local left = {}
+		for _, m in ipairs(B.orb_pump_lost) do
+			local cur = Entities.Contains(m.item) and B.orb_slot_of(hero, m.item)
+			if cur and cur > 5 then
+				left[#left + 1] = m
+				if not NPC.GetItemByIndex(hero, m.home) then B.orb_move(hero, m.item, m.home) end
+			end
+		end
+		B.orb_pump_lost = #left > 0 and left or nil
+	end
+	if not B.orb_on() or B.autotest or (B.orb_pump_nogain or 0) >= 2 or not B.between_rounds() then return end
 	local sh = __require("assets.dc_shared")
 	local p, c = B.orb_probe, B.orb_pump_cache
-	if (p and p.pump) or (c and #c.hosts > 0 and #B.orb_pump_free_bp(hero) > 0) then sh.orb_pump_hold_until = os.clock() + 1.5 end
+	if p and p.pump then sh.orb_pump_hold_until = os.clock() + 1.5 end
 	if p or t < (B.orb_pump_next or 0) then return end
 	B.orb_pump_next = t + 0.25
 	if dialog or buyer.socket or buyer.tool_job or B.socket_move or B.close_grid_plan or B.orb_pump_abort(hero) then return end
 	local now = GameRules.GetGameTime()
 	if now < (sh.dodge_until or 0) or now < (sh.cog_until or 0)
 		or (sh.globe_active and sh.globe_active(hero)) or (sh.cog_wheels and sh.cog_wheels(hero, now)) then return end
+	if c and #c.hosts > 0 and #B.orb_pump_free_bp(hero) > 0 then sh.orb_pump_hold_until = os.clock() + 1.5 end
 	B.orb_pump_begin(hero, t)
 end
 
@@ -40037,7 +40091,7 @@ function B.try_swap_backpack()
 			local filled = 0
 			for _, sk in ipairs(cell.sockets or {}) do
 				if not sk.empty then
-					filled = filled + ((sk.rarity or 1) >= 3 and 2 or 1)
+					filled = filled + ((B.orb_on() and B.orb_affix(sk)) and 200 or ((sk.rarity or 1) >= 3 and 2 or 1))
 				end
 			end
 			if filled > 0 then sock_bonus[cell.slot] = filled * 340 end
@@ -40155,6 +40209,7 @@ function B.free_total_slots()
 	for slot = 0, 8 do
 		if not NPC.GetItemByIndex(hero, slot) then free = free + 1 end
 	end
+	if free > 0 and B.orb_on() and #B.orb_pump_free_bp(hero) > 0 then free = free - 1 end
 	return free
 end
 
@@ -40418,7 +40473,7 @@ function B.manage_pins(money)
 			local c_pair = B.owned_pair_upgrade(o.item, counts, v)
 			local is_guided_boot = o.is_boots_upgrade and (o.is_core or c_boot_p or (o.mult or 0) >= 1.0)
 			local started_craft = owned_real > 0 or buyer.crafted_items[o.item] == true
-			local cap_ok = B.cap_allows(o.item, eff_owned, st, o.is_core, o.cost, c_pair ~= nil, o.pinned, v)
+			local cap_ok = B.cap_allows(o.item, eff_owned, st, o.is_core, o.cost, c_pair ~= nil, o.pinned, v, o.orb)
 			local is_save = save_it ~= nil and o.item == save_it
 			local is_ach_relic = ACH.is_target_relic(o.item) and o.aug_fit ~= "curse" and not already_have
 			local ach_rp_pin, ach_rp_sib_pin = nil, 0
@@ -40441,6 +40496,7 @@ function B.manage_pins(money)
 				local is_wanted = started_craft
 					or is_ach_relic
 					or is_ach_part
+					or o.orb == true
 					or (gain_ok and (
 						(save_it ~= nil and o.item == save_it)
 						or (o.is_core and (o.mult or 0) >= 0.88)
@@ -40944,7 +41000,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 			if cell.slot ~= nil then
 				local f = 0
 				for _, sock in ipairs(cell.sockets or {}) do
-					if not sock.empty then f = f + 1 end
+					if not sock.empty then f = f + ((B.orb_on() and B.orb_affix(sock)) and 9 or 1) end
 				end
 				filled_by_slot[cell.slot] = f
 			end
@@ -41022,7 +41078,7 @@ function B.can_reroll(money, life, want_max_life)
 				local owned_all = math.max(B.card_part_counts(o), B.effective_owned_parts(o, counts))
 				local has_pair = B.owned_pair_upgrade(o.item, counts, shop.view) ~= nil
 				if need_g > 0 and money >= need_g and ((o.mult or 0) >= 0.80 or o.is_ach_relic or o.is_ach_relic_part)
-					and B.cap_allows(o.item, owned_all, shop.state, o.is_core, o.cost, has_pair, true, shop.view)
+					and B.cap_allows(o.item, owned_all, shop.state, o.is_core, o.cost, has_pair, true, shop.view, o.orb)
 					and B.all_parts_buyable(o) and B.slots_can_fit(o) then
 					return false, nil
 				end
@@ -42797,7 +42853,7 @@ local function auto_buy()
 					local fits, free_tot = B.slots_can_fit(p)
 					local owned_all = math.max(B.card_part_counts(p), B.effective_owned_parts(p, shop.counts))
 					local has_pair = B.owned_pair_upgrade(p.item, shop.counts or {}, shop.view) ~= nil
-					if not B.cap_allows(p.item, owned_all, shop.state, p.is_core, p.cost, has_pair, p.pinned, shop.view) then
+					if not B.cap_allows(p.item, owned_all, shop.state, p.is_core, p.cost, has_pair, p.pinned, shop.view, p.orb) then
 						buyer.skip[k] = true
 						Log.Write(string.format("[Build] Пропуск %s: лимит предметов (%d/%d, только апгрейды)",
 							tostring(p.item):gsub("^item_", ""), math.floor(B.owned_cap_count(shop.state)), math.floor(B.max_items_cap())))
@@ -42819,7 +42875,7 @@ local function auto_buy()
 						and not p.item:find("^item_dark_carnival_relic_")
 						and not TOOL_GOLD[p.item]
 					local lto_pair = is_equip_lto and B.owned_pair_upgrade(p.item, shop.counts or {}, shop.view) ~= nil
-					if is_equip_lto and not B.cap_allows(p.item, 0, shop.state, p.is_core, p.cost, lto_pair, false, shop.view) then
+					if is_equip_lto and not B.cap_allows(p.item, 0, shop.state, p.is_core, p.cost, lto_pair, false, shop.view, p.orb) then
 						buyer.skip[k] = true
 						Log.Write(string.format("[Build] Пропуск LTO %s: лимит предметов (%d/%d, только апгрейды)",
 							tostring(p.item):gsub("^item_", ""), math.floor(B.owned_cap_count(shop.state)), math.floor(B.max_items_cap())))
@@ -42849,7 +42905,7 @@ local function auto_buy()
 					local need_gold = math.max(o.cost or 0, o.parts_sum or 0)
 					local has_pair = B.owned_pair_upgrade(o.item, shop.counts or {}, shop.view) ~= nil
 					if need_gold > 0 and money >= need_gold
-						and B.cap_allows(o.item, eff_owned, shop.state, o.is_core, o.cost, has_pair, o.pinned, shop.view)
+						and B.cap_allows(o.item, eff_owned, shop.state, o.is_core, o.cost, has_pair, o.pinned, shop.view, o.orb)
 						and B.all_parts_buyable(o) and B.slots_can_fit(o) then
 						local pm = (started and 2.0 or 0) + (o.is_core and 1.0 or 0) + (o.mult or 0)
 						if not best_pin or pm > best_pm then best_pin, best_pm = o, pm end
@@ -43318,6 +43374,7 @@ function build.OnGameEnd()
 	B.orb_probe, B.cheats_state = nil, nil
 	B.room, B.cs_at = nil, nil
 	B.orb_pump_total, B.orb_pump_cache, B.orb_pump_next, B.orb_pump_full_warn, B._dc_hud = nil, nil, nil, nil, nil
+	B.orb_pump_lost, B.orb_pump_lost_at, B.orb_pump_nogain = nil, nil, nil
 	B._ally_aura_c, B._run_vec_c = nil, nil
 	dialog, shop.offers, shop.picked, shop.save_target, shop.state, shop.view = nil, {}, nil, nil, nil, nil
 	buyer.active, buyer.socket, buyer.done, buyer.gold, buyer.plan_logged = nil, nil, false, nil, false
