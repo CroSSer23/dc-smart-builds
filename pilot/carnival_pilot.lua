@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.0"
+local DC_VERSION = "1.4.1"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -45745,12 +45745,30 @@ local function refresh(record)
 	end
 end
 
+local function rotate()
+	local f = io.open(file, "rb")
+	if not f then return end
+	local size = f:seek("end") or 0
+	if size <= 2097152 then f:close() return end
+	f:seek("set", size - 1048576)
+	local keep = f:read("a") or ""
+	f:close()
+	local nl = keep:find("\n", 1, true)
+	keep = nl and keep:sub(nl + 1) or ""
+	local w = io.open(file, "wb")
+	if w then
+		w:write(keep)
+		w:close()
+	end
+end
+
 local function probe()
 	if not (io and io.open) then write_err = "io disabled" return end
 	local f, e = io.open(file, "ab")
 	if not f then write_err = tostring(e) return end
 	f:close()
 	Log.Write("[CarnivalPilot] Self-play history: " .. file)
+	pcall(rotate)
 end
 
 local function checkpoint()
@@ -45789,6 +45807,7 @@ local function recover()
 		if out then
 			out:write(line, "\n")
 			out:close()
+			pcall(rotate)
 			if not pcall(shared.enqueue_report, saved, line, 0) then shared.report_note("QUEUE_ERROR") end
 		end
 	end
@@ -45826,6 +45845,7 @@ local function finish(reason)
 		local closed = f:close()
 		if ok and closed then
 			clear_checkpoint()
+			pcall(rotate)
 			pcall(refresh, record)
 			if reason ~= "reload" or record.result == "win" or record.result == "loss" then
 				if not pcall(shared.enqueue_report, record, line) then shared.report_note("QUEUE_ERROR") end
