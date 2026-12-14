@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.1"
+local DC_VERSION = "1.4.2"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -14258,6 +14258,7 @@ end
 
 local function set_task(task, detail)
 	shared.cur_task, shared.cur_detail, shared.run_stage, shared.cur_objectives = task, detail, run.encounter, run.objectives
+	shared.stage_boss_killed = run.boss_killed == true
 	if task ~= run.task or detail ~= run.detail then
 		local t_now = now()
 		if task ~= run.task then
@@ -30707,7 +30708,7 @@ local function selfplay_on_update_body()
 			local ok_bn, nm = pcall(NPC.GetUnitName, b)
 			if ok_bn and type(nm) == "string" and nm ~= "" and spot.is_boss_unit(nm, b) then bn = nm end
 		end
-		shared.boss_active_name, shared.boss_active_at = bn, os.clock()
+		shared.boss_active_name, shared.boss_active_at, shared.stage_boss = bn, os.clock(), bn and b or nil
 	end
 	if ext.enabled() then
 		ext.tick(hero, t)
@@ -46249,12 +46250,12 @@ local shared = __require("assets.dc_shared")
 local ACH = __require("assets.dc_ach")
 
 local CFG = "dc_tg"
-local SERVER_URLS = { "http://2.26.150.224", "https://dc-party-tg-bot.shukuchhi02.workers.dev" }
-local DEFAULT_SERVER_URL = SERVER_URLS[1]
-local srv_state = { active_idx = 1, retry_primary_at = 0 }
+local TG_BOT_URL = "https://t.me/CarnivalScriptbot"
+local PRIMARY_VPS_URL = "http://2.26.150.224"
+local FALLBACK_CF_URL = "https://dc-party-tg-bot.shukuchhi02.workers.dev"
+local DEFAULT_SERVER_URL = PRIMARY_VPS_URL
+local SERVER_URLS = { PRIMARY_VPS_URL, FALLBACK_CF_URL }
 local DUMP_DIR = Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\assets\\data\\"
-local PARTY_DUMP_FILE = DUMP_DIR .. "dc_party_dump.txt"
-local MATCH_DUMP_FILE = DUMP_DIR .. "dc_match_dump.txt"
 
 local function utf8_lo(s)
 	if ACH and ACH.utf8_lower then return ACH.utf8_lower(s) end
@@ -46264,13 +46265,13 @@ end
 local TEXT = {
 	en = {
 		tg_grp = "Telegram & Party",
-		open_bot = "Open @CarnivalScriptbot", open_bot_tip = "Opens @CarnivalScriptbot in your browser so you can get your /key and link Telegram.",
 		key = "TG Key", key_tip = "Get your personal key in @CarnivalScriptbot via /key and paste it here.\nVerifies automatically or via the button below.",
+		open_bot = "Open @CarnivalScriptbot",
+		open_bot_tip = "Opens @CarnivalScriptbot in your browser so you can get your /key and link Telegram.",
+		srv_url = "Custom Server URL", srv_url_tip = "Optional custom VPS/domain URL (e.g. https://dc.mydomain.com).\nLeave empty for automatic VPS -> Cloudflare failover.",
 		apply = "Verify Key",
 		logs = "Match Logs to TG", logs_tip = "Sends Win/Loss, duration, damage dealt, healing and difficulty to Telegram after each match.",
 		test = "Send Test Log",
-		dump_match = "Dump Match / PostGame",
-		dump_match_tip = "Saves raw Lobby JSON, GameTime, TeamPlayer stats & HUD/PostGame labels to assets/data/dc_match_dump.txt.",
 		bug_key = "Bug Report",
 		bug_key_tip = "Press in-game to send a bug report (hero, pos, stage, task + last 60s logs) to TG.\nReply to the bot's message in Telegram to add your comment!",
 		bug_btn = "Send Bug Report Now",
@@ -46284,8 +46285,6 @@ local TEXT = {
 		size_list = {"4/4 · Full", "3/3 · Trio", "2/2 · Duo"},
 		manage_aq = "Manage Auto Queue",
 		manage_aq_tip = "Turns Umbrella Auto Queue OFF while party is below target size, and ON when full and leader.",
-		dump = "Dump Party / Menu",
-		dump_tip = "Saves current party state and menu tree to assets/data/dc_party_dump.txt.",
 		unlinked = "TG: not linked",
 		checking = "TG: verifying...",
 		linked = "TG: %s",
@@ -46295,20 +46294,20 @@ local TEXT = {
 		ptags = {
 			search = "Searching", more = "Filling", idle = "Idle", invite = "Inviting",
 			accept = "Joining", wait = "In party", leave = "Leaving", ready = "Ready",
-			tg_stop = "Stopped in TG",
+			tg_stop = "Stopped in TG", mm_banned = "MM Cooldown", kick = "Kicking in-game",
 		},
 		queue_fmt = "%s (%d in queue · D%d)",
 		more_fmt = "%s (+%d)",
 	},
 	ru = {
 		tg_grp = "Telegram и пати",
-		open_bot = "Открыть @CarnivalScriptbot", open_bot_tip = "Открывает @CarnivalScriptbot в браузере, чтобы получить ключ командой /key и привязать Telegram.",
 		key = "ТГ-ключ", key_tip = "Возьмите личный ключ в @CarnivalScriptbot командой /key и вставьте сюда.\nПроверяется автоматически или кнопкой ниже.",
+		open_bot = "Открыть @CarnivalScriptbot",
+		open_bot_tip = "Открывает @CarnivalScriptbot в браузере, чтобы получить ключ командой /key и привязать Telegram.",
+		srv_url = "Свой URL сервера", srv_url_tip = "Необязательный URL своего VPS/домена (например https://dc.mydomain.com).\nЕсли пусто — автовыбор VPS (2.26.150.224) с резервом на Cloudflare.",
 		apply = "Проверить ключ",
 		logs = "Итоги матчей в ТГ", logs_tip = "Отправляет в Telegram итог игры (Победа/Поражение, время, урон, лечение, сложность).",
 		test = "Отправить тест в ТГ",
-		dump_match = "Дамп матча / Пост-гейма",
-		dump_match_tip = "Сохраняет сырой Lobby JSON, время, статы и тексты HUD/пост-гейма в assets/data/dc_match_dump.txt.",
 		bug_key = "Баг-репорт",
 		bug_key_tip = "Нажмите в игре чтобы отправить баг-репорт (герой, координаты, этап, задача + логи за последнюю минуту) в ТГ.\nОтветьте на сообщение бота в Telegram чтобы добавить комментарий!",
 		bug_btn = "Отправить баг-репорт",
@@ -46322,8 +46321,6 @@ local TEXT = {
 		size_list = {"4/4 · Фулл", "3/3 · Трио", "2/2 · Дуо"},
 		manage_aq = "Управлять Auto Queue",
 		manage_aq_tip = "Выключает Auto Queue в Umbrella пока пати неполная, и включает когда пати собрана и вы лидер.",
-		dump = "Дамп пати / Меню",
-		dump_tip = "Сохраняет состояние пати и дерево меню в assets/data/dc_party_dump.txt.",
 		unlinked = "ТГ: не привязан",
 		checking = "ТГ: проверка...",
 		linked = "ТГ: подключён (%s)",
@@ -46333,7 +46330,7 @@ local TEXT = {
 		ptags = {
 			search = "Поиск", more = "Добор", idle = "Ожидание", invite = "Инвайты",
 			accept = "Вход в пати", wait = "В пати", leave = "Выход из пати", ready = "Готово",
-			tg_stop = "Стоп из ТГ",
+			tg_stop = "Стоп из ТГ", mm_banned = "Бан поиска", kick = "Кик из пати",
 		},
 		queue_fmt = "%s (в очереди: %d · D%d)",
 		more_fmt = "%s (+%d)",
@@ -46371,18 +46368,46 @@ do
 	if old_ap and old_ap.Visible then pcall(old_ap.Visible, old_ap, false) end
 end
 local key_gear = ui.key:Gear("Key Settings")
-do
-	local old_url = key_gear:Find("Custom Server URL")
-	if old_url and old_url.Visible then pcall(old_url.Visible, old_url, false) end
-end
+local saved_srv_url = Config.ReadString(CFG, "server_url", "")
+ui.server_url = key_gear:Find("Custom Server URL") or key_gear:Input("Custom Server URL", saved_srv_url, "\u{f233}")
+if ui.server_url.Visible then pcall(ui.server_url.Visible, ui.server_url, true) end
+ui.server_url:ForceLocalization(S.srv_url)
+ui.server_url:ToolTip(S.srv_url_tip)
+if saved_srv_url ~= "" and (ui.server_url:Get() or "") == "" then ui.server_url:Set(saved_srv_url) end
 ui.apply = key_gear:Find("Verify Key") or key_gear:Button("Verify Key", function() end)
 ui.apply:Icon("\u{f00c}")
 ui.apply:ForceLocalization(S.apply)
+
+local function open_tg_bot()
+	local opened = false
+	if Engine and Engine.RunScript then
+		local root = nil
+		if Panorama and Panorama.GetPanelByName then
+			for _, rn in ipairs({"DotaDashboard", "DotaHud", "Dashboard"}) do
+				local ok_p, p = pcall(Panorama.GetPanelByName, rn, false)
+				if ok_p and p then root = p break end
+			end
+		end
+		local js = "try { $.DispatchEvent('ExternalBrowserGoToURL', '" .. TG_BOT_URL .. "'); } catch (e) {}"
+		local ok_js, r_js
+		if root then
+			ok_js, r_js = pcall(Engine.RunScript, js, root)
+		else
+			ok_js, r_js = pcall(Engine.RunScript, js)
+		end
+		if ok_js and r_js ~= false then opened = true end
+	end
+	if not opened and os and os.execute then
+		pcall(os.execute, 'start "" "' .. TG_BOT_URL .. '"')
+	end
+	Log.Write("[DC-TG] Переход в Telegram-бота: " .. TG_BOT_URL)
+end
 
 ui.open_bot = grp:Find("Open TG Bot") or grp:Button("Open TG Bot", function() end)
 ui.open_bot:Icon("\u{f1d8}")
 ui.open_bot:ForceLocalization(S.open_bot)
 ui.open_bot:ToolTip(S.open_bot_tip)
+ui.open_bot:SetCallback(function() open_tg_bot() end)
 
 ui.status = grp:Find("TG Party Status") or grp:Label("TG Party Status")
 pcall(function() ui.status:ForceLocalization(S.unlinked) end)
@@ -46396,11 +46421,9 @@ ui.test_log = log_gear:Find("Test TG Log") or log_gear:Button("Test TG Log", fun
 ui.test_log:Icon("\u{f0c3}")
 ui.test_log:ForceLocalization(S.test)
 
-if DC_DEV_BUILD then
-	ui.dump_match = log_gear:Find("Dump Match PostGame") or log_gear:Button("Dump Match PostGame", function() end)
-	ui.dump_match:Icon("\u{f188}")
-	ui.dump_match:ForceLocalization(S.dump_match)
-	ui.dump_match:ToolTip(S.dump_match_tip)
+do
+	local old = log_gear:Find("Dump Match PostGame")
+	if old and old.Visible then pcall(old.Visible, old, false) end
 end
 
 ui.bug_key = grp:Find("Bug Report Key") or grp:Bind("Bug Report Key", Enum.ButtonCode.KEY_F8, "\u{f188}")
@@ -46433,21 +46456,21 @@ ui.manage_aq = party_gear:Find("Manage Auto Queue") or party_gear:Switch("Manage
 ui.manage_aq:ForceLocalization(S.manage_aq)
 ui.manage_aq:ToolTip(S.manage_aq_tip)
 
-if DC_DEV_BUILD then
-	ui.dump = party_gear:Find("Dump Party Menu") or party_gear:Button("Dump Party Menu", function() end)
-	ui.dump:Icon("\u{f188}")
-	ui.dump:ForceLocalization(S.dump)
-	ui.dump:ToolTip(S.dump_tip)
+do
+	local old = party_gear:Find("Dump Party Menu")
+	if old and old.Visible then pcall(old.Visible, old, false) end
 end
 
 ui.diff = grp:Find("Party Target Difficulty") or grp:Combo("Party Target Difficulty", S.diff_list, 4)
 ui.diff:Icon("\u{f005}")
 ui.diff:ForceLocalization(S.diff)
+if ui.diff and ui.diff.Visible then pcall(ui.diff.Visible, ui.diff, true) end
 
 ui.party_size = grp:Find("Party Target Size") or grp:Combo("Party Target Size", S.size_list, 0)
 ui.party_size:Icon("\u{f0c0}")
 ui.party_size:ForceLocalization(S.party_size)
 ui.party_size:ToolTip(S.party_size_tip)
+if ui.party_size and ui.party_size.Visible then pcall(ui.party_size.Visible, ui.party_size, true) end
 
 ui.party_status = grp:Find("Party Live Status") or grp:Label("Party Live Status")
 pcall(function() ui.party_status:ForceLocalization(S.party_off) end)
@@ -46472,19 +46495,47 @@ local function trim(s)
 	return type(s) == "string" and s:match("^%s*(.-)%s*$") or ""
 end
 
+local function get_custom_url()
+	local u = trim((ui.server_url and ui.server_url:Get()) or "")
+	if u == "" then u = trim(Config.ReadString(CFG, "server_url", "")) end
+	u = u:gsub("/+$", "")
+	if u ~= "" and u:find("^https?://") then return u end
+	return ""
+end
+
+local function get_server_list()
+	local list = {}
+	local custom = get_custom_url()
+	if custom ~= "" then list[#list + 1] = custom end
+	for _, u in ipairs(SERVER_URLS) do
+		if u ~= custom then list[#list + 1] = u end
+	end
+	return list
+end
+
 local function get_base_url()
-	return DEFAULT_SERVER_URL
+	local list = get_server_list()
+	return list[1] or DEFAULT_SERVER_URL
+end
+
+local function normalize_tg_key(raw)
+	local s = trim(raw or ""):upper()
+	local extracted = s:match("DC%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x")
+	return extracted or s
 end
 
 local function get_tg_key()
-	local k = trim(ui.key:Get() or "")
-	if k == "" then k = trim(Config.ReadString(CFG, "tg_key", "")) end
-	return k:upper()
+	local k = normalize_tg_key(ui.key:Get() or "")
+	if k == "" then k = normalize_tg_key(Config.ReadString(CFG, "tg_key", "")) end
+	return k
 end
 
 local function save_creds()
-	local k = trim(ui.key:Get() or ""):upper()
+	local k = normalize_tg_key(ui.key:Get() or "")
 	Config.WriteString(CFG, "tg_key", k)
+	if ui.server_url and ui.server_url.Get then
+		Config.WriteString(CFG, "server_url", (trim(ui.server_url:Get() or ""):gsub("/+$", "")))
+	end
 end
 
 local function get_steam_info()
@@ -46506,42 +46557,71 @@ local function get_steam_info()
 	return sid, aid, name
 end
 
+local srv_state = { active_idx = 1, retry_primary_at = 0, last_logged = "" }
+local party_server = { active_idx = 1, retry_primary_at = 0, last_logged = "" }
+
 local function post_json(path, payload, cb, tag)
+	local servers = get_server_list()
+	if #servers == 0 then
+		if cb then cb(false, nil, "no_url") end
+		return false
+	end
 	local body = j_encode(payload)
 	if not body then
 		if cb then cb(false, nil, "bad_json") end
 		return false
 	end
-	local n = #SERVER_URLS
-	local start_idx = srv_state.active_idx
-	if start_idx > n or (start_idx > 1 and os.clock() >= srv_state.retry_primary_at) then start_idx = 1 end
-	local order = { start_idx }
-	for i = 1, n do
+
+	local now_t = os.clock()
+
+	local is_party = path == "/api/party/sync"
+	local route = is_party and party_server or srv_state
+	local start_idx = route.active_idx
+	if start_idx > #servers or (start_idx > 1 and now_t >= route.retry_primary_at) then
+		start_idx = 1
+	end
+
+	local order = {}
+	order[#order + 1] = start_idx
+	for i = 1, #servers do
 		if i ~= start_idx then order[#order + 1] = i end
 	end
+
 	local function attempt(pos)
 		local sidx = order[pos]
-		local ok, sent = pcall(HTTP.Request, "POST", SERVER_URLS[sidx] .. path, {
+		local base = servers[sidx]
+		local ok, sent = pcall(HTTP.Request, "POST", base .. path, {
 			headers = {
 				["Content-Type"] = "application/json",
-				["User-Agent"] = "DarkCarnival/2.6",
+				["User-Agent"] = "DarkCarnival/" .. tostring(DC_VERSION or "3.0"),
 			},
 			data = body,
-			timeout = pos < #order and 6 or 10,
+			timeout = (pos == 1 and #order > 1) and 6 or 10,
 		}, function(res)
+			if is_party and (route ~= party_server or now_t < (route.last_success or 0)) then return end
 			local code = tonumber(res and res.code) or 0
 			local data = j_decode(res and res.response)
-			local good = code >= 200 and code < 300 and type(data) == "table"
-			if good or (code >= 400 and code < 500 and type(data) == "table") then
-				if sidx ~= srv_state.active_idx then
-					srv_state.active_idx = sidx
-					srv_state.retry_primary_at = os.clock() + 60
+			local good_http = code >= 200 and code < 300 and type(data) == "table"
+			local definitive_client_err = (code == 400 or code == 401 or code == 403 or code == 404) and type(data) == "table"
+			if good_http or definitive_client_err then
+				if now_t >= (route.last_success or 0) then
+					route.last_success = now_t
+					if route.active_idx ~= sidx or route.last_logged ~= base or start_idx == 1 then
+						route.retry_primary_at = sidx > 1 and os.clock() + 60.0 or 0
+					end
+					if route.last_logged ~= base then
+						Log.Write((is_party and "[DC-Party] Активный сервер: " or "[DC-TG] Активный сервер: ") .. base)
+					end
+					route.active_idx, route.last_logged = sidx, base
 				end
-				if cb then cb(good and data.ok == true, data, code) end
-			elseif pos < #order then
+				if cb then cb(good_http and data.ok == true, data, code) end
+				return
+			end
+
+			if pos < #order then
 				attempt(pos + 1)
-			elseif cb then
-				cb(false, data, code)
+			else
+				if cb then cb(false, data, code) end
 			end
 		end, tag or "dc_tg")
 		if not ok or sent == false then
@@ -46552,6 +46632,7 @@ local function post_json(path, payload, cb, tag)
 			end
 		end
 	end
+
 	attempt(1)
 	return true
 end
@@ -46579,15 +46660,14 @@ local function render_status()
 		auth.shown_party = ptxt
 		pcall(function() ui.party_status:ForceLocalization(ptxt) end)
 	end
-	if (not auth.verified) ~= auth._vis_open_bot then
-		auth._vis_open_bot = not auth.verified
-		if ui.open_bot and ui.open_bot.Visible then pcall(ui.open_bot.Visible, ui.open_bot, auth._vis_open_bot) end
+	local show_open_bot = not auth.verified
+	if show_open_bot ~= auth._vis_open_bot then
+		auth._vis_open_bot = show_open_bot
+		if ui.open_bot and ui.open_bot.Visible then pcall(ui.open_bot.Visible, ui.open_bot, show_open_bot) end
 	end
 	local show_party = (ui.party_on and ui.party_on:Get() == true) or auth.remote_search == true
 	if show_party ~= auth._vis_party then
 		auth._vis_party = show_party
-		if ui.diff and ui.diff.Visible then pcall(ui.diff.Visible, ui.diff, show_party) end
-		if ui.party_size and ui.party_size.Visible then pcall(ui.party_size.Visible, ui.party_size, show_party) end
 		if ui.party_status and ui.party_status.Visible then pcall(ui.party_status.Visible, ui.party_status, show_party) end
 	end
 end
@@ -46669,6 +46749,10 @@ local match = {
 	next_aura_scan = 0,
 	want_hurt = false,
 	local_hero = nil,
+	in_game_outcome = nil,
+	lobby_outcome = nil,
+	lobby_outcome_mid = "",
+	gr_ent = nil,
 
 	in_hurt = {},
 	death_stage = "",
@@ -46676,6 +46760,10 @@ local match = {
 	unused_saves = {},
 	death_log = {},
 	team_auras = {},
+
+	boss_cur = nil,
+	boss_stats = {},
+	next_boss_tick = 0,
 }
 
 local DIAG_SAVE_ITEMS = {
@@ -46853,6 +46941,10 @@ local function reset_match()
 	match.active = false
 	match.want_hurt = false
 	match.local_hero = nil
+	match.in_game_outcome = nil
+	match.lobby_outcome = nil
+	match.lobby_outcome_mid = ""
+	match.gr_ent = nil
 	match.saw_in_progress = false
 	match.logged = false
 	match.match_id = 0
@@ -46884,9 +46976,159 @@ local function reset_match()
 	match.unused_saves = {}
 	match.death_log = {}
 	match.team_auras = {}
+	match.boss_cur = nil
+	shared.boss_hazards = nil
+	match.boss_stats = {}
+	match.next_boss_tick = 0
 	shared.tg_safe_leave = nil
-	shared.final_boss_killed = nil
 	shared.run_stage = nil
+	shared.final_boss_killed, shared.match_final_clear, shared.stage_boss_killed = nil, nil, nil
+	shared.boss_active_name,shared.stage_boss,shared.dodge_resume_at = nil,nil,nil
+	shared.last_attack_t = nil
+	shared.last_cast_t = nil
+end
+
+local function finalize_boss_stats(killed)
+	local bc = match.boss_cur
+	if not bc then return end
+	match.boss_cur = nil
+	shared.boss_hazards = nil
+	local dur = math.max(0, os.clock() - (bc.start_t or os.clock()))
+	local game_ok, game_t = pcall(GameRules.GetGameTime)
+	if game_ok and bc.start_gt and game_t and game_t >= bc.start_gt then dur=game_t-bc.start_gt end
+	if dur < 2.5 and not killed then return end
+	local ticks = math.max(1, bc.ticks or 0)
+	local dps_pct = math.floor(((bc.dps_ticks or 0) * 1000 / ticks) + 0.5) / 10
+	local dodge_pct = math.floor(((bc.dodge_ticks or 0) * 1000 / ticks) + 0.5) / 10
+	local move_pct = math.floor(((bc.move_ticks or 0) * 1000 / ticks) + 0.5) / 10
+	local rec = {
+		boss = bc.short_name,
+		stage = bc.stage or "",
+		is_cogliacci = bc.is_cogliacci == true,
+		killed = killed == true,
+		boss_kill_sec = math.floor(dur * 10 + 0.5) / 10,
+		boss_dps_uptime_pct = dps_pct,
+		boss_dodge_pct = dodge_pct,
+		boss_dodge_count = bc.dodge_count or 0,
+		boss_move_pct = move_pct,
+		boss_dmg_dealt = math.floor(bc.dmg_dealt or 0),
+		encounter_dmg_dealt = math.floor(bc.encounter_dmg or 0),
+		add_dmg_dealt = math.floor(bc.add_dmg or 0),
+		boss_hit_count = bc.hits or 0,
+		boss_target_ticks = bc.target_ticks or 0,
+		boss_hit_pct = bc.target_ticks and math.floor(1000*(bc.hit_ticks or 0)/bc.target_ticks+0.5)/10 or nil,
+		boss_resume_count = bc.resume_count or 0,
+		boss_resume_ms = bc.resume_count and math.floor(bc.resume_total*1000/bc.resume_count+0.5) or nil,
+		hurt_events = bc.hurt_events or 0,
+		metrics_version = 2,
+		hazard_detected = bc.hazards.detected,
+		hazard_missed = bc.hazards.missed,
+		hazard_late = bc.hazards.late,
+		hazard_ambiguous = bc.hazards.ambiguous,
+		coboss = bc.coboss,
+		boss_dmg_taken = math.floor(bc.dmg_taken or 0),
+	}
+	if #(match.boss_stats or {}) < 12 then
+		match.boss_stats[#match.boss_stats + 1] = rec
+	end
+	local line = string.format(
+		"[DC-BossStats] %s (diff=%d, killed=%s): %.1fs | DPS_uptime=%.1f%% | dodge=%.1f%% (%dx) | move=%.1f%% | dealt=%d | taken=%d",
+		tostring(rec.boss), tonumber(match.diff) or 0, rec.killed and "YES" or "NO",
+		rec.boss_kill_sec, rec.boss_dps_uptime_pct, rec.boss_dodge_pct, rec.boss_dodge_count,
+		rec.boss_move_pct, rec.boss_dmg_dealt, rec.boss_dmg_taken
+	)
+	line = line .. string.format(" | threats=%d missed=%d late=%d ambiguous=%d",
+		rec.hazard_detected,rec.hazard_missed,rec.hazard_late,rec.hazard_ambiguous)
+	line = line .. string.format(" | boss_hits=%d adds=%d total=%d hit_pct=%s resume_ms=%s n=%d hurt_events=%d",
+		rec.boss_hit_count,rec.add_dmg_dealt,rec.encounter_dmg_dealt,tostring(rec.boss_hit_pct or "-"),
+		tostring(rec.boss_resume_ms or "-"),rec.boss_resume_count,rec.hurt_events)
+	if Log and Log.Write then Log.Write(line) end
+	if shared.push_log then pcall(shared.push_log, line) end
+end
+
+local function boss_stats_tick(hero, t)
+	if t < (match.next_boss_tick or 0) then return end
+	match.next_boss_tick = t + 0.10
+	local bname = shared.boss_active_name
+	local in_airlock = shared.in_airlock == true
+	local bkilled = shared.stage_boss_killed == true
+	if (not bname) or in_airlock or bkilled then
+		if match.boss_cur then
+			local bc = match.boss_cur
+			if bkilled or in_airlock then
+				finalize_boss_stats(bkilled)
+			elseif t - (bc.last_seen_t or t) >= 2.5 then
+				finalize_boss_stats(false)
+			end
+		end
+		return
+	end
+	local short_bn = tostring(bname):gsub("^npc_dota_", ""):gsub("^dark_carnival_", "")
+	local bc = match.boss_cur
+	local stage=tostring(match.stage or shared.run_stage or "")
+	if bc and (bc.stage~=stage or (bc.raw_name~=bname and not (shared.is_stage_boss
+		and shared.is_stage_boss(nil,bc.raw_name) and shared.is_stage_boss(nil,bname)))) then
+		finalize_boss_stats(false)
+		bc = nil
+	end
+	if not bc then
+		local low = short_bn:lower()
+		local gt_ok,start_gt=pcall(GameRules.GetGameTime)
+		bc = {
+			raw_name = bname,
+			start_gt = gt_ok and start_gt or nil,
+			last_resume = shared.dodge_resume_at,
+			short_name = short_bn,
+			stage = tostring(match.stage or shared.run_stage or ""),
+			is_cogliacci = low:find("cogliacci", 1, true) ~= nil,
+			start_t = t,
+			last_seen_t = t,
+			ticks = 0,
+			dps_ticks = 0,
+			dodge_ticks = 0,
+			move_ticks = 0,
+			dodge_count = 0,
+			was_dodging = false,
+			dmg_dealt = 0,
+			dmg_taken = 0,
+		}
+		match.boss_cur = bc
+		bc.hazards={detected=0,missed=0,late=0,ambiguous=0}
+		shared.boss_hazards=bc.hazards
+	end
+	bc.last_seen_t = t
+	if bc.raw_name~=bname then bc.coboss=short_bn end
+	if not (hero and Entity.IsEntity(hero) and Entity.IsAlive(hero)) then
+		bc.last_resume=shared.dodge_resume_at
+		bc.last_hit_gt=nil
+		return
+	end
+	bc.ticks = bc.ticks + 1
+	local task = shared.cur_task
+	local is_dodge = (task == "dodge" or task == "dc_dodge")
+	if is_dodge then
+		bc.dodge_ticks = bc.dodge_ticks + 1
+		if not bc.was_dodging then bc.dodge_count = bc.dodge_count + 1 end
+	end
+	bc.was_dodging = is_dodge
+	local ok_gt, gt = pcall(GameRules.GetGameTime)
+	gt = (ok_gt and type(gt) == "number") and gt or 0
+
+	local enemy=shared.stage_boss
+	if enemy and Entity.IsEntity(enemy) and Entity.IsAlive(enemy) and not Entity.IsDormant(enemy)
+		and not NPC.HasState(enemy,Enum.ModifierState.MODIFIER_STATE_INVULNERABLE) then
+		bc.target_ticks=(bc.target_ticks or 0)+1
+		if bc.last_hit_gt and gt>=bc.last_hit_gt and gt-bc.last_hit_gt<=0.45 then
+			bc.hit_ticks=(bc.hit_ticks or 0)+1
+		end
+	end
+	local is_atk = (NPC.IsAttacking and NPC.IsAttacking(hero)) or (shared.last_attack_t and gt - shared.last_attack_t <= 0.45)
+	local is_cast = (NPC.IsChannellingAbility and NPC.IsChannellingAbility(hero)) or (shared.last_cast_t and gt - shared.last_cast_t <= 0.35)
+	if is_atk or is_cast then
+		bc.dps_ticks = bc.dps_ticks + 1
+	elseif (not is_dodge) and NPC.IsRunning and NPC.IsRunning(hero) then
+		bc.move_ticks = bc.move_ticks + 1
+	end
 end
 
 local function read_dota_duration()
@@ -46911,9 +47153,10 @@ end
 
 local function parse_mmss(txt)
 	if type(txt) ~= "string" then return nil end
-	local h, m, s = txt:match("^(%d+):(%d%d):(%d%d)$")
+	local clean = txt:gsub("<[^>]+>", ""):match("^%s*(.-)%s*$") or ""
+	local h, m, s = clean:match("^(%d+):(%d%d):(%d%d)$")
 	if h then return tonumber(h) * 3600 + tonumber(m) * 60 + tonumber(s) end
-	local m2, s2 = txt:match("^(%d+):(%d%d)$")
+	local m2, s2 = clean:match("^(%d+):(%d%d)$")
 	if m2 then return tonumber(m2) * 60 + tonumber(s2) end
 	return nil
 end
@@ -46921,7 +47164,7 @@ end
 local function parse_int_label(txt)
 	if type(txt) ~= "string" then return nil end
 
-	local s = txt:gsub("\194\160", ""):gsub("\226\128\137", ""):gsub("\226\128\175", ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local s = txt:gsub("<[^>]+>", ""):gsub("\194\160", ""):gsub("\226\128\137", ""):gsub("\226\128\175", ""):gsub("^%s+", ""):gsub("%s+$", "")
 	if s == "" then return nil end
 	local lo = utf8_lo(s)
 
@@ -46933,17 +47176,133 @@ local function parse_int_label(txt)
 			if suf:find("^k") or suf:find("тыс", 1, true) then return math.floor(v * 1000 + 0.5) end
 		end
 	end
+
 	local clean = s:gsub("[%s,]", "")
+	if clean:match("^%d+%.%d%d%d$") or clean:match("^%d+%.%d%d%d%.%d%d%d$") then
+		clean = clean:gsub("%.", "")
+	end
 	return tonumber(clean:match("^(%d+)$"))
 end
 
-local function final_stage()
-	local s = tostring(shared.run_stage ~= "" and shared.run_stage or match.stage or ""):lower()
-	return s:find("cogliacci_transformed", 1, true) or s:find("ringmaster", 1, true) or s:find("final", 1, true)
+local HERO_DISPLAY_ALIASES = {
+	shredder = "timbersaw",
+	windrunner = "windranger",
+	nevermore = "shadow fiend",
+	zuus = "zeus",
+	rattletrap = "clockwerk",
+	necrolyte = "necrophos",
+	wisp = "io",
+	obsidian_destroyer = "outworld destroyer",
+	queenofpain = "queen of pain",
+	doom_bringer = "doom",
+	furion = "nature's prophet",
+	life_stealer = "lifestealer",
+	skeleton_king = "wraith king",
+	magnataur = "magnus",
+	treant = "treant protector",
+	centaur = "centaur warrunner",
+	abyssal_underlord = "underlord",
+	vengefulspirit = "vengeful spirit",
+	antimage = "anti-mage",
+	bex_bogg = "bex & bogg",
+	bex = "bex & bogg",
+	ringmaster = "ringmaster",
+	dawnbreaker = "dawnbreaker",
+}
+
+local function parse_lobby_outcome(raw_or_tbl)
+	local tbl = type(raw_or_tbl) == "table" and raw_or_tbl or (type(raw_or_tbl) == "string" and j_decode(raw_or_tbl) or nil)
+	local mo, mid = nil, ""
+	if tbl then
+		mo = tbl.match_outcome
+		if tbl.match_id and tostring(tbl.match_id) ~= "0" then mid = tostring(tbl.match_id) end
+	elseif type(raw_or_tbl) == "string" then
+		mo = raw_or_tbl:match('"match_outcome"%s*:%s*"([^"]+)"') or tonumber(raw_or_tbl:match('"match_outcome"%s*:%s*(%d+)'))
+		mid = raw_or_tbl:match('"match_id"%s*:%s*"?(%d+)"?') or ""
+	end
+	local out = nil
+	mo = tonumber(mo) or mo
+	if mo == 2 or (type(mo) == "string" and mo:find("RadVictory", 1, true)) then
+		out = "win"
+	elseif mo == 3 or (type(mo) == "string" and mo:find("DireVictory", 1, true)) then
+		out = "loss"
+	end
+	return out, mid
+end
+
+local function read_engine_outcome(allow_hud_end)
+	local function pcall1(fn, ...) local ok, r = pcall(fn, ...); return ok and r or nil end
+
+	if GameRules and GameRules.GetLobbyObjectJson then
+		local ok_l, raw_l = pcall(GameRules.GetLobbyObjectJson)
+		if ok_l and type(raw_l) == "string" and raw_l ~= "" then
+			local lout, lmid = parse_lobby_outcome(raw_l)
+			if lout then
+				local cur_mid = (match.match_id and match.match_id ~= 0) and tostring(match.match_id) or ""
+				if cur_mid == "" or lmid == "" or lmid == "0" or lmid == cur_mid then
+					return lout, "LobbyJSON"
+				end
+			end
+		end
+	end
+
+	if Engine and Engine.IsInGame and Engine.IsInGame() and Entity and Entity.GetField then
+		local gr = match.gr_ent
+		if not (gr and Entities and Entities.Contains and Entities.Contains(gr)) then
+			gr = nil
+			if Entities and Entities.GetAll then
+				local ok_e, ents = pcall(Entities.GetAll)
+				if ok_e and type(ents) == "table" then
+					for _, e in ipairs(ents) do
+						local cn = pcall1(Entity.GetClassName, e)
+						if cn == "CDOTAGamerulesProxy" then gr = e; match.gr_ent = e; break end
+					end
+				end
+			end
+		end
+		if gr then
+			for _, fld in ipairs({"m_pGameRules.m_nGameWinner", "m_nGameWinner"}) do
+				local ok_w, w = pcall(Entity.GetField, gr, fld, false)
+				if ok_w and type(w) == "number" then
+					if w == 2 then return "win", "GameRulesWinner"
+					elseif w == 3 then return "loss", "GameRulesWinner" end
+				end
+			end
+		end
+	end
+
+	if allow_hud_end and Panorama and Panorama.GetPanelByName then
+		local hud = pcall1(Panorama.GetPanelByName, "DotaHud", false)
+		if hud then
+			local win_c = pcall1(hud.FindChildTraverse, hud, "DarkCarnivalWinContainer")
+			local ge = win_c and pcall1(win_c.GetParent, win_c) or pcall1(hud.FindChildTraverse, hud, "GameEndContainer")
+			if ge and pcall1(ge.IsValid, ge) then
+				local active = pcall1(ge.HasClass, ge, "ShowVictory") == true or pcall1(ge.IsVisible, ge) == true
+				if active then
+					if pcall1(ge.HasClass, ge, "RadiantWin") then return "win", "HudGameEndClass" end
+					if pcall1(ge.HasClass, ge, "DireWin") then return "loss", "HudGameEndClass" end
+					if win_c and pcall1(win_c.IsValid, win_c) then
+						local vl = pcall1(win_c.FindChildTraverse, win_c, "DarkCarnivalVictoryLabel")
+						local dl = pcall1(win_c.FindChildTraverse, win_c, "DarkCarnivalDefeatLabel")
+						local v_vis = vl and pcall1(vl.IsValid, vl) and pcall1(vl.IsVisible, vl) == true
+						local d_vis = dl and pcall1(dl.IsValid, dl) and pcall1(dl.IsVisible, dl) == true
+						if v_vis and not d_vis then return "win", "HudGameEndLabel" end
+						if d_vis and not v_vis then return "loss", "HudGameEndLabel" end
+					end
+				end
+			end
+		end
+	end
+	return nil, nil
 end
 
 local function read_post_game_ui(want_hero, want_persona, want_match_id, expect_diff, expect_dur)
-	local info = {outcome = nil, dmg = 0, boss_dmg = 0, heal = 0, dur = 0, diff = 0, kills = 0, deaths = 0, gold = 0, has_col = false, has_dc_pg = false, pg_mid = nil}
+	local info = {
+		outcome = nil, dmg = 0, boss_dmg = 0, heal = 0, dur = 0, diff = 0,
+		kills = 0, deaths = 0, gold = 0,
+		has_dmg = false, has_heal = false, has_kills = false, has_deaths = false, has_gold = false,
+		has_col = false, has_dc_pg = false, pg_mid = nil, last_stage = nil,
+	}
 	if not (Panorama and Panorama.GetPanelByName) then return info end
 	local function pcall1(fn, ...) local ok, r = pcall(fn, ...); return ok and r or nil end
 
@@ -46951,6 +47310,7 @@ local function read_post_game_ui(want_hero, want_persona, want_match_id, expect_
 	local hero_key = hero_raw:gsub("^npc_dota_hero_", "")
 	local hero_short = hero_key:gsub("_", " ")
 	local hero_lo = utf8_lo(hero_short)
+	local hero_alias = HERO_DISPLAY_ALIASES[hero_key] or nil
 	local pers_lo = utf8_lo(tostring(want_persona or ""))
 	local want_mid_s = (want_match_id and tonumber(want_match_id) and tonumber(want_match_id) > 0) and tostring(want_match_id) or nil
 
@@ -46964,334 +47324,341 @@ local function read_post_game_ui(want_hero, want_persona, want_match_id, expect_
 		return 0
 	end
 
-	local function parse_player_column(col)
-		local labels = {}
-		local cseen = {}
-		local function cw(p, d)
-			if not p or d > 12 or cseen[p] or #labels > 180 then return end
-			cseen[p] = true
-			if not pcall1(p.IsValid, p) or pcall1(p.IsVisible, p) == false then return end
-			if pcall1(p.GetPanelType, p) == "Label" then
-				local t = pcall1(p.GetText, p)
-				local pid = (pcall1(p.GetID, p) or ""):lower()
-				if type(t) == "string" and t ~= "" then
-					local clean = t:match("^%s*(.-)%s*$") or ""
-					if clean ~= "" then
-						labels[#labels + 1] = {txt = clean, lo = utf8_lo(clean), id = pid}
-					end
-				end
-			end
-			local n = pcall1(p.GetChildCount, p) or 0
-			for i = 0, n - 1 do
-				local ch = pcall1(p.GetChild, p, i)
-				if ch then cw(ch, d + 1) end
-			end
-		end
-		cw(col, 0)
-		local parsed_any = false
-		local function apply_kv(lo, val)
-			if not val then return end
-			if (lo == "урон" or lo == "damage" or lo == "total damage" or lo == "общий урон" or lo == "нанесённый урон" or lo == "damage dealt") then
-				if val > info.dmg then info.dmg = val; parsed_any = true end
-			elseif (lo == "урон боссам" or lo == "boss damage") then
-				if val > info.boss_dmg then info.boss_dmg = val; parsed_any = true end
-			elseif (lo == "лечение" or lo == "healing" or lo == "healed" or lo == "исцеление") then
-				if val > info.heal then info.heal = val; parsed_any = true end
-			elseif (lo == "убийства" or lo == "kills" or lo == "убито") then
-				if val > info.kills then info.kills = val; parsed_any = true end
-			elseif (lo == "смерти" or lo == "deaths") then
-				info.deaths = val; parsed_any = true
-			elseif (lo == "золото" or lo == "gold" or lo == "net worth" or lo == "общая ценность") then
-				if val > info.gold then info.gold = val; parsed_any = true end
-			end
-		end
-		for i, lbl in ipairs(labels) do
-			local next_lbl = labels[i + 1]
-			local nval = next_lbl and parse_int_label(next_lbl.txt) or nil
-			local my_num = parse_int_label(lbl.txt)
-
-			local k_part, v_part = lbl.txt:match("^([^:]+):%s*(.+)$")
-			if k_part and v_part then
-				apply_kv(utf8_lo(k_part:match("^%s*(.-)%s*$") or ""), parse_int_label(v_part))
-			end
-
-			if my_num then
-				if (lbl.id:find("damage", 1, true) or lbl.id:find("dmg", 1, true)) and not lbl.id:find("boss", 1, true) and not lbl.id:find("taken", 1, true) then
-					if my_num > info.dmg then info.dmg = my_num; parsed_any = true end
-				elseif lbl.id:find("boss", 1, true) and (lbl.id:find("damage", 1, true) or lbl.id:find("dmg", 1, true)) then
-					if my_num > info.boss_dmg then info.boss_dmg = my_num; parsed_any = true end
-				elseif lbl.id:find("heal", 1, true) then
-					if my_num > info.heal then info.heal = my_num; parsed_any = true end
-				elseif lbl.id:find("kill", 1, true) then
-					if my_num > info.kills then info.kills = my_num; parsed_any = true end
-				elseif lbl.id:find("death", 1, true) then
-					info.deaths = my_num; parsed_any = true
-				elseif lbl.id:find("gold", 1, true) then
-					if my_num > info.gold then info.gold = my_num; parsed_any = true end
-				end
-			end
-
-			if nval then
-				apply_kv(lbl.lo, nval)
-			end
-		end
-		if parsed_any then info.has_col = true; info.has_dc_pg = true end
-	end
-
-	local seen = {}
-	local col_parsed = false
-	local saw_dur_hdr = false
-	local nodes, MAX_NODES = 0, 1200
-	local SKIP_SUBTREE = {
-		minimap_container = true, minimap_block = true, hudchat = true, chat = true,
-		abilities = true, ability_list = true, inventory = true, inventory_list_container = true,
-		shop = true, quickbuy = true, shop_launcher_block = true, combat_events = true,
-		killcam = true, topbar = true, scoreboard = true, tooltips = true,
-		friends = true, friendslist = true, party = true, store = true, armory = true,
-		herogrid = true, news = true, watch = true, learn = true, arcade = true,
-		settings = true, play = true, social = true, battlepass = true,
-	}
-	local function is_postgame_root(pid, cls_list)
-		local lid = (pid or ""):lower()
-		if lid:find("postgame", 1, true) or lid:find("post_game", 1, true)
-			or lid:find("gameend", 1, true) or lid:find("end_game", 1, true)
-			or lid:find("endscreen", 1, true) or lid:find("matchdetails", 1, true)
-			or lid:find("darkcarnivalpost", 1, true) or lid:find("carnivalpost", 1, true)
-			or lid:find("eventpostgame", 1, true) or lid:find("customgamepost", 1, true) then
-			return true
-		end
-		for _, c in ipairs(cls_list or {}) do
-			local lc = c:lower()
-			if lc:find("postgame", 1, true) or lc:find("post_game", 1, true)
-				or lc:find("gameend", 1, true) or lc == "showpostgame"
-				or lc:find("darkcarnivalpost", 1, true) or lc:find("endscreen", 1, true) then
-				return true
-			end
-		end
-		return false
-	end
-
 	local function panel_has_area(p)
-		if not p.GetBounds then return true end
+		if not p or not p.GetBounds then return true end
 		local ok_b, b = pcall(p.GetBounds, p)
 		if not (ok_b and b) then return true end
 		return (b.w or 0) >= 8 and (b.h or 0) >= 8
 	end
 
-	local function try_climb_column(p)
-		if col_parsed then return end
+	local function panel_fully_visible(p)
 		local cur = p
-		for _ = 1, 10 do
-			local par = cur and pcall1(cur.GetParent, cur) or nil
-			if not par then break end
-			cur = par
-			local ok_b, pb = pcall(cur.GetBounds, cur)
-			if ok_b and pb and (pb.w or 0) > 1150 then break end
-			local cc = pcall1(cur.GetChildCount, cur) or 0
-			if cc >= 3 then
-				parse_player_column(cur)
-				if info.has_col then
-					col_parsed = true
-					break
-				end
-			end
+		for _ = 1, 16 do
+			if not cur then break end
+			if not pcall1(cur.IsValid, cur) or pcall1(cur.IsVisible, cur) == false then return false end
+			local pt = pcall1(cur.GetPanelType, cur)
+			if pt == "DOTADashboard" or pt == "DOTAHud" then break end
+			cur = pcall1(cur.GetParent, cur)
 		end
+		return panel_has_area(p)
 	end
 
-	local function walk(p, depth, in_pg)
-		if not p or depth > 14 or seen[p] or nodes >= MAX_NODES then return end
-		if col_parsed and info.outcome and info.dur > 0 and info.diff > 0 then return end
-		seen[p] = true
-		nodes = nodes + 1
-		if not pcall1(p.IsValid, p) or pcall1(p.IsVisible, p) == false then return end
-		local pid = (pcall1(p.GetID, p) or ""):lower()
-		if not in_pg and pid ~= "" and SKIP_SUBTREE[pid] then return end
-
-		local need_cls = in_pg or pid == "" or pid:find("post", 1, true) or pid:find("end", 1, true)
-			or pid:find("game", 1, true) or pid:find("carnival", 1, true) or pid:find("match", 1, true)
-			or pid:find("dashboard", 1, true) or pid:find("page", 1, true) or pid:find("summary", 1, true)
-		local cls = need_cls and (pcall1(p.GetClassList, p) or {}) or nil
-		local entered_pg = (not in_pg) and (is_postgame_root(pid, cls))
-		if entered_pg and not panel_has_area(p) then return end
-		local pg_ctx = in_pg or entered_pg
-		if pg_ctx then
-			for _, c in ipairs(cls) do
-				local lc = c:lower()
-				if lc == "victory" or lc == "radiantvictory" or lc == "gamewon" or lc == "darkcarnivalvictory" then
-					info.outcome = "win"
-				elseif lc == "defeat" or lc == "direvictory" or lc == "gamelost" or lc == "darkcarnivaldefeat" then
-					info.outcome = info.outcome or "loss"
-				end
-			end
-			local ptype = pcall1(p.GetPanelType, p)
-			if not col_parsed and hero_key ~= "" and ptype == "Image" then
-				local src = (pcall1(p.GetImageSrc, p) or ""):lower()
-				if src:find("npc_dota_hero_" .. hero_key, 1, true) or src:find("/" .. hero_key .. "_png", 1, true) then
-					try_climb_column(p)
-				end
-			elseif ptype == "Label" then
-				local t = pcall1(p.GetText, p)
-				if type(t) == "string" and t ~= "" then
-					local clean_t = t:match("^%s*(.-)%s*$") or ""
-					local lt = utf8_lo(clean_t)
-
-					if lt:find("сводка по залам", 1, true) or lt:find("room summary", 1, true)
-						or lt:find("урон боссам", 1, true) or lt:find("boss damage", 1, true)
-						or (lt:find("получено", 1, true) and lt:find("шестер", 1, true)) then
-						info.has_dc_pg = true
-					end
-					local mid_m = clean_t:match("(%d%d%d%d%d%d%d%d%d+)")
-					if mid_m and (lt:find("матч", 1, true) or lt:find("match", 1, true) or pid:find("match", 1, true)) then
-						info.pg_mid = mid_m
-						info.has_dc_pg = true
-					end
-					if lt:match("^victory[?!.]*$") or lt:match("^победа[?!.]*$") then
-						if panel_has_area(p) then info.outcome = "win" end
-					elseif lt:match("^defeat[?!.]*$") or lt:match("^поражение[?!.]*$") then
-						if panel_has_area(p) then info.outcome = info.outcome or "loss" end
-					end
-					if info.diff == 0 and #clean_t <= 24 then
-						local d = diff_from_text(lt)
-						if d > 0 then info.diff = d end
-					end
-					if lt == "длительность" or lt == "duration" then
-						saw_dur_hdr = true
-					else
-						local sec = parse_mmss(clean_t)
-						if sec and sec >= 60 and sec <= 14400 then
-							if saw_dur_hdr or info.dur == 0 then
-								info.dur = sec
-								saw_dur_hdr = false
-							end
-						end
-					end
-					local strip_lvl = lt:gsub("^%(%d+%)%s*", ""):gsub("^%d+%s+", "")
-					local match_me = (pers_lo ~= "" and (#pers_lo >= 3 and lt:find(pers_lo, 1, true) ~= nil or lt == pers_lo))
-						or (hero_lo ~= "" and (lt == hero_lo or strip_lvl == hero_lo))
-					if not col_parsed and match_me then
-						try_climb_column(p)
-					end
-				end
-			end
-		end
-		local n = pcall1(p.GetChildCount, p) or 0
-		for i = 0, n - 1 do
-			local ch = pcall1(p.GetChild, p, i)
-			if ch then walk(ch, depth + 1, pg_ctx) end
-		end
-	end
-	for _, rname in ipairs({"DotaDashboard", "CustomUIRoot", "DotaHud"}) do
-		local r = pcall1(Panorama.GetPanelByName, rname, false)
-		if r then walk(r, 0, false) end
-	end
-	local empty = {outcome = nil, dmg = 0, boss_dmg = 0, heal = 0, dur = 0, diff = 0, kills = 0, deaths = 0, gold = 0, has_col = false, has_dc_pg = false, pg_mid = info.pg_mid}
-
-	if want_mid_s and info.pg_mid and info.pg_mid ~= want_mid_s then
-		return empty
-	end
-
-	if expect_diff and expect_diff > 0 and info.diff > 0 and info.diff ~= expect_diff then
-		return empty
-	end
-
-	if expect_dur and expect_dur > 90 and info.dur > 0 and math.abs(info.dur - expect_dur) > math.max(240, expect_dur * 0.40) then
-		return empty
-	end
-	if not info.has_dc_pg and not info.has_col and info.dmg == 0 and info.dur == 0 and info.kills == 0 then
-		info.outcome = nil
-		info.diff = 0
-	end
-	return info
-end
-
-local function dump_match_telemetry()
-	local lines = {}
-	lines[#lines + 1] = "=== Dark Carnival Match / Difficulty / Post-Game Dump ==="
-	lines[#lines + 1] = os.date("%Y-%m-%d %H:%M:%S")
-	local ok_st, st = pcall(GameRules.GetGameState)
-	local ok_gt, gt = pcall(GameRules.GetGameTime)
-	local ok_gst, gst = pcall(GameRules.GetGameStartTime)
-	local ok_dt, dt = false, nil
-	if GameRules and GameRules.GetDOTATime then ok_dt, dt = pcall(GameRules.GetDOTATime, false, false) end
-	local ok_mid, mid = pcall(GameRules.GetMatchID)
-	local ok_lob, lob = pcall(GameRules.GetLobbyObjectJson)
-	lines[#lines + 1] = string.format("state=%s match_id=%s gt=%s gst=%s dota_time=%s max_dt=%.1f max_play=%.1f",
-		tostring(ok_st and st or "?"), tostring(ok_mid and mid or "?"),
-		tostring(ok_gt and gt or "?"), tostring(ok_gst and gst or "?"),
-		tostring(ok_dt and dt or "?"), tonumber(match.max_dota_time) or 0, tonumber(match.max_play_time) or 0)
-	lines[#lines + 1] = string.format("cached: hero=%s diff=%s (hud=%s) stage=%s hurt_dmg=%.0f tp_dmg=%.0f heal=%.0f",
-		tostring(match.hero), tostring(match.diff), tostring(match.diff_hud), tostring(match.stage),
-		tonumber(match.hurt_dmg) or 0, tonumber(match.tp_dmg) or 0, tonumber(match.healing) or 0)
-	lines[#lines + 1] = "STATS.read_difficulty(true) = " .. tostring(STATS and STATS.read_difficulty and STATS.read_difficulty(true) or "nil")
-	lines[#lines + 1] = "Lobby JSON: " .. tostring(ok_lob and lob or "nil"):sub(1, 1200)
-	local lp = Players and Players.GetLocal and Players.GetLocal() or nil
-	if lp then
-		if Player.GetTeamPlayer then
-			local ok_tp, tp = pcall(Player.GetTeamPlayer, lp)
-			if ok_tp and type(tp) == "table" then
-				local kv = {}
-				for k, v in pairs(tp) do if type(v) ~= "table" then kv[#kv + 1] = tostring(k) .. "=" .. tostring(v) end end
-				table.sort(kv)
-				lines[#lines + 1] = "TeamPlayer: " .. table.concat(kv, ", ")
-			end
-		end
-		if Player.GetTeamData then
-			local ok_td, td = pcall(Player.GetTeamData, lp)
-			if ok_td and type(td) == "table" then
-				local kv = {}
-				for k, v in pairs(td) do if type(v) ~= "table" then kv[#kv + 1] = tostring(k) .. "=" .. tostring(v) end end
-				table.sort(kv)
-				lines[#lines + 1] = "TeamData: " .. table.concat(kv, ", ")
-			end
-		end
-	end
-	local _, _, pname = get_steam_info()
-	local pg = read_post_game_ui(match.hero, pname, match.match_id)
-	lines[#lines + 1] = string.format("read_post_game_ui: outcome=%s dmg=%d boss_dmg=%d heal=%d dur=%d diff=%d kills=%d deaths=%d gold=%d col=%s dc_pg=%s pg_mid=%s",
-		tostring(pg.outcome), pg.dmg, pg.boss_dmg or 0, pg.heal, pg.dur, pg.diff, pg.kills, pg.deaths, pg.gold,
-		tostring(pg.has_col), tostring(pg.has_dc_pg), tostring(pg.pg_mid))
-	lines[#lines + 1] = ""
-	lines[#lines + 1] = "=== Visible PostGame / Difficulty Labels ==="
-	if Panorama and Panorama.GetPanelByName then
-		local function pcall1(fn, ...) local ok, r = pcall(fn, ...); return ok and r or nil end
-		local seen, hits = {}, 0
-		local function walk(p, d)
-			if not p or d > 11 or seen[p] or hits > 260 then return end
+	local function find_by_class(root, cls_name, max_depth)
+		local out = nil
+		local seen = {}
+		local function rec(p, d)
+			if out or not p or d > (max_depth or 8) or seen[p] then return end
 			seen[p] = true
 			if not pcall1(p.IsValid, p) or pcall1(p.IsVisible, p) == false then return end
-			local pt = pcall1(p.GetPanelType, p) or ""
-			if pt == "Label" then
-				local t = pcall1(p.GetText, p)
-				local pid = pcall1(p.GetID, p) or ""
-				if type(t) == "string" and t ~= "" then
-					local lt = utf8_lo(t)
-					local lid = pid:lower()
-					if lt:find("побед", 1, true) or lt:find("пораж", 1, true) or lt:find("victor", 1, true) or lt:find("defeat", 1, true)
-						or lt:find("клоун", 1, true) or lt:find("джокер", 1, true) or lt:find("король", 1, true) or lt:find("урон", 1, true)
-						or lt:find("лечен", 1, true) or lt:find("длит", 1, true) or lid:find("diff", 1, true) or lid:find("dmg", 1, true)
-						or lid:find("damage", 1, true) or lid:find("heal", 1, true) or lid:find("duration", 1, true) or t:match("^%d+:%d%d$") then
-						hits = hits + 1
-						lines[#lines + 1] = string.format("  id=%s txt=%s", tostring(pid), t:gsub("[\r\n]+", " "))
-					end
-				end
+			if pcall1(p.HasClass, p, cls_name) then out = p; return end
+			local n = pcall1(p.GetChildCount, p) or 0
+			for i = 0, n - 1 do
+				local ch = pcall1(p.GetChild, p, i)
+				if ch then rec(ch, d + 1); if out then return end end
+			end
+		end
+		rec(root, 0)
+		return out
+	end
+
+	local function collect_by_class(root, cls_name, max_depth)
+		local out = {}
+		local seen = {}
+		local function rec(p, d)
+			if not p or d > (max_depth or 8) or seen[p] then return end
+			seen[p] = true
+			if not pcall1(p.IsValid, p) or pcall1(p.IsVisible, p) == false then return end
+			if pcall1(p.HasClass, p, cls_name) then
+				out[#out + 1] = p
+				return
 			end
 			local n = pcall1(p.GetChildCount, p) or 0
 			for i = 0, n - 1 do
 				local ch = pcall1(p.GetChild, p, i)
-				if ch then walk(ch, d + 1) end
+				if ch then rec(ch, d + 1) end
 			end
 		end
-		for _, rn in ipairs({"DotaDashboard", "CustomUIRoot", "DotaHud"}) do
-			local r = pcall1(Panorama.GetPanelByName, rn, false)
-			if r then
-				lines[#lines + 1] = "[ROOT: " .. rn .. "]"
-				walk(r, 0)
+		rec(root, 0)
+		return out
+	end
+
+	local function first_label_text(root, max_depth)
+		if not root then return "" end
+		if pcall1(root.GetPanelType, root) == "Label" then
+			return tostring(pcall1(root.GetText, root) or "")
+		end
+		local res = ""
+		local function rec(p, d)
+			if res ~= "" or not p or d > (max_depth or 4) then return end
+			if not pcall1(p.IsValid, p) or pcall1(p.IsVisible, p) == false then return end
+			if pcall1(p.GetPanelType, p) == "Label" then
+				local t = pcall1(p.GetText, p)
+				if type(t) == "string" and t:match("%S") then res = t; return end
+			end
+			local n = pcall1(p.GetChildCount, p) or 0
+			for i = 0, n - 1 do
+				local ch = pcall1(p.GetChild, p, i)
+				if ch then rec(ch, d + 1); if res ~= "" then return end end
+			end
+		end
+		rec(root, 0)
+		return res
+	end
+
+	local function hero_text_matches(lt)
+		if lt == "" or hero_lo == "" then return false end
+		local strip = lt:gsub("^%(%d+%)%s*", ""):gsub("^%d+%s+", "")
+		if lt == hero_lo or strip == hero_lo then return true end
+		if hero_alias and (lt == hero_alias or strip == hero_alias) then return true end
+		return false
+	end
+
+	local function parse_hero_card(card)
+		local parsed_any = false
+
+		local stat_rows = collect_by_class(card, "HeroStat", 6)
+		for _, row in ipairs(stat_rows) do
+			local rid = (pcall1(row.GetID, row) or ""):lower()
+			local val_p = find_by_class(row, "HeroStatValue", 3)
+			local val = val_p and parse_int_label(first_label_text(val_p, 2)) or nil
+			if val ~= nil then
+				if rid == "damagestat" or (pcall1(row.HasClass, row, "Damage") and not pcall1(row.HasClass, row, "BossDamage") and not pcall1(row.HasClass, row, "DamageTaken")) then
+					info.dmg = val; info.has_dmg = true; parsed_any = true
+				elseif rid == "bossdamagestat" or pcall1(row.HasClass, row, "BossDamage") then
+					info.boss_dmg = val; parsed_any = true
+				elseif rid == "killsstat" or pcall1(row.HasClass, row, "Kills") then
+					info.kills = val; info.has_kills = true; parsed_any = true
+				elseif rid == "healingstat" or pcall1(row.HasClass, row, "Healing") then
+					info.heal = val; info.has_heal = true; parsed_any = true
+				elseif rid == "goldearnedstat" or pcall1(row.HasClass, row, "GoldEarned") then
+					info.gold = val; info.has_gold = true; parsed_any = true
+				elseif rid == "deathsstat" or pcall1(row.HasClass, row, "Deaths") then
+					info.deaths = val; info.has_deaths = true; parsed_any = true
+				end
+			end
+		end
+
+		if not parsed_any then
+			local labels, cseen = {}, {}
+			local function cw(p, d)
+				if not p or d > 10 or cseen[p] or #labels > 140 then return end
+				cseen[p] = true
+				if not pcall1(p.IsValid, p) or pcall1(p.IsVisible, p) == false then return end
+				if pcall1(p.GetPanelType, p) == "Label" then
+					local t = pcall1(p.GetText, p)
+					if type(t) == "string" then
+						local clean = t:gsub("<[^>]+>", ""):match("^%s*(.-)%s*$") or ""
+						if clean ~= "" then labels[#labels + 1] = {txt = clean, lo = utf8_lo(clean)} end
+					end
+				end
+				local n = pcall1(p.GetChildCount, p) or 0
+				for i = 0, n - 1 do
+					local ch = pcall1(p.GetChild, p, i)
+					if ch then cw(ch, d + 1) end
+				end
+			end
+			cw(card, 0)
+			local function apply_kv(lo, val)
+				if val == nil then return end
+				if lo == "урон" or lo == "damage" or lo == "total damage" or lo == "общий урон" or lo == "нанесённый урон" or lo == "damage dealt" then
+					info.dmg = val; info.has_dmg = true; parsed_any = true
+				elseif lo == "урон боссам" or lo == "boss damage" then
+					info.boss_dmg = val; parsed_any = true
+				elseif lo == "лечение" or lo == "healing" or lo == "healed" or lo == "исцеление" then
+					info.heal = val; info.has_heal = true; parsed_any = true
+				elseif lo == "убийства" or lo == "kills" or lo == "убито" then
+					info.kills = val; info.has_kills = true; parsed_any = true
+				elseif lo == "смерти" or lo == "deaths" then
+					info.deaths = val; info.has_deaths = true; parsed_any = true
+				elseif lo == "золото" or lo == "gold" or lo == "gold earned" or lo == "net worth" or lo == "общая ценность" then
+					info.gold = val; info.has_gold = true; parsed_any = true
+				end
+			end
+			for i, lbl in ipairs(labels) do
+				local k_part, v_part = lbl.txt:match("^([^:]+):%s*(.+)$")
+				if k_part and v_part then
+					apply_kv(utf8_lo(k_part:match("^%s*(.-)%s*$") or ""), parse_int_label(v_part))
+				end
+				local next_lbl = labels[i + 1]
+				if next_lbl then
+					local nval = parse_int_label(next_lbl.txt)
+					if nval ~= nil then apply_kv(lbl.lo, nval) end
+				end
+			end
+		end
+		if parsed_any then
+			info.has_col = true
+			info.has_dc_pg = true
+		end
+	end
+
+	local dash = pcall1(Panorama.GetPanelByName, "DotaDashboard", false)
+	if dash and pcall1(dash.IsValid, dash) then
+		local pg_root = nil
+
+		for _, anchor_id in ipairs({"HeroCards", "LeaveMatchButton", "AscensionBadge"}) do
+			local anc = pcall1(dash.FindChildTraverse, dash, anchor_id)
+			if anc and pcall1(anc.IsValid, anc) then
+				local cur = anc
+				for _ = 1, 10 do
+					if not cur then break end
+					local pt = pcall1(cur.GetPanelType, cur) or ""
+					if pt == "DOTAPostGameDarkCarnival" or pcall1(cur.HasClass, cur, "PostGameContents") then
+						local cand = (pt == "DOTAPostGameDarkCarnival") and cur or (pcall1(cur.GetParent, cur) or cur)
+						if panel_fully_visible(cand) then pg_root = cand; break end
+					end
+					cur = pcall1(cur.GetParent, cur)
+				end
+				if pg_root then break end
+			end
+		end
+
+		if not pg_root then
+			local pages = pcall1(dash.FindChildTraverse, dash, "DashboardPages")
+			if pages and pcall1(pages.IsValid, pages) then
+				local function find_pg(p, d)
+					if pg_root or not p or d > 5 then return end
+					if not pcall1(p.IsValid, p) or pcall1(p.IsVisible, p) == false then return end
+					if pcall1(p.GetPanelType, p) == "DOTAPostGameDarkCarnival" and panel_fully_visible(p) then
+						pg_root = p; return
+					end
+					local n = pcall1(p.GetChildCount, p) or 0
+					for i = 0, n - 1 do
+						local ch = pcall1(p.GetChild, p, i)
+						if ch then find_pg(ch, d + 1); if pg_root then return end end
+					end
+				end
+				find_pg(pages, 0)
+			end
+		end
+
+		if pg_root then
+			info.has_dc_pg = true
+
+			if pcall1(pg_root.HasClass, pg_root, "Victory") then
+				info.outcome = "win"
+			elseif pcall1(pg_root.HasClass, pg_root, "Defeat") then
+				info.outcome = "loss"
+			end
+			if not info.outcome then
+				local oc = find_by_class(pg_root, "OutcomeContainer", 6)
+				local ol = oc and find_by_class(oc, "Outcome", 3) or nil
+				local otxt = ol and utf8_lo(first_label_text(ol, 2):gsub("<[^>]+>", ""):match("^%s*(.-)%s*$") or "") or ""
+				if otxt:find("^victory") or otxt:find("^побед") then
+					info.outcome = "win"
+				elseif otxt:find("^defeat") or otxt:find("^пораж") then
+					info.outcome = "loss"
+				end
+			end
+
+			local mid_p = find_by_class(pg_root, "MatchIDValue", 7)
+			if mid_p then
+				local mt = first_label_text(mid_p, 2)
+				local mm = mt:match("(%d%d%d%d%d%d%d%d%d+)")
+				if mm then info.pg_mid = mm end
+			end
+
+			local dur_c = find_by_class(pg_root, "GameDuration", 6)
+			if dur_c then
+				local gv = find_by_class(dur_c, "GameValue", 3)
+				local sec = gv and parse_mmss(first_label_text(gv, 2)) or nil
+				if sec and sec >= 30 and sec <= 14400 then info.dur = sec end
+			end
+
+			local asc = pcall1(pg_root.FindChildTraverse, pg_root, "AscensionBadge") or find_by_class(pg_root, "GameAscension", 6)
+			if asc then
+				local av = find_by_class(asc, "AscensionValue", 3)
+				local av_n = av and parse_int_label(first_label_text(av, 2)) or nil
+				if av_n and av_n >= 1 and av_n <= 6 then
+					info.diff = av_n
+				else
+					local al = find_by_class(asc, "AscensionLabel", 3)
+					local d_t = al and diff_from_text(utf8_lo(first_label_text(al, 2))) or 0
+					if d_t > 0 then info.diff = d_t end
+				end
+			end
+
+			local rrows = collect_by_class(pg_root, "PostGameRoundRow", 7)
+			if #rrows > 0 then
+				local last_r = rrows[#rrows]
+				local en_p = find_by_class(last_r, "EncounterName", 3)
+				local en_t = en_p and (first_label_text(en_p, 2):gsub("<[^>]+>", ""):match("^%s*(.-)%s*$") or "") or ""
+				if en_t ~= "" then info.last_stage = en_t end
+			end
+
+			local cards = collect_by_class(pg_root, "PostGameHeroCard", 6)
+			local best_card, best_score = nil, -1
+			for _, card in ipairs(cards) do
+				local score = 0
+				if pcall1(card.HasClass, card, "LocalPlayer") or find_by_class(card, "LocalPlayer", 3) ~= nil then
+					score = score + 100
+				end
+				local pn_p = pcall1(card.FindChildTraverse, card, "PlayerName") or find_by_class(card, "HeroCardPlayerName", 4)
+				if pn_p and pers_lo ~= "" then
+					local pn_lo = utf8_lo(first_label_text(pn_p, 3):gsub("<[^>]+>", ""):match("^%s*(.-)%s*$") or "")
+					if pn_lo ~= "" and (pn_lo == pers_lo or (#pers_lo >= 3 and pn_lo:find(pers_lo, 1, true) ~= nil)) then
+						score = score + 60
+					end
+				end
+				local hn_p = find_by_class(card, "HeroName", 4)
+				if hn_p then
+					local hn_lo = utf8_lo(first_label_text(hn_p, 2):gsub("<[^>]+>", ""):match("^%s*(.-)%s*$") or "")
+					if hero_text_matches(hn_lo) then score = score + 40 end
+				end
+				if score > best_score then
+					best_score = score
+					best_card = card
+				end
+			end
+			if best_card and (best_score > 0 or #cards == 1) then
+				parse_hero_card(best_card)
+			end
+		end
+
+		if not info.outcome then
+			local pm = pcall1(dash.FindChildTraverse, dash, "DarkCarnivalProgressMain")
+			if pm and panel_fully_visible(pm) then
+				local cur = pm
+				for _ = 1, 4 do
+					if not cur then break end
+					if pcall1(cur.HasClass, cur, "DidWin") then info.outcome = "win"; info.has_dc_pg = true; break end
+					if pcall1(cur.HasClass, cur, "DidLose") then info.outcome = "loss"; info.has_dc_pg = true; break end
+					cur = pcall1(cur.GetParent, cur)
+				end
 			end
 		end
 	end
-	local f = io.open(MATCH_DUMP_FILE, "wb")
-	if f then f:write(table.concat(lines, "\n")); f:close() end
-	Log.Write(string.format("[DC-TG] Дамп матча/пост-гейма сохранён в %s (%d строк)", MATCH_DUMP_FILE, #lines))
+
+	info.dc_result = info.outcome
+
+	if not info.outcome then
+		local eng_o = read_engine_outcome(true)
+		if eng_o then info.outcome = eng_o end
+	end
+
+	local empty = {
+		outcome = nil, dmg = 0, boss_dmg = 0, heal = 0, dur = 0, diff = 0,
+		kills = 0, deaths = 0, gold = 0,
+		has_dmg = false, has_heal = false, has_kills = false, has_deaths = false, has_gold = false,
+		has_col = false, has_dc_pg = false, pg_mid = info.pg_mid, last_stage = nil,
+	}
+
+	if want_mid_s and info.pg_mid and info.pg_mid ~= want_mid_s then
+		return empty
+	end
+	local mid_exact = (want_mid_s ~= nil and info.pg_mid ~= nil and info.pg_mid == want_mid_s)
+
+	if not mid_exact and expect_diff and expect_diff > 0 and info.diff > 0 and info.diff ~= expect_diff then
+		return empty
+	end
+
+	if not mid_exact and expect_dur and expect_dur > 90 and info.dur > 0 and math.abs(info.dur - expect_dur) > math.max(240, expect_dur * 0.40) then
+		return empty
+	end
+	if not info.has_dc_pg and not info.has_col and info.dmg == 0 and info.dur == 0 and info.kills == 0 then
+		info.diff = 0
+	end
+	return info
 end
 
 local function send_match_log(outcome, pg_info, snap_override)
@@ -47308,11 +47675,9 @@ local function send_match_log(outcome, pg_info, snap_override)
 
 	local pg = type(pg_info) == "table" and pg_info or {}
 	local dur = (pg.dur and pg.dur > 0) and pg.dur or 0
-	if dur <= 0 and snap.max_play_time and snap.max_play_time > 0 then
-		dur = snap.max_play_time
-	end
 	if dur <= 0 then
-		dur = math.max(snap.max_dota_time or 0, read_dota_duration())
+
+		dur = math.max(snap.max_dota_time or 0, snap.max_play_time or 0, read_dota_duration())
 	end
 	if dur <= 0 and snap.start_gt and GameRules and GameRules.GetGameTime then
 		local ok_g, gt = pcall(GameRules.GetGameTime)
@@ -47326,7 +47691,9 @@ local function send_match_log(outcome, pg_info, snap_override)
 	local hurt_d = snap.hurt_dmg or 0
 	local tp_d = snap.tp_dmg or 0
 	local ui_d = pg.dmg or 0
-	if ui_d >= hurt_d and ui_d >= tp_d and ui_d > 0 then
+	if pg.has_col and pg.has_dmg and ui_d > 0 then
+		dmg, src = ui_d, "PostGame"
+	elseif ui_d >= hurt_d and ui_d >= tp_d and ui_d > 0 then
 		dmg, src = ui_d, "PostGame"
 	elseif hurt_d >= tp_d and hurt_d > 0 then
 		dmg, src = hurt_d, "CombatLog"
@@ -47334,15 +47701,17 @@ local function send_match_log(outcome, pg_info, snap_override)
 		dmg, src = tp_d, "TeamPlayer"
 	end
 
-	local heal = math.max(snap.healing or 0, pg.heal or 0)
+	local heal = (pg.has_col and pg.has_heal) and pg.heal or math.max(snap.healing or 0, pg.heal or 0)
 
-	local kills = (pg.has_col and (pg.kills or 0) > 0) and pg.kills
+	local kills = (pg.has_col and pg.has_kills) and pg.kills
 		or math.max(snap.lasthits or 0, snap.kills or 0, pg.kills or 0)
 
-	local deaths = (pg.has_col and (pg.deaths or 0) >= 0) and pg.deaths
-		or (snap.real_deaths ~= nil and snap.real_deaths or (snap.deaths or 0))
-	local networth = (pg.has_col and (pg.gold or 0) > 0) and pg.gold or math.max(snap.networth or 0, pg.gold or 0)
-	local diff = (snap.diff_hud and tonumber(snap.diff) and tonumber(snap.diff) > 0) and tonumber(snap.diff)
+	local deaths = (pg.has_col and pg.has_deaths) and pg.deaths
+		or math.max(snap.real_deaths or 0, snap.deaths or 0)
+	local networth = (pg.has_col and pg.has_gold and (pg.gold or 0) > 0) and pg.gold
+		or math.max(snap.networth or 0, pg.gold or 0)
+	local diff = (pg.has_dc_pg and pg.diff and pg.diff > 0 and (pg.pg_mid == mid or not snap.diff_hud)) and pg.diff
+		or ((snap.diff_hud and tonumber(snap.diff) and tonumber(snap.diff) > 0) and tonumber(snap.diff))
 		or ((pg.diff and pg.diff > 0) and pg.diff)
 		or (tonumber(snap.diff) or 0)
 
@@ -47379,12 +47748,13 @@ local function send_match_log(outcome, pg_info, snap_override)
 		deaths = deaths,
 		assists = snap.assists or 0,
 		networth = math.floor(networth),
-		stage = snap.stage or "",
+		stage = (snap.stage and snap.stage ~= "" and snap.stage) or pg.last_stage or "",
 		death_stage = snap.death_stage or "",
 		death_cause = snap.death_cause or {},
 		unused_saves = snap.unused_saves or {},
 		death_log = snap.death_log or {},
 		team_auras = snap.team_auras or {},
+		boss_stats = snap.boss_stats or {},
 		souvenirs_n = sv_cnt,
 		relics_n = rl_cnt,
 		diff5_n = h5_cnt,
@@ -47496,65 +47866,268 @@ local gc_party = {
 	state = nil,
 	members = {},
 	invites = {},
+	outgoing = {},
+	skipped = {},
 	msg_counts = {},
 	last_party_json = nil,
 	last_invite_json = nil,
 	client_version = nil,
 	pending_accept_pid = nil,
 	last_logged_sig = nil,
+	self_mm_ban_until = 0,
+	queue_fail = nil,
 }
 
-local MIN_CLIENT_VERSION = 7026
-local function get_client_version()
-	if gc_party.client_version and gc_party.client_version >= MIN_CLIENT_VERSION then
-		return gc_party.client_version
-	end
-	if Engine and Engine.GetBuildVersion then
-		local ok, bv = pcall(Engine.GetBuildVersion)
-		if ok and bv then
-			local n = tonumber(tostring(bv):match("(%d+)"))
-			if n and n >= MIN_CLIENT_VERSION and n <= 99999 then
-				gc_party.client_version = n
-				return n
-			end
+local MIN_CLIENT_VERSION = 7031
+local function build_info_version()
+	local XH = XHelpers
+	if type(XH) ~= "table" or type(XH.GetBuildInfo) ~= "function" then return nil end
+	local ok, bi = pcall(XH.GetBuildInfo)
+	if not ok then ok, bi = pcall(XH.GetBuildInfo, XH) end
+	if not ok then return nil end
+	if type(bi) == "table" then
+		for _, k in ipairs({"ClientVersion", "client_version", "clientVersion", "ServerVersion", "server_version", "build_version", "version", "Version", "build", "Build"}) do
+			local v = tonumber(bi[k])
+			if v and v >= MIN_CLIENT_VERSION and v <= 99999 and v % 1 == 0 then return v end
 		end
+		return nil
 	end
-	local saved_cv = tonumber(Config.ReadInt(CFG, "client_version", 0)) or 0
-	if saved_cv >= MIN_CLIENT_VERSION and saved_cv <= 99999 then
-		gc_party.client_version = saved_cv
-		return saved_cv
+	local n
+	if type(bi) == "string" then
+		n = tonumber(bi) or tonumber(bi:match("ClientVersion%s*=%s*(%d+)") or bi:match("(%d%d%d%d+)"))
+	else
+		n = tonumber(bi)
 	end
+	if n and n >= MIN_CLIENT_VERSION and n <= 99999 and n % 1 == 0 then return n end
+end
 
-	pcall(function()
-		local f = io.open(DUMP_DIR .. "dc_queue_profile.json", "rb")
-		if f then
-			local txt = f:read("*a")
-			f:close()
-			local n = tonumber(txt and txt:match('"client_version"%s*:%s*(%d+)'))
-			if n and n >= MIN_CLIENT_VERSION and n <= 99999 then
-				gc_party.client_version = n
+local function get_client_version()
+	local observed = gc_party.observed_version or 0
+	local n = build_info_version()
+	if n then return math.max(n, observed) end
+	if observed >= MIN_CLIENT_VERSION then return observed end
+	local saved = tonumber(Config.ReadInt(CFG, "client_version", 0)) or 0
+	if saved >= MIN_CLIENT_VERSION and saved <= 99999 then return saved, true end
+	return MIN_CLIENT_VERSION, true
+end
+
+local function send_versioned(req, mt)
+	gc_party.sending_versioned = true
+	local ok, result = pcall(GC.SendMessage, req.binary, mt, req.size)
+	gc_party.sending_versioned = nil
+	return ok and result ~= false
+end
+
+function gc_party.normalize_party_state(raw)
+	if raw == nil or raw == "" or raw == 0 or raw == "0" then return "UI" end
+	if raw == 1 or raw == "1" then return "FINDING_MATCH" end
+	if raw == 2 or raw == "2" then return "IN_MATCH" end
+	if raw == 3 or raw == "3" then return "DC" end
+	return tostring(raw)
+end
+
+function gc_party.parse_account_client(tbl)
+	if type(tbl) ~= "table" then return end
+	local now_u = os.time()
+	local best = 0
+	for _, k in ipairs({"prevent_match_until_date", "matchmaking_ban_time", "matchmaking_disabled_until"}) do
+		local v = tonumber(tbl[k]) or 0
+		if v > best then best = v end
+	end
+	if best > now_u then
+		if math.abs((gc_party.self_mm_ban_until or 0) - best) >= 5 then
+			Log.Write(string.format("[DC-Party] Обнаружен бан/кулдаун поиска Dota на этом аккаунте (ещё %dс)", math.max(0, best - now_u)))
+			gc_party.force_sync = true
+		end
+		gc_party.self_mm_ban_until = best
+	elseif (gc_party.self_mm_ban_until or 0) > 0 and best <= now_u then
+		gc_party.self_mm_ban_until = 0
+	end
+end
+
+local function carnival_limit(m)
+	if type(m) ~= "table" or m.mm_data_valid == false or m.mm_data_valid == 0
+		or type(m.event_game_levels) ~= "table" then return end
+	for _, ev in ipairs(m.event_game_levels) do
+		if type(ev) == "table" and (tonumber(ev.event_id) == 54 or ev.event_id == "EVENT_ID_DARK_CARNIVAL") then
+			local n = tonumber(ev.level)
+			if n and n >= 0 and n % 1 == 0 then return math.min(6, n + 1) end
+		end
+	end
+end
+
+local access = {limits = {}, rejected = {}, next_refresh = 0}
+
+local function invalidate_party_sync()
+	gc_party.revision = (gc_party.revision or 0) + 1
+	gc_party.force_sync = true
+end
+local function account_access(sid)
+	if access.owner ~= sid then
+		access.owner, access.report, access.badge_at = sid, nil, nil
+		access.limits, access.rejected, access.queue, access.next_refresh = {}, {}, nil, 0
+		auth.want_accept_from, gc_party.pending_accept_pid = nil, nil
+	end
+end
+
+local function observe_personal_level(sid, limit, source)
+	if sid == "" or sid == "0" or not limit then return end
+	local last = access.report
+	if last and last.steam_id == sid and last.max_difficulty == limit and last.source == source then return end
+	access.report = {steam_id = sid, event_id = 54, max_difficulty = limit, source = source}
+	access.limits[sid] = limit
+	gc_party.force_sync = true
+	Log.Write(string.format("[DC-Party] Данные Dota (%s), открыто до D%d", source, limit))
+end
+
+local function selected_difficulty()
+	local d = (ui.diff:Get() or 4) + 1
+	local sid = get_steam_info()
+	account_access(sid)
+	local cap = access.limits[sid]
+	if ui.diff.ToolTip and access.shown ~= (cap or 0) then
+		access.shown = cap or 0
+		local ru = language_code == "ru"
+		local tip = ru and "Доступ проверяется по данным Dota" or "Checking difficulty access with Dota"
+		if cap then
+			tip = string.format(ru and "Открыто до D%d. Закрытые уровни выбрать нельзя." or "Unlocked through D%d. Higher tiers are locked.", cap)
+		end
+		pcall(ui.diff.ToolTip, ui.diff, tip)
+	end
+	if cap and d > cap then
+		if not access.setting then
+			access.setting = true
+			pcall(ui.diff.Set, ui.diff, cap - 1)
+			access.setting = nil
+			auth.want_accept_from, gc_party.pending_accept_pid = nil, nil
+			gc_party.force_sync = true
+			Log.Write(string.format("[DC-Party] D%d закрыта, доступно до D%d", d, cap))
+		end
+		return cap
+	end
+	return d
+end
+
+function gc_party.parse_queue_result(tbl)
+	if type(tbl) ~= "table" then return end
+	local res = tbl.result
+	local res_s = tostring(res or "")
+	local res_u = res_s:upper()
+	local res_n = tonumber(res)
+
+	if res_n == 0 or res_n == 1 or res_n == 2 or res_n == 101
+		or res_u == "" or res_u:find("OK", 1, true)
+		or res_u:find("ALREADYSEARCHING", 1, true)
+		or res_u:find("ALREADY_SEARCHING", 1, true)
+		or res_u:find("INVALID", 1, true)
+		or res_u:find("FAILEDIGNORE", 1, true) then
+		return
+	end
+	local culprits = {}
+	local seen = {}
+	if type(tbl.responsible_party_members) == "table" then
+		for _, raw_sid in ipairs(tbl.responsible_party_members) do
+			local sid = tostring(raw_sid or "")
+			if sid ~= "" and sid ~= "0" and not seen[sid] then
+				seen[sid] = true
+				culprits[#culprits + 1] = sid
 			end
 		end
-	end)
-	if gc_party.client_version and gc_party.client_version >= MIN_CLIENT_VERSION then
-		return gc_party.client_version
 	end
-	return MIN_CLIENT_VERSION
+	local token = tostring(tbl.error_token or "")
+	local dbg = tostring(tbl.debug_message or "")
+	local meta = tonumber(tbl.result_metadata) or 0
+	local tok_l = token:lower()
+	if res_n == 130 or res_u:gsub("_", ""):find("DIFFICULTYNOTUNLOCKED", 1, true)
+		or tok_l:find("mmmembermissingdifficultyunlock", 1, true) then
+
+		gc_party.queue_fail = nil
+		if not gc_party.is_auto_party_active() then return end
+		local d = (ui.diff:Get() or 4) + 1
+		if access.queue and (access.queue.diff ~= d or access.queue.pid ~= gc_party.party_id
+			or os.clock() - access.queue.at > 15) then return end
+		local me = get_steam_info()
+		if seen[me] and d > 1 then
+			access.limits[me] = d - 1
+			access.report = nil
+		elseif me == gc_party.leader_id then
+			for _, m in ipairs(gc_party.members) do
+				if seen[m.steam_id] then access.rejected[m.steam_id] = d end
+			end
+		end
+		access.dirty, gc_party.force_sync = true, true
+		Log.Write("[DC-Party] Dota отклонила поиск, сложность D" .. d .. " не открыта")
+		return
+	end
+	local is_in_game_err = res_u:find("IN_GAME", 1, true) ~= nil
+		or res_u:find("INGAME", 1, true) ~= nil
+		or res_u:find("ALREADY_IN_GAME", 1, true) ~= nil
+		or res_u:find("IN_LOBBY", 1, true) ~= nil
+		or res_u:find("LOBBY", 1, true) ~= nil
+		or res_u:find("IN_MATCH", 1, true) ~= nil
+		or tok_l:find("in_game", 1, true) ~= nil
+		or tok_l:find("ingame", 1, true) ~= nil
+		or tok_l:find("in_lobby", 1, true) ~= nil
+		or tok_l:find("already_in", 1, true) ~= nil
+		or tok_l:find("currently_in_game", 1, true) ~= nil
+	local is_ban_like = (not is_in_game_err) and ((res_n == 104 or res_n == 102 or res_n == 106 or res_n == 112 or res_n == 113)
+		or res_u:find("COOLDOWN", 1, true) ~= nil
+		or res_u:find("BAN", 1, true) ~= nil
+		or res_u:find("DISABLED", 1, true) ~= nil
+		or res_u:find("LOWPRIORITY", 1, true) ~= nil
+		or res_u:find("LOW_PRIORITY", 1, true) ~= nil
+		or res_u:find("VAC", 1, true) ~= nil
+		or tok_l:find("cooldown", 1, true) ~= nil
+		or tok_l:find("ban", 1, true) ~= nil
+		or tok_l:find("disabled", 1, true) ~= nil
+		or tok_l:find("penalty", 1, true) ~= nil)
+	if #culprits == 0 and not is_ban_like and not is_in_game_err then return end
+	gc_party.queue_fail = {
+		result = res_s,
+		error_token = token,
+		debug_message = dbg:sub(1, 160),
+		culprits = culprits,
+		metadata = meta,
+		in_game_blocker = is_in_game_err,
+		party_id = tostring(gc_party.party_id or ""),
+		leader_id = tostring(gc_party.leader_id or ""),
+		ts = os.clock(),
+		wall_ts = os.time(),
+	}
+	if is_in_game_err and #culprits > 0 then
+		gc_party.pending_in_game_culprits = culprits
+	end
+	gc_party.force_sync = true
+	Log.Write(string.format("[DC-Party] GC StartFindingMatch отклонён: result=%s token=%s culprits=[%s] meta=%d in_game=%s",
+		res_s, token, table.concat(culprits, ","), meta, tostring(is_in_game_err)))
 end
 
 local function parse_gc_party_json(tbl)
 	if type(tbl) ~= "table" then return end
 	if tbl.party_id or tbl.leader_id or type(tbl.member_ids) == "table" or type(tbl.members) == "table" then
+		local prev_pid = gc_party.party_id
 		if tbl.party_id then gc_party.party_id = tostring(tbl.party_id) end
 		if tbl.leader_id then gc_party.leader_id = tostring(tbl.leader_id) end
-		if tbl.state then gc_party.state = tostring(tbl.state) end
+		gc_party.state = gc_party.normalize_party_state(tbl.state)
+		if gc_party.state == "FINDING_MATCH" or gc_party.state == "IN_MATCH" or (prev_pid and gc_party.party_id and prev_pid ~= gc_party.party_id) then
+			gc_party.queue_fail = nil
+		end
 		local my_sid, _, my_name = get_steam_info()
+		account_access(my_sid)
 		local list = {}
 
+		local limits = {}
+
 		if type(tbl.member_ids) == "table" and #tbl.member_ids > 0 then
-			for _, raw_sid in ipairs(tbl.member_ids) do
+			local aligned = type(tbl.members) == "table" and #tbl.members == #tbl.member_ids
+			for i, raw_sid in ipairs(tbl.member_ids) do
 				local sid = tostring(raw_sid or "")
 				if sid ~= "" and sid ~= "0" then
+					local details = aligned and tbl.members[i]
+					if type(details) == "table" and tostring(details.steam_id or details.member_id or sid) == sid then
+						local limit = carnival_limit(details)
+						if limit then limits[sid] = limit end
+					end
 					list[#list + 1] = {
 						steam_id = sid,
 						name = (sid == my_sid and my_name ~= "") and my_name or sid,
@@ -47567,6 +48140,8 @@ local function parse_gc_party_json(tbl)
 				local sid = type(m) == "table" and (m.steam_id or m.member_id) or nil
 				if sid then
 					local s = tostring(sid)
+					local limit = carnival_limit(m)
+					if limit then limits[s] = limit end
 					list[#list + 1] = {
 						steam_id = s,
 						name = tostring(m.name or ((s == my_sid and my_name ~= "") and my_name or s)),
@@ -47576,8 +48151,30 @@ local function parse_gc_party_json(tbl)
 			end
 		end
 		if #list > 0 then
+			observe_personal_level(my_sid, limits[my_sid], "party_event")
+			limits[my_sid] = access.limits[my_sid]
 			local prev_n = #gc_party.members
+			local ids = {tostring(gc_party.party_id), tostring(gc_party.leader_id)}
+			for _, m in ipairs(list) do ids[#ids + 1] = m.steam_id end
+			local roster = table.concat(ids, ":")
+			if gc_party.roster ~= roster then
+				gc_party.roster = roster
+				invalidate_party_sync()
+			end
 			gc_party.members = list
+			local present = {[my_sid] = true}
+			for _, m in ipairs(list) do present[m.steam_id] = true end
+			access.limits = limits
+			for sid in pairs(access.rejected) do
+				if not present[sid] or prev_pid ~= gc_party.party_id then access.rejected[sid] = nil end
+			end
+			access.dirty = true
+			if prev_n ~= #list then access.next_refresh = 0 end
+			for _, m in ipairs(list) do
+				gc_party.outgoing[m.steam_id] = nil
+				if not access.rejected[m.steam_id] then gc_party.skipped[m.steam_id] = nil end
+			end
+			if gc_party.leader_id and gc_party.leader_id ~= my_sid then gc_party.outgoing = {} end
 			if #list >= 2 then
 				gc_party.invites = {}
 				gc_party.pending_accept_pid = nil
@@ -47586,15 +48183,14 @@ local function parse_gc_party_json(tbl)
 			local sig = tostring(gc_party.party_id) .. ":" .. tostring(gc_party.leader_id) .. ":" .. tostring(#list) .. ":" .. tostring(gc_party.state)
 			if sig ~= gc_party.last_logged_sig then
 				gc_party.last_logged_sig = sig
-				if #list ~= prev_n then
-					gc_party.force_sync = true
-				end
 				Log.Write(string.format("[DC-Party] GC Party: id=%s leader=%s members=%d state=%s",
 					tostring(gc_party.party_id), tostring(gc_party.leader_id), #list, tostring(gc_party.state or "")))
 			end
 		end
 	end
 end
+
+local act_cd = {kicked = {}, declined = {}, accept = 0, accept_pid = "", accept_tries = 0, leave = 0, last_leave_seq = 0, wrong_q = 0, dash_q_scan = 0}
 
 local function parse_gc_invite_json(tbl)
 	if type(tbl) ~= "table" then return end
@@ -47614,18 +48210,34 @@ local function parse_gc_invite_json(tbl)
 		local updated = false
 		for i, inv in ipairs(gc_party.invites) do
 			if inv.party_id == spid then
+				if act_cd.accept_pid == spid and inv.invite_gid ~= entry.invite_gid then
+					act_cd.accept_pid = ""
+				end
 				gc_party.invites[i] = entry
 				updated = true
 				break
 			end
 		end
 		if not updated then
+			if act_cd.accept_pid == spid then act_cd.accept_pid = "" end
 			gc_party.invites[#gc_party.invites + 1] = entry
 		end
 		Log.Write(string.format("[DC-Party] Получен GC инвайт: party_id=%s от %s (%s)", spid, sname, sid))
 
+		if Engine and Engine.IsInGame and Engine.IsInGame() == true then
+			if (ui.party_on and ui.party_on:Get() == true) or auth.remote_search then
+				gc_party.pending_decline_pid = spid
+			end
+			return
+		end
+
+		if sid ~= "" and gc_party.is_peer_avoided and gc_party.is_peer_avoided(sid) then
+			Log.Write(string.format("[DC-Party] Игнорируем инвайт от %s (%s) — в списке избегания (не-ивент поиск)", sname, sid))
+			return
+		end
+
 		if auth.want_accept_from and os.clock() <= (auth.want_accept_until or 0) then
-			if sid == "" or sid == tostring(auth.want_accept_from) then
+			if sid == auth.want_accept_from then
 				gc_party.pending_accept_pid = spid
 			end
 		end
@@ -47662,38 +48274,84 @@ local function decode_so_object(type_id, obj_data, is_remove)
 	if is_remove then
 		if tid == 2003 then
 			gc_party.party_id, gc_party.leader_id, gc_party.state, gc_party.members = nil, nil, nil, {}
+			gc_party.roster = nil
+			invalidate_party_sync()
+			gc_party.queue_fail = nil
 			gc_party.last_logged_sig = nil
 			Log.Write("[DC-Party] GC Party удалена (SO remove 2003)")
 		elseif tid == 2006 then
 			local b64_list = (type(obj_data) == "table") and obj_data or (obj_data and {obj_data} or {})
-			local removed_any = false
+			local identified = false
 			for _, b64 in ipairs(b64_list) do
 				local parsed = decode_proto_b64("CSODOTAPartyInvite", b64)
 				local rpid = parsed and tostring(parsed.group_id or parsed.party_id or "") or ""
-				if rpid ~= "" then
+				if rpid ~= "" and rpid ~= "0" then
+					identified = true
 					for i = #gc_party.invites, 1, -1 do
 						if gc_party.invites[i].party_id == rpid then
 							table.remove(gc_party.invites, i)
-							removed_any = true
 						end
 					end
 				end
 			end
-			if not removed_any then
+			if not identified then
 				gc_party.invites = {}
 			end
 		end
 		return
 	end
-	if tid ~= 2003 and tid ~= 2006 then return end
-	local proto = (tid == 2003) and "CSODOTAParty" or "CSODOTAPartyInvite"
+	if tid ~= 2002 and tid ~= 2003 and tid ~= 2004 and tid ~= 2006 then return end
+	local proto = (tid == 2002 and "CSODOTAGameAccountClient")
+		or (tid == 2003 and "CSODOTAParty")
+		or (tid == 2004 and "CSODOTALobby")
+		or "CSODOTAPartyInvite"
 	local b64_list = (type(obj_data) == "table") and obj_data or {obj_data}
 	for _, b64 in ipairs(b64_list) do
 		local parsed, inner = decode_proto_b64(proto, b64)
 		if parsed then
-			if tid == 2003 then
+			if tid == 2002 then
+				gc_party.parse_account_client(parsed)
+			elseif tid == 2003 then
 				gc_party.last_party_json = inner
 				parse_gc_party_json(parsed)
+				if gc_party.is_auto_party_active and gc_party.is_auto_party_active() then
+					local bad_q, bad_desc = gc_party.check_search_mode(parsed, true)
+					if bad_q then
+						gc_party.pending_wrong_action = {
+							mode = bad_desc or "non-Event",
+							leader = tostring(parsed.leader_id or gc_party.leader_id or ""),
+							from_lobby = false,
+						}
+					end
+				end
+			elseif tid == 2004 then
+				if gc_party.is_auto_party_active and gc_party.is_auto_party_active() then
+					local bad_l, bad_ldesc = gc_party.check_lobby_mode(parsed)
+					if bad_l then
+						gc_party.pending_wrong_action = {
+							mode = bad_ldesc or "non-Event lobby",
+							leader = tostring(gc_party.leader_id or ""),
+							from_lobby = true,
+						}
+					end
+				end
+				local lout, lmid = parse_lobby_outcome(parsed)
+				if lmid and lmid ~= "" and lmid ~= "0" and match.match_id == 0 and match.active then
+					local mid_n = tonumber(lmid)
+					if mid_n and mid_n > 0 then match.match_id = mid_n end
+				end
+				local current_id = tostring(match.match_id or 0)
+				if lout and (current_id == "0" or lmid == "" or lmid == current_id) then
+					match.lobby_outcome = lout
+					match.lobby_outcome_mid = lmid or ""
+					if match.active then match.in_game_outcome = lout end
+					if match.pending_post and not match.pending_post.snap.in_game_outcome then
+						local pmid = tostring(match.pending_post.snap.match_id or "")
+						if pmid == "" or pmid == "0" or lmid == "" or lmid == pmid then
+							match.pending_post.snap.in_game_outcome = lout
+						end
+					end
+				end
 			else
 				gc_party.last_invite_json = inner
 				parse_gc_invite_json(parsed)
@@ -47702,91 +48360,22 @@ local function decode_so_object(type_id, obj_data, is_remove)
 	end
 end
 
-local function dump_party_menu()
-	local lines = {}
-	lines[#lines + 1] = "=== Dark Carnival Party & Main Menu Dump ==="
-	lines[#lines + 1] = os.date("%Y-%m-%d %H:%M:%S")
-	local sid, aid, pname = get_steam_info()
-	lines[#lines + 1] = string.format("Local Steam: id=%s account=%s name=%s", sid, aid, pname)
-	lines[#lines + 1] = string.format("GC Party cached: party_id=%s leader=%s members=%d invites=%d",
-		tostring(gc_party.party_id), tostring(gc_party.leader_id), #gc_party.members, #gc_party.invites)
-	if gc_party.last_party_json then
-		lines[#lines + 1] = "GC Last CSODOTAParty: " .. gc_party.last_party_json:sub(1, 500)
-	end
-	if gc_party.last_invite_json then
-		lines[#lines + 1] = "GC Last CSODOTAPartyInvite: " .. gc_party.last_invite_json:sub(1, 500)
-	end
-	for _, m in ipairs(gc_party.members) do
-		lines[#lines + 1] = string.format("  member: %s (%s) leader=%s", tostring(m.steam_id), tostring(m.name), tostring(m.is_leader))
-	end
-	lines[#lines + 1] = "GC msg_types seen:"
-	for k, v in pairs(gc_party.msg_counts) do
-		lines[#lines + 1] = string.format("  msg_type=%s count=%d", tostring(k), v)
-	end
-	lines[#lines + 1] = ""
-	lines[#lines + 1] = "=== Panorama Party / Play / Invite Panels ==="
-
-	if Panorama and Panorama.GetPanelByName then
-		local function pcall1(fn, ...) local ok, r = pcall(fn, ...); return ok and r or nil end
-		local seen = {}
-		local hits = 0
-		local function walk(p, depth, in_ctx)
-			if not p or depth > 11 or seen[p] or hits > 450 then return end
-			seen[p] = true
-			if not pcall1(p.IsValid, p) then return end
-			local vis = pcall1(p.IsVisible, p)
-			local pid = pcall1(p.GetID, p) or ""
-			local pt = pcall1(p.GetPanelType, p) or ""
-			local cls = pcall1(p.GetClassList, p) or {}
-			local cls_str = type(cls) == "table" and table.concat(cls, " ") or ""
-			local lid = pid:lower()
-			local lcls = cls_str:lower()
-			local ctx = in_ctx
-				or lid:find("party", 1, true) or lid:find("invite", 1, true)
-				or lid:find("play", 1, true) or lid:find("friend", 1, true)
-				or lid:find("queue", 1, true) or lid:find("diff", 1, true)
-				or lcls:find("party", 1, true) or lcls:find("invite", 1, true)
-			if ctx then
-				local txt = (pt == "Label") and pcall1(p.GetText, p) or nil
-				if (pid ~= "" or (txt and txt ~= "")) and hits < 450 then
-					hits = hits + 1
-					lines[#lines + 1] = string.format(
-						"%s[%s] id=%s vis=%s cls=[%s]%s",
-						string.rep("  ", math.min(depth, 5)),
-						tostring(pt), tostring(pid), tostring(vis), cls_str,
-						txt and txt ~= "" and (" txt=" .. tostring(txt):gsub("[\r\n]+", " ")) or ""
-					)
-				end
-			end
-			local n = pcall1(p.GetChildCount, p) or 0
-			for i = 0, n - 1 do
-				local ch = pcall1(p.GetChild, p, i)
-				if ch then walk(ch, depth + 1, ctx) end
-			end
-		end
-		for _, rname in ipairs({"DotaDashboard", "PopupManager", "DOTAPlay"}) do
-			local r = pcall1(Panorama.GetPanelByName, rname, rname == "DOTAPlay")
-			if r then
-				lines[#lines + 1] = "[ROOT: " .. rname .. "]"
-				walk(r, 0, false)
-			end
-		end
-	end
-
-	local f = io.open(PARTY_DUMP_FILE, "wb")
-	if f then
-		f:write(table.concat(lines, "\n"))
-		f:close()
-	end
-	Log.Write(string.format("[DC-Party] Дамп пати/меню сохранён в %s (%d строк)", PARTY_DUMP_FILE, #lines))
-end
-
 local dash_cache = {}
 local function cached_dash_child(dash, id, pcall1)
 	local p = dash_cache[id]
 	if p and pcall1(p.IsValid, p) then return p end
+
+	local miss_k = id .. "_miss"
+	local tc = os.clock()
+	if p == false and (dash_cache[miss_k] or 0) > tc then return nil end
 	p = pcall1(dash.FindChildTraverse, dash, id)
-	dash_cache[id] = p or false
+	if p then
+		dash_cache[id] = p
+		dash_cache[miss_k] = nil
+	else
+		dash_cache[id] = false
+		dash_cache[miss_k] = tc + 15.0
+	end
 	return p
 end
 
@@ -47795,6 +48384,8 @@ local function read_party_snapshot()
 	if #gc_party.members >= 1 then
 		return {
 			party_id = gc_party.party_id or "",
+			state = gc_party.state or "UI",
+			from_gc = true,
 			size = #gc_party.members,
 			is_leader = (gc_party.leader_id == sid) or (#gc_party.members <= 1),
 			members = gc_party.members,
@@ -47830,12 +48421,14 @@ local function read_party_snapshot()
 						end
 						if not empty then
 							cnt = cnt + 1
-							members[#members + 1] = {steam_id = cnt == 1 and sid or ("slot_" .. cnt), name = cnt == 1 and pname or ("Slot " .. cnt), is_leader = cnt == 1}
+							members[#members + 1] = {steam_id = cnt == 1 and sid or ("slot_" .. cnt), name = cnt == 1 and pname or ("Slot " .. cnt), is_leader = false}
 						end
 					end
 				end
 			end
 			if #members > 1 then
+
+				is_leader = false
 				local wt = cached_dash_child(dash, "WeekendTourneySetup", pcall1)
 				if wt and pcall1(wt.IsValid, wt) then
 					if pcall1(wt.HasClass, wt, "LocalPlayerIsPartyLeader") == true then
@@ -47858,10 +48451,14 @@ local function read_party_snapshot()
 	end
 	if #members == 0 then
 		members[1] = {steam_id = sid, name = pname, is_leader = true}
+	else
+		members[1].is_leader = is_leader
 	end
 	for _, iv in ipairs(gc_party.invites or {}) do invites[#invites + 1] = iv end
 	return {
 		party_id = gc_party.party_id or "",
+		state = "",
+		from_gc = false,
 		size = #members,
 		is_leader = is_leader,
 		members = members,
@@ -47895,15 +48492,17 @@ local function apply_auto_queue_difficulty(diff_1based)
 		local ok_l, lst = pcall(w.List, w)
 		if ok_l and type(lst) == "table" and #lst > 0 then items = lst end
 	end
-	local max_n = items and #items or 5
-	local idx1 = math.max(1, math.min(d, max_n))
+	if items and #items < d then return false end
+	local idx1 = d
 	local target_name = (items and items[idx1]) or tostring(idx1)
 	local ok_g, cur = pcall(w.Get, w)
 	if ok_g and type(cur) == "number" then
 
 		local idx0 = idx1 - 1
 		if cur ~= idx0 then
-			pcall(w.Set, w, idx0)
+			if not pcall(w.Set, w, idx0) then return false end
+			local ok_read, selected = pcall(w.Get, w)
+			if not ok_read or selected ~= idx0 then return false end
 			aq_state.last_diff = idx1
 			Log.Write(string.format("[DC-Party] Auto Queue Difficulties -> %s (D%d)", tostring(target_name), idx1))
 		end
@@ -47930,15 +48529,23 @@ local function apply_auto_queue_difficulty(diff_1based)
 			aq_state.last_diff = idx1
 			Log.Write(string.format("[DC-Party] Auto Queue Difficulties -> %s (D%d)", tostring(target_name), idx1))
 		end
+		for i, name in ipairs(items) do
+			local ok, on = pcall(w.Get, w, name)
+			if not ok or on ~= (i == idx1) then return false end
+		end
 		return true
 	end
 	return false
 end
 
-local function apply_auto_queue(want_on, target_diff)
+local function apply_auto_queue(want_on, target_diff, reason)
 	if not ui.manage_aq:Get() then return end
-	if want_on then
-		apply_auto_queue_difficulty(target_diff or ((ui.diff and ui.diff:Get() or 4) + 1))
+	if want_on and not apply_auto_queue_difficulty(target_diff or ((ui.diff and ui.diff:Get() or 4) + 1)) then
+		want_on, reason = false, "не удалось выставить выбранную сложность"
+		if not aq_state.warned_diff then Log.Write("[DC-Party] Auto Queue OFF, " .. reason) end
+		aq_state.warned_diff = true
+	else
+		aq_state.warned_diff = nil
 	end
 	local w = get_aq_widget()
 	if not w then
@@ -47952,26 +48559,72 @@ local function apply_auto_queue(want_on, target_diff)
 	if ok_g and cur ~= want_on then
 		pcall(w.Set, w, want_on)
 		aq_state.last_set = want_on
-		Log.Write("[DC-Party] Auto Queue -> " .. (want_on and "ON (пати собрана, вы лидер)" or "OFF (добор пати)"))
+		local why = reason or (want_on and "пати собрана, вы лидер" or "добор пати")
+		Log.Write(string.format("[DC-Party] Auto Queue -> %s (%s)", want_on and "ON" or "OFF", why))
 	end
 end
-
-local act_cd = {invited = {}, accept = 0, accept_pid = "", accept_tries = 0, leave = 0, last_leave_seq = 0}
 
 local function run_dash_js(js, root_name)
 	if not (Panorama and Panorama.GetPanelByName and Engine and Engine.RunScript) then return false end
 	local ok_d, root = pcall(Panorama.GetPanelByName, root_name or "DotaDashboard", false)
 	if ok_d and root then
-		local ok_r = pcall(Engine.RunScript, js, root)
-		return ok_r == true
+		local ok_r, result = pcall(Engine.RunScript, js, root)
+		return ok_r and result ~= false
 	end
 	return false
+end
+
+local function cancel_party_invite(sid)
+	if not (protobuf and protobuf.encodeFromJSON and GC and GC.SendMessage) then return false end
+	local payload = j_encode({invited_steamids = {sid}})
+	if not payload then return false end
+	local ok, req = pcall(protobuf.encodeFromJSON, "CMsgDOTACancelGroupInvites", payload)
+	if not (ok and req and req.binary and (tonumber(req.size) or 0) > 0) then return false end
+	local called, result = pcall(GC.SendMessage, req.binary, 7589, req.size)
+	return called and result ~= false
+end
+
+local function reset_party_search()
+	gc_party.outgoing, gc_party.skipped = {}, {}
+	access.rejected, access.queue = {}, nil
+end
+
+local function update_search_settings(diff, size)
+	if gc_party.search_diff and (gc_party.search_diff ~= diff or gc_party.search_size ~= size) then
+
+		for sid in pairs(gc_party.outgoing) do cancel_party_invite(sid) end
+		gc_party.outgoing = {}
+		auth.want_accept_from, gc_party.pending_accept_pid = nil, nil
+		access.queue = nil
+		invalidate_party_sync()
+		if gc_party.is_auto_party_active() then apply_auto_queue(false, nil, "изменены параметры поиска") end
+	end
+	gc_party.search_diff, gc_party.search_size = diff, size
+end
+
+local function tick_outgoing_invites(t, in_game)
+	if not next(gc_party.outgoing) and not next(gc_party.skipped) then return end
+	if in_game or not (ui.party_on:Get() or auth.remote_search) then
+		reset_party_search()
+		return
+	end
+	for sid, deadline in pairs(gc_party.outgoing) do
+		if t >= deadline then
+			gc_party.outgoing[sid] = nil
+			gc_party.skipped[sid] = true
+			gc_party.force_sync = true
+			local sent = cancel_party_invite(sid)
+			Log.Write("[DC-Party] Нет входа за 15 с, ищем замену. Отмена инвайта: " ..
+				(sent and "запрошена" or "ошибка отправки"))
+		end
+	end
 end
 
 local function send_party_invite(target_sid, target_aid)
 	local sid = tostring(target_sid or "")
 	local my_sid = get_steam_info()
-	if sid == "" or sid == my_sid then return false end
+	if not sid:match("^%d+$") or sid == "0" or sid == my_sid or not gc_party.is_auto_party_active()
+		or gc_party.outgoing[sid] or gc_party.is_peer_avoided(sid) then return false end
 
 	if #gc_party.members >= 2 and gc_party.leader_id and gc_party.leader_id ~= "" and gc_party.leader_id ~= my_sid then
 		return false
@@ -47980,13 +48633,12 @@ local function send_party_invite(target_sid, target_aid)
 	for _, m in ipairs(gc_party.members or {}) do
 		if tostring(m.steam_id or "") == sid then return false end
 	end
-	local t = os.clock()
-	if t < (act_cd.invited[sid] or 0) then return false end
-	act_cd.invited[sid] = t + 12.0
+	local deadline = os.clock() + 15.0
 
 	local js = string.format("(function(){try{$.DispatchEvent('DOTAInviteToParty','%s');}catch(e){}})();", sid)
 	local pan_ok = run_dash_js(js, "DotaDashboard")
 	if pan_ok then
+		gc_party.outgoing[sid] = deadline
 		Log.Write("[DC-Party] Отправлен Panorama инвайт (DOTAInviteToParty) игроку " .. sid)
 		return true
 	end
@@ -47997,96 +48649,224 @@ local function send_party_invite(target_sid, target_aid)
 		if payload then
 			local ok, req = pcall(protobuf.encodeFromJSON, "CMsgInviteToParty", payload)
 			if ok and req and req.binary then
-				local ok_s = pcall(GC.SendMessage, req.binary, 4501, req.size)
+				local ok_s = send_versioned(req, 4501)
+				if ok_s then gc_party.outgoing[sid] = deadline end
 				Log.Write(string.format("[DC-Party] Отправлен GC инвайт (4501) игроку %s (ver=%d, size=%s, ok=%s)",
 					sid, cver, tostring(req.size), tostring(ok_s)))
+				return ok_s
 			else
 				Log.Write("[DC-Party] Ошибка encode CMsgInviteToParty: " .. tostring(req))
 			end
 		end
 	end
-	return true
+	return false
 end
 
-local function accept_party_invite(party_id)
-	local pid = tostring(party_id or "")
+local function try_invite_popup()
 
-	if pid ~= "" and gc_party.party_id == pid and #gc_party.members >= 2 then
-		act_cd.accept_tries = 0
+	local js = [[
+(function(){
+	try {
+		var d = $.GetContextPanel();
+		var p = d.FindChildTraverse('InvitingParty');
+		while (p && p.paneltype !== 'PopupPartyInvite') p = p.GetParent();
+		if (!p || !p.visible || p.BHasClass('Hidden')) return;
+		var counter = p.FindChildTraverse('InviteIOfNLabel');
+		if (counter && counter.visible && /[2-9]|[0-9]{2,}/.test(counter.text || '')) return;
+		var b = p.FindChildTraverse('AcceptButton');
+		if (b && b.visible && b.enabled !== false && b.actuallayoutwidth > 2 && b.actuallayoutheight > 2)
+			$.DispatchEvent('Activated', b, 'mouse');
+	} catch (e) {}
+})();
+]]
+	return run_dash_js(js, "PopupManager") or run_dash_js(js, "DotaDashboard")
+end
+
+local function accept_party_invite()
+	local t = os.clock()
+	local sid = auth.want_accept_from
+	gc_party.pending_accept_pid = nil
+	if not sid or t > auth.want_accept_until or not gc_party.is_auto_party_active()
+		or #gc_party.members >= 2 or gc_party.is_peer_avoided(sid) then return end
+
+	local pid
+	for i = #gc_party.invites, 1, -1 do
+		local inv = gc_party.invites[i]
+		if inv.sender_id == sid and (not pid or inv.party_id == auth.want_accept_party) then
+			pid = inv.party_id
+		end
+	end
+	if not pid then return end
+	if act_cd.accept_pid ~= pid then
+		act_cd.accept_pid, act_cd.accept_tries, act_cd.accept = pid, 0, 0
+	end
+	gc_party.pending_accept_pid = pid
+	if t < act_cd.accept then return end
+	act_cd.accept_tries = act_cd.accept_tries + 1
+	local attempt = act_cd.accept_tries
+	act_cd.accept = t + (attempt <= 2 and 4.0 or 12.0)
+
+	local use_popup = #gc_party.invites == 1
+	local cver, uncertain = get_client_version()
+	local prefer_popup = attempt % 2 == 0
+	if attempt == 1 then
+		gc_party.popup_first = uncertain and use_popup and Panorama ~= nil
+		if gc_party.popup_first then act_cd.accept = t + 1.5 end
+	end
+	if gc_party.popup_first then prefer_popup = attempt % 2 == 1 end
+	if prefer_popup and use_popup and try_invite_popup() then
+		Log.Write("[DC-Party] Проверяем окно инвайта Panorama")
 		return
 	end
-	local t = os.clock()
-	if t < act_cd.accept then return end
-	act_cd.accept = t + 4.0
-	if act_cd.accept_pid ~= pid then
-		act_cd.accept_pid = pid
-		act_cd.accept_tries = 0
-	end
-	local try_n = act_cd.accept_tries
-	act_cd.accept_tries = try_n + 1
-
-	local cver = get_client_version()
-	if pid ~= "" and pid ~= "0" and protobuf and protobuf.encodeFromJSON and GC and GC.SendMessage then
+	if protobuf and protobuf.encodeFromJSON and GC and GC.SendMessage then
 		local payload = j_encode({party_id = pid, accept = true, client_version = cver})
 		if payload then
 			local ok, req = pcall(protobuf.encodeFromJSON, "CMsgPartyInviteResponse", payload)
 			if ok and req and req.binary then
-				local ok_s = pcall(GC.SendMessage, req.binary, 4503, req.size)
-				Log.Write(string.format("[DC-Party] Отправлен GC AcceptInvite (4503) party_id=%s (ver=%d, size=%s, ok=%s)",
-					pid, cver, tostring(req.size), tostring(ok_s)))
-				if ok_s then return end
-			else
-				Log.Write("[DC-Party] Ошибка encode CMsgPartyInviteResponse: " .. tostring(req))
+				if send_versioned(req, 4503) then
+					Log.Write(string.format("[DC-Party] GC AcceptInvite (4503) ver=%d попытка=%d, ждём входа", cver, attempt))
+					return
+				end
 			end
 		end
 	end
+	Log.Write("[DC-Party] Не удалось отправить GC AcceptInvite (4503)")
+	if use_popup then try_invite_popup() end
+end
 
-	local js = string.format([[
-(function(){
-	try {
-		var d = $.GetContextPanel();
-		if (!d || !d.FindChildTraverse) return;
-		var roots = [
-			d.FindChildTraverse('PendingInvitesSection'),
-			d.FindChildTraverse('PartyInvites')
-		];
-		var clicked = false;
-		var walk = function(p, dep) {
-			if (!p || clicked || dep > 7) return;
-			if (p.visible === false || (p.BHasClass && p.BHasClass('Hidden'))) return;
-			var id = (p.id || '').toLowerCase();
-			var pt = p.paneltype || '';
-			if ((pt === 'Button' || pt === 'TextButton') && (id.indexOf('accept') !== -1 || id.indexOf('confirm') !== -1 || id.indexOf('join') !== -1)) {
-				$.DispatchEvent('Activated', p, 'mouse');
-				clicked = true;
-				return;
-			}
-			var n = p.GetChildCount ? p.GetChildCount() : 0;
-			for (var i = 0; i < n; i++) walk(p.GetChild(i), dep + 1);
-		};
-		for (var r = 0; r < roots.length && !clicked; r++) {
-			if (roots[r]) walk(roots[r], 0);
-		}
-	} catch (e) {}
-})();
-]])
-	if run_dash_js(js, "DotaDashboard") then
-		Log.Write("[DC-Party] Fallback принятие инвайта через Panorama party_id=" .. pid)
+function gc_party.decline_invite(party_id)
+	local pid = tostring(party_id or "")
+	if pid == "" or pid == "0" then return false end
+	local t = os.clock()
+	if t < (act_cd.declined[pid] or 0) then return false end
+	act_cd.declined[pid] = t + 10.0
+	if protobuf and protobuf.encodeFromJSON and GC and GC.SendMessage then
+		local payload = j_encode({party_id = pid, accept = false, client_version = get_client_version()})
+		if payload then
+			local ok, req = pcall(protobuf.encodeFromJSON, "CMsgPartyInviteResponse", payload)
+			if ok and req and req.binary then
+				local ok_s = send_versioned(req, 4503)
+				Log.Write(string.format("[DC-Party] Отклонён GC инвайт (4503, в катке) party_id=%s (ok=%s)", pid, tostring(ok_s)))
+				return ok_s == true
+			end
+		end
 	end
+	return false
+end
+
+function gc_party.kick_member(target_sid, reason)
+	local sid = tostring(target_sid or "")
+	local my_sid = get_steam_info()
+	if sid == "" or sid == my_sid then return false end
+	if gc_party.leader_id and gc_party.leader_id ~= "" and gc_party.leader_id ~= my_sid then return false end
+	local t = os.clock()
+	if t < (act_cd.kicked[sid] or 0) then return false end
+	act_cd.kicked[sid] = t + 6.0
+	local sent = false
+	if protobuf and protobuf.encodeFromJSON and GC and GC.SendMessage then
+		local payload = j_encode({steam_id = sid})
+		if payload then
+			local ok, req = pcall(protobuf.encodeFromJSON, "CMsgKickFromParty", payload)
+			if ok and req and req.binary then
+
+				local ok_s, result = pcall(GC.SendMessage, req.binary, 4504, req.size)
+				sent = ok_s and result ~= false
+				Log.Write(string.format("[DC-Party] Кик участника %s (GC 4504, ok=%s, причина=%s)",
+					sid, tostring(sent), tostring(reason or "in_game")))
+			end
+		end
+	end
+	if not sent then
+		local js = string.format("(function(){try{$.DispatchEvent('DOTAKickFromParty','%s');}catch(e){}})();", sid)
+		if run_dash_js(js, "DotaDashboard") then sent = true end
+	end
+	gc_party.force_sync = true
+	return sent
+end
+
+local function request_party_levels(t)
+	if t < access.next_refresh or not (protobuf and protobuf.encodeFromJSON and GC and GC.SendMessage) then return end
+	access.next_refresh = t + 60
+	local ok, req = pcall(protobuf.encodeFromJSON, "CMsgClientToGCUpdatePartyEventGameLevel", "{}")
+	if ok and req and req.binary and req.size then
+		pcall(GC.SendMessage, req.binary, 9150, req.size)
+	end
+end
+
+local function read_personal_badge()
+	local root = Panorama.GetPanelByName("Tooltips", false)
+	local badge = root and root:FindChildTraverse("CurrentAscension")
+	if not badge or not badge:IsVisible() or badge:GetPanelType() ~= "DOTADarkCarnivalAscensionBadge" then return end
+	local numeric
+	for i = 0, badge:GetChildCount() - 1 do
+		local ch = badge:GetChild(i)
+		if ch and ch:HasClass("AscensionLabel") then
+			local label = utf8_lo(ch:GetText()):gsub("<[^>]+>", ""):match("^%s*(.-)%s*$")
+			for _, lang in pairs(TEXT or {S}) do
+				for d, name in ipairs(lang.diff_list) do
+					local title = utf8_lo(name:match("·%s*(.+)") or name)
+					if label == title or (d == 6 and label:find(title, 1, true) == 1) then return d end
+				end
+			end
+		elseif ch and ch:HasClass("AscensionValue") then
+			numeric = tonumber(tostring(ch:GetText()):match("^%s*([1-6])%s*$"))
+		end
+	end
+	return numeric
+end
+
+local function check_party_access(t)
+	local changed = access.dirty
+	access.dirty = nil
+	if Engine and Engine.IsInGame and Engine.IsInGame() then return false end
+	local active = gc_party.is_auto_party_active()
+	if not active and not access.editing then
+		if changed then selected_difficulty() end
+		return false
+	end
+	access.editing = nil
+	local me = get_steam_info()
+	if me == "" then return false end
+	account_access(me)
+	if (not access.report or access.report.source == "personal_badge") and t >= (access.badge_at or 0) then
+		access.badge_at = t + 2
+		local ok, limit = pcall(read_personal_badge)
+		if ok and limit then observe_personal_level(me, limit, "personal_badge") end
+	end
+	local d = selected_difficulty()
+	request_party_levels(t)
+	if not active or gc_party.leader_id ~= me or gc_party.state ~= "UI" or #gc_party.members < 2 then return false end
+	local blocked = false
+	for _, m in ipairs(gc_party.members) do
+		local sid = m.steam_id
+		local limit = access.limits[sid]
+		if sid ~= me and ((limit and limit < d) or access.rejected[sid] == d) then
+			if not blocked then apply_auto_queue(false, nil, "недоступная сложность") end
+			blocked = true
+			if gc_party.kick_member(sid, "difficulty_locked_D" .. d) then
+				gc_party.skipped[sid] = true
+				access.rejected[sid] = d
+			end
+		end
+	end
+	return blocked
 end
 
 local function leave_party()
 	local t = os.clock()
 	if t < act_cd.leave then return end
 	act_cd.leave = t + 4.5
+	local in_g = Engine and Engine.IsInGame and Engine.IsInGame() == true
 	if protobuf and protobuf.encodeFromJSON and GC and GC.SendMessage then
 		local ok, req = pcall(protobuf.encodeFromJSON, "CMsgLeaveParty", "{}")
 		if ok and req and req.binary then
 
 			local ok_s = pcall(GC.SendMessage, req.binary, 4505, req.size)
-			Log.Write(string.format("[DC-Party] Отправлен GC LeaveParty (4505, ok=%s)", tostring(ok_s)))
+			Log.Write(string.format("[DC-Party] Отправлен GC LeaveParty (4505, ok=%s%s)",
+				tostring(ok_s), in_g and ", в катке — выход только из пати" or ""))
 		end
 	end
+	if in_g then return end
 	local js = [[
 (function(){
 	try {
@@ -48100,36 +48880,277 @@ local function leave_party()
 	run_dash_js(js, "DotaDashboard")
 end
 
+gc_party.avoid_peers = gc_party.avoid_peers or {}
+
+function gc_party.is_auto_party_active()
+	if Engine and Engine.IsInGame and Engine.IsInGame() == true then return false end
+	return (ui.party_on and ui.party_on:Get() == true) or auth.remote_search == true
+end
+
+function gc_party.is_peer_avoided(sid)
+	local s = tostring(sid or "")
+	if s == "" then return false end
+	if gc_party.skipped[s] then return true end
+	local until_t = gc_party.avoid_peers[s]
+	if not until_t then return false end
+	if os.clock() >= until_t then
+		gc_party.avoid_peers[s] = nil
+		return false
+	end
+	return true
+end
+
+function gc_party.get_avoid_list()
+	local now_t = os.clock()
+	local out = {}
+	for sid in pairs(gc_party.skipped) do out[#out + 1] = sid end
+	for sid, until_t in pairs(gc_party.avoid_peers) do
+		if now_t >= until_t then
+			gc_party.avoid_peers[sid] = nil
+		elseif not gc_party.skipped[sid] then
+			out[#out + 1] = sid
+		end
+	end
+	return out
+end
+
+function gc_party.avoid_current_party(extra_leader_sid, duration_sec)
+	local my_sid = get_steam_info()
+	local until_t = os.clock() + (duration_sec or 300)
+	local added = {}
+	local function add_sid(raw)
+		local s = tostring(raw or "")
+		if s ~= "" and s ~= my_sid and not s:find("^slot_") then
+			gc_party.avoid_peers[s] = math.max(gc_party.avoid_peers[s] or 0, until_t)
+			added[#added + 1] = s
+		end
+	end
+	add_sid(extra_leader_sid)
+	add_sid(gc_party.leader_id)
+	for _, m in ipairs(gc_party.members or {}) do
+		add_sid(m.steam_id)
+	end
+	return added
+end
+
+function gc_party.describe_game_modes(mask)
+	local n = tonumber(mask)
+	if not n or n <= 0 then return nil end
+	local names = {}
+	if (n & 2) ~= 0 then names[#names + 1] = "All Pick" end
+	if (n & 4) ~= 0 then names[#names + 1] = "Captains Mode" end
+	if (n & 8) ~= 0 then names[#names + 1] = "Random Draft" end
+	if (n & 16) ~= 0 then names[#names + 1] = "Single Draft" end
+	if (n & 32) ~= 0 then names[#names + 1] = "All Random" end
+	if (n & 262144) ~= 0 then names[#names + 1] = "Ability Draft" end
+	if (n & 4194304) ~= 0 then names[#names + 1] = "Ranked All Pick" end
+	if (n & 8388608) ~= 0 then names[#names + 1] = "Turbo" end
+	if #names > 0 then return table.concat(names, "+") end
+	return "mask=" .. tostring(math.floor(n))
+end
+
+function gc_party.check_search_mode(tbl, require_finding)
+	if type(tbl) ~= "table" then return false, nil end
+	if require_finding then
+		local st = tbl.state
+		local is_finding = (st == 1) or (tostring(st or ""):upper():find("FINDING_MATCH", 1, true) ~= nil)
+		if not is_finding then return false, nil end
+	end
+	local mt = tbl.match_type
+	local gm = tonumber(tbl.game_modes)
+	if mt ~= nil and tostring(mt) ~= "" then
+		local mt_u = tostring(mt):upper()
+		local is_ev_mt = (mt == 5) or (mt_u == "5") or (mt_u == "MATCH_TYPE_EVENT")
+		if not is_ev_mt then
+			local gm_txt = (gm and gm > 0 and gm ~= 524288) and ("/" .. tostring(gc_party.describe_game_modes(gm))) or ""
+			return true, tostring(mt) .. gm_txt
+		end
+	end
+
+	if gm and gm > 0 and gm ~= 524288 then
+		return true, tostring(gc_party.describe_game_modes(gm) or ("game_modes=" .. tostring(gm)))
+	end
+	return false, nil
+end
+
+function gc_party.check_lobby_mode(tbl)
+	if type(tbl) ~= "table" then return false, nil end
+	local st = tostring(tbl.state or ""):upper()
+	local pre_game = (tbl.state == 0 or tbl.state == 4 or st == "UI" or st == "READYUP" or st == "SERVERSETUP")
+	if not pre_game then return false, nil end
+	local cmap = tostring(tbl.custom_map_name or ""):lower()
+	local gname = tostring(tbl.game_name or ""):lower()
+	local gm = tbl.game_mode
+	local gm_u = tostring(gm or ""):upper()
+	local mt = tbl.match_type
+	local mt_u = tostring(mt or ""):upper()
+	if cmap == "camp" or gname:find("carnival", 1, true)
+		or gm == 19 or gm_u == "19" or gm_u == "DOTA_GAMEMODE_EVENT"
+		or mt == 5 or mt_u == "5" or mt_u == "MATCH_TYPE_EVENT" then
+		return false, nil
+	end
+	local bad_gm_map = {
+		[1] = "All Pick", [2] = "Captains Mode", [3] = "Random Draft", [4] = "Single Draft",
+		[5] = "All Random", [16] = "Captains Draft", [18] = "Ability Draft",
+		[22] = "Ranked All Pick", [23] = "Turbo",
+	}
+	local gm_n = tonumber(gm)
+	if gm_n and bad_gm_map[gm_n] then
+		return true, bad_gm_map[gm_n]
+	end
+	if gm_u:find("DOTA_GAMEMODE_", 1, true) and gm_u ~= "DOTA_GAMEMODE_EVENT" and gm_u ~= "DOTA_GAMEMODE_CUSTOM" and gm_u ~= "DOTA_GAMEMODE_NONE" then
+		return true, gm_u:gsub("^DOTA_GAMEMODE_", "")
+	end
+	if mt ~= nil and mt_u ~= "" and mt_u ~= "MATCH_TYPE_EVENT" and mt_u ~= "5" and mt_u ~= "MATCH_TYPE_CUSTOM_GAMES" then
+		return true, tostring(mt)
+	end
+	return false, nil
+end
+
+function gc_party.pause_auto_accept(reason)
+	local w = aq_state.accept_widget
+	if not w then
+		local ok, found = pcall(Menu.Find, "Miscellaneous", "Other", "Match Accept", "Main", "Auto Accept", "Enable")
+		if ok and found then
+			w = found
+			aq_state.accept_widget = w
+		end
+	end
+	if not w then return end
+	local ok_g, cur = pcall(w.Get, w)
+	if ok_g and cur == true then
+		pcall(w.Set, w, false)
+		aq_state.restore_accept_at = os.clock() + 15.0
+		Log.Write(string.format("[DC-Party] Auto Accept на паузе 15с (выход из %s)", tostring(reason or "не-ивента")))
+	elseif aq_state.restore_accept_at then
+		aq_state.restore_accept_at = os.clock() + 15.0
+	end
+end
+
+function gc_party.tick_auto_accept_restore(t)
+	if not aq_state.restore_accept_at or t < aq_state.restore_accept_at then return end
+	aq_state.restore_accept_at = nil
+	local w = aq_state.accept_widget
+	if w then
+		pcall(w.Set, w, true)
+		Log.Write("[DC-Party] Auto Accept восстановлен (ON)")
+	end
+end
+
+function gc_party.handle_wrong_queue(mode_desc, leader_sid, from_lobby)
+	local t = os.clock()
+	if t < (act_cd.wrong_q or 0) then return end
+	act_cd.wrong_q = t + 2.5
+	local desc = tostring(mode_desc or "All Pick / не ивент")
+	local avoided = gc_party.avoid_current_party(leader_sid, 300)
+	Log.Write(string.format("[DC-Party] В пати запущен НЕ ивент (%s%s) — выходим и ищем другое пати (избегаем %d чел. на 5м)",
+		desc, from_lobby and ", ReadyUp" or "", #avoided))
+	gc_party.pause_auto_accept(desc)
+	apply_auto_queue(false, nil, "выход из не-ивент пати: " .. desc)
+	auth.want_accept_from = nil
+	gc_party.pending_accept_pid = nil
+	leave_party()
+	gc_party.force_sync = true
+end
+
+function gc_party.scan_dashboard_wrong_queue(t)
+	if t < (act_cd.dash_q_scan or 0) then return end
+	act_cd.dash_q_scan = t + 1.5
+	if not gc_party.is_auto_party_active() then return end
+	if #gc_party.members < 2 then return end
+	if not (Panorama and Panorama.GetPanelByName) then return end
+	local function pcall1(fn, ...) local ok, r = pcall(fn, ...); return ok and r or nil end
+	local dash = dash_cache.dash
+	if not (dash and pcall1(dash.IsValid, dash)) then
+		dash = pcall1(Panorama.GetPanelByName, "DotaDashboard", false)
+		dash_cache = {dash = dash}
+	end
+	if not (dash and pcall1(dash.IsValid, dash)) then return end
+	local ids = {"FindMatchStatusLabel", "SearchStatusLabel", "FindingMatchLabel", "MatchmakingStatusLabel", "QueueStatusLabel"}
+	for _, id in ipairs(ids) do
+		local lbl = cached_dash_child(dash, id, pcall1)
+		if lbl and pcall1(lbl.IsValid, lbl) and pcall1(lbl.IsVisible, lbl) == true and pcall1(lbl.GetPanelType, lbl) == "Label" then
+			local txt = tostring(pcall1(lbl.GetText, lbl) or "")
+			if txt ~= "" then
+				local u = txt:upper()
+				local is_dc = u:find("CARNIVAL", 1, true) or u:find("EVENT", 1, true)
+					or txt:find("Карнавал", 1, true) or txt:find("КАРНАВАЛ", 1, true)
+					or txt:find("Событ", 1, true) or txt:find("СОБЫТ", 1, true)
+				if not is_dc then
+					local bad_ui = u:find("ALL PICK", 1, true) or u:find("TURBO", 1, true)
+						or u:find("RANKED", 1, true) or u:find("SINGLE DRAFT", 1, true)
+						or u:find("RANDOM DRAFT", 1, true) or u:find("ABILITY DRAFT", 1, true)
+						or u:find("CAPTAINS MODE", 1, true) or u:find("ALL RANDOM", 1, true)
+						or txt:find("Турбо", 1, true) or txt:find("ТУРБО", 1, true)
+						or txt:find("Рейтинг", 1, true) or txt:find("РЕЙТИНГ", 1, true)
+					if bad_ui then
+						gc_party.handle_wrong_queue("UI:" .. txt:sub(1, 48), gc_party.leader_id, false)
+						return
+					end
+				end
+			end
+		end
+	end
+end
+
 local next_sync_t = 0
 local init_verified = false
 local key_debounce_t = 0
-ui.apply:SetCallback(function() verify_key(false) end)
-ui.open_bot:SetCallback(function() auth.open_bot_req = true end)
+ui.apply:SetCallback(function()
+	party_server = {active_idx = 1, retry_primary_at = 0}
+	invalidate_party_sync()
+	srv_state.active_idx = 1
+	srv_state.retry_primary_at = 0
+	verify_key(false)
+end)
+if ui.server_url then
+	ui.server_url:SetCallback(function()
+		save_creds()
+		party_server = {active_idx = 1, retry_primary_at = 0}
+		invalidate_party_sync()
+		srv_state.active_idx = 1
+		srv_state.retry_primary_at = 0
+		srv_state.last_logged = ""
+		next_sync_t = 0
+	end)
+end
 ui.key:SetCallback(function()
 	save_creds()
 	key_debounce_t = os.clock() + 0.65
 end)
-if ui.dump then ui.dump:SetCallback(function() dump_party_menu() end) end
-if ui.dump_match then ui.dump_match:SetCallback(function() dump_match_telemetry() end) end
 if ui.bug_btn then ui.bug_btn:SetCallback(function() send_bug_report("button") end) end
 ui.party_on:SetCallback(function()
+	invalidate_party_sync()
 	auth.ui_override = true
 	next_sync_t = 0
 	if ui.party_on:Get() then
-		apply_auto_queue_difficulty((ui.diff and ui.diff:Get() or 4) + 1)
+		access.dirty = true
+		apply_auto_queue_difficulty(selected_difficulty())
 	else
 		auth.party_txt = nil
+		reset_party_search()
 		auth.want_accept_from = nil
+		auth.was_party_active = false
+		apply_auto_queue(false, nil, "авто-поиск пати выключен")
 	end
 	render_status()
 end)
 if ui.diff then
 	ui.diff:SetCallback(function()
-		apply_auto_queue_difficulty((ui.diff:Get() or 4) + 1)
+		if access.setting then return end
+		auth.want_accept_from, gc_party.pending_accept_pid = nil, nil
+		access.dirty, access.editing = true, true
+		local d = selected_difficulty()
+		update_search_settings(d, get_target_size())
+		apply_auto_queue_difficulty(d)
 		next_sync_t = 0
 	end)
 end
-if ui.party_size then ui.party_size:SetCallback(function() next_sync_t = 0; render_status() end) end
+if ui.party_size then ui.party_size:SetCallback(function()
+	update_search_settings(selected_difficulty(), get_target_size())
+	next_sync_t = 0
+	render_status()
+end) end
 ui.test_log:SetCallback(function()
 	save_creds()
 	local sid = get_steam_info()
@@ -48169,12 +49190,24 @@ function tg.OnGCMessage(msg)
 			if send_proto then
 				local ok_s, js_s = pcall(protobuf.decodeToJSON, send_proto, msg.binary_buffer_send, msg.size)
 				if ok_s and type(js_s) == "string" then
-					local cv = tonumber(js_s:match('"client_version"%s*:%s*(%d+)'))
-					if cv and cv >= MIN_CLIENT_VERSION and cv <= 99999 then
+					local field = mt == 4006 and "version" or "client_version"
+					local cv = tonumber(js_s:match('"' .. field .. '"%s*:%s*"?(%d+)'))
+					if not gc_party.sending_versioned and cv and cv >= MIN_CLIENT_VERSION and cv <= 99999 then
+						gc_party.observed_version = math.max(gc_party.observed_version or 0, cv)
 						if gc_party.client_version ~= cv then
 							gc_party.client_version = cv
 							pcall(Config.WriteInt, CFG, "client_version", cv)
 						end
+					end
+
+					if mt == 7033 and gc_party.is_auto_party_active and gc_party.is_auto_party_active() then
+						local tbl_s = j_decode(js_s)
+						local bad_s, bad_desc = gc_party.check_search_mode(tbl_s, false)
+						if bad_s then
+							Log.Write(string.format("[DC-Party] БЛОК исходящего поиска НЕ ивента (%s)!", tostring(bad_desc)))
+							return false
+						end
+						access.queue = {diff = (ui.diff:Get() or 4) + 1, pid = gc_party.party_id, at = os.clock()}
 					end
 				end
 			end
@@ -48200,6 +49233,7 @@ function tg.OnGCMessage(msg)
 						if otype == 2 then
 							if oid == "" or not gc_party.party_id or oid == tostring(gc_party.party_id) then
 								gc_party.party_id, gc_party.leader_id, gc_party.state, gc_party.members = nil, nil, nil, {}
+								gc_party.queue_fail = nil
 								gc_party.last_logged_sig = nil
 								Log.Write(string.format("[DC-Party] GC Party отписка (SO Unsubscribed type=2 id=%s)", oid))
 							else
@@ -48217,6 +49251,14 @@ function tg.OnGCMessage(msg)
 					elseif mt == 23 then
 						decode_so_object(tbl.type_id, tbl.object_data, true)
 					end
+				end
+			end
+		elseif mt == 8055 then
+			local ok, js = pcall(protobuf.decodeToJSON, "CMsgStartFindingMatchResult", msg.binary_buffer_recv, msg.size)
+			if ok and type(js) == "string" then
+				local tbl = j_decode(js)
+				if tbl and gc_party.parse_queue_result then
+					gc_party.parse_queue_result(tbl)
 				end
 			end
 		elseif mt == 4502 then
@@ -48244,6 +49286,10 @@ function tg.OnEntityHurt(data)
 	if data.target and Entity.IsEntity(data.target) then
 		if data.target == hero then
 			record_incoming_hurt(data, hero)
+			if match.boss_cur then
+				match.boss_cur.hurt_events = (match.boss_cur.hurt_events or 0) + 1
+				match.boss_cur.dmg_taken = (match.boss_cur.dmg_taken or 0) + data.damage
+			end
 			return
 		end
 		local ok_st, same = pcall(Entity.IsSameTeam, hero, data.target)
@@ -48264,11 +49310,39 @@ function tg.OnEntityHurt(data)
 	end
 	if mine then
 		match.hurt_dmg = (match.hurt_dmg or 0) + data.damage
+		local bc,target=match.boss_cur,data.target
+		if not bc then return end
+		bc.hurt_events=(bc.hurt_events or 0)+1
+		bc.encounter_dmg=(bc.encounter_dmg or 0)+data.damage
+		if not (target and Entity.IsEntity(target) and Entity.IsNPC(target)) then return end
+		local ok,name=pcall(NPC.GetUnitName,target)
+		if not ok or not name or name=="" then return end
+		if name~=bc.raw_name and not (shared.is_stage_boss and shared.is_stage_boss(target,name)) then
+			bc.add_dmg=(bc.add_dmg or 0)+data.damage
+			return
+		end
+		if name~=bc.raw_name then bc.coboss=name:gsub("^npc_dota_", ""):gsub("^dark_carnival_", "") end
+		bc.dmg_dealt=(bc.dmg_dealt or 0)+data.damage
+		if src~=hero or data.ability then return end
+		local valid,gt=pcall(GameRules.GetGameTime)
+		if not valid or type(gt)~="number" then return end
+		bc.last_hit_gt,bc.hits=gt,(bc.hits or 0)+1
+
+		local resume=shared.dodge_resume_at
+		if resume and resume~=bc.last_resume and shared.last_attack_t and shared.last_attack_t>=resume
+			and shared.last_attack_t<=gt and gt>=resume and gt-resume<=5 then
+			bc.last_resume=resume
+			bc.resume_count=(bc.resume_count or 0)+1
+			bc.resume_total=(bc.resume_total or 0)+(gt-resume)
+		end
 	end
 end
 
 function tg.OnUpdate()
 	local t = os.clock()
+	if match.active and match.local_hero then
+		boss_stats_tick(match.local_hero, t)
+	end
 	if t < match.next_snap then return end
 	match.next_snap = t + 0.5
 	if not (Engine and Engine.IsInGame and Engine.IsInGame() and Engine.GetLevelNameShort() == "camp") then
@@ -48369,14 +49443,17 @@ function tg.OnUpdate()
 	end
 end
 
+function tg.resolve_result(safe, pg, mid, cleared, captured, lobby)
+	if safe then return "safe_leave" end
+	if pg.dc_result and pg.pg_mid and pg.pg_mid == tostring(mid) and tonumber(mid) ~= 0 then
+		return pg.dc_result
+	end
+	if cleared then return "win" end
+	return lobby or captured or pg.dc_result or pg.outcome or "unknown"
+end
+
 function tg.OnFrame()
 	local t = os.clock()
-	if auth.open_bot_req then
-		auth.open_bot_req = nil
-		local js = "try { $.DispatchEvent('ExternalBrowserGoToURL', 'https://t.me/CarnivalScriptbot'); } catch (e) {}"
-		local opened = run_dash_js(js, "DotaDashboard") or run_dash_js(js, "DotaHud")
-		Log.Write("[DC-TG] " .. (opened and "Открываю Telegram-бота: " or "Не смог открыть браузер, ссылка: ") .. "https://t.me/CarnivalScriptbot")
-	end
 	shared.tg_party_on = ((ui.party_on:Get() == true) or auth.remote_search == true) and ui.manage_aq:Get() == true
 
 	if match.pending_post then
@@ -48390,15 +49467,19 @@ function tg.OnFrame()
 			local exact_mid = (pp.snap.match_id and pp.snap.match_id ~= 0 and pg.pg_mid == tostring(pp.snap.match_id))
 			local fresh_ok = exact_mid or (t >= (pp.min_accept_t or 0))
 			local got_good = fresh_ok and (
-				(pg.has_col and (pg.dmg > 0 or pg.heal > 0 or pg.kills > 0))
+				(pg.has_col and (pg.has_dmg or pg.has_kills or pg.has_gold))
 				or (exact_mid and pg.has_dc_pg and pg.outcome ~= nil and pg.dur > 0)
 			)
-			if got_good or t >= pp.deadline then
-				local outcome = pp.safe_leave and "safe_leave"
-					or pg.outcome
-					or (pp.final_boss_killed and "win")
-					or pp.fallback_outcome
-					or "unknown"
+			if (got_good and (pg.outcome or pp.snap.in_game_outcome or pp.final_boss_killed or pp.safe_leave)) or t >= pp.deadline then
+				local lob_o = nil
+				if match.lobby_outcome then
+					local pmid = tostring(pp.snap.match_id or "")
+					if pmid == "" or pmid == "0" or match.lobby_outcome_mid == "" or match.lobby_outcome_mid == pmid then
+						lob_o = match.lobby_outcome
+					end
+				end
+				local outcome = tg.resolve_result(pp.safe_leave, pg, pp.snap.match_id,
+					pp.final_boss_killed, pp.snap.in_game_outcome, lob_o)
 				match.pending_post = nil
 				send_match_log(outcome, pg, pp.snap)
 			end
@@ -48417,18 +49498,19 @@ function tg.OnFrame()
 	if state == STATE_POST_GAME or (end_t > 1 and state ~= STATE_IN_PROGRESS) then
 		match.post_seen_at = match.post_seen_at or t
 		match.was_post_game = true
+
+		local eng_o = read_engine_outcome(true)
+		if eng_o then match.in_game_outcome = eng_o end
 		local _, _, pname = get_steam_info()
 		local exp_diff = (match.diff_hud and tonumber(match.diff) or 0)
 		local exp_dur = math.max(match.max_play_time or 0, match.max_dota_time or 0)
 		local pg = read_post_game_ui(match.hero, pname, match.match_id, exp_diff, exp_dur)
+		if pg.dc_result and pg.pg_mid == tostring(match.match_id) then match.in_game_outcome = pg.dc_result end
 		local waited = t - match.post_seen_at
 
-		if (pg.has_col and pg.dmg > 0) or waited >= 14.0 then
-			local outcome = shared.tg_safe_leave and "safe_leave"
-				or pg.outcome
-				or (shared.final_boss_killed and "win")
-				or (not final_stage() and "loss")
-				or "unknown"
+		local outcome = tg.resolve_result(shared.tg_safe_leave, pg, match.match_id,
+			shared.match_final_clear or shared.final_boss_killed, match.in_game_outcome, match.lobby_outcome)
+		if outcome ~= "unknown" and ((pg.has_col and pg.dmg > 0) or waited >= 45.0) then
 			send_match_log(outcome, pg)
 		end
 	else
@@ -48468,19 +49550,78 @@ function tg.OnUpdateEx()
 		end
 	end
 
-	if gc_party.pending_accept_pid then
-		local ppid = gc_party.pending_accept_pid
-		gc_party.pending_accept_pid = nil
-		local in_g = Engine and Engine.IsInGame and Engine.IsInGame() == true
-		if not in_g and ((ui.party_on:Get() == true) or auth.remote_search) then
-			accept_party_invite(ppid)
+	if gc_party.tick_auto_accept_restore then gc_party.tick_auto_accept_restore(t) end
+	if gc_party.pending_wrong_action then
+		local pwa = gc_party.pending_wrong_action
+		gc_party.pending_wrong_action = nil
+		if gc_party.is_auto_party_active and gc_party.is_auto_party_active() then
+			gc_party.handle_wrong_queue(pwa.mode, pwa.leader, pwa.from_lobby)
+		end
+	end
+	if gc_party.scan_dashboard_wrong_queue then gc_party.scan_dashboard_wrong_queue(t) end
+
+	if gc_party.pending_decline_pid then
+		local dpid = gc_party.pending_decline_pid
+		gc_party.pending_decline_pid = nil
+		if Engine and Engine.IsInGame and Engine.IsInGame() == true and ((ui.party_on:Get() == true) or auth.remote_search) then
+			gc_party.decline_invite(dpid)
+		end
+	end
+
+	if gc_party.pending_in_game_culprits then
+		local ig_c = gc_party.pending_in_game_culprits
+		gc_party.pending_in_game_culprits = nil
+		local in_g_c = Engine and Engine.IsInGame and Engine.IsInGame() == true
+		if not in_g_c and ((ui.party_on:Get() == true) or auth.remote_search) then
+			local my_sid_c = get_steam_info()
+			local am_ldr = gc_party.leader_id ~= nil and gc_party.leader_id ~= "" and tostring(gc_party.leader_id) == my_sid_c
+			if am_ldr then
+				for _, cid in ipairs(ig_c) do
+					if tostring(cid) ~= my_sid_c then
+						gc_party.kick_member(cid, "gc8055_in_game")
+						gc_party.avoid_peers[tostring(cid)] = os.clock() + 90.0
+					end
+				end
+			else
+				for _, cid in ipairs(ig_c) do
+					if tostring(cid) ~= my_sid_c then
+						gc_party.avoid_peers[tostring(cid)] = os.clock() + 90.0
+					end
+				end
+				leave_party()
+			end
 		end
 	end
 	local in_game = Engine and Engine.IsInGame and Engine.IsInGame() == true
-	if was_in_game and not in_game then
+
+	if was_in_game ~= in_game then
+		invalidate_party_sync()
 		next_sync_t = 0
+		if in_game then
+			auth.want_accept_from = nil
+			gc_party.pending_accept_pid = nil
+		end
 	end
 	was_in_game = in_game
+	if in_game then
+		if access.queue or access.report or next(access.limits) or next(access.rejected) then
+			access.limits, access.rejected, access.queue, access.next_refresh = {}, {}, nil, 0
+			access.report, access.badge_at = nil, nil
+		end
+	elseif access.dirty or t >= next_sync_t or gc_party.force_sync or
+		(not access.report and gc_party.is_auto_party_active() and t >= (access.badge_at or 0)) then
+		check_party_access(t)
+		update_search_settings(selected_difficulty(), get_target_size())
+		if aq_state.last_set and gc_party.is_auto_party_active() and gc_party.state ~= "IN_MATCH"
+			and (#gc_party.members < get_target_size() or gc_party.leader_id ~= get_steam_info())
+			and (gc_party.roster or gc_party.force_sync) then
+			apply_auto_queue(false, nil, "изменился состав группы")
+		end
+	end
+	tick_outgoing_invites(t, in_game)
+	if gc_party.pending_accept_pid and (gc_party.pending_accept_pid ~= act_cd.accept_pid or t >= act_cd.accept) then
+		accept_party_invite()
+	end
 
 	if gc_party.force_sync then
 		gc_party.force_sync = nil
@@ -48488,7 +49629,8 @@ function tg.OnUpdateEx()
 	end
 	if t < next_sync_t then return end
 	local active_search = (ui.party_on:Get() == true) or auth.remote_search
-	next_sync_t = t + (in_game and (active_search and 45.0 or 90.0) or (active_search and 6.0 or 45.0))
+	local in_party_now = #gc_party.members >= 2
+	next_sync_t = t + (in_game and (active_search and (in_party_now and 18.0 or 45.0) or 90.0) or (active_search and 6.0 or 45.0))
 
 	local key = get_tg_key()
 	if key == "" or get_base_url() == "" then return end
@@ -48505,11 +49647,36 @@ function tg.OnUpdateEx()
 		if ok_aq then aq_on = (v == true) end
 	end
 
-	local cur_diff = (ui.diff:Get() or 4) + 1
+	local cur_diff = selected_difficulty()
+	local report = not in_game and access.report or nil
+	if report and report.steam_id ~= sid then report = nil end
 	local cur_tsz = get_target_size()
 	local ui_ov = auth.ui_override
 	auth.ui_override = false
 
+	local avoid_list = gc_party.get_avoid_list and gc_party.get_avoid_list() or {}
+	local now_u = os.time()
+	local mm_ban_until = (gc_party.self_mm_ban_until and gc_party.self_mm_ban_until > now_u) and gc_party.self_mm_ban_until or nil
+	local qf_payload = nil
+	if gc_party.queue_fail then
+		if (t - (gc_party.queue_fail.ts or 0)) <= 90.0 then
+			qf_payload = {
+				result = gc_party.queue_fail.result,
+				error_token = gc_party.queue_fail.error_token,
+				debug_message = gc_party.queue_fail.debug_message,
+				culprits = gc_party.queue_fail.culprits,
+				metadata = gc_party.queue_fail.metadata,
+				in_game_blocker = gc_party.queue_fail.in_game_blocker == true,
+				party_id = gc_party.queue_fail.party_id,
+				leader_id = gc_party.queue_fail.leader_id,
+				age_sec = math.max(0, math.floor(t - (gc_party.queue_fail.ts or t))),
+			}
+		else
+			gc_party.queue_fail = nil
+		end
+	end
+	gc_party.sync_seq = (gc_party.sync_seq or 0) + 1
+	local seq, revision = gc_party.sync_seq, gc_party.revision
 	post_json("/api/party/sync", {
 		key = key,
 		steam_id = sid,
@@ -48520,12 +49687,24 @@ function tg.OnUpdateEx()
 		want_search = ui.party_on:Get() == true,
 		ui_override = ui_ov,
 		difficulty = cur_diff,
+		difficulty_access = report,
 		target_size = cur_tsz,
 		auto_queue_on = aq_on,
+		avoid_steam_ids = (#avoid_list > 0) and avoid_list or nil,
+		mm_ban_until = mm_ban_until,
+		queue_fail = qf_payload,
 		party = snap,
 		hero = match.hero,
 	}, function(ok, resp)
 		if not (ok and type(resp) == "table") then return end
+		if revision ~= gc_party.revision or seq <= (gc_party.applied_seq or 0)
+			or os.clock() - t >= 15 or key ~= get_tg_key() then return end
+		gc_party.applied_seq = seq
+		if sid ~= get_steam_info() or cur_tsz ~= get_target_size() or cur_diff ~= selected_difficulty()
+			or (tonumber(resp.difficulty) or cur_diff) ~= cur_diff or (not in_game and report ~= access.report) then
+			next_sync_t = 0
+			return
+		end
 		if resp.remote_leave_seq and resp.remote_leave_seq > act_cd.last_leave_seq then
 			if act_cd.last_leave_seq > 0 then
 				leave_party()
@@ -48539,6 +49718,9 @@ function tg.OnUpdateEx()
 		local tag = raw_act
 		if resp.remote_search == 0 and ui.party_on:Get() then
 			tag = S.ptags.tg_stop
+		elseif raw_act == "difficulty_unverified" then
+			tag = string.format(language_code == "ru" and "D%d не подтверждена. Откройте значок сложности в Dota"
+				or "D%d unconfirmed. Open the difficulty badge in Dota", cur_diff)
 		elseif raw_act == "search" or raw_act == "searching" or raw_act == "wait_in_pool" then
 			tag = string.format(S.queue_fmt, S.ptags.search, pool_same, tonumber(resp.difficulty) or cur_diff)
 		elseif raw_act == "wait_more" then
@@ -48548,6 +49730,8 @@ function tg.OnUpdateEx()
 		elseif raw_act == "accept_invite" then tag = S.ptags.accept
 		elseif raw_act == "wait_party_leader" then tag = S.ptags.wait
 		elseif raw_act == "leave_party" then tag = S.ptags.leave
+		elseif raw_act == "kick_members" then tag = S.ptags.kick or S.ptags.leave
+		elseif raw_act == "mm_banned" then tag = S.ptags.mm_banned
 		elseif raw_act == "ready" or raw_act == "ready_to_queue" then tag = S.ptags.ready end
 		if not ui.party_on:Get() and resp.remote_search ~= 1 and raw_act == "idle" then
 			auth.party_txt = nil
@@ -48558,9 +49742,14 @@ function tg.OnUpdateEx()
 
 		auth.remote_search = (resp.remote_search == 1)
 		local party_active = auth.remote_search or (resp.remote_search ~= 0 and ui.party_on:Get() == true)
+		if auth.was_party_active and not party_active then
+			reset_party_search()
+			apply_auto_queue(false, nil, resp.remote_search == 0 and "стоп из ТГ" or "авто-поиск пати выключен")
+		end
+		auth.was_party_active = party_active
 		if not in_game and party_active then
 			local now_t = os.clock()
-			if raw_act == "invite_members" or raw_act == "accept_invite" or raw_act == "wait_more" or raw_act == "leave_party" then
+			if raw_act == "invite_members" or raw_act == "accept_invite" or raw_act == "wait_more" or raw_act == "leave_party" or raw_act == "kick_members" then
 				next_sync_t = math.min(next_sync_t, now_t + 2.5)
 			elseif raw_act == "ready_to_queue" or raw_act == "wait_party_leader" or (raw_act == "wait_in_pool" and pool_same <= 1) then
 				next_sync_t = math.max(next_sync_t, now_t + 8.0)
@@ -48575,12 +49764,35 @@ function tg.OnUpdateEx()
 				resp.from_steam_id and (" from=" .. tostring(resp.from_steam_id)) or ""))
 		end
 		if not in_game and party_active then
+			if (Engine and Engine.IsInGame and Engine.IsInGame()) or check_party_access(os.clock())
+				or cur_diff ~= selected_difficulty() then
+				auth.want_accept_from = nil
+				return
+			end
 			if resp.manage_auto_queue then
+				if resp.auto_queue == true then
+					local live = read_party_snapshot()
+					if not live.is_leader or live.size < cur_tsz or tsz ~= cur_tsz then
+						apply_auto_queue(false, nil, "состав не готов")
+						next_sync_t = math.min(next_sync_t, os.clock() + 2.5)
+						return
+					end
+				end
 				apply_auto_queue(resp.auto_queue == true, tonumber(resp.difficulty) or cur_diff)
+			end
+
+			if type(resp.kick_steam_ids) == "table" and #resp.kick_steam_ids > 0 then
+				for _, ksid in ipairs(resp.kick_steam_ids) do
+					if ksid and tostring(ksid) ~= "" then
+						gc_party.kick_member(ksid, "hub_in_game_kick")
+					end
+				end
 			end
 			if raw_act == "leave_party" then
 				auth.want_accept_from = nil
 				leave_party()
+			elseif raw_act == "kick_members" then
+				auth.want_accept_from = nil
 			elseif raw_act == "invite_members" and type(resp.targets) == "table" then
 				auth.want_accept_from = nil
 				for _, tgt in ipairs(resp.targets) do
@@ -48590,27 +49802,24 @@ function tg.OnUpdateEx()
 				end
 			elseif raw_act == "accept_invite" then
 				local from_sid = tostring(resp.from_steam_id or "")
-				auth.want_accept_from = from_sid ~= "" and from_sid or nil
-				auth.want_accept_until = os.clock() + 12.0
-
-				local pid = nil
-				for _, inv in ipairs(gc_party.invites or {}) do
-					if inv.party_id and inv.party_id ~= "" and (from_sid == "" or inv.sender_id == from_sid) then
-						pid = inv.party_id
-						break
-					end
-				end
-				if (not pid or pid == "") and from_sid == "" then
-					for _, inv in ipairs(gc_party.invites or {}) do
-						if inv.party_id and inv.party_id ~= "" then pid = inv.party_id; break end
-					end
-				end
-				if pid and pid ~= "" then
-					accept_party_invite(pid)
+				if from_sid == "" or from_sid == "0" then
+					auth.want_accept_from = nil
+				elseif gc_party.is_peer_avoided(from_sid) then
+					auth.want_accept_from = nil
+				else
+					auth.want_accept_from = from_sid
+					auth.want_accept_party = tostring(resp.from_party_id or "")
+					auth.want_accept_until = os.clock() + 12.0
+					accept_party_invite()
 				end
 			else
 				auth.want_accept_from = nil
 			end
+		elseif in_game and party_active and raw_act == "leave_party" and resp.in_game_leave == true then
+
+			auth.want_accept_from = nil
+			leave_party()
+			next_sync_t = math.min(next_sync_t, os.clock() + 5.0)
 		else
 			auth.want_accept_from = nil
 		end
@@ -48618,7 +49827,13 @@ function tg.OnUpdateEx()
 end
 
 function tg.OnGameEnd()
+	if match.boss_cur then
+		finalize_boss_stats(shared.stage_boss_killed == true or shared.final_boss_killed == true)
+	end
 	if match.saw_in_progress and not match.logged then
+
+		local eng_o = read_engine_outcome(true)
+		local ig_out = match.in_game_outcome or eng_o or match.lobby_outcome
 
 		local snap = {
 			match_id = match.match_id,
@@ -48630,11 +49845,13 @@ function tg.OnGameEnd()
 			diff = match.diff,
 			diff_hud = match.diff_hud,
 			stage = match.stage,
+			in_game_outcome = ig_out,
 			death_stage = match.death_stage,
 			death_cause = match.death_cause,
 			unused_saves = match.unused_saves,
 			death_log = match.death_log,
 			team_auras = match.team_auras,
+			boss_stats = match.boss_stats,
 			hurt_dmg = match.hurt_dmg,
 			tp_dmg = match.tp_dmg,
 			healing = match.healing,
@@ -48646,19 +49863,13 @@ function tg.OnGameEnd()
 			networth = match.networth,
 			teammates = match.teammates,
 		}
-
-		local fb_out = shared.tg_safe_leave and "safe_leave"
-			or (shared.final_boss_killed and "win")
-			or (match.was_post_game and not final_stage() and "loss")
-			or "unknown"
 		match.pending_post = {
 			snap = snap,
 			safe_leave = shared.tg_safe_leave == true,
-			final_boss_killed = shared.final_boss_killed == true,
-			fallback_outcome = fb_out,
-			min_accept_t = os.clock() + 2.2,
-			deadline = os.clock() + 12.0,
-			next_scan = os.clock() + 0.65,
+			final_boss_killed = shared.match_final_clear == true or shared.final_boss_killed == true,
+			min_accept_t = os.clock() + 1.8,
+			deadline = os.clock() + 24.0,
+			next_scan = os.clock() + 0.55,
 		}
 	end
 	reset_match()
