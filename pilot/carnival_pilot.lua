@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.4"
+local DC_VERSION = "1.4.5"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -9876,6 +9876,46 @@ M.RELIC_ITEMS = {
 	item_watchers_gaze = true,
 }
 
+M.ACH_RELICS = {
+	item_wand_of_the_brine = true, item_dc_paladin_sword = true, item_dc_spell_prism = true, item_dc_timeless_relic = true,
+	item_dc_elven_tunic = true, item_watchers_gaze = true, item_treads_of_ermacor = true, item_dc_vambrace = true,
+	item_slippers_of_the_abyss = true, item_necronomicon_4 = true, item_dc_penta_edged_sword = true, item_dc_trickster_cloak = true,
+	item_dc_havoc_hammer = true, item_dc_telescope = true, item_dc_ballista = true, item_dc_giants_ring = true,
+	item_dc_minotaur_horn = true, item_dc_force_boots = true, item_dc_khanda = true, item_dc_princes_knife = true,
+	item_dc_trident = true, item_dc_devils_will = true, item_dc_apex = true, item_dc_arcanists_armor = true,
+	item_dc_vindicators_axe = true, item_dc_vermillion_robe = true,
+}
+
+local SV_VALID
+local function sv_valid()
+	if not SV_VALID then
+		SV_VALID = {}
+		local ok, ids = pcall(__require, "assets.dc_item_ids")
+		if ok and type(ids) == "table" then
+			for name in pairs(ids) do
+				local k = name:match("^item_dark_carnival_relic_([%w_]+)$")
+				if k then SV_VALID[k] = true end
+			end
+		end
+	end
+	return SV_VALID
+end
+
+local function sv_base(k)
+	if type(k) ~= "string" or k == "" or k:match("^gc_%d+$") then return k end
+	local valid = sv_valid()
+	if valid[k] then return k end
+	local best
+	for v in pairs(valid) do
+		if #v < #k and k:sub(1, #v + 1) == v .. "_" and (not best or #v > #best) then best = v end
+	end
+	return best or k
+end
+
+local function relic_counts(k)
+	return type(k) == "string" and (M.ACH_RELICS[k] == true or k:match("^gc_%d+$") ~= nil)
+end
+
 local TEX_TO_RELIC = {}
 for item_name in pairs(M.RELIC_ITEMS) do
 	local short = item_name:gsub("^item_", "")
@@ -9989,6 +10029,18 @@ function M.load(force)
 		if type(data.relics) == "table" then M.relics = data.relics end
 		M.gc_synced = data.gc_synced == true
 		migrate = not raw
+		local norm = {}
+		for k, v in pairs(M.souvenirs) do
+			if v then
+				local b = sv_base(k)
+				if b ~= k then migrate = true end
+				norm[b] = true
+			end
+		end
+		M.souvenirs = norm
+		for k in pairs(M.relics) do
+			if not relic_counts(k) then M.relics[k], migrate = nil, true end
+		end
 		for bad in pairs(obsolete_relic) do
 			if M.relics[bad] then M.relics[bad], migrate = nil, true end
 		end
@@ -10032,7 +10084,10 @@ end
 
 function M.counts()
 	M.load()
-	return tbl_count(M.souvenirs), tbl_count(M.relics), tbl_count(M.diff5_heroes), tbl_count(M.pending_souvenirs)
+	local sv, rl = {}, 0
+	for k, v in pairs(M.souvenirs) do if v then sv[sv_base(k)] = true end end
+	for k, v in pairs(M.relics) do if v and relic_counts(k) then rl = rl + 1 end end
+	return tbl_count(sv), rl, tbl_count(M.diff5_heroes), tbl_count(M.pending_souvenirs)
 end
 
 function M.souvenir_mode() return M.mode_souvenirs == true end
@@ -10045,7 +10100,7 @@ local function clean_souvenir_key(key)
 		:gsub("^modifier_item_dark_carnival_relic_", "")
 		:gsub("^modifier_dark_carnival_relic_", "")
 		:gsub("^item_dark_carnival_relic_", "")
-	return k
+	return sv_base(k)
 end
 
 function M.has_souvenir(key)
@@ -10102,12 +10157,12 @@ function M.has_relic(item_name)
 end
 
 function M.is_target_relic(item_name)
-	return M.mode_relics == true and M.is_relic(item_name) and not M.has_relic(item_name)
+	return M.mode_relics == true and M.ACH_RELICS[item_name] == true and not M.has_relic(item_name)
 end
 
 function M.mark_relic(item_name)
 	M.load()
-	if not item_name or not M.is_relic(item_name) or M.relics[item_name] then return false end
+	if not item_name or not M.ACH_RELICS[item_name] or M.relics[item_name] then return false end
 	M.relics[item_name] = true
 	M.save()
 	Log.Write("[DC-Ach] Зачтена реликвия: " .. item_name .. string.format(" (всего %d/22)", tbl_count(M.relics)))
@@ -10190,10 +10245,15 @@ local function request_stats()
 	return GC.SendMessage(req.binary, 9143, req.size) ~= false
 end
 
+local gc_fail_logged = false
 function M.request_gc_sync()
 	local previous = pending_stats
 	local ok, sent = pcall(request_stats)
 	if ok and sent then return true end
+	if not gc_fail_logged and not (ok_stats and stats_pb and stats_pb.decodeToJSON and GC and GC.SendMessage) then
+		gc_fail_logged = true
+		Log.Write("[DC-Ach] GC stats unavailable: protobuf=" .. tostring(ok_stats and stats_pb ~= nil) .. " GC.SendMessage=" .. tostring(GC ~= nil and GC.SendMessage ~= nil))
+	end
 	if pending_stats ~= previous then pending_stats = nil end
 	return false
 end
@@ -10237,6 +10297,7 @@ function M.receive_gc_stats(msg)
 	if data.collected_souvenir_ids ~= nil and not same_set(M.souvenirs, sv) then M.souvenirs, changed = sv, true end
 	if data.collected_antique_ids ~= nil and not same_set(M.relics, rl) then M.relics, changed = rl, true end
 	M.gc_synced = true
+	Log.Write(string.format("[DC-Ach] GC sync: souvenirs %d, relics %d", tbl_count(M.souvenirs), tbl_count(M.relics)))
 	if changed then M.save() end
 	return changed
 end
