@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.6"
+local DC_VERSION = "1.4.7"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -269,6 +269,7 @@ return net
 end
 
 __loaders["assets.dc_item_ids"] = function()
+
 return {
 	item_abyssal_blade = 208,
 	item_aegis = 117,
@@ -372,22 +373,28 @@ return {
 	item_dagon_4 = 203,
 	item_dagon_5 = 204,
 	item_dandelion_amulet = 2190,
+	item_dark_carnival_affix_arc_warden_flux_dc_AbilityCooldown_AbilityManaCost = 13221,
 	item_dark_carnival_affix_arc_warden_flux_dc_damage_per_second = 13220,
 	item_dark_carnival_affix_arc_warden_flux_dc_duration = 13219,
 	item_dark_carnival_affix_arc_warden_flux_dc_level = 13222,
+	item_dark_carnival_affix_arc_warden_magnetic_field_dc_AbilityCooldown_AbilityManaCost = 13225,
 	item_dark_carnival_affix_arc_warden_magnetic_field_dc_attack_speed_bonus = 13223,
 	item_dark_carnival_affix_arc_warden_magnetic_field_dc_level = 13226,
 	item_dark_carnival_affix_arc_warden_magnetic_field_dc_radius = 13224,
+	item_dark_carnival_affix_arc_warden_spark_wraith_dc_AbilityCooldown_AbilityManaCost = 13229,
 	item_dark_carnival_affix_arc_warden_spark_wraith_dc_damage_radius = 13228,
 	item_dark_carnival_affix_arc_warden_spark_wraith_dc_level = 13230,
 	item_dark_carnival_affix_arc_warden_spark_wraith_dc_maximum_targets = 13234,
 	item_dark_carnival_affix_arc_warden_spark_wraith_dc_spark_damage_base = 13227,
 	item_dark_carnival_affix_arc_warden_summon_runes_dc_num_runes = 13246,
 	item_dark_carnival_affix_arc_warden_summon_runes_dc_rune_duration = 13185,
+	item_dark_carnival_affix_arc_warden_tempest_double_dc_AbilityCooldown_AbilityCastRange = 13232,
 	item_dark_carnival_affix_arc_warden_tempest_double_dc_duration = 13231,
+	item_dark_carnival_affix_axe_battle_hunger_dc_AbilityCooldown_AbilityManaCost = 12786,
 	item_dark_carnival_affix_axe_battle_hunger_dc_duration = 12783,
 	item_dark_carnival_affix_axe_battle_hunger_dc_level = 12787,
 	item_dark_carnival_affix_axe_battle_hunger_dc_lifesteal_percent = 12785,
+	item_dark_carnival_affix_axe_berserkers_call_AbilityCooldown_AbilityManaCost = 12781,
 	item_dark_carnival_affix_axe_berserkers_call_bonus_armor = 12780,
 	item_dark_carnival_affix_axe_berserkers_call_level = 12782,
 	item_dark_carnival_affix_axe_berserkers_call_radius = 12778,
@@ -400,44 +407,94 @@ return {
 	item_dark_carnival_affix_axe_culling_blade_dc_level = 12794,
 	item_dark_carnival_affix_axe_culling_blade_dc_speed_bonus_speed_duration = 12793,
 	item_dark_carnival_affix_axe_one_man_army_armor_pct_as_strength = 12777,
+	item_dark_carnival_affix_bex_cosmic_horrors_AbilityCooldown_AbilityManaCost = 13459,
+	item_dark_carnival_affix_bex_cosmic_horrors_horror_stats = 13458,
+	item_dark_carnival_affix_bex_cosmic_horrors_impact = 13457,
+	item_dark_carnival_affix_bex_cosmic_horrors_level = 13460,
+	item_dark_carnival_affix_bex_eldritch_grasp_AbilityCooldown_AbilityManaCost = 13463,
+	item_dark_carnival_affix_bex_eldritch_grasp_damage = 13461,
+	item_dark_carnival_affix_bex_eldritch_grasp_level = 13464,
+	item_dark_carnival_affix_bex_eldritch_grasp_radius_slow_snap = 13462,
+	item_dark_carnival_affix_bex_howling_mass_AbilityCooldown_AbilityManaCost = 13471,
+	item_dark_carnival_affix_bex_howling_mass_damage = 13470,
+	item_dark_carnival_affix_bex_howling_mass_duration_barrier = 13469,
+	item_dark_carnival_affix_bex_howling_mass_horror_release_threshold = 13473,
+	item_dark_carnival_affix_bex_howling_mass_level = 13472,
+	item_dark_carnival_affix_bex_madness_damage = 13474,
+	item_dark_carnival_affix_bex_shriek_AbilityCooldown_AbilityManaCost = 13467,
+	item_dark_carnival_affix_bex_shriek_damage_instances = 13465,
+	item_dark_carnival_affix_bex_shriek_level = 13468,
+	item_dark_carnival_affix_bex_shriek_radius = 13466,
+	item_dark_carnival_affix_bex_tendril_attack_range_slow = 13476,
+	item_dark_carnival_affix_bex_tendril_damage_attack_rate = 13475,
+	item_dark_carnival_affix_crystal_maiden_brilliance_aura_AbilityCooldown_AbilityManaCost = 12638,
 	item_dark_carnival_affix_crystal_maiden_brilliance_aura_level = 12639,
 	item_dark_carnival_affix_crystal_maiden_brilliance_aura_mana_regen = 12637,
+	item_dark_carnival_affix_crystal_maiden_crystal_nova_AbilityCooldown_AbilityManaCost = 12631,
 	item_dark_carnival_affix_crystal_maiden_crystal_nova_damage = 12629,
 	item_dark_carnival_affix_crystal_maiden_crystal_nova_duration = 12630,
 	item_dark_carnival_affix_crystal_maiden_crystal_nova_level = 12632,
+	item_dark_carnival_affix_crystal_maiden_freezing_field_AbilityCooldown_AbilityManaCost = 12643,
 	item_dark_carnival_affix_crystal_maiden_freezing_field_damage = 12642,
 	item_dark_carnival_affix_crystal_maiden_freezing_field_level = 12644,
 	item_dark_carnival_affix_crystal_maiden_freezing_field_radius_slows = 12640,
+	item_dark_carnival_affix_crystal_maiden_frostbite_AbilityCooldown_AbilityManaCost = 12635,
 	item_dark_carnival_affix_crystal_maiden_frostbite_damage_per_second = 12633,
 	item_dark_carnival_affix_crystal_maiden_frostbite_duration = 12634,
 	item_dark_carnival_affix_crystal_maiden_frostbite_level = 12636,
 	item_dark_carnival_affix_crystal_maiden_glacial_guard_mana_multiplier_barrier_duration = 12627,
 	item_dark_carnival_affix_dark_seer_aggrandize_int_to_damage = 12754,
+	item_dark_carnival_affix_dark_seer_ion_shell_AbilityCooldown_AbilityManaCost = 12762,
 	item_dark_carnival_affix_dark_seer_ion_shell_damage_per_second = 12760,
 	item_dark_carnival_affix_dark_seer_ion_shell_level = 12763,
 	item_dark_carnival_affix_dark_seer_ion_shell_radius = 12759,
 	item_dark_carnival_affix_dark_seer_normal_punch_dc_max_damage = 12775,
 	item_dark_carnival_affix_dark_seer_normal_punch_dc_max_stun_knockback_distance = 12776,
+	item_dark_carnival_affix_dark_seer_surge_AbilityCooldown_AbilityManaCost = 12766,
 	item_dark_carnival_affix_dark_seer_surge_duration = 12764,
 	item_dark_carnival_affix_dark_seer_surge_level = 12767,
 	item_dark_carnival_affix_dark_seer_surge_speed_boost = 12765,
 	item_dark_carnival_affix_dark_seer_surge_trail_damage = 12774,
 	item_dark_carnival_affix_dark_seer_surge_trail_radius_trail_move_slow = 12773,
+	item_dark_carnival_affix_dark_seer_vacuum_dc_AbilityCooldown_AbilityManaCost = 12757,
 	item_dark_carnival_affix_dark_seer_vacuum_dc_damage = 12756,
 	item_dark_carnival_affix_dark_seer_vacuum_dc_level = 12758,
 	item_dark_carnival_affix_dark_seer_vacuum_dc_radius = 12755,
+	item_dark_carnival_affix_dark_seer_wall_of_replica_dc_AbilityCooldown_AbilityManaCost = 12771,
 	item_dark_carnival_affix_dark_seer_wall_of_replica_dc_duration = 12768,
 	item_dark_carnival_affix_dark_seer_wall_of_replica_dc_level = 12772,
 	item_dark_carnival_affix_dark_seer_wall_of_replica_dc_wall_damage_slow_duration = 12770,
+	item_dark_carnival_affix_dawnbreaker_break_of_dawn_damage = 13496,
+	item_dark_carnival_affix_dawnbreaker_celestial_hammer_AbilityCooldown_AbilityManaCost = 13425,
+	item_dark_carnival_affix_dawnbreaker_celestial_hammer_damage = 13423,
+	item_dark_carnival_affix_dawnbreaker_celestial_hammer_level = 13426,
+	item_dark_carnival_affix_dawnbreaker_celestial_hammer_range_radius = 13424,
+	item_dark_carnival_affix_dawnbreaker_fire_wreath_AbilityCooldown_AbilityManaCost = 13421,
+	item_dark_carnival_affix_dawnbreaker_fire_wreath_damage = 13419,
+	item_dark_carnival_affix_dawnbreaker_fire_wreath_level = 13422,
+	item_dark_carnival_affix_dawnbreaker_fire_wreath_radius_stun = 13420,
+	item_dark_carnival_affix_dawnbreaker_luminosity_bonus_damage = 13428,
+	item_dark_carnival_affix_dawnbreaker_luminosity_heal = 13427,
+	item_dark_carnival_affix_dawnbreaker_luminosity_level = 13429,
+	item_dark_carnival_affix_dawnbreaker_solar_guardian_AbilityCooldown_AbilityManaCost = 13432,
+	item_dark_carnival_affix_dawnbreaker_solar_guardian_level = 13433,
+	item_dark_carnival_affix_dawnbreaker_solar_guardian_pulse = 13430,
+	item_dark_carnival_affix_dawnbreaker_solar_guardian_radius_landing = 13431,
+	item_dark_carnival_affix_dawnbreaker_solar_guardian_scepter_aura_duration = 13434,
 	item_dark_carnival_affix_dazzle_innate_weave_armor_change = 13212,
+	item_dark_carnival_affix_dazzle_nothl_projection_AbilityCastRange_leash_start = 13135,
+	item_dark_carnival_affix_dazzle_nothl_projection_AbilityCooldown_AbilityManaCost = 13137,
 	item_dark_carnival_affix_dazzle_nothl_projection_level = 13138,
 	item_dark_carnival_affix_dazzle_nothl_projection_max_duration = 13136,
+	item_dark_carnival_affix_dazzle_poison_touch_AbilityCooldown_AbilityManaCost = 13048,
 	item_dark_carnival_affix_dazzle_poison_touch_damage = 13046,
 	item_dark_carnival_affix_dazzle_poison_touch_level = 13082,
 	item_dark_carnival_affix_dazzle_poison_touch_targets = 13045,
+	item_dark_carnival_affix_dazzle_shadow_wave_AbilityCooldown_AbilityManaCost = 13112,
 	item_dark_carnival_affix_dazzle_shadow_wave_damage = 13110,
 	item_dark_carnival_affix_dazzle_shadow_wave_level = 13113,
 	item_dark_carnival_affix_dazzle_shadow_wave_max_targets = 13111,
+	item_dark_carnival_affix_dazzle_shallow_grave_AbilityCooldown_AbilityManaCost = 13108,
 	item_dark_carnival_affix_dazzle_shallow_grave_duration = 13106,
 	item_dark_carnival_affix_dazzle_shallow_grave_heal_amplify = 13107,
 	item_dark_carnival_affix_dazzle_shallow_grave_level = 13109,
@@ -473,74 +530,102 @@ return {
 	item_dark_carnival_affix_event_npc_zappy_magic_resistance = 13249,
 	item_dark_carnival_affix_event_npc_zappy_spell_amp = 13245,
 	item_dark_carnival_affix_gyrocopter_afterburner_bonus_movement_speed = 12696,
+	item_dark_carnival_affix_gyrocopter_call_down_AbilityCooldown_AbilityManaCost = 12712,
 	item_dark_carnival_affix_gyrocopter_call_down_level = 12713,
 	item_dark_carnival_affix_gyrocopter_call_down_radius_slow = 12710,
 	item_dark_carnival_affix_gyrocopter_call_down_total_strikes = 12711,
+	item_dark_carnival_affix_gyrocopter_flak_cannon_AbilityCooldown_AbilityManaCost = 12707,
 	item_dark_carnival_affix_gyrocopter_flak_cannon_additional_targets = 12706,
 	item_dark_carnival_affix_gyrocopter_flak_cannon_level = 12708,
 	item_dark_carnival_affix_gyrocopter_flak_cannon_max_attacks = 12705,
+	item_dark_carnival_affix_gyrocopter_homing_missile_AbilityChargeRestoreTime_AbilityManaCost = 12703,
 	item_dark_carnival_affix_gyrocopter_homing_missile_damage = 12702,
 	item_dark_carnival_affix_gyrocopter_homing_missile_damage_amplification = 12701,
 	item_dark_carnival_affix_gyrocopter_homing_missile_level = 12704,
+	item_dark_carnival_affix_gyrocopter_rocket_barrage_AbilityCooldown_AbilityManaCost = 12699,
 	item_dark_carnival_affix_gyrocopter_rocket_barrage_level = 12700,
 	item_dark_carnival_affix_gyrocopter_rocket_barrage_radius = 12697,
 	item_dark_carnival_affix_gyrocopter_rocket_barrage_rockets_per_second = 12698,
 	item_dark_carnival_affix_gyrocopter_side_gunner_spawn_ability_dc_num_sidegunners = 12880,
 	item_dark_carnival_affix_gyrocopter_side_gunner_spawn_ability_dc_sidegunner_fire_rate = 12892,
+	item_dark_carnival_affix_hoodwink_acorn_shot_AbilityCooldown_AbilityManaCost = 12447,
 	item_dark_carnival_affix_hoodwink_acorn_shot_base_damage_pct = 12446,
 	item_dark_carnival_affix_hoodwink_acorn_shot_bounce_count = 12445,
 	item_dark_carnival_affix_hoodwink_acorn_shot_level = 12448,
+	item_dark_carnival_affix_hoodwink_bushwack_AbilityCooldown_AbilityManaCost = 12451,
 	item_dark_carnival_affix_hoodwink_bushwack_total_damage = 12450,
 	item_dark_carnival_affix_hoodwink_bushwack_trap_radius = 12449,
 	item_dark_carnival_affix_hoodwink_bushwhack_level = 12452,
+	item_dark_carnival_affix_hoodwink_decoy_AbilityCooldown_AbilityManaCost = 12462,
 	item_dark_carnival_affix_hoodwink_decoy_sharpshooter_damage_pct_detonate_radius = 12463,
+	item_dark_carnival_affix_hoodwink_hunters_boomerang_AbilityCooldown_AbilityManaCost = 12461,
 	item_dark_carnival_affix_hoodwink_hunters_boomerang_damage_spell_amp = 12460,
 	item_dark_carnival_affix_hoodwink_mistwoods_wayfarer_redirect_chance = 12459,
 	item_dark_carnival_affix_hoodwink_scurry_duration = 12454,
 	item_dark_carnival_affix_hoodwink_scurry_level = 12455,
 	item_dark_carnival_affix_hoodwink_scurry_movement_speed_pct = 12453,
+	item_dark_carnival_affix_hoodwink_sharpshooter_AbilityCooldown_AbilityManaCost = 12457,
 	item_dark_carnival_affix_hoodwink_sharpshooter_level = 12458,
 	item_dark_carnival_affix_hoodwink_sharpshooter_max_damage = 12456,
+	item_dark_carnival_affix_invoker_alacrity_AbilityCooldown_AbilityManaCost = 12824,
 	item_dark_carnival_affix_invoker_alacrity_bonus_attack_speed_duration = 12825,
+	item_dark_carnival_affix_invoker_chaos_meteor_AbilityCooldown_AbilityManaCost = 12826,
 	item_dark_carnival_affix_invoker_chaos_meteor_burn_dps_travel_distance = 12827,
+	item_dark_carnival_affix_invoker_cold_snap_dc_AbilityCooldown_AbilityManaCost = 12815,
 	item_dark_carnival_affix_invoker_cold_snap_dc_freeze_damage_duration = 12816,
+	item_dark_carnival_affix_invoker_deafening_blast_AbilityCooldown_AbilityManaCost = 12834,
 	item_dark_carnival_affix_invoker_deafening_blast_damage_knockback_duration = 12835,
+	item_dark_carnival_affix_invoker_emp_dc_AbilityCooldown_AbilityManaCost = 12821,
 	item_dark_carnival_affix_invoker_emp_dc_area_of_effect = 12823,
 	item_dark_carnival_affix_invoker_emp_dc_mana_restore_damage = 12822,
 	item_dark_carnival_affix_invoker_exort_level = 12814,
+	item_dark_carnival_affix_invoker_forge_spirit_AbilityCooldown_AbilityManaCost = 12830,
+	item_dark_carnival_affix_invoker_forge_spirit_spirit_count = 13498,
 	item_dark_carnival_affix_invoker_forge_spirit_spirit_damage_spirit_hp = 12831,
+	item_dark_carnival_affix_invoker_ghost_walk_AbilityCooldown_AbilityManaCost = 12817,
 	item_dark_carnival_affix_invoker_ghost_walk_self_slow_health_regen = 12818,
+	item_dark_carnival_affix_invoker_ice_wall_AbilityCooldown_AbilityManaCost = 12832,
 	item_dark_carnival_affix_invoker_ice_wall_damage_per_second_duration = 12833,
 	item_dark_carnival_affix_invoker_quas_level = 12812,
+	item_dark_carnival_affix_invoker_sun_strike_dc_AbilityCooldown_AbilityManaCost = 12828,
 	item_dark_carnival_affix_invoker_sun_strike_dc_area_of_effect_damage = 12829,
+	item_dark_carnival_affix_invoker_tornado_dc_AbilityCooldown_AbilityManaCost = 12819,
 	item_dark_carnival_affix_invoker_tornado_dc_base_damage_travel_distance = 12820,
 	item_dark_carnival_affix_invoker_wex_level = 12813,
 	item_dark_carnival_affix_item_active_bonus = 12874,
 	item_dark_carnival_affix_item_extra_charge = 12875,
 	item_dark_carnival_affix_item_stat_bonus = 12873,
+	item_dark_carnival_affix_keeper_of_the_light_blinding_light_AbilityCooldown_AbilityManaCost = 12972,
+	item_dark_carnival_affix_keeper_of_the_light_blinding_light_damage = 12958,
 	item_dark_carnival_affix_keeper_of_the_light_blinding_light_duration = 12965,
 	item_dark_carnival_affix_keeper_of_the_light_blinding_light_level = 12974,
-	item_dark_carnival_affix_keeper_of_the_light_blinding_light_miss_rate = 12958,
 	item_dark_carnival_affix_keeper_of_the_light_bright_speed_movement_speed_bonus = 13341,
+	item_dark_carnival_affix_keeper_of_the_light_chakra_magic_AbilityCooldown = 13024,
 	item_dark_carnival_affix_keeper_of_the_light_chakra_magic_cooldown_reduction = 13023,
 	item_dark_carnival_affix_keeper_of_the_light_chakra_magic_level = 13026,
 	item_dark_carnival_affix_keeper_of_the_light_chakra_magic_mana_restore = 13022,
+	item_dark_carnival_affix_keeper_of_the_light_illuminate_AbilityCooldown_AbilityManaCost = 12951,
 	item_dark_carnival_affix_keeper_of_the_light_illuminate_range = 12948,
 	item_dark_carnival_affix_keeper_of_the_light_illuminate_total_damage = 12943,
+	item_dark_carnival_affix_keeper_of_the_light_spirit_form_AbilityCooldown_AbilityManaCost = 13293,
 	item_dark_carnival_affix_keeper_of_the_light_spirit_form_duration = 13179,
 	item_dark_carnival_affix_keeper_of_the_light_spirit_form_illuminate_heal = 13180,
 	item_dark_carnival_affix_keeper_of_the_light_spirit_form_level = 13301,
 	item_dark_carnival_affix_keeper_of_the_light_will_o_wisp_wisp_damage = 13332,
+	item_dark_carnival_affix_kez_echo_slash_falcon_rush_AbilityCooldown_AbilityManaCost = 12523,
 	item_dark_carnival_affix_kez_echo_slash_falcon_rush_level = 12524,
 	item_dark_carnival_affix_kez_echo_slash_katana_echo_damage = 12522,
 	item_dark_carnival_affix_kez_echo_slash_katana_strikes = 12521,
 	item_dark_carnival_affix_kez_falcon_rush_base_echo_damage = 12526,
 	item_dark_carnival_affix_kez_falcon_rush_duration = 12525,
 	item_dark_carnival_affix_kez_grappling_claw_cast_range_speed = 12527,
+	item_dark_carnival_affix_kez_grappling_claw_talon_toss_AbilityCooldown_AbilityManaCost = 12528,
 	item_dark_carnival_affix_kez_grappling_claw_talon_toss_level = 12529,
 	item_dark_carnival_affix_kez_kazurai_katana_katana_bleed_attack_damage_pct = 12532,
+	item_dark_carnival_affix_kez_kazurai_katana_shodo_sai_AbilityCooldown_AbilityManaCost = 12536,
 	item_dark_carnival_affix_kez_kazurai_katana_shodo_sai_level = 12533,
 	item_dark_carnival_affix_kez_raptor_dance_radius = 12538,
+	item_dark_carnival_affix_kez_raptor_dance_ravens_veil_AbilityCooldown_AbilityManaCost = 12539,
 	item_dark_carnival_affix_kez_raptor_dance_ravens_veil_level = 12540,
 	item_dark_carnival_affix_kez_raptor_dance_strikes = 12537,
 	item_dark_carnival_affix_kez_ravens_veil_duration_ms = 12628,
@@ -548,15 +633,20 @@ return {
 	item_dark_carnival_affix_kez_shodo_sai_sai_proc_vuln_chance = 12535,
 	item_dark_carnival_affix_kez_talon_toss_bounces = 12531,
 	item_dark_carnival_affix_kez_talon_toss_damage = 12530,
+	item_dark_carnival_affix_kunkka_admirals_rum_ghostship_absorb_AbilityCooldown = 12733,
+	item_dark_carnival_affix_kunkka_ghostship_AbilityCooldown_AbilityManaCost = 12747,
+	item_dark_carnival_affix_kunkka_ghostship_AbilityDamage = 12745,
 	item_dark_carnival_affix_kunkka_ghostship_cannon_ball_damage_pct = 12753,
 	item_dark_carnival_affix_kunkka_ghostship_fleet_count = 12751,
 	item_dark_carnival_affix_kunkka_ghostship_level = 12748,
 	item_dark_carnival_affix_kunkka_ghostship_width_stun_duration = 12746,
 	item_dark_carnival_affix_kunkka_tidal_wave_damage = 12749,
 	item_dark_carnival_affix_kunkka_tidal_wave_radius_duration = 12750,
+	item_dark_carnival_affix_kunkka_tidebringer_AbilityCooldown = 12740,
 	item_dark_carnival_affix_kunkka_tidebringer_cleave_distance = 12739,
 	item_dark_carnival_affix_kunkka_tidebringer_damage_bonus_cleave_damage = 12738,
 	item_dark_carnival_affix_kunkka_tidebringer_level = 12741,
+	item_dark_carnival_affix_kunkka_torrent_AbilityCooldown_AbilityManaCost = 12736,
 	item_dark_carnival_affix_kunkka_torrent_level = 12737,
 	item_dark_carnival_affix_kunkka_torrent_radius_movespeed_bonus = 12735,
 	item_dark_carnival_affix_kunkka_torrent_torrent_damage = 12734,
@@ -564,6 +654,7 @@ return {
 	item_dark_carnival_affix_kunkka_x_marks_the_spot_level = 12742,
 	item_dark_carnival_affix_kunkka_x_marks_the_spot_return_damage = 12743,
 	item_dark_carnival_affix_largo_amphibian_rhapsody_level = 12572,
+	item_dark_carnival_affix_largo_catchy_lick_AbilityCooldown_AbilityManaCost = 12559,
 	item_dark_carnival_affix_largo_catchy_lick_damage = 12558,
 	item_dark_carnival_affix_largo_catchy_lick_level = 12562,
 	item_dark_carnival_affix_largo_catchy_lick_pull_cast_range = 12561,
@@ -573,10 +664,12 @@ return {
 	item_dark_carnival_affix_largo_double_time = 12575,
 	item_dark_carnival_affix_largo_encore_buff_amplification = 12557,
 	item_dark_carnival_affix_largo_fight_song = 12573,
+	item_dark_carnival_affix_largo_frogstomp_AbilityCooldown_AbilityManaCost = 12565,
 	item_dark_carnival_affix_largo_frogstomp_level = 12566,
 	item_dark_carnival_affix_largo_frogstomp_radius = 12563,
 	item_dark_carnival_affix_largo_frogstomp_total_ticks = 12564,
 	item_dark_carnival_affix_largo_healing_song = 12574,
+	item_dark_carnival_affix_legion_commander_gladiators_unite_AbilityCooldown_AbilityManaCost = 12515,
 	item_dark_carnival_affix_legion_commander_gladiators_unite_bonus_damage = 12514,
 	item_dark_carnival_affix_legion_commander_gladiators_unite_level = 12516,
 	item_dark_carnival_affix_legion_commander_gladiators_unite_radius_duration = 12896,
@@ -584,6 +677,7 @@ return {
 	item_dark_carnival_affix_legion_commander_moment_of_courage_level = 12511,
 	item_dark_carnival_affix_legion_commander_moment_of_courage_secondary_attack_damage = 12510,
 	item_dark_carnival_affix_legion_commander_outfight_them_armor = 12517,
+	item_dark_carnival_affix_legion_commander_overwhelming_odds_dc_AbilityCooldown_AbilityManaCost = 12501,
 	item_dark_carnival_affix_legion_commander_overwhelming_odds_dc_bonus_attack_speed = 12503,
 	item_dark_carnival_affix_legion_commander_overwhelming_odds_dc_damage_per_unit = 12502,
 	item_dark_carnival_affix_legion_commander_overwhelming_odds_dc_level = 12504,
@@ -594,6 +688,7 @@ return {
 	item_dark_carnival_affix_legion_commander_press_the_attack_level = 12508,
 	item_dark_carnival_affix_legion_commander_press_the_attack_move_speed = 12506,
 	item_dark_carnival_affix_legion_commander_press_the_attack_radius = 12520,
+	item_dark_carnival_affix_lina_dragon_slave_AbilityCooldown_AbilityManaCost = 12613,
 	item_dark_carnival_affix_lina_dragon_slave_damage = 12611,
 	item_dark_carnival_affix_lina_dragon_slave_level = 12614,
 	item_dark_carnival_affix_lina_dragon_slave_width = 12612,
@@ -602,8 +697,10 @@ return {
 	item_dark_carnival_affix_lina_fiery_soul_max_stacks = 12619,
 	item_dark_carnival_affix_lina_flame_cloak_flame_cloak_duration = 12625,
 	item_dark_carnival_affix_lina_flame_cloak_spell_amp_magic_resistance = 12626,
+	item_dark_carnival_affix_lina_laguna_blade_AbilityCooldown_AbilityManaCost = 12623,
 	item_dark_carnival_affix_lina_laguna_blade_damage = 12622,
 	item_dark_carnival_affix_lina_laguna_blade_level = 12624,
+	item_dark_carnival_affix_lina_light_strike_array_AbilityCooldown_AbilityManaCost = 12617,
 	item_dark_carnival_affix_lina_light_strike_array_aoe_stun_duration = 12616,
 	item_dark_carnival_affix_lina_light_strike_array_damage = 12615,
 	item_dark_carnival_affix_lina_light_strike_array_level = 12618,
@@ -612,17 +709,21 @@ return {
 	item_dark_carnival_affix_marci_bodyguard_level = 12867,
 	item_dark_carnival_affix_marci_bodyguard_lifesteal_pct = 12864,
 	item_dark_carnival_affix_marci_bodyguard_shared_barrier_duration = 12866,
+	item_dark_carnival_affix_marci_companion_run_AbilityCastRange = 12860,
+	item_dark_carnival_affix_marci_companion_run_AbilityCooldown_AbilityManaCost = 12862,
 	item_dark_carnival_affix_marci_companion_run_impact_damage_debuff_duration = 13010,
 	item_dark_carnival_affix_marci_companion_run_level = 12863,
+	item_dark_carnival_affix_marci_grapple_AbilityCooldown_AbilityManaCost = 12857,
 	item_dark_carnival_affix_marci_grapple_debuff_duration_movement_slow_pct_landing_radius = 12856,
 	item_dark_carnival_affix_marci_grapple_impact_damage = 12855,
 	item_dark_carnival_affix_marci_grapple_level = 12858,
 	item_dark_carnival_affix_marci_special_delivery_dc_radius_damage = 13012,
+	item_dark_carnival_affix_marci_unleash_AbilityCooldown_AbilityManaCost = 12871,
 	item_dark_carnival_affix_marci_unleash_duration_charges_per_flurry = 13013,
 	item_dark_carnival_affix_marci_unleash_level = 12872,
 	item_dark_carnival_affix_marci_unleash_pulse_radius_pulse_damage = 12870,
+	item_dark_carnival_affix_mars_arena_of_blood_dc_AbilityCooldown_AbilityManaCost = 13377,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_arena_kill_buff = 13405,
-	item_dark_carnival_affix_mars_arena_of_blood_dc_duration = 13375,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_health_regen = 13376,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_level = 13378,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_spear_damage = 13374,
@@ -630,26 +731,31 @@ return {
 	item_dark_carnival_affix_mars_bulwark_dc_physical_damage_reduction = 13370,
 	item_dark_carnival_affix_mars_bulwark_dc_redirect_speed_penatly = 13371,
 	item_dark_carnival_affix_mars_dauntless_dc_regen_pct = 13373,
+	item_dark_carnival_affix_mars_gods_rebuke_dc_AbilityCooldown_AbilityManaCost = 13368,
 	item_dark_carnival_affix_mars_gods_rebuke_dc_crit_mult = 13366,
 	item_dark_carnival_affix_mars_gods_rebuke_dc_level = 13369,
 	item_dark_carnival_affix_mars_gods_rebuke_dc_radius = 13367,
+	item_dark_carnival_affix_mars_spear_dc_AbilityCooldown_AbilityManaCost = 13364,
 	item_dark_carnival_affix_mars_spear_dc_damage = 13362,
 	item_dark_carnival_affix_mars_spear_dc_level = 13365,
-	item_dark_carnival_affix_mars_spear_dc_max_impale_captains = 13380,
 	item_dark_carnival_affix_mars_spear_dc_shard_dps = 13379,
 	item_dark_carnival_affix_mars_spear_dc_stun_duration = 13363,
+	item_dark_carnival_affix_mirana_arrow_AbilityCooldown_AbilityManaCost = 12601,
 	item_dark_carnival_affix_mirana_arrow_arrow_bonus_damage = 12600,
 	item_dark_carnival_affix_mirana_arrow_level = 12602,
 	item_dark_carnival_affix_mirana_celestial_quiver_bonus_damage = 12594,
 	item_dark_carnival_affix_mirana_leap_additional_charges = 12603,
 	item_dark_carnival_affix_mirana_leap_level = 12605,
 	item_dark_carnival_affix_mirana_leap_speedbonus = 12604,
+	item_dark_carnival_affix_mirana_solar_flare_AbilityCooldown_AbilityManaCost = 12608,
 	item_dark_carnival_affix_mirana_solar_flare_duration = 12607,
 	item_dark_carnival_affix_mirana_solar_flare_level = 12609,
 	item_dark_carnival_affix_mirana_solar_flare_max_attack_speed_increase_max_damage_increase = 12606,
+	item_dark_carnival_affix_mirana_starfall_AbilityCooldown_AbilityManaCost = 12598,
 	item_dark_carnival_affix_mirana_starfall_damage = 12596,
 	item_dark_carnival_affix_mirana_starfall_level = 12599,
 	item_dark_carnival_affix_mirana_starfall_radius = 12597,
+	item_dark_carnival_affix_muerta_dead_shot_AbilityCooldown_AbilityManaCost = 12468,
 	item_dark_carnival_affix_muerta_dead_shot_damage = 12469,
 	item_dark_carnival_affix_muerta_dead_shot_level = 12471,
 	item_dark_carnival_affix_muerta_dead_shot_radius = 12470,
@@ -657,27 +763,36 @@ return {
 	item_dark_carnival_affix_muerta_gunslinger_bonus_damage = 12474,
 	item_dark_carnival_affix_muerta_gunslinger_double_shot_chance = 12473,
 	item_dark_carnival_affix_muerta_gunslinger_level = 12475,
+	item_dark_carnival_affix_muerta_pierce_the_veil_AbilityCooldown_AbilityManaCost = 12476,
 	item_dark_carnival_affix_muerta_pierce_the_veil_base_damage_percent = 12478,
 	item_dark_carnival_affix_muerta_pierce_the_veil_duration = 12477,
 	item_dark_carnival_affix_muerta_pierce_the_veil_level = 12479,
+	item_dark_carnival_affix_muerta_spectral_blast_AbilityCooldown_AbilityManaCost = 12481,
 	item_dark_carnival_affix_muerta_spectral_blast_damage_knockback_distance = 12482,
 	item_dark_carnival_affix_muerta_supernatural_spell_amp_per_round = 12480,
+	item_dark_carnival_affix_muerta_the_calling_AbilityCooldown_AbilityManaCost = 12472,
 	item_dark_carnival_affix_muerta_the_calling_damage = 12467,
 	item_dark_carnival_affix_muerta_the_calling_dead_zone_distance = 12465,
 	item_dark_carnival_affix_muerta_the_calling_level = 12466,
 	item_dark_carnival_affix_muerta_the_calling_num_revenants = 12464,
 	item_dark_carnival_affix_oracle_diviners_deck_dc_cards_pulled = 13255,
+	item_dark_carnival_affix_oracle_false_promise_dc_AbilityCooldown_AbilityManaCost = 13270,
 	item_dark_carnival_affix_oracle_false_promise_dc_duration = 13268,
 	item_dark_carnival_affix_oracle_false_promise_dc_heal_amp_pct = 13269,
 	item_dark_carnival_affix_oracle_false_promise_dc_level = 13271,
+	item_dark_carnival_affix_oracle_fates_edict_dc_AbilityCastRange_AbilityManaCost = 13263,
+	item_dark_carnival_affix_oracle_fates_edict_dc_AbilityChargeRestoreTime = 13262,
 	item_dark_carnival_affix_oracle_fates_edict_dc_damage_reduction_pct = 13260,
 	item_dark_carnival_affix_oracle_fates_edict_dc_duration = 13261,
+	item_dark_carnival_affix_oracle_fortunes_end_dc_AbilityCooldown_AbilityManaCost = 13258,
 	item_dark_carnival_affix_oracle_fortunes_end_dc_damage = 13256,
 	item_dark_carnival_affix_oracle_fortunes_end_dc_level = 13259,
 	item_dark_carnival_affix_oracle_fortunes_end_dc_purge_duration_radius = 13257,
+	item_dark_carnival_affix_oracle_purifying_flames_dc_AbilityCooldown_AbilityManaCost = 13266,
 	item_dark_carnival_affix_oracle_purifying_flames_dc_damage = 13264,
 	item_dark_carnival_affix_oracle_purifying_flames_dc_heal_per_second = 13265,
 	item_dark_carnival_affix_oracle_purifying_flames_dc_level = 13267,
+	item_dark_carnival_affix_oracle_rain_of_destiny_dc_AbilityCooldown_AbilityManaCost = 13279,
 	item_dark_carnival_affix_oracle_rain_of_destiny_dc_damage_duration_radius = 13272,
 	item_dark_carnival_affix_relic_adepts_talon_lifesteal = 12978,
 	item_dark_carnival_affix_relic_admirals_cutlass_cleave_size = 12908,
@@ -687,6 +802,7 @@ return {
 	item_dark_carnival_affix_relic_arcane_bolt_cooldown = 13289,
 	item_dark_carnival_affix_relic_arcane_bolt_damage = 12925,
 	item_dark_carnival_affix_relic_arctic_coat_range_speed = 12941,
+	item_dark_carnival_affix_relic_attunement_core_duration_AbilityCooldown = 13238,
 	item_dark_carnival_affix_relic_autocannon_interval = 13089,
 	item_dark_carnival_affix_relic_aviators_radio_power = 12942,
 	item_dark_carnival_affix_relic_bandits_net_duration_interval = 12931,
@@ -700,6 +816,7 @@ return {
 	item_dark_carnival_affix_relic_blade_dance_swiftslash = 12912,
 	item_dark_carnival_affix_relic_bladed_fletchettes_attack_damage_pct = 13401,
 	item_dark_carnival_affix_relic_blastfire_wraith_num_attacks = 13237,
+	item_dark_carnival_affix_relic_bloated_bilesac_impact_pct = 13490,
 	item_dark_carnival_affix_relic_bloody_stew_ally_heal_pct = 13034,
 	item_dark_carnival_affix_relic_bombastic_ordnance_aoe = 13069,
 	item_dark_carnival_affix_relic_bone_guard_archers = 13295,
@@ -727,6 +844,7 @@ return {
 	item_dark_carnival_affix_relic_counter_helix_radius = 13299,
 	item_dark_carnival_affix_relic_curiosity_amp = 13300,
 	item_dark_carnival_affix_relic_curiosity_gain = 12915,
+	item_dark_carnival_affix_relic_curse_whistle_lifesteal_pct = 13492,
 	item_dark_carnival_affix_relic_damathryx_belt_heal = 12956,
 	item_dark_carnival_affix_relic_dancing_dragon_cast_range = 12982,
 	item_dark_carnival_affix_relic_dark_rift_scythe_cleave = 13284,
@@ -745,11 +863,13 @@ return {
 	item_dark_carnival_affix_relic_eldwurms_heart_duration = 12879,
 	item_dark_carnival_affix_relic_eldwurms_heart_splash = 12848,
 	item_dark_carnival_affix_relic_emberfall_gauntlets_attack_damage_burn_duration = 13241,
+	item_dark_carnival_affix_relic_engorgers_orb_aoe_per_kill = 13493,
 	item_dark_carnival_affix_relic_executioners_whetstone_damage_per_creep = 13029,
 	item_dark_carnival_affix_relic_false_prophets_manuscripts_damage_amp = 13278,
 	item_dark_carnival_affix_relic_fatal_bonds_duration = 13312,
 	item_dark_carnival_affix_relic_fatal_bonds_share = 13311,
 	item_dark_carnival_affix_relic_fatespinners_threads_reflect_damage_pct = 13184,
+	item_dark_carnival_affix_relic_fertile_wraps_spawn_chance = 13491,
 	item_dark_carnival_affix_relic_fire_remnant_damage = 13025,
 	item_dark_carnival_affix_relic_fire_remnant_radius = 13322,
 	item_dark_carnival_affix_relic_flak_bombs_damage_pct_stun_duration = 13080,
@@ -764,6 +884,7 @@ return {
 	item_dark_carnival_affix_relic_frosty_locket_damage = 12934,
 	item_dark_carnival_affix_relic_gatling_core_attack_speed = 12895,
 	item_dark_carnival_affix_relic_gatling_core_stacks = 12922,
+	item_dark_carnival_affix_relic_gleaming_hammer_solar_guardian_pct = 13442,
 	item_dark_carnival_affix_relic_goblins_greed_gold = 12899,
 	item_dark_carnival_affix_relic_gorgons_gem_mana_leech = 12891,
 	item_dark_carnival_affix_relic_gravediggers_cloak_heal = 13156,
@@ -819,6 +940,7 @@ return {
 	item_dark_carnival_affix_relic_prayer_beads_additional_heroes = 13328,
 	item_dark_carnival_affix_relic_proximity_mine_damage = 13305,
 	item_dark_carnival_affix_relic_proximity_mine_frequency = 13306,
+	item_dark_carnival_affix_relic_pulsar_explosion_break_of_dawn_duration = 13445,
 	item_dark_carnival_affix_relic_purification_damage = 12924,
 	item_dark_carnival_affix_relic_purification_radius = 13288,
 	item_dark_carnival_affix_relic_pyrebrand_damage = 12936,
@@ -829,6 +951,7 @@ return {
 	item_dark_carnival_affix_relic_rampage_paws_interval = 13208,
 	item_dark_carnival_affix_relic_red_mist_war_drum_active_duration = 13027,
 	item_dark_carnival_affix_relic_resonant_uchigatana_width = 13053,
+	item_dark_carnival_affix_relic_resounding_gong_duration_attack_speed_damage = 13499,
 	item_dark_carnival_affix_relic_restless_round_duration = 13059,
 	item_dark_carnival_affix_relic_revenant_charm_base_attack_time = 13055,
 	item_dark_carnival_affix_relic_reverberating_gloves_attack_speed_pct = 13096,
@@ -853,6 +976,7 @@ return {
 	item_dark_carnival_affix_relic_side_gunner_fire_rate = 12838,
 	item_dark_carnival_affix_relic_side_gunner_gunners = 12889,
 	item_dark_carnival_affix_relic_smoldering_soul_burn_power = 12984,
+	item_dark_carnival_affix_relic_solar_battery_bonuses = 13446,
 	item_dark_carnival_affix_relic_solar_mirror_chill_damage_duration = 13242,
 	item_dark_carnival_affix_relic_spare_coil_attack_rate = 13065,
 	item_dark_carnival_affix_relic_spectral_prowlers_damage = 12917,
@@ -875,6 +999,7 @@ return {
 	item_dark_carnival_affix_relic_sun_beam_heal = 13308,
 	item_dark_carnival_affix_relic_sunbreeze_twine_buff_duration = 13399,
 	item_dark_carnival_affix_relic_sunburst_quiver_charges = 12836,
+	item_dark_carnival_affix_relic_sunward_armor_counter_chance = 13447,
 	item_dark_carnival_affix_relic_supernova_burn = 13081,
 	item_dark_carnival_affix_relic_supernova_egg = 13282,
 	item_dark_carnival_affix_relic_swan_song_score_explosion_pct = 13104,
@@ -904,7 +1029,8 @@ return {
 	item_dark_carnival_affix_relic_wingmans_badge_count = 12977,
 	item_dark_carnival_affix_relic_wisp_spirits_count = 13309,
 	item_dark_carnival_affix_relic_wisp_spirits_damage = 13310,
-	item_dark_carnival_affix_relic_wizards_staff_health_restoration_pct = 13329,
+	item_dark_carnival_affix_relic_wizards_staff_empower_duration = 13441,
+	item_dark_carnival_affix_relic_wizards_staff_empower_pct = 13440,
 	item_dark_carnival_affix_shredder_chakram_damage = 12674,
 	item_dark_carnival_affix_shredder_chakram_level = 12675,
 	item_dark_carnival_affix_shredder_chakram_radius = 12673,
@@ -915,25 +1041,34 @@ return {
 	item_dark_carnival_affix_shredder_reactive_armor_level = 12672,
 	item_dark_carnival_affix_shredder_reactive_armor_stack_duration = 12671,
 	item_dark_carnival_affix_shredder_reactive_armor_stack_limit = 12670,
+	item_dark_carnival_affix_shredder_timber_chain_AbilityCastRange_speed = 12665,
+	item_dark_carnival_affix_shredder_timber_chain_AbilityCooldown_AbilityManaCost = 12667,
 	item_dark_carnival_affix_shredder_timber_chain_level = 12668,
 	item_dark_carnival_affix_shredder_timber_chain_radius_damage = 12666,
 	item_dark_carnival_affix_shredder_twisted_chakram_range = 13412,
+	item_dark_carnival_affix_shredder_whirling_death_AbilityCooldown_AbilityManaCost = 12663,
 	item_dark_carnival_affix_shredder_whirling_death_damage_tree_damage_scale = 12662,
 	item_dark_carnival_affix_shredder_whirling_death_level = 12664,
 	item_dark_carnival_affix_shredder_whirling_death_radius = 12661,
 	item_dark_carnival_affix_snapfire_boomstick_damage_amp_max = 12576,
+	item_dark_carnival_affix_snapfire_firesnap_cookie_AbilityCooldown_AbilityManaCost = 12583,
 	item_dark_carnival_affix_snapfire_firesnap_cookie_impact_damage_target_heal = 12581,
 	item_dark_carnival_affix_snapfire_firesnap_cookie_impact_radius = 12582,
 	item_dark_carnival_affix_snapfire_firesnap_cookie_level = 12584,
+	item_dark_carnival_affix_snapfire_lil_shredder_AbilityCooldown_AbilityManaCost = 12587,
 	item_dark_carnival_affix_snapfire_lil_shredder_buffed_attacks = 12586,
 	item_dark_carnival_affix_snapfire_lil_shredder_damage = 12585,
 	item_dark_carnival_affix_snapfire_lil_shredder_level = 12588,
+	item_dark_carnival_affix_snapfire_mortimer_kisses_AbilityCooldown_AbilityManaCost = 12592,
 	item_dark_carnival_affix_snapfire_mortimer_kisses_burn_ground_duration_impact_radius = 12590,
 	item_dark_carnival_affix_snapfire_mortimer_kisses_damage_per_impact_burn_damage = 12589,
 	item_dark_carnival_affix_snapfire_mortimer_kisses_level = 12593,
 	item_dark_carnival_affix_snapfire_mortimer_kisses_projectile_count = 12591,
+	item_dark_carnival_affix_snapfire_scatterblast_AbilityCastRange = 12578,
+	item_dark_carnival_affix_snapfire_scatterblast_AbilityCooldown_AbilityManaCost = 12579,
 	item_dark_carnival_affix_snapfire_scatterblast_damage = 12577,
 	item_dark_carnival_affix_snapfire_scatterblast_level = 12580,
+	item_dark_carnival_affix_sniper_assassinate_AbilityCooldown_AbilityManaCost = 12954,
 	item_dark_carnival_affix_sniper_assassinate_damage = 12656,
 	item_dark_carnival_affix_sniper_assassinate_level = 12659,
 	item_dark_carnival_affix_sniper_concussive_grenade_damage_knockback_distance = 12955,
@@ -942,6 +1077,7 @@ return {
 	item_dark_carnival_affix_sniper_headshot_level = 12652,
 	item_dark_carnival_affix_sniper_headshot_proc_chance = 12651,
 	item_dark_carnival_affix_sniper_keen_scope_bonus_damage_for_range = 12645,
+	item_dark_carnival_affix_sniper_shrapnel_AbilityChargeRestoreTime_AbilityManaCost = 12648,
 	item_dark_carnival_affix_sniper_shrapnel_damage = 12646,
 	item_dark_carnival_affix_sniper_shrapnel_level = 12649,
 	item_dark_carnival_affix_sniper_shrapnel_radius = 12647,
@@ -949,20 +1085,26 @@ return {
 	item_dark_carnival_affix_sniper_take_aim_duration = 12654,
 	item_dark_carnival_affix_sniper_take_aim_level = 12655,
 	item_dark_carnival_affix_spirit_breaker_bull_rush_movespeed_percent = 13213,
+	item_dark_carnival_affix_spirit_breaker_bulldoze_AbilityCooldown_AbilityManaCost = 13144,
 	item_dark_carnival_affix_spirit_breaker_bulldoze_damage_barrier = 13153,
 	item_dark_carnival_affix_spirit_breaker_bulldoze_duration = 13143,
 	item_dark_carnival_affix_spirit_breaker_bulldoze_level = 13145,
 	item_dark_carnival_affix_spirit_breaker_bulldoze_movement_speed = 13142,
+	item_dark_carnival_affix_spirit_breaker_charge_of_darkness_AbilityCooldown_AbilityManaCost = 13140,
 	item_dark_carnival_affix_spirit_breaker_charge_of_darkness_level = 13141,
 	item_dark_carnival_affix_spirit_breaker_charge_of_darkness_movement_speed = 13139,
 	item_dark_carnival_affix_spirit_breaker_greater_bash_chance_pct = 13146,
 	item_dark_carnival_affix_spirit_breaker_greater_bash_damage = 13147,
+	item_dark_carnival_affix_spirit_breaker_greater_bash_debuff_immune_bonus_damage_pct = 13418,
 	item_dark_carnival_affix_spirit_breaker_greater_bash_level = 13148,
+	item_dark_carnival_affix_spirit_breaker_nether_strike_AbilityCastRange = 13149,
+	item_dark_carnival_affix_spirit_breaker_nether_strike_AbilityCooldown_AbilityManaCost = 13151,
 	item_dark_carnival_affix_spirit_breaker_nether_strike_damage = 13150,
 	item_dark_carnival_affix_spirit_breaker_nether_strike_level = 13152,
 	item_dark_carnival_affix_support_ability_hoodwink_acorn_shot = 12878,
 	item_dark_carnival_affix_support_adjacent = 12876,
 	item_dark_carnival_affix_support_all = 12877,
+	item_dark_carnival_affix_techies_land_mines_AbilityCharges_AbilityManaCost = 12497,
 	item_dark_carnival_affix_techies_land_mines_damage = 12498,
 	item_dark_carnival_affix_techies_land_mines_level = 12499,
 	item_dark_carnival_affix_techies_land_mines_radius = 12496,
@@ -971,12 +1113,15 @@ return {
 	item_dark_carnival_affix_techies_reactive_tazer_damage = 12489,
 	item_dark_carnival_affix_techies_reactive_tazer_duration = 12488,
 	item_dark_carnival_affix_techies_reactive_tazer_level = 12491,
+	item_dark_carnival_affix_techies_sticky_bomb_AbilityCooldown_AbilityManaCost = 12484,
 	item_dark_carnival_affix_techies_sticky_bomb_damage = 12485,
 	item_dark_carnival_affix_techies_sticky_bomb_level = 12487,
 	item_dark_carnival_affix_techies_sticky_bomb_radius = 12486,
+	item_dark_carnival_affix_techies_suicide_AbilityCooldown_AbilityManaCost = 12494,
 	item_dark_carnival_affix_techies_suicide_damage = 12493,
 	item_dark_carnival_affix_techies_suicide_level = 12495,
 	item_dark_carnival_affix_techies_suicide_radius = 12492,
+	item_dark_carnival_affix_troll_warlord_battle_trance_AbilityCooldown_AbilityManaCost = 12731,
 	item_dark_carnival_affix_troll_warlord_battle_trance_attack_speed = 12730,
 	item_dark_carnival_affix_troll_warlord_battle_trance_level = 12732,
 	item_dark_carnival_affix_troll_warlord_battle_trance_lifesteal = 12729,
@@ -989,21 +1134,28 @@ return {
 	item_dark_carnival_affix_troll_warlord_fervor_level = 12722,
 	item_dark_carnival_affix_troll_warlord_fervor_max_stacks = 12720,
 	item_dark_carnival_affix_troll_warlord_switch_stance_armor_per_interval = 12714,
+	item_dark_carnival_affix_troll_warlord_whirling_axes_AbilityCooldown_AbilityManaCost = 12718,
 	item_dark_carnival_affix_troll_warlord_whirling_axes_damage = 12715,
 	item_dark_carnival_affix_troll_warlord_whirling_axes_level = 12719,
 	item_dark_carnival_affix_troll_warlord_whirling_axes_range_radius = 12716,
+	item_dark_carnival_affix_ursa_earthshock_AbilityCooldown_AbilityManaCost = 13192,
+	item_dark_carnival_affix_ursa_earthshock_AbilityDamage = 13194,
 	item_dark_carnival_affix_ursa_earthshock_shock_radius_hop_distance = 13193,
+	item_dark_carnival_affix_ursa_enrage_AbilityCooldown = 13201,
 	item_dark_carnival_affix_ursa_enrage_damage_reduction = 13202,
 	item_dark_carnival_affix_ursa_enrage_duration = 13203,
 	item_dark_carnival_affix_ursa_fury_swipes_dc_bonus_reset_time = 13200,
 	item_dark_carnival_affix_ursa_fury_swipes_dc_damage_per_stack = 13198,
 	item_dark_carnival_affix_ursa_fury_swipes_dc_max_swipe_stack = 13199,
 	item_dark_carnival_affix_ursa_maul_health_as_damage_pct = 13191,
+	item_dark_carnival_affix_ursa_overpower_AbilityCooldown_AbilityManaCost = 13195,
 	item_dark_carnival_affix_ursa_overpower_attack_speed_bonus_pct = 13197,
 	item_dark_carnival_affix_ursa_overpower_max_attacks = 13196,
+	item_dark_carnival_affix_venomancer_noxious_plague_AbilityCooldown_AbilityManaCost = 12553,
 	item_dark_carnival_affix_venomancer_noxious_plague_impact_damage = 12555,
 	item_dark_carnival_affix_venomancer_noxious_plague_level = 12556,
 	item_dark_carnival_affix_venomancer_noxious_plague_spread_count = 12554,
+	item_dark_carnival_affix_venomancer_plague_ward_AbilityCooldown_AbilityManaCost = 12549,
 	item_dark_carnival_affix_venomancer_plague_ward_level = 12551,
 	item_dark_carnival_affix_venomancer_plague_ward_ward_base_damage = 12550,
 	item_dark_carnival_affix_venomancer_poison_sting_damage = 12552,
@@ -1011,30 +1163,44 @@ return {
 	item_dark_carnival_affix_venomancer_snakekiss_duration = 12547,
 	item_dark_carnival_affix_venomancer_snakekiss_heal = 12545,
 	item_dark_carnival_affix_venomancer_snakekiss_level = 12548,
+	item_dark_carnival_affix_venomancer_venomous_gale_AbilityCooldown_AbilityManaCost = 12541,
 	item_dark_carnival_affix_venomancer_venomous_gale_cast_range_speed = 12542,
 	item_dark_carnival_affix_venomancer_venomous_gale_level = 12544,
 	item_dark_carnival_affix_venomancer_venomous_gale_strike_damage_tick_damage = 12543,
+	item_dark_carnival_affix_void_spirit_aether_remnant_dc_AbilityCooldown_AbilityManaCost = 12799,
 	item_dark_carnival_affix_void_spirit_aether_remnant_dc_impact_damage = 12797,
 	item_dark_carnival_affix_void_spirit_aether_remnant_dc_level = 12800,
 	item_dark_carnival_affix_void_spirit_aether_remnant_dc_pull_duration = 12798,
+	item_dark_carnival_affix_void_spirit_astral_step_AbilityChargeRestoreTime_AbilityManaCost = 12810,
 	item_dark_carnival_affix_void_spirit_astral_step_level = 12811,
 	item_dark_carnival_affix_void_spirit_astral_step_max_travel_distance = 12808,
 	item_dark_carnival_affix_void_spirit_astral_step_pop_damage_movement_slow = 12809,
+	item_dark_carnival_affix_void_spirit_dissimilate_AbilityCooldown_AbilityManaCost = 12802,
 	item_dark_carnival_affix_void_spirit_dissimilate_damage = 12801,
 	item_dark_carnival_affix_void_spirit_dissimilate_level = 12803,
 	item_dark_carnival_affix_void_spirit_intrinsic_edge_dc_stat_bonus = 12796,
+	item_dark_carnival_affix_void_spirit_resonant_pulse_dc_AbilityCooldown_AbilityManaCost = 12806,
 	item_dark_carnival_affix_void_spirit_resonant_pulse_dc_barrier = 12805,
 	item_dark_carnival_affix_void_spirit_resonant_pulse_dc_damage = 12804,
 	item_dark_carnival_affix_void_spirit_resonant_pulse_dc_level = 12807,
+	item_dark_carnival_affix_void_spirit_resonant_pulse_dc_max_charges = 12177,
+	item_dark_carnival_affix_void_spirit_resonant_pulse_dc_scepter_mark_pct = 12176,
+	item_dark_carnival_affix_windrunner_focusfire_dc_AbilityCooldown_AbilityManaCost = 13397,
+	item_dark_carnival_affix_windrunner_focusfire_dc_AbilityDuration = 13396,
 	item_dark_carnival_affix_windrunner_focusfire_dc_focusfire_damage_reduction = 13395,
 	item_dark_carnival_affix_windrunner_focusfire_dc_level = 13398,
+	item_dark_carnival_affix_windrunner_powershot_dc_AbilityCooldown_AbilityManaCost = 13389,
+	item_dark_carnival_affix_windrunner_powershot_dc_arrow_width_arrow_range_AbilityCastRange = 13388,
 	item_dark_carnival_affix_windrunner_powershot_dc_level = 13390,
 	item_dark_carnival_affix_windrunner_powershot_dc_slow_slow_duration = 13387,
+	item_dark_carnival_affix_windrunner_shackleshot_dc_AbilityCooldown_AbilityManaCost = 13384,
+	item_dark_carnival_affix_windrunner_shackleshot_dc_damage_amplification = 13385,
 	item_dark_carnival_affix_windrunner_shackleshot_dc_level = 13386,
-	item_dark_carnival_affix_windrunner_shackleshot_dc_shackle_distance = 13385,
 	item_dark_carnival_affix_windrunner_shackleshot_dc_stun_duration = 13383,
 	item_dark_carnival_affix_windrunner_tailwind_dc_duration = 13381,
 	item_dark_carnival_affix_windrunner_tailwind_dc_movespeed_bonus_max_movespeed = 13382,
+	item_dark_carnival_affix_windrunner_windrun_dc_AbilityCooldown_AbilityManaCost = 13393,
+	item_dark_carnival_affix_windrunner_windrun_dc_AbilityDuration = 13392,
 	item_dark_carnival_affix_windrunner_windrun_dc_level = 13394,
 	item_dark_carnival_affix_windrunner_windrun_dc_movespeed_bonus_pct = 13391,
 	item_dark_carnival_attribute_tome_pickup = 12239,
@@ -1065,6 +1231,7 @@ return {
 	item_dark_carnival_relic_blade_dance = 12397,
 	item_dark_carnival_relic_bladed_fletchettes = 13344,
 	item_dark_carnival_relic_blastfire_wraith = 13172,
+	item_dark_carnival_relic_bloated_bilesac = 13486,
 	item_dark_carnival_relic_bloody_stew = 13033,
 	item_dark_carnival_relic_bombastic_ordnance = 13068,
 	item_dark_carnival_relic_bone_guard = 12398,
@@ -1086,6 +1253,7 @@ return {
 	item_dark_carnival_relic_conifer_caltrops = 12405,
 	item_dark_carnival_relic_counter_helix = 12415,
 	item_dark_carnival_relic_curiosity = 12419,
+	item_dark_carnival_relic_curse_whistle = 13488,
 	item_dark_carnival_relic_damathryx_belt = 12425,
 	item_dark_carnival_relic_dancing_dragon = 12433,
 	item_dark_carnival_relic_dark_rift_scythe = 12390,
@@ -1100,10 +1268,12 @@ return {
 	item_dark_carnival_relic_drum_magazine = 13072,
 	item_dark_carnival_relic_eldwurms_heart = 12358,
 	item_dark_carnival_relic_emberfall_gauntlets = 13218,
+	item_dark_carnival_relic_engorgers_orb = 13489,
 	item_dark_carnival_relic_executioners_whetstone = 13020,
 	item_dark_carnival_relic_false_prophets_manuscripts = 13276,
 	item_dark_carnival_relic_fatal_bonds = 12513,
 	item_dark_carnival_relic_fatespinners_threads = 13274,
+	item_dark_carnival_relic_fertile_wraps = 13487,
 	item_dark_carnival_relic_fire_remnant = 13018,
 	item_dark_carnival_relic_flak_bombs = 13079,
 	item_dark_carnival_relic_flux_repulsor = 12105,
@@ -1114,6 +1284,7 @@ return {
 	item_dark_carnival_relic_frostbound_compass = 13187,
 	item_dark_carnival_relic_frosty_locket = 12407,
 	item_dark_carnival_relic_gatling_core = 12371,
+	item_dark_carnival_relic_gleaming_hammer = 13417,
 	item_dark_carnival_relic_goblins_greed = 12374,
 	item_dark_carnival_relic_gorgons_gem = 12367,
 	item_dark_carnival_relic_gravediggers_cloak = 13038,
@@ -1155,6 +1326,7 @@ return {
 	item_dark_carnival_relic_porters_gauntlets = 13127,
 	item_dark_carnival_relic_prayer_beads = 12920,
 	item_dark_carnival_relic_proximity_mine = 12423,
+	item_dark_carnival_relic_pulsar_explosion = 13443,
 	item_dark_carnival_relic_purification = 12393,
 	item_dark_carnival_relic_pyrebrand = 12409,
 	item_dark_carnival_relic_pyromancers_flint = 13275,
@@ -1186,6 +1358,7 @@ return {
 	item_dark_carnival_relic_shukuchi = 13154,
 	item_dark_carnival_relic_side_gunner = 12365,
 	item_dark_carnival_relic_smoldering_soul = 12435,
+	item_dark_carnival_relic_solar_battery = 13444,
 	item_dark_carnival_relic_solar_mirror = 13239,
 	item_dark_carnival_relic_spare_coil = 13064,
 	item_dark_carnival_relic_spectral_prowlers = 12368,
@@ -1203,6 +1376,7 @@ return {
 	item_dark_carnival_relic_sun_beam = 12416,
 	item_dark_carnival_relic_sunbreeze_twine = 13342,
 	item_dark_carnival_relic_sunburst_quiver = 12694,
+	item_dark_carnival_relic_sunward_armor = 13439,
 	item_dark_carnival_relic_supernova = 12388,
 	item_dark_carnival_relic_swan_song_score = 13103,
 	item_dark_carnival_relic_tag_team = 12392,
@@ -1226,6 +1400,7 @@ return {
 	item_dark_carnival_relic_wisp_spirits = 12859,
 	item_dark_carnival_relic_wizards_staff = 12923,
 	item_dark_carnival_scroll_of_aghanim = 12243,
+	item_dark_carnival_socket_tool_cleanse = 13380,
 	item_dark_carnival_socket_tool_duplicate = 12231,
 	item_dark_carnival_socket_tool_extract = 12229,
 	item_dark_carnival_socket_tool_upgrade = 12230,
@@ -1234,6 +1409,9 @@ return {
 	item_dark_carnival_unwavering_condition = 13165,
 	item_dark_carnival_xp_pickup = 12236,
 	item_dc_acorn_shot_tome = 12265,
+	item_dc_aghanim_scepter = 13501,
+	item_dc_apex = 13450,
+	item_dc_arcanists_armor = 13452,
 	item_dc_ballista = 12354,
 	item_dc_bandits_arbalest = 12267,
 	item_dc_boots_of_bearing = 12854,
@@ -1258,6 +1436,7 @@ return {
 	item_dc_ironwood_tree = 12273,
 	item_dc_keen_optic = 12346,
 	item_dc_khanda = 12724,
+	item_dc_mango_tree = 13502,
 	item_dc_minotaur_horn = 12657,
 	item_dc_mistwoods_striders = 12248,
 	item_dc_moment_of_courage_tome = 12260,
@@ -1272,6 +1451,7 @@ return {
 	item_dc_pyrebrand = 12256,
 	item_dc_quickening_charm = 12303,
 	item_dc_reactive_tazer_tome = 12277,
+	item_dc_repair_kit = 13503,
 	item_dc_revenants_tome = 12286,
 	item_dc_scurry_tome = 12246,
 	item_dc_sharpshooter_tome = 12268,
@@ -1287,6 +1467,8 @@ return {
 	item_dc_trident = 13244,
 	item_dc_unknown_antique = 12357,
 	item_dc_vambrace = 12328,
+	item_dc_vermillion_robe = 13456,
+	item_dc_vindicators_axe = 13454,
 	item_defiant_shell = 950,
 	item_demon_edge = 51,
 	item_demonicon = 370,
@@ -1575,6 +1757,8 @@ return {
 	item_recipe_dagon_3 = 198,
 	item_recipe_dagon_4 = 199,
 	item_recipe_dagon_5 = 200,
+	item_recipe_dc_apex = 13449,
+	item_recipe_dc_arcanists_armor = 13451,
 	item_recipe_dc_ballista = 12353,
 	item_recipe_dc_bandits_arbalest = 12266,
 	item_recipe_dc_boots_of_bearing = 12853,
@@ -1615,6 +1799,8 @@ return {
 	item_recipe_dc_trickster_cloak = 12341,
 	item_recipe_dc_trident = 13181,
 	item_recipe_dc_vambrace = 12327,
+	item_recipe_dc_vermillion_robe = 13455,
+	item_recipe_dc_vindicators_axe = 13453,
 	item_recipe_desolator = 167,
 	item_recipe_devastator = 1805,
 	item_recipe_diffusal_blade = 173,
@@ -1879,7 +2065,6 @@ return {
 	item_yasha_and_kaya = 277,
 }
 end
-
 __loaders["assets.dc_hero_plan"] = function()
 local HERO_PLAN = {
 	crystal_maiden = {items = {"item_ultimate_scepter", "item_octarine_core", "item_kaya_and_sange", "item_shivas_guard", "item_dc_boots_of_bearing", "item_bloodstone", "item_dc_timeless_relic", "item_wand_of_the_brine", "item_dc_telescope", "item_dc_spell_prism", "item_aghanims_shard"}, abilities = {"freezing_field", "crystal_nova", "frostbite"}},
@@ -3132,8 +3317,8 @@ function fight.nearest(x, y, units)
 	return pick
 end
 
-function fight.best_unit(hx, hy, units, range, radius, focus, magic)
-	local reach = range + 150
+function fight.best_unit(hx, hy, units, range, radius, focus, magic, strict_range)
+	local reach = strict_range and range or range + 150
 	local reach2 = reach * reach
 	if focus and focus.visible ~= false and not focus.attack_only and not (magic and focus.immune) then
 		local fdx, fdy = hx - focus.x, hy - focus.y
@@ -3143,7 +3328,7 @@ function fight.best_unit(hx, hy, units, range, radius, focus, magic)
 	local has_rad = radius and radius > 0
 	for i = 1, #units do
 		local u = units[i]
-		if not (magic and u.immune) and not u.attack_only and u.visible ~= false then
+		if not (magic and u.immune) and not u.attack_only and u.visible ~= false and not (strict_range and (hx - u.x) ^ 2 + (hy - u.y) ^ 2 > reach2) then
 			local dx, dy = hx - u.x, hy - u.y
 			local d2 = dx * dx + dy * dy
 			local d = math.sqrt(d2)
@@ -3159,6 +3344,18 @@ function fight.best_unit(hx, hy, units, range, radius, focus, magic)
 	return pick
 end
 
+
+function fight.kite_unit(ctx, ab, hx, hy, range, radius)
+	local strict = ctx.tag == "dc_selfplay" and ctx.kiting == true and not ctx.dodge_only
+	local u = fight.best_unit(hx, hy, ctx.units, range, radius, ctx.focus, true, strict)
+	if strict and not u then
+		ctx._kite_miss = ctx._kite_miss or {}
+		ctx._kite_miss[ab] = true
+	elseif ctx._kite_miss then
+		ctx._kite_miss[ab] = nil
+	end
+	return u
+end
 
 function fight.context(hero, units, focus, tag, push)
 	local big, heroes = false, 0
@@ -3351,6 +3548,8 @@ end
 local shell_mem = {self_at = -99, ally = {}, last_seen = 0}
 
 function fight.cast_spell(ability, ctx)
+	if ctx._kite_miss and ctx._kite_miss[ability] and ctx.tag == "dc_selfplay"
+		and ctx.kiting == true and not ctx.dodge_only then return false end
 	local hero = ctx.hero
 	if not ready(hero, ability) or NPC.HasState(hero, SILENCED) or #ctx.units == 0 then return false end
 	local info = fight.spell_info(ability)
@@ -3378,6 +3577,7 @@ function fight.cast_spell(ability, ctx)
 	if ctx.max_cast_point and (info.delay or 0) > ctx.max_cast_point then return false end
 	local hx, hy = origin(hero)
 	local range = info.range + NPC.GetCastRangeBonus(hero)
+	local strict_unit = ctx.strict_unit_range == true and ctx.tag == "dc_selfplay" and ctx.kiting == true and info.range > 0
 	local units = ctx.units
 
 	if info.kind == "save" then
@@ -3430,7 +3630,7 @@ function fight.cast_spell(ability, ctx)
 		mark(ability)
 		return true
 	elseif info.kind == "edict" then
-		local u = fight.best_unit(hx, hy, units, math.max(range, 850), 0, ctx.focus, true)
+		local u = fight.best_unit(hx, hy, units, strict_unit and range or math.max(range, 850), 0, ctx.focus, true, strict_unit)
 		if not u or not (u.big or u.hero or u.hp > 600) then return false end
 		Ability.CastTarget(ability, u.npc, false, ctx.push == true, true, ctx.tag)
 		mark(ability)
@@ -3443,7 +3643,7 @@ function fight.cast_spell(ability, ctx)
 			for _, a in ipairs(allies) do
 				if Entity.IsAlive(a) and not NPC.IsIllusion(a) then
 					local ahp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
-					if NPC.HasModifier(a, "modifier_oracle_false_promise") or NPC.HasModifier(a, "modifier_oracle_false_promise_timer") then
+					if NPC.HasModifier(a, "modifier_oracle_false_promise") or NPC.HasModifier(a, "modifier_oracle_false_promise_timer") or NPC.HasModifier(a, "modifier_oracle_false_promise_dc") then
 						heal_t = a; break
 					elseif ahp < heal_p then
 						heal_p, heal_t = ahp, a
@@ -3456,7 +3656,7 @@ function fight.cast_spell(ability, ctx)
 			mark(ability)
 			return true
 		end
-		local u = fight.best_unit(hx, hy, units, math.max(range, 850), 0, ctx.focus, true)
+		local u = fight.best_unit(hx, hy, units, strict_unit and range or math.max(range, 850), 0, ctx.focus, true, strict_unit)
 		if not u then return false end
 		Ability.CastTarget(ability, u.npc, false, ctx.push == true, true, ctx.tag)
 		mark(ability)
@@ -3545,7 +3745,7 @@ function fight.cast_spell(ability, ctx)
 		mark(ability)
 		return true
 	elseif info.kind == "unit" then
-		local u = fight.best_unit(hx, hy, units, math.max(range, 150), info.radius, not (precious(ability) and info.radius > 0) and ctx.focus or nil, true)
+		local u = fight.best_unit(hx, hy, units, strict_unit and range or math.max(range, 150), info.radius, not (precious(ability) and info.radius > 0) and ctx.focus or nil, true, strict_unit)
 		if not u then return false end
 		if dist(hx, hy, u.x, u.y) > math.max(range, 150) + 150 then return false end
 		local area_score, area_hits = 0, 0
@@ -5060,7 +5260,7 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 				inv_record_cast(canon, ab, t)
 				return true, 0.05
 			end
-			invoker_mem.cast_broken[canon] = true
+			invoker_mem.fail_until[canon] = t + 0.25
 			return false, 0
 		end
 		local prio = post_torn and 98 or (74 + math.min(16, hits * 2) + ((ctx.mana or 1) < 0.55 and 12 or 0))
@@ -5082,7 +5282,7 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 				invoker_mem.tornado_at = t
 				return true, 0.05
 			end
-			invoker_mem.cast_broken[canon] = true
+			invoker_mem.fail_until[canon] = t + 0.25
 			return false, 0
 		end
 		local prio = ((ctx.hp or 1) < 0.45 and near_d < 420) and 92 or (72 + math.min(14, hits * 2))
@@ -5117,7 +5317,7 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 				inv_record_cast(canon, ab, t)
 				return true, 0.05
 			end
-			invoker_mem.cast_broken[canon] = true
+			invoker_mem.fail_until[canon] = t + 0.25
 			return false, 0
 		end
 		local post_torn = (t - (invoker_mem.tornado_at or -99)) <= 2.3
@@ -5185,8 +5385,9 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 	elseif canon == "invoker_cold_snap" then
 		local ok_r, cr = false, 0
 		if ab then ok_r, cr = pcall(Ability.GetCastRange, ab) end
-		local range = math.max((ok_r and cr) or 1000, 950) + bonus
-		local u = fight.best_unit(hx, hy, units, range, 0, ctx.focus, true)
+		local strict = ctx.tag == "dc_selfplay" and ctx.kiting == true and not ctx.dodge_only
+		local range = (strict and ok_r and cr and cr > 0 and cr or math.max((ok_r and cr) or 1000, 950)) + bonus
+		local u = fight.best_unit(hx, hy, units, range, 0, ctx.focus, true, strict)
 		if not u or (not u.big and not u.hero and u.hp < attack_damage(hero) * 1.2) then return false, 0 end
 		if do_cast and ab then
 			if inv_safe_cast_target(hero, ab, u.npc, push, ctx.tag) then
@@ -5194,7 +5395,7 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 				inv_record_cast(canon, ab, t)
 				return true, 0.05
 			end
-			invoker_mem.cast_broken[canon] = true
+			invoker_mem.fail_until[canon] = t + 0.25
 			return false, 0
 		end
 		return true, ((u.big or u.hero) and 90 or 76)
@@ -5432,7 +5633,7 @@ function fight.invoker_step(hero, ctx, allow_fn)
 		local canon = candidates[i]
 		local recipe = INVOKER_SPELLS[canon]
 		if recipe and not invoker_mem.cast_broken[canon] and inv_recipe_learned(recipe, lv) and inv_spell_allowed(canon, allow_fn) then
-			if t - (invoker_mem.cast_at[canon] or -99) >= 0.45 then
+			if t >= (invoker_mem.fail_until[canon] or 0) and t - (invoker_mem.cast_at[canon] or -99) >= 0.45 then
 				local ab, in_slot = inv_find_ability(hero, canon)
 				local can_use = false
 				if in_slot and ab then
@@ -5537,27 +5738,49 @@ function fight.invoker_pick_aghanim(hero)
 		}
 		return null;
 	}
+	function findClickable(p, d) {
+		if (!p || d > 4) return null;
+		if (p.paneltype === "Button" || p.paneltype === "RadioButton") return p;
+		var n = p.GetChildCount ? p.GetChildCount() : 0;
+		for (var i = 0; i < n; i++) {
+			var r = findClickable(p.GetChild(i), d + 1);
+			if (r) return r;
+		}
+		return null;
+	}
 	var picker = findByType(hud, "DOTAAghanimUpgradePicker");
 	if (!picker) return;
+	var c1 = "%s", c2 = "%s", showId = %d, want = %d;
+	function selectAndConfirm() {
+		if (!picker || !picker.IsValid || !picker.IsValid()) return;
+		var list = picker.FindChildTraverse("UpgradeList");
+		if (list && list.GetChildCount() > 0) {
+			var idx = want;
+			if (idx < 0 || idx >= list.GetChildCount()) idx = 0;
+			var opt = list.GetChild(idx);
+			if (opt) {
+				$.DispatchEvent("Activated", opt, "mouse");
+				var inner = findClickable(opt, 0);
+				if (inner && inner !== opt) $.DispatchEvent("Activated", inner, "mouse");
+			}
+		}
+		$.Schedule(0.12, function(){
+			if (!picker || !picker.IsValid || !picker.IsValid()) return;
+			var confirm = picker.FindChildTraverse("ConfirmButton");
+			if (confirm && confirm.enabled !== false) {
+				$.DispatchEvent("Activated", confirm, "mouse");
+			}
+			$.DispatchEvent("DOTAAghanimConfirmUpgrade", picker);
+		});
+	}
 	if (!picker.BHasClass("ShowPicker")) {
 		var aghs = findByType(hud, "DOTAAghsStatusDisplay");
-		var btn = aghs && aghs.FindChildTraverse("%s");
-		if (!btn && aghs) btn = aghs.FindChildTraverse("%s");
+		var btn = aghs && (aghs.FindChildTraverse(c1) || aghs.FindChildTraverse(c2));
 		if (btn) $.DispatchEvent("Activated", btn, "mouse");
-		else $.DispatchEvent("DOTAAghanimShowUpgradePicker", picker, %d);
-	}
-	var list = picker.FindChildTraverse("UpgradeList");
-	if (list && list.GetChildCount() > 0) {
-		var idx = %d;
-		if (idx >= list.GetChildCount()) idx = 0;
-		var opt = list.GetChild(idx);
-		if (opt) $.DispatchEvent("Activated", opt, "mouse");
-	}
-	var confirm = picker.FindChildTraverse("ConfirmButton");
-	if (confirm && confirm.enabled) {
-		$.DispatchEvent("Activated", confirm, "mouse");
+		else $.DispatchEvent("DOTAAghanimShowUpgradePicker", picker, showId);
+		$.Schedule(0.16, selectAndConfirm);
 	} else {
-		$.DispatchEvent("DOTAAghanimConfirmUpgrade", picker);
+		selectAndConfirm();
 	}
 })();]],
 					is_scepter and "AghsStatusScepterContainer" or "AghsStatusShardContainer",
@@ -5574,15 +5797,10 @@ function fight.invoker_pick_aghanim(hero)
 		return false
 	end
 
-	local function ab_val_pos(ab, key)
-		if not inv_valid_ab(ab) then return false end
-		local ok_v, v = pcall(Ability.GetLevelSpecialValueFor, ab, key, 1)
-		return ok_v and type(v) == "number" and v > 0
-	end
-
 	local function field_set(name)
 		local ok_f, uid = pcall(Entity.GetField, hero, name)
-		return ok_f and type(uid) == "number" and uid > 0
+		local has_field = ok_f and type(uid) == "number"
+		return has_field and uid > 0, has_field
 	end
 
 	if not invoker_mem.scepter_done then
@@ -5591,21 +5809,18 @@ function fight.invoker_pick_aghanim(hero)
 			or NPC.GetItem(hero, "item_ultimate_scepter_2", true) ~= nil
 			or NPC.HasModifier(hero, "modifier_item_ultimate_scepter")
 			or NPC.HasModifier(hero, "modifier_item_ultimate_scepter_consumed")
+			or NPC.HasModifier(hero, "modifier_item_ultimate_scepter_roshan")
 		if has_scepter then
-			local torn = NPC.GetAbility(hero, "invoker_tornado_dc") or NPC.GetAbility(hero, "invoker_tornado")
-			local ss = NPC.GetAbility(hero, "invoker_sun_strike_dc") or NPC.GetAbility(hero, "invoker_sun_strike")
-			local iw = NPC.GetAbility(hero, "invoker_ice_wall")
-			local already = field_set("m_nScepterUpgradeID")
-				or ab_val_pos(torn, "twister_distance_interval")
-				or ab_val_pos(ss, "cataclysm_count")
-				or ab_val_pos(iw, "vector_cast_range")
+			local already, has_field = field_set("m_nScepterUpgradeID")
 			if already then
 				invoker_mem.scepter_done = true
 				if (invoker_mem.scepter_tries or 0) > 0 then log("invoker: scepter upgrade confirmed") end
+			elseif not has_field and (invoker_mem.scepter_tries or 0) >= 6 then
+				invoker_mem.scepter_done = true
 			elseif t >= (invoker_mem.scepter_next_t or 0) then
 				invoker_mem.scepter_tries = (invoker_mem.scepter_tries or 0) + 1
-				invoker_mem.scepter_next_t = invoker_mem.scepter_tries >= 10 and math.huge or t + (invoker_mem.scepter_tries <= 6 and 1.6 or 15.0)
-				send_choice(true, 2, invoker_mem.scepter_tries)
+				invoker_mem.scepter_next_t = t + (invoker_mem.scepter_tries <= 6 and 1.1 or 8.0)
+				send_choice(true, NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_solar_mirror") and 3 or 2, invoker_mem.scepter_tries)
 				return true
 			end
 		else
@@ -5616,17 +5831,15 @@ function fight.invoker_pick_aghanim(hero)
 	if not invoker_mem.shard_done then
 		local has_shard = (NPC.HasShard and NPC.HasShard(hero)) or NPC.HasModifier(hero, "modifier_item_aghanims_shard")
 		if has_shard then
-			local emp = NPC.GetAbility(hero, "invoker_emp_dc") or NPC.GetAbility(hero, "invoker_emp")
-			local ss = NPC.GetAbility(hero, "invoker_sun_strike_dc") or NPC.GetAbility(hero, "invoker_sun_strike")
-			local already = field_set("m_nShardUpgradeID")
-				or ab_val_pos(emp, "drag_speed")
-				or ab_val_pos(ss, "create_forged_spirit_on_hero_damage")
+			local already, has_field = field_set("m_nShardUpgradeID")
 			if already then
 				invoker_mem.shard_done = true
 				if (invoker_mem.shard_tries or 0) > 0 then log("invoker: shard upgrade confirmed") end
+			elseif not has_field and (invoker_mem.shard_tries or 0) >= 6 then
+				invoker_mem.shard_done = true
 			elseif t >= (invoker_mem.shard_next_t or 0) then
 				invoker_mem.shard_tries = (invoker_mem.shard_tries or 0) + 1
-				invoker_mem.shard_next_t = invoker_mem.shard_tries >= 10 and math.huge or t + (invoker_mem.shard_tries <= 6 and 1.6 or 15.0)
+				invoker_mem.shard_next_t = t + (invoker_mem.shard_tries <= 6 and 1.1 or 8.0)
 				send_choice(false, 2, invoker_mem.shard_tries)
 				return true
 			end
@@ -7751,7 +7964,7 @@ function hb.axe(hero, ctx, allow_fn)
 			return hb.cast_tgt(hunger, hero, ctx)
 		end
 	end
-	local cull = hb.find_ab(hero, {"axe_culling_blade_dc"}, allow_fn)
+	local cull = hb.find_ab(hero, {"axe_culling_blade_dc", "axe_culling_blade"}, allow_fn)
 	if cull and hb.ready_ok(hero, cull, ctx) and ctx.hp >= 0.38 then
 		local rng = hb.ab_range(hero, cull, 550)
 		local thresh = special(cull, {"kill_threshold", "damage"})
@@ -7795,7 +8008,7 @@ function hb.legion(hero, ctx, allow_fn)
 			return hb.cast_nt(oo, ctx)
 		end
 	end
-	local ult = hb.find_ab(hero, {"legion_commander_gladiators_unite"}, allow_fn)
+	local ult = hb.find_ab(hero, {"legion_commander_gladiators_unite", "legion_commander_gladiators_unite_dc"}, allow_fn)
 	if ult and hb.ready_ok(hero, ult, ctx) and precious_ok(ctx) then
 		local rng = hb.ab_range(hero, ult, 500)
 		local x, y, sc, hits = fight.best_circle(hx, hy, units, 450, rng, 0.2, ctx.focus)
@@ -7822,7 +8035,7 @@ function hb.mars(hero, ctx, allow_fn)
 	if spear and hb.ready_ok(hero, spear, ctx) then
 		local rng = hb.ab_range(hero, spear, 1100)
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 180, rng, 1400, 0.25, ctx.focus)
-		if x and (hits >= 2 or sc >= 2.2 or ctx.big) then
+		if x and hits > 0 and (hits >= 2 or sc >= 2.2 or ctx.big) then
 			return hb.cast_pos(spear, x, y, ctx)
 		end
 	end
@@ -7848,7 +8061,7 @@ function hb.dawnbreaker(hero, ctx, allow_fn)
 			return hb.cast_nt(lum, ctx)
 		end
 	end
-	local sg = hb.find_ab(hero, {"dawnbreaker_solar_guardian"}, allow_fn)
+	local sg = hb.find_ab(hero, {"dawnbreaker_solar_guardian", "dawnbreaker_solar_guardian_dc"}, allow_fn)
 	if sg and hb.ready_ok(hero, sg, ctx) and not ctx.kiting then
 		local ally_hurt = hb.best_ally(hero, 0, "hurt", units, 0.45)
 		if ally_hurt then
@@ -7871,7 +8084,7 @@ function hb.dawnbreaker(hero, ctx, allow_fn)
 	local sb = hb.find_ab(hero, {"dawnbreaker_fire_wreath"}, allow_fn)
 	if sb and hb.ready_ok(hero, sb, ctx) and ctx.hp >= 0.35 then
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 320, 380, 0, 0.2, ctx.focus)
-		if x and (hits >= 2 or sc >= 2.0 or ctx.big) then
+		if x and hits > 0 and (hits >= 2 or sc >= 2.0 or ctx.big) then
 			return hb.cast_pos(sb, x, y, ctx)
 		end
 	end
@@ -7949,7 +8162,7 @@ function hb.kunkka(hero, ctx, allow_fn)
 			return hb.cast_pos(ts, x, y, ctx)
 		end
 	end
-	local ship = hb.find_ab(hero, {"kunkka_ghostship"}, allow_fn)
+	local ship = hb.find_ab(hero, {"kunkka_ghostship", "kunkka_ghostship_dc"}, allow_fn)
 	if ship and hb.ready_ok(hero, ship, ctx) and precious_ok(ctx) then
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 425, 1300, 650, 0.5, ctx.focus)
 		if x and (hits >= 3 or sc >= 3.2) then
@@ -8007,7 +8220,8 @@ function hb.oracle(hero, ctx, allow_fn)
 			if Entity.IsAlive(a) and not Entity.IsDormant(a) and not NPC.IsIllusion(a) and Entity.GetTeamNum(a) == team then
 				local ax, ay = origin(a)
 				if dist(hx, hy, ax, ay) <= rng + 40 and (hb.has_mod(a, "modifier_oracle_false_promise")
-					or hb.has_mod(a, "modifier_oracle_false_promise_timer")) then
+					or hb.has_mod(a, "modifier_oracle_false_promise_timer")
+					or hb.has_mod(a, "modifier_oracle_false_promise_dc")) then
 					return hb.cast_tgt(pf, a, ctx)
 				end
 			end
@@ -8069,7 +8283,7 @@ function hb.dazzle(hero, ctx, allow_fn)
 	local pt = hb.find_ab(hero, {"dazzle_poison_touch"}, allow_fn)
 	if pt and hb.ready_ok(hero, pt, ctx) then
 		local rng = hb.ab_range(hero, pt, 700)
-		local u = fight.best_unit(hx, hy, units, rng, 280, ctx.focus, true)
+		local u = fight.kite_unit(ctx, pt, hx, hy, rng, 280)
 		if u then return hb.cast_tgt(pt, u.npc, ctx) end
 	end
 	local sw = hb.find_ab(hero, {"dazzle_shadow_wave_dc", "dazzle_shadow_wave"}, allow_fn)
@@ -8108,7 +8322,7 @@ end
 function hb.kotl(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
-	local sf = hb.find_ab(hero, {"keeper_of_the_light_spirit_form"}, allow_fn)
+	local sf = hb.find_ab(hero, {"keeper_of_the_light_spirit_form", "keeper_of_the_light_spirit_form_dc"}, allow_fn)
 	if sf and hb.ready_ok(hero, sf, ctx) and (precious_ok(ctx) or #units >= 3) then
 		return hb.cast_nt(sf, ctx)
 	end
@@ -8126,7 +8340,7 @@ function hb.kotl(hero, ctx, allow_fn)
 				return hb.cast_pos(rb, x, y, ctx)
 			end
 		elseif has(beh, B_UNIT) then
-			local u = fight.best_unit(hx, hy, units, rng, 0, ctx.focus, true)
+			local u = fight.kite_unit(ctx, rb, hx, hy, rng, 0)
 			if u then return hb.cast_tgt(rb, u.npc, ctx) end
 		end
 	end
@@ -8146,8 +8360,8 @@ function hb.kotl(hero, ctx, allow_fn)
 			return hb.cast_pos(bl, x, y, ctx)
 		end
 	end
-	local ill_sf = hb.find_ab(hero, {"keeper_of_the_light_spirit_form_illuminate"}, allow_fn)
-	local ill = ill_sf or hb.find_ab(hero, {"keeper_of_the_light_illuminate"}, allow_fn)
+	local ill_sf = hb.find_ab(hero, {"keeper_of_the_light_spirit_form_illuminate", "keeper_of_the_light_spirit_form_illuminate_dc"}, allow_fn)
+	local ill = ill_sf or hb.find_ab(hero, {"keeper_of_the_light_illuminate", "keeper_of_the_light_illuminate_dc"}, allow_fn)
 	if ill and hb.ready_ok(hero, ill, ctx) then
 		local is_sf = (ill == ill_sf) or hb.has_mod(hero, "modifier_keeper_of_the_light_spirit_form")
 		if is_sf or (not ctx.kiting and ctx.hp >= 0.48 and hb.enemies_in(units, hx, hy, 320) == 0) then
@@ -8195,7 +8409,7 @@ function hb.cm(hero, ctx, allow_fn)
 		if igloo and ctx.hp < 0.48 then
 			return hb.cast_tgt(fb, hero, ctx)
 		end
-		local u = fight.best_unit(hx, hy, units, rng, 0, ctx.focus, true)
+		local u = fight.kite_unit(ctx, fb, hx, hy, rng, 0)
 		if u and (u.big or u.hero or ctx.mana >= 0.25) then
 			return hb.cast_tgt(fb, u.npc, ctx)
 		end
@@ -8310,7 +8524,7 @@ function hb.venomancer(hero, ctx, allow_fn)
 	big = big or #units >= 4
 	local t = GameRules.GetGameTime()
 	local function available(name)
-		local ab = hb.find_ab(hero, {name}, allow_fn)
+		local ab = hb.find_ab(hero, {name, name .. "_dc"}, allow_fn)
 		if ab and hb.valid_ab(ab) and hb.ready_ok(hero, ab, ctx) then return ab end
 	end
 	local choices = {}
@@ -8425,7 +8639,7 @@ function hb.gyro(hero, ctx, allow_fn)
 	local mis = hb.find_ab(hero, {"gyrocopter_homing_missile_dc", "gyrocopter_homing_missile"}, allow_fn)
 	if mis and hb.ready_ok(hero, mis, ctx) then
 		local rng = hb.ab_range(hero, mis, 1050)
-		local u = fight.best_unit(hx, hy, units, rng, 0, ctx.focus, true)
+		local u = fight.kite_unit(ctx, mis, hx, hy, rng, 0)
 		if u and (u.big or u.hero or ctx.mana >= 0.30) then
 			return hb.cast_tgt(mis, u.npc, ctx)
 		end
@@ -8456,7 +8670,7 @@ function hb.gyro(hero, ctx, allow_fn)
 			end
 		end
 	end
-	local cd = hb.find_ab(hero, {"gyrocopter_call_down"}, allow_fn)
+	local cd = hb.find_ab(hero, {"gyrocopter_call_down", "gyrocopter_call_down_dc"}, allow_fn)
 	if cd and hb.ready_ok(hero, cd, ctx) and precious_ok(ctx) then
 		local rng = hb.ab_range(hero, cd, 1000)
 		local x, y, sc, hits = fight.best_circle(hx, hy, units, 550, rng, 1.0, ctx.focus)
@@ -8533,7 +8747,7 @@ function hb.lina(hero, ctx, allow_fn)
 		local rng = hb.ab_range(hero, ds, 1075)
 		if hb.has_mod(hero, "modifier_item_dark_carnival_relic_dancing_dragon") then rng = math.max(rng, 1450) end
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 260, rng, 1200, 0.35, ctx.focus)
-		if x and (hits >= 2 or sc >= 1.8 or ctx.mana >= 0.30) and leaves_ult_mana(hero, ds, ctx) then
+		if x and hits > 0 and (hits >= 2 or sc >= 1.8 or ctx.mana >= 0.30) and leaves_ult_mana(hero, ds, ctx) then
 			return hb.cast_pos(ds, x, y, ctx)
 		end
 	end
@@ -8541,11 +8755,11 @@ function hb.lina(hero, ctx, allow_fn)
 	if lsa and hb.ready_ok(hero, lsa, ctx) then
 		local rng = hb.ab_range(hero, lsa, 625)
 		local x, y, sc, hits = fight.best_circle(hx, hy, units, 250, rng, 0.6, ctx.focus)
-		if x and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.35) and leaves_ult_mana(hero, lsa, ctx) then
+		if x and hits > 0 and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.35) and leaves_ult_mana(hero, lsa, ctx) then
 			return hb.cast_pos(lsa, x, y, ctx)
 		end
 	end
-	local lag = hb.find_ab(hero, {"lina_laguna_blade"}, allow_fn)
+	local lag = hb.find_ab(hero, {"lina_laguna_blade", "lina_laguna_blade_dc"}, allow_fn)
 	if lag and hb.ready_ok(hero, lag, ctx) and precious_ok(ctx) then
 		local rng = hb.ab_range(hero, lag, 600)
 		local u = fight.best_unit(hx, hy, units, rng, 0, ctx.focus, true)
@@ -8569,7 +8783,7 @@ function hb.windrunner(hero, ctx, allow_fn)
 	if gf and hb.ready_ok(hero, gf, ctx) then
 		local rng = hb.ab_range(hero, gf, 1200)
 		local x, y, sc, hits = fight.best_circle(hx, hy, units, 450, rng, 0.2, ctx.focus)
-		if x and (hits >= 3 or (hb.enemies_in(units, hx, hy, 420) >= 2)) then
+		if x and hits > 0 and (hits >= 3 or (hb.enemies_in(units, hx, hy, 420) >= 2)) then
 			local dx, dy = x - hx, y - hy
 			local dl = math.max(1, math.sqrt(dx * dx + dy * dy))
 			return hb.cast_vec(gf, x, y, x + (dx / dl) * 500, y + (dy / dl) * 500, ctx)
@@ -8578,10 +8792,11 @@ function hb.windrunner(hero, ctx, allow_fn)
 	local sh = hb.find_ab(hero, {"windrunner_shackleshot_dc", "windrunner_shackleshot"}, allow_fn)
 	if sh and hb.ready_ok(hero, sh, ctx) then
 		local rng = hb.ab_range(hero, sh, 800)
-		local u = fight.best_unit(hx, hy, units, rng, 280, ctx.focus, true)
+		local u = fight.kite_unit(ctx, sh, hx, hy, rng, 280)
 		if u then return hb.cast_tgt(sh, u.npc, ctx) end
 	end
-	local ff = hb.find_ab(hero, {"windrunner_focusfire_dc", "windrunner_focusfire"}, allow_fn)
+	local ff = hb.find_ab(hero, {"windrunner_focusfire_dc", "windrunner_focusfire", "windranger_focusfire_dc", "windranger_focusfire",
+		"windrunner_focus_fire_dc", "windrunner_focus_fire", "windranger_focus_fire_dc", "windranger_focus_fire"}, allow_fn)
 	if ff and hb.ready_ok(hero, ff, ctx) and precious_ok(ctx) then
 		local tteam = Ability.GetTargetTeam(ff) or 0
 		local can_whirl = has(tteam, TEAM_FRIENDLY_BIT) or hb.has_mod(hero, "modifier_item_dark_carnival_relic_scattering_prism")
@@ -8609,7 +8824,7 @@ end
 function hb.mirana(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
-	local flare = hb.find_ab(hero, {"mirana_solar_flare"}, allow_fn)
+	local flare = hb.find_ab(hero, {"mirana_solar_flare", "mirana_solar_flare_dc", "mirana_invis", "mirana_invis_dc"}, allow_fn)
 	if flare and hb.ready_ok(hero, flare, ctx) and precious_ok(ctx) then
 		if hb.enemies_in(units, hx, hy, 1000) >= 3 or ctx.big then
 			return hb.cast_nt(flare, ctx)
@@ -8636,7 +8851,7 @@ function hb.mirana(hero, ctx, allow_fn)
 	local arr = hb.find_ab(hero, {"mirana_arrow"}, allow_fn)
 	if arr and hb.ready_ok(hero, arr, ctx) then
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 140, 1500, 950, 0.25, ctx.focus)
-		if x and (sc >= 2.0 or ctx.big or ctx.mana >= 0.35) then
+		if x and hits > 0 and (sc >= 2.0 or ctx.big or ctx.mana >= 0.35) then
 			return hb.cast_pos(arr, x, y, ctx)
 		end
 	end
@@ -8665,7 +8880,7 @@ function hb.kez(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
 	local t = GameRules.GetGameTime()
-	local rdance = hb.find_ab(hero, {"kez_raptor_dance"}, allow_fn)
+	local rdance = hb.find_ab(hero, {"kez_raptor_dance", "kez_raptor_dance_dc"}, allow_fn)
 	if rdance and hb.ready_ok(hero, rdance, ctx) and precious_ok(ctx) then
 		local n_rd, s_rd = hb.enemies_in(units, hx, hy, 450)
 		if n_rd >= 3 or (ctx.big and n_rd >= 1 and s_rd >= 2.6) then
@@ -8675,7 +8890,7 @@ function hb.kez(hero, ctx, allow_fn)
 	local eslash = hb.find_ab(hero, {"kez_echo_slash"}, allow_fn)
 	if eslash and hb.ready_ok(hero, eslash, ctx) then
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 240, 620, 0, 0.25, ctx.focus)
-		if x and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.25) then
+		if x and hits > 0 and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.25) then
 			return hb.cast_pos(eslash, x, y, ctx)
 		end
 	end
@@ -8694,7 +8909,7 @@ function hb.kez(hero, ctx, allow_fn)
 			return hb.cast_tgt(kkat, u.npc, ctx)
 		end
 	end
-	local rveil = hb.find_ab(hero, {"kez_ravens_veil"}, allow_fn)
+	local rveil = hb.find_ab(hero, {"kez_ravens_veil", "kez_ravens_veil_dc"}, allow_fn)
 	if rveil and hb.ready_ok(hero, rveil, ctx) and (precious_ok(ctx) or ctx.hp < 0.45) then
 		if hb.enemies_in(units, hx, hy, 650) >= 2 or ctx.hp < 0.45 then
 			return hb.cast_nt(rveil, ctx)
@@ -8748,7 +8963,7 @@ function hb.marci(hero, ctx, allow_fn)
 			end
 		end
 	end
-	local ult = hb.find_ab(hero, {"marci_unleash"}, allow_fn)
+	local ult = hb.find_ab(hero, {"marci_unleash", "marci_unleash_dc"}, allow_fn)
 	if ult and hb.ready_ok(hero, ult, ctx) and precious_ok(ctx) then
 		local n_ul = hb.enemies_in(units, hx, hy, 550)
 		if n_ul >= 2 or (ctx.big and n_ul >= 1) then
@@ -8799,7 +9014,7 @@ function hb.void_spirit(hero, ctx, allow_fn)
 			return hb.cast_nt(dis, ctx)
 		end
 	end
-	local as = hb.find_ab(hero, {"void_spirit_astral_step"}, allow_fn)
+	local as = hb.find_ab(hero, {"void_spirit_astral_step", "void_spirit_astral_step_dc"}, allow_fn)
 	if as and hb.ready_ok(hero, as, ctx) and ctx.hp >= 0.44 and not ctx.kiting then
 		local rng = hb.ab_range(hero, as, 900)
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 200, rng, 0, 0.15, ctx.focus)
@@ -8868,7 +9083,7 @@ end
 function hb.ursa(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
-	local enr = hb.find_ab(hero, {"ursa_enrage"}, allow_fn)
+	local enr = hb.find_ab(hero, {"ursa_enrage", "ursa_enrage_dc"}, allow_fn)
 	if enr and hb.ready_ok(hero, enr, ctx) then
 		local paws = hb.has_mod(hero, "modifier_item_dark_carnival_relic_rampage_paws")
 		local n_close = hb.enemies_in(units, hx, hy, 450)
@@ -8900,7 +9115,7 @@ function hb.troll_warlord(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
 	local t = GameRules.GetGameTime()
-	local bt = hb.find_ab(hero, {"troll_warlord_battle_trance"}, allow_fn)
+	local bt = hb.find_ab(hero, {"troll_warlord_battle_trance", "troll_warlord_battle_trance_dc"}, allow_fn)
 	if bt and hb.ready_ok(hero, bt, ctx) then
 		local n_close = hb.enemies_in(units, hx, hy, 550)
 		if (ctx.hp < 0.38 and n_close >= 1) or (precious_ok(ctx) and ctx.big and n_close >= 1 and ctx.hp < 0.72) then
@@ -8917,7 +9132,7 @@ function hb.troll_warlord(hero, ctx, allow_fn)
 	if war and hb.ready_ok(hero, war, ctx) then
 		local rng = hb.ab_range(hero, war, 950)
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 240, rng, 1500, 0.2, ctx.focus)
-		if x and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.25) then
+		if x and hits > 0 and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.25) then
 			return hb.cast_pos(war, x, y, ctx)
 		end
 	end
@@ -9044,7 +9259,7 @@ end
 function hb.muerta(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
-	local ult = hb.find_ab(hero, {"muerta_pierce_the_veil"}, allow_fn)
+	local ult = hb.find_ab(hero, {"muerta_pierce_the_veil", "muerta_pierce_the_veil_dc"}, allow_fn)
 	if ult and hb.ready_ok(hero, ult, ctx) and (precious_ok(ctx) or ctx.hp < 0.42) then
 		if hb.enemies_in(units, hx, hy, 900) >= 2 or ctx.big or ctx.hp < 0.42 then
 			return hb.cast_nt(ult, ctx)
@@ -9054,7 +9269,7 @@ function hb.muerta(hero, ctx, allow_fn)
 	if sb and hb.ready_ok(hero, sb, ctx) then
 		local rng = hb.ab_range(hero, sb, 650)
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 300, rng, 1200, 0.15, ctx.focus)
-		if x and (hits >= 2 or sc >= 2.5 or hb.enemies_in(units, hx, hy, 360) >= 1) then
+		if x and hits > 0 and (hits >= 2 or sc >= 2.5 or hb.enemies_in(units, hx, hy, 360) >= 1) then
 			return hb.cast_pos(sb, x, y, ctx)
 		end
 	end
@@ -9070,7 +9285,7 @@ function hb.muerta(hero, ctx, allow_fn)
 	if ds and hb.ready_ok(hero, ds, ctx) then
 		local beh = hb.ab_beh(ds)
 		local rng = hb.ab_range(hero, ds, 1000)
-		local u = fight.best_unit(hx, hy, units, rng, 0, ctx.focus, true)
+		local u = fight.kite_unit(ctx, ds, hx, hy, rng, 0)
 		if u then
 			if type(B_VECTOR) == "number" and B_VECTOR > 0 and has(beh, B_VECTOR) then
 				local bx, by = u.x + (u.x - hx), u.y + (u.y - hy)
@@ -9100,7 +9315,7 @@ function hb.hoodwink(hero, ctx, allow_fn)
 	if boom and hb.ready_ok(hero, boom, ctx) then
 		local rng = hb.ab_range(hero, boom, 900)
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 240, rng, 1100, 0.2, ctx.focus)
-		if x and (hits >= 2 or sc >= 2.2 or ctx.big) then
+		if x and hits > 0 and (hits >= 2 or sc >= 2.2 or ctx.big) then
 			return hb.cast_pos(boom, x, y, ctx)
 		end
 	end
@@ -9124,7 +9339,7 @@ function hb.hoodwink(hero, ctx, allow_fn)
 	if ac and hb.ready_ok(hero, ac, ctx) then
 		local rng = hb.ab_range(hero, ac, 900)
 		local x, y, sc, hits = fight.best_circle(hx, hy, units, 300, rng, 0.2, ctx.focus)
-		if x and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.30) then
+		if x and hits > 0 and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.30) then
 			hb.acorn_x, hb.acorn_y, hb.acorn_t = x, y, t
 			return hb.cast_pos(ac, x, y, ctx)
 		end
@@ -9166,7 +9381,7 @@ function hb.snapfire(hero, ctx, allow_fn)
 	if blast and hb.ready_ok(hero, blast, ctx) then
 		local rng = hb.ab_range(hero, blast, 800)
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 280, rng, 1800, 0.2, ctx.focus)
-		if x and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.30) then
+		if x and hits > 0 and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.30) then
 			return hb.cast_pos(blast, x, y, ctx)
 		end
 	end
@@ -9188,7 +9403,7 @@ function hb.snapfire(hero, ctx, allow_fn)
 			end
 		end
 	end
-	local ult = hb.find_ab(hero, {"snapfire_mortimer_kisses"}, allow_fn)
+	local ult = hb.find_ab(hero, {"snapfire_mortimer_kisses", "snapfire_mortimer_kisses_dc"}, allow_fn)
 	if ult and hb.ready_ok(hero, ult, ctx) and not ctx.kiting and ctx.hp >= 0.50 and precious_ok(ctx) then
 		if hb.enemies_in(units, hx, hy, 480) == 0 then
 			local rng = hb.ab_range(hero, ult, 2400)
@@ -9234,7 +9449,7 @@ function hb.techies(hero, ctx, allow_fn)
 			return hb.cast_pos(sb, x, y, ctx)
 		end
 	end
-	local lm = hb.find_ab(hero, {"techies_land_mines"}, allow_fn)
+	local lm = hb.find_ab(hero, {"techies_land_mines", "techies_land_mines_dc"}, allow_fn)
 	if lm and hb.ready_ok(hero, lm, ctx) then
 		local rng = hb.ab_range(hero, lm, 450)
 		local x, y, sc, hits = fight.best_circle(hx, hy, units, 400, rng, 0.4, ctx.focus)
@@ -9246,7 +9461,7 @@ function hb.techies(hero, ctx, allow_fn)
 			end
 		end
 	end
-	local bo = hb.find_ab(hero, {"techies_suicide"}, allow_fn)
+	local bo = hb.find_ab(hero, {"techies_suicide", "techies_suicide_dc"}, allow_fn)
 	if bo and hb.ready_ok(hero, bo, ctx) and not ctx.kiting and ctx.hp >= 0.56 then
 		local rng = hb.ab_range(hero, bo, 1000)
 		local x, y, sc, hits = fight.best_circle(hx, hy, units, 400, rng, 0.75, ctx.focus)
@@ -9264,7 +9479,7 @@ hb.DISPATCH.techies  = hb.techies
 do
 	local owned = {
 		axe = {"axe_counter_helix", "axe_counter_helix_dc"},
-		legion_commander = {"legion_commander_press_the_attack", "legion_commander_overwhelming_odds", "legion_commander_overwhelming_odds_dc", "legion_commander_gladiators_unite"},
+		legion_commander = {"legion_commander_press_the_attack", "legion_commander_overwhelming_odds", "legion_commander_overwhelming_odds_dc", "legion_commander_gladiators_unite", "legion_commander_gladiators_unite_dc"},
 		mars = {"mars_gods_rebuke", "mars_gods_rebuke_dc"},
 		crystal_maiden = {"crystal_maiden_freezing_field", "crystal_maiden_freezing_field_dc", "crystal_maiden_brilliance_aura_dc"},
 		sniper = {"sniper_assassinate", "sniper_assassinate_dc", "sniper_shrapnel"},
@@ -9821,7 +10036,7 @@ local CYR_UP_TO_LO = {
 }
 local function utf8_lower(s)
 	if type(s) ~= "string" or s == "" then return "" end
-	local out = s:lower():gsub("[\xD0\xD1][\x80-\xBF]", function(ch) return CYR_UP_TO_LO[ch] or ch end)
+	local out = s:gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end):gsub("[\xD0\xD1][\x80-\xBF]", function(ch) return CYR_UP_TO_LO[ch] or ch end)
 	return out
 end
 M.utf8_lower = utf8_lower
@@ -10036,7 +10251,11 @@ function M.load(force)
 			if v then
 				local b = sv_base(k)
 				if b ~= k then migrate = true end
-				norm[b] = true
+				if type(b) == "string" and (b:match("^gc_%d+$") or sv_valid()[b] or next(sv_valid()) == nil) then
+					norm[b] = true
+				else
+					migrate = true
+				end
 			end
 		end
 		M.souvenirs = norm
@@ -10104,6 +10323,7 @@ local function clean_souvenir_key(key)
 		:gsub("^modifier_item_dark_carnival_relic_", "")
 		:gsub("^modifier_dark_carnival_relic_", "")
 		:gsub("^item_dark_carnival_relic_", "")
+		:gsub("^dark_carnival_relic_", "")
 	return sv_base(k)
 end
 
@@ -10296,6 +10516,9 @@ function M.receive_gc_stats(msg)
 	if not collect_ids(data.collected_souvenir_ids, souvenirs, sv)
 		or not collect_ids(data.collected_antique_ids, antiques, rl) then return end
 	pending_stats = nil
+	if data.collected_souvenir_ids ~= nil then
+		for k in pairs(sv) do M.pending_souvenirs[k] = nil end
+	end
 	local function same_set(a, b)
 		for k, v in pairs(a) do if v and not b[k] then return false end end
 		for k, v in pairs(b) do if v and not a[k] then return false end end
@@ -10468,7 +10691,9 @@ function M.scan_dashboard()
 			or l_src:find("dark_carnival", 1, true)
 		if ach_match and l_src ~= "" and icon_done_state(p) == true then
 			local sv = l_src:match("dark_carnival_relic_([%w_]+)")
-			if sv and not M.souvenirs[sv] then
+			if sv then sv = clean_souvenir_key(sv) end
+			if sv and sv_valid()[sv] and not M.souvenirs[sv] then
+				M.pending_souvenirs[sv] = nil
 				M.souvenirs[sv] = true
 				changed = true
 				parsed = parsed + 1
@@ -10645,11 +10870,13 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 	local function mark_sv(sv)
 		if not sv or sv == "" then return end
 		sv = sv_base(sv)
+		if not sv_valid()[sv] then return end
+		M.pending_souvenirs[sv] = nil
 		if not seen_sv[sv] then seen_sv[sv], seen_n = true, seen_n + 1 end
 		if not M.souvenirs[sv] then M.souvenirs[sv] = true; changed = true end
 	end
 	local function mark_rel(iname)
-		M.RELIC_ITEMS[iname] = true
+		if not (iname and M.RELIC_ITEMS[iname]) then return end
 		if not M.relics[iname] then M.relics[iname] = true; changed = true end
 	end
 	for _, r in ipairs(rows) do
@@ -10687,9 +10914,7 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 					if is_souvenir_tip then
 						mark_sv(stem)
 					elseif is_relic_tip then
-						local iname = TEX_TO_RELIC[stem] or ("item_" .. stem)
-						TEX_TO_RELIC[stem] = iname
-						mark_rel(iname)
+						mark_rel(TEX_TO_RELIC[stem])
 					end
 				end
 			end
@@ -10850,9 +11075,11 @@ return M
 end
 
 __loaders["assets.dc_hazard"] = function()
+
 local H = {}
 local TIER_CHIP, TIER_HEAVY, TIER_LETHAL = 1, 2, 3
 H.TIER_CHIP, H.TIER_HEAVY, H.TIER_LETHAL = TIER_CHIP, TIER_HEAVY, TIER_LETHAL
+
 local KV_ABILITIES = {
 	["breathe_fire"] = {t=2, sh="capsule", dt="pure", w=70, spd=1050},
 	["dark_carnival_aghanim_crystal_attack"] = {t=3, sh="circle", dt="phys", cc=true, cp=0.5, r=250, dur=0.75, dmin=1950, dmax=2550},
@@ -11022,6 +11249,7 @@ local KV_ABILITIES = {
 	["warlock_golem_permanent_immolation"] = {t=1, sh="passive", dt="magic", r=300, dmin=30, dmax=60},
 }
 H.KV_ABILITIES = KV_ABILITIES
+
 H.UNIT_GEOMETRY_KEYS = {
 	["breathe_fire"] = {radius="start_radius", speed="speed"},
 	["dark_carnival_aghanim_blink"] = {speed="travel_speed"},
@@ -11200,10 +11428,12 @@ H.UNIT_GEOMETRY_KEYS = {
 	["warlock_golem_flaming_fists"] = {radius="radius"},
 	["warlock_golem_permanent_immolation"] = {radius="aura_radius"},
 }
+
 H.EXTRA_SLOTS = {
 	["npc_dota_boss_cogliacci"] = 10,
 	["npc_dota_morphling_automaton"] = 23,
 }
+
 H.LS_RAGE_MODS = {
 	"modifier_life_stealer_rage",
 	"modifier_dark_carnival_life_stealer_automaton_rage",
@@ -11222,9 +11452,11 @@ function H.ls_rage(name, mod)
 	end
 	return false
 end
+
 function H.ls_flank(distance, dot, closing, hp)
 	return distance>=400 and dot~=nil and dot<=0.20 and not closing and hp>=0.55
 end
+
 local PT_IGNORE = {
 	"_glow", "_sparks", "_smoke", "_debris", "_lighting", "_blur", "_motes",
 	"_fleks", "_flek", "_flash", "_ember", "_embers", "_dust", "_rocks",
@@ -11236,7 +11468,9 @@ local PT_IGNORE = {
 	"mana_restore", "levelup", "ambient", "footstep", "status_fx", "selection",
 	"killstreak", "courier", "base_attacks/", "ranged_tower", "teleport",
 }
+
 local function pt_ignored(low)
+
 	local is_dc = low:find("dark_carnival", 1, true) ~= nil
 	for i = 1, #PT_IGNORE do
 		local pat = PT_IGNORE[i]
@@ -11246,29 +11480,44 @@ local function pt_ignored(low)
 	end
 	return false
 end
+
 local PARTICLE_RULES = {
+
 	{pat = "cogliacci_spotlight_arena",                    sh = "spotlight_arena", t = TIER_LETHAL, dt = "magic", r = 305, ttl = 14.0, cp_rad = 7, cp_rad_any = true, ability = "dark_carnival_cogliacci_spotlight"},
+
 	{pat = "cogliacci_spotlight_lightshaft",               sh = "safe_zone", t = TIER_LETHAL, dt = "magic", r = 305, ttl = 11.0, cp_rad = 1, ability = "dark_carnival_cogliacci_spotlight"},
+
 	{pat = "cogliacci_spotlight_hook",                     sh = "capsule",   t = TIER_LETHAL, dt = "magic", cc = true, w = 175, spd = 950, d = 2200, ttl = 3.2, dmax = 2550, cp_end = 1, cp_spec = 2},
+
 	{pat = "cogliacci_whip_aoe",                           sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 360, whip = true, dly = 1.66, ttl = 2.82, dmax = 3100, cp_pos = 1, cp_rad = 3, cp_rad_any = true, ability = "dark_carnival_cogliacci_whip"},
+
 	{pat = "cogliacci_wheel_projectile_linear",            sh = "wheel_proj", t = TIER_LETHAL, dt = "pure", bkb = true, r = 70, w = 70, ttl = 8.5, dmax = 2000, ability = "dark_carnival_cogliacci_wheel_of_wonder"},
 	{pat = "cogliacci_wheel_windup",                       sh = "circle",    t = TIER_LETHAL, dt = "pure",  bkb = true, r = 240, dly = 1.50, exact_tti = true, ttl = 2.4, dmax = 2000},
 	{pat = "ringmaster_wheel_aoe",                         sh = "circle",    t = TIER_LETHAL, dt = "pure",  bkb = true, wheel = true, r = 120, dly = 0.0, ttl = 1.4, dmax = 2000, cp_rad = 1},
+
 	{pat = "primal_beast_onslaught_range_finder",          sh = "capsule",   t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, w = 240, d = 1600, dly = 1.15, exact_tti = false, ttl = 2.8, dmax = 3120, cp_end = 1, static_beam = true, enemy_only = true, ally_hero = "primal_beast"},
 	{pat = "cogliacci_unicycle_spawn",                     sh = "circle",    t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 240, dly = 1.10, ttl = 1.8, dmax = 3120, ability = "dark_carnival_cogliacci_unicycle_move"},
+
 	{pat = "ringmaster_innate_whoopee_cushion",            sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 450, ttl = 16.0, dmax = 1050, cp_rad = 1, ability = "dark_carnival_cogliacci_unicycle_move"},
 	{pat = "whoopee_cloud",                                sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 450, ttl = 16.0, dmax = 1050, cp_rad = 1, ability = "dark_carnival_cogliacci_unicycle_move"},
+
 	{pat = "cogliacci_bounce_burn",                        sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 215, ttl = 3.8, dmax = 1200, cp_rad = 1, ability = "dark_carnival_cogliacci_bounce_attack"},
+
 	{pat = "cleave_warning",                               sh = "cone",      t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 500, ang = 1.22, dly = 0.50, ttl = 0.9, dmax = 2730, cp_cone_spec = 1, ability = "dark_carnival_sven_automaton_cleaving_strike"},
 	{pat = "darkmoon_creep_warning",                       sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 280, dly = 1.00, ttl = 1.8, dmax = 1000, cp_rad = 1},
 	{pat = "dungeon_generic_blast_pre",                    sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 300, dly = 1.10, ttl = 1.8, dmax = 1200, cp_rad = 1},
 	{pat = "dungeon_generic_blast_ovr_pre",                sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 300, dly = 1.10, ttl = 1.8, dmax = 1200, cp_rad = 1},
+
 	{pat = "pugna_dc_netherblast_pre",                     nether_pre = true, sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 250, dly = 1.50, dmax = 475, cp_rad = 1, ability = "dark_carnival_pugna_automaton_nether_blast"},
+
 	{pat = "pugna_dc_decrepify_warning", pugna_warning = true,                   sh = "zone",      t = TIER_LETHAL, dt = "magic", cc = true, r = 680, ttl = 5.8, linger = 3.5, dmax = 1200, cp_rad = 1, ability = "dark_carnival_pugna_automaton_decrepify"},
+
 	{pat = "icicle_bomb_projectile",                       sh = "circle",    t = TIER_LETHAL, dt = "magic", r = 540, dly = 0.0, ttl = 2.1, linger = 0.25, dmax = 1350, cp_pos = 5, merge_calldown = true, ability = "dark_carnival_lich_automaton_icicle_bomb"},
 	{pat = "hoodwink_sharpshooter_range_finder",           sh = "capsule",   t = TIER_LETHAL, dt = "magic", w = 135, d = 3000, dly = 1.20, ttl = 4.0, dmax = 2520, cp_end = 1, static_beam = true, enemy_only = true, ally_hero = "hoodwink"},
+
 	{pat = "life_stealer_automaton/melee_swipe",           sh = "cone",      t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 500, ang = 0.70, dly = 0.35, ttl = 0.8, dmax = 460, ability = "dark_carnival_life_stealer_automaton_swipe"},
 	{pat = "life_stealer_automaton/melee_bash",            sh = "circle",    t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 340, dly = 0.55, ttl = 1.0, dmax = 750},
+
 	{pat = "pugna_netherblast_pre",                        nether_pre = true, sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 250, dly = 1.50, dmax = 475, cp_rad = 1, enemy_only = true, ally_hero = "pugna", ability = "dark_carnival_pugna_automaton_nether_blast"},
 	{pat = "tidehunter_spell_ravage",                      sh = "donut",     t = TIER_LETHAL, dt = "magic", cc = true, r = 20000, spd = 665, band = 300, ttl = 30.4, dmax = 1200, enemy_only = true, ally_hero = "tidehunter", ability = "dark_carnival_tidehunter_automaton_ravage"},
 	{pat = "shredder_chakram_morphling_dc",                sh = "zone",      t = TIER_LETHAL, dt = "pure",  r = 250, ttl = 8.0, dmax = 1200, cp_rad = 1, ability = "dark_carnival_morphling_automaton_timbersaw_chakram"},
@@ -11276,18 +11525,23 @@ local PARTICLE_RULES = {
 	{pat = "warlock_upheaval_dc",                          sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 550, ttl = 6.0, dmax = 600, cp_rad = 1, enemy_only = true, ally_hero = "warlock"},
 	{pat = "kunkka_ghost_ship",                            sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 425, dly = 1.60, ttl = 3.0, dmax = 1200, enemy_only = true, ally_hero = "kunkka"},
 	{pat = "morphling_automaton_ion_shell",                sh = "zone",      t = TIER_CHIP,   dt = "magic", r = 360, ttl = 8.0, dmax = 490, follow_ent = true, ability = "dark_carnival_morphling_automaton_dark_seer_ion_shell"},
+
 	{pat = "aghanim_crystal_attack",                       sh = "circle",    t = TIER_LETHAL, dt = "phys",  cc = true, r = 250, dly = 0.85, ttl = 1.6, dmax = 2550, ability = "dark_carnival_aghanim_crystal_attack"},
 	{pat = "aghanim_shard_channel",                        sh = "circle",    t = TIER_LETHAL, dt = "pure",  r = 350, dly = 1.20, ttl = 3.0, dmax = 2500},
 	{pat = "aghanim/portal_summon",                        sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 400, dly = 1.40, ttl = 3.0, dmax = 1800, enemy_only = true, ability = "dark_carnival_aghanim_summon_portals"},
 	{pat = "cosmic_roshan_wavefront",                      sh = "donut",     t = TIER_LETHAL, dt = "magic", bkb = true, cc = true, r = 1100, spd = 700, band = 220, ttl = 2.0, dmax = 1500},
+
 	{pat = "calldown_marker",                              sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 260, ttl = 2.2, dmax = 1200, cp_rad = 1, landing = "marker"},
 	{pat = "calldown_burning",                             sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 340, ttl = 4.5, dmax = 400, cp_rad = 1},
+
 	{pat = "giga_clown_earth_shock",                       sh = "circle",    t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 225, dly = 0.0, ttl = 1.3, dmax = 1750, ability = "giga_clown_earth_shock"},
 	{pat = "elite_meteoric_target",                        sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 275, dly = 2.20, exact_tti = true, ttl = 2.8, dmax = 1400, cp_rad = 1},
 	{pat = "elite_wavefront",                              sh = "donut",     t = TIER_HEAVY,  dt = "magic", cc = true, r = 1100, spd = 700, band = 210, ttl = 2.0, dmax = 1100},
 	{pat = "ancient_apparition_ice_blast_explode_dc",      sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 320, dly = 0.0, ttl = 0.9, dmax = 900},
 	{pat = "clinkz_tar_bomb_thinker",                      sh = "zone",      t = TIER_CHIP,   dt = "magic", r = 330, ttl = 1.8, dmax = 220, enemy_only = true, ally_hero = "clinkz"},
+
 	{pat = "frog_mystic_bubble_lob",                       sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 275, dly = 0.0, ttl = 1.9, dmax = 1275, cp_pos = 1, merge_calldown = true, ability = "dark_carnival_frog_mystic_bubble_lob"},
+
 	{pat = "undead_bone_ball_start",                       sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 330, dly = 1.45, exact_tti = true, ttl = 1.8, dmax = 640, ability = "dark_carnival_undead_tusk_bone_ball"},
 	{pat = "undead_bone_ball.vpcf",                        sh = "zone",      t = TIER_HEAVY,  dt = "magic", cc = true, r = 220, ttl = 4.2, dmax = 640, cp_rad = 3, cp_rad_any = true, follow_ent = true, ability = "dark_carnival_undead_tusk_bone_ball"},
 	{pat = "slime_launcher_magma_pool",                    sh = "zone",      t = TIER_CHIP,   dt = "phys",  r = 250, ttl = 2.2, dmax = 120, cp_rad = 1, ability = "slime_launcher_area_ignite"},
@@ -11295,11 +11549,16 @@ local PARTICLE_RULES = {
 	{pat = "pie_catapult_arced",                           sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 275, dmax = 750, cp_pos = 1, landing = "pie", ability = "pie_catapult_pie_launch"},
 	{pat = "snail_rock_cluster_arced",                     sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 150, dly = 0.85, ttl = 1.8, dmax = 600, cp_pos = 1, ability = "snail_trebuchet_rock_cluster"},
 	{pat = "snail_rock_arced",                             sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 150, dly = 0.75, ttl = 1.6, dmax = 600, cp_pos = 1, ability = "snail_trebuchet_rock_cluster"},
+
 	{pat = "tendril_of_beyond_ground",                     sh = "circle",    t = TIER_LETHAL, dt = "phys", bkb = true, cc = true, r = 175, dly = 1.20, ttl = 2.0, dmax = 900, guarded = true, cp_rad = 1, ability = "dark_carnival_tendril_of_beyond_strike"},
 	{pat = "tendril_of_beyond_strike",                     sh = "circle",    t = TIER_LETHAL, dt = "phys", bkb = true, cc = true, r = 175, dly = 0.35, ttl = 1.0, dmax = 900, guarded = true, cp_pos = 1, ability = "dark_carnival_tendril_of_beyond_strike"},
+
 	{pat = "spiketrap_anticipate",                         sh = "circle",    t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 200, dly = 0.95, ttl = 1.6, dmax = 650, cp_rad = 1},
+
 	{pat = "razor_plasmafield",                            sh = "circle",    t = TIER_LETHAL, dt = "magic", r = 460, dly = 0.0, ttl = 1.0, dmax = 1274, cp_rad = 1, cp_rad_any = true, enemy_only = true, ally_hero = "razor"},
+
 	{pat = "alchemist_acid_spray",                         sh = "zone",      t = TIER_CHIP,   dt = "magic", r = 330, ttl = 5.2, dmax = 75, cp_rad = 1, enemy_only = true, ally_hero = "alchemist"},
+
 	{pat = "sun_strike_team",                              sh = "circle",    t = TIER_LETHAL, dt = "pure",  bkb = true, r = 200, dly = 1.65, exact_tti = true, ttl = 2.0, dmax = 1500, cp_rad = 1, enemy_only = true, ally_hero = "invoker"},
 	{pat = "kunkka_spell_torrent_bubbles",                 sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 250, dly = 1.55, exact_tti = true, ttl = 2.0, dmax = 900, cp_rad = 1, enemy_only = true, ally_hero = "kunkka"},
 	{pat = "lina_spell_light_strike_array_ray",            sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 250, dly = 0.50, ttl = 0.9, dmax = 850, cp_rad = 1, enemy_only = true, ally_hero = "lina"},
@@ -11313,11 +11572,13 @@ local PARTICLE_RULES = {
 	{pat = "danger_circle",                                sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 280, dly = 1.00, ttl = 2.0, dmax = 1000, cp_rad = 1},
 	{pat = "warning_circle",                               sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 280, dly = 1.00, ttl = 2.0, dmax = 1000, cp_rad = 1},
 }
+
 local LINEAR_RULES = {
 	{pat = "time_zone_bolt", t = TIER_HEAVY, dt = "magic", w = 100, ability = "dark_carnival_faceless_void_time_zone_bolt"},
 	{pat = "backstroke", t = TIER_HEAVY, dt = "magic", w = 200, d = 3000, dmax = 600, ability = "dark_carnival_tidehunter_automaton_backstroke"},
 	{pat = "storm_hammer", t = TIER_LETHAL, dt = "magic", cc = true, w = 275, dmax = 1100, ability = "dark_carnival_sven_automaton_storm_hammer"},
-	{pat = "cogliacci_wheel",           t = TIER_LETHAL, dt = "pure",  bkb = true, wheel = true, w = 70,  dmax = 2000, ability = "dark_carnival_cogliacci_wheel_of_wonder"},
+
+	{pat = "cogliacci_wheel",           t = TIER_LETHAL, dt = "pure",  bkb = true, wheel = true, w = 70, ttl = 8.5, dmax = 2000, ability = "dark_carnival_cogliacci_wheel_of_wonder"},
 	{pat = "nyx_assassin_impale",       t = TIER_LETHAL, dt = "magic", cc = true, w = 155, ability = "dark_carnival_nyx_assassin_impale"},
 	{pat = "aghanim_staff_beam",        t = TIER_HEAVY, dt = "magic", w = 200, ability = "dark_carnival_aghanim_staff_beams"},
 	{pat = "ringmaster_wheel_dagger",   t = TIER_LETHAL, dt = "magic", cc = true,  w = 95,  dmax = 2800, d = 2000, ability = "dark_carnival_cogliacci_impalement_arts"},
@@ -11353,16 +11614,19 @@ local LINEAR_RULES = {
 	{pat = "whoopie_blast", whoopie = true, t = TIER_HEAVY,  dt = "magic", w = 140,    dmax = 490, d = 1200, ability = "dark_carnival_whoopie_blast"},
 	{pat = "splitting_horror_split",    ignore = true},
 	{pat = "slime_launcher_magma",      t = TIER_CHIP,   dt = "phys",  w = 120,    dmax = 180},
+
 	{pat = "bubble_cannon",             t = TIER_CHIP,   dt = "magic", w = 110,    dmax = 220, barrage = true, ability = "dark_carnival_bubble_cannon"},
 	{pat = "frogmen_arm_of_the_deep",   t = TIER_HEAVY,  dt = "magic", cc = true,  w = 110, dmax = 240, d = 600, ability = "dark_carnival_frogmen_tendrils_of_the_deep"},
 	{pat = "aghanim_spear",             t = TIER_LETHAL, dt = "magic", cc = true,  w = 90,  dmax = 3200, d = 10000, ability = "dark_carnival_aghanim_spear"},
 	{pat = "aghanim_shard",             t = TIER_LETHAL, dt = "pure",  bkb = true, w = 60, dmax = 3250, ability = "dark_carnival_aghanim_shard_attack"},
 	{pat = "breathe_fire",              t = TIER_HEAVY,  dt = "pure", w = 70, blocked_by_immunity = true, hp_pct = 35, ability = "breathe_fire"},
+
 	{pat = "mini_rosh_fire",            t = TIER_CHIP,   dt = "magic", w = 175,    dmax = 220, barrage = true, d = 750, ability = "dark_carnival_flamethrower"},
 	{pat = "arrow",                     t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, w = 105, dmax = 650},
 	{pat = "hex_shockwave",             t = TIER_HEAVY,  dt = "magic", cc = true,  w = 110, dmax = 300, d = 1000, ability = "dark_carnival_frog_shaman_fish_hex"},
 	{pat = "ranged_tower_good_linear",  t = TIER_CHIP,   dt = "phys",  bkb = true, w = 80,  dmax = 275, d = 1452, ability = "ranged_clown_attack"},
 }
+
 local TRACK_RULES = {
 	{pat = "poison_touch", t = TIER_HEAVY, dt = "magic", dmax = 1400, ability = "dark_carnival_morphling_automaton_dazzle_poison_touch"},
 	{pat = "spark_wraith", t = TIER_LETHAL, dt = "magic", cc = true, dmax = 910, ability = "dark_carnival_morphling_automaton_arc_warden_spark_wraith"},
@@ -11375,9 +11639,12 @@ local TRACK_RULES = {
 	{pat = "weak_man_tonic",      t = TIER_HEAVY,  dt = "magic", cc = true, dmax = 600, ability = "dark_carnival_cogliacci_weak_man_tonic"},
 	{pat = "magic_missile",       t = TIER_HEAVY,  dt = "magic", cc = true, dmax = 700},
 }
+
 local MOVING_UNITS = {
 	npc_dota_warlock_golem_dc = {t = TIER_CHIP, dt = "magic", r = 300, lead = 0.25, dmax = 60, ability = "warlock_golem_permanent_immolation"},
+
 	npc_dota_cogliacci_bounce_ball                              = {t = TIER_LETHAL, dt = "magic", cc = true, r = 210, lead = 0.85, dmax = 2500, ground_only = true, ability = "dark_carnival_cogliacci_bounce_attack"},
+
 	npc_dota_cogliacci_impalement_dagger                        = {t = TIER_LETHAL, dt = "magic", cc = true, r = 135, lead = 0.55, dmax = 2800, ability = "dark_carnival_cogliacci_impalement_arts"},
 	npc_dota_cogliacci_howling_mass                             = {t = TIER_LETHAL, dt = "magic", bkb = true, cc = true, r = 250, lead = 0.65, dmax = 1800, ability = "dark_carnival_cogliacci_transformation"},
 	npc_dota_dark_carnival_sven_automaton_warcry_orbit_shield   = {t = TIER_HEAVY,  dt = "phys",  bkb = true, r = 250, lead = 0.35, dmax = 800, ability = "dark_carnival_sven_automaton_warcry_orbit"},
@@ -11387,7 +11654,9 @@ local MOVING_UNITS = {
 	npc_dota_dark_carnival_mystery_box_landmine                 = {t = TIER_LETHAL, dt = "magic", r = 340, lead = 0.0, dmax = 1600},
 	npc_dota_cosmic_roshan                                      = {t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 540, lead = 0.45, dmax = 3500},
 }
+
 local THINKER_MOD_RULES = {
+
 	{pat = "faceless_void_time_zone", sh = "zone", t = TIER_HEAVY, dt = "magic", r = 375, dly = 5, ability = "dark_carnival_faceless_void_time_zone_bolt"},
 	{pat = "str_adaptive_strike", sh = "circle", t = TIER_LETHAL, dt = "magic", cc = true, r = 450, dly = 1.4, ability = "dark_carnival_morphling_automaton_str_adaptive_strike"},
 	{pat = "windrunner_focus_fire", sh = "circle", t = TIER_HEAVY, dt = "phys", bkb = true, r = 100, dly = 0.4, dmax = 420, enemy_only = true, ally_hero = "windrunner", ability = "dark_carnival_morphling_automaton_windrunner_focus_fire"},
@@ -11407,6 +11676,7 @@ local THINKER_MOD_RULES = {
 	{pat = "sandstinger_tail_slam", sh = "circle", t = TIER_LETHAL, dt = "phys", cc = true, r = 175, dly = 1.8, ability = "sandstinger_tail_slam"},
 	{pat = "cogliacci_spotlight",   sh = "safe_zone", t = TIER_LETHAL, dt = "magic", r = 305},
 	{pat = "whoopee_cloud",         sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 450, dly = 15.5, dmax = 1050, ability = "dark_carnival_cogliacci_unicycle_move"},
+
 	{pat = "giant_clown_melee_smash", sh = "circle",  t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 250, dly = 1.0, dmax = 900, ability = "giant_clown_melee_smash"},
 	{pat = "giga_clown_melee_smash",  sh = "circle",  t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 250, dly = 0.98, dmax = 1500, ability = "giga_clown_melee_smash"},
 	{pat = "giga_clown_jump_smash",   sh = "circle",  t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 375, dly = 1.05, dmax = 1800},
@@ -11438,6 +11708,7 @@ local THINKER_MOD_RULES = {
 	{pat = "calldown",              sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 340, dmax = 900},
 	{pat = "fire_trap",             sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 260, dmax = 700},
 }
+
 local CAST_SKIP = {
 	breathe_fire = true,
 	pie_catapult_pie_launch                        = true,
@@ -11462,18 +11733,22 @@ local CAST_SKIP = {
 	dark_carnival_aghanim_shard_attack             = true,
 	dark_carnival_aghanim_staff_beams              = true,
 }
+
 local function match_rule(list, low)
 	for i = 1, #list do
 		if low:find(list[i].pat, 1, true) then return list[i] end
 	end
 	return nil
 end
+
 H.PARTICLE_RULES = PARTICLE_RULES
 H.LINEAR_RULES = LINEAR_RULES
 H.TRACK_RULES = TRACK_RULES
 H.MOVING_UNITS = MOVING_UNITS
 H.THINKER_MOD_RULES = THINKER_MOD_RULES
+
 local shared = __require("assets.dc_shared")
+
 local active = {}
 local active_list = {}
 local safe_zones = {}
@@ -11486,6 +11761,7 @@ local next_ally_t = 0
 local hero_ref, hero_team, hero_hull = nil, nil, 24
 local hero_x, hero_y, hero_z = 0, 0, 0
 local last_gt = 0
+
 local function gt_now()
 	if GameRules and GameRules.GetGameTime then
 		local ok, t = pcall(GameRules.GetGameTime)
@@ -11493,6 +11769,7 @@ local function gt_now()
 	end
 	return last_gt > 0 and last_gt or os.clock()
 end
+
 local function safe_uname(ent)
 	if not (ent and Entity.IsEntity(ent)) then return nil end
 	if Entity.IsNPC(ent) then
@@ -11501,6 +11778,7 @@ local function safe_uname(ent)
 	end
 	return nil
 end
+
 local function ent_forward(ent)
 	if not (ent and Entity.IsEntity(ent)) then return 1, 0 end
 	local ok_r, rot = pcall(Entity.GetRotation, ent)
@@ -11513,14 +11791,17 @@ local function ent_forward(ent)
 	end
 	return 1, 0
 end
+
 local function is_ally_npc(ent)
 	if not (ent and hero_team and Entity.IsEntity(ent)) then return false end
 	local ok_t, tm = pcall(Entity.GetTeamNum, ent)
 	if not ok_t or tm ~= hero_team then return false end
+
 	local un = safe_uname(ent)
 	if un == "npc_dota_thinker" then return false end
 	return true
 end
+
 local function refresh_ally_heroes(t)
 	if t < next_ally_t or not hero_team then return end
 	next_ally_t = t + 3.0
@@ -11535,6 +11816,7 @@ local function refresh_ally_heroes(t)
 		end
 	end
 end
+
 local function team_has_hero(sub)
 	if not sub or sub == "" then return false end
 	for nm in pairs(ally_heroes) do
@@ -11542,6 +11824,7 @@ local function team_has_hero(sub)
 	end
 	return false
 end
+
 local function extract_radius(p, any_y)
 	local x = p.x or 0
 	if x < 40 or x > 2400 then return nil end
@@ -11551,6 +11834,7 @@ local function extract_radius(p, any_y)
 	if math.abs(ay - x) <= 6 and math.abs(az - x) <= 6 then return x end
 	return nil
 end
+
 local function short_label(s)
 	if not s or s == "" then return "?" end
 	local tail = s:match("([^/]+)$") or s
@@ -11558,9 +11842,11 @@ local function short_label(s)
 	if #tail > 22 then tail = tail:sub(1, 22) end
 	return tail
 end
+
 local function rebuild_dense(t)
 	local n, sn, has_particle_light = 0, 0, false
 	for id, hz in pairs(active) do
+
 		if hz.sh == "tracking" and hz.target_ent == hero_ref then
 			local dx, dy = hero_x - hz.x, hero_y - hz.y
 			local d = math.sqrt(dx * dx + dy * dy)
@@ -11574,8 +11860,13 @@ local function rebuild_dense(t)
 		end
 		if hz.t_exp and t >= hz.t_exp then
 			active[id] = nil
+		elseif hz.sharp_warning and not (hz.x and hz.y and hz.ex and hz.ey
+			and (hz.ex-hz.x)^2+(hz.ey-hz.y)^2>25^2) then
+
 		elseif hz.sh == "spotlight_arena" then
+
 		elseif hz.sh == "safe_zone" then
+
 			if hz.layer=="pt" and not has_particle_light then
 				has_particle_light,sn=true,0
 			end
@@ -11591,7 +11882,9 @@ local function rebuild_dense(t)
 	for i = n + 1, #active_list do active_list[i] = nil end
 	for i = sn + 1, #safe_zones do safe_zones[i] = nil end
 end
+
 local linear_seq = 0
+
 local WHOOPIE = "dark_carnival_whoopie_blast"
 local function whoopie_shot(src,rule,x,y,ux,uy,t)
 	local caster = src and safe_uname(src) == "npc_dota_dark_carnival_whoopie_clown"
@@ -11613,11 +11906,13 @@ local function whoopie_shot(src,rule,x,y,ux,uy,t)
 	end
 	return true
 end
+
 local recent_adaptive
 local MORPH = "dark_carnival_morphling_automaton_"
 local function is_morph_spell(name)
 	return name and name:sub(1,#MORPH)==MORPH
 end
+
 local SONG = MORPH.."largo_bullbelly_blitz"
 H.SONG_SOUND = "DarkCarnival.MorphlingAutomaton.BullbellyBlitz.Song"
 local function morph_song(npc,t)
@@ -11639,11 +11934,13 @@ function H.on_start_sound(data)
 		active["song:"..tostring(Entity.GetIndex(data.source))]=nil
 	end
 end
+
 local WHOOPIE_RULE = match_rule(LINEAR_RULES, "whoopie_blast")
 local ignored_linear = {}
 local function linear_range(d)
 	if type(d) == "number" and d > 50 and d <= 20000 then return d end
 end
+
 local function waveform_form(data, low, check_cast)
 	if low:find("agi_waveform",1,true) then return "agi_waveform" end
 	if low:find("str_waveform",1,true) then return "str_waveform" end
@@ -11654,6 +11951,7 @@ local function waveform_form(data, low, check_cast)
 	local range=linear_range(data.distance) or linear_range(data.max_dist)
 	if range then return range<1200 and "agi_waveform" or "str_waveform" end
 end
+
 local function refine_waveform(h,data)
 	local form=waveform_form(data,tostring(data.fullName or data.name or ""):lower(),false)
 	if not form then return end
@@ -11661,6 +11959,7 @@ local function refine_waveform(h,data)
 	h.pending_wave,h.ability_name,h.r,h.w=nil,rule.ability,rule.w,rule.w
 	h.range=linear_range(data.distance) or linear_range(data.max_dist) or rule.d
 end
+
 local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, name, previous)
 	local low = name:lower()
 	local rule = match_rule(LINEAR_RULES, low)
@@ -11679,7 +11978,8 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 	if whoopie then rule = WHOOPIE_RULE end
 	local fow = data.fowRadius or data.fow_radius
 	local w = (rule and rule.w) or (type(fow)=="number" and fow>=50 and fow<=350 and fow) or 115
-	local range = linear_range(data.distance) or linear_range(data.max_dist) or (rule and rule.d) or 1400
+	local reported = linear_range(data.distance) or linear_range(data.max_dist)
+	local range = reported or (rule and rule.d) or (rule and rule.wheel and rule.ttl*spd) or 1400
 	local dist = math.max(0,range-traveled)
 	local launch = t-traveled/spd
 	if previous then launch = math.min(previous.launch, launch) end
@@ -11696,6 +11996,7 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 		t0=t, t_hit=0, t_exp=t+math.min(12,dist/spd+0.45), label=short_label(name),
 	}
 end
+
 function H.on_linear_create(data)
 	if not (data and data.origin and data.velocity) or shared.in_airlock then return end
 	local vx,vy = data.velocity.x or 0, data.velocity.y or 0
@@ -11706,6 +12007,7 @@ function H.on_linear_create(data)
 	ignored_linear[id] = nil
 	local t, p = gt_now(), data.origin
 	local prev, traveled = active[id], 0
+
 	if prev and prev.polled and t-prev.t0<=0.10 and prev.ux*vx+prev.uy*vy>0.95*spd
 		and ((prev.ox-p.x)^2+(prev.oy-p.y)^2<32^2 or (prev.no_start
 			and math.abs((prev.x-p.x)*prev.uy-(prev.y-p.y)*prev.ux)<32
@@ -11734,11 +12036,13 @@ function H.on_linear_create(data)
 	end
 	register_linear(id,data,p,data.origin,t,vx,vy,spd,traveled,tostring(data.fullName or data.name or "linear"),prev)
 end
+
 function H.on_linear_destroy(data)
 	if not (data and data.handle) then return end
 	local id = "lin:"..tostring(data.handle)
 	active[id], ignored_linear[id] = nil, nil
 end
+
 local function sync_linear_projectiles(t)
 	if not (LinearProjectiles and LinearProjectiles.GetAll) then return end
 	local ok,list = pcall(LinearProjectiles.GetAll)
@@ -11788,6 +12092,7 @@ local function sync_linear_projectiles(t)
 		if not seen[id] then ignored_linear[id]=nil end
 	end
 end
+
 local function on_track_proj(data)
 	if not data or data.isAttack then return end
 	if shared.in_airlock then return end
@@ -11828,37 +12133,79 @@ local function on_track_proj(data)
 		source_idx = data.source and Entity.IsEntity(data.source) and Entity.GetIndex(data.source) or nil,
 	}
 end
+
 H.on_projectile = on_track_proj
 H.on_projectile_loc = on_track_proj
+
 function H.on_target_projectile_destroy(data)
 	if not (data and data.handle) then return end
 	active["trk:" .. tostring(data.handle)] = nil
 end
+
 local PIE_SPEED = KV_ABILITIES.pie_catapult_pie_launch.spd
 local PIE_RADIUS = KV_ABILITIES.pie_catapult_pie_launch.r
 local MAX_FLIGHT = 5000 / PIE_SPEED + 0.25
 local LANDING_PAD = 0.30
 local landing_seq = 0
 local wheel_batch
+
 local function observe_release(h,t,vx,vy,speed)
-	local b = h.batch
-	if not b or b.invalid then return end
+	local batch=h.batch
+	if not batch or not h.x or not h.y then return end
+	local ux,uy=vx/speed,vy/speed
+	local b
+	for _,lane in ipairs(batch.lanes) do
+		local dx,dy=h.x-lane.x,h.y-lane.y
+		if math.abs(dx*lane.ux+dy*lane.uy)<=110 then
+			if ux*lane.ux+uy*lane.uy>0.998 then b=lane; break end
+			if dx*dx+dy*dy<110^2 then lane.invalid=true; return end
+		end
+	end
+	if not b then
+		b={x=h.x,y=h.y,ux=ux,uy=uy,seen=0}
+		batch.lanes[#batch.lanes+1]=b
+	end
+	if b.invalid then return end
+	local slot=0
+	for i=1,h.ordinal do
+		local p=batch.members[i]
+		if p.x and math.abs((p.x-b.x)*ux+(p.y-b.y)*uy)<=110 then slot=slot+1 end
+	end
 	if not b.first then
-		b.first,b.start,b.vx,b.vy,b.speed = h.ordinal,t,vx,vy,speed
-	elseif vx*b.vx+vy*b.vy < 0.998*speed*b.speed or math.abs(speed-b.speed)>0.05*b.speed
-		or h.ordinal <= b.last then
+		b.first,b.start,b.vx,b.vy,b.speed = slot,t,vx,vy,speed
+	elseif math.abs(speed-b.speed)>0.05*b.speed or slot<=b.last then
 		b.invalid = true
 		return
 	end
-	b.last,b.time,b.seen = h.ordinal,t,b.seen+1
+	b.last,b.time,b.seen,b.ordinal = slot,t,b.seen+1,h.ordinal
 end
+
 function H.wheel_forecast(h,t)
-	local b = h.batch
-	if not b or b.invalid or b.seen < 3 or h.ordinal <= b.last or h.sh ~= "wheel_proj" then return end
+	local batch=h.batch
+	if not batch or h.sh~="wheel_proj" or not h.x then return end
+	local b
+	for _,lane in ipairs(batch.lanes) do
+
+		local pair=lane.seen==2 and lane.speed>=1100 and lane.last==lane.first+1
+			and lane.time>lane.start and lane.time-lane.start<=0.10
+		if not lane.invalid and (lane.seen>=3 or pair) and h.ordinal>lane.ordinal and t-lane.time<0.7
+			and math.abs((h.x-lane.x)*lane.ux+(h.y-lane.y)*lane.uy)<=110 then
+			if b then return end
+			b=lane
+		end
+	end
+	if not b then return end
+	local slot=b.last
+	for i=b.ordinal+1,h.ordinal do
+		local p=batch.members[i]
+		if p.x and math.abs((p.x-b.x)*b.ux+(p.y-b.y)*b.uy)<=110 then slot=slot+1 end
+	end
+
 	local span = b.last-b.first
-	local period = (b.time-b.start+6*0.042)/(span+6)
+	if b.seen==2 and slot~=b.last+1 then return end
+	local period = b.seen==2 and b.time-b.start or (b.time-b.start+6*0.042)/(span+6)
 	if period < 0.015 or period > 0.12 then return end
-	local launch = b.start+(h.ordinal-b.first)*period
+	local launch = b.start+(slot-b.first)*period
 	if launch < t-0.20 then return end
 	return {sh="capsule",wheel=true,predicted=true,x=h.x,y=h.y,w=h.w,ax=h.ax,ay=h.ay,
 		vx=b.vx,vy=b.vy,ux=b.vx/b.speed,uy=b.vy/b.speed,spd=b.speed,
@@ -11869,7 +12216,9 @@ local function in_cogliacci()
 	return (shared.boss_active_name and shared.boss_active_name:find("cogliacci",1,true))
 		or (type(shared.run_stage) == "string" and shared.run_stage:find("cogliacci",1,true)) or nil
 end
+
 local BLAST_TAIL = 0.08
+
 local function merge_blast(h)
 	if not h.x or h.matched then return end
 	for _,other in pairs(active) do
@@ -11885,38 +12234,47 @@ local function merge_blast(h)
 		end
 	end
 end
+
 local function retain_strike(h, t)
 	if h and h.nether_pre and h.x and h.y then
+
 		landing_seq = landing_seq + 1
 		h.id,h.pt_idx,h.src_ent,h.layer = "blast:"..landing_seq,nil,nil,"guard"
 		if h.t_exp>t then active[h.id]=h end
 		return
 	end
+
 	if not h or h.landing or not h.guarded or not h.x or not h.y then return end
 	landing_seq = landing_seq + 1
 	h.id, h.pt_idx, h.src_ent = "strike:" .. landing_seq, nil, nil
 	h.layer = "guard"
+
 	if not h.series_end then h.t_hit = math.min(h.t_hit, t) end
 	h.t_exp = h.series_end or (t + (h.whip and 0.50 or 0.18))
 	if h.t_exp > t then active[h.id] = h end
 end
 local pie_catapult_seen_t = -999
 local scanned_live = false
+
 local function is_pie_marker(hz, t)
 	if not hz or hz.open_wounds then return false end
 	if hz.landing == "pie" then return true end
 	if math.abs((hz.r or 0) - PIE_RADIUS) > 2 then return false end
+
 	if shared.boss_active_name then return false end
+
 	if scanned_live and (t - pie_catapult_seen_t) > 15.0 then
 		return hz.eta~=nil and hz.eta-hz.t0>2.2
 	end
 	return true
 end
+
 local function update_landing(hz, cp, p)
 	local t = gt_now()
 	if hz.landing == "pie" then
 		pie_catapult_seen_t = t
 		if cp == 0 then
+
 			if not hz.sx then hz.sx, hz.sy = p.x, p.y end
 		elseif cp == 1 then
 			hz.x, hz.y, hz.z = p.x, p.y, p.z or 0
@@ -11928,6 +12286,7 @@ local function update_landing(hz, cp, p)
 			end
 		end
 	elseif cp == 2 then
+
 		local d = p.x or 0
 		if d >= 0.1 and d <= 6 and math.abs(p.y or 0) <= 2 and math.abs(p.z or 0) <= 2 then
 			hz.eta = math.max(hz.eta or 0, hz.t0 + d)
@@ -11942,6 +12301,7 @@ local function update_landing(hz, cp, p)
 		end
 	end
 	if hz.landing=="marker" and cp==1 and tostring(shared.boss_active_name or ""):find("morphling",1,true) then
+
 		local recent=recent_adaptive
 		if recent and t>=recent.t and t-recent.t<2.8 and math.abs(hz.r-recent.r)<=2 then
 			hz.ability_name,hz.source_idx=recent.name,recent.idx
@@ -11950,14 +12310,17 @@ local function update_landing(hz, cp, p)
 	end
 	hz.pie_size = is_pie_marker(hz, t)
 	if hz.eta then
+
 		hz.t_exp = hz.eta + LANDING_PAD
 	else
 		local timeout = hz.pie_size and MAX_FLIGHT or 2.2
 		hz.t_exp = hz.t0 + timeout + LANDING_PAD
 	end
 end
+
 local function retain_landing(hz, t)
 	if not hz or not hz.landing or not hz.x or not hz.y then return end
+
 	landing_seq = landing_seq + 1
 	hz.id = "landing:" .. landing_seq
 	hz.src_ent, hz.pt_idx = nil, nil
@@ -11966,6 +12329,7 @@ local function retain_landing(hz, t)
 		local boss_nm = shared.boss_active_name
 		local guard = (boss_nm and boss_nm:find("cogliacci", 1, true)) and 0.26 or 0.15
 		if hz.bounce then
+
 			hz.t_exp = math.max(t, math.min(hz.eta or t, t+0.65)) + 0.15
 		else
 			hz.t_exp = math.min(hz.t_exp or (t + guard), t + guard)
@@ -11977,6 +12341,7 @@ local function retain_landing(hz, t)
 	end
 	active[hz.id] = hz
 end
+
 function H.on_particle_create(data)
 	if not (data and data.index) then return end
 	if shared.in_airlock then return end
@@ -12003,6 +12368,7 @@ function H.on_particle_create(data)
 		if ent then
 			if is_ally_npc(ent) then return end
 		else
+
 			if rule.ally_hero then
 				if team_has_hero(rule.ally_hero) and not shared.boss_active_name then return end
 			elseif not shared.boss_active_name then
@@ -12010,6 +12376,7 @@ function H.on_particle_create(data)
 			end
 		end
 	end
+
 	if rule.pat == "ringmaster_innate_whoopee_cushion" and ent and safe_uname(ent) == "npc_dota_dark_carnival_whoopie_clown" then
 		return
 	end
@@ -12024,6 +12391,7 @@ function H.on_particle_create(data)
 	local id = "pt:" .. tostring(data.index)
 	retain_strike(active[id], t)
 	retain_landing(active[id], t)
+
 	if (rule.nether_pre and safe_uname(ent)~="npc_dota_thinker") or rule.landing == "pie" or rule.sh == "wheel_proj" or (rule.cp_pos and rule.cp_pos ~= 0) then x, y = nil, nil end
 	local dly = rule.dly or 0
 	local series_end
@@ -12060,6 +12428,7 @@ function H.on_particle_create(data)
 		cp_cone_spec = rule.cp_cone_spec,
 		merge_calldown = rule.merge_calldown == true,
 		static_beam = rule.static_beam == true,
+		sharp_warning = rule.pat == "hoodwink_sharpshooter_range_finder",
 		follow_ent = rule.follow_ent == true,
 		src_is_thinker = (ent ~= nil and safe_uname(ent) == "npc_dota_thinker"),
 		exact_tti = rule.exact_tti == true,
@@ -12073,14 +12442,16 @@ function H.on_particle_create(data)
 	}
 	if rule.sh == "wheel_proj" then
 		if not wheel_batch or t-wheel_batch.spawn > 0.10 then
-			wheel_batch = {spawn=t,n=0,seen=0}
+			wheel_batch = {spawn=t,n=0,lanes={},members={}}
 		end
 		wheel_batch.n = wheel_batch.n+1
 		active[id].batch,active[id].ordinal = wheel_batch,wheel_batch.n
+		wheel_batch.members[wheel_batch.n]={}
 	end
 	if rule.nether_pre then merge_blast(active[id]) end
 	if rule.landing then update_landing(active[id], -1, {}) end
 end
+
 local function light_motion(cur,p,t)
 	local dt=t-cur.vt
 	if dt>=0.03 then
@@ -12095,9 +12466,11 @@ local function light_motion(cur,p,t)
 	end
 	cur.x,cur.y,cur.z=p.x,p.y,p.z or 0
 end
+
 local function update_spotlight_slot(hz, cp, p, t)
 	local sid = "sp:" .. tostring(hz.pt_idx or hz.id) .. ":" .. tostring(cp)
 	local pz = p.z or 0
+
 	local near_ok = false
 	if pz > 15 then
 		local rx, ry = hz.ax or hero_x, hz.ay or hero_y
@@ -12128,6 +12501,7 @@ local function update_spotlight_slot(hz, cp, p, t)
 		}
 	end
 end
+
 local function on_pt_cp(data)
 	if not (data and data.index and data.position) then return end
 	local hz = active["pt:" .. tostring(data.index)]
@@ -12139,6 +12513,7 @@ local function on_pt_cp(data)
 		update_landing(hz, cp, p)
 		if hz.landing == "pie" or cp == 2 then return end
 	end
+
 	if hz.sh == "spotlight_arena" then
 		if cp == 0 then
 			hz.ax, hz.ay, hz.az = p.x, p.y, p.z or 0
@@ -12157,9 +12532,12 @@ local function on_pt_cp(data)
 		end
 		return
 	end
+
 	if hz.wheel and hz.sh == "wheel_proj" or (hz.wheel and hz.layer == "pt" and hz.sh == "capsule") then
 		if cp == 0 and not hz.x then
 			hz.x, hz.y, hz.z = p.x, p.y, p.z or 0
+			local origin=hz.batch.members[hz.ordinal]
+			origin.x,origin.y=p.x,p.y
 		elseif cp == 4 then
 			hz.ax, hz.ay = p.x, p.y
 		elseif cp == 1 then
@@ -12174,15 +12552,18 @@ local function on_pt_cp(data)
 			hz.vx, hz.vy, hz.spd = vx, vy, speed
 			hz.ux, hz.uy = vx/speed, vy/speed
 			hz.t0, hz.t_hit, hz.exact_tti = t, 0, true
+
 			hz.t_exp = math.max(hz.t_exp,t+4.5)
 			hz.dist = speed*(hz.t_exp-t)
 			hz.sh = "capsule"
 		end
 		return
 	end
+
 	if cp == (hz.cp_pos or 0) then
 		hz.x, hz.y, hz.z = p.x, p.y, p.z or hz.z or 0
 		if hz.nether_pre then merge_blast(hz) end
+
 		if hz.merge_calldown then
 			for oid, ohz in pairs(active) do
 				if oid ~= hz.id and ohz.layer == "pt" and ohz.sh == "circle" and ohz.x and ohz.y and ohz.label == "calldown_marker" then
@@ -12216,6 +12597,7 @@ local function on_pt_cp(data)
 				end
 			end
 		end
+
 		if hz.ex and hz.ey then
 			local dx, dy = hz.ex - hz.x, hz.ey - hz.y
 			local len = math.sqrt(dx * dx + dy * dy)
@@ -12226,6 +12608,7 @@ local function on_pt_cp(data)
 		end
 		return
 	end
+
 	if hz.cp_end and cp == hz.cp_end then
 		hz.ex, hz.ey = p.x, p.y
 		if hz.x and hz.y then
@@ -12245,6 +12628,7 @@ local function on_pt_cp(data)
 		end
 		return
 	end
+
 	if hz.cp_spec and cp == hz.cp_spec then
 		local sx, sy, sz = p.x or 0, p.y or 0, p.z or 0
 		if sx >= 250 and sx <= 3000 then hz.spd = sx end
@@ -12255,6 +12639,7 @@ local function on_pt_cp(data)
 		end
 		return
 	end
+
 	if hz.cp_rad and cp == hz.cp_rad then
 		local nr
 		if hz.label and hz.label:find("razor_plasmafield", 1, true) then
@@ -12270,6 +12655,7 @@ local function on_pt_cp(data)
 			nr = extract_radius(p, hz.cp_rad_any)
 		end
 		if nr then
+
 			if hz.nether_pre then
 				nr = math.max(nr, hz.r)
 			elseif hz.label and hz.label:find("bounce_burn", 1, true) then
@@ -12294,6 +12680,7 @@ local function on_pt_cp(data)
 		end
 		return
 	end
+
 	if hz.cp_dur and cp == hz.cp_dur then
 		local d = p.x or 0
 		if d >= 0.30 and d <= 6.0 and math.abs(p.y or 0) <= 2 and math.abs(p.z or 0) <= 2 then
@@ -12302,6 +12689,7 @@ local function on_pt_cp(data)
 		end
 		return
 	end
+
 	if hz.cp_cone_spec and cp == hz.cp_cone_spec then
 		local cr, cdeg = p.x or 0, p.y or 0
 		if cr >= 120 and cr <= 1400 then hz.r = cr end
@@ -12311,6 +12699,7 @@ local function on_pt_cp(data)
 		end
 		return
 	end
+
 	if cp == 1 and hz.sh == "cone" and hz.x then
 		local is_param_tuple = (math.abs(p.z or 0) <= 1 and (p.x or 0) >= 100 and (p.x or 0) <= 1500 and (p.y or 0) >= 15 and (p.y or 0) <= 360)
 		if not is_param_tuple then
@@ -12320,8 +12709,10 @@ local function on_pt_cp(data)
 		end
 	end
 end
+
 H.on_particle_update = on_pt_cp
 H.on_particle_update_fallback = on_pt_cp
+
 function H.on_particle_update_ent(data)
 	if not (data and data.index) then return end
 	local hz = active["pt:" .. tostring(data.index)]
@@ -12330,6 +12721,7 @@ function H.on_particle_update_ent(data)
 		if hz.wheel then return end
 		if hz.bounce or hz.ability_name == "dark_carnival_cogliacci_bounce_attack"
 			or (hz.landing == "marker" and (in_cogliacci() or safe_uname(data.entity)=="npc_dota_cogliacci_bounce_ball")) then
+
 			if not hz.x and (tonumber(data.controlPoint) or 0)==0 and safe_uname(data.entity)=="npc_dota_thinker" then
 				local ok,p = pcall(Entity.GetAbsOrigin,data.entity)
 				if ok and p then hz.x,hz.y,hz.z = p.x,p.y,p.z end
@@ -12339,6 +12731,16 @@ function H.on_particle_update_ent(data)
 		if hz.landing == "pie" then
 			local ok, p = pcall(Entity.GetAbsOrigin, data.entity)
 			if ok and p then update_landing(hz, tonumber(data.controlPoint) or 0, p) end
+			return
+		end
+		if hz.sharp_warning then
+
+			local cp = tonumber(data.controlPoint) or 0
+			if cp == hz.cp_pos and is_ally_npc(data.entity) then active[hz.id]=nil; return end
+			if cp == hz.cp_pos or cp == hz.cp_end then
+				local ok,p = pcall(Entity.GetAbsOrigin,data.entity)
+				if ok and p then on_pt_cp({index=data.index,controlPoint=cp,position=p}) end
+			end
 			return
 		end
 		if is_ally_npc(data.entity) then
@@ -12355,6 +12757,7 @@ function H.on_particle_update_ent(data)
 		if is_th then hz.src_is_thinker = true end
 		local cp = tonumber(data.controlPoint) or 0
 		if cp == (hz.cp_pos or 0) then
+
 			local can_snap = (hz.sh ~= "zone") or hz.follow_ent or is_th or (not hz.x)
 			if can_snap then
 				local ok_p, p = pcall(Entity.GetAbsOrigin, data.entity)
@@ -12367,6 +12770,7 @@ function H.on_particle_update_ent(data)
 		end
 	end
 end
+
 function H.on_particle_destroy(data)
 	if not (data and data.index) then return end
 	local idx_s = tostring(data.index)
@@ -12387,12 +12791,14 @@ function H.on_particle_destroy(data)
 	end
 	active["pt:" .. idx_s] = nil
 end
+
 local smash_by_unit = {
 	npc_dota_giant_melee_clown = "giant_clown_melee_smash",
 	npc_dota_giga_melee_clown = "giga_clown_melee_smash",
 	npc_dota_giga_melee_frog = "giga_frog_melee_smash",
 	npc_dota_dark_carnival_gaoler = "dark_carnival_gaoler_melee_smash",
 }
+
 function H.smash_info(mod, mn)
 	if not mn or not mn:find("melee_smash",1,true) then return end
 	local ok, ab = pcall(Modifier.GetAbility, mod)
@@ -12413,6 +12819,7 @@ function H.smash_info(mod, mn)
 	local source = radius and "live" or (spec and spec.r and "kv" or "fallback")
 	return name or "melee_smash", radius or (spec and spec.r) or 250, unit, source
 end
+
 local function thinker_rule(mod,mn)
 	if mn:find(MORPH.."morph_",1,true) then return end
 	local rule=match_rule(THINKER_MOD_RULES,mn:lower())
@@ -12426,6 +12833,7 @@ local function thinker_rule(mod,mn)
 		end
 	end
 end
+
 function H.on_modifier_create(npc, mod, updating)
 	if not (npc and mod) or shared.in_airlock then return end
 	if npc==hero_ref then
@@ -12461,6 +12869,7 @@ function H.on_modifier_create(npc, mod, updating)
 	if not (ok_m and type(mn) == "string" and mn ~= "") then return end
 	local rule = thinker_rule(mod,mn)
 	if not rule then return end
+
 	local caster = nil
 	if Modifier.GetCaster then
 		local ok_c, c = pcall(Modifier.GetCaster, mod)
@@ -12514,6 +12923,7 @@ function H.on_modifier_create(npc, mod, updating)
 	end
 	local smash, radius = H.smash_info(mod, mn)
 	if smash then
+
 		local id = "th:" .. tostring(Entity.GetIndex(npc)) .. ":" .. rule.pat
 		local impact = has_die and die_t or (t + 1.0)
 		active[id] = {
@@ -12525,12 +12935,14 @@ function H.on_modifier_create(npc, mod, updating)
 	end
 	local exp = has_die and die_t or (t + (rule.dly or 5.0))
 	local t_hit = (rule.sh == "circle") and (has_die and math.min(exp, t + (rule.dly or 1.6)) or (t + (rule.dly or 1.1))) or 0
+
 	if rule.sh == "circle" then
 		for _, hz in pairs(active) do
 			if hz.layer == "pt" and hz.sh == "circle" and not hz.nether_pre and hz.landing ~= "pie" and hz.x and hz.y then
 				local dx, dy = hz.x - p.x, hz.y - p.y
 				if dx * dx + dy * dy <= 48 * 48 then
 					if has_die then
+
 						local merge_exp = math.min(exp, t + (rule.dly or 2.0) + 0.50)
 						if hz.landing then hz.eta = math.max(hz.eta or 0, merge_exp) end
 						hz.t_hit = t_hit
@@ -12551,6 +12963,7 @@ function H.on_modifier_create(npc, mod, updating)
 			end
 		end
 	end
+
 	local idx = Entity.GetIndex(npc)
 	local id = "th:" .. tostring(idx) .. ":" .. rule.pat
 	active[id] = {
@@ -12563,13 +12976,17 @@ function H.on_modifier_create(npc, mod, updating)
 		exact_tti = has_die and (exp - t) >= 0.85,
 		src_ent = npc,
 		t0 = t, t_hit = has_die and t_hit or 0, t_exp = exp,
-		label = short_label(mn), ability_name = rule.ability,
+
+		acid_pool = rule.pat == "cosmic_jelly_acid_pool",
+		label = rule.pat == "cosmic_jelly_acid_pool" and rule.pat or short_label(mn), ability_name = rule.ability,
 		source_idx = caster and Entity.GetIndex(caster) or nil,
 	}
 end
+
 function H.on_modifier_update(npc, mod)
 	H.on_modifier_create(npc, mod, true)
 end
+
 function H.on_modifier_destroy(npc, mod)
 	if not (npc and mod) then return end
 	local valid,index=pcall(Entity.GetIndex,npc)
@@ -12590,6 +13007,7 @@ function H.on_modifier_destroy(npc, mod)
 		local hz = active[id]
 		if hz and hz.nether_pre then retain_strike(hz,gt_now()) end
 		if hz and hz.landing == "smash" then
+
 			landing_seq = landing_seq+1
 			hz.id = "landing:" .. landing_seq
 			hz.layer = "landing"
@@ -12598,6 +13016,7 @@ function H.on_modifier_destroy(npc, mod)
 		active[id] = nil
 	end
 end
+
 local function match_moving_spec(ent)
 	local un = safe_uname(ent)
 	if un and MOVING_UNITS[un] then return un, MOVING_UNITS[un] end
@@ -12611,6 +13030,7 @@ local function match_moving_spec(ent)
 	end
 	return nil, nil
 end
+
 local function register_moving_ent(ent)
 	if not (ent and Entity.IsEntity(ent) and Entity.IsNPC(ent)) then return end
 	if is_ally_npc(ent) then return end
@@ -12626,10 +13046,12 @@ local function register_moving_ent(ent)
 		vx = 0, vy = 0,
 	}
 end
+
 function H.on_entity_create(ent)
 	if shared.in_airlock then return end
 	register_moving_ent(ent)
 end
+
 function H.on_entity_destroy(ent)
 	if not (ent and Entity.IsEntity(ent)) then return end
 	local ok_i, idx = pcall(Entity.GetIndex, ent)
@@ -12641,6 +13063,7 @@ function H.on_entity_destroy(ent)
 	active["cast:" .. tostring(idx)] = nil
 	active["song:"..tostring(idx)]=nil
 end
+
 function H.barrel_radius(ab)
 	if not ab then return end
 	for _,key in ipairs({"explosion_radius", "blast_radius", "radius"}) do
@@ -12650,6 +13073,7 @@ function H.barrel_radius(ab)
 	local ok,r = pcall(Ability.GetAOERadius, ab)
 	if ok and type(r)=="number" and r>0 and r<=3000 then return r,"aoe" end
 end
+
 local function cast_spec(anm, ab)
 	if anm=="aghsfort_explosive_barrel" then
 		local radius = H.barrel_radius(ab)
@@ -12660,6 +13084,7 @@ local function cast_spec(anm, ab)
 		return KV_ABILITIES[anm]
 	end
 end
+
 local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 	if not (kv and kv.sh ~= "buff" and kv.sh ~= "passive" and kv.sh ~= "summon") then return false end
 	local ck = tostring(idx) .. ":" .. anm
@@ -12678,11 +13103,13 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 	local sh = kv.sh
 	local r = kv.r or 0
 	local id = cast_id
+
 	if anm==MORPH.."agi_adaptive_strike" or anm==MORPH.."str_adaptive_strike" then
 		recent_adaptive={t=t,name=anm,idx=idx,r=r}
 	end
 	if anm==SONG then morph_song(npc,t) return true end
 	if anm==MORPH.."axe_culling_blade" then
+
 		local fx,fy,known=ent_forward(npc)
 		if not known then return false end
 		local key=id..":"..anm
@@ -12696,6 +13123,7 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 	end
 	local exact_cast = (not in_ch) and (not kv.no_lazy) and ((dly >= 1.1) or (cp >= 1.1))
 	if sh == "cone" then
+
 		local rad = (r >= 100) and math.min(r, 1400) or ((kv.d and kv.d >= 100) and math.min(kv.d, 1400) or 500)
 		local fx, fy, known = ent_forward(npc)
 		if is_morph_spell(anm) and not known then return false end
@@ -12715,6 +13143,7 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 		}
 		return true
 	elseif sh == "capsule" then
+
 		if anm==WHOOPIE then
 			if t-(cast_seen["shot:"..tostring(idx)] or -99)<0.35 then return false end
 			local prev=active[id]
@@ -12727,6 +13156,7 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 				t_exp=math.min(t+0.18,launch+0.2),exact_tti=false,label="whoopie_blast",ability_name=anm,source_idx=idx}
 			return true
 		end
+
 		local dist = (kv.d and kv.d >= 120) and math.min(kv.d, is_morph_spell(anm) and 3000 or 1800) or (r >= 120 and r or 750)
 		local fx, fy, known = ent_forward(npc)
 		if is_morph_spell(anm) and not known then return false end
@@ -12748,6 +13178,7 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 		}
 		return true
 	elseif sh == "donut" then
+
 		local prev = active[id]
 		local wave_delay = math.max(0, cp) + ((anm == "dark_carnival_tidehunter_automaton_ravage" and ch > 0) and ch or 0)
 		local wave_t0 = (prev and prev.cast_start == t0) and prev.t0 or (t0 + wave_delay)
@@ -12769,20 +13200,20 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 		}
 		return true
 	elseif kv.pbaoe and ((r >= 120 and r <= 1100) or anm=="aghsfort_explosive_barrel") then
+
 		if anm == "dark_carnival_gaoler_shock" then
-			local g_r = 345
+
+			local g_r = 425
 			local g_sh = "circle"
 			local g_hit = t0 + 1.5
 			local g_exact = true
+			local ch_t0
 			if in_ch then
-				local ch_k = tostring(idx) .. ":gaoler_ch"
-				local ch_t0 = cast_seen[ch_k]
-				if not ch_t0 or (t - ch_t0) > 6.5 then
-					ch_t0 = t
-					cast_seen[ch_k] = ch_t0
-				end
+
+				ch_t0 = last and last.ability_name==anm and last.src_ent==npc
+					and last.t_exp>t and last.sh=="zone" and last.channel_start or t
 				local pulse = math.floor(math.max(0, t - ch_t0) / 0.7) + 1
-				g_r = math.min(920, 300 + pulse * 80 + 45)
+				g_r = math.min(945, 300 + (pulse + 1) * 80 + 45)
 				g_sh = "zone"
 				g_hit = 0
 				g_exact = false
@@ -12793,7 +13224,7 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 				bkb = false, cc = false, dmax = 1274,
 				x = np.x, y = np.y, z = np.z or 0,
 				r = g_r, src_ent = npc,
-				exact_tti = g_exact,
+				exact_tti = g_exact, channel_start = ch_t0,
 				t0 = t0, t_hit = g_hit, t_exp = t + 0.55,
 				label = "gaoler_shock", ability_name = anm, source_idx = idx,
 			}
@@ -12820,6 +13251,7 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 	end
 	return false
 end
+
 function H.on_unit_animation(data)
 	if shared.in_airlock or not (data and data.unit) then return end
 	local npc = data.unit
@@ -12847,6 +13279,7 @@ function H.on_unit_animation(data)
 		end
 	end
 end
+
 function H.on_unit_animation_end(data)
 	if not (data and data.unit) then return end
 	local u = data.unit
@@ -12871,6 +13304,7 @@ function H.on_unit_animation_end(data)
 		end
 	end
 end
+
 function H.on_npc_dying(npc)
 	if not npc then return end
 	local ok_i, idx = pcall(Entity.GetIndex, npc)
@@ -12889,6 +13323,7 @@ function H.on_npc_dying(npc)
 		end
 	end
 end
+
 local function scan_casts_and_units(hero, t)
 	if not (hero and Entity.IsEntity(hero)) then return end
 	local ok_hp, hpos = pcall(Entity.GetAbsOrigin, hero)
@@ -12897,6 +13332,7 @@ local function scan_casts_and_units(hero, t)
 	local ok_n, npcs = pcall(NPCs.InRadius, hpos, scan_range, hero_team or 2, Enum.TeamType.TEAM_ENEMY)
 	if not (ok_n and type(npcs)=="table") then npcs={} end
 	if #npcs > 0 then scanned_live = true end
+
 	for i = 1, #npcs do
 		local npc = npcs[i]
 		if npc and Entity.IsEntity(npc) and Entity.IsAlive(npc) and not Entity.IsDormant(npc) then
@@ -12924,6 +13360,7 @@ local function scan_casts_and_units(hero, t)
 						end
 					end
 				end
+
 				if not cast_hit and un_s=="npc_dota_dark_carnival_whoopie_clown" then
 					local cid="cast:"..tostring(idx)
 					if active[cid] and active[cid].whoopie then active[cid]=nil end
@@ -12964,6 +13401,7 @@ local function scan_casts_and_units(hero, t)
 						}
 					end
 				elseif un_s == "npc_dota_dark_carnival_morphling_mars_soldier" then
+
 					local fx, fy = ent_forward(npc)
 					local id = "mars:" .. tostring(idx)
 					local prev = active[id]
@@ -12980,6 +13418,7 @@ local function scan_casts_and_units(hero, t)
 						label = "mars_soldier_spear", ability_name="dark_carnival_morphling_automaton_mars_soldier_spear", source_idx=idx,
 					}
 				elseif un_s == "npc_dota_lich_automaton" then
+
 					if NPC.HasModifier(npc, "modifier_lich_frost_shield") then
 						local id = "aura:" .. tostring(idx)
 						active[id] = {
@@ -12994,6 +13433,7 @@ local function scan_casts_and_units(hero, t)
 						}
 					end
 				elseif un_s == "npc_dota_creature_primal_beast" then
+
 					if NPC.HasModifier(npc, "modifier_primal_beast_trample") or NPC.HasModifier(npc, "modifier_dark_carnival_primal_beast_trample") then
 						local id = "aura:" .. tostring(idx)
 						active[id] = {
@@ -13008,6 +13448,7 @@ local function scan_casts_and_units(hero, t)
 						}
 					end
 				end
+
 				local boss_nm = shared.boss_active_name
 				if boss_nm and boss_nm:find("life_stealer", 1, true) then
 					local ok_im, imods = pcall(NPC.GetModifiers, npc)
@@ -13040,6 +13481,7 @@ local function scan_casts_and_units(hero, t)
 			end
 		end
 	end
+
 	local boss_nm_a = shared.boss_active_name
 	if boss_nm_a and boss_nm_a:find("life_stealer", 1, true) and Heroes and Heroes.InRadius then
 		local ok_ah, ahs = pcall(Heroes.InRadius, hpos, 1600, hero_team or 2, Enum.TeamType.TEAM_FRIEND, true, true)
@@ -13080,6 +13522,7 @@ local function scan_casts_and_units(hero, t)
 			end
 		end
 	end
+
 	if NPC.GetModifiers then
 		local ok_hm, hmods = pcall(NPC.GetModifiers, hero)
 		if ok_hm and hmods then
@@ -13134,6 +13577,7 @@ local function scan_casts_and_units(hero, t)
 										t = TIER_LETHAL, dt = "magic", bkb = false, cc = false,
 										dmax = 1800,
 										x = sp.x, y = sp.y, z = sp.z or 0,
+
 										r = siphon and 650 or (is_ward and 1260 or 1460),
 										src_ent = src, break_tether = true,
 										exact_tti = false,
@@ -13156,6 +13600,7 @@ local function scan_casts_and_units(hero, t)
 		end
 	end
 end
+
 local function update_moving_units(t)
 	for idx, m in pairs(moving_ents) do
 		local ent = m.ent
@@ -13182,6 +13627,7 @@ local function update_moving_units(t)
 				local spd2 = m.vx * m.vx + m.vy * m.vy
 				local suppress = false
 				if sp.ground_only then
+
 					local z = p.z or 0
 					if math.abs(z-hero_z) > 70 or spd2 < 100^2 then
 						m.ground_since = nil
@@ -13190,12 +13636,14 @@ local function update_moving_units(t)
 					end
 					suppress = not m.ground_since or t-m.ground_since < 0.22
 				end
+
 				if sp.move_min and spd2 < (sp.move_min * sp.move_min) then
 					suppress = true
 				end
 				if suppress then
 					active[id] = nil
 				elseif sp.watch then
+
 					local fx,fy,known=ent_forward(ent)
 					active[id]={id=id,layer="unit",sh=known and "capsule" or "zone",
 						static_beam=true,ux=fx,uy=fy,dist=sp.d,w=sp.r,r=sp.r,
@@ -13213,13 +13661,14 @@ local function update_moving_units(t)
 						src_ent = ent,
 						t0 = t, t_hit = 0, t_exp = t + 0.5,
 						label = short_label(m.name), bounce = sp.ground_only,
-						ability_name = sp.ability,
+						ability_name = sp.ability, roshan = m.name == "npc_dota_cosmic_roshan",
 					}
 				end
 			end
 		end
 	end
 end
+
 local next_sp_scan_t = 0
 local function scan_spotlight_thinkers(hero, t)
 	local has_dark = hero and NPC.HasModifier and NPC.HasModifier(hero, "modifier_dark_carnival_cogliacci_spotlight_darkness")
@@ -13284,6 +13733,7 @@ local function scan_spotlight_thinkers(hero, t)
 		end
 	end
 end
+
 function H.tick(hero)
 	if shared.hazard_off then return end
 	if not (hero and Entity.IsEntity(hero)) then return end
@@ -13300,8 +13750,10 @@ function H.tick(hero)
 	if ok_hu and type(hu) == "number" and hu > 8 then hero_hull = hu end
 	local ok_hp, hp = pcall(Entity.GetAbsOrigin, hero)
 	if ok_hp and hp then hero_x, hero_y, hero_z = hp.x, hp.y, hp.z or 0 end
+
 	local t = gt_now()
 	refresh_ally_heroes(t)
+
 	if shared.in_airlock then
 		recent_adaptive=nil
 		if next(active) ~= nil then
@@ -13311,11 +13763,15 @@ function H.tick(hero)
 		end
 		return
 	end
+
 	sync_linear_projectiles(t)
+
 	if #safe_zones == 0 or safe_zones[1].layer == "think" then
 		scan_spotlight_thinkers(hero, t)
 	end
+
 	update_moving_units(t)
+
 	for id, hz in pairs(active) do
 		if hz.layer=="song" then
 			if Entity.IsEntity(hz.src_ent) and Entity.IsAlive(hz.src_ent) and not Entity.IsDormant(hz.src_ent) then
@@ -13338,17 +13794,21 @@ function H.tick(hero)
 			end
 		end
 	end
+
 	if t >= next_scan_t then
 		next_scan_t = t + 0.05
 		scan_casts_and_units(hero, t)
 	end
+
 	rebuild_dense(t)
 	H._bt = t
 	H._bb = NPC.HasModifier(hero, "modifier_black_king_bar_immune") or NPC.HasModifier(hero, "modifier_magic_immune") or false
 	H._bh = (Entity.GetHealth(hero) or 1) / math.max(1, Entity.GetMaxHealth(hero) or 1) >= 0.45
 end
+
 function H.active_list() return active_list end
 function H.safe_zones() return safe_zones end
+
 function H.reset()
 	recent_adaptive=nil
 	wheel_batch = nil
@@ -13370,9 +13830,11 @@ function H.reset()
 	last_gt = 0
 	H._bt, H._bb, H._bh = nil, nil, nil
 end
+
 H.WHEEL_PAD = 34
 H.WHEEL_LOOK = 1.60
 H.WHEEL_GAP = 40
+
 local function contact(rx,ry,vx,vy,radius,duration,growth)
 	local c=rx*rx+ry*ry-radius*radius
 	if c<=0 then return 0 end
@@ -13384,16 +13846,19 @@ local function contact(rx,ry,vx,vy,radius,duration,growth)
 	local denom=math.sqrt(disc)-b
 	if denom>0 and c/denom<=duration then return c/denom end
 end
+
 function H.line_radius(h,along)
 	if not h.ew then return h.w or 120 end
 	local length=math.max(1,h.range or h.dist)
 	local fraction=math.max(0,math.min(1,(length-h.dist+along)/length))
 	return h.w+(h.ew-h.w)*fraction
 end
+
 local function eval_one(hz, px, py, t_eval, hull)
 	local hx, hy = hz.x, hz.y
 	if not hx or not hy then return false, 99, 0 end
 	local sh = hz.sh
+
 	if sh == "circle" or sh == "zone" or sh == "wheel_proj" then
 		local rad = (hz.r or 200) + hull + (hz.wheel and H.WHEEL_PAD or 0)
 		local dx, dy = px - hx, py - hy
@@ -13402,6 +13867,7 @@ local function eval_one(hz, px, py, t_eval, hull)
 		local dist = math.sqrt(d2)
 		local tti = (sh == "zone" or not hz.t_hit or hz.t_hit <= 0) and 0 or math.max(0, hz.t_hit - t_eval)
 		return true, tti, rad - dist
+
 	elseif sh == "capsule" then
 		local ux, uy = hz.ux or 1, hz.uy or 0
 		local spd = hz.spd or 1000
@@ -13413,6 +13879,7 @@ local function eval_one(hz, px, py, t_eval, hull)
 		local cx, cy = hx + ux * traveled, hy + uy * traveled
 		local rx, ry = px - cx, py - cy
 		local proj = rx * ux + ry * uy
+
 		local half_w = H.line_radius(hz,traveled+proj) + hull + (hz.wheel and H.WHEEL_PAD or 18)
 		local back_lag = (is_static or hz.wheel or hz.layer == "cast") and 0 or math.min(75, spd * 0.16)
 		local trail_cut = half_w + back_lag
@@ -13441,11 +13908,13 @@ local function eval_one(hz, px, py, t_eval, hull)
 			tti = math.max(0, (proj - chord) / math.max(1, spd))
 			if hz.whoopie and hz.layer=="cast" then
 				tti=tti+math.max(0,hz.launch-t_eval)
+
 				if tti>1.35 then return false,99,0 end
 			end
 			if hz.wheel and tti > H.WHEEL_LOOK then return false, 99, 0 end
 		end
 		return true, tti, half_w - perp
+
 	elseif sh == "cone" then
 		local rad = (hz.r or 500) + hull
 		local dx, dy = px - hx, py - hy
@@ -13461,6 +13930,7 @@ local function eval_one(hz, px, py, t_eval, hull)
 		local d_out = math.min(rad - dist, d_ang + 20)
 		local tti = math.max(0, (hz.t_hit or t_eval) - t_eval)
 		return true, tti, d_out
+
 	elseif sh == "donut" then
 		local dx, dy = px - hx, py - hy
 		local dist = math.sqrt(dx * dx + dy * dy)
@@ -13480,6 +13950,7 @@ local function eval_one(hz, px, py, t_eval, hull)
 			end
 		end
 		return false, 99, 0
+
 	elseif sh == "moving_unit" then
 		local vx, vy = hz.vx or 0, hz.vy or 0
 		local lead = hz.lead or 0.4
@@ -13498,6 +13969,7 @@ local function eval_one(hz, px, py, t_eval, hull)
 		local rad = (hz.r or 180) + hull
 		local d2 = dx * dx + dy * dy
 		if d2 >= rad * rad then return false, 99, 0 end
+
 		local speed2 = vx*vx+vy*vy
 		local ax, ay = px-hx, py-hy
 		local tti = 0
@@ -13507,6 +13979,7 @@ local function eval_one(hz, px, py, t_eval, hull)
 			tti = math.max(0,(along-math.sqrt(math.max(0,disc)))/speed2)
 		end
 		return true, tti, rad - math.sqrt(d2)
+
 	elseif sh == "tracking" then
 		if hero_ref and hz.target_ent == hero_ref and hz.impact then
 			local tti = hz.impact - t_eval
@@ -13518,20 +13991,26 @@ local function eval_one(hz, px, py, t_eval, hull)
 	end
 	return false, 99, 0
 end
+
 function H.query(px, py, t_eval, filter_fn, extra_pad)
 	local t = t_eval or gt_now()
 	local hull = (hero_hull or 24) + (extra_pad or 0)
 	local danger, max_tier, min_tti, max_dout = 0, 0, 99, 0
 	local primary, has_cc, count, wheel_count = nil, false, 0, 0
-	local tracking_soon = nil
+	local tracking_soon, live_area = nil,nil
 	local all_exact_tti = true
+
 	for i = 1, #active_list do
 		local hz = active_list[i]
 		local hit, tti, d_out = eval_one(hz, px, py, t, hull)
 		if hit then
+
 			if hz.pie_size and hz.eta then tti=math.max(0,hz.eta-t) end
 			if (not filter_fn) or filter_fn(hz, tti) then
 				count = count + 1
+
+				if (hz.acid_pool or hz.roshan or hz.label=="gaoler_shock")
+					and (not live_area or (hz.r or 0) > (live_area.r or 0)) then live_area=hz end
 				if hz.wheel and hz.sh == "capsule" then wheel_count = wheel_count+1 end
 				if not (hz.exact_tti == true and tti > 0) then
 					all_exact_tti = false
@@ -13551,6 +14030,7 @@ function H.query(px, py, t_eval, filter_fn, extra_pad)
 			end
 		end
 	end
+
 	local outside_safe, best_sz = false, nil
 	if #safe_zones > 0 then
 		local inside_any = false
@@ -13573,6 +14053,7 @@ function H.query(px, py, t_eval, filter_fn, extra_pad)
 			if not primary then primary = best_sz end
 		end
 	end
+
 	return {
 		danger = danger,
 		max_tier = max_tier,
@@ -13581,12 +14062,13 @@ function H.query(px, py, t_eval, filter_fn, extra_pad)
 		max_dout = max_dout,
 		primary = primary,
 		count = count, wheel_count = wheel_count,
-		has_cc = has_cc,
+		has_cc = has_cc, live_area = live_area,
 		outside_safe = outside_safe,
 		safe_zone = best_sz,
 		tracking_soon = tracking_soon,
 	}
 end
+
 local function clip_axis(p,v,r,lo,hi)
 	if math.abs(v)<0.0001 then
 		if math.abs(p)<=r then return lo,hi end
@@ -13596,12 +14078,14 @@ local function clip_axis(p,v,r,lo,hi)
 	lo,hi=math.max(lo,math.min(a,b)),math.min(hi,math.max(a,b))
 	if lo<=hi then return lo,hi end
 end
+
 local function phase_contact(h,x,y,vx,vy,radius,duration,growth)
 	if not h.depth then return contact(x,y,vx,vy,radius,duration,growth) end
 	local ux,uy=h.ux,h.uy
 	local a,b=clip_axis(x*ux+y*uy,vx*ux+vy*uy,radius-h.w+h.depth,0,duration)
 	if a then return clip_axis(y*ux-x*uy,vy*ux-vx*uy,radius,a,b) end
 end
+
 local function moving_contact_at(h, x, y, dx, dy, vx, vy, age, radius, life, turn, walk, settle)
 	if life <= 0 then return nil end
 	local rx, ry = x - h.x - vx*age, y - h.y - vy*age
@@ -13624,6 +14108,7 @@ local function moving_contact_at(h, x, y, dx, dy, vx, vy, age, radius, life, tur
 	if hit then return arrive + hit end
 	return nil
 end
+
 local function moving_contact(h, x, y, dx, dy, t, turn, walk, hull, lag)
 	local linear = h.sh == "capsule"
 	local speed = h.spd or 1000
@@ -13634,11 +14119,13 @@ local function moving_contact(h, x, y, dx, dy, t, turn, walk, hull, lag)
 	local total_t = linear and ((h.dist or 1200) / math.max(1, speed)) or nil
 	local life = linear and (total_t - age) or math.max(0.5, h.lead or 0)
 	local settle = (linear and lag and lag > 0) and ((speed <= 500) and 1.35 or 0.90) or 0.50
+
 	if h.bounce and not linear then
 		life,settle = math.max(life,turn+walk+1.15),1.15
 	end
 	if h.pugna_ray and lag then settle = 2.8 end
 	if h.depth then settle=2.0 end
+
 	if h.whoopie and h.layer=="cast" and t<h.launch then
 		local delay=h.launch-t
 		local walked=math.min(walk,math.max(0,delay-turn))
@@ -13657,6 +14144,7 @@ local function moving_contact(h, x, y, dx, dy, t, turn, walk, hull, lag)
 	end
 	if linear and not h.wheel and lag and lag > 0 then
 		local lag_s = math.min(0.20, lag)
+
 		if h.pugna_ray then lag_s = math.max(lag_s,0.16) end
 		local age_back = math.max(h.pugna_ray and h.launch and h.launch-h.t0 or 0, age - lag_s)
 		if age_back < age - 0.001 then
@@ -13666,6 +14154,7 @@ local function moving_contact(h, x, y, dx, dy, t, turn, walk, hull, lag)
 	end
 	return hit
 end
+
 local function wheel_phase(x,y,vx,vy,r,dt)
 	local a = vx*vx+vy*vy
 	local u = a > 0 and math.min(dt,math.max(0,-(x*vx+y*vy)/a)) or 0
@@ -13674,6 +14163,7 @@ local function wheel_phase(x,y,vx,vy,r,dt)
 	if d2 <= r*r then return d2,contact(x,y,vx,vy,r,dt) end
 	return d2,nil
 end
+
 local function wheel_path(x,y,vx,vy,dx,dy,r,life,turn,walk,finish)
 	local best,hit = x*x+y*y,nil
 	if turn > 0 then best,hit = wheel_phase(x,y,-vx,-vy,r,math.min(turn,life)) end
@@ -13692,6 +14182,7 @@ local function wheel_path(x,y,vx,vy,dx,dy,r,life,turn,walk,finish)
 	end
 	return best,hit
 end
+
 function H.pugna_step_gap(x,y,dx,dy,t,turn,walk,hull,lag)
 	local best=1000
 	for _,h in ipairs(active_list) do
@@ -13717,6 +14208,7 @@ function H.pugna_step_gap(x,y,dx,dy,t,turn,walk,hull,lag)
 	end
 	return best
 end
+
 local function wheel_contact(h,x,y,dx,dy,t,turn,walk,hull,lag,look)
 	local age = math.max(0,t-h.t0)
 	local life = h.dist/h.spd-age
@@ -13724,6 +14216,7 @@ local function wheel_contact(h,x,y,dx,dy,t,turn,walk,hull,lag,look)
 	local rx,ry = x-h.x-h.vx*age,y-h.y-h.vy*age
 	local r = h.w+hull+H.WHEEL_PAD
 	local reach = r+H.WHEEL_GAP
+
 	local side = ry*h.ux-rx*h.uy
 	local last = side+dy*h.ux-dx*h.uy
 	if (side > reach and last > reach) or (side < -reach and last < -reach) then return end
@@ -13732,6 +14225,7 @@ local function wheel_contact(h,x,y,dx,dy,t,turn,walk,hull,lag,look)
 	local back = front+dx*h.ux+dy*h.uy
 	if math.max(front,back) < -reach or math.min(front,back) > h.spd*math.min(life,finish)+reach then return end
 	local d2,hit = wheel_path(rx,ry,h.vx,h.vy,dx,dy,r,life,turn,walk,finish)
+
 	if lag > 0 and walk > 0 and d2 <= (reach+lag*math.sqrt(dx*dx+dy*dy)/walk)^2 then
 		for i=1,2 do
 			local late,dt = wheel_path(rx,ry,h.vx,h.vy,dx,dy,r,life,turn+lag*i/2,walk,finish)
@@ -13741,17 +14235,21 @@ local function wheel_contact(h,x,y,dx,dy,t,turn,walk,hull,lag,look)
 	end
 	if d2 < reach*reach then return hit,math.sqrt(d2)-r end
 end
-function H.forecast_crossing(h,x,y,dx,dy,t,turn,walk,hull,lag)
+
+function H.forecast_crossing(h,x,y,dx,dy,t,turn,walk,hull,lag,settle)
 	local wait = h.t0-t
-	if walk <= 0 or wait >= turn+walk+lag then return false end
+	if walk <= 0 or wait >= turn+walk+lag+(settle or 0) then return false end
 	for i=0,2 do
 		local start = turn+lag*i/2
 		local f = math.max(0,(wait-start)/walk)
 		if f < 1 and wheel_contact(h,x+dx*f,y+dy*f,dx*(1-f),dy*(1-f),h.t0,
 			math.max(0,start-wait),walk*(1-f),hull,0,0) then return true end
+		if f>=1 and settle and wait<start+walk+settle and
+			wheel_contact(h,x+dx,y+dy,0,0,h.t0,0,0,hull,0,start+walk+settle-wait) then return true end
 	end
 	return false
 end
+
 local function area_contact(h,x,y,dx,dy,t,turn,walk,hull,lag)
 	local rx,ry = x-h.x,y-h.y
 	local radius = (h.r or 200)+hull+(h.wheel and H.WHEEL_PAD or 0)
@@ -13766,15 +14264,19 @@ local function area_contact(h,x,y,dx,dy,t,turn,walk,hull,lag)
 		enter,leave = math.max(0,(-b-root)/a),math.min(1,(-b+root)/a)
 		if enter >= leave then return end
 	end
+
 	if h.guarded and c >= 0 and (not h.t_exp or t < h.t_exp) then
 		return turn+walk*enter, leave == 1
 	end
 	local start = c < 0 and 0 or turn+walk*enter
 	local finish = turn+walk*leave
 	local delay = (h.sh == "zone" or h.landing) and 0 or math.max(0,(h.t_hit or 0)-t)
-	local expires = h.layer ~= "cast" and h.t_exp and h.t_exp-t or math.huge
+
+	local expires = not h.roshan and h.layer ~= "cast" and h.t_exp and h.t_exp-t or math.huge
+
 	if h.landing and t < h.t_exp then expires = math.huge end
 	if h.nether_pre then
+
 		if start>=expires then return end
 		if leave==1 then return math.max(start,delay),true end
 		local spare=delay-finish-lag-0.03
@@ -13787,9 +14289,11 @@ local function area_contact(h,x,y,dx,dy,t,turn,walk,hull,lag)
 	end
 	local hit = math.max(start,delay)
 	if hit >= expires then return end
+
 	if leave == 1 then return hit,true end
 	if hit < finish then return hit,false end
 end
+
 local function in_light(x,y,dt)
 	local t_lead = dt or 0
 	for i=1,#safe_zones do
@@ -13800,6 +14304,7 @@ local function in_light(x,y,dt)
 	end
 	return false
 end
+
 function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 	turn = turn or 0
 	local dx, dy = x1-x0, y1-y0
@@ -13812,6 +14317,7 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 	local seg = {max_danger=0, end_danger=0, end_tti=99, imminent_mid=false,
 		max_tier=0, min_tti=99, outside_safe=false, exposure=0}
 	if #safe_zones > 0 then
+
 		local entered = in_light(x0,y0,0)
 		for k=1,steps do
 			local frac = k/steps
@@ -13839,10 +14345,26 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 			elseif h.sh == "moving_unit" or (h.sh == "capsule" and (h.layer ~= "cast" or h.whoopie) and not h.static_beam) then
 				impact = moving_contact(h,x0,y0,dx,dy,t0,turn,walk,hull,lag)
 				at_end = impact and impact >= arrive
+				if h.roshan then
+
+					local disk,stop,leaving=area_contact(h,x0,y0,dx,dy,t0,turn,walk,hull,lag)
+					local lead=math.min(arrive,h.lead or 0)
+					local ex,ey=x1-h.x-(h.vx or 0)*lead,y1-h.y-(h.vy or 0)*lead
+					if ex*ex+ey*ey<=((h.r or 180)+hull)^2 then
+
+						impact,at_end=impact or disk or arrive,true
+					elseif leaving then
+
+						impact,at_end,exposure=nil,false,leaving
+					elseif disk then
+						impact,at_end=math.min(impact or disk,disk),at_end or stop
+					end
+				end
 			else
 				local delay = math.max(0,(h.t_hit or 0)-t0)
 				local initial = eval_one(h,x0,y0,t0,hull) and delay == 0
 				local escaping = initial
+
 				if delay > 0 and delay <= arrive then
 					local f = math.max(0,math.min(1,(delay-turn)/math.max(0.001,walk)))
 					if eval_one(h,x0+dx*f,y0+dy*f,t0+delay,hull) then impact = delay end
@@ -13873,9 +14395,11 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 				end
 			end
 			if at_end and impact and filter_fn and impact < arrive and not filter_fn(h,impact) then
+
 				impact = arrive
 			end
 			if exposure and (not filter_fn or filter_fn(h,exposure)) then
+
 				if h.pie_size and h.eta and h.eta>=t0 then
 					local slack=h.eta-t0-exposure-lag-0.08
 					seg.pie_slack=math.min(seg.pie_slack or math.huge,slack)
@@ -13886,11 +14410,13 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 			if gap and relevant then
 				seg.wheel_gap = math.min(seg.wheel_gap or H.WHEEL_GAP,gap)
 				if impact and wheels and wheels.safe_only then
+
 					seg.imminent_mid = true
 					return seg
 				end
 			end
 			if impact and relevant then
+				if h.roshan or h.acid_pool or h.label=="gaoler_shock" then seg.live_area=true end
 				if h.landing then seg.landing = true end
 				if h.nether_pre then seg.blast_hit = true end
 				if h.bounce then seg.bounce = true end
@@ -13914,6 +14440,7 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 	end
 	return seg
 end
+
 local function danger_at_scalar(x, y, no_zone)
 	if shared.hazard_off or shared.in_airlock or (#active_list == 0 and #safe_zones == 0) then return 0 end
 	local t = H._bt or gt_now()
@@ -13930,6 +14457,7 @@ local function danger_at_scalar(x, y, no_zone)
 			local max_tti = (hz.sh == "capsule" and hz.layer == "lin" and not hz.wheel) and 0.72 or 1.15
 			if hit and tti <= max_tti then
 				if is_chip and hp_ok then
+
 					chip_hits = chip_hits + 1
 					if chip_hits >= 2 then
 						best = math.max(best, hz.barrage and 1.8 or 1.1)
@@ -13957,11 +14485,13 @@ local function danger_at_scalar(x, y, no_zone)
 	end
 	return best
 end
+
 local function danger_at_safe(x, y, no_zone)
 	local ok, v = pcall(danger_at_scalar, x, y, no_zone)
 	if ok and type(v) == "number" then return v end
 	return 0
 end
+
 function H.enable_bus(on)
 	if on then
 		shared.danger_at = danger_at_safe
@@ -13969,9 +14499,2728 @@ function H.enable_bus(on)
 		shared.danger_at = nil
 	end
 end
+
 return H
 end
+__loaders["assets.dc_nav"] = function()
+local shared = __require("assets.dc_shared")
+return {
+	grid_ok = function(x, y, z) return shared.nav_grid_ok ~= nil and shared.nav_grid_ok(x, y, z) end,
+	tree_blocked_pt = function(x, y, r) return shared.nav_tree_blocked ~= nil and shared.nav_tree_blocked(x, y, r) end,
+	wall_blocked_xy = function(x, y) return shared.blocked_at ~= nil and shared.blocked_at(x, y) end,
+}
+end
+__loaders["assets.dc_dodger"] = function()
 
+local D = {}
+local shared = __require("assets.dc_shared")
+local HAZ = __require("assets.dc_hazard")
+local NAV = __require("assets.dc_nav")
+
+local TIER_CHIP, TIER_HEAVY, TIER_LETHAL = HAZ.TIER_CHIP, HAZ.TIER_HEAVY, HAZ.TIER_LETHAL
+
+local cfg = {
+	show_preview = true,
+}
+D.cfg = cfg
+
+D.state = "idle"
+D.active = false
+D.pending = nil
+D.last_reason = ""
+D.last_preview = nil
+D.commit = nil
+
+local def_cache = {f = -1, hero = nil, d = nil}
+
+local function mod_rem(hero, names, gt)
+	local best = 0
+	for i = 1, #names do
+		if NPC.HasModifier(hero, names[i]) then
+
+			local ok_ms, mods = pcall(NPC.GetModifiers, hero)
+			if ok_ms and mods then
+				for j = 1, #mods do
+					local ok_n, mn = pcall(Modifier.GetName, mods[j])
+					if ok_n and mn == names[i] then
+						local ok_dt, dt = pcall(Modifier.GetDieTime, mods[j])
+						if ok_dt and type(dt) == "number" then
+							local rem = dt - gt
+							if rem > best then best = rem end
+						end
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+local BKB_MODS = {
+	"modifier_black_king_bar_immune", "modifier_magic_immune",
+	"modifier_life_stealer_rage", "modifier_juggernaut_blade_fury",
+	"modifier_omniknight_martyr", "modifier_dawnbreaker_fire_wreath_magic_immunity_tooltip",
+}
+local ETHEREAL_MODS = {
+	"modifier_ghost_state", "modifier_item_ethereal_blade_ethereal",
+}
+local UNKILLABLE_MODS = {
+	"modifier_dazzle_shallow_grave", "modifier_troll_warlord_battle_trance",
+}
+local SUSTAIN_MODS = {
+	"modifier_item_satanic_unholy", "modifier_item_bloodstone_active",
+	"modifier_item_crimson_guard_extra", "modifier_item_pipe_barrier",
+}
+
+local function gt_now()
+	if GameRules and GameRules.GetGameTime then
+		local ok, t = pcall(GameRules.GetGameTime)
+		if ok and type(t) == "number" and t > 0 then return t end
+	end
+	return os.clock()
+end
+
+local function hero_defenses(hero)
+	local f = GlobalVars and GlobalVars.GetFrameCount and GlobalVars.GetFrameCount()
+	if f and def_cache.f == f and def_cache.hero == hero and def_cache.d then
+		return def_cache.d
+	end
+	local gt = gt_now()
+	local cur_hp = math.max(1, Entity.GetHealth(hero) or 1)
+	local max_hp = math.max(1, Entity.GetMaxHealth(hero) or 1)
+	local mr = 0.25
+	if NPC.GetMagicalArmorValue then
+		local ok_mr, v_mr = pcall(NPC.GetMagicalArmorValue, hero)
+		if ok_mr and type(v_mr) == "number" and v_mr >= 0 and v_mr < 0.99 then mr = v_mr end
+	end
+	local armor = 0
+	if NPC.GetPhysicalArmorValue then
+		local ok_ar, v_ar = pcall(NPC.GetPhysicalArmorValue, hero, false)
+		if ok_ar and type(v_ar) == "number" then armor = v_ar end
+	end
+	local phys_red = (0.06 * armor) / (1 + 0.06 * math.abs(armor))
+	local bkb_rem = mod_rem(hero, BKB_MODS, gt)
+	local eth_rem = mod_rem(hero, ETHEREAL_MODS, gt)
+	local grave_rem = mod_rem(hero, UNKILLABLE_MODS, gt)
+	local sustain_up = false
+	for i = 1, #SUSTAIN_MODS do
+		if NPC.HasModifier(hero, SUSTAIN_MODS[i]) then sustain_up = true; break end
+	end
+	local ms = math.max(1, (NPC.GetMoveSpeed and NPC.GetMoveSpeed(hero)) or 350)
+	local hull = 24
+	if NPC.GetProjectileCollisionSize then
+		local ok_h, hv = pcall(NPC.GetProjectileCollisionSize, hero)
+		if ok_h and type(hv) == "number" and hv > 8 and hv <= 64 then hull = hv end
+	end
+	if hull == 24 and NPC.GetHullRadius then
+		local ok_h, hv = pcall(NPC.GetHullRadius, hero)
+		if ok_h and type(hv) == "number" and hv > 8 then hull = hv end
+	end
+	local bar_phys, bar_magic, bar_all = 0, 0, 0
+	if NPC.GetBarriers then
+		local ok_b, bar = pcall(NPC.GetBarriers, hero)
+		if ok_b and type(bar) == "table" then
+			bar_phys  = (bar.physical and tonumber(bar.physical.current)) or 0
+			bar_magic = (bar.magic and tonumber(bar.magic.current)) or 0
+			bar_all   = (bar.all and tonumber(bar.all.current)) or 0
+		end
+	end
+	local ms_e = Enum.ModifierState
+	local tethered = (ms_e and ms_e.MODIFIER_STATE_TETHERED and NPC.HasState(hero, ms_e.MODIFIER_STATE_TETHERED))
+		or NPC.HasModifier(hero, "modifier_tidehunter_dead_in_the_water")
+		or false
+	local d = {
+		gt = gt,
+		cur_hp = cur_hp, max_hp = max_hp, hp_frac = cur_hp / max_hp,
+		magic_res = mr, phys_red = phys_red,
+		bkb_rem = bkb_rem, eth_rem = eth_rem,
+		grave_rem = grave_rem, sustain_up = sustain_up,
+		bar_phys = bar_phys, bar_magic = bar_magic, bar_all = bar_all,
+		ms = ms, hull = hull, tethered = tethered,
+	}
+	def_cache.f, def_cache.hero, def_cache.d = f, hero, d
+	return d
+end
+
+function D.oracle_lethal(unit, diff)
+	if not HAZ.query or #HAZ.active_list() == 0 then return false end
+	local p, def = Entity.GetAbsOrigin(unit), hero_defenses(unit)
+	local scale = 0.55 + 0.10 * math.max(1, math.min(5, tonumber(diff) or 3))
+	local lethal = false
+	HAZ.query(p.x, p.y, def.gt, function(h, dt)
+		if lethal or (h.target_ent and h.target_ent ~= unit) or h.sh == "zone"
+			or not (h.hp_pct or h.dmax) or not h.dt then return false end
+		if h.landing and h.eta then dt = math.max(dt, h.eta - def.gt) end
+		if dt < 0 or dt > 0.55 or def.grave_rem > dt then return false end
+		local damage = h.hp_pct and def.max_hp * h.hp_pct / 100 or h.dmax * scale
+		local shield = def.bar_all
+		if h.dt == "magic" then
+			if not h.bkb and def.bkb_rem > dt then return false end
+			damage, shield = damage * (1 - def.magic_res), shield + def.bar_magic
+		elseif h.dt == "phys" then
+			if def.eth_rem > dt then return false end
+			damage, shield = damage * (1 - def.phys_red), shield + def.bar_phys
+		elseif h.dt ~= "pure" then return false end
+		lethal = damage >= def.cur_hp + shield
+		return false
+	end)
+	return lethal
+end
+
+local MINIGAME_KEYS = {"cannon", "unicycle", "globe", "tight_rope", "rope", "mystery", "chicken"}
+
+local function check_context(hero, ctx)
+	if not (hero and Entity.IsEntity(hero) and Entity.IsAlive(hero)) then
+		return false, false, "dead"
+	end
+	if shared.in_airlock or (ctx and (ctx.in_airlock or ctx.in_vestibule or ctx.finale_commit or ctx.dialog)) then
+		return false, false, (ctx and (ctx.in_vestibule or ctx.finale_commit)) and "door_commit" or "airlock"
+	end
+	local enc = tostring((ctx and ctx.encounter) or shared.run_stage or ""):lower()
+	if enc ~= "" then
+		if enc:find("^bonus_") and enc ~= "bonus_player_battle" then
+			return false, false, "minigame"
+		end
+		for i = 1, #MINIGAME_KEYS do
+			if enc:find(MINIGAME_KEYS[i], 1, true) then
+				return false, false, "minigame"
+			end
+		end
+	end
+	if NPC.HasModifier(hero, "modifier_dark_carnival_mystery_box_in_box")
+		or NPC.HasModifier(hero, "modifier_dark_carnival_tight_rope_walking")
+		or NPC.HasModifier(hero, "modifier_dark_carnival_tight_rope_ready") then
+		return false, false, "minigame_mod"
+	end
+	local ms_e = Enum.ModifierState
+	if ms_e then
+		if (ms_e.MODIFIER_STATE_INVULNERABLE and NPC.HasState(hero, ms_e.MODIFIER_STATE_INVULNERABLE))
+			or (ms_e.MODIFIER_STATE_OUT_OF_GAME and NPC.HasState(hero, ms_e.MODIFIER_STATE_OUT_OF_GAME)) then
+			return false, false, "invuln"
+		end
+		if NPC.IsStunned(hero)
+			or (ms_e.MODIFIER_STATE_HEXED and NPC.HasState(hero, ms_e.MODIFIER_STATE_HEXED))
+			or (ms_e.MODIFIER_STATE_FEARED and NPC.HasState(hero, ms_e.MODIFIER_STATE_FEARED))
+			or (ms_e.MODIFIER_STATE_TAUNTED and NPC.HasState(hero, ms_e.MODIFIER_STATE_TAUNTED))
+			or (ms_e.MODIFIER_STATE_COMMAND_RESTRICTED and NPC.HasState(hero, ms_e.MODIFIER_STATE_COMMAND_RESTRICTED)) then
+			return false, false, "disabled"
+		end
+		if ms_e.MODIFIER_STATE_ROOTED and NPC.HasState(hero, ms_e.MODIFIER_STATE_ROOTED) then
+			return true, false, "rooted"
+		end
+	end
+	if __hero_channel_like and __hero_channel_like(hero) and not NPC.IsChannellingAbility(hero) then
+
+		return true, true, "pchan"
+	end
+	return true, true, "ok"
+end
+
+local CHIP_THRESH = { [1] = 0.18, [2] = 0.18, [3] = 0.14, [4] = 0.10, [5] = 0.07 }
+
+local function should_dodge(hz, tti, def, diff, rush_door, barrage_mult)
+	if not hz then return false, "none" end
+	if hz.sh == "safe_zone" then return true, "spotlight" end
+	local t_in = tonumber(tti) or 0
+	if hz.landing and hz.eta then t_in = math.max(t_in, hz.eta - def.gt) end
+
+	if (hz.dt == "magic" or hz.blocked_by_immunity) and not hz.bkb and def.bkb_rem > t_in + 0.14 then
+		return false, "bkb"
+	end
+
+	if hz.dt == "phys" and not hz.cc and def.eth_rem > t_in + 0.14 then
+		return false, "ethereal"
+	end
+
+	local d_idx = math.max(1, math.min(5, tonumber(diff) or 3))
+	local mult = (hz.barrage and barrage_mult and barrage_mult > 1) and barrage_mult or 1
+	local raw = (tonumber(hz.dmax) or 650) * (0.55 + d_idx * 0.10) * mult
+	if hz.hp_pct then raw = math.ceil(def.max_hp * hz.hp_pct / 100) end
+	local post = raw
+	local shield = def.bar_all or 0
+	if hz.dt == "magic" then
+		post = raw * (1 - def.magic_res)
+		shield = shield + (def.bar_magic or 0)
+	elseif hz.dt == "phys" then
+		post = raw * (1 - def.phys_red)
+		shield = shield + (def.bar_phys or 0)
+	end
+
+	if hz.acid_pool and not rush_door then return true, "acid_pool" end
+
+	if not hz.cc and not hz.pie_size and hz.t < TIER_LETHAL and shield > 0 then
+		if shield >= post + 35 then
+			return false, "barrier"
+		end
+		post = math.max(0, post - shield)
+	end
+	local pct = post / def.cur_hp
+
+	if rush_door and hz.landing ~= "smash" then
+		if hz.t < TIER_LETHAL and pct < 0.45 and not (hz.cc and def.hp_frac < 0.35) then
+			return false, "rush_door"
+		end
+	end
+
+	if hz.whoopie then return true, "whoopie" end
+	if hz.pie_size then
+		return true, "landing"
+	end
+
+	if def.grave_rem > t_in + 0.30 and not hz.cc and hz.sh ~= "zone" then
+		return false, "grave"
+	end
+
+	if hz.cc then return true, "cc" end
+	if hz.t == TIER_LETHAL then return true, "lethal" end
+
+	if pct >= 0.42 then return true, "heavy_dmg" end
+
+	local thresh = CHIP_THRESH[d_idx] or 0.12
+	if def.sustain_up and def.hp_frac >= 0.50 then
+		thresh = thresh * 1.50
+	end
+	if pct < thresh and def.hp_frac >= 0.52 then
+		return false, "tank_chip"
+	end
+
+	if hz.t <= TIER_CHIP and pct < thresh * 0.70 and def.hp_frac >= 0.32 then
+		return false, "tank_chip"
+	end
+	return true, "dmg"
+end
+
+local function should_break_channel(q, def)
+	if q.outside_safe or q.has_cc or q.max_tier >= TIER_LETHAL then return true end
+	if q.max_tier >= TIER_HEAVY and def.hp_frac < 0.55 then return true end
+	return false
+end
+
+local WHEEL_DELAY = 0.09
+local WHEEL_ORDER = {lag=WHEEL_DELAY}
+local lat_cache = {t = -1, v = 0.05}
+local function auto_latency()
+	local now_c = os.clock()
+	if now_c - lat_cache.t < 0.50 then return lat_cache.v end
+	lat_cache.t = now_c
+	local lat = 0.05
+	if NetChannel and NetChannel.GetAvgLatency then
+		local ok_in, v_in = pcall(NetChannel.GetAvgLatency, 0)
+		local ok_out, v_out = pcall(NetChannel.GetAvgLatency, 1)
+		local tot = ((ok_in and type(v_in) == "number") and v_in or 0) + ((ok_out and type(v_out) == "number") and v_out or 0)
+		if tot > 0.005 and tot < 0.50 then lat = tot end
+	end
+	lat_cache.v = lat
+	return lat
+end
+local RAY_N = 24
+local RAY_COS, RAY_SIN = {}, {}
+for i = 1, RAY_N do
+	local a = ((i - 1) / RAY_N) * math.pi * 2
+	RAY_COS[i] = math.cos(a)
+	RAY_SIN[i] = math.sin(a)
+end
+
+local ORDER_MOVE = Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION
+local ORDER_AMOVE = Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_MOVE
+local ORDER_ATK = Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET
+local ISSUER = Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY
+local DODGER_TAG = "dc_dodger"
+
+local detour_side, detour_until = 0, 0
+local last_hold = false
+local last_move_t = 0
+local last_move_x, last_move_y = nil, nil
+local last_move_log_t = 0
+local last_move_defer_t = 0
+local last_escape_t = 0
+local escape_sent = {}
+local enemy_vel = {}
+local stall_dirs = {}
+local stall_streak = {n = 0, x = 0, y = 0, last_t = 0, yield_until = 0}
+
+local function clear_motion()
+	D.commit, D.recentering = nil, false
+	last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
+	if #stall_dirs>0 then stall_dirs={} end
+	stall_streak.n, stall_streak.yield_until, stall_streak.yield_hazard = 0, 0, nil
+end
+
+local function crossed_step(c,x,y,hull)
+	if not c.obs_x or not c.sent then return false end
+	local dx,dy=x-c.obs_x,y-c.obs_y
+	local ax,ay=c.x-c.obs_x,c.y-c.obs_y
+	local d2=dx*dx+dy*dy
+	local along=ax*dx+ay*dy
+	return d2>1 and along>0 and along<=d2 and (ax*dy-ay*dx)^2<=d2*math.min(24,hull)^2
+end
+
+local font = Render and Render.LoadFont and Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600) or nil
+local COL_PREVIEW = Color(85, 245, 145, 235)
+local COL_LAZY    = Color(120, 210, 255, 235)
+local COL_TANK    = Color(255, 215, 90, 235)
+local COL_ESC     = Color(255, 95, 220, 245)
+
+local function check_walkable(hx, hy, cx, cy, z)
+	if World and World.GetGroundZ then
+		local ok_z, gz = pcall(World.GetGroundZ, cx, cy)
+		if ok_z and type(gz) == "number" and math.abs(gz - z) > 64 then
+			return false, false
+		end
+	end
+	if NAV and NAV.grid_ok then
+		if not NAV.grid_ok(cx, cy, z) then return false, false end
+		if NAV.wall_blocked_xy and NAV.wall_blocked_xy(cx, cy) then return false, false end
+		if NAV.tree_blocked_pt and NAV.tree_blocked_pt(cx, cy, 66) then return false, false end
+		local dx, dy = cx - hx, cy - hy
+		local dist = math.sqrt(dx * dx + dy * dy)
+		if dist < 1 then return true, true end
+		local nx, ny = -dy/dist * 16, dx/dist * 16
+		local steps = math.max(1, math.ceil(dist / 26))
+		local clear = true
+		for i = 1, steps do
+			local d_now = dist * (i / steps)
+			if d_now >= 18 then
+				local px, py = hx + dx * (i / steps), hy + dy * (i / steps)
+
+				if d_now >= 48 and (not NAV.grid_ok(px+nx,py+ny,z) or not NAV.grid_ok(px-nx,py-ny,z)
+					or (NAV.wall_blocked_xy and (NAV.wall_blocked_xy(px+nx,py+ny) or NAV.wall_blocked_xy(px-nx,py-ny)))) then
+					return true, false
+				end
+				if not NAV.grid_ok(px, py, z) or (NAV.wall_blocked_xy and NAV.wall_blocked_xy(px, py))
+					or (d_now >= 48 and NAV.tree_blocked_pt and NAV.tree_blocked_pt(px, py, 64)) then
+					clear = false
+					break
+				end
+			end
+		end
+		return true, clear
+	end
+	local ok = (not GridNav or not GridNav.IsTraversable) or GridNav.IsTraversable(Vector(cx, cy, z))
+	return ok, ok
+end
+
+local function hero_forward(hero)
+	local ok_r, rot = pcall(Entity.GetRotation, hero)
+	if ok_r and rot and rot.GetForward then
+		local ok_f, fwd = pcall(rot.GetForward, rot)
+		if ok_f and fwd then
+			local l = math.sqrt(fwd.x * fwd.x + fwd.y * fwd.y)
+			if l > 0.001 then return fwd.x / l, fwd.y / l end
+		end
+	end
+	return nil, nil
+end
+
+local function face_time(hero, x, y, z)
+	if NPC.GetTimeToFacePosition then
+		local ok, ft = pcall(NPC.GetTimeToFacePosition, hero, Vector(x, y, z))
+		if ok and type(ft) == "number" and ft >= 0 then
+			return math.min(0.36, ft)
+		end
+	elseif NPC.GetTimeToFace then
+		local ok, ft = pcall(NPC.GetTimeToFace, hero, Vector(x, y, z))
+		if ok and type(ft) == "number" and ft >= 0 then
+			return math.min(0.36, ft)
+		end
+	end
+	return 0.12
+end
+
+local function dead_end_penalty(x, y, z)
+	if not (NAV and NAV.grid_ok) then return 0 end
+	local open = 0
+	if NAV.grid_ok(x + 110, y, z) then open = open + 1 end
+	if NAV.grid_ok(x - 110, y, z) then open = open + 1 end
+	if NAV.grid_ok(x, y + 110, z) then open = open + 1 end
+	if NAV.grid_ok(x, y - 110, z) then open = open + 1 end
+	if open <= 1 then return -480 end
+	if open == 2 then return -150 end
+	return 0
+end
+
+local function ally_positions(hero)
+	local out = {}
+	local ok, list = pcall(Heroes.GetAll)
+	if not ok or not list then return out end
+	local team = Entity.GetTeamNum(hero)
+	for i=1,#list do
+		local h = list[i]
+		if h and h ~= hero and Entity.IsEntity(h) and Entity.IsAlive(h)
+			and Entity.GetTeamNum(h) == team and not NPC.IsIllusion(h) then
+			local ok_p, p = pcall(Entity.GetAbsOrigin,h)
+			if ok_p and p then out[#out+1] = p end
+		end
+	end
+	return out
+end
+
+local function nearest_ally_dist(allies,x,y)
+	local d2 = math.huge
+	for i=1,#allies do
+		local p = allies[i]
+		d2 = math.min(d2,(p.x-x)^2+(p.y-y)^2)
+	end
+	return math.sqrt(d2)
+end
+
+local PREDICT_CONES = {
+	dark_carnival_sven_automaton_cleaving_strike = 540,
+	dark_carnival_sven_automaton_cleave_wave     = 640,
+	dark_carnival_life_stealer_automaton_swipe   = 530,
+	dark_carnival_cogliacci_whip                 = 520,
+	giga_clown_melee_smash                       = 440,
+	giga_frog_melee_smash                        = 430,
+	dark_carnival_gaoler_melee_smash             = 460,
+}
+local ENRAGE_MODS = {
+	"modifier_sven_gods_strength",
+	"modifier_dark_carnival_sven_automaton_gods_strength",
+}
+
+local function ent_facing(e)
+	if not (e and Entity.GetRotation) then return nil, nil end
+	local ok_r, rot = pcall(Entity.GetRotation, e)
+	if ok_r and rot and rot.GetForward then
+		local ok_f, fwd = pcall(rot.GetForward, rot)
+		if ok_f and fwd then
+			local fl = math.sqrt(fwd.x * fwd.x + fwd.y * fwd.y)
+			if fl > 0.001 then return fwd.x / fl, fwd.y / fl end
+		end
+	end
+	return nil, nil
+end
+
+local tick_scan = {}
+local function collect_enemies(hero, hpos, want_anchor, gt, memo)
+	local my_team = Entity.GetTeamNum(hero)
+	local hx, hy = hpos.x, hpos.y
+	local t_now = gt or gt_now()
+	local ms_e = Enum.ModifierState
+	local phased = ms_e and ms_e.MODIFIER_STATE_NO_UNIT_COLLISION and NPC.HasState(hero, ms_e.MODIFIER_STATE_NO_UNIT_COLLISION)
+
+	local anchor_mode = not not want_anchor
+	if memo and memo.hero == hero and memo.team == my_team and memo.t == t_now
+		and memo.x == hx and memo.y == hy and memo.z == hpos.z
+		and memo.anchor_mode == anchor_mode and memo.phased == phased then
+		return memo.out, memo.blk, memo.close_m, memo.anchor, memo.pack, memo.enraged
+	end
+	local ok_n, npcs = pcall(NPCs.InRadius, hpos, 920, my_team or 2, Enum.TeamType.TEAM_ENEMY)
+	if not (ok_n and type(npcs) == "table") then
+		if memo then memo.hero = nil end
+		return nil, nil, 0, nil, nil, nil
+	end
+	if memo then
+		memo.hero, memo.team, memo.t = hero, my_team, t_now
+		memo.x, memo.y, memo.z = hx, hy, hpos.z
+		memo.anchor_mode, memo.phased = anchor_mode, phased
+	end
+	if #npcs == 0 then
+		if memo then memo.out, memo.blk, memo.close_m, memo.anchor, memo.pack, memo.enraged = nil, nil, 0, nil, nil, nil end
+		return nil, nil, 0, nil, nil, nil
+	end
+	local out, blk = {}, nil
+	if not phased then blk = {} end
+	local n, bn, close_m = 0, 0, 0
+	local anchor, anchor_d2 = nil, 460 * 460
+	local px_sum, py_sum, pw_sum, has_heavy = 0, 0, 0, false
+	local enraged_boss, enraged_d2 = nil, math.huge
+	for i = 1, #npcs do
+		local e = npcs[i]
+		if e and Entity.IsEntity(e) and Entity.IsAlive(e) and not Entity.IsDormant(e) then
+			local ok_p, p = pcall(Entity.GetAbsOrigin, e)
+			if ok_p and p then
+				local hu = (NPC.GetHullRadius and NPC.GetHullRadius(e)) or 24
+				local ar = (NPC.GetAttackRange and NPC.GetAttackRange(e)) or 150
+				local is_r
+				if NPC.IsRanged then
+					is_r = (NPC.IsRanged(e) == true)
+				else
+					is_r = (ar > 260)
+				end
+				local mhp = (Entity.GetMaxHealth and Entity.GetMaxHealth(e)) or 0
+				local is_boss_e = (NPC.IsBoss and NPC.IsBoss(e) == true) or false
+				local is_heavy = (mhp >= 5000) or is_boss_e
+				local is_ch = (NPC.IsChannellingAbility and NPC.IsChannellingAbility(e) == true) or false
+				local is_enr,ls_rage = false,false
+				if is_heavy and NPC.HasModifier then
+					for mi = 1, #ENRAGE_MODS do
+						if NPC.HasModifier(e, ENRAGE_MODS[mi]) then is_enr = true; break end
+					end
+					if not is_enr then
+						for _,id in ipairs(HAZ.LS_RAGE_MODS) do
+							if NPC.HasModifier(e,id) and HAZ.ls_rage(id,NPC.GetModifier and NPC.GetModifier(e,id)) then
+								is_enr,ls_rage=true,true
+								break
+							end
+						end
+					end
+				end
+
+				local vx, vy = 0, 0
+				local eidx = Entity.GetIndex and Entity.GetIndex(e) or nil
+				if eidx then
+					local ev = enemy_vel[eidx]
+					if ev and ev.npc == e and t_now >= ev.t and (t_now - ev.t) < 0.70 then
+						local dt = t_now - ev.t
+						if dt >= 0.04 then
+							local nvx, nvy = (p.x - ev.x) / dt, (p.y - ev.y) / dt
+							if nvx * nvx + nvy * nvy <= 1200 * 1200 then
+								ev.vx = ev.vx * 0.40 + nvx * 0.60
+								ev.vy = ev.vy * 0.40 + nvy * 0.60
+							else
+								ev.vx, ev.vy = 0, 0
+							end
+							ev.x, ev.y, ev.t = p.x, p.y, t_now
+						end
+						vx, vy = ev.vx, ev.vy
+					else
+						enemy_vel[eidx] = {npc = e, x = p.x, y = p.y, vx = 0, vy = 0, t = t_now}
+					end
+				end
+				local pred_x = p.x + math.max(-340, math.min(340, vx * 0.45))
+				local pred_y = p.y + math.max(-340, math.min(340, vy * 0.45))
+				local efx, efy = nil, nil
+				local ready_cone_r = 0
+				if is_ch or is_heavy or is_enr then
+					efx, efy = ent_facing(e)
+				end
+
+				if is_heavy and NPC.GetAbilityByIndex and Ability and Ability.GetCooldown then
+					for slot = 0, 5 do
+						local ok_a, ab = pcall(NPC.GetAbilityByIndex, e, slot)
+						if ok_a and ab and Entity.IsAbility(ab) and not (Ability.IsPassive and Ability.IsPassive(ab)) then
+							local ok_an, anm = pcall(Ability.GetName, ab)
+							local cr = ok_an and anm and PREDICT_CONES[anm] or nil
+							if cr then
+								local ok_cd, cd = pcall(Ability.GetCooldown, ab)
+								if ok_cd and type(cd) == "number" and cd <= 0.65 then
+									local eff_r = is_enr and (cr + 95) or cr
+									if eff_r > ready_cone_r then ready_cone_r = eff_r end
+								end
+							end
+						end
+					end
+				end
+				if is_enr and ready_cone_r < 580 then ready_cone_r = 580 end
+				local reach = ar + hu + (is_r and 0 or 55)
+				local dx, dy = p.x - hx, p.y - hy
+				local d2 = dx * dx + dy * dy
+				local is_anchor = false
+				if want_anchor and d2 <= anchor_d2 and NPC.GetUnitName then
+					local ok_u, un = pcall(NPC.GetUnitName, e)
+					if ok_u and type(un) == "string" and un:lower():find("tidehunter_anchor", 1, true) then
+						is_anchor = true
+						anchor_d2 = d2
+						anchor = {x = p.x, y = p.y, r = 325}
+					end
+				end
+				if not is_anchor then
+					if not is_r and d2 <= 380 * 380 then close_m = close_m + 1 end
+					if is_heavy and d2 <= 780 * 780 then has_heavy = true end
+					if d2 <= 820 * 820 then
+						local wt = (is_heavy and 3.0 or 1.0) * (is_r and 0.7 or 1.4) * (is_ch and 1.6 or 1.0) * (is_enr and 1.8 or 1.0)
+						px_sum = px_sum + pred_x * wt
+						py_sum = py_sum + pred_y * wt
+						pw_sum = pw_sum + wt
+					end
+				end
+				n = n + 1
+				out[n] = {
+					x = p.x, y = p.y, px = pred_x, py = pred_y, vx = vx, vy = vy,
+					r = hu, ranged = is_r, reach = reach, is_anchor = is_anchor,
+					heavy = is_heavy, channeling = is_ch, enraged = is_enr, ls_rage=ls_rage,
+					fx = efx, fy = efy, ready_cone_r = ready_cone_r,
+				}
+				if is_enr and not is_anchor and d2 < enraged_d2 then
+					enraged_d2 = d2
+					enraged_boss = out[n]
+				end
+				if blk and not is_anchor and hu >= 16 and d2 <= 620 * 620 then
+					bn = bn + 1
+					blk[bn] = out[n]
+				end
+			end
+		end
+	end
+	local pack = (pw_sum > 0) and {x = px_sum / pw_sum, y = py_sum / pw_sum, w = pw_sum, has_heavy = has_heavy, close_m = close_m} or nil
+	if n == 0 then out = nil end
+	if bn == 0 then blk = nil end
+	if memo then memo.out, memo.blk, memo.close_m, memo.anchor, memo.pack, memo.enraged = out, blk, close_m, anchor, pack, enraged_boss end
+	return out, blk, close_m, anchor, pack, enraged_boss
+end
+
+local function creep_crowd_penalty(cx, cy, hx, hy, enemies, is_ranged, hp_frac, pack, kiting, is_boss)
+	if not enemies then return 0 end
+	local pen = 0
+	local near_m = 0
+	local low_mul = (hp_frac and hp_frac < 0.55) and 1.45 or 1.0
+	for i = 1, #enemies do
+		local e = enemies[i]
+		if not e.is_anchor then
+			local dx, dy = cx - e.x, cy - e.y
+			local d2 = dx * dx + dy * dy
+
+			local pdx, pdy = cx - (e.px or e.x), cy - (e.py or e.y)
+			local pd2 = pdx * pdx + pdy * pdy
+			local min_d2 = math.min(d2, pd2)
+			if not e.ranged then
+				local safe_r
+				if e.enraged then
+					safe_r = is_ranged and 640 or 540
+				elseif is_ranged then
+					safe_r = math.max(e.heavy and 440 or 350, (e.reach or 175) + (e.heavy and 210 or 155))
+				else
+					safe_r = math.max(185, (e.reach or 165) + 45)
+				end
+				if min_d2 < safe_r * safe_r then
+					near_m = near_m + 1
+					local d = math.sqrt(min_d2)
+					local dep = (safe_r - d) / safe_r
+					local hmul = e.enraged and 2.1 or (e.heavy and 1.55 or 1.0)
+					if is_ranged or e.enraged then
+						pen = pen - (540 * dep + (d < (e.enraged and 380 or 220) and 480 or 0)) * low_mul * hmul
+					else
+						if near_m >= 3 or (hp_frac and hp_frac < 0.45) then
+							pen = pen - (340 * dep + (d < 130 and 220 or 0)) * low_mul * hmul
+						else
+							pen = pen - 85 * dep
+						end
+					end
+				end
+			elseif is_ranged then
+
+				if min_d2 < 310 * 310 then
+					pen = pen - 380 * (1 - math.sqrt(min_d2) / 310) * low_mul
+				end
+			end
+
+			if e.channeling and e.fx and d2 > 16 and d2 < 740 * 740 then
+				local d = math.sqrt(d2)
+				local dot = (dx * e.fx + dy * e.fy) / d
+				if dot > 0.70 then
+					pen = pen - 950 * (dot - 0.65) / 0.35
+				end
+			end
+
+			if (e.ready_cone_r or 0) > 0 and e.fx and d2 > 16 and d2 < (e.ready_cone_r * e.ready_cone_r) then
+				local d = math.sqrt(d2)
+				local dot = (dx * e.fx + dy * e.fy) / d
+				if dot > 0.52 then
+					local enr_w = e.enraged and 1150 or 680
+					pen = pen - enr_w * ((dot - 0.50) / 0.50) * (1 - 0.35 * d / e.ready_cone_r)
+				elseif dot < 0.15 and not e.enraged then
+					pen = pen + 190
+				end
+			end
+		end
+	end
+
+	if near_m >= 3 then
+		pen = pen - (near_m - 2) * (is_ranged and 400 or 260) * low_mul
+	end
+
+	if is_ranged and not is_boss and pack and hx and hy and (kiting or pack.w >= 2.2 or pack.has_heavy) then
+		local d0 = math.sqrt((hx - pack.x)^2 + (hy - pack.y)^2)
+		local d1 = math.sqrt((cx - pack.x)^2 + (cy - pack.y)^2)
+		local delta = d1 - d0
+		if delta < -25 then
+			pen = pen + math.max(-900, delta * (kiting and 3.6 or 2.6)) * low_mul
+		elseif delta > 25 then
+			pen = pen + math.min(340, delta * (kiting and 1.35 or 0.75))
+		end
+	end
+	return pen
+end
+
+local function segment_bodyblocked(hx, hy, cx, cy, hero_hull, blockers)
+	if not blockers then return false end
+	local sx, sy = cx - hx, cy - hy
+	local sl2 = sx * sx + sy * sy
+	if sl2 < 100 then return false end
+	for i = 1, #blockers do
+		local b = blockers[i]
+		local frac = ((b.x - hx) * sx + (b.y - hy) * sy) / sl2
+		if frac > 0 then
+			frac = math.min(1, frac)
+			local px, py = hx + sx * frac, hy + sy * frac
+			local dx, dy = b.x - px, b.y - py
+			local rad = hero_hull + b.r + 12
+			if dx * dx + dy * dy < rad * rad then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function nearest_spotlight(hx, hy)
+	local szs = HAZ.safe_zones and HAZ.safe_zones() or nil
+	if not (szs and #szs > 0) then return nil, 99999 end
+	local best, best_d = nil, 99999
+	for i = 1, #szs do
+		local sz = szs[i]
+		if sz.x and sz.y then
+			local dx, dy = hx - sz.x, hy - sz.y
+			local d = math.sqrt(dx * dx + dy * dy)
+			if d < best_d then best_d = d; best = sz end
+		end
+	end
+	return best, best_d
+end
+
+local function light_core(sz)
+	return math.max(45,math.min(100,(sz.r or 305)*0.32))
+end
+
+local function spotlight_lead(sz)
+	local sr = math.max(65, (sz.r or 305) - 54)
+	local ox, oy = (sz.vx or 0) * 0.28, (sz.vy or 0) * 0.28
+	local ol = math.sqrt(ox * ox + oy * oy)
+	local cap = sr * 0.42
+	if ol > cap and ol > 0.001 then
+		ox, oy = ox * (cap / ol), oy * (cap / ol)
+	end
+	return sz.x + ox, sz.y + oy, sr
+end
+
+local function pugna_gaps(add,hx,hy,hull,t,pri)
+	local waves = {}
+	for _,h in ipairs(HAZ.active_list()) do
+		if h.pugna_ray then
+			local wave
+			for _,g in ipairs(waves) do
+				if math.abs(g.t-h.launch)<0.20 and (g.x-h.ox)^2+(g.y-h.oy)^2<100^2 then wave=g; break end
+			end
+			if not wave then
+				wave={x=h.ox,y=h.oy,t=h.launch,w=h.w,speed=h.spd}
+				waves[#waves+1]=wave
+			end
+			wave[#wave+1]=math.atan(h.uy,h.ux)
+		end
+	end
+
+	local count=#waves
+	local sampled_x,sampled_y
+	for i=1,count do
+		local a=waves[i]
+		for k=i+1,count do
+			local b=waves[k]
+			if (a.x-b.x)^2+(a.y-b.y)^2<48^2 and math.abs(a.t-b.t)<1.9 then
+				local pair={x=a.x,y=a.y,t=math.min(a.t,b.t),w=math.max(a.w,b.w),speed=a.speed,pair=true}
+				for _,angle in ipairs(a) do pair[#pair+1]=angle end
+				for _,angle in ipairs(b) do pair[#pair+1]=angle end
+				waves[#waves+1]=pair
+			end
+		end
+	end
+	for _,g in ipairs(waves) do
+		local dx,dy=hx-g.x,hy-g.y
+		local d=math.sqrt(dx*dx+dy*dy)
+		if #g>=2 and (t-g.t)*g.speed<d+g.w+hull+90 then
+			table.sort(g)
+			if d>1 and not g.pair and (g.x~=sampled_x or g.y~=sampled_y) then
+				sampled_x,sampled_y=g.x,g.y
+				for _,side in ipairs({-1,1}) do
+					for _,step in ipairs({90,165,255}) do
+						add(hx-side*step*dy/d,hy+side*step*dx/d,260)
+					end
+				end
+				for _,dr in ipairs({-240,-110,120,320}) do
+					add(hx+dr*dx/d,hy+dr*dy/d,100)
+				end
+			end
+			for i,a in ipairs(g) do
+				local b=g[i+1] or g[1]+2*math.pi
+				local half=math.min(math.pi/2,(b-a)/2)
+				if g.pair and half>0.15 then
+					local mid=(a+b)/2
+					local r=math.max(d,(g.w+hull+31)/math.sin(half))
+					local x,y=g.x+r*math.cos(mid),g.y+r*math.sin(mid)
+					if (x-hx)^2+(y-hy)^2<=650^2 then add(x,y,940) end
+				elseif not g.pair and half>0.08 then
+					local clear=g.w+hull+18
+					local r=math.max(d,(clear+36)/math.sin(half))
+					if pri.pugna_warning then r=math.max(r,pri.r+hull+54) end
+					local mid=(a+b)/2
+					local bearing=math.atan(dy,dx)
+					local delta=math.atan(math.sin(bearing-mid),math.cos(bearing-mid))
+					local slack=math.max(0,(b-a)/2-math.asin((clear+34)/r))
+					local near=mid+math.max(-slack,math.min(slack,delta))
+					for _,angle in ipairs({mid,near}) do
+						local x,y=g.x+r*math.cos(angle),g.y+r*math.sin(angle)
+						if (x-hx)^2+(y-hy)^2<=700^2 then
+							add(x,y,880)
+							add(x+240*math.cos(angle),y+240*math.sin(angle),320)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+local function pugna_margin(x,y,t,hull)
+	local gap=45
+	for _,h in ipairs(HAZ.active_list()) do
+		if h.pugna_ray then
+			local dx,dy=x-h.x,y-h.y
+			local front=math.max(0,t-h.t0-0.16)*h.spd
+			local along=dx*h.ux+dy*h.uy
+			if along>=front-310 and along<=h.dist+310 then
+				local back=math.max(0,front-along)
+				local side=dx*h.uy-dy*h.ux
+				gap=math.min(gap,math.sqrt(side*side+back*back)-h.w-hull-18)
+			end
+		end
+	end
+	return gap
+end
+
+local WHEEL_HORIZON = 3.30
+
+local function wheel_intersections(add,lanes,hx,hy,t,ux,uy,mid,half_w)
+	local bx,by=hx-uy*mid,hy+ux*mid
+	local nx,ny,den
+	local offsets={}
+	for _,h in ipairs(lanes) do
+		local cross=uy*h.ux-ux*h.uy
+		if math.abs(cross)>0.42 then
+			local eta=((bx-h.x)*h.ux+(by-h.y)*h.uy)/h.spd+h.t0-t
+			if eta>-0.10 and eta<WHEEL_HORIZON then
+				if not nx then nx,ny,den=-h.uy,h.ux,cross end
+				if math.abs(h.ux*ny-h.uy*nx)>0.995 then
+					offsets[#offsets+1]=(h.x-bx)*nx+(h.y-by)*ny
+				end
+			end
+		end
+	end
+	table.sort(offsets)
+	for i=2,#offsets do
+		local along=(offsets[i]+offsets[i-1])/(2*den)
+		if offsets[i]-offsets[i-1]>=2*(half_w-HAZ.WHEEL_PAD) and along^2+mid^2<=480^2 then
+			add(bx+ux*along,by+uy*along,650)
+		end
+	end
+end
+
+local function build_candidates(hx, hy, hull, q, ctx, spot_sz, t, tether_anchor, lanes)
+	local cands = {}
+	local n = 0
+	local function add(x, y, tag_bonus, is_commit)
+		n = n + 1
+		cands[n] = {x = x, y = y, bonus = tag_bonus or 0, is_commit = is_commit == true}
+	end
+
+	if D.commit then
+		local cdx, cdy = D.commit.x - hx, D.commit.y - hy
+		if cdx * cdx + cdy * cdy >= 14 * 14 then
+			add(D.commit.x, D.commit.y, 460, true)
+		end
+	end
+
+	if tether_anchor then
+		add(tether_anchor.x, tether_anchor.y, 180)
+		for i = 1, 8 do
+			local k = (i - 1) * 3 + 1
+			add(tether_anchor.x + RAY_COS[k] * 135, tether_anchor.y + RAY_SIN[k] * 135, 160)
+			add(tether_anchor.x + RAY_COS[k] * 260, tether_anchor.y + RAY_SIN[k] * 260, 120)
+		end
+	end
+
+	local pri = q.primary
+	if pri and (pri.pugna_ray or pri.pugna_warning) then pugna_gaps(add,hx,hy,hull,t,pri) end
+	local d_out = math.max(64, (q.max_dout or 120) + 40)
+
+	if q.spread then
+		local r = math.max(70,q.spread + 24)
+		for i=1,RAY_N do add(hx+RAY_COS[i]*r,hy+RAY_SIN[i]*r,100) end
+	end
+	local sz = q.safe_zone or spot_sz
+
+	if sz and sz.x and sz.y then
+		local lx, ly, sr = spotlight_lead(sz)
+		add(lx, ly, 960)
+		add(sz.x, sz.y, 820)
+		for i = 1, 8 do
+			local k = (i - 1) * 3 + 1
+			add(lx + RAY_COS[k] * sr * 0.28, ly + RAY_SIN[k] * sr * 0.28, 420)
+			add(lx + RAY_COS[k] * sr * 0.62, ly + RAY_SIN[k] * sr * 0.62, 140)
+		end
+
+		if q.outside_safe then
+			local angle=math.atan(ly-hy,lx-hx)
+			for _,turn in ipairs({0.65,-0.65,1.10,-1.10,1.48,-1.48}) do
+				for _,step in ipairs({115,210}) do
+					add(hx+step*math.cos(angle+turn),hy+step*math.sin(angle+turn),-250)
+				end
+			end
+		end
+		if pri and pri.sh == "capsule" and pri.ux then
+			local px, py = -pri.uy, pri.ux
+			for _, r in ipairs({d_out, d_out + 85}) do
+				for _, s in ipairs({1, -1}) do
+					local cx, cy = hx + px * r * s, hy + py * r * s
+					local sdx, sdy = cx - lx, cy - ly
+					local sd = math.sqrt(sdx * sdx + sdy * sdy)
+					if sd > sr then
+						cx = lx + (sdx / sd) * sr
+						cy = ly + (sdy / sd) * sr
+					end
+					add(cx, cy, 420)
+				end
+			end
+		end
+		return cands
+	end
+
+	if pri and pri.sh == "capsule" and pri.ux and pri.x then
+		local ux, uy = pri.ux, pri.uy
+		local px, py = -uy, ux
+		local along = (hx-pri.x)*ux+(hy-pri.y)*uy
+		local half_w = HAZ.line_radius(pri,along) + hull + (pri.wheel and HAZ.WHEEL_PAD or 20)
+		local perp_s = (hx - pri.x) * px + (hy - pri.y) * py
+		local near_s = (perp_s >= 0) and 1 or -1
+		local abs_p = math.abs(perp_s)
+		local d_near = math.max(56, (half_w - abs_p) + 38)
+		local d_far  = math.max(64, (half_w + abs_p) + 38)
+
+		for _, extra in ipairs({0, 95, 195}) do
+			local rn = d_near + extra
+			add(hx + px * near_s * rn, hy + py * near_s * rn, 320 - extra * 0.4)
+			add(hx + (px * near_s * 0.92 + ux * 0.38) * rn, hy + (py * near_s * 0.92 + uy * 0.38) * rn, 200 - extra * 0.3)
+			add(hx + (px * near_s * 0.92 - ux * 0.38) * rn, hy + (py * near_s * 0.92 - uy * 0.38) * rn, 200 - extra * 0.3)
+		end
+
+		for _, extra in ipairs({0, 100}) do
+			local rf = d_far + extra
+			add(hx - px * near_s * rf, hy - py * near_s * rf, 180)
+			add(hx + (-px * near_s * 0.92 - ux * 0.38) * rf, hy + (-py * near_s * 0.92 - uy * 0.38) * rf, 110)
+		end
+		if pri.wheel then
+
+			local left,right = -math.huge,math.huge
+			for _,h in ipairs(HAZ.active_list()) do
+				if h ~= pri and h.wheel and h.sh == "capsule" and h.x then
+					local dot = ux*h.ux+uy*h.uy
+					if math.abs(dot) > 0.45 then
+						local offset = ((h.y-hy)*h.ux-(h.x-hx)*h.uy)/dot
+						local along = (hx+px*offset-h.x)*h.ux+(hy+py*offset-h.y)*h.uy
+						local eta = along/h.spd-(t-h.t0)
+						if eta >= 0 and eta <= 1.6 then
+							local span = (h.w+hull+HAZ.WHEEL_PAD)/math.abs(dot)
+							if offset < -perp_s then left = math.max(left,offset+span)
+							else right = math.min(right,offset-span) end
+						end
+					end
+				end
+			end
+			for _,mid in ipairs({(left-perp_s-half_w)/2,(right-perp_s+half_w)/2}) do
+				if math.abs(mid) <= 400 and math.abs(mid+perp_s) > half_w-HAZ.WHEEL_PAD then
+					add(hx+px*mid,hy+py*mid,360)
+				end
+			end
+
+			local offsets = {}
+			for _,h in ipairs(lanes) do
+				local dot = ux*h.ux+uy*h.uy
+				if math.abs(dot)>0.99 then
+					local off = ((h.y-hy)*h.ux-(h.x-hx)*h.uy)/dot
+					local eta = ((hx-h.x)*h.ux+(hy-h.y)*h.uy)/h.spd+h.t0-t
+					if eta > -0.10 and eta < WHEEL_HORIZON then offsets[#offsets+1] = off end
+				end
+			end
+			table.sort(offsets)
+			for i=2,#offsets do
+				local mid = (offsets[i]+offsets[i-1])/2
+				if math.abs(mid)<=540 and offsets[i]-offsets[i-1]>=2*(half_w-HAZ.WHEEL_PAD) then
+					add(hx+px*mid,hy+py*mid,480)
+					if math.abs(mid)<=360 then wheel_intersections(add,lanes,hx,hy,t,ux,uy,mid,half_w) end
+				end
+			end
+
+			local dense = (q.wheel_count or 0) >= 16
+			for i=1,RAY_N do
+				local x,y = RAY_COS[i],RAY_SIN[i]
+				if dense then
+					if i%2 == 1 then add(hx+x*165,hy+y*165,55) end
+					add(hx+x*315,hy+y*315,35)
+					if i%2 == 0 then add(hx+x*425,hy+y*425,15) end
+				else
+					add(hx+x*86,hy+y*86,55)
+					add(hx+x*178,hy+y*178,85)
+					if i%2 == 0 then add(hx+x*265,hy+y*265,70) end
+					if i%2 == 1 then add(hx+x*355,hy+y*355,45) end
+					if i%3 == 0 then add(hx+x*440,hy+y*440,20) end
+				end
+			end
+
+			if pri.ax and pri.ay then
+				local adx, ady = pri.ax - hx, pri.ay - hy
+				local al = math.sqrt(adx * adx + ady * ady)
+				if al > 160 then
+					local aux, auy = adx / al, ady / al
+					add(hx + aux * math.min(al, 220), hy + auy * math.min(al, 220), 95)
+					add(hx + aux * math.min(al, 360), hy + auy * math.min(al, 360), 80)
+					add(hx + aux * math.min(al, 480), hy + auy * math.min(al, 480), 55)
+				end
+			end
+			return cands
+		end
+
+		local r_ov = math.min(460, d_near + 120)
+		for i = 1, 12 do
+			local k = i * 2 - 1
+			add(hx + RAY_COS[k] * r_ov, hy + RAY_SIN[k] * r_ov, 40)
+		end
+		return cands
+	end
+
+	if pri and pri.roshan and pri.x and pri.y then
+		local dx,dy=hx-pri.x,hy-pri.y
+		local r=(pri.r or 0)+hull+38
+		local a=math.atan(dy,dx)
+		for _,off in ipairs({0,0.42,-0.42,0.85,-0.85,1.30,-1.30}) do
+			add(pri.x+r*math.cos(a+off),pri.y+r*math.sin(a+off),380-math.abs(off)*140)
+		end
+	end
+	if pri and pri.bounce and pri.sh == "moving_unit" then
+		local speed = math.sqrt(pri.vx^2+pri.vy^2)
+		if speed > 50 then
+			local nx,ny = -pri.vy/speed,pri.vx/speed
+			local offset = (hx-pri.x)*nx+(hy-pri.y)*ny
+			for _,side in ipairs({1,-1}) do
+				local travel = side*(pri.r+hull+42)-offset
+				add(hx+nx*travel,hy+ny*travel,430)
+			end
+		end
+	end
+	local overlap_circles = 0
+	if pri and (pri.sh == "circle" or pri.sh == "zone" or pri.sh == "wheel_proj") and pri.x and pri.y then
+		local r_exit = (pri.sh == "wheel_proj") and 250 or ((pri.r or 240) + hull + 38)
+		local dx, dy = hx - pri.x, hy - pri.y
+		local dl = math.sqrt(dx * dx + dy * dy)
+		if pri.pugna_warning and dl>8 then
+
+			local rr=math.max(r_exit,(205+hull+18+36)/math.sin(math.pi/10))
+			for _,off in ipairs({0,0.28,-0.28,0.55,-0.55}) do
+				local a=math.atan(dy,dx)+off
+				add(pri.x+rr*math.cos(a),pri.y+rr*math.sin(a),980-math.abs(off)*320)
+			end
+		end
+		if pri.break_tether then
+
+			local base_a = (dl > 8) and math.atan(dy, dx) or 0
+			for _, ang_off in ipairs({0, 0.42, -0.42, 0.85, -0.85, 1.30, -1.30}) do
+				local a = base_a + ang_off
+				local ca, sa = math.cos(a), math.sin(a)
+				local pen = math.abs(ang_off) * 140
+				add(hx + ca * 240, hy + sa * 240, 260 - pen)
+				add(hx + ca * 400, hy + sa * 400, 360 - pen)
+				add(hx + ca * 560, hy + sa * 560, 420 - pen)
+			end
+		end
+		if pri.sh ~= "wheel_proj" and dl > r_exit - 48 then
+			r_exit = dl + 48
+		end
+		if dl > 8 then
+			local ux, uy = dx / dl, dy / dl
+
+			add(pri.x + ux * r_exit, pri.y + uy * r_exit, 380)
+			add(pri.x + ux * (r_exit + 95), pri.y + uy * (r_exit + 95), 260)
+		end
+
+		for i = 1, 16 do
+			local a = ((i - 1) / 16) * math.pi * 2
+			add(pri.x + math.cos(a) * r_exit, pri.y + math.sin(a) * r_exit, 140)
+		end
+
+		if pri.sh == "wheel_proj" then
+			for i = 1, RAY_N do
+				local rx, ry = RAY_COS[i], RAY_SIN[i]
+				add(hx + rx * 175, hy + ry * 175, 70)
+				if (i % 2) == 0 then add(hx + rx * 285, hy + ry * 285, 65) end
+				if (i % 2) == 1 then add(hx + rx * 395, hy + ry * 395, 45) end
+			end
+			if pri.ax and pri.ay then
+				local adx, ady = pri.ax - hx, pri.ay - hy
+				local al = math.sqrt(adx * adx + ady * ady)
+				if al > 140 then
+					local aux, auy = adx / al, ady / al
+					add(hx + aux * math.min(al, 240), hy + auy * math.min(al, 240), 110)
+					add(hx + aux * math.min(al, 390), hy + auy * math.min(al, 390), 90)
+				end
+			end
+		end
+
+		if pri.sh == "circle" then
+			local rep_x, rep_y = (dl > 1 and dx / dl or 0), (dl > 1 and dy / dl or 0)
+			local hlist = HAZ.active_list()
+			for i = 1, #hlist do
+				local h2 = hlist[i]
+				if h2 ~= pri and h2.sh == "circle" and h2.x and h2.y and h2.t >= TIER_HEAVY then
+					local cdx, cdy = h2.x - pri.x, h2.y - pri.y
+					local cd = math.sqrt(cdx * cdx + cdy * cdy)
+					local r2_exit = (h2.r or 240) + hull + 44
+					if cd > 20 and cd < (r_exit + r2_exit + 180) then
+						overlap_circles = overlap_circles + 1
+						local nx, ny = -cdy / cd, cdx / cd
+						local mx, my = (pri.x + h2.x) * 0.5, (pri.y + h2.y) * 0.5
+						if pri.nether_pre and h2.nether_pre then
+
+							for _,pad in ipairs({6,32}) do
+								local r1,r2=pri.r+hull+pad,h2.r+hull+pad
+								local along=(r1*r1-r2*r2+cd*cd)/(2*cd)
+								local height=math.sqrt(math.max(0,r1*r1-along*along))
+								local x,y=pri.x+cdx*along/cd,pri.y+cdy*along/cd
+								if height>0 then
+									add(x+nx*height,y+ny*height,180+pad*6)
+									add(x-nx*height,y-ny*height,180+pad*6)
+								end
+							end
+						end
+						local h_off = math.max(r_exit, r2_exit) + 32
+						add(mx + nx * h_off, my + ny * h_off, 340)
+						add(mx - nx * h_off, my - ny * h_off, 340)
+						add(mx + nx * (h_off + 115), my + ny * (h_off + 115), 240)
+						add(mx - nx * (h_off + 115), my - ny * (h_off + 115), 240)
+
+						local hdx, hdy = hx - h2.x, hy - h2.y
+						local hd = math.sqrt(hdx * hdx + hdy * hdy)
+						if hd > 1 and hd < r2_exit + 160 then
+							rep_x = rep_x + hdx / hd
+							rep_y = rep_y + hdy / hd
+						end
+					end
+				end
+			end
+			if overlap_circles > 0 then
+				local rl = math.sqrt(rep_x * rep_x + rep_y * rep_y)
+				if rl > 0.15 then
+					local rux, ruy = rep_x / rl, rep_y / rl
+					add(hx + rux * 260, hy + ruy * 260, 290)
+					add(hx + rux * 410, hy + ruy * 410, 250)
+					add(hx + rux * 540, hy + ruy * 540, 190)
+				end
+			end
+		end
+	end
+
+	if pri and pri.sh == "cone" and pri.x then
+		local dx, dy = hx - pri.x, hy - pri.y
+		local dl = math.max(120, math.sqrt(dx * dx + dy * dy))
+		local base_a = math.atan(dy, dx)
+		local ha = (pri.ang or 0.65) + 0.36
+		for _, side in ipairs({1, -1}) do
+			for _, mult in ipairs({1.0, 1.35}) do
+				local a = base_a + side * ha * mult
+				add(pri.x + math.cos(a) * dl, pri.y + math.sin(a) * dl, 280)
+				add(pri.x + math.cos(a) * math.max(160, dl - 70), pri.y + math.sin(a) * math.max(160, dl - 70), 220)
+			end
+		end
+	end
+
+	if pri and pri.sh == "donut" and pri.x then
+		local dx, dy = hx - pri.x, hy - pri.y
+		local dl = math.max(1, math.sqrt(dx * dx + dy * dy))
+		local ux, uy = dx / dl, dy / dl
+		add(hx - ux * (d_out + 75), hy - uy * (d_out + 75), 260)
+		add(hx + ux * (d_out + 95), hy + uy * (d_out + 95), 140)
+	end
+
+	local r1 = math.max(64, math.min(540, d_out))
+	local r2 = math.min(680, r1 + 130)
+	local r3 = overlap_circles > 0 and math.min(720, math.max(r2 + 160, 440)) or nil
+	for i = 1, RAY_N do
+		local cx, sy = RAY_COS[i], RAY_SIN[i]
+		add(hx + cx * r1, hy + sy * r1, 60)
+		if (i % 2) == 1 then
+			add(hx + cx * r2, hy + sy * r2, 0)
+		end
+		if r3 and (i % 2) == 0 then
+			add(hx + cx * r3, hy + sy * r3, -10)
+		end
+	end
+	return cands
+end
+
+local function remaining_delay(turn, lag, t)
+	local c = D.commit
+	if not (c and c.wheel and c.sent and last_move_x and not last_hold)
+		or (last_move_x-c.x)^2+(last_move_y-c.y)^2 >= 18^2 then return turn,lag end
+	local elapsed = math.max(0,t-(last_move_t))
+	return math.max(0,turn-elapsed),math.min(lag,math.max(0.06,turn+lag-elapsed))
+end
+
+local function volley_window(q)
+	if q.primary and q.primary.wheel then return math.min(HAZ.WHEEL_LOOK, math.max(1.10, q.min_tti + 0.60)) end
+end
+local function wheel_phase(ctx)
+	local name=tostring((ctx and ctx.encounter) or shared.run_stage)
+	if name:find("cogliacci_transformed",1,true) then return 2 end
+	if name:find("cogliacci",1,true) then return 1 end
+end
+
+local function collect_wheels(t)
+	local flying, spawning, ax, ay = {}, {}, nil, nil
+	local list = HAZ.active_list()
+	for i = 1, #list do
+		local h = list[i]
+		if h.wheel and h.x and h.y then
+			if not ax and h.ax and h.ay then ax, ay = h.ax, h.ay end
+			if h.sh == "capsule" and h.vx and h.vy and (h.spd or 0) > 100 then
+				flying[#flying + 1] = h
+			elseif h.sh == "wheel_proj" or h.sh == "circle" then
+				spawning[#spawning + 1] = h
+				local guess = HAZ.wheel_forecast(h,t)
+				if guess then flying[#flying+1] = guess end
+			end
+		end
+	end
+	return flying, spawning, ax, ay
+end
+
+local function wheel_future_risk(cx,cy,t_arrive,t_now,hull,flying,spawning,ax,ay,hx,hy,turn,lag)
+	local risk,primary,peak = 0,nil,0
+	for i = 1, #flying do
+		local w = flying[i]
+		local begin = math.max(t_arrive,w.t0)
+		local dt0 = begin-w.t0
+		local spd = w.spd
+		local rem = math.min(WHEEL_HORIZON-(begin-t_now),w.dist/spd-dt0)
+		if hx and w.predicted and HAZ.forecast_crossing(w,hx,hy,cx-hx,cy-hy,t_now,turn,t_arrive-t_now-turn,hull,lag) then
+			risk = risk+3200
+		end
+		if rem > 0 then
+			local wx = w.x + w.vx * dt0
+			local wy = w.y + w.vy * dt0
+			local rx, ry = cx - wx, cy - wy
+			local u = (rx * w.vx + ry * w.vy) / (spd * spd)
+			if u < 0 then u = 0 elseif u > rem then u = rem end
+			local dx, dy = rx - w.vx * u, ry - w.vy * u
+			local d2 = dx * dx + dy * dy
+
+			local r_safe = (w.w or 70) + hull + HAZ.WHEEL_PAD + 10
+			if d2 < r_safe * r_safe then
+				local eta = begin-t_arrive+u
+				local pen = (1-math.sqrt(d2)/r_safe)*(1150/math.max(0.28,eta))
+				if w.predicted then pen = pen*0.85 end
+				if pen > peak then primary,peak = w,pen end
+				risk = risk+pen
+			end
+		end
+	end
+	for i = 1, #spawning do
+		local sw = spawning[i]
+		local dx, dy = cx - sw.x, cy - sw.y
+		local d2 = dx * dx + dy * dy
+		if d2 < 340 * 340 then
+			risk = risk + (340 - math.sqrt(d2)) * 9.5
+		end
+	end
+	if (#spawning > 0 or #flying > 0) and ax and ay then
+		local dc = math.sqrt((cx - ax) ^ 2 + (cy - ay) ^ 2)
+		if dc > 540 then
+			risk = risk + (dc - 540) * 1.15
+		end
+	end
+	return risk,primary
+end
+
+local function stall_lane(hx,hy,dx,dy,dist,t)
+	if dist <= 20 then return false,false end
+	local back = false
+	for i=1,#stall_dirs do
+		local s = stall_dirs[i]
+		if t < s.until_t then
+			local ax,ay = s.x-hx,s.y-hy
+			if ax*ax+ay*ay <= 115*115 then
+				if dx*s.ux+dy*s.uy > 0.55*dist then return true,false end
+			else
+				local along = ax*dx+ay*dy
+				if along > 0 then
+					local f = math.min(1,along/(dist*dist))
+					local rx,ry = ax-f*dx,ay-f*dy
+					if rx*rx+ry*ry <= 115*115 then back=true end
+				end
+			end
+		end
+	end
+	return false,back
+end
+
+local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
+	local hx, hy, hz_z = hpos.x, hpos.y, hpos.z or 0
+	local t = def.gt
+	local ms = def.ms
+	local w_lag = math.max(WHEEL_DELAY, math.min(0.18, auto_latency() + 0.05))
+	local wheels = {lag=w_lag,look=volley_window(q)}
+	local flying_w, spawn_w, w_ax, w_ay = collect_wheels(t)
+	local has_wheels = (#flying_w > 0) or (#spawn_w > 0)
+	local phase=has_wheels and wheel_phase(ctx)
+	local center_d=w_ax and math.sqrt((hx-w_ax)^2+(hy-w_ay)^2)
+	local enemies, blockers, close_m, tether_anchor, pack_info, enraged_boss = collect_enemies(hero, hpos, def.tethered, t, tick_scan)
+	local cands = build_candidates(hx, hy, def.hull, q, ctx, spot_sz, t, tether_anchor, flying_w)
+	local tx, ty = ctx and ctx.target_x, ctx and ctx.target_y
+	local is_boss = (ctx and ctx.is_boss) == true
+	local kiting = (ctx and ctx.kiting) == true
+	local kx, ky = ctx and ctx.kite_x, ctx and ctx.kite_y
+	local atk_r = (ctx and ctx.attack_range) or (NPC.GetAttackRange and NPC.GetAttackRange(hero)) or 180
+	local is_ranged = (NPC.IsRanged and NPC.IsRanged(hero)) == true or atk_r >= 320
+	local is_wheel = (q.primary and q.primary.wheel) == true
+	local pugna = q.primary and (q.primary.pugna_ray or q.primary.pugna_warning)
+	local is_tether_break = (q.primary and q.primary.break_tether) == true
+	local tb_x, tb_y, tb_d0 = nil, nil, 0
+	if is_tether_break and q.primary.x and q.primary.y then
+		tb_x, tb_y = q.primary.x, q.primary.y
+		tb_d0 = math.sqrt((hx - tb_x)^2 + (hy - tb_y)^2)
+	end
+	local multi_whip = false
+	if q.primary and q.primary.label and q.primary.label:find("whip_aoe", 1, true) then
+		local wc = 0
+		local hlist = HAZ.active_list()
+		for i = 1, #hlist do
+			local h = hlist[i]
+			if h.label and h.label:find("whip_aoe", 1, true) then wc = wc + 1 end
+		end
+		multi_whip = (wc >= 2)
+	end
+	local anti_clump = q.anti_clump or 0
+	local enr_allies = nil
+	if enraged_boss and anti_clump == 0 then
+		enr_allies = ally_positions(hero)
+	end
+	local best_rank = -1
+	local clock_now = os.clock()
+
+	local cur_ux, cur_uy = nil, nil
+	if D.commit then
+		local hdx, hdy = D.commit.x - hx, D.commit.y - hy
+		local hl = math.sqrt(hdx * hdx + hdy * hdy)
+		if hl > 16 then cur_ux, cur_uy = hdx / hl, hdy / hl end
+	elseif NPC.IsRunning and NPC.IsRunning(hero) then
+		cur_ux, cur_uy = hero_forward(hero)
+	end
+
+	local best, best_sc, best_t_reach = nil, -math.huge, 99
+	local outward
+	local compare_back = #stall_dirs>0 and not (spot_sz or has_wheels or def.tethered
+		or is_tether_break or pugna or q.spread or q.outside_safe or (ctx and ctx.rush_door))
+	for i = 1, #cands do
+		local c = cands[i]
+		local cx, cy = c.x, c.y
+		local in_leash = true
+		if tether_anchor then
+			local adx, ady = cx - tether_anchor.x, cy - tether_anchor.y
+			if adx * adx + ady * ady > tether_anchor.r * tether_anchor.r then
+				in_leash = false
+			end
+		end
+		local dest_ok, line_clear = false, false
+		if in_leash then
+			dest_ok, line_clear = check_walkable(hx, hy, cx, cy, hz_z)
+		end
+		if dest_ok and line_clear and not segment_bodyblocked(hx,hy,cx,cy,def.hull,blockers) then
+			local dx, dy = cx - hx, cy - hy
+			local dist = math.sqrt(dx * dx + dy * dy)
+
+			if not ((q.danger > 0 or q.outside_safe) and not is_wheel and not spot_sz and dist < 10) then
+			local ft = face_time(hero, cx, cy, hz_z)
+				wheels.lag = w_lag
+				if c.is_commit and is_wheel then ft,wheels.lag=remaining_delay(ft,w_lag,clock_now) end
+			local t_reach = dist / ms + ft
+			wheels.safe_only = best_rank == 3
+			local seg = HAZ.eval_segment(hx,hy,cx,cy,t,ms,filter_fn,ft,wheels)
+
+			local bonus = c.bonus
+			if (q.danger > 0 or q.outside_safe) and not is_wheel and not spot_sz and not c.is_commit and dist < 32 then
+				bonus = bonus - 550
+			end
+			if c.is_commit and (seg.outside_safe or (seg.end_danger > 0 and (seg.end_tti or 0) <= 0.45)) then
+				bonus = 0
+			end
+
+			local strictly_safe = seg.end_danger == 0 and not seg.outside_safe and not seg.imminent_mid
+			local rank = strictly_safe and 3 or (seg.outside_safe and 0 or (seg.end_danger > 0 and 1 or 2))
+			local reach_w = pugna and 750 or (spot_sz and q.danger <= 0) and 150 or (is_tether_break and 320 or ((is_wheel or has_wheels) and 520 or (multi_whip and 950 or 1850)))
+			local sc = bonus - t_reach*reach_w - seg.exposure*2000
+			if seg.blast_slack then
+
+				sc=sc+math.min(0.28,seg.blast_slack)*3600
+			end
+			if seg.blast_hit and not seg.outside_safe and seg.first_hit and seg.first_hit.nether_pre then
+
+				rank=2
+				sc=sc+math.min(1.6,seg.min_tti)*6500
+			end
+			if q.primary and q.primary.open_wounds then
+
+				sc=sc-ft*3800-seg.exposure*2400
+			end
+			if seg.pie_slack then
+				sc=sc+math.min(0.35,seg.pie_slack)*2600
+				if seg.pie_slack<0 then sc=sc-6500 end
+			end
+			if pugna then
+				sc = sc + 32*pugna_margin(cx,cy,t+t_reach,def.hull)
+				if not strictly_safe and not seg.outside_safe and seg.first_hit and seg.first_hit.pugna_ray then
+
+					rank = 2
+					local gap=HAZ.pugna_step_gap(hx,hy,dx,dy,t,ft,dist/ms,def.hull,w_lag)
+					sc = sc + math.min(1.6,seg.min_tti)*8000 + math.min(35,gap)*260
+					if cur_ux and dist>10 then sc=sc+1800*(dx*cur_ux+dy*cur_uy)/dist end
+					if seg.min_tti < t_reach then sc = sc-3200 end
+				end
+			end
+			if is_tether_break and tb_x then
+
+				local d_tb = math.sqrt((cx - tb_x)^2 + (cy - tb_y)^2)
+				sc = sc + (d_tb - tb_d0) * 8.5
+			end
+			if cur_ux and cur_uy and dist > 24 and not spot_sz and not c.is_commit then
+				local dot_h = (dx * cur_ux + dy * cur_uy) / dist
+
+				local expanding = D.commit and D.commit.progress and q.primary and
+					(q.primary.label=="gaoler_shock" or q.primary.label=="razor_plasmafield")
+					and D.commit.source==(q.primary.id or q.primary)
+				sc = sc + dot_h * (expanding and 720 or 220)
+			end
+
+			if spot_sz and spot_sz.x and spot_sz.y then
+				local slx, sly = spotlight_lead(spot_sz)
+				local dc = math.sqrt((cx - slx)^2 + (cy - sly)^2)
+				sc = sc - dc * 4.5
+			end
+			if seg.wheel_hits then
+
+				if not seg.outside_safe and not seg.other_hit and seg.wheel_gap and seg.wheel_gap > -HAZ.WHEEL_PAD then
+					rank = 2.5
+				else
+					if not seg.other_hit and not seg.outside_safe then
+
+						rank = 2
+						sc = sc + math.min(1.6,seg.min_tti)*18000
+					end
+					sc = sc - seg.wheel_hits*1600
+				end
+			end
+
+			if seg.wheel_gap then sc = sc - (HAZ.WHEEL_GAP-seg.wheel_gap)*(rank == 2.5 and 240 or 65) end
+			if has_wheels and rank == 3 then
+				sc = sc - wheel_future_risk(cx,cy,t+t_reach,t,def.hull,flying_w,spawn_w,w_ax,w_ay,hx,hy,ft,wheels.lag)
+
+				if not spot_sz and not (ctx and ctx.exit_x) then
+					if phase==1 then sc=sc-math.max(0,dist-180)*4 end
+					if center_d and center_d<=3600 then
+						local dc=math.sqrt((cx-w_ax)^2+(cy-w_ay)^2)
+						if phase==2 then
+							local gain=math.max(0,center_d-360)-math.max(0,dc-360)
+							sc=sc+math.min(380,gain)*4.2
+						else
+							sc=sc-math.max(0,dc-540)*1.15
+						end
+					end
+				end
+			end
+			if seg.wheel_hits and not seg.other_hit and not seg.outside_safe and best_rank < 3 then
+
+				if rank < 2.5 then
+					local f = math.min(1,0.65/math.max(0.01,t_reach))
+					local step = HAZ.eval_segment(hx,hy,hx+dx*f,hy+dy*f,t,ms,filter_fn,ft,{lag=wheels.lag,look=0.65})
+					if step.wheel_gap then
+						sc = sc - math.max(0,12-step.wheel_gap)*320
+						if step.wheel_gap < -12 then rank = math.min(rank,1.9) end
+					end
+				end
+				if cur_ux and dist > 24 then
+					sc = sc + (dx*cur_ux+dy*cur_uy)/dist*1800
+				end
+			end
+			if rank < 2.5 then
+				sc = sc - seg.max_danger*1200 - seg.end_danger*1500 + math.min(1,seg.min_tti)*650
+			end
+
+			local crowd_pen = creep_crowd_penalty(cx, cy, hx, hy, enemies, is_ranged, def.hp_frac, pack_info, kiting, is_boss)
+
+			if is_wheel then crowd_pen=math.max(-520,math.min(0,crowd_pen)) end
+			sc = sc + crowd_pen
+
+			if enr_allies and #enr_allies > 0 and not spot_sz then
+				local ad_e = nearest_ally_dist(enr_allies, cx, cy)
+				if ad_e < 360 then sc = sc - (360 - ad_e) * 2.2 end
+			end
+
+			if ctx and ctx.exit_x and ctx.exit_y and not is_wheel then
+				local d_ex0 = math.sqrt((hx - ctx.exit_x)^2 + (hy - ctx.exit_y)^2)
+				local d_ex1 = math.sqrt((cx - ctx.exit_x)^2 + (cy - ctx.exit_y)^2)
+				sc = sc + math.max(-600, math.min(600, (d_ex0 - d_ex1) * 2.2))
+			end
+
+			if kiting and kx and ky and not is_wheel and not spot_sz then
+				local dk0 = math.sqrt((hx - kx)^2 + (hy - ky)^2)
+				local dk1 = math.sqrt((cx - kx)^2 + (cy - ky)^2)
+				sc = sc + math.max(-420, math.min(420, (dk0 - dk1) * 1.9))
+			end
+
+			if tx and ty and not spot_sz then
+				local dtx, dty = cx - tx, cy - ty
+				local dt = math.sqrt(dtx * dtx + dty * dty)
+
+				local suppress_pull = pugna or (q.primary and (q.primary.nether_pre or q.primary.open_wounds)) or kiting or (enraged_boss ~= nil) or is_wheel or has_wheels or is_tether_break
+					or (not is_boss and is_ranged and ((close_m or 0) >= 1 or (pack_info and pack_info.has_heavy)))
+				if not suppress_pull then
+					local uptime = dt <= atk_r-20 and 700 or -math.min(700,(dt-atk_r)*1.3)
+					local up_scale = is_boss and (multi_whip and 0.25 or 1.0) or 0.35
+
+					if crowd_pen < -180 and uptime > 0 then uptime = 0 end
+					sc = sc + uptime * up_scale * (spot_sz and 0.20 or 1)
+				end
+
+				local min_r_stand = enraged_boss and 580 or (is_boss and 300 or 320)
+				if is_ranged and dt < min_r_stand then
+					sc = sc - (min_r_stand - dt) * 4.8
+				end
+			end
+
+			local blocked,back = stall_lane(hx,hy,dx,dy,dist,clock_now)
+			if blocked then
+
+				sc = sc - 4200
+				rank = rank == 3 and 2.75 or math.min(rank,1.5)
+			end
+
+			if def.tethered and not tether_anchor and dist > math.max(150, ms * 1.25) then
+				sc = sc - (dist - math.max(150, ms * 1.25)) * 12
+			end
+			sc = sc + dead_end_penalty(cx, cy, hz_z)
+
+			if anti_clump > 0 then
+				local f = math.max(0,math.min(1,(q.track_tti-ft)/math.max(0.001,dist/ms)))
+				local ad = nearest_ally_dist(q.allies, hx+dx*f, hy+dy*f)
+				if ad < anti_clump then sc = sc - (anti_clump - ad) * 14 end
+			end
+
+			local wins = rank > best_rank or (rank == best_rank and sc > best_sc)
+			local safe = strictly_safe and not blocked and (not seg.pie_slack or seg.pie_slack>=0)
+			local keep = compare_back and rank==3 and safe and not back and (not outward or sc>outward.sc)
+			if wins or keep then
+				local pt = {x=cx,y=cy,z=hz_z,safe=safe,t_reach=t_reach,sc=sc,
+					blocked=blocked,back=back,exposure=seg.exposure,crowd=crowd_pen}
+				if wins then best_rank,best_sc,best_t_reach,best=rank,sc,t_reach,pt end
+				if keep then outward=pt end
+			end
+			end
+		end
+	end
+	if best and best.back and outward and outward.t_reach<=best.t_reach+1e-6
+		and outward.exposure<=best.exposure+1e-6 and outward.crowd>=best.crowd then
+		best,best_t_reach=outward,outward.t_reach
+	end
+
+	local pri = q.primary
+	if best_rank < 3 and pri and (pri.sh == "circle" or pri.sh == "zone")
+		and not has_wheels and not spot_sz and not def.tethered and not q.spread
+		and pri.x and pri.y and q.count == 1 and (hx-pri.x)^2+(hy-pri.y)^2 < ((pri.r or 200)+def.hull)^2 then
+		local shortest = math.huge
+		local radius = (pri.r or 200) + def.hull + 38
+		for i=1,RAY_N,2 do
+			local ax,ay = hx+RAY_COS[i]*96, hy+RAY_SIN[i]*96
+			local ok, clear = check_walkable(hx,hy,ax,ay,hz_z)
+			if stall_lane(hx,hy,ax-hx,ay-hy,96,clock_now) then clear=false end
+			if ok and clear and not segment_bodyblocked(hx,hy,ax,ay,def.hull,blockers) then
+				local first = 96/ms + face_time(hero,ax,ay,hz_z)
+				for j=1,RAY_N,2 do
+					local ux,uy = RAY_COS[j],RAY_SIN[j]
+					local rx,ry = ax-pri.x,ay-pri.y
+					local proj = rx*ux+ry*uy
+					local length = math.sqrt(math.max(0,proj*proj+radius*radius-rx*rx-ry*ry))-proj
+					local bx,by = ax+ux*length,ay+uy*length
+					local dx,dy = bx-ax,by-ay
+					local travel = first + 0.12 + math.sqrt(dx*dx+dy*dy)/ms
+					if (not pri.nether_pre or travel+w_lag+0.03<q.min_tti) and length > 0 and travel < shortest and dx*RAY_COS[i]+dy*RAY_SIN[i] > -12 then
+						local dst,line = check_walkable(ax,ay,bx,by,hz_z)
+						if dst and line and not segment_bodyblocked(ax,ay,bx,by,def.hull,blockers) then
+							local function other(h,tti) return h ~= pri and filter_fn(h,tti) end
+							local a = HAZ.eval_segment(hx,hy,ax,ay,t,ms,other,first-96/ms)
+							local b = HAZ.eval_segment(ax,ay,bx,by,t+first,ms,other,0.12)
+							if a.max_danger == 0 and b.max_danger == 0 and not a.outside_safe and not b.outside_safe then
+								shortest = travel
+
+								best, best_t_reach = {x=ax,y=ay,z=hz_z,safe=false,t_reach=travel,corner=true}, travel
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return best, best_t_reach
+end
+
+local function can_cast_ab(ab, mana, t)
+	if not (ab and Entity.IsAbility(ab)) then return false end
+	local idx = Entity.GetIndex(ab)
+	if escape_sent[idx] and t < escape_sent[idx] then return false end
+	local ok_c, can = pcall(Ability.IsCastable, ab, mana)
+	return ok_c and can == true
+end
+
+local function mark_sent(ab, t)
+	local idx = Entity.GetIndex(ab)
+	escape_sent[idx] = t + 0.45
+	last_escape_t = t
+end
+
+local forward_escapes = {
+	{"item_dc_force_boots","push_length"}, {"item_force_boots","push_length"},
+	{"mirana_leap","leap_distance"}, {"mirana_leap_dc","leap_distance"},
+	{"slark_pounce","pounce_distance"}, {"slark_pounce_dc","pounce_distance"},
+}
+
+local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
+	local t = os.clock()
+	if last_escape_t > 0 and t - last_escape_t < 0.20 then return false, nil end
+	local mana = NPC.GetMana(hero) or 0
+	local pri = q.primary
+	local tti = q.min_tti or 0
+	if pri and pri.landing and pri.eta then tti = math.max(tti, pri.eta - def.gt) end
+
+	local function cast(ab, fn, target)
+		if not can_cast_ab(ab,mana,t) then return false end
+		local ok, result
+		if target then
+			ok, result = pcall(fn,ab,target,false,false,true,DODGER_TAG)
+		else
+			ok, result = pcall(fn,ab,false,false,true,DODGER_TAG)
+		end
+		if not ok or result == false then return false end
+		mark_sent(ab,t)
+		return true
+	end
+
+	if best_pt and not q.tracking_soon and tti <= 0.38 then
+		local x,y = best_pt.x,best_pt.y
+		local dist = math.sqrt((x-hpos.x)^2+(y-hpos.y)^2)
+		local landing = HAZ.eval_segment(x,y,x,y,def.gt,def.ms)
+		if dist >= 100 and not landing.outside_safe and landing.end_danger == 0 and not landing.imminent_mid then
+			local pos = Vector(x,y,best_pt.z)
+			for _,nm in ipairs({"item_blink","item_arcane_blink","item_swift_blink","item_overwhelming_blink",
+				"void_spirit_astral_step","void_spirit_astral_step_dc","morphling_waveform","morphling_waveform_dc",
+				"faceless_void_time_walk","faceless_void_time_walk_dc"}) do
+				local item = nm:sub(1,5) == "item_"
+				local ab
+				if item then if items_allowed then ab = NPC.GetItem(hero,nm,false) end else ab = NPC.GetAbility(hero,nm) end
+				if ab and Entity.IsAbility(ab) and (Ability.GetCastRange(ab) or 0) >= dist
+					and cast(ab,Ability.CastPosition,pos) then return true, item and "Blink" or nm end
+			end
+		end
+		local fx,fy = hero_forward(hero)
+		if fx and dist > 0 and (fx*(x-hpos.x)+fy*(y-hpos.y)) > 0.90*dist then
+			for i=1,#forward_escapes do
+				local name,key = table.unpack(forward_escapes[i])
+				local ab
+				if i <= 2 then if items_allowed then ab = NPC.GetItem(hero,name,false) end else ab = NPC.GetAbility(hero,name) end
+				if can_cast_ab(ab,mana,t) then
+					local ok,d = pcall(Ability.GetLevelSpecialValueFor,ab,key)
+					if ok and type(d) == "number" and d > 0 then
+						local lx,ly = hpos.x+fx*d,hpos.y+fy*d
+						local clear = check_walkable(hpos.x,hpos.y,lx,ly,hpos.z or 0)
+						local land = HAZ.eval_segment(lx,ly,lx,ly,def.gt,def.ms)
+						if clear and land.end_danger == 0 and not land.outside_safe and not land.imminent_mid
+							and cast(ab,Ability.CastNoTarget) then return true,name end
+					end
+				end
+			end
+		end
+	end
+	if tti <= 0.11 and items_allowed and cast(NPC.GetItem(hero,"item_manta",false),Ability.CastNoTarget) then
+		return true,"Manta"
+	end
+	if tti <= 0.18 then
+		for _,name in ipairs({"void_spirit_dissimilate","void_spirit_dissimilate_dc"}) do
+			if cast(NPC.GetAbility(hero,name),Ability.CastNoTarget) then return true,name end
+		end
+		if items_allowed and cast(NPC.GetItem(hero,"item_book_of_shadows",false),Ability.CastTarget,hero) then return true,"BookShadows" end
+		if items_allowed and cast(NPC.GetItem(hero,"item_wind_waker",false),Ability.CastTarget,hero) then return true,"WindWaker" end
+		if pri and pri.dt == "magic" and not pri.bkb and (q.max_tier >= TIER_LETHAL or q.has_cc or def.hp_frac < 0.55)
+			and items_allowed and cast(NPC.GetItem(hero,"item_black_king_bar",false),Ability.CastNoTarget) then return true,"BKB" end
+		if pri and pri.dt == "phys" and not pri.cc and (q.max_tier >= TIER_LETHAL or def.hp_frac < 0.50)
+			and items_allowed and cast(NPC.GetItem(hero,"item_ghost",false),Ability.CastNoTarget) then return true,"Ghost" end
+	end
+	return false, nil
+end
+
+local function humanizer_ready(t)
+	if not Humanizer then return true end
+
+	if last_move_defer_t > 0 and (t - last_move_defer_t) >= 0.12 then
+		return true
+	end
+	if Humanizer.OrdersCanBeCastedThisTick then
+		local ok, n = pcall(Humanizer.OrdersCanBeCastedThisTick)
+		if ok and type(n) == "number" and n <= 0 then return false end
+	end
+	if Humanizer.IsSafeToCastOrder then
+		local ok, safe = pcall(Humanizer.IsSafeToCastOrder)
+		if ok and safe == false then return false end
+	end
+	return true
+end
+
+local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn)
+	local player = Players and Players.GetLocal and Players.GetLocal() or nil
+	if not player then return false end
+	local t = os.clock()
+	local dt = t - last_move_t
+
+	local same_kind = last_hold == (hold == true)
+	local running = NPC.IsRunning and NPC.IsRunning(hero) == true
+	if last_move_x and same_kind then
+		local dx, dy = pt.x - last_move_x, pt.y - last_move_y
+		if dx * dx + dy * dy < 18 * 18 then
+
+			local c=D.commit
+			local retry=not hold and c and c.sent and not c.retried and
+				((not running and c.jump) or (c.watch and pt.safe and not c.progress))
+				and t>=c.stall_t+0.14
+			local advancing=c and c.watch and c.progress and t-c.stall_t<=0.10
+			if dt < ((running or advancing) and 0.75 or 0.30) and not retry then return true end
+		elseif dt < 0.095 then
+
+			if hold or not pt.safe then return true end
+			local turn = face_time(hero, last_move_x, last_move_y, pt.z or 0)
+			local old = HAZ.eval_segment(hx,hy,last_move_x,last_move_y,def.gt,def.ms,filter_fn,turn,WHEEL_ORDER)
+			if not old.outside_safe and not old.imminent_mid and old.end_danger == 0 then return true end
+		end
+	end
+
+	if not humanizer_ready(t) then
+		if last_move_defer_t == 0 then last_move_defer_t = t end
+		return true
+	end
+	last_move_defer_t = 0
+	local kind = hold and Enum.UnitOrder.DOTA_UNIT_ORDER_HOLD_POSITION or ORDER_MOVE
+	local dest = hold and Vector(0,0,0) or Vector(pt.x, pt.y, pt.z or 0)
+	local ok, err = pcall(Player.PrepareUnitOrders, player, kind, nil, dest, nil, ISSUER, hero, false, false, false, true, DODGER_TAG)
+	if not ok or err == false then
+		if Log and Log.Write then Log.Write("[DC-Dodger] PrepareUnitOrders ERR: " .. tostring(err)) end
+		return false
+	end
+	if not hold and D.commit then
+
+		if D.commit.sent then D.commit.retried=true end
+		D.commit.sent=true
+	end
+	D.issued_step = true
+	D.step_order, D.step_dest = kind, dest
+	last_hold = hold == true
+	last_move_t = t
+	last_move_x, last_move_y = pt.x, pt.y
+	if Log and Log.Write and (t - last_move_log_t >= 0.30) then
+		last_move_log_t = t
+		local d = (hx and hy) and math.sqrt((pt.x - hx) ^ 2 + (pt.y - hy) ^ 2) or 0
+		Log.Write(string.format("[DC-Dodger] STEP (%.0f,%.0f)->(%.0f,%.0f) d=%.0f run=%s why=%s",
+			hx or 0, hy or 0, pt.x, pt.y, d, running and "1" or "0", tostring(why or "")))
+	end
+	return true
+end
+
+local function count_nearby_barrage(hx, hy)
+	local n = 0
+	local list = HAZ.active_list()
+	for i = 1, #list do
+		local h = list[i]
+		if h.barrage and h.x and h.y then
+			local dx, dy = h.x - hx, h.y - hy
+			if dx * dx + dy * dy <= 850 * 850 then
+				n = n + 1
+				if n >= 4 then return 4 end
+			end
+		end
+	end
+	return n
+end
+
+local function wheel_barrage(hx,hy,t,horizon)
+	local count=0
+	for _,h in ipairs(HAZ.active_list()) do
+		if h.wheel and h.x then
+			local pending=h.sh=="wheel_proj" and h.t0 and t-h.t0<2.8
+			if h.sh=="capsule" and h.spd and h.t0 then
+				local front=(hx-h.x)*h.ux+(hy-h.y)*h.uy-(t-h.t0)*h.spd
+				pending=front>=-160 and front<=h.spd*(horizon or 2.15)
+			end
+			if pending then
+				count=count+1
+				if count>=3 then return true end
+			end
+		end
+	end
+	return false
+end
+
+local function order_segment(hx,hy,x,y,def,filter,turn)
+	local seg=HAZ.eval_segment(hx,hy,x,y,def.gt,def.ms,filter,turn,WHEEL_ORDER)
+	if seg.wheel_hits or seg.imminent_mid then return seg end
+	local dx,dy=x-hx,y-hy
+	for _,h in ipairs(HAZ.active_list()) do
+		if h.sh=="wheel_proj" and h.x and h.y then
+			local lane=HAZ.wheel_forecast(h,def.gt)
+			if lane and filter(lane,lane.t0-def.gt) and HAZ.forecast_crossing(lane,hx,hy,dx,dy,
+				def.gt,turn,math.sqrt(dx*dx+dy*dy)/def.ms,def.hull,WHEEL_ORDER.lag,0.55) then
+				seg.wheel_hits=1
+				break
+			end
+		end
+	end
+	return seg
+end
+
+function D.engage_shield(h, ctx, def)
+	return ctx and ctx.attack_shields and def.hp_frac >= 0.55 and h.sh == "moving_unit"
+		and h.ability_name == "dark_carnival_sven_automaton_warcry_orbit"
+end
+
+function D.breakout_clear(hero,dest,ctx)
+	local enabled,mobile=check_context(hero,ctx)
+	if not enabled or not mobile then return false end
+	local p,def=Entity.GetAbsOrigin(hero),hero_defenses(hero)
+	local barrage=count_nearby_barrage(p.x,p.y)
+	local function filter(h,tti)
+		return h.sh~="tracking" and not D.engage_shield(h,ctx,def) and should_dodge(h,tti,def,ctx and ctx.diff or 3,false,barrage)
+	end
+	local seg=order_segment(p.x,p.y,dest.x,dest.y,def,filter,face_time(hero,dest.x,dest.y,p.z))
+	return seg.end_danger==0 and not (seg.imminent_mid or seg.wheel_hits or seg.bounce
+		or seg.guarded or seg.outside_safe or seg.other_hit)
+end
+
+function D.filter_order(hero, kind, target, pos, diff, context)
+	if shared.auto_dodge_v4 and not shared.auto_dodge_v4:Get() then return "allow", pos end
+	if not check_context(hero, context) then return "allow", pos end
+	if kind ~= ORDER_MOVE and kind ~= ORDER_AMOVE and kind ~= ORDER_ATK then return "allow", pos end
+	local ok_hp, hpos = pcall(Entity.GetAbsOrigin, hero)
+	if not (ok_hp and hpos) then return "allow", pos end
+	local hx, hy, hz_z = hpos.x, hpos.y, hpos.z or 0
+
+	local def = hero_defenses(hero)
+	local rush_door = context and context.rush_door == true
+	local b_mult = count_nearby_barrage(hx, hy)
+	local function filter_fn(hz, tti)
+		if hz.sh == "tracking" then return false end
+		if D.engage_shield(hz,context,def) then return false end
+		local want = should_dodge(hz, tti, def, diff or 3, rush_door, b_mult)
+		return want
+	end
+
+	local inside = HAZ.query(hx, hy, def.gt, filter_fn)
+
+	local dest_x, dest_y, dest_z = nil, nil, hz_z
+	if kind == ORDER_ATK and target and Entity.IsEntity(target) then
+		local ok_tp, tp = pcall(Entity.GetAbsOrigin, target)
+		if not (ok_tp and tp) then return "allow", pos end
+		local atk_r = ((NPC.GetAttackRange and NPC.GetAttackRange(hero)) or 180)
+			+ (NPC.GetAttackRangeBonus and NPC.GetAttackRangeBonus(hero) or 0)
+
+		local dx, dy = tp.x - hx, tp.y - hy
+
+		if dx * dx + dy * dy <= math.max(1, atk_r - 8) ^ 2 then
+			return "allow", pos
+		end
+		local dl = math.sqrt(dx * dx + dy * dy)
+		local step_d = math.min(dl, math.max(32, dl - atk_r + 25))
+		dest_x = hx + (dx / dl) * step_d
+		dest_y = hy + (dy / dl) * step_d
+		dest_z = tp.z or hz_z
+	elseif pos then
+		dest_x, dest_y, dest_z = pos.x, pos.y, pos.z or hz_z
+	else
+		return "allow", pos
+	end
+
+	local cog=tostring((context and context.encounter) or shared.run_stage):find("cogliacci",1,true)
+	if inside.danger<=0 and not rush_door and not (context and (context.exit_x or (context.kiting and kind~=ORDER_ATK))) then
+		if (cog or (context and context.is_boss)) and wheel_barrage(hx,hy,def.gt) then return "block",nil end
+	end
+	local light = nearest_spotlight(hx,hy)
+	if light then
+
+		if kind==ORDER_ATK or kind==ORDER_AMOVE then return "block",nil end
+		local radius = light_core(light)
+		local dt = math.min(0.55,math.sqrt((dest_x-hx)^2+(dest_y-hy)^2)/def.ms+0.12)
+		local rx,ry = dest_x-light.x,dest_y-light.y
+		if rx*rx+ry*ry>radius^2 or (rx-(light.vx or 0)*dt)^2+(ry-(light.vy or 0)*dt)^2>radius^2 then
+			return "block",nil
+		end
+	end
+	if inside.danger > 0 then
+
+		if kind == ORDER_ATK then return "block", nil end
+		if not inside.live_area and not (inside.primary and (inside.primary.nether_pre or inside.primary.guarded or inside.primary.pie_size or inside.primary.whoopie)) then return "allow", pos end
+	end
+	local dx, dy = dest_x - hx, dest_y - hy
+	local dl = math.sqrt(dx * dx + dy * dy)
+	if dl < 1 then return "allow", pos end
+
+	local check_d = math.min(dl, kind == ORDER_ATK and 1200 or math.max(200, math.min(480, def.ms*0.75)))
+	if inside.primary and (inside.primary.nether_pre or inside.primary.landing == "smash" or inside.primary.pie_size) then
+
+		check_d = math.min(dl,math.max(check_d,2*(inside.primary.r+def.hull)+1))
+	end
+	if inside.live_area then
+		check_d=math.min(dl,math.max(check_d,2*((inside.live_area.r or 0)+def.hull)+1))
+	end
+	local cx, cy = hx + (dx / dl) * check_d, hy + (dy / dl) * check_d
+	local seg = order_segment(hx,hy,cx,cy,def,filter_fn,face_time(hero,cx,cy,hz_z))
+	local imminent = seg.live_area or seg.blast_hit or (kind == ORDER_ATK and seg.other_hit) or seg.bounce or seg.guarded or seg.wheel_hits or seg.outside_safe or seg.imminent_mid or (seg.end_danger > 0 and (seg.end_tti or 0) <= 0.55)
+
+	local unsafe_return = false
+	if #stall_dirs>0 and not rush_door and not light and inside.danger<=0 and not inside.outside_safe
+		and seg.max_tier>=TIER_HEAVY and (seg.imminent_mid or seg.end_danger>0) then
+		local _,back = stall_lane(hx,hy,cx-hx,cy-hy,check_d,os.clock())
+		unsafe_return = back
+	end
+	if not unsafe_return and (not imminent or (kind ~= ORDER_ATK and dl < 30 and not seg.live_area and not seg.blast_hit and not seg.bounce and not seg.guarded and not seg.landing and not seg.wheel_hits)) then
+		return "allow", pos
+	end
+
+	local ux, uy = dx / dl, dy / dl
+	local best_sx, best_sy, best_side
+	local best_sc = -math.huge
+	local enemies, blockers, close_melee, _, pack_info = collect_enemies(hero, hpos, false, def.gt)
+	local is_boss_f = (context and context.is_boss) == true
+	local kiting_f = (context and context.kiting) == true
+	local atk_r_h = (context and context.attack_range) or (NPC.GetAttackRange and NPC.GetAttackRange(hero)) or 180
+	local is_ranged_h = (NPC.IsRanged and NPC.IsRanged(hero)) == true or atk_r_h >= 320
+	local angles = (seg.blast_hit or seg.landing) and {0.55,-0.55,0.95,-0.95,1.30,-1.30,1.57,-1.57,1.92,-1.92}
+		or (seg.guarded or seg.wheel_hits) and {0.55,-0.55,0.95,-0.95,1.30,-1.30,1.57,-1.57}
+		or (seg.imminent_mid and {0.70,-0.70,1.15,-1.15,1.55,-1.55} or {0.90,-0.90,1.50,-1.50})
+	for _, ang in ipairs(angles) do
+		local ca, sa = math.cos(ang), math.sin(ang)
+		local rx, ry = ux * ca - uy * sa, ux * sa + uy * ca
+		local step = (seg.blast_hit or seg.landing) and math.min(380,math.max(185,check_d)) or 185
+		local sx, sy = hx + rx * step, hy + ry * step
+		local ok_d, ok_l = check_walkable(hx, hy, sx, sy, hz_z)
+		if ok_d and ok_l and not segment_bodyblocked(hx,hy,sx,sy,def.hull,blockers) then
+				local sseg = order_segment(hx,hy,sx,sy,def,filter_fn,face_time(hero,sx,sy,hz_z))
+			if not sseg.guarded and not sseg.wheel_hits and sseg.end_danger == 0 and not sseg.imminent_mid and not sseg.outside_safe then
+				local cpen = (not seg.wheel_hits) and creep_crowd_penalty(sx, sy, hx, hy, enemies, is_ranged_h, def.hp_frac, pack_info, kiting_f, is_boss_f) or 0
+				local sc = 200 - math.abs(ang) * 100 + cpen * 0.45
+				if sseg.wheel_gap then sc = sc - (HAZ.WHEEL_GAP-sseg.wheel_gap)*5 end
+				if def.gt < detour_until and ang*detour_side > 0 then sc = sc + 85 end
+				if seg.guarded or seg.landing or seg.blast_hit then
+
+					local nx,ny = dest_x-sx,dest_y-sy
+					local frac = math.min(1,step/math.max(1,math.sqrt(nx*nx+ny*ny)))
+					local arrive=def.gt+face_time(hero,sx,sy,hz_z)+step/def.ms
+					local next_leg = HAZ.eval_segment(sx,sy,sx+nx*frac,sy+ny*frac,arrive,def.ms,filter_fn,0.10,WHEEL_ORDER)
+					if next_leg.guarded or next_leg.landing or next_leg.blast_hit then sc = sc - 180 end
+				end
+				if sc > best_sc then best_sc = sc; best_sx, best_sy = sx, sy; best_side = ang end
+			end
+		end
+	end
+	if best_sx then
+
+		if best_sc < -420 and kind ~= ORDER_ATK and not seg.live_area and not seg.blast_hit and not seg.guarded and seg.max_tier < TIER_LETHAL and not seg.wheel_hits and not seg.landing then
+			return "allow", pos
+		end
+		detour_side, detour_until = best_side, def.gt + 0.38
+		return "redirect", Vector(best_sx, best_sy, dest_z)
+	end
+
+	if seg.live_area or unsafe_return or seg.blast_hit or seg.bounce or seg.guarded or seg.outside_safe or (kind == ORDER_ATK and seg.other_hit) then return "block", nil end
+	if (seg.landing or seg.wheel_hits or (seg.imminent_mid and seg.max_tier >= TIER_HEAVY))
+		and not rush_door and (seg.wheel_hits or (close_melee or 0) < 2) then
+		return "block", nil
+	end
+	return "allow", pos
+end
+
+function D.tick(hero, ctx)
+	tick_scan.hero = nil
+	D.issued_step = false
+	D.step_order, D.step_dest = nil, nil
+	if shared.auto_dodge_v4 and not shared.auto_dodge_v4:Get() then
+		if D.running then D.reset() end
+		return false
+	end
+	shared.dc_dodger_native_active = true
+	D.running = true
+	D.active = false
+	D.pending = nil
+	shared.dc_dodger_pending = nil
+
+	if GameRules and GameRules.IsPaused and GameRules.IsPaused() then
+		clear_motion()
+		D.state = "idle"
+		return false
+	end
+
+	local items_allowed = not ctx or ctx.items ~= false
+
+	shared.dc_spotlight_active = false
+	local can_run, can_walk, ctx_reason = check_context(hero, ctx)
+	if not can_run then
+		D.state = "idle"
+		clear_motion()
+		D.last_preview = nil
+		D.last_reason = ctx_reason
+		return false
+	end
+
+	if not can_walk then clear_motion() end
+
+	local ok_p, hpos = pcall(Entity.GetAbsOrigin, hero)
+	if not (ok_p and hpos) then clear_motion(); return false end
+	local hx, hy, hz_z = hpos.x, hpos.y, hpos.z or 0
+	if #stall_dirs>0 and os.clock() >= stall_dirs[#stall_dirs].until_t then stall_dirs={} end
+	local def = hero_defenses(hero)
+	if D.commit and D.commit.obs_gt then
+		local c=D.commit
+		if def.gt<c.obs_gt or def.gt-c.obs_gt>0.60 or c.hero~=hero or c.stage~=(ctx and ctx.encounter or shared.run_stage) then
+			clear_motion()
+		elseif crossed_step(c,hx,hy,def.hull) then
+			D.commit = nil
+		else
+			c.obs_x,c.obs_y,c.obs_gt=hx,hy,def.gt
+		end
+	end
+	local diff = (ctx and ctx.diff) or 3
+	local rush_door = ctx and ctx.rush_door == true
+	local live_lat = auto_latency()
+	local margin_s = math.max(0.13, math.min(0.26, live_lat + 0.08))
+	WHEEL_ORDER.lag = math.max(WHEEL_DELAY, math.min(0.18, live_lat + 0.05))
+
+	local tank_reason = nil
+	local b_mult = count_nearby_barrage(hx, hy)
+
+	local nearby_barrage = b_mult
+	if b_mult > 1 and ctx and ctx.is_boss == false and not ctx.kiting and not rush_door
+		and ctx.encounter ~= "bonus_player_battle" and def.hp_frac >= 0.52
+		and ((tonumber(ctx.swing_rem) or 0) > 0 or (NPC.IsAttacking and NPC.IsAttacking(hero)))
+		and NPC.IsRunning and not NPC.IsRunning(hero) and NPC.GetUnitName then
+		local name = NPC.GetUnitName(hero)
+		if name == "npc_dota_hero_axe" or name == "npc_dota_hero_axe_dc" then
+			local incoming = HAZ.query(hx, hy, def.gt, function(h) return h.barrage == true end)
+			if incoming.count == 1 then b_mult = 1 end
+		end
+	end
+	local function filter_fn(hz, tti)
+		if D.engage_shield(hz,ctx,def) then return false end
+		local want, why = should_dodge(hz, tti, def, diff, rush_door, b_mult)
+		if not want and not tank_reason then tank_reason = why end
+		return want
+	end
+
+	local q = HAZ.query(hx, hy, def.gt, filter_fn, 0)
+
+	local track = q.tracking_soon
+	if track then
+		local original = filter_fn
+		filter_fn = function(hz,tti) return hz.sh ~= "tracking" and original(hz,tti) end
+		q = HAZ.query(hx,hy,def.gt,filter_fn)
+		local h = track.hz
+		if track.tti <= 0.11 and (h.cc or h.t >= TIER_HEAVY)
+			and (track.tti <= q.min_tti or (h.cc and not q.has_cc)) then
+			local threat = {primary=h,min_tti=track.tti,tracking_soon=track,max_tier=h.t,has_cc=h.cc}
+			if not (ctx_reason == "pchan" or NPC.IsChannellingAbility(hero)) or should_break_channel(threat,def) then
+				local used, name = try_defensive_escape(hero,hpos,def,threat,nil,items_allowed)
+				if used then
+					D.state, D.last_reason, D.active = "escape", name, true
+					D.last_preview = {hx=hx,hy=hy,hz=hz_z,tag="ESCAPE: "..name,col=COL_ESC,t=os.clock()}
+					return true
+				end
+			end
+		end
+	end
+	b_mult = nearby_barrage
+	local spot_sz, spot_d = nearest_spotlight(hx, hy)
+
+	local finishing_commit = false
+	if D.commit and q.danger <= 0 and not q.outside_safe then
+		local cdx, cdy = D.commit.x - hx, D.commit.y - hy
+		local cd = math.sqrt(cdx * cdx + cdy * cdy)
+		if D.commit.pugna and D.commit.pugna.t_exp and cd>16 and cd<350 and D.commit.pugna.t_exp>def.gt
+			and def.gt<D.commit.finish_by and filter_fn(D.commit.pugna,0) then
+			local endseg=HAZ.eval_segment(hx,hy,D.commit.x,D.commit.y,def.gt,def.ms,filter_fn,
+				face_time(hero,D.commit.x,D.commit.y,hz_z),WHEEL_ORDER)
+			if not endseg.imminent_mid and endseg.end_danger==0 and not endseg.outside_safe then
+				q.primary,q.danger,q.max_tier,q.min_tti,q.all_exact_tti=D.commit.pugna,1,TIER_HEAVY,0,false
+				finishing_commit=true
+			end
+		elseif cd > 40 and cd < 140 then
+			local q_pad = HAZ.query(hx, hy, def.gt, filter_fn, 18)
+			if q_pad.danger > 0 and (q_pad.max_tier >= TIER_HEAVY or q_pad.has_cc) then
+				q = q_pad
+				finishing_commit = true
+			end
+		end
+	end
+
+	local predictive_intercept = false
+	if q.danger <= 0 and not q.outside_safe and can_walk and NPC.IsRunning(hero) then
+		local fx, fy = hero_forward(hero)
+		if fx and fy then
+			local look_d = math.min(130, def.ms * 0.24)
+			local route = HAZ.eval_segment(hx,hy,hx+fx*look_d,hy+fy*look_d,def.gt,def.ms,filter_fn,0,WHEEL_ORDER)
+			local hit = route.first_hit
+			local is_soft_zone = not route.live_area and hit and hit.sh == "zone" and hit.t < TIER_LETHAL and not hit.cc
+			local tti_lim = (hit and (hit.nether_pre or hit.wheel or hit.bounce or hit.pie_size or hit.whoopie)) and 0.85 or ((hit and hit.layer == "lin" and hit.t >= TIER_LETHAL) and 0.75 or 0.45)
+
+			if hit and not is_soft_zone and route.min_tti <= tti_lim
+				and (route.live_area or hit.t >= TIER_HEAVY or hit.cc or hit.wheel or hit.landing or hit.layer == "lin")
+				and not (rush_door and not route.live_area and hit.t < TIER_LETHAL and hit.landing ~= "smash") then
+				q.primary, q.min_tti, q.danger = hit, route.min_tti, route.max_danger
+				q.max_tier, q.has_cc, q.all_exact_tti = route.max_tier, hit.cc, false
+				predictive_intercept = true
+			end
+		end
+	end
+
+	local spotlight_drift = false
+	shared.dc_spotlight_active = (spot_sz ~= nil)
+	if spot_sz then
+		local lx,ly = spotlight_lead(spot_sz)
+		local core = light_core(spot_sz)
+		local moving = (spot_sz.vx or 0)^2+(spot_sz.vy or 0)^2 > 45^2
+		local threshold = D.recentering and 32 or (moving and math.min(60,core) or core)
+		local lead_d = math.sqrt((hx-lx)^2+(hy-ly)^2)
+		if q.outside_safe or lead_d > threshold or (spot_d > core and lead_d > 25) then
+			spotlight_drift = not q.outside_safe
+			if D.commit and ((D.commit.x - lx)^2 + (D.commit.y - ly)^2 > 45 * 45) then
+				local c=D.commit
+				local dx,dy=c.x-hx,c.y-hy
+
+				local dt=math.min(0.65,math.sqrt(dx*dx+dy*dy)/def.ms+WHEEL_ORDER.lag)
+				local rx,ry=c.x-spot_sz.x-(spot_sz.vx or 0)*dt,c.y-spot_sz.y-(spot_sz.vy or 0)*dt
+				if not c.progress or rx*rx+ry*ry>core^2 or dx*(lx-hx)+dy*(ly-hy)<=0 then
+					D.commit = nil
+				end
+			end
+		end
+	end
+	D.recentering = spotlight_drift or q.outside_safe
+
+	if q.danger <= 0 and not q.outside_safe and can_walk then
+		local flying_w, spawn_w, w_ax, w_ay = collect_wheels(def.gt)
+		if #flying_w > 0 or #spawn_w > 0 then
+			local near_sw, near_d2 = nil, 310 * 310
+			for i = 1, #spawn_w do
+				local h = spawn_w[i]
+				local sdx, sdy = hx - h.x, hy - h.y
+				local d2 = sdx * sdx + sdy * sdy
+				if d2 < near_d2 then near_sw, near_d2 = h, d2 end
+			end
+			if near_sw then
+				q.primary, q.danger, q.max_tier, q.min_tti, q.all_exact_tti = near_sw, 3.0, TIER_LETHAL, 0.25, false
+			else
+				local cur_wrisk, incoming = wheel_future_risk(hx, hy, def.gt, def.gt, def.hull, flying_w, spawn_w, w_ax, w_ay)
+				local rim2=w_ax and ((hx-w_ax)^2+(hy-w_ay)^2)
+				local phase2=wheel_phase(ctx)==2
+				local rim_out=rim2 and rim2<=3600^2 and rim2>(phase2 and 510 or 620)^2
+				local incoming_side=rim_out and phase2 and #flying_w>=3 and wheel_barrage(hx,hy,def.gt,WHEEL_HORIZON)
+				if cur_wrisk >= 460 or (rim_out and (#spawn_w>0 or incoming_side)) then
+					local ref_w = flying_w[1] or spawn_w[1]
+					q.primary = incoming or {
+						sh = "wheel_proj", wheel = true,
+						x = ref_w.x, y = ref_w.y, ax = w_ax, ay = w_ay,
+						t = TIER_LETHAL, dt = "pure", bkb = true, dmax = 2000,
+						label = "wheel_pocket",
+					}
+					q.danger, q.max_tier, q.min_tti, q.all_exact_tti = 2.5, TIER_LETHAL, 0.55, false
+					q.wheel_count = #flying_w
+				end
+			end
+		end
+	end
+
+	if q.danger <= 0 and not q.outside_safe and can_walk and not rush_door then
+
+		local enemies=collect_enemies(hero,hpos,false,def.gt,tick_scan)
+		local closest=math.huge
+		for i=1,enemies and #enemies or 0 do
+			local e=enemies[i]
+			if e.enraged and not e.is_anchor then
+				local dx,dy=hx-e.x,hy-e.y
+				local d=math.sqrt(dx*dx+dy*dy)
+				local dot=e.fx and d>1 and (dx*e.fx+dy*e.fy)/d or nil
+				local front=dot and dot>0.45
+				local closing=d>1 and (dx*e.vx+dy*e.vy)/d>75
+				local flank=e.ls_rage and NPC.IsRanged and NPC.IsRanged(hero)
+					and HAZ.ls_flank(d,dot,closing,def.hp_frac)
+				if d<closest and (d<460 or (d<580 and front)) and not flank then
+					closest=d
+					q.primary = {
+						sh = front and "cone" or "circle",
+						x = e.x, y = e.y, r = 610, ang = 0.72,
+						fx = e.fx or 1, fy = e.fy or 0,
+						t = TIER_HEAVY, dt = "phys", bkb = true, cc = false, dmax = 1200,
+						label = "enraged_boss",
+					}
+					q.danger, q.max_tier, q.min_tti, q.all_exact_tti = 2.0, TIER_HEAVY, 0.22, false
+					q.max_dout = math.max(120,610-d)
+				end
+			end
+		end
+	end
+
+	if can_walk and track and (track.hz.anti_clump or 0) > 0 then
+		local allies = ally_positions(hero)
+		local gap = track.hz.anti_clump - nearest_ally_dist(allies,hx,hy)
+		if gap > 0 and track.tti > 0.06 then
+			q.spread = math.min(gap,def.ms*track.tti)
+			q.anti_clump, q.track_tti, q.allies = track.hz.anti_clump, track.tti, allies
+		end
+	end
+	if q.danger <= 0 and not q.outside_safe and not q.spread and not spotlight_drift then
+		D.commit = nil
+		last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
+		stall_streak.yield_until, stall_streak.yield_hazard = 0, nil
+		if tank_reason then
+			D.state = "tank"
+			D.last_reason = tank_reason
+			D.last_preview = {hx = hx, hy = hy, hz = hz_z, tag = "TANK(" .. tank_reason .. ")", col = COL_TANK, t = os.clock()}
+		else
+			D.state = "clear"
+			D.last_reason = ""
+			D.last_preview = nil
+		end
+		return false
+	end
+
+	if (NPC.IsChannellingAbility(hero) or ctx_reason == "pchan") and not should_break_channel(q, def) then
+		D.state = "tank"
+		D.last_reason = "keep_channel"
+		clear_motion()
+		D.last_preview = {hx = hx, hy = hy, hz = hz_z, tag = "KEEP CHANNEL", col = COL_TANK, t = os.clock()}
+		return false
+	end
+
+	local clock_tick = os.clock()
+
+	local primary = q.primary
+	local immediate = primary and (primary.whip or primary.roshan or primary.acid_pool
+		or primary.ability_name=="dark_carnival_morphling_automaton_hoodwink_sharpshooter"
+		or primary.sharp_warning or primary.label == "gaoler_shock"
+		or (primary.ability_name or ""):find("lich_automaton_icicle", 1, true))
+	local urgent_step = can_walk and (immediate or q.outside_safe or (q.danger > 0
+		and (q.has_cc or q.max_tier >= TIER_HEAVY) and q.min_tti <= 0.60))
+
+	if urgent_step or stall_streak.yield_hazard ~= q.primary or clock_tick >= stall_streak.yield_until then
+		stall_streak.yield_until, stall_streak.yield_hazard = 0, nil
+	end
+	if stall_streak.n > 0 then
+		local sdx, sdy = hx - stall_streak.x, hy - stall_streak.y
+		if (sdx * sdx + sdy * sdy) > 115 * 115 or (clock_tick - stall_streak.last_t) > 1.6 then
+			stall_streak.n, stall_streak.yield_until, stall_streak.yield_hazard = 0, 0, nil
+		end
+	end
+
+	local fast_commit = nil
+	if D.commit then
+		local t_now = clock_tick
+		local remaining = math.sqrt((D.commit.x-hx)^2+(D.commit.y-hy)^2)
+		local stall_wait = (def.tethered or def.ms <= 220) and 0.30 or 0.22
+		if remaining < 12 then
+			D.commit = nil
+		elseif remaining < (D.commit.remaining or math.huge) - math.min(16,def.ms*0.08) then
+			D.commit.remaining, D.commit.stall_t, D.commit.progress = remaining, t_now, true
+		elseif can_walk and t_now - D.commit.stall_t > stall_wait then
+
+			if items_allowed and not def.tethered and NPC.GetItem then
+				local mana_p = NPC.GetMana(hero) or 0
+				for _, pnm in ipairs({"item_phase_boots", "item_spider_legs"}) do
+					local pab = NPC.GetItem(hero, pnm, false)
+					if can_cast_ab(pab, mana_p, t_now) then
+						local ok_ph,accepted = pcall(Ability.CastNoTarget, pab, false, false, true, DODGER_TAG)
+						if ok_ph and accepted~=false then mark_sent(pab, t_now); break end
+					end
+				end
+			end
+
+			local fdx, fdy = D.commit.x - hx, D.commit.y - hy
+			local fl = math.sqrt(fdx * fdx + fdy * fdy)
+			if fl > 20 then
+				local alive = {}
+				for si = 1, #stall_dirs do
+					if t_now < stall_dirs[si].until_t then alive[#alive + 1] = stall_dirs[si] end
+				end
+				while #alive >= 4 do table.remove(alive, 1) end
+				alive[#alive + 1] = {x=hx,y=hy,ux=fdx/fl,uy=fdy/fl,until_t=t_now+1.4, at=t_now,
+					tx=D.commit.x,ty=D.commit.y,source=D.commit.source}
+				stall_dirs = alive
+			end
+			local sdx, sdy = hx - stall_streak.x, hy - stall_streak.y
+			if stall_streak.n > 0 and (sdx * sdx + sdy * sdy) <= 115 * 115 and (t_now - stall_streak.last_t) <= 1.5 then
+				stall_streak.n = stall_streak.n + 1
+			else
+				stall_streak.n, stall_streak.x, stall_streak.y = 1, hx, hy
+			end
+			stall_streak.last_t = t_now
+			local heavy_or_cc = (q.max_tier >= TIER_HEAVY or q.has_cc)
+			local _, s_blockers = collect_enemies(hero, hpos, false, def.gt, tick_scan)
+			local close_m = 0
+			if s_blockers then
+				for bi = 1, #s_blockers do
+					local b = s_blockers[bi]
+					local bdx, bdy = b.x - hx, b.y - hy
+					if bdx * bdx + bdy * bdy <= 155 * 155 then close_m = close_m + 1 end
+				end
+			end
+
+			local can_yield = def.tethered or close_m >= 2
+			local yield_lim = def.tethered and 2 or ((q.max_tier >= TIER_LETHAL and q.min_tti <= 0.60) and 3 or 2)
+			local will_yield = not urgent_step and not spot_sz and can_yield and (stall_streak.n >= yield_lim)
+			if Log and Log.Write then
+				Log.Write(string.format("[DC-Dodger] STALL #%d at (%.0f,%.0f) toward (%.0f,%.0f) -> %s",
+					stall_streak.n, hx, hy, D.commit.x, D.commit.y,
+					will_yield and "yielding!" or (can_yield and "pivoting!" or "pivoting! (free)")))
+			end
+			D.commit = nil
+			last_move_x, last_move_y = nil, nil
+			if will_yield then
+				if q.danger > 0 and (heavy_or_cc or q.outside_safe) then
+					local used, esc_name = try_defensive_escape(hero, hpos, def, q, nil, items_allowed)
+					if used then
+						D.state, D.last_reason = "escape", esc_name or "escape"
+						D.last_preview = {hx = hx, hy = hy, hz = hz_z, tag = "ESCAPE: " .. tostring(esc_name), col = COL_ESC, t = t_now}
+						D.active = true; return true
+					end
+				end
+				stall_streak.yield_hazard = q.primary
+				stall_streak.yield_until = t_now + (def.tethered and 0.70 or (heavy_or_cc and 0.25 or 0.45))
+				D.state, D.last_reason = "tank", "stall_yield"
+				D.last_preview = {hx = hx, hy = hy, hz = hz_z, tag = "STALL YIELD", col = COL_TANK, t = t_now}
+				return false
+			elseif stall_streak.n >= 2 and q.danger > 0 and q.min_tti <= 0.35 and (heavy_or_cc or q.outside_safe) then
+				local used, esc_name = try_defensive_escape(hero, hpos, def, q, nil, items_allowed)
+				if used then
+					D.state, D.last_reason = "escape", esc_name or "escape"
+					D.last_preview = {hx = hx, hy = hy, hz = hz_z, tag = "ESCAPE: " .. tostring(esc_name), col = COL_ESC, t = t_now}
+					D.active = true; return true
+				end
+			end
+		end
+		if D.commit and can_walk and not D.commit.blocked then
+			local cdx, cdy = D.commit.x - hx, D.commit.y - hy
+			local cd = math.sqrt(cdx * cdx + cdy * cdy)
+			if cd >= 12 and cd <= 720 and not q.spread then
+				local ok_d, clear = check_walkable(hx, hy, D.commit.x, D.commit.y, hz_z)
+				local _, c_blockers = collect_enemies(hero, hpos, false, def.gt, tick_scan)
+				if ok_d and clear and not segment_bodyblocked(hx,hy,D.commit.x,D.commit.y,def.hull,c_blockers) then
+					local ft = face_time(hero,D.commit.x,D.commit.y,hz_z)
+					local lag = WHEEL_ORDER.lag
+					if q.primary and (q.primary.wheel) then ft,lag=remaining_delay(ft,lag,clock_tick) end
+					local cseg = HAZ.eval_segment(hx, hy, D.commit.x, D.commit.y, def.gt, def.ms, filter_fn,ft,{lag=lag,look=volley_window(q)})
+					local replan = false
+					if (q.primary and q.primary.wheel) or D.commit.wheel then
+						local lanes,spawns,ax,ay = collect_wheels(def.gt)
+						local score = wheel_future_risk(D.commit.x,D.commit.y,def.gt+ft+cd/def.ms,def.gt,
+							def.hull,lanes,spawns,ax,ay,hx,hy,ft,lag)
+						replan = replan or score >= 1800
+						if ax and wheel_phase(ctx)==2 and not spot_sz then
+							local before=(hx-ax)^2+(hy-ay)^2
+							local after=(D.commit.x-ax)^2+(D.commit.y-ay)^2
+							if after>510^2 and after>before+120^2 then replan=true end
+						end
+					end
+					if (cseg.pie_slack and cseg.pie_slack<0) or (cseg.blast_hit and not D.commit.corner) then replan=true end
+					if not replan and D.commit.corner and q.count == 1 and q.primary == D.commit.hazard and cd > 22 then
+						fast_commit = {x=D.commit.x,y=D.commit.y,z=hz_z,corner=true,safe=false,t_reach=cd/def.ms+ft}
+					elseif not replan and cseg.end_danger == 0 and not cseg.outside_safe and not cseg.imminent_mid
+						and (not cseg.wheel_gap or cseg.wheel_gap >= 12) then
+						fast_commit = {
+							x = D.commit.x, y = D.commit.y, z = D.commit.z or hz_z,
+							safe = true, t_reach = cd / def.ms + ft,
+						}
+					end
+				end
+			end
+		end
+	end
+
+	if clock_tick < stall_streak.yield_until and not spot_sz and not q.outside_safe then
+		if q.danger > 0 and q.min_tti > 0 and q.min_tti <= 0.42 and (q.max_tier >= TIER_HEAVY or q.has_cc) then
+			local used, esc_name = try_defensive_escape(hero, hpos, def, q, nil, items_allowed)
+			if used then
+				D.state, D.last_reason = "escape", esc_name or "escape"
+				D.last_preview = {hx = hx, hy = hy, hz = hz_z, tag = "ESCAPE: " .. tostring(esc_name), col = COL_ESC, t = clock_tick}
+				D.active = true; return true
+			end
+		end
+		D.state, D.last_reason = "tank", "stall_yield"
+		return false
+	end
+
+	local best_pt, t_reach = nil, 99
+	if fast_commit then
+		best_pt, t_reach = fast_commit, fast_commit.t_reach
+	elseif can_walk then
+		best_pt, t_reach = find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
+	end
+
+	if predictive_intercept and q.primary and (q.primary.roshan or q.primary.acid_pool or q.primary.label=="gaoler_shock" or q.primary.nether_pre or q.primary.guarded or q.primary.bounce or q.primary.landing or q.primary.wheel or (q.primary.sh == "capsule" and q.primary.t >= TIER_HEAVY))
+		and not spotlight_drift and (not best_pt or not best_pt.safe) then
+		local stay = HAZ.eval_segment(hx,hy,hx,hy,def.gt,def.ms,filter_fn)
+		if not stay.outside_safe and not stay.imminent_mid and stay.end_danger == 0 then
+			D.commit, D.last_reason = nil, q.primary.wheel and "wheel_wait" or (q.primary.landing and "landing_wait" or "proj_wait")
+			D.state = "step"
+			D.last_preview = {hx=hx,hy=hy,hz=hz_z,tag=q.primary.wheel and "WAIT: wheel" or (q.primary.landing and "WAIT: landing" or "WAIT: proj"),col=COL_LAZY,t=os.clock()}
+			D.active = issue_dodge_move(hero,hpos,hx,hy,D.last_reason,true)
+			return D.active
+		end
+	end
+	if q.spread and q.danger == 0 and not spotlight_drift and (not best_pt or not best_pt.safe
+		or nearest_ally_dist(q.allies,best_pt.x,best_pt.y) <= nearest_ally_dist(q.allies,hx,hy)) then
+		D.state, D.commit, D.last_preview = "clear", nil, nil
+		return false
+	end
+	local t_escape = t_reach + margin_s
+
+	local incoming_ray = q.primary and q.primary.pugna_ray and q.min_tti<3.3
+	local allow_lazy = q.all_exact_tti and not incoming_ray and not (q.primary and q.primary.wheel)
+	local swing_rem = (ctx and tonumber(ctx.swing_rem)) or 0
+	local finish_swing = not incoming_ray and (swing_rem > 0 and swing_rem <= 0.18) and not (q.primary and q.primary.wheel)
+		and q.min_tti > 0 and q.min_tti > t_escape + swing_rem + 0.04
+	if not immediate and (allow_lazy or finish_swing) and not D.commit and not q.spread and can_walk and best_pt and best_pt.safe
+		and not q.outside_safe and not spotlight_drift and not finishing_commit and not predictive_intercept
+		and q.min_tti > 0 and q.min_tti < 10 and (finish_swing or q.min_tti > t_escape + 0.14) then
+		local fw = math.max(0.02, q.min_tti - t_escape)
+		D.state = "lazy"
+		D.pending = {tti = q.min_tti, free_window = fw, pt = best_pt, label = q.primary and q.primary.label or "?"}
+		shared.dc_dodger_pending = D.pending
+		D.last_reason = finish_swing and "swing" or "lazy"
+		last_move_x, last_move_y = nil, nil
+		D.last_preview = {
+			hx = hx, hy = hy, hz = hz_z, gx = best_pt.x, gy = best_pt.y, gz = best_pt.z,
+			tag = string.format("LAZY %dms (DPS!)", math.floor(fw * 1000)),
+			col = COL_LAZY, t = os.clock(),
+		}
+		return false
+	end
+
+	local has_walk_out = best_pt and best_pt.safe
+	local is_tether_break = (q.primary and q.primary.break_tether) == true
+	local walk_too_late = (not can_walk)
+		or (not has_walk_out and ((is_tether_break and def.hp_frac < 0.55) or (not is_tether_break and (q.min_tti <= 0.35 or q.outside_safe))))
+		or (def.tethered and q.min_tti > 0 and q.min_tti <= 0.45 and t_escape > q.min_tti + 0.02)
+		or (q.all_exact_tti and not (has_walk_out and q.primary and q.primary.wheel) and q.min_tti > 0 and q.min_tti <= 0.38 and t_escape > q.min_tti + 0.02)
+
+	if walk_too_late and q.danger > 0 and not finishing_commit and not predictive_intercept
+		and (q.max_tier >= TIER_HEAVY or q.has_cc or q.outside_safe or not can_walk) then
+		local used, esc_name = try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
+		if used then
+			D.state = "escape"
+			D.last_reason = esc_name or "escape"
+			D.last_preview = {
+				hx = hx, hy = hy, hz = hz_z,
+				gx = best_pt and best_pt.x or nil, gy = best_pt and best_pt.y or nil, gz = best_pt and best_pt.z or nil,
+				tag = "ESCAPE: " .. tostring(esc_name), col = COL_ESC, t = os.clock(),
+			}
+			do
+				D.active = true
+				return true
+			end
+		end
+	end
+
+	if def.tethered and not q.outside_safe and q.max_tier < TIER_LETHAL
+		and (not has_walk_out or (q.min_tti > 0 and t_reach > q.min_tti + 0.14)) then
+		D.state, D.last_reason, D.commit = "tank", "tether_dps", nil
+		D.last_preview = {hx = hx, hy = hy, hz = hz_z, tag = "BREAK ANCHOR", col = COL_TANK, t = os.clock()}
+		return false
+	end
+
+	if can_walk and best_pt then
+
+		if spotlight_drift and q.danger <= 0 and not q.outside_safe then
+			local bdx, bdy = best_pt.x - hx, best_pt.y - hy
+			if bdx * bdx + bdy * bdy < 28 * 28 then
+				D.state, D.commit, D.last_preview = "clear", nil, nil
+				return false
+			end
+		end
+
+		if best_pt.blocked and q.primary and not urgent_step and not spot_sz and not q.outside_safe and q.count==1 then
+			local repeated,recent=0,false
+			for i=1,#stall_dirs do
+				local s=stall_dirs[i]
+				if s.source==(q.primary.id or q.primary) and clock_tick<s.until_t
+					and (hx-s.x)^2+(hy-s.y)^2<=16^2
+					and (best_pt.x-s.tx)^2+(best_pt.y-s.ty)^2<=18^2 then
+					repeated=repeated+1
+					if clock_tick-s.at<0.58 then recent=true end
+				end
+			end
+			if repeated>=2 and recent then
+				D.commit,D.last_preview=nil,nil
+				D.state,D.last_reason="tank","blocked_retry_wait"
+				return false
+			end
+		end
+
+		local same_commit,previous = false,D.commit
+		if D.commit then
+			local cdx, cdy = best_pt.x - D.commit.x, best_pt.y - D.commit.y
+			same_commit = (cdx * cdx + cdy * cdy <= 16 * 16)
+		end
+		if not same_commit then
+			local t_now = os.clock()
+
+			local prev = D.commit
+			local stationary = prev and prev.start_x and (hx-prev.start_x)^2 + (hy-prev.start_y)^2 < 4^2
+			D.commit = {
+				obs_x=hx,obs_y=hy,obs_gt=def.gt,hero=hero,stage=ctx and ctx.encounter or shared.run_stage,
+				watch=immediate or spotlight_drift or q.outside_safe or
+					(q.primary and (q.primary.pie_size or q.primary.label=="razor_plasmafield")),
+				source=q.primary and (q.primary.id or q.primary),
+				start_x = stationary and prev.start_x or hx, start_y = stationary and prev.start_y or hy,
+				x = best_pt.x, y = best_pt.y, z = best_pt.z,
+				corner = best_pt.corner, hazard = best_pt.corner and q.primary or nil, blocked=best_pt.blocked,
+				wheel = q.primary and q.primary.wheel,
+				jump = q.primary and q.primary.open_wounds,
+				pugna = q.primary and (q.primary.pugna_ray or q.primary.pugna_warning) and q.primary or nil,
+				finish_by = def.gt + t_reach + 0.30,
+				set_t = t_now, stall_t = stationary and prev.stall_t or t_now + face_time(hero,best_pt.x,best_pt.y,hz_z) + math.min(0.10, math.max(0, live_lat - 0.06)),
+				remaining = math.sqrt((best_pt.x-hx)^2+(best_pt.y-hy)^2),
+			}
+		end
+		local tag_txt = spotlight_drift and "SPOTLIGHT"
+			or (predictive_intercept and "AVOID" or "v4 STEP")
+		D.last_preview = {
+			hx = hx, hy = hy, hz = hz_z, gx = best_pt.x, gy = best_pt.y, gz = best_pt.z,
+			tag = tag_txt, col = COL_PREVIEW, t = os.clock(),
+		}
+		do
+			D.state = "step"
+			D.active = true
+			D.last_reason = spotlight_drift and "spotlight_track" or (q.primary and q.primary.label or "dodge")
+			D.active = issue_dodge_move(hero, best_pt, hx, hy, D.last_reason, false, def, filter_fn)
+
+			if not D.issued_step and not same_commit then D.commit=previous end
+			return D.active
+		end
+	end
+
+	return false
+end
+
+function D.draw_preview()
+	if not cfg.show_preview then return end
+	local pv = D.last_preview
+	if not pv or (os.clock() - (pv.t or 0)) > 0.25 then return end
+	local p0, v0 = Render.WorldToScreen(Vector(pv.hx, pv.hy, (pv.hz or 0) + 25))
+	if pv.gx and pv.gy then
+		local p1, v1 = Render.WorldToScreen(Vector(pv.gx, pv.gy, (pv.gz or pv.hz or 0) + 25))
+		if (v0 or v1) and p0 and p1 then
+			Render.Line(p0, p1, pv.col or COL_PREVIEW, 3.0)
+			Render.FilledCircle(p1, 5.5, pv.col or COL_PREVIEW)
+			if font and pv.tag then
+				Render.Text(font, 12, pv.tag, Vec2(p1.x + 8, p1.y - 8), pv.col or COL_PREVIEW)
+			end
+		end
+	elseif v0 and p0 and font and pv.tag then
+		Render.Text(font, 12, pv.tag, Vec2(p0.x - 36, p0.y - 34), pv.col or COL_TANK)
+	end
+end
+
+function D.reset()
+	D.issued_step = false
+	D.step_order, D.step_dest = nil, nil
+	D.running = false
+	shared.dc_dodger_native_active = false
+	detour_side, detour_until = 0, 0
+	D.state = "idle"
+	D.active = false
+	D.pending = nil
+	D.last_reason = ""
+	D.last_preview = nil
+	D.commit = nil
+	shared.dc_dodger_pending = nil
+	D.recentering = false
+	shared.dc_spotlight_active = false
+	last_hold = false
+	last_move_t, last_move_x, last_move_y = 0, nil, nil
+	last_move_log_t, last_move_defer_t = 0, 0
+	last_escape_t = 0
+	escape_sent = {}
+	enemy_vel = {}
+	tick_scan = {}
+	stall_dirs = {}
+	stall_streak = {n = 0, x = 0, y = 0, last_t = 0, yield_until = 0}
+	def_cache.f, def_cache.hero, def_cache.d = -1, nil, nil
+end
+
+function D.set_preview(on)
+	cfg.show_preview = on == true
+end
+
+function D.release()
+	D.reset()
+end
+
+function D.can_cast_at(hero, ab, pt)
+	if not shared.dc_dodger_native_active or not pt then return true end
+	local p = Entity.GetAbsOrigin(hero)
+	local dx, dy = pt.x-p.x, pt.y-p.y
+	local dist = math.sqrt(dx*dx+dy*dy)
+	if dist < 1 then return true end
+	local range = Ability.GetCastRange and Ability.GetCastRange(ab) or 0
+	if range > 0 then range = range + (NPC.GetCastRangeBonus and NPC.GetCastRangeBonus(hero) or 0) end
+	if dist <= range - 8 then return true end
+	if D.active or D.pending or #HAZ.safe_zones()>0 then return false end
+	if #HAZ.active_list() == 0 and #HAZ.safe_zones() == 0 then return true end
+	local fraction = math.min(1, math.max(32, dist-range+24)/dist)
+	local x,y = p.x+dx*fraction,p.y+dy*fraction
+	local def = hero_defenses(hero)
+	local seg = HAZ.eval_segment(p.x,p.y,x,y,def.gt,def.ms,nil,face_time(hero,x,y,p.z),WHEEL_ORDER)
+	if seg.max_danger > 0 or seg.imminent_mid or seg.outside_safe or seg.exposure > 0 then return false end
+	local ok, clear = check_walkable(p.x,p.y,x,y,p.z)
+	return ok and clear
+end
+
+function D.spotlight_action(hero, tx, ty)
+	local p = Entity.GetAbsOrigin(hero)
+	local sz = nearest_spotlight(p.x,p.y)
+	if not sz or not tx or not ty then return "wait" end
+	local def = hero_defenses(hero)
+	local dx,dy = tx-p.x,ty-p.y
+	local dist = math.sqrt(dx*dx+dy*dy)
+	local range = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus and NPC.GetAttackRangeBonus(hero) or 0)
+	if dist <= range-8 then return "attack" end
+	local radius = light_core(sz)-10
+
+	if math.sqrt((tx-sz.x)^2+(ty-sz.y)^2)>radius+range-8 then return "wait" end
+	local step = math.min(dist,math.max(28,dist-range+24),def.ms*0.52)
+	local best, gain = nil, 12
+	local _,blockers = collect_enemies(hero,p,false,def.gt)
+	local bearing = math.atan(dy,dx)
+	for _,angle in ipairs({0,0.42,-0.42,0.85,-0.85,1.25,-1.25}) do
+		local x,y = p.x+step*math.cos(bearing+angle),p.y+step*math.sin(bearing+angle)
+		local rx,ry = x-sz.x,y-sz.y
+		local r = math.sqrt(rx*rx+ry*ry)
+		if r > radius then x,y = sz.x+radius*rx/r,sz.y+radius*ry/r end
+		local progress = dist-math.sqrt((tx-x)^2+(ty-y)^2)
+		if progress > gain and dist-progress<=range-8 then
+			local ok,clear = check_walkable(p.x,p.y,x,y,p.z)
+			if ok and clear and not segment_bodyblocked(p.x,p.y,x,y,def.hull,blockers) then
+				local turn = face_time(hero,x,y,p.z)
+				local dt = math.min(0.65,turn+math.sqrt((x-p.x)^2+(y-p.y)^2)/def.ms+0.12)
+				local fx,fy = x-sz.x-(sz.vx or 0)*dt,y-sz.y-(sz.vy or 0)*dt
+				local seg = HAZ.eval_segment(p.x,p.y,x,y,def.gt,def.ms,nil,turn,WHEEL_ORDER)
+				if fx*fx+fy*fy <= radius*radius and not seg.outside_safe and not seg.imminent_mid
+					and seg.max_danger == 0 and seg.exposure == 0 then
+					best,gain = Vector(x,y,p.z),progress
+				end
+			end
+		end
+	end
+	if best then return "move",best end
+	return "wait"
+end
+
+return D
+end
 local __modules = {}
 
 __modules[#__modules + 1] = {"hazard", (function()
@@ -14590,6 +17839,7 @@ function ext.probe_umbrella()
 end
 
 function ext.running_dodger(t)
+	if ext.custom_live then return false end
 	if t < (ext.cb_dodger_next or 0) then return ext.cb_dodger_state end
 	ext.cb_dodger_next = t + 2.5
 	local cm = CallbacksManager
@@ -14620,7 +17870,7 @@ function ext.running_dodger(t)
 end
 
 function ext.umb_warn(t)
-	if not ext.enabled() then return false end
+	if not ext.enabled() or ext.custom() then return false end
 	if t < ext.umb_next_poll then return ext.umb_warn_cached end
 	ext.umb_next_poll = t + 3
 	ext.probe_umbrella()
@@ -14725,21 +17975,68 @@ end
 
 function ext.chg_dodger(off)
 	if off then
-		if ext.chg_off then return end
+		if ext.chg_off then
+			local tc = os.clock()
+			if not ext.custom() or tc < (ext.chg_chk or 0) then return end
+			ext.chg_chk = tc + 0.5
+			local w = ext.umb_dodge
+			local ok, v = pcall(w.Get, w)
+			if ok and v == true then pcall(w.Set, w, false) end
+			return
+		end
 		ext.probe_umbrella()
 		local w = ext.umb_dodge
 		if not w then return end
 		local ok, v = pcall(w.Get, w)
 		if ok and v == true and pcall(w.Set, w, false) then
 			ext.chg_off = true
+			pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 1)
 			log("charge: umbrella dodger paused")
 		end
 	elseif ext.chg_off then
 		local w = ext.umb_dodge
 		if w and not pcall(w.Set, w, true) then return end
 		ext.chg_off = nil
+		pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 0)
 		log("charge: umbrella dodger resumed")
+	elseif not ext.held_chk then
+		local ok, v = pcall(Config.ReadInt, "dc_pilot", "umb_dodge_held", 0)
+		if not ok or v ~= 1 then ext.held_chk = true return end
+		ext.probe_umbrella()
+		local w = ext.umb_dodge
+		if w and pcall(w.Set, w, true) then
+			ext.held_chk = true
+			pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 0)
+			log("umbrella dodger restored after unclean exit")
+		end
 	end
+end
+
+function ext.custom()
+	return shared.dodger_custom ~= nil and shared.dodger_custom() == true
+end
+
+function ext.dodge_step(t, issued)
+	if issued and run.anim and t < run.anim.t + run.anim.point then run.anim = nil end
+	run.last_move, run.swing = nil, nil
+	run.next_order = t + 0.06
+	shared.dodge_until = t + 0.06
+end
+
+function ext.resume_after_dodge(t)
+	run._was_dc_dodge = false
+	run.next_order, run.next_think = 0, 0
+	run.spot, run.mv, run.kite_lock, run.wd, run.path, run.progress, run.walk_detour, run.walk_direct = nil, nil, nil, nil, nil, nil, nil, nil
+	if run.pilot then run.pilot.lock, run.pilot.esc_chk = nil, nil end
+	shared.goal = nil
+	if (shared.dodge_until or 0) <= t + 0.06 then shared.dodge_until = t end
+end
+
+function ext.release_dodge()
+	ext.custom_live = false
+	local dd = run._dodger
+	if dd and dd.running then dd.reset() end
+	if run._was_dc_dodge then ext.resume_after_dodge(now()) end
 end
 
 function ext.on_order(src, data)
@@ -14882,7 +18179,7 @@ end
 
 function ext.tick(hero, t)
 	if not ext.enabled() then return end
-	ext.chg_dodger(ext.charging(hero, t))
+	ext.chg_dodger(ext.charging(hero, t) or ext.custom_live or (ext.custom() and ext.reason == "manual"))
 	if not Entity.IsAlive(hero) then
 		ext.prev_pos = nil
 		ext.target_pos = nil
@@ -14975,7 +18272,7 @@ function ext.tick(hero, t)
 
 	local is_phys_bonus = run.encounter ~= "" and run.encounter:find("^bonus_") ~= nil and run.encounter ~= "bonus_player_battle"
 	local skip_kin = run.task == "sideshow" or is_phys_bonus or run.in_airlock
-		or run.dialog ~= nil or hero_restricted(hero) or (t - ext.last_ext_cast < 0.5)
+		or run.dialog ~= nil or hero_restricted(hero) or (t - ext.last_ext_cast < 0.5) or ext.custom()
 	if ext.prev_pos and not skip_kin then
 		local dt = t - ext.prev_t
 		if dt >= 0.06 and dt <= 0.30 then
@@ -15456,6 +18753,21 @@ local function order(kind, target, pos, ability, skip_clip)
 	local t = now()
 	local mode = ext.mode()
 	local cb = mode ~= 2
+	if run._dodger and shared.dc_dodger_native_active and not skip_clip and run.encounter ~= "bonus_tight_rope" and ext.custom()
+		and (kind == ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION or kind == ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or (kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET and target)) then
+		local act, np = run._dodger.filter_order(hero, kind, target, pos, run._dctx and run._dctx.diff or 3, run._dctx)
+		if act == "block" then
+			if NPC.IsRunning(hero) and t >= (run.hazard_hold or 0) then
+				run.hazard_hold = t + 0.15
+				Player.PrepareUnitOrders(player, ORDER.DOTA_UNIT_ORDER_HOLD_POSITION, nil, Vector(0, 0, 0), nil, ISSUER, hero, false, false, cb, true, TAG)
+			end
+			run.last_move, shared.goal = nil, nil
+			run.next_order = t + 0.06
+			return false
+		elseif act == "redirect" and np then
+			kind, target, pos = ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, np
+		end
+	end
 	if cb and ext.block_orders[kind] then
 		ext.sent_pending = true
 		ext.sent_confirmed = false
@@ -15492,6 +18804,7 @@ local function order(kind, target, pos, ability, skip_clip)
 	end
 	run.next_order = now() + 0.15
 	run.last_order_t = now()
+	return true
 end
 
 local function move_to(pos, attack_move)
@@ -15508,7 +18821,7 @@ local function move_to(pos, attack_move)
 	local last = run.last_move
 	attack_move = attack_move == true
 	if last and last.pos and last.attack == attack_move and (last.pos - pos):Length2D() < 60 and t < (last.until_t or 0) and NPC.IsRunning(hero) then return end
-	order(attack_move and ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, pos)
+	if order(attack_move and ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, pos) == false then return end
 	run.last_move = {pos = pos, attack = attack_move, until_t = t + 1.5}
 	shared.goal = {x = pos.x, y = pos.y, until_t = t + 2}
 end
@@ -15614,7 +18927,7 @@ local function read_hud()
 		run.wall_cells, run.wall_version = nil, (run.wall_version or 0) + 1
 		run.path, run.progress, run.spot, run.last_move = nil, nil, nil, nil
 		run.bad_airlocks, run.entry_airlocks = {}, {}
-		run.bad_airlock_npcs, run.cur_airlock_seen, run.approach_watch, run.explore_pt = {}, {npcs = {}, als = {}}, nil, nil
+		run.bad_airlock_npcs, run.cur_airlock_seen, run.approach_watch, run.explore_pt, run.explore_prev = {}, {npcs = {}, als = {}}, nil, nil, nil
 		run.explore_steps, run.plate_settled, run.plate_recheck, run.plate_ready_cnt = 0, nil, nil, 0
 		run.plate_lock_until = nil
 		run.opened_chests, run.chest_watch, run.chest_loot_until = {}, nil, nil
@@ -15670,7 +18983,7 @@ local function read_hud()
 		run.ent_cache = nil
 		run.path, run.progress, run.spot, run.last_move = nil, nil, nil, nil
 		run.airlock_entry, run.entry_airlocks, run.bad_airlocks = nil, {}, {}
-		run.bad_airlock_npcs, run.cur_airlock_seen, run.approach_watch, run.explore_pt, run.last_al_pos = {}, {npcs = {}, als = {}}, nil, nil, nil
+		run.bad_airlock_npcs, run.cur_airlock_seen, run.approach_watch, run.explore_pt, run.last_al_pos, run.explore_prev = {}, {npcs = {}, als = {}}, nil, nil, nil, nil
 		run.explore_steps, run.plate_settled, run.plate_recheck, run.plate_ready_cnt = 0, nil, nil, 0
 		run.plate_avoid, run.plate_entered_at, run.plate_overlap_since = nil, nil, nil
 		run.escort_vip, run.escort_since, run.escort_rocks, run.escort_watch, run.escort_roam, run.escort_waiting = nil, nil, nil, nil, nil, nil
@@ -15762,6 +19075,12 @@ local function read_hud()
 				end
 			end
 		end
+		if prev_enc == run.encounter and run.objectives and run.objectives.Survive == false and out.Survive == nil and out.DefeatBoss == nil
+			and not run.backstage_event and not run.in_airlock then
+			local gm = run.gamemode
+			local left = gm and Entities.Contains(gm) and Entity.GetField(gm, "m_nPhaseTimeLeft")
+			if type(left) == "number" and left > 3 then out.Survive = false end
+		end
 		run.objectives = out
 	end
 	local out = run.objectives or {}
@@ -15797,8 +19116,11 @@ local function read_hud()
 end
 
 local function backstage_open()
+	if run.backstage_event then return true end
+	if run.objectives.Survive == false or run.objectives.DefeatBoss == false then return false end
+	if run.objectives.GetBackstage == true then return true end
 	if run.backstage_open or run.boss_killed or run.objectives.Survive == true or run.objectives.DefeatBoss == true then return true end
-	if run.arrow and not (run.objectives.Survive == false) then return true end
+	if run.arrow then return true end
 	if run.objectives.StandOnPressurePlate == false then return false end
 	local enc = (run.encounter or ""):lower()
 	local is_bonus = enc:find("^bonus_") ~= nil or enc:find("^sideshow_") ~= nil or enc:find("^minigame_") ~= nil
@@ -15809,8 +19131,7 @@ local function backstage_open()
 		return false
 	end
 	if run.timed_stage then return false end
-	if next(run.objectives) == nil then return false end
-	return true
+	return run.objectives.GetBackstage == false
 end
 
 local function wants(kind)
@@ -15824,6 +19145,11 @@ local function on_event(name, data)
 	local pid_ok = my_pid == nil or (data.player_id == nil or data.player_id == my_pid)
 	local mine = hero and pid_ok and (data.entindex_hero == nil or data.entindex_hero == Entity.GetIndex(hero))
 	log("event", name, data.notification_type or data.event_npc_name or "")
+	if name == "dark_carnival_show_airlock_arrow" or name == "dark_carnival_hide_airlock_arrow" then
+		local a_pid, a_idx = tonumber(data.player_id), tonumber(data.entindex_hero)
+		if a_pid and a_pid >= 0 and my_pid and a_pid ~= my_pid then return end
+		if a_idx and a_idx > 0 and hero and a_idx ~= Entity.GetIndex(hero) then return end
+	end
 	if name == "dark_carnival_show_airlock_arrow" then
 		local ax, ay, az = tonumber(data.x) or 0, tonumber(data.y) or 0, tonumber(data.z) or 0
 		if math.abs(ax) + math.abs(ay) <= 64 then
@@ -15832,7 +19158,8 @@ local function on_event(name, data)
 			if not run.arrow then run.arrow_at = now() end
 			run.arrow = Vector(ax, ay, az)
 			run.exit_last = run.arrow
-			if run.had_boss_obj or run.objectives.DefeatBoss ~= nil or run.objectives.Survive ~= false then
+			run.exit_cache = {pos = run.arrow, until_t = now() + 2.5}
+			if run.objectives.Survive ~= false then
 				run.backstage_open = true
 				run.backstage_event = true
 				if run.had_boss_obj or run.objectives.DefeatBoss ~= nil then run.boss_killed = true end
@@ -15841,13 +19168,7 @@ local function on_event(name, data)
 		end
 	elseif name == "dark_carnival_hide_airlock_arrow" then
 		run.arrow_hide_at = now()
-		if hero and run.backstage_open and run.arrow then
-			local hp_a = Entity.GetAbsOrigin(hero)
-			local d_arch = (hp_a - run.arrow):Length2D()
-			local past_arch = run.stage_start_pos ~= nil
-				and (hp_a - run.stage_start_pos):Length2D() > (run.arrow - run.stage_start_pos):Length2D() + 60
-			if d_arch <= 145 or (d_arch <= 460 and past_arch) then run.in_vestibule = true end
-		end
+		if run.arrow then run.exit_last = run.arrow end
 		run.arrow = nil
 	elseif name == "dark_carnival_ping" then
 		local px, py, pz = tonumber(data.x or data.pos_x), tonumber(data.y or data.pos_y), tonumber(data.z or data.pos_z) or 0
@@ -17598,6 +20919,8 @@ function plates.grid_ok(x, y, z)
 	return v
 end
 
+shared.nav_grid_ok, shared.nav_tree_blocked = plates.grid_ok, plates.tree_blocked_pt
+
 function plates.traversable_xyz(x, y, z, tree_rad)
 	if not plates.grid_ok(x, y, z) then return false end
 	return not plates.tree_blocked_pt(x, y, tree_rad or 68)
@@ -18168,9 +21491,12 @@ function plates.barrier_wait_spot(hero, entry_ref)
 	for _, n in ipairs(fight.world()) do
 		if n ~= hero and Entity.IsAlive(n) and not Entity.IsDormant(n) and not plates.is_old_npc(n) and not plates.is_bad_npc(n) then
 			local nm = NPC.GetUnitName(n) or ""
-			local is_fwd = (nm == SHOPKEEPER)
-				or (nm:find(NPC_PREFIX, 1, true) == 1)
-				or (nm == "npc_dota_dark_carnival_elite_chest")
+			local idx = Entity.GetIndex(n)
+			local is_fwd = ((nm == SHOPKEEPER)
+				and not ((run.objectives and run.objectives.GoShopping == true) or run.talked[idx] or (run.visits and (run.visits[idx] or 0) > 0) or (run.shop_finishes and (run.shop_finishes[idx] or 0) > 0)))
+				or ((nm:find(NPC_PREFIX, 1, true) == 1) and not (run.talked[idx] or (run.visits and (run.visits[idx] or 0) > 0)))
+				or ((nm == "npc_dota_dark_carnival_elite_chest")
+					and not ((run.objectives and run.objectives.OpenEliteChest == true) or (run.opened_chests and run.opened_chests[idx])))
 				or (nm:find("door_prize", 1, true) ~= nil)
 				or (nm:find("airlock", 1, true) ~= nil and not plates.is_old_point(Entity.GetAbsOrigin(n), 360) and not plates.is_entry_airlock(n, Entity.GetAbsOrigin(n)))
 			if is_fwd then
@@ -18347,11 +21673,28 @@ function plates.roshan_escape_pt(pos, goal, rpos)
 	return best_pt and plates.nudge_center(best_pt) or nil
 end
 
+function plates.backstage_interior_done()
+	if not run.in_airlock then return false end
+	if run.shop_closed and run.airlock_at and run.shop_closed >= run.airlock_at - 1 then return true end
+	if run.shop_finishes and next(run.shop_finishes) ~= nil then return true end
+	if run.talked and next(run.talked) ~= nil then return true end
+	local obj = run.objectives
+	if obj and run.airlock_at and (now() - run.airlock_at) > 1.5
+		and (obj.GoShopping == true or obj.TalkToEventNPC == true or obj.OpenEliteChest == true) then
+		return true
+	end
+	return false
+end
+
 function plates.step_to_barrier(hero, entry_ref)
 	if not hero then return false end
 	local t = now()
 	local pos = Entity.GetAbsOrigin(hero)
 	if run.task == "plate" or run.task == "plate_go" then return false end
+	if plates.backstage_interior_done() then
+		run.barrier_locked, run.barrier_tgt, run.barrier_walk_since = nil, nil, nil
+		return false
+	end
 	local peers = plates.ally_info(hero)
 	local my_de = entry_ref and (pos - entry_ref):Length2D() or 0
 	for _, pe in ipairs(peers) do
@@ -18373,6 +21716,10 @@ function plates.step_to_barrier(hero, entry_ref)
 			run.barrier_locked, run.wall_cells = nil, nil
 			bl = nil
 		end
+	end
+	if bl and t >= bl.until_t then
+		run.barrier_locked, run.barrier_walk_since, run.progress = nil, nil, nil
+		bl = nil
 	end
 	if bl and t < bl.until_t and (bl.pos - pos):Length2D() < 130 then
 		set_task("barrier")
@@ -18401,10 +21748,15 @@ function plates.step_to_barrier(hero, entry_ref)
 	end
 	run.barrier_tgt = bspot
 	if bd <= 1250 then
+		if run.task ~= "barrier" or not run.barrier_walk_since then
+			run.barrier_walk_since = t
+			run.progress = nil
+		end
 		local moved_from_entry = (not entry_ref) or (my_de >= 140)
-		if stalled(pos, bspot, 1.5) then
+		if t - run.barrier_walk_since >= 1.5 and stalled(pos, bspot, 1.5) then
 			if moved_from_entry then
 				run.barrier_locked = {pos = Vector(pos.x, pos.y, pos.z), spot = bspot, until_t = t + 2.0}
+				run.barrier_walk_since, run.progress = nil, nil
 				run.explore_pt = nil
 				if NPC.IsRunning(hero) and t >= (run.curtain_hold_t or 0) then
 					run.curtain_hold_t = t + 0.60
@@ -18434,7 +21786,8 @@ function plates.explore_corridor(hero)
 		return true
 	end
 	if plates.step_to_barrier(hero, run.airlock_entry) then return true end
-	if (run.explore_steps or 0) >= 2 then
+	local post_shop = plates.backstage_interior_done()
+	if (run.explore_steps or 0) >= ((post_shop or wants("StandOnPressurePlate")) and 6 or 2) then
 		local any_near_ally = false
 		for _, pe in ipairs(peers) do
 			if (pe.pos - pos):Length2D() <= 1600 then any_near_ally = true break end
@@ -18447,6 +21800,11 @@ function plates.explore_corridor(hero)
 	end
 	local entry = run.airlock_entry
 	local ep = run.explore_pt
+	if ep and (ep.pos - pos):Length2D() <= 140 then
+		run.explore_pt = nil
+		if run.explore_next and run.explore_next > t + 0.35 then run.explore_next = t + 0.35 end
+		ep = nil
+	end
 	if ep and t < ep.until_t and (ep.pos - pos):Length2D() > 140 then
 		if ep.last_d and (ep.pos - pos):Length2D() > ep.last_d - 40 and t - ep.last_t > 2.4 then
 			local dd = (ep.pos - pos):Length2D()
@@ -18483,6 +21841,7 @@ function plates.explore_corridor(hero)
 			local wx, wy = (cx + 0.5) * GRID, (cy + 0.5) * GRID
 			local wv = Vector(wx, wy, z)
 			local skip = plates.is_old_point(wv, 320)
+				or (run.explore_prev and (wv - run.explore_prev):Length2D() < 340)
 			if not skip and run.bad_airlock_npcs then
 				for _, r in pairs(run.bad_airlock_npcs) do
 					if t < r.until_t and r.pos and (wx - r.pos.x) ^ 2 + (wy - r.pos.y) ^ 2 < 420 * 420 then
@@ -18514,9 +21873,11 @@ function plates.explore_corridor(hero)
 		end
 	end
 	if best_pt and (best_pt - pos):Length2D() > 260 then
-		if entry and (best_pt - entry):Length2D() < (pos - entry):Length2D() + 140 and (pos - entry):Length2D() > 850 then
+		local min_gain = (post_shop and wants("StandOnPressurePlate")) and -120 or 140
+		if entry and (best_pt - entry):Length2D() < (pos - entry):Length2D() + min_gain and (pos - entry):Length2D() > 850 then
 			return false
 		end
+		run.explore_prev = Vector(pos.x, pos.y, pos.z)
 		run.explore_pt = {pos = best_pt, until_t = t + 5.5, last_d = (best_pt - pos):Length2D(), last_t = t}
 		set_task("explore")
 		walk_to(best_pt, false)
@@ -19462,6 +22823,7 @@ local function stand_on_plate(hero, max_anchor, max_radius)
 		end
 		run.plate_arrived = nil
 		run.plate_spot = nil
+		run.plate_spot_advance = nil
 		run.plate_lock_until = nil
 		local spots = {}
 		if (run.plate_try or 0) >= 3 and not max_anchor then
@@ -19613,6 +22975,7 @@ local function stand_on_plate(hero, max_anchor, max_radius)
 			and not ((not run.in_airlock and not backstage_open() and plates.start_is_old() and run.stage_start_pos ~= nil) and (team_c - run.stage_start_pos):Length2D() < 560)
 			and (not entry or (team_c - entry):Length2D() > (pos - entry):Length2D() + 120) then
 			run.plate_spot = team_c
+			run.plate_spot_advance = (#ready == 0) or nil
 		elseif airlock and (run.plate_try or 0) < 4 then
 			local c = Entity.GetAbsOrigin(airlock)
 			for k = 0, 7 do
@@ -19631,8 +22994,9 @@ local function stand_on_plate(hero, max_anchor, max_radius)
 			return true
 		elseif run.in_airlock and not max_anchor then
 			local dest = nil
+			local my_de = entry and (pos - entry):Length2D() or 0
 			if entry then
-				local best_pd = math.max(460, (pos - entry):Length2D() + 180)
+				local best_pd = math.max(460, my_de + 180)
 				for _, pe in ipairs(peers) do
 					local pd = (pe.pos - entry):Length2D()
 					if pd > best_pd and not plates.is_old_point(pe.pos, 260) and plates.path_ok(pos, pe.pos) then
@@ -19643,11 +23007,17 @@ local function stand_on_plate(hero, max_anchor, max_radius)
 			if not dest then
 				local npc = nearest_npc(hero, function(name, n)
 					if plates.is_old_npc(n) or plates.is_bad_npc(n) then return false end
-					local is_room = name:find(NPC_PREFIX, 1, true) == 1 or name == SHOPKEEPER
-						or name:find("door_prize", 1, true) or name == "npc_dota_dark_carnival_elite_chest"
-					if not is_room then return false end
+					local idx = Entity.GetIndex(n)
+					local is_shop = name == SHOPKEEPER
+					local is_chest = name == "npc_dota_dark_carnival_elite_chest"
+					local is_ev = name:find(NPC_PREFIX, 1, true) == 1
+					if not (is_shop or is_chest or is_ev or name:find("door_prize", 1, true)) then return false end
+					if is_shop and ((run.objectives and run.objectives.GoShopping == true) or run.talked[idx]
+						or (run.visits and (run.visits[idx] or 0) > 0) or (run.shop_finishes and (run.shop_finishes[idx] or 0) > 0)) then return false end
+					if is_chest and ((run.objectives and run.objectives.OpenEliteChest == true) or (run.opened_chests and run.opened_chests[idx])) then return false end
+					if is_ev and (run.talked[idx] or (run.visits and (run.visits[idx] or 0) > 0)) then return false end
 					local no = Entity.GetAbsOrigin(n)
-					if entry and (no - entry):Length2D() <= 380 then return false end
+					if entry and (no - entry):Length2D() <= math.max(380, my_de + 180) then return false end
 					if plates.point_visible(no) == false then return false end
 					return plates.path_ok(pos, no)
 				end, 4800)
@@ -19657,6 +23027,7 @@ local function stand_on_plate(hero, max_anchor, max_radius)
 			end
 			if dest then
 				run.plate_spot = dest
+				run.plate_spot_advance = true
 				log("plate: advancing into backstage", string.format("%.0f,%.0f", dest.x, dest.y))
 			else
 				return false
@@ -19670,6 +23041,10 @@ local function stand_on_plate(hero, max_anchor, max_radius)
 	end
 	if not run.plate_spot then return false end
 	local pd_spot = (run.plate_spot - pos):Length2D()
+	if run.plate_spot_advance and pd_spot <= 130 then
+		run.plate_spot, run.plate_arrived, run.plate_spot_advance = nil, nil, nil
+		return false
+	end
 	if pd_spot <= 26 then
 		set_task("plate", "wait")
 		return true
@@ -20155,6 +23530,7 @@ function shared.cog_wheels(hero, t)
 		or not Entity.IsEntity(hero) or Entity.IsDormant(hero) or not Entity.IsAlive(hero) then
 		return false
 	end
+	if ext.custom_live then shared.cog_until = 0 return false end
 	if run.cog_owner ~= hero or (run.cog_wheels_next or 0) > t + 0.23 then
 		run.cog_owner, run.cog_wheels_next, run.cog_wheels_until, shared.cog_until = hero, nil, nil, 0
 	end
@@ -21343,6 +24719,7 @@ function PILOT.winnable(c, t)
 	local ok_c, ctx = pcall(fight.context, hero, near, fight.nearest(hx, hy, near), TAG, ext.enabled())
 	if ok_c and ctx then
 		ctx.kiting = true
+		ctx.strict_unit_range = true
 		ctx.min_hits = 1
 		for _, ab in ipairs(fight.combo_order(hero)) do
 			local nm = Entities.Contains(ab) and (Ability.GetName(ab) or ""):gsub("_dc$", "")
@@ -21386,6 +24763,7 @@ function PILOT.panic(c, ex, fast)
 	local hero, t = c.hero, c.t
 	local ctx = fight.context(hero, c.units, c.target or fight.nearest(c.hx, c.hy, c.units), TAG, ext.enabled())
 	ctx.kiting = true
+	ctx.strict_unit_range = true
 	ctx.min_hits = 1
 	if run._is_largo and fight.largo_step then
 		local ls, lcp = fight.largo_step(hero, ctx)
@@ -21825,6 +25203,7 @@ function PILOT.step(c)
 			local ok_c, ctx = pcall(fight.context, hero, near, fight.nearest(c.hx, c.hy, near), TAG, ext.enabled())
 			if ok_c and ctx then
 				ctx.kiting = true
+				ctx.strict_unit_range = true
 				ctx.min_hits = 1
 				local ok_p, plan = pcall(fight.panic_plan, p.win_ab, ctx)
 				if ok_p and plan and (plan.kills or 0) >= 1 then
@@ -22846,9 +26225,25 @@ end
 local IMMEDIATE, NO_TARGET = 2048, 4
 local function has_flag(flags, bit) return math.floor(flags / bit) % 2 == 1 end
 
+spot.boss_blocked_spells = {
+	crystal_maiden_freezing_field = true, keeper_of_the_light_illuminate = true,
+	keeper_of_the_light_spirit_form_illuminate = true, sniper_assassinate = true,
+	windrunner_powershot = true, windranger_powershot = true,
+	sniper_take_aim = true, snapfire_mortimer_kisses = true, spirit_breaker_nether_strike = true,
+	oracle_fortunes_end = true,
+	kunkka_x_marks_the_spot = true, mars_arena_of_blood = true, hoodwink_sharpshooter = true,
+}
+
+function spot.block_boss_spell(name)
+	return spot.boss_blocked_spells[(name:gsub("_dc$", ""))] == true and not fight.brawl and not run.in_airlock
+		and (wants("DefeatBoss") or (spot.boss ~= nil and Entity.IsEntity(spot.boss) and Entity.IsAlive(spot.boss)
+			and spot.is_boss_unit(NPC.GetUnitName(spot.boss) or "", nil)))
+end
+
 local function spell_user_enabled(ab)
 	local name = Ability.GetName(ab)
 	if not name then return true end
+	if spot.block_boss_spell(name) then return false end
 	local ok, v = pcall(Config.ReadInt, "dc_combo", "spell:" .. name, 1)
 	if not ok then return true end
 	return v ~= 0
@@ -22878,6 +26273,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	local ctx = fight.context(hero, units, focus, TAG, ext.enabled())
 	ctx.caster = is_caster
 	ctx.kiting = opts.kiting == true or on_the_move == true
+	ctx.strict_unit_range = true
 	ctx.max_cast_point = opts.max_cp
 	ctx.allow_spell, ctx.allow_item = spell_user_enabled, PILOT.brain_item_ok
 	fight.micro_summons(hero, ctx)
@@ -23094,6 +26490,7 @@ local function dodge_cast(hero)
 	local ctx = fight.context(hero, units, fight.nearest(hx, hy, units), TAG, ext.enabled())
 	ctx.caster = is_caster
 	ctx.kiting = true
+	ctx.strict_unit_range = true
 	ctx.dodge_only = true
 
 	if hero_key(hero):lower():find("largo", 1, true) ~= nil and fight.largo_step then
@@ -30614,6 +34011,7 @@ end
 
 local function selfplay_on_update_body()
 	if not ui.enable:Get() then
+		ext.release_dodge()
 		ext.chg_dodger(false)
 		run._ui_en = false
 		run.route_grid = nil
@@ -30635,6 +34033,7 @@ local function selfplay_on_update_body()
 	end
 	shared.sp_on = run.on
 	if not run.on or not in_mode() then
+		ext.release_dodge()
 		ext.chg_dodger(false)
 		ext.wr_post, run.combat_approach = nil, nil
 		run.route_grid = nil
@@ -30700,6 +34099,9 @@ local function selfplay_on_update_body()
 		ro.self_only = nil
 		if used then return end
 	end
+	ext.custom_live = ext.custom() and alive and not globe and not combo_held() and not run.in_airlock and not ext.charging(hero, t)
+		and not (ext.reason == "manual" and t < (shared.dodge_until or 0)) and (t >= (ext.dc_mg_until or 0) or ext.dc_mg_until - t > 1)
+	if not ext.custom_live then ext.release_dodge() end
 	if alive and not globe and not wheels and not combo_held() then
 		local yld = PILOT.yielding(t)
 		if not yld and t >= (shared.cog_until or 0) and t >= (shared.dodge_until or 0) and ui.fight:Get()
@@ -30713,6 +34115,75 @@ local function selfplay_on_update_body()
 			if fight.reactive_defense_tick(hero, TAG, ext.enabled(), ro) then
 				run.next_order = math.max(run.next_order or 0, t + 0.1)
 				return
+			end
+		end
+		if ext.custom_live then
+			local dd = run._dodger
+			if not dd then dd = __require("assets.dc_dodger") run._dodger = dd end
+			local dctx = run._dctx
+			if not dctx then dctx = {} run._dctx = dctx end
+			local sb = shared.stage_boss
+			dctx.is_boss = sb ~= nil and Entity.IsEntity(sb) and Entity.IsAlive(sb)
+			dctx.attack_shields = ui.fight:Get() and not run.survive_boss and (wants("DefeatBoss") or (run.encounter or ""):find("sven_automaton", 1, true) ~= nil)
+			dctx.items = ui.items:Get()
+			dctx.encounter = run.encounter
+			dctx.in_airlock = run.in_airlock
+			dctx.in_vestibule = run.in_vestibule == true
+			dctx.finale_commit = t < (run.finale_commit_until or 0)
+			dctx.dialog = run.dialog
+			dctx.diff = math.min(5, math.max(1, tonumber(STATS.read_difficulty()) or 1))
+			dctx.attack_range = (NPC.GetAttackRange(hero) or 180) + (NPC.GetAttackRangeBonus(hero) or 0)
+			dctx.rush_door, dctx.exit_x, dctx.exit_y = false, nil, nil
+			if (run.backstage_since or run.backstage_event) and backstage_open() and ui.objectives:Get() then
+				local door = run.arrow or run.exit_last
+				if door then
+					dctx.exit_x, dctx.exit_y = door.x, door.y
+					if (door - Entity.GetAbsOrigin(hero)):Length2D() <= 540 and hp_frac(hero) > 0.25 then dctx.rush_door = true end
+				end
+			end
+			local an, sw = run.anim, run.swing
+			if an and t < an.t + an.point then
+				dctx.swing_rem = an.t + an.point - t
+			elseif sw and sw.in_range and t < (sw.release or 0) then
+				dctx.swing_rem = sw.release - t
+			else
+				dctx.swing_rem = 0
+			end
+			local kiting = run.task == "kite" or t < (shared.kiting_until or 0)
+			dctx.kiting, dctx.kite_x, dctx.kite_y = kiting, nil, nil
+			if kiting then
+				local kp = (run.last_move and run.last_move.pos) or run.spot
+				if kp and kp.x and kp.y then dctx.kite_x, dctx.kite_y = kp.x, kp.y end
+			end
+			local te = spot.boss
+			if not (te and Entity.IsEntity(te) and Entity.IsAlive(te)) then
+				te = not kiting and sw and sw.target or nil
+				if te and not (Entity.IsEntity(te) and Entity.IsAlive(te)) then te = nil end
+			end
+			dctx.target_x, dctx.target_y = nil, nil
+			if te then
+				local ok_bp, bp = pcall(Entity.GetAbsOrigin, te)
+				if ok_bp and bp then dctx.target_x, dctx.target_y = bp.x, bp.y end
+			end
+			local took = dd.tick(hero, dctx)
+			if dd.last_reason == "minigame" or dd.last_reason == "minigame_mod" then
+				ext.dc_mg_until = t + 1
+				ext.release_dodge()
+			else
+				ext.chg_dodger(true)
+				if took then
+					ext.dodge_step(t, dd.issued_step)
+					if not run._was_dc_dodge then run.next_dodge_cast = math.max(run.next_dodge_cast or 0, t + 0.12) end
+					run._was_dc_dodge = true
+					set_task("dodge", dd.last_reason)
+					if ui.fight:Get() and t >= (run.next_dodge_cast or 0) and NPC.IsRunning(hero) then
+						run.next_dodge_cast = t + 0.16
+						dodge_cast(hero)
+					end
+					return
+				elseif run._was_dc_dodge then
+					ext.resume_after_dodge(t)
+				end
 			end
 		end
 		if run._is_largo and fight.largo_beat_tick then
@@ -30783,6 +34254,7 @@ local function selfplay_on_update_body()
 	run._ui_side_or_obj = ui.sideshows:Get() or ui.objectives:Get()
 	run._ui_spot = (ui.spotlight and ui.spotlight:Get()) == true
 	if combo_held() then
+		ext.release_dodge()
 		ext.chg_dodger(false)
 		ext.wr_post = nil
 		ext.leave_countdown_at = nil
@@ -30856,6 +34328,12 @@ local function selfplay_on_update_body()
 		if run.task ~= "dodge_ext" then set_task("dodge_ext") end
 		PILOT.cog_hit(hero, t)
 		return
+	end
+	if fight.reactive_cast_until then
+		local defensive_until = fight.reactive_cast_until(hero, t)
+		if defensive_until and defensive_until > t then
+			run.next_order = math.max(run.next_order or 0, defensive_until)
+		end
 	end
 	if t < run.next_order then return end
 	local xr = Entity.IsAlive(hero) and ext.reason ~= "manual" and t >= (shared.cog_until or 0)
@@ -31185,6 +34663,7 @@ function selfplay.OnDraw()
 		ext._cam_next = tc + 0.10
 		ext.update_camera(in_m and Heroes.GetLocal() or nil)
 	end
+	if run._ui_debug and run._dodger and ext.custom() then run._dodger.draw_preview() end
 end
 
 function selfplay.OnGameEnd()
@@ -31241,12 +34720,14 @@ function selfplay.OnGameEnd()
 	side.reset_fx()
 	spot.reset()
 	sready.reset("")
+	ext.release_dodge()
 	ext.reset()
 	ext.release_camera()
 	fight.forget()
 end
 
 function selfplay.OnPreReload()
+	pcall(ext.release_dodge)
 	pcall(ext.chg_dodger, false)
 	if shared.dbg_ring then shared.dbg_ring.flush_at = 0 pcall(log, "trace flush: reload") end
 	ext.release_camera()
@@ -32739,21 +36220,25 @@ local SOUVENIR_TIER = {
 	whirlwind_rig = "S", wild_raptors = "S", wingmans_badge = "S", wisp_spirits = "A", wizards_staff = "B",
 }
 local OPTION_TITLES = {
+	scroll_dealer_cleanse = {"Cleanse", "Cleanse Tool", "Purge Curse", "Очистить", "Очищение", "Снять проклятие", "Инструмент очищения"},
 	scroll_dealer_random_affix = {"Random Augment", "Случайное улучшение", "Случайная примочка", "Случайный аффикс", "Случайный свиток"},
 	tubby_grow = {"Grow Augment", "Примочка роста", "Увеличение", "Рост", "Усилить улучшение", "Вырастить"},
 	tubby_gold = {"Take the Gold", "Золото", "Взять золото", "Забрать золото"},
 	ogre_magi_random_gold = {"Reach for the Chest", "Открыть шкатулку", "Потянуться к сундуку", "Открыть сундук"},
-	tonko_aoe_bonus = {"Area of Effect Augment", "Область действия", "Радиус", "Улучшение радиуса"},
-	tonko_cooldown_reduction = {"Cooldown Reduction Augment", "Перезарядка", "Снижение перезарядки", "Уменьшение перезарядки"},
+	tonko_aoe_bonus = {"Area of Effect Augment", "Keeno's Area of Effect", "Большие радиусы", "Область действия", "Радиус", "Улучшение радиуса"},
+	tonko_cooldown_reduction = {"Cooldown Reduction Augment", "Keeno's Cooldown Reduction", "Быстрые перезарядки", "Перезарядка", "Снижение перезарядки", "Уменьшение перезарядки"},
+	tonko_gold = {"Take the Gold", "Золото", "Взять золото", "Забрать золото"},
 	bashy_gold = {"Take the Gold", "Золото", "Взять золото", "Забрать золото"},
 	splashy_gold = {"Take the Gold", "Золото", "Взять золото", "Забрать золото"},
 	zappy_spell_amp = {"Spell Amplification Augment", "Усиление заклинаний", "Урон от заклинаний"},
 	zappy_magic_resistance = {"Magic Resistance Augment", "Сопротивление магии", "Сопротивление магическому урону"},
+	zappy_gold = {"Take the Gold", "Золото", "Взять золото", "Забрать золото"},
+	augment_smith_collect = {"Collect", "Claim", "Retrieve", "Забрать", "Получить", "Забрать предмет"},
 	augment_smith_fill = {"Fill Augment Slots", "Заполнить слоты примочек", "Заполнить ячейки примочек", "Заполнить гнёзда примочек", "Вставить примочки", "Заполнить ячейки", "Заполнить слоты", "Заполнить гнёзда"},
 	augment_tuner_reroll = {"Tune Augments", "Reroll Augments", "Настроить примочки", "Настройка примочек", "Перенастроить примочки", "Перековать примочки", "Сменить примочку", "Изменить примочку", "Улучшить примочку", "Подкрутить примочки", "Настроить улучшения", "Перековать", "Перенастроить"},
 	ditto_duplicate = {"Duplicate Augment", "Дублировать примочку", "Скопировать примочку", "Копия примочки", "Дублировать", "Скопировать", "Копия улучшения"},
 	doozy_universal_amplifier = {"Augment Amplifier", "Усилитель примочек", "Универсальный усилитель примочек", "Усилитель улучшений", "Универсальный усилитель"},
-	doozy_item_extra_charge = {"+1 Item Charge augment", "Примочка +1 заряд", "+1 заряд", "Дополнительный заряд"},
+	doozy_item_extra_charge = {"+1 Item Charge augment", "Item Extra Charge", "Extra Charge", "Примочка +1 заряд", "+1 заряд", "Дополнительный заряд", "Второй заряд"},
 	egg_keeper_take_egg = {"Take the Egg", "Accept the Egg", "Carry the Egg", "Hold the Egg", "Взять яйцо", "Забрать яйцо", "Принять яйцо", "Взять"},
 	egg_keeper_turn_in_egg = {"TURN IN THE EGG", "Hand in the Egg", "Return the Egg", "Give the Egg", "Hatch the Egg", "СДАТЬ ЯЙЦО", "ВЕРНУТЬ ЯЙЦО", "ОТДАТЬ ЯЙЦО", "ПЕРЕДАТЬ ЯЙЦО", "ВЫСИДЕТЬ ЯЙЦО", "ОТДАТЬ", "СДАТЬ"},
 	rubick_buy_item_dark_carnival_tome_of_aghanim = {"Buy a Tome of Aghanim", "Купить Tome of Aghanim", "Книга Аганима", "Купить книгу Аганима", "Фолиант Аганима"},
@@ -32818,6 +36303,7 @@ local ITEM_BY_TITLE = {
 	["ATTUNEMENT CORE"] = "item_dark_carnival_relic_attunement_core",
 	["AUGMENT"] = "item_dark_carnival_enchantment_paper",
 	["AUGMENT AMPLIFIER"] = "item_dark_carnival_affix_support_all",
+	["AUGMENT CLEANSER"] = "item_dark_carnival_socket_tool_cleanse",
 	["AUGMENT DUPLICATOR"] = "item_dark_carnival_socket_tool_duplicate",
 	["AUGMENT EXTRACTOR"] = "item_dark_carnival_socket_tool_extract",
 	["AUGMENT UPGRADER"] = "item_dark_carnival_socket_tool_upgrade",
@@ -33002,7 +36488,7 @@ local ITEM_BY_TITLE = {
 	["FLAK BOMBS"] = "item_dark_carnival_relic_flak_bombs",
 	["FLAMEWEAVER'S SPARK"] = "item_dark_carnival_relic_pyromancers_flint",
 	["FLICKER"] = "item_flicker",
-	["FLIGHTLESS TACHI"] = "item_dark_carnival_kazurai_katana",
+	["FLIGHTLESS TACHI"] = "item_dark_carnival_relic_kazurai_katana",
 	["FLUFFY HAT"] = "item_fluffy_hat",
 	["FLUX CAPACITOR"] = "item_dark_carnival_relic_flux_repulsor",
 	["FORCE BOOTS"] = "item_dc_force_boots",
@@ -33254,6 +36740,19 @@ local ITEM_BY_TITLE = {
 	["REPAIR KIT"] = "item_repair_kit",
 	["RESONANT UCHIGATANA"] = "item_dark_carnival_relic_resonant_uchigatana",
 	["RESTLESS STAGE"] = "item_dark_carnival_relic_restless_round",
+	["BLOATED BILESAC"] = "item_dark_carnival_relic_bloated_bilesac",
+	["CURSE WHISTLE"] = "item_dark_carnival_relic_curse_whistle",
+	["ENGORGER'S ORB"] = "item_dark_carnival_relic_engorgers_orb",
+	["FERTILE WRAPS"] = "item_dark_carnival_relic_fertile_wraps",
+	["GLEAMING HAMMER"] = "item_dark_carnival_relic_gleaming_hammer",
+	["PULSAR EXPLOSION"] = "item_dark_carnival_relic_pulsar_explosion",
+	["RESTLESS ROUND"] = "item_dark_carnival_relic_restless_round",
+	["SOLAR BATTERY"] = "item_dark_carnival_relic_solar_battery",
+	["SUNWARD ARMOR"] = "item_dark_carnival_relic_sunward_armor",
+	["ДУБЛИКАТОР ПРИМОЧЕК"] = "item_dark_carnival_socket_tool_duplicate",
+	["ИЗВЛЕКАТЕЛЬ ПРИМОЧЕК"] = "item_dark_carnival_socket_tool_extract",
+	["ОЧИСТИТЕЛЬ ПРИМОЧЕК"] = "item_dark_carnival_socket_tool_cleanse",
+	["УЛУЧШАТЕЛЬ ПРИМОЧЕК"] = "item_dark_carnival_socket_tool_upgrade",
 	["REVENANT CHARM"] = "item_dark_carnival_relic_revenant_charm",
 	["REVENANT'S TOME"] = "item_dc_revenants_tome",
 	["REVERBERATING GLOVES"] = "item_dark_carnival_relic_reverberating_gloves",
@@ -33628,7 +37127,7 @@ local ITEM_DATA = {
 	item_bracer = {c = 505, s = {agi = 2, damage = 0, hp = 50, hp_regen = 0.75, int = 2, str = 5}, parts = {"item_circlet", "item_gauntlets", "item_recipe_bracer"}},
 	item_branches = {c = 55, s = {all = 1}, act = true},
 	item_broadsword = {c = 1000, s = {damage = 15}},
-	item_broom_handle = {c = 0, s = {armor = 4, damage = 8}, e = "a", parts = {"item_ring_of_protection", "item_quelling_blade", "item_recipe_broom_handle"}},
+	item_broom_handle = {c = 600, s = {armor = 4, damage = 10}, e = "a", parts = {"item_ring_of_protection", "item_quelling_blade", "item_recipe_broom_handle"}},
 	item_buckler = {c = 425},
 	item_butterfly = {c = 5000, s = {agi = 30, attack_speed = 30, damage = 30, evasion = 30}, parts = {"item_eagle", "item_talisman_of_evasion", "item_quarterstaff"}},
 	item_caduceus = {c = 5400, s = {agi = 8, hp = 175, hp_regen = 6, int = 20, mana_regen = 3, str = 8}, e = "a", act = true, mob = true, parts = {"item_force_staff", "item_phylactery", "item_recipe_caduceus"}},
@@ -33973,7 +37472,7 @@ local ITEM_DATA = {
 	item_ultimate_scepter_2 = {c = 5800, parts = {"item_ultimate_scepter", "item_recipe_ultimate_scepter_2"}},
 	item_ultimate_scepter_roshan = {c = 5800, act = true},
 	item_urn_of_shadows = {c = 875, s = {all = 2, armor = 2, mana_regen = 1}, act = true, parts = {"item_sobi_mask", "item_ring_of_protection", "item_circlet", "item_recipe_urn_of_shadows"}},
-	item_vampire_fangs = {c = 0, s = {spell_lifesteal = 8}, e = "a", parts = {"item_lifesteal", "item_voodoo_mask", "item_recipe_vampire_fangs"}},
+	item_vampire_fangs = {c = 1850, s = {lifesteal = 16, spell_lifesteal = 12}, e = "a", parts = {"item_lifesteal", "item_voodoo_mask", "item_recipe_vampire_fangs"}},
 	item_vanguard = {c = 1700, s = {hp = 250, hp_regen = 4.5}, parts = {"item_vitality_booster", "item_ring_of_health"}},
 	item_veil_of_discord = {c = 1700, s = {hp = 175, int = 10, spell_amp = 8, spell_lifesteal = 18}, act = true, parts = {"item_voodoo_mask", "item_robe", "item_fluffy_hat", "item_recipe_veil_of_discord"}},
 	item_vitality_booster = {c = 1000, s = {hp = 250}},
@@ -34315,7 +37814,7 @@ local function image_src(panel)
 end
 
 local function upper(text)
-	text = text:upper()
+	text = text:gsub("[a-z]", string.upper)
 	text = text:gsub("\xD0([\xB0-\xBF])", function(c) return "\xD0" .. string.char(c:byte() - 0x20) end)
 	text = text:gsub("\xD1([\x80-\x8F])", function(c) return "\xD0" .. string.char(c:byte() + 0x20) end)
 	return (text:gsub("\xD1\x91", "\xD0\x81"))
@@ -38911,17 +42410,25 @@ local SOUVENIR_BY_TITLE = {
 }
 
 local function card_souvenir(card)
-	local has_picture, relic = false, nil
+	local has_picture, relic, src_relic = false, nil, nil
 	each_child(card, function(p)
 		if not p:IsVisible() then return false end
 		if p:GetID() == "EventOptionSouvenirImage" then has_picture = true end
+		if not src_relic and p:GetPanelType() == "Image" then
+			local src = image_src(p)
+			if type(src) == "string" and src ~= "" then
+				local m = src:lower():match("dark_carnival_relic_([%w_]+)")
+				if m and m ~= "" then src_relic = m:gsub("_png$", "") end
+			end
+		end
 		if relic then return end
 		local text = text_of(p)
-		relic = text and SOUVENIR_BY_TITLE[upper(text)]
-		local item = not relic and item_by_title(text)
+		local title = text and upper(text:match("^%s*(.-)%s*$"))
+		relic = title and SOUVENIR_BY_TITLE[title]
+		local item = not relic and (item_by_title(title) or item_by_title(text))
 		if item and item:find("^item_dark_carnival_relic_") then relic = item:gsub("^item_dark_carnival_relic_", "") end
 	end)
-	return has_picture and relic or nil
+	return has_picture and (relic or src_relic) or nil
 end
 
 do
@@ -38977,6 +42484,7 @@ local function best_souvenir(dialog_panel)
 	local v = stats_view()
 	local ach_sv = ACH.souvenir_mode()
 	each_child(dialog_panel, function(p)
+		if not p:IsValid() or not p:IsVisible() then return false end
 		if not (p:GetID() or ""):match("^EventOption%d+$") then return end
 		local relic = card_souvenir(p)
 		local tier = relic and SOUVENIR_TIER[relic]
@@ -39044,8 +42552,7 @@ local function npc_target(panel)
 		relic, points, souvenir_panel = best_souvenir(panel)
 	end
 	if relic and points and points > 0 then
-		local tier
-		for letter, value in pairs(TIER_POINTS) do if value == points then tier = letter end end
+		local tier = SOUVENIR_TIER[relic]
 		hint = string.format(S.npc_hint.souvenir, item_title(relic), tier or "?")
 		local target = souvenir_panel
 		for _ = 1, 16 do
@@ -39375,6 +42882,12 @@ function B.count_owned(item_name)
 		if it and Ability.GetName(it) == item_name then n = n + 1 end
 	end
 	return n
+end
+
+function B.run_shop_script(js, panel)
+	if not (Engine and Engine.RunScript) then return false end
+	local ok, executed = pcall(Engine.RunScript, js, panel)
+	return ok and executed == true
 end
 
 function B.part_panel_valid(part)
@@ -40238,7 +43751,7 @@ function B.try_swap_backpack()
 		"try{var ot=(typeof dotaunitorder_t!=='undefined'&&dotaunitorder_t.DOTA_UNIT_ORDER_MOVE_ITEM)||19;var oi=(typeof PlayerOrderIssuer_t!=='undefined'&&PlayerOrderIssuer_t.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY)||3;if(typeof Game!=='undefined'&&Game.PrepareUnitOrders){Game.PrepareUnitOrders({OrderType:ot,TargetIndex:%d,AbilityIndex:%d,UnitIndex:%d,OrderIssuer:oi,Queue:false,ShowEffects:false});}}catch(e){}",
 		math.floor(worst_main.slot), math.floor(item_idx), math.floor(hero_idx)
 	)
-	local ok_js = pcall(Engine.RunScript, js, hud)
+	local ok_js = B.run_shop_script(js, hud)
 	if ok_js then
 		B.pending_swap = {dst = worst_main.slot, idx = item_idx, bp_name = best_bp.name, old_name = worst_main.name, old_idx = worst_main.idx}
 	end
@@ -40512,16 +44025,14 @@ function B.buy_row_by_root_js(slot_idx, row_idx, vis_idx)
 		"try{var hud=$.GetContextPanel();var c=hud&&hud.FindChildTraverse?hud.FindChildTraverse('BasicItemsContainer'):null;if(c){var card=c.GetChild(%d);var rows=card&&card.FindChildTraverse?card.FindChildTraverse('ItemComponentContainer'):null;if(rows){var row=rows.GetChild(%d);if(!row||row.visible===false){var vi=0;var n=rows.GetChildCount();for(var i=0;i<n;i++){var r=rows.GetChild(i);if(r&&r.visible!==false){if(vi===%d){row=r;break;}vi++;}}}if(row&&row.visible!==false){var btn=null;var walk=function(p,d){if(!p||d>4||btn||p.visible===false)return;var pt=p.paneltype||'';if((pt==='Button'||pt==='TextButton')&&p.enabled!==false&&(!p.BHasClass||!p.BHasClass('Disabled'))){btn=p;return;}var m=p.GetChildCount?p.GetChildCount():0;for(var j=0;j<m;j++)walk(p.GetChild(j),d+1);};walk(row,0);$.DispatchEvent('Activated',btn||row,'mouse');}}}}catch(e){}",
 		math.floor(slot_idx or 0), math.floor(row_idx or 0), math.floor(vis_idx or 0)
 	)
-	local ok = pcall(Engine.RunScript, js, hud)
-	return ok == true
+	return B.run_shop_script(js, hud)
 end
 
 function B.toggle_pin_panel(panel)
 	if not panel then return false end
 	local ok_v, val = pcall(panel.IsValid, panel)
 	if not (ok_v and val) then return false end
-	local ok_js = pcall(Engine.RunScript, B.TOGGLE_PIN_JS, panel)
-	return ok_js == true
+	return B.run_shop_script(B.TOGGLE_PIN_JS, panel)
 end
 
 function B.card_part_counts(offer)
@@ -41324,8 +44835,7 @@ function B.trigger_reroll(way)
 	end
 	if not (panel and panel:IsValid()) then return false end
 	local js = (way == 2) and B.REROLL_JS_2 or B.REROLL_JS_1
-	local ok = pcall(Engine.RunScript, js, panel)
-	return ok == true
+	return B.run_shop_script(js, panel)
 end
 
 B.CLICK_SOCKET_JS = [[
@@ -41488,9 +44998,13 @@ function B.close_socket_grid(force_hide)
 	local ok_v, val = pcall(grid.IsValid, grid)
 	if not (ok_v and val) then return false end
 	if not grid_open() then return true end
-	pcall(Engine.RunScript, B.CLOSE_GRID_JS, grid)
-	if force_hide then
+	if shop_open() then
 		pcall(Engine.RunScript, B.HIDE_GRID_JS, grid)
+	else
+		pcall(Engine.RunScript, B.CLOSE_GRID_JS, grid)
+		if force_hide then
+			pcall(Engine.RunScript, B.HIDE_GRID_JS, grid)
+		end
 	end
 	sockets.next = 0
 	return true
@@ -42488,7 +46002,7 @@ function B.wr_dispatch(pick, way, forced_part)
 	elseif pick.kind == "life" then
 		if way == 2 and pick.panel then
 			local ok_v, val = pcall(pick.panel.IsValid, pick.panel)
-			if ok_v and val and pcall(Engine.RunScript, B.BUY_PANEL_JS, pick.panel) then return true, nil end
+			if ok_v and val and B.run_shop_script(B.BUY_PANEL_JS, pick.panel) then return true, nil end
 		end
 		net.send("dark_carnival_purchase_life", {})
 		return true, nil
@@ -42497,8 +46011,7 @@ function B.wr_dispatch(pick, way, forced_part)
 		if way == 2 and pick.panel then
 			local ok_v, val = pcall(pick.panel.IsValid, pick.panel)
 			if ok_v and val then
-				local ok, sent = pcall(Engine.RunScript, B.BUY_PANEL_JS, pick.panel)
-				if ok and sent ~= false then buyer.socket = job return true, nil end
+				if B.run_shop_script(B.BUY_PANEL_JS, pick.panel) then buyer.socket = job return true, nil end
 			end
 		end
 		local ok, sent = pcall(net.send, "dark_carnival_purchase_enchantment_scroll", {{"purchase_index", pick.index}})
@@ -42509,7 +46022,7 @@ function B.wr_dispatch(pick, way, forced_part)
 		if TOOL_GOLD[pick.item] and not B.prepare_tool(pick) then return false, nil end
 		if way == 2 and pick.panel then
 			local ok_v, val = pcall(pick.panel.IsValid, pick.panel)
-			if ok_v and val and pcall(Engine.RunScript, B.BUY_PANEL_JS, pick.panel) then return true, nil end
+			if ok_v and val and B.run_shop_script(B.BUY_PANEL_JS, pick.panel) then return true, nil end
 		end
 		net.send("dark_carnival_purchase_limited_time_offer", {{"purchase_index", pick.index}})
 		return true, nil
@@ -42521,7 +46034,7 @@ function B.wr_dispatch(pick, way, forced_part)
 			local mode = ((buyer.mode_base - 1 + (way - 1)) % 4) + 1
 			if not id and (mode == 1 or mode == 3) then mode = (way % 2 == 1) and 2 or 4 end
 			if mode == 2 and B.part_panel_valid(part) then
-				if pcall(Engine.RunScript, B.BUY_ROW_JS, part.panel) then return true, part, mode end
+				if B.run_shop_script(B.BUY_ROW_JS, part.panel) then return true, part, mode end
 			elseif mode == 4 then
 				if B.buy_row_by_root_js(pick.slot, part.index, part.vis_index or part.index) then return true, part, mode end
 			end
@@ -42532,7 +46045,7 @@ function B.wr_dispatch(pick, way, forced_part)
 				buyer.bought_at[part.item or ("slot:" .. tostring(part.index))] = os.clock()
 				return true, part, mode
 			end
-			if B.part_panel_valid(part) and pcall(Engine.RunScript, B.BUY_ROW_JS, part.panel) then
+			if B.part_panel_valid(part) and B.run_shop_script(B.BUY_ROW_JS, part.panel) then
 				return true, part, 2
 			end
 			if B.buy_row_by_root_js(pick.slot, part.index, part.vis_index or part.index) then
@@ -43288,7 +46801,7 @@ function build.OnUpdate()
 			Config.WriteString("dc_shared", "shop_done", "")
 		end
 		auto_buy()
-		B.try_auto_socket_loose(not grid_open())
+		B.try_auto_socket_loose(true)
 	elseif selfplay_on() and not buyer.socket then
 		B.try_auto_socket_loose(false)
 		B.try_swap_backpack()
@@ -45536,10 +49049,17 @@ F.icon = load_font("FontAwesomeEx", 400, F.w500)
 local st = {anim = {}, dt = 0}
 
 local key_g = PAGES.group(PAGES.main, "Dodger")
-key_g:ForceLocalization(T("Доджер Umbrella", "Umbrella dodger"))
+key_g:ForceLocalization(T("Доджер", "Dodger"))
 local dkey_w = key_g:Find("Dodger Key") or key_g:Bind("Dodger Key", Enum.ButtonCode.KEY_NONE, "\u{f3ed}")
 dkey_w:ForceLocalization(T("Клавиша доджера", "Dodger key"))
-dkey_w:ToolTip(T("Включает и выключает доджер Umbrella (Dark Carnival → Доджер)", "Turns the Umbrella dodger on and off (Dark Carnival → Dodger)"))
+dkey_w:ToolTip(T("Включает и выключает доджер Umbrella (Dark Carnival → Доджер). В режиме «Свой» включает и выключает свой доджер", "Turns the Umbrella dodger on and off (Dark Carnival → Dodger). In Custom mode toggles the custom dodger"))
+local dmode_w = key_g:Find("Dodger Mode") or key_g:Combo("Dodger Mode", {T("Umbrella (встроенный)", "Umbrella (built-in)"), T("Свой (v4 из апстрима)", "Custom (upstream v4)")}, 0)
+dmode_w:ForceLocalization(T("Режим доджера", "Dodger mode"))
+dmode_w:ToolTip(T("Свой: бот сам уклоняется, доджер Umbrella держится выключенным, пока бот играет", "Custom: the bot dodges itself and keeps Umbrella's dodger off while it plays"))
+shared.dodger_custom = function() return dmode_w:Get() == 1 and not shared.dodger_custom_off end
+dmode_w:SetCallback(function()
+	if dmode_w:Get() ~= 1 then shared.dodger_custom_off = nil end
+end)
 local DODGE_PATHS = {
 	{"Miscellaneous", "Other", "Dark Carnival", "Main", "Dodger", "Enable Dodger"},
 	{"Miscellaneous", "Other", "Dark Carnival", "", "Dodger", "Enable Dodger"},
@@ -45566,11 +49086,20 @@ end
 local dstate_w = key_g:Find("Dodger State") or key_g:Label(T("Доджер: ищу…", "Dodger: looking…"))
 local dstate_v = nil
 local function dodger_label()
-	local dw = dodger()
+	local dw = dmode_w:Get() ~= 1 and dodger()
 	local v = "none"
-	if dw then
+	if not dw and dmode_w:Get() == 1 then
+		v = shared.dodger_custom_off and "c_off" or "c_on"
+	elseif dw then
 		local ok, on = pcall(dw.Get, dw)
 		v = (ok and on) and "on" or "off"
+	end
+	if v == "c_on" or v == "c_off" then
+		if v ~= dstate_v then
+			dstate_v = v
+			pcall(dstate_w.ForceLocalization, dstate_w, v == "c_on" and T("Свой доджер: включён", "Custom dodger: on") or T("Свой доджер: выключен (Umbrella)", "Custom dodger: off (Umbrella)"))
+		end
+		return
 	end
 	if v == dstate_v then return end
 	dstate_v = v
@@ -45777,10 +49306,13 @@ local function draw_hud()
 		local t = math.floor(os.clock() - HUD.since)
 		text(F.w500, 12, T("В работе ", "Running ") .. string.format("%02d:%02d", math.floor(t / 60), t % 60), 16, fy, N.DIM)
 	end
-	local dw = dodger()
-	local don = dw and dw:Get()
+	local cm = dmode_w:Get() == 1
+	local dw = cm or dodger()
+	local don
+	if cm then don = not shared.dodger_custom_off else don = dw and dw:Get() end
 	if dw and (not don or os.clock() < (st.dodge_flash or 0)) then
-		local dl = don and T("Доджер вкл", "Dodger on") or T("Доджер выкл", "Dodger off")
+		local dl = cm and (don and T("Свой доджер вкл", "Custom on") or T("Свой доджер выкл", "Custom off"))
+			or (don and T("Доджер вкл", "Dodger on") or T("Доджер выкл", "Dodger off"))
 		local dc = don and N.WIN or N.LOSE
 		local dwid = measure(F.w600, 11, dl) + 14
 		rect(W - 16 - dwid, fy - 3, dwid, 18, Color(dc.r, dc.g, dc.b, 36), 6)
@@ -45793,8 +49325,12 @@ end
 function window.OnFrame()
 	st.dt = math.min(0.2, math.max(0, GlobalVars.GetAbsFrameTime() or 0))
 	if dkey_w:IsPressed() and not Input.IsInputCaptured() then
-		local dw = dodger()
-		if dw then
+		local dw = dmode_w:Get() ~= 1 and dodger()
+		if not dw and dmode_w:Get() == 1 then
+			shared.dodger_custom_off = not shared.dodger_custom_off or nil
+			st.dodge_flash = os.clock() + 2
+			Log.Write("[CarnivalPilot] custom dodger " .. (shared.dodger_custom_off and "off" or "on"))
+		elseif dw then
 			local on = not dw:Get()
 			dw:Set(on)
 			st.dodge_flash = os.clock() + 2
@@ -46377,7 +49913,7 @@ local DUMP_DIR = Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\assets\\dat
 
 local function utf8_lo(s)
 	if ACH and ACH.utf8_lower then return ACH.utf8_lower(s) end
-	return type(s) == "string" and s:lower() or ""
+	return type(s) == "string" and (s:gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end)) or ""
 end
 
 local TEXT = {
