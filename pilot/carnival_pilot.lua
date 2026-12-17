@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.5"
+local DC_VERSION = "1.4.6"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -9267,7 +9267,7 @@ do
 		legion_commander = {"legion_commander_press_the_attack", "legion_commander_overwhelming_odds", "legion_commander_overwhelming_odds_dc", "legion_commander_gladiators_unite"},
 		mars = {"mars_gods_rebuke", "mars_gods_rebuke_dc"},
 		crystal_maiden = {"crystal_maiden_freezing_field", "crystal_maiden_freezing_field_dc", "crystal_maiden_brilliance_aura_dc"},
-		sniper = {"sniper_assassinate", "sniper_assassinate_dc"},
+		sniper = {"sniper_assassinate", "sniper_assassinate_dc", "sniper_shrapnel"},
 		shredder = {"shredder_whirling_death", "shredder_whirling_death_dc", "shredder_chakram", "shredder_chakram_2", "shredder_twisted_chakram"},
 	}
 	fight.hb_owned = {}
@@ -9993,6 +9993,7 @@ function M.save()
 		diff5_heroes = M.diff5_heroes,
 		gc_actions = M.gc_actions,
 		gc_synced = M.gc_synced == true or nil,
+		panel_sv = M.panel_sv,
 		updated_at = os.time(),
 	})
 	if not payload then return end
@@ -10028,6 +10029,7 @@ function M.load(force)
 		if type(data.gc_actions) == "table" then M.gc_actions = data.gc_actions end
 		if type(data.relics) == "table" then M.relics = data.relics end
 		M.gc_synced = data.gc_synced == true
+		M.panel_sv = math.tointeger(tonumber(data.panel_sv))
 		migrate = not raw
 		local norm = {}
 		for k, v in pairs(M.souvenirs) do
@@ -10087,7 +10089,9 @@ function M.counts()
 	local sv, rl = {}, 0
 	for k, v in pairs(M.souvenirs) do if v then sv[sv_base(k)] = true end end
 	for k, v in pairs(M.relics) do if v and relic_counts(k) then rl = rl + 1 end end
-	return tbl_count(sv), rl, tbl_count(M.diff5_heroes), tbl_count(M.pending_souvenirs)
+	local svn = tbl_count(sv)
+	if M.panel_sv and svn > M.panel_sv then svn = M.panel_sv end
+	return svn, rl, tbl_count(M.diff5_heroes), tbl_count(M.pending_souvenirs)
 end
 
 function M.souvenir_mode() return M.mode_souvenirs == true end
@@ -10239,7 +10243,10 @@ local function request_stats()
 	elseif stats_pb.encodeFromJSON then
 		req = stats_pb.encodeFromJSON(stats_name, "{}")
 	end
-	if type(req) ~= "table" or not req.binary or req.size ~= 0 then return false end
+	if type(req) ~= "table" or not req.binary then
+		if not M.gc_req_logged then M.gc_req_logged = true Log.Write("[DC-Ach] GC stats: encode failed") end
+		return false
+	end
 	last_request = t
 	pending_stats = {owner = owner, epoch = epoch, sent = t}
 	return GC.SendMessage(req.binary, 9143, req.size) ~= false
@@ -10280,6 +10287,7 @@ function M.receive_gc_stats(msg)
 	local owner, epoch = M.load(true)
 	if owner ~= request.owner or epoch ~= request.epoch then pending_stats = nil return end
 	local data = j_decode(stats_pb.decodeToJSON(stats_name .. "Response", msg.binary_buffer_recv, msg.size))
+	if not data or not (data.collected_souvenir_ids or data.collected_antique_ids) then Log.Write("[DC-Ach] GC stats reply unreadable, size " .. tostring(msg.size)) end
 	if not data or (data.account_id ~= nil and tonumber(data.account_id) ~= owner) then return end
 	if data.result ~= nil and tonumber(data.result) ~= 1 then return end
 	if data.eresult ~= nil and tonumber(data.eresult) ~= 1 then return end
@@ -10446,6 +10454,11 @@ function M.scan_dashboard()
 		local l_id = pid:lower()
 		local l_cls = cls_str:lower()
 		local l_src = type(src) == "string" and src:lower() or ""
+		if pt == "Label" then
+			local a, b = (p_call(p.GetText, p) or ""):match("(%d+)%s*/%s*(%d+)")
+			a, b = tonumber(a), tonumber(b)
+			if a and b and b >= 150 and b <= 250 and a <= b and M.panel_sv ~= a then M.panel_sv, changed = a, true end
+		end
 		local ach_match = in_ach_ctx
 			or l_id:find("achiev", 1, true) or l_id:find("carnival", 1, true)
 			or l_id:find("souvenir", 1, true) or l_id:find("relic", 1, true)
@@ -10628,8 +10641,12 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 	local is_souvenir_tip = (prog_total and prog_total >= 100)
 		or ltitle:find("сувенир", 1, true) ~= nil
 		or ltitle:find("souvenir", 1, true) ~= nil
+	local seen_sv, seen_n = {}, 0
 	local function mark_sv(sv)
-		if sv and sv ~= "" and not M.souvenirs[sv] then M.souvenirs[sv] = true; changed = true end
+		if not sv or sv == "" then return end
+		sv = sv_base(sv)
+		if not seen_sv[sv] then seen_sv[sv], seen_n = true, seen_n + 1 end
+		if not M.souvenirs[sv] then M.souvenirs[sv] = true; changed = true end
 	end
 	local function mark_rel(iname)
 		M.RELIC_ITEMS[iname] = true
@@ -10677,6 +10694,10 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 				end
 			end
 		end
+	end
+	if is_souvenir_tip and prog_done and prog_total and prog_total >= 100 then
+		if M.panel_sv ~= prog_done then M.panel_sv, changed = prog_done, true end
+		if seen_n == prog_done then M.souvenirs, changed = seen_sv, true end
 	end
 	return changed
 end
@@ -21600,6 +21621,7 @@ function PILOT.escape(c, ex)
 		local bx, by, _, _, mx, my = best_spot(hx, hy, z, c.units, math.max(c.buffer or 0, 240), wp, wp and (blk and 0.5 or 2.0) or 0.04, c.ally, recovering)
 		local x, y = bx, by
 		if fight.dist(hx, hy, x, y) < 60 then x, y = mx, my end
+		if not x and wp and not blk and fight.dist(hx, hy, wp.x, wp.y) >= 70 then x, y = wp.x, wp.y end
 		if not x then
 			p.lock, p.esc_chk = nil, nil
 			if wp and not blk then return false end
@@ -21769,7 +21791,7 @@ function PILOT.step(c)
 		if p.emergency and n > 0 and mode ~= "escape" and mode ~= "panic" then p.em_try = true end
 		nxt = "escape"
 	elseif n == 0 then
-		local hold = (mode == "escape" or mode == "panic") and (risk > 1 and (real > 1 or c.hp < 0.9) or c.hp < 0.35) and t - (p.risk_t or 0) < 2.5
+		local hold = (mode == "escape" or mode == "panic") and ((c.hp < 0.35 and #c.units > 0 and t - (p.risk_t or 0) < 8) or (risk > 1 and (real > 1 or c.hp < 0.9) and t - (p.risk_t or 0) < 2.5))
 		p.w_panic, p.w_strafe = nil, nil
 		if not hold then nxt = "off" elseif mode == "panic" then nxt = "escape" end
 	elseif mode == "escape" or mode == "panic" then
@@ -28727,7 +28749,13 @@ local function sideshow_step(hero, forced_kind)
 		end
 		if #near_foes == 0 then
 			local bdrop, binfo = nearest_pickup(hero, 950, {fast = true, safe_only = true, check_path = true})
-			if bdrop and binfo and (binfo.kind == "life" or binfo.kind == "coin" or binfo.kind == "tome" or binfo.kind == "affix" or hp_b < 0.76) then
+			local hero_near = false
+			if hp_b < 0.5 then
+				for _, u in ipairs(fight.enemies(hero, pos, 1300)) do
+					if u.hero then hero_near = true break end
+				end
+			end
+			if bdrop and binfo and not hero_near and (binfo.kind == "life" or binfo.kind == "coin" or binfo.kind == "tome" or binfo.kind == "affix") then
 				if plates.approach_pickup(hero, bdrop, binfo, 2.8) then
 					pick_log("loot", bdrop, binfo)
 					set_task("sideshow", "brawl loot")
@@ -34278,6 +34306,12 @@ local function image_src(panel)
 		local ok_s, src = pcall(panel.GetImageSrc, panel)
 		return ok_s and src or nil
 	end
+	if ok_t and pt == "DOTAItemImage" then
+		local ok_s, src = pcall(panel.GetImageSrc, panel)
+		if ok_s and type(src) == "string" and item_from_src(src) then return src end
+		local ok_n, nm = pcall(function() return panel:GetAttributeString("itemname", "") end)
+		if ok_n and type(nm) == "string" and nm ~= "" then return "items/" .. (nm:gsub("^item_", "")) .. ".png" end
+	end
 end
 
 local function upper(text)
@@ -34631,6 +34665,7 @@ local function read_offer(card)
 				end
 			end
 		end
+		if not offer.icon_item and pt == "DOTAItemImage" then offer.icon_item = item_from_src(image_src(p)) end
 		if not offer.item and (p:GetPanelType() or "") == "Image" then
 			local itn = item_from_src(image_src(p))
 			if itn and not itn:find("pin", 1, true) and not itn:find("lock", 1, true) then
@@ -34655,6 +34690,15 @@ local function read_offer(card)
 	end)
 	if not offer.pin_panel and fallback_hdr_btn then
 		offer.pin_panel = fallback_hdr_btn
+	end
+	offer.item = offer.item or offer.icon_item
+	if not offer.item and rows and not B.offer_id_diag then
+		B.offer_id_diag = true
+		local seen = {}
+		each_child(card, function(p)
+			if #seen < 24 then seen[#seen + 1] = string.format("%s#%s=%s", p:GetPanelType() or "?", p:GetID() or "", tostring(text_of(p) or image_src(p) or "")) end
+		end)
+		Log.Write("[Build] Card item not identified: " .. table.concat(seen, " | "))
 	end
 
 	local vis_i = 0
@@ -35180,7 +35224,7 @@ local function read_craftable_specials(specials, counts)
 	end
 	local kept_cr = {}
 	for _, cr in ipairs(specials.crafts) do
-		if not cr.dup_of_button then kept_cr[#kept_cr + 1] = cr end
+		if not cr.dup_of_button and not (cr.item and B.craft_fail and (B.craft_fail[cr.item] or 0) >= 2) then kept_cr[#kept_cr + 1] = cr end
 	end
 	specials.crafts = kept_cr
 end
@@ -35291,15 +35335,16 @@ local function read_specials(counts)
 		price = price or fallback_price
 		local at_max = saw_max_lbl or life:HasClass("FullLives")
 		local raw_filled = filled
+		local life_unknown = false
 		if total > 0 and filled >= total then
 			local dis_only = life:HasClass("Disabled") and not life:HasClass("CannotAfford")
 			if at_max or dis_only then
 				at_max = true
 			else
-				filled = total - 1
+				life_unknown = true
 			end
 		end
-		if price and not at_max then specials.life = {price = price, filled = filled, total = total, rect = bounds(life), panel = life, kind = "life"} end
+		if price and not at_max then specials.life = {price = price, filled = filled, total = total, unknown = life_unknown, rect = bounds(life), panel = life, kind = "life"} end
 		local diag_k = string.format("%s|%d/%d|%d|%s", tostring(dialog and dialog.opened or 0), filled, total, raw_filled, tostring(at_max))
 		if B.life_diag_key ~= diag_k then
 			B.life_diag_key = diag_k
@@ -37616,6 +37661,7 @@ local function lto_option(entry, prof, v, is_bot)
 end
 
 function B.life_urgent(life)
+	if life.unknown then return false end
 	local left = life.filled or 0
 	return left <= 1 or (left == 2 and B.is_late_shop())
 end
@@ -37627,7 +37673,7 @@ local function life_option(life)
 	life.tag = string.format("life %d/%d", life.filled or 0, life.total or 0)
 	life.worth = function()
 		if urgent then return math.max(50000, life.price * 10) end
-		return life.price + (life.filled == 2 and 300 or 100)
+		return life.price + ((life.filled == 2 and not life.unknown) and 300 or 100)
 	end
 	life.apply = function() end
 	return life
@@ -41695,6 +41741,7 @@ local function socket_step()
 	if not job then return end
 	local t = os.clock()
 	if B.socket_move and B.socket_move.job == job then return end
+	if B.socket_move or (not job.ui_only and t < (B.socket_retry_at or 0)) then job.until_t = math.max(job.until_t, t + 2.8) return end
 	if t > job.until_t then
 		Log.Write("[Build] Scroll placement deferred: " .. (job.why or "identity unavailable"))
 		buyer.socket = nil
@@ -41987,6 +42034,11 @@ function B.try_auto_socket_loose(sync_only)
 		or (gview and filled_generic == 0)
 		or (gview and #available > 0 and (recent_inv_chg or has_deferred))
 		or (not gview and (next(B.slotted_affixes) == nil or has_deferred))
+	local in_inv, any_inv = {}, false
+	for s = 0, 14 do
+		local it_s = NPC.GetItemByIndex(hero, s)
+		if it_s then in_inv[Entity.GetIndex(it_s)] = true end
+	end
 	local hero_affs, generic_affs, hero_sock = {}, {}, {}
 	for idx, nm in pairs(cur) do
 		if not nm:find("eldritch", 1, true)
@@ -41998,7 +42050,10 @@ function B.try_auto_socket_loose(sync_only)
 				and Entities.Contains(ow) and Entity.GetOwner(ow) == hero then
 				hero_sock[#hero_sock + 1] = nm
 			end
-			if ent and (ow == nil or ow == hero) and not mgr_slotted[idx] then
+			if ent and (ow == nil or ow == hero) and not mgr_slotted[idx] and not in_inv[idx] then
+				B.slotted_affixes[idx] = handles[idx]
+			elseif ent and (ow == nil or ow == hero) and not mgr_slotted[idx] then
+				B.slotted_affixes[idx] = nil
 				if hero_pref and nm:sub(1, #hero_pref) == hero_pref then
 					hero_affs[#hero_affs + 1] = {idx = idx, name = nm, queued = in_queue[idx] == true}
 				elseif (in_queue[idx] or (B.deferred_loose and B.deferred_loose[idx]) or allow_unqueued_gen)
@@ -42026,11 +42081,6 @@ function B.try_auto_socket_loose(sync_only)
 		end)
 	end
 
-	local in_inv, any_inv = {}, false
-	for s = 0, 14 do
-		local it_s = NPC.GetItemByIndex(hero, s)
-		if it_s then in_inv[Entity.GetIndex(it_s)] = true end
-	end
 	for _, af in ipairs(hero_affs) do
 		if in_inv[af.idx] then any_inv = true break end
 	end
@@ -42467,8 +42517,8 @@ function B.wr_dispatch(pick, way, forced_part)
 		local part = forced_part or B.next_unowned_part(pick)
 		local id = part and part.item and ITEM_IDS[part.item]
 		if part and part.index ~= nil then
-			local pref = B.preferred_buy_way or 1
-			local mode = ((pref - 1 + (way - 1)) % 4) + 1
+			if way == 1 or not buyer.mode_base then buyer.mode_base = B.preferred_buy_way or 4 end
+			local mode = ((buyer.mode_base - 1 + (way - 1)) % 4) + 1
 			if not id and (mode == 1 or mode == 3) then mode = (way % 2 == 1) and 2 or 4 end
 			if mode == 2 and B.part_panel_valid(part) then
 				if pcall(Engine.RunScript, B.BUY_ROW_JS, part.panel) then return true, part, mode end
@@ -42602,7 +42652,7 @@ local function auto_buy()
 			end
 			buyer.reroll_wait = nil
 			buyer.gold = nil
-			buyer.skip = {}
+			buyer.skip = {["life:0"] = buyer.skip["life:0"]}
 			buyer.pin_tries = {}
 			buyer.misses = 0
 			buyer.plan_logged = false
@@ -42720,7 +42770,7 @@ local function auto_buy()
 			buyer.j_bought = (buyer.j_bought or 0) + 1
 			buyer.gold = nil
 			if bought_life then
-				buyer.skip["life:0"] = nil
+				buyer.skip["life:0"] = true
 				buyer.plan_logged = false
 			end
 			if buyer.active then
@@ -42744,7 +42794,9 @@ local function auto_buy()
 			buyer.misses = buyer.misses + 1
 			buyer.way = buyer.way + 1
 			buyer.gold = nil
+			local cf_item = buyer.craft_expect and buyer.craft_expect.item
 			buyer.craft_expect = nil
+			if buyer.active and buyer.last_mode and buyer.last_mode ~= 4 then B.preferred_buy_way = 4 end
 			local tool_failed = buyer.pending_tool ~= nil
 			buyer.pending_tool = nil
 			local max_way = tool_failed and 1 or buyer.active and 4 or (buyer.last_kind == "craft" and 4 or 2)
@@ -42757,6 +42809,7 @@ local function auto_buy()
 					buyer.skip[buyer.key or "?"] = true
 				end
 				if buyer.key == "life:0" then buyer.misses = math.max(0, buyer.misses - 2) end
+				if cf_item then B.craft_fail = B.craft_fail or {} B.craft_fail[cf_item] = (B.craft_fail[cf_item] or 0) + 1 end
 				buyer.way = 1
 				buyer.active = nil
 			elseif buyer.active then
@@ -43124,6 +43177,7 @@ local function auto_buy()
 			Log.Write("[Build] Невозможно купить " .. key)
 			buyer.skip[key] = true
 			buyer.craft_expect = nil
+			if pick.kind == "craft" and pick.item then B.craft_fail = B.craft_fail or {} B.craft_fail[pick.item] = (B.craft_fail[pick.item] or 0) + 1 end
 		end
 	end
 end
@@ -43462,6 +43516,7 @@ function build.OnGameEnd()
 	B._gold_panel, B._craft_box_c, B._craft_scan_next, B._last_upd_t = nil, nil, nil, nil
 	B._npc_bg, B._npc_bg_t = nil, nil
 	buyer.crafted_items, buyer.unlock, buyer.disasm = {}, nil, nil
+	B.craft_fail = nil
 	B.crafted_items = buyer.crafted_items
 	B._gm, B._plan_pref_hk, B._plan_prefs = nil, nil, nil
 	Config.WriteString("dc_shared", "shop_done", "")
