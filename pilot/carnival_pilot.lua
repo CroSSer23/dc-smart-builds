@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.9"
+local DC_VERSION = "1.4.10"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -9225,7 +9225,7 @@ function hb.timber(hero, ctx, allow_fn)
 	local ch_list = {"shredder_chakram", "shredder_chakram_2", "shredder_twisted_chakram"}
 	for i = 1, #ch_list do
 		local ch = hb.find_ab(hero, {ch_list[i]}, allow_fn)
-		if ch and hb.ready_ok(hero, ch, ctx) and ctx.mana >= 0.18 then
+		if ch and hb.ready_ok(hero, ch, ctx) and NPC.GetMana(hero) - (Ability.GetManaCost(ch) or 0) >= NPC.GetMaxMana(hero) * 0.25 then
 			local rng = hb.ab_range(hero, ch, 1200)
 			local x, y, sc, hits = fight.best_circle(hx, hy, units, 240, rng, 0.4, ctx.focus)
 			if x and (hits >= 2 or sc >= 2.2) then
@@ -44975,56 +44975,58 @@ try {
 ]]
 
 B.OPEN_LOOSE_AUG_JS = [[
-(function () {
+(function() {
+  var hud = $.GetContextPanel(), out = hud.FindChildTraverse('__dc_reward_probe');
+  var previous = '', attempts = 0;
   try {
-    var hud = $.GetContextPanel();
-    if (!hud || !hud.IsValid || !hud.IsValid()) return;
-    var sw = hud.actuallayoutwidth || 1920, sh = hud.actuallayoutheight || 1080;
-    var inv = hud.FindChildTraverse ? (hud.FindChildTraverse('inventory_items') || hud.FindChildTraverse('inventory')) : null;
-    var invRight = sw * 0.72, invTop = sh * 0.78, invBot = sh;
-    if (inv && inv.GetPositionWithinWindow && (inv.actuallayoutwidth || 0) > 40) {
-      var ip = inv.GetPositionWithinWindow();
-      invRight = ip.x + inv.actuallayoutwidth; invTop = ip.y; invBot = ip.y + (inv.actuallayoutheight || 180);
-    }
-    var skip = {inventoryaugmentgrid: 1, dotadarkcarnivalaugmentdetails: 1, darkcarnivalshop: 1, shoppanel: 1, npcdialogpanel: 1,
-      minimap_container: 1, abilities: 1, ability_list: 1, scoreboard: 1, topbar: 1, quickbuy: 1, hudchat: 1, combat_events: 1, killcam: 1};
-    var bad = function (id) { return /souvenir|relic|activator|backpack|stash|courier|glyph|radar|buyback|neutral|aghanim|shop|tpscroll/.test(id); };
-    var looseId = /loose|pending|unassigned|floating|unslotted|held|free|pickup|queued/;
-    var augWord = /augment|affix|gear/;
-    var isBtn = function (p) { var t = p.paneltype || ''; return t === 'Button' || t === 'ToggleButton' || t === 'TextButton'; };
-    var best = null, bestPri = 0, bestY = -1;
-    var walk = function (p, d) {
-      if (!p || d > 16 || p.visible === false) return;
-      var pid = (p.id || '').toLowerCase();
-      if (skip[pid] || pid.indexOf('inventory_slot_') === 0 || pid.indexOf('tooltip') !== -1 || bad(pid)) return;
-      if ((p.paneltype || '').indexOf('Details') !== -1) return;
-      if (p.BHasClass && (p.BHasClass('Hidden') || p.BHasClass('Collapsed'))) return;
-      if (p.actualopacity !== undefined && p.actualopacity <= 0.05) return;
-      var pw = p.actuallayoutwidth || 0, ph = p.actuallayoutheight || 0;
-      if (pw >= 20 && pw <= 130 && ph >= 20 && ph <= 130 && p.enabled !== false && p.GetPositionWithinWindow) {
-        var pos = p.GetPositionWithinWindow();
-        var right = pos.x >= invRight - 20 && pos.x <= invRight + 220 && pos.y >= invTop - 80 && pos.y <= invBot + 25;
-        var low = pos.y >= sh * 0.70 && pos.x >= sw * 0.50 && pos.x <= sw * 0.92;
-        var aug = augWord.test(pid) || (p.BHasClass && (p.BHasClass('AugmentGear') || p.BHasClass('LooseAugment') || p.BHasClass('PendingAugment')));
-        var pri = 0;
-        if (aug && looseId.test(pid)) pri = 5;
-        else if (aug && right) pri = 4;
-        else if (aug && low) pri = 2;
-        if (pri > 0) {
-          var c = p, k = 0;
-          while (c && !isBtn(c) && k < 4 && c.GetParent) { c = c.GetParent(); k++; }
-          if (!c || !isBtn(c) || (c.actuallayoutwidth || 999) > 160 || bad((c.id || '').toLowerCase())) c = p;
-          if (pri > bestPri || (pri === bestPri && pos.y > bestY)) { best = c; bestPri = pri; bestY = pos.y; }
-        }
+    if (out) out.text = 'none';
+    function has(p, c) { return p && p.BHasClass && p.BHasClass(c); }
+    function visible(p) {
+      for (var q = p; q && q !== hud; q = q.GetParent()) {
+        if (!q.IsValid() || q.visible === false || q.actualopacity <= 0.05 ||
+            has(q,'EmptyStash') || has(q,'NoStash') || has(q,'EmptyAugment') ||
+            has(q,'Hidden') || has(q,'Collapsed') || has(q,'IsTool') ||
+            has(q,'Eldritch') || has(q,'Empty') || has(q,'ShopPanel') ||
+            q.id === 'InventoryAugmentGrid' || q.id === 'NPCDialogPanel') return false;
       }
-      var n = p.GetChildCount ? p.GetChildCount() : 0;
-      for (var i = 0; i < n; i++) walk(p.GetChild(i), d + 1);
-    };
-    walk(hud, 0);
-    if (best) $.DispatchEvent('Activated', best, 'mouse');
-  } catch (e) {}
+      return p.enabled !== false && p.actuallayoutwidth !== 0 && p.actuallayoutheight !== 0;
+    }
+    function children(root, cls) {
+      return root.FindChildrenWithClassTraverse ? root.FindChildrenWithClassTraverse(cls) : [];
+    }
+    function add(p) {
+      if (p && visible(p) && !children(p,'Eldritch').length && !children(p,'EmptyAugment').length &&
+          !children(p,'IsTool').length && list.indexOf(p) < 0) list.push(p);
+    }
+    var list = [], kind = 'entry';
+    children(hud,'StashEntry').forEach(function(p) {
+      if (has(p,'IsAugment')) add(p);
+    });
+    if (!list.length) {
+      kind = 'pile';
+      children(hud,'AugmentStashPile').forEach(function(pile) {
+        children(pile,'StashPileImage').forEach(add);
+      });
+    }
+    if (!list.length) {
+      kind = 'icon';
+      ['LooseAugment','PendingAugment','FreeAugment','UnassignedAugment','HeldAugment','AugmentPickup'].forEach(function(id) {
+        add(hud.FindChildTraverse(id));
+        children(hud,id).forEach(add);
+      });
+    }
+    if (!list.length) return;
+    var key = kind + ':' + list.length;
+    if (key !== previous) attempts = 0;
+    if (attempts >= list.length * 2) {
+      if (out) out.text = 'limit';
+      return;
+    }
+    var target = list[attempts % list.length];
+    if (out) out.text = key + ':' + (attempts + 1);
+    $.DispatchEvent('Activated', target, 'mouse');
+  } catch (e) { if (out) out.text = 'error'; }
 })();
-
 ]]
 
 function B.open_loose_ui(key, t)
@@ -45336,13 +45338,20 @@ local function socket_step()
 	local hero, view = Heroes.GetLocal(), read_grid(true)
 	if not hero or not view or not job.aug then return end
 	local open = grid_open()
-	if open and (not B.same_augment(job.aug, view.placing) or (view.placing.rarity or 1) < 0) then return end
 	local affix = B.local_scroll(hero, job.aug, job.before)
 	if not affix and job.before and not job.tool_visit then
-		local hs = {}
-		for idx in pairs(affix_set(hs)) do
-			if not job.before[idx] and hs[idx] and Entities.Contains(hs[idx]) then affix = hs[idx] break end
+		local hs, want = {}, B.affix_name(job.aug)
+		for idx, nm in pairs(affix_set(hs)) do
+			if not job.before[idx] and hs[idx] and Entities.Contains(hs[idx]) and (not want or nm == want:lower()) then
+				if affix then affix = nil break end
+				affix = hs[idx]
+			end
 		end
+	end
+	local direct = affix ~= nil and not job.ui_only
+	if open then
+		if not view.placing or (view.placing.rarity or 1) < 0 then return end
+		if B.same_augment(job.aug, view.placing) then direct = false elseif not direct then return end
 	end
 	if not open and (not affix or job.ui_only) then
 		if job.ui_key then B.open_loose_ui(job.ui_key, t) end
@@ -45363,8 +45372,8 @@ local function socket_step()
 		end
 	end
 	if not best then job.why = "no available socket" return end
-	if open and not best.sock.panel then return end
-	B.place_socket(job, job.aug, affix, best.item, best.sock, open and best.sock.panel, t)
+	if open and not direct and not best.sock.panel then return end
+	B.place_socket(job, job.aug, affix, best.item, best.sock, open and not direct and best.sock.panel, t)
 end
 
 function B.try_auto_socket_loose(sync_only)
@@ -53693,15 +53702,25 @@ local function script_path()
 	local dir = Engine.GetCheatDirectory() or ""
 	if dir ~= "" and not dir:match("[\\/]$") then dir = dir .. "\\" end
 	list[#list + 1] = dir .. "scripts\\" .. NAME
+	for i = 1, 9 do
+		list[#list + 1] = dir .. "scripts\\carnival_pilot (" .. i .. ").lua"
+		list[#list + 1] = dir .. "scripts\\carnival_pilot(" .. i .. ").lua"
+	end
 	st.path = false
+	local first
 	for _, path in ipairs(list) do
 		local ok, f = pcall(io.open, path, "rb")
 		if ok and f then
+			local head = f:read(64) or ""
 			f:close()
-			st.path = path
-			break
+			if head:match('^%s*local DC_VERSION = "([%d%.]+)"') == DC_VERSION then
+				st.path = path
+				break
+			end
+			first = first or path
 		end
 	end
+	if not st.path and first then st.path = first end
 	return st.path or nil
 end
 
