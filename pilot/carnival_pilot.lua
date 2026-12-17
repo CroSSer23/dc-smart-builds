@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.11"
+local DC_VERSION = "1.4.12"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -18474,12 +18474,11 @@ function ext.press_safe_leave(play, allow_leave_button, open)
 end
 
 local function combo_held()
-	if run._combo_bind == nil then
-		run._combo_bind = PAGES.find(PAGES.fight, "Combo", "Combo Key") or false
+	if run._combo_en == nil then
 		run._combo_en = PAGES.find(PAGES.fight, "Combo", "Enable") or false
 	end
-	local bind, enabled = run._combo_bind, run._combo_en
-	return bind ~= false and enabled ~= false and enabled:Get() and bind:IsDown()
+	local enabled = run._combo_en
+	return enabled ~= false and enabled:Get() and shared.combo_down ~= nil and shared.combo_down()
 end
 
 function ext.check_auto_leave(hero, t)
@@ -35740,6 +35739,10 @@ ui.enable:ToolTip(S.enable_tip)
 ui.key = menu:Find("Combo Key") or menu:Bind("Combo Key", Enum.ButtonCode.KEY_SPACE, "\u{f11c}")
 ui.key:ForceLocalization(S.key)
 ui.key:ToolTip(S.key_tip)
+function shared.combo_down()
+	local k1, k2 = ui.key:Buttons()
+	return ui.key:IsDown() and (k1 or 0) > 0 and Input.IsKeyDown(k1) and ((k2 or 0) <= 0 or Input.IsKeyDown(k2))
+end
 ui.beats = menu:Find("Largo Beat Assist") or menu:Switch("Largo Beat Assist", false)
 ui.beats:ForceLocalization(S.beats)
 
@@ -35853,7 +35856,7 @@ local function keep_attacking(ctx, now, cursor)
 end
 
 function combo.OnUpdate()
-	local down = ui.key:IsDown()
+	local down = shared.combo_down()
 	local tc = os.clock()
 	if not down then
 		state.attack_target = nil
@@ -44911,6 +44914,19 @@ try {
 } catch (e) {}
 ]]
 
+B.CLICK_CELL_JS = [[
+try {
+  var p = $.GetContextPanel();
+  for (var c = p ? p.GetParent() : null, d = 0; c && d < 6; c = c.GetParent(), d++) {
+    if (!c.IsValid() || c.visible === false || c.enabled === false || c.BHasClass('EmptySlot')) break;
+    if (c.BHasClass('InventoryCell') || c.BHasClass('AutoSocketTarget')) {
+      if (c.BHasClass('AutoSocketTarget') && !c.BHasClass('InvalidTarget')) $.DispatchEvent('Activated', c, 'mouse');
+      break;
+    }
+  }
+} catch (e) {}
+]]
+
 B.CLOSE_GRID_JS = [[
 try {
   var grid = $.GetContextPanel();
@@ -45234,7 +45250,7 @@ function B.check_socket_moves(t)
 		B.filled_socks = B.filled_socks or {}
 		B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = t + 20
 		Log.Write(string.format("[Build] Loose affix move unconfirmed (try %d), socket %d on %s", B.loose_miss[move.idx], move.index, Ability.GetName(move.item)))
-		if not move.job and not move.inv and selfplay_on() then B.open_loose_ui("loose#" .. move.idx, t) end
+		if not move.job and not move.inv and selfplay_on() and not grid_open() then B.open_loose_ui("loose#" .. move.idx, t) end
 	elseif state == "lost" then
 		Log.Write("[Build] Scroll placement dropped: destination item lost")
 	else
@@ -45250,7 +45266,7 @@ function B.check_socket_moves(t)
 	end
 	local job = move.job
 	local ui = job and (state == "missed" or not state) and not job.ui_key and not buyer.socket and selfplay_on()
-	if not ui and view and B.same_augment(view.placing, move.aug) and grid_open() then B.schedule_close_grid(t, 0.05) end
+	if not ui and view and B.same_augment(view.placing, move.aug) and grid_open() and (move.job or not (B.loose_pick and B.loose_pick.n < 3)) then B.schedule_close_grid(t, 0.05) end
 	B.loose_next = t + (state and 0.75 or 8)
 	B.socket_retry_at = t + ((state or ui) and 0.75 or 8)
 	if ui then
@@ -45285,7 +45301,7 @@ function B.loose_affix_n(counts)
 	return n
 end
 
-function B.place_socket(job, aug, affix, item, sock, panel, t)
+function B.place_socket(job, aug, affix, item, sock, panel, t, js)
 	if B.socket_move or t < (B.socket_retry_at or 0) then return end
 	if not sock or sock.empty ~= true or type(sock.index) ~= "number" then return end
 	local ok, sent, idx, name
@@ -45299,7 +45315,7 @@ function B.place_socket(job, aug, affix, item, sock, panel, t)
 	local emp0 = B.grid_empty_sockets()
 	if panel then
 		if not panel:IsValid() then return end
-		ok, sent = pcall(Engine.RunScript, B.CLICK_SOCKET_JS, panel)
+		ok, sent = pcall(Engine.RunScript, js or B.CLICK_SOCKET_JS, panel)
 	else
 		if not affix then return end
 		ok, sent = pcall(net.send, "dark_carnival_move_affix", {{"affix", idx},
@@ -45449,14 +45465,27 @@ function B.try_auto_socket_loose(sync_only)
 	local open = grid_open()
 	local view = open and read_grid() or nil
 	if open then
-		if not view then return end
+		B.loose_grid_since = B.loose_grid_since or t
+		local age = t - B.loose_grid_since
+		if not view then
+			if age >= 2.2 then
+				B.loose_grid_since = nil
+				B.schedule_close_grid(t, 0.05)
+			end
+			return
+		end
 		if not view.advice and view.placing then
 			view.advice = socket_advice(view, hero_profile(B.stats_view()))
 		end
-		B.loose_grid_since = B.loose_grid_since or t
-		local age = t - B.loose_grid_since
 		if not view.placing then
 			if age >= 0.80 then
+				local grid = find("InventoryAugmentGrid")
+				if grid and t >= (B.grid_pick_block or 0) and not shop_open() then
+					B.grid_pick_block, B.loose_grid_since = t + 20, t
+					pcall(Engine.RunScript, B.OPEN_LOOSE_AUG_JS, grid)
+					Log.Write("[Build] Selecting stash affix inside socket grid")
+					return
+				end
 				B.loose_grid_since = nil
 				B.schedule_close_grid(t, 0.05)
 			end
@@ -45484,11 +45513,40 @@ function B.try_auto_socket_loose(sync_only)
 		end
 		local hero = Heroes.GetLocal()
 		local item = hero and NPC.GetItemByIndex(hero, adv.target.cell.slot)
-		if not item then return end
+		if not item or t < (B.socket_retry_at or 0) then return end
 		local sock = adv.target.sock
-		if sock.panel then
-			B.place_socket(nil, view.placing, B.local_scroll(hero, view.placing), item, sock, sock.panel, t)
+		local pkey = (view.placing.ability or "") .. "|" .. (view.placing.title or "")
+		if not B.loose_pick or B.loose_pick.key ~= pkey or t > B.loose_pick.until_t then
+			B.loose_pick = {key = pkey, n = 0, until_t = t + 90}
 		end
+		local affix = B.local_scroll(hero, view.placing)
+		local want = B.affix_name(view.placing)
+		local ab = (view.placing.ability or ""):lower():gsub("_dc_", "_"):gsub("_dc$", "")
+		want = want and want:lower()
+		if not affix and (want or ab ~= "") then
+			for idx, nm in pairs(cur) do
+				local short = nm:gsub("^item_dark_carnival_affix_", ""):gsub("_dc_", "_"):gsub("_dc$", "")
+				if (nm == want or (not want and (short == ab or short:sub(1, #ab + 1) == ab .. "_")))
+					and not (B.slotted_affixes and B.slotted_affixes[idx] == handles[idx])
+					and ((B.loose_miss or {})[idx] or 0) < 2 then
+					if affix then affix = nil break end
+					affix = handles[idx]
+				end
+			end
+		end
+		local mode
+		repeat
+			B.loose_pick.n = B.loose_pick.n + 1
+			mode = ({"net", "gear", "cell"})[B.loose_pick.n]
+		until not mode or (mode == "net" and affix) or (mode ~= "net" and sock.panel)
+		if not mode then
+			Log.Write("[Build] Loose affix prompt unanswered, closing socket grid")
+			B.loose_grid_since = nil
+			B.loose_next = t + 2.0
+			B.schedule_close_grid(t, 0.05)
+			return
+		end
+		B.place_socket(nil, view.placing, affix, item, sock, mode ~= "net" and sock.panel or nil, t, mode == "cell" and B.CLICK_CELL_JS or nil)
 		return
 	end
 
