@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.8"
+local DC_VERSION = "1.4.9"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -20761,6 +20761,9 @@ local function learn_wall_cell(x, y, ttl)
 	local t = now()
 	local key = grid_key(cell_of(x), cell_of(y))
 	local ttl_eff = ttl or 45
+	if run.wall_hits_of ~= run.wall_cells then run.wall_hits, run.wall_hits_of = {}, run.wall_cells end
+	local hit = run.wall_hits[key]
+	if not hit then run.wall_hits[key] = {1, t} elseif t - hit[2] > 1 then hit[1], hit[2] = hit[1] + 1, t end
 	if run.backstage_since or run.timed_stage then ttl_eff = math.min(ttl_eff, 8) end
 	local until_t = t + ttl_eff
 	local cur = run.wall_cells[key]
@@ -21263,6 +21266,7 @@ end
 function plates.unlearn_walls_along(from, pts)
 	local cells = run.wall_cells
 	if not cells or not pts then return false end
+	local hits, t = run.wall_hits_of == cells and run.wall_hits or nil, now()
 	local cleared = false
 	local ax, ay = from.x, from.y
 	for i = 1, #pts do
@@ -21273,7 +21277,8 @@ function plates.unlearn_walls_along(from, pts)
 			for ox = -1, 1 do
 				for oy = -1, 1 do
 					local k = grid_key(cx + ox, cy + oy)
-					if cells[k] then
+					local h = hits and hits[k]
+					if cells[k] and not (h and (h[1] >= 2 or t - h[2] < 10)) then
 						cells[k] = nil
 						cleared = true
 					end
@@ -23168,7 +23173,7 @@ local function handle_dialog(hero)
 		end
 	end
 	if pick and pick >= 0 and t - d.opened > 0.45 then
-		log("pick", pick, d.npc)
+		log("pick", pick, d.npc, shared.npc_opts and shared.npc_opts.ent == d.entindex and shared.npc_opts[pick] or "?")
 		local ok_sv, record_sv = pcall(shared.wr_sv_dialog, d.npc, d.entindex, pick)
 		net.pick_option(pick, d.entindex)
 		if ok_sv and record_sv then pcall(record_sv) end
@@ -25116,6 +25121,13 @@ function PILOT.vitals(hero, t)
 	return p
 end
 
+function PILOT.boss_close(c)
+	for _, u in ipairs(c.units) do
+		if u.big and u.x and u.y and fight.dist(c.hx, c.hy, u.x, u.y) <= (u.reach or 150) + 250 then return true end
+	end
+	return false
+end
+
 function PILOT.step(c)
 	if not (ui.pilot and ui.pilot:Get()) or fight.brawl then
 		run.pilot = nil
@@ -25167,9 +25179,13 @@ function PILOT.step(c)
 	if p.emergency or (n == 0 and ongoing) then
 		p.w_calm = nil
 		if p.emergency and n > 0 and mode ~= "escape" and mode ~= "panic" then p.em_try = true end
+		if n == 0 then p.loss_t = t end
+		nxt = "escape"
+	elseif n == 0 and c.boss and c.hp < 0.35 and (real > 1 or PILOT.boss_close(c)) then
+		p.w_panic, p.w_strafe, p.loss_t = nil, nil, t
 		nxt = "escape"
 	elseif n == 0 then
-		local hold = (mode == "escape" or mode == "panic") and ((c.hp < 0.35 and #c.units > 0 and t - (p.risk_t or 0) < 8) or (risk > 1 and (real > 1 or c.hp < 0.9) and t - (p.risk_t or 0) < 2.5))
+		local hold = (mode == "escape" or mode == "panic") and ((c.hp < 0.35 and #c.units > 0 and t - math.max(p.risk_t or 0, p.loss_t or 0) < 8) or (risk > 1 and (real > 1 or c.hp < 0.9) and t - (p.risk_t or 0) < 2.5))
 		p.w_panic, p.w_strafe = nil, nil
 		if not hold then nxt = "off" elseif mode == "panic" then nxt = "escape" end
 	elseif mode == "escape" or mode == "panic" then
@@ -30738,7 +30754,7 @@ function sready.rope_mount(hero)
 		local is_map_pad = type(best.id) == "string" and best.id:sub(1, 9) == "map_rope_"
 		if rope.mount_id ~= best.id or not rope.mount_since then
 			rope.mount_id, rope.mount_since = best.id, t
-		elseif t - rope.mount_since > (is_map_pad and 9.0 or 3.6) then
+		elseif t - rope.mount_since > (is_map_pad and not rope.curtain_open and 9.0 or 3.6) then
 			rope.bad_ents[best.id] = t + 8.0
 			rope.tgt, rope.mount_id, rope.mount_since = nil, nil, nil
 			return true
@@ -31938,6 +31954,16 @@ local function sideshow_step(hero, forced_kind)
 				set_task("sideshow", "balance act: into room")
 				walk_to(anc_c, false)
 				return true
+			end
+			if (rope.idle_reset_t or 0) > t then rope.idle_reset_t = nil end
+			if t - math.max(run.last_order_t or 0, rope.idle_reset_t or 0) > 3.0 then
+				rope.idle_reset_t = t
+				rope.curtain_open, rope.open_t, rope.prev_scan_pos = false, nil, nil
+				rope.tgt, rope.mount_id, rope.mount_since, rope.bad_ents = nil, nil, nil, {}
+				plates.clear_nav_cache()
+				log("rope: idle reset")
+				local back = anc_c or rope.logic
+				if back and (back - pos):Length2D() > 260 then walk_to(back, false) end
 			end
 			set_task("sideshow", "balance act")
 			return true
@@ -41195,7 +41221,11 @@ function B.craft_option(entry, prof, v, init_state)
 		entry.apply = function() end
 		return entry
 	end
+	local sc = B.smart_step(v, item)
 	local is_banned = B.NEVER_BUY[item] == true or B.EARLY_JUNK[item] == true or B.dual_blocks_trident(item, v) or B.eats_reserved(item, v)
+		or (B.SUPPORT_AURA[item] and not B.path_step(v, item) and not B.plan_index(item) and not ACH.is_target_relic(item)
+		and not B.core_part_of(item, v)
+		and not (sc and (sc.rank or 99) <= 3 and (sc.rate or 0) >= 0.16 and (sc.delta or 0) >= 0.07))
 	entry.worth = function(state)
 		if is_banned then return -9999 end
 		local gain, _, replaced, _, _, _, mult, tag, is_core, used_n = slot_change(item, consumed, state, prof, v, 1500)
@@ -42645,6 +42675,26 @@ function B.safe_dismiss_index(panel)
 	return opt0_danger and -1 or 0
 end
 
+function B.dialog_opts(panel)
+	local out = {}
+	each_child(panel, function(p)
+		if not p:IsVisible() then return false end
+		local idx = tonumber((p:GetID() or ""):match("^EventOption(%d+)$"))
+		if not idx then return end
+		local first, nm
+		each_child(p, function(c)
+			if not c:IsVisible() then return false end
+			local t = text_of(c)
+			if not t or t == "" then return end
+			first = first or t
+			if not nm and item_by_title(t) then nm, first = true, t end
+		end)
+		out[idx] = first and first:gsub("%s+", " "):sub(1, 60)
+		return false
+	end)
+	return out
+end
+
 local function publish_npc_pick()
 	local now = os.clock()
 	if now < publish_next then return end
@@ -42653,6 +42703,9 @@ local function publish_npc_pick()
 	local text = ""
 	if dialog and B.npc_panel_visible(panel) then
 		local npc_name = dialog.npc or ""
+		local opts = B.dialog_opts(panel)
+		opts.ent = dialog.entindex
+		__require("assets.dc_shared").npc_opts = opts
 		if npc_name:find("scrappy", 1, true) or npc_name:find("life_broker", 1, true) then
 			text = string.format("%d:%d", dialog.entindex or -1, B.safe_dismiss_index(panel))
 		else
@@ -45132,6 +45185,10 @@ function B.check_socket_moves(t)
 			if NPC.GetItemByIndex(hero, slot) == affix then in_inv = true break end
 		end
 	end
+	if not filled and not in_inv and (B.tool_revision or 0) ~= (move.rev0 or 0) then
+		local emp = B.grid_empty_sockets(view)
+		filled = emp >= 0 and emp < (move.emp0 or -1)
+	end
 	local state
 	if not item_ok then
 		state = "lost"
@@ -45175,18 +45232,30 @@ function B.check_socket_moves(t)
 		B.filled_socks = B.filled_socks or {}
 		B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = t + 20
 		Log.Write(string.format("[Build] Loose affix move unconfirmed (try %d), socket %d on %s", B.loose_miss[move.idx], move.index, Ability.GetName(move.item)))
+		if not move.job and not move.inv and selfplay_on() then B.open_loose_ui("loose#" .. move.idx, t) end
 	elseif state == "lost" then
 		Log.Write("[Build] Scroll placement dropped: destination item lost")
 	else
 		Log.Write("[Build] Scroll placement deferred: destination unconfirmed")
 		if move.idx then
 			B.loose_fail = B.loose_fail or {}
-			B.loose_fail[move.idx] = t + 60
+			B.loose_fail[move.idx] = t + 20
+			B.loose_queue = B.loose_queue or {}
+			local q_has = false
+			for _, q in ipairs(B.loose_queue) do if q == move.idx then q_has = true break end end
+			if not q_has then B.loose_queue[#B.loose_queue + 1] = move.idx end
 		end
 	end
-	if view and B.same_augment(view.placing, move.aug) and grid_open() then B.schedule_close_grid(t, 0.05) end
+	local job = move.job
+	local ui = job and (state == "missed" or not state) and not job.ui_key and not buyer.socket and selfplay_on()
+	if not ui and view and B.same_augment(view.placing, move.aug) and grid_open() then B.schedule_close_grid(t, 0.05) end
 	B.loose_next = t + (state and 0.75 or 8)
-	B.socket_retry_at = t + (state and 0.75 or 8)
+	B.socket_retry_at = t + ((state or ui) and 0.75 or 8)
+	if ui then
+		job.ui_only, job.sent, job.next, job.why = true, nil, 0, "UI fallback unconfirmed"
+		job.ui_key, job.until_t = (move.name or "scroll") .. "@" .. math.floor(t), t + 6
+		buyer.socket = job
+	end
 end
 
 function B.grid_empty_sockets(view)
@@ -45225,7 +45294,7 @@ function B.place_socket(job, aug, affix, item, sock, panel, t)
 		affix = nil
 	end
 	if not affix then idx, name = nil, nil end
-	local emp0 = affix and B.grid_empty_sockets() or nil
+	local emp0 = B.grid_empty_sockets()
 	if panel then
 		if not panel:IsValid() then return end
 		ok, sent = pcall(Engine.RunScript, B.CLICK_SOCKET_JS, panel)
@@ -45245,7 +45314,7 @@ function B.place_socket(job, aug, affix, item, sock, panel, t)
 		if NPC.GetItemByIndex(hero, slot) == affix then inv = true break end
 	end
 	B.socket_move = {job = job, aug = aug, idx = idx, affix = affix, name = name, inv = inv,
-		item = item, index = sock.index, until_t = t + 5, emp0 = emp0}
+		item = item, index = sock.index, until_t = t + 5, emp0 = emp0, rev0 = B.tool_revision or 0}
 	B.sockets_full_sig = nil
 	if job then job.sent, job.until_t = true, t + 5 end
 end
@@ -45258,6 +45327,7 @@ local function socket_step()
 	if B.socket_move or (not job.ui_only and t < (B.socket_retry_at or 0)) then job.until_t = math.max(job.until_t, t + 2.8) return end
 	if t > job.until_t then
 		Log.Write("[Build] Scroll placement deferred: " .. (job.why or "identity unavailable"))
+		if job.ui_key and grid_open() and not B.close_grid_plan then B.schedule_close_grid(t, 0.15) end
 		buyer.socket = nil
 		return
 	end
@@ -45274,7 +45344,10 @@ local function socket_step()
 			if not job.before[idx] and hs[idx] and Entities.Contains(hs[idx]) then affix = hs[idx] break end
 		end
 	end
-	if not open and (not affix or job.ui_only) then return end
+	if not open and (not affix or job.ui_only) then
+		if job.ui_key then B.open_loose_ui(job.ui_key, t) end
+		return
+	end
 	local v = B.stats_view()
 	local prof = hero_profile(v)
 	local best, best_keep
@@ -45314,9 +45387,10 @@ function B.try_auto_socket_loose(sync_only)
 		end
 		if not in_al then
 			local sig_now = B.inv_signature()
-			if sig_now ~= "" and sig_now == B.last_inv_sig and not has_q then
+			if sig_now ~= "" and sig_now == B.last_inv_sig and not has_q and t < (B.loose_rescan_at or 0) then
 				return
 			end
+			B.loose_rescan_at = t + 6
 		end
 	end
 	local handles = {}
@@ -45484,7 +45558,14 @@ function B.try_auto_socket_loose(sync_only)
 	end
 	if t < (B.loose_open_next or 0) then return end
 
-	if #available == 0 then return end
+	if #available == 0 then
+		if not gview and hero_pref then
+			for _, qidx in ipairs(B.loose_queue or {}) do
+				if (cur[qidx] or ""):sub(1, #hero_pref) == hero_pref then B.open_loose_ui("hud#" .. qidx, t) break end
+			end
+		end
+		return
+	end
 
 	local ally_prefs = {}
 	local ok_hl, all_heroes = pcall(Heroes.GetAll)
@@ -45499,15 +45580,19 @@ function B.try_auto_socket_loose(sync_only)
 		end
 	end
 
-	local mgr_slotted = {}
+	local mgr_slotted, mgr_ok = {}, false
 	if Entity.GetField then
 		if not (B._gm and Entities.Contains(B._gm)) then B.current_round() end
 		local gm_ent = (B._gm and Entities.Contains(B._gm)) and B._gm or nil
 		if gm_ent then
 			pcall(function()
 				local mgr = Entity.GetField(gm_ent, "m_hAffixManager")
+				if type(mgr) == "number" and mgr > 0 and mgr ~= 16777215 and mgr ~= 4294967295 then
+					mgr = Entity.Get(mgr & 0x3fff)
+				end
 				if type(mgr) == "userdata" then
-					local n_it = tonumber(Entity.GetField(mgr, "m_vecItemState")) or 0
+					local n_it = tonumber(Entity.GetField(mgr, "m_vecItemState"))
+					if not n_it or n_it < 0 then return end
 					for ii = 0, math.min(n_it - 1, 64) do
 						local base = string.format("m_vecItemState.%04d.m_vecSocketState", ii)
 						local n_sk = tonumber(Entity.GetField(mgr, base)) or 0
@@ -45521,6 +45606,7 @@ function B.try_auto_socket_loose(sync_only)
 							end
 						end
 					end
+					mgr_ok = true
 				end
 			end)
 		end
@@ -45540,7 +45626,7 @@ function B.try_auto_socket_loose(sync_only)
 		B._plan_prefs = pp
 	end
 
-	local mgr_has_data = next(mgr_slotted) ~= nil
+	local mgr_has_data = next(mgr_slotted) ~= nil or (mgr_ok and filled_total == 0)
 	local filled_generic = math.max(0, filled_total - filled_hero_total)
 	local recent_inv_chg = B.inv_sig_changed_at ~= nil and (t - B.inv_sig_changed_at) < 45.0
 	local has_deferred = next(B.deferred_loose or {}) ~= nil
@@ -45564,11 +45650,12 @@ function B.try_auto_socket_loose(sync_only)
 				and Entities.Contains(ow) and Entity.GetOwner(ow) == hero then
 				hero_sock[#hero_sock + 1] = nm
 			end
-			if ent and (ow == nil or ow == hero) and not mgr_slotted[idx] and not in_inv[idx] then
+			local mine = hero_pref and nm:sub(1, #hero_pref) == hero_pref
+			if ent and (ow == nil or ow == hero) and not mgr_slotted[idx] and not in_inv[idx] and not mine then
 				B.slotted_affixes[idx] = handles[idx]
 			elseif ent and (ow == nil or ow == hero) and not mgr_slotted[idx] then
-				B.slotted_affixes[idx] = nil
-				if hero_pref and nm:sub(1, #hero_pref) == hero_pref then
+				if in_inv[idx] and ((B.loose_miss or {})[idx] or 0) < 2 then B.slotted_affixes[idx] = nil end
+				if mine then
 					hero_affs[#hero_affs + 1] = {idx = idx, name = nm, queued = in_queue[idx] == true}
 				elseif (in_queue[idx] or (B.deferred_loose and B.deferred_loose[idx]) or allow_unqueued_gen)
 					and (not B.slotted_affixes[idx]) and ((B.loose_fail or {})[idx] or 0) <= t then
@@ -47681,7 +47768,7 @@ local MASK_FIELDS = {custom_game_difficulty_mask = true, custom_game_difficulty_
 local TEXT = {
 	en = {
 		group = "Auto Search", enable = "Auto Search",
-		enable_tip = "Queues Dark Carnival with the difficulties checked below and searches again after every match.\nStart one search by hand first: the script copies your client's search settings (regions, mode).",
+		enable_tip = "Queues Dark Carnival with the difficulties checked below and searches again after every match. Works only while Self-Play is on.\nStart one search by hand first: the script copies your client's search settings (regions, mode).",
 		levels = "Difficulties", levels_tip = "Checked difficulties are searched together: all, a few or just one.",
 		accept = "Auto Accept", accept_tip = "Accepts the found match.",
 		status = "Status: ",
@@ -47697,7 +47784,7 @@ local TEXT = {
 	},
 	ru = {
 		group = "Автопоиск", enable = "Автопоиск",
-		enable_tip = "Сам ставит поиск «Балагана безумия» на отмеченные сложности и снова ищет после каждого матча.\nСначала один раз запусти поиск вручную: скрипт запомнит настройки поиска клиента (регионы, режим).",
+		enable_tip = "Сам ставит поиск «Балагана безумия» на отмеченные сложности и снова ищет после каждого матча. Работает только при включённом Self-Play.\nСначала один раз запусти поиск вручную: скрипт запомнит настройки поиска клиента (регионы, режим).",
 		levels = "Сложности", levels_tip = "Отмеченные сложности ищутся вместе: все, несколько или одна.",
 		accept = "Автопринятие", accept_tip = "Принимает найденную игру.",
 		status = "Статус: ",
@@ -48053,7 +48140,8 @@ end
 function queue.OnFrame()
 	local now = os.clock()
 	st.now = now
-	local enabled = ui.enable:Get()
+	st.sp = st.sp or PAGES.find(PAGES.main, "Self-Play", "Enable")
+	local enabled = ui.enable:Get() and not (st.sp and not st.sp:Get())
 	if enabled ~= st.enabled then
 		st.enabled = enabled
 		if enabled then
@@ -49063,7 +49151,7 @@ end
 local dkey_w = key_g:Find("Dodger Key") or key_g:Bind("Dodger Key", Enum.ButtonCode.KEY_NONE, "\u{f3ed}")
 dkey_w:ForceLocalization(T("Клавиша доджера", "Dodger key"))
 dkey_w:ToolTip(T("Включает и выключает доджер Umbrella (Dark Carnival → Доджер). В режиме «Свой» включает и выключает свой доджер", "Turns the Umbrella dodger on and off (Dark Carnival → Dodger). In Custom mode toggles the custom dodger"))
-local dmode_w = key_g:Find("Dodger Mode") or key_g:Combo("Dodger Mode", {T("Umbrella (встроенный)", "Umbrella (built-in)"), T("Свой (v4 из апстрима)", "Custom (upstream v4)")}, 0)
+local dmode_w = key_g:Find("Dodger Mode") or key_g:Combo("Dodger Mode", {T("Umbrella (встроенный)", "Umbrella (built-in)"), T("Свой (by vovchikscripts & sawwex)", "Custom (by vovchikscripts & sawwex)")}, 0)
 dmode_w:ForceLocalization(T("Режим доджера", "Dodger mode"))
 dmode_w:ToolTip(T("Свой: бот сам уклоняется, доджер Umbrella держится выключенным, пока бот играет", "Custom: the bot dodges itself and keeps Umbrella's dodger off while it plays"))
 shared.dodger_custom = function() return dmode_w:Get() == 1 and not shared.dodger_custom_off end
@@ -52210,6 +52298,8 @@ end
 
 local function apply_auto_queue(want_on, target_diff, reason)
 	if not ui.manage_aq:Get() then return end
+	aq_state.sp = aq_state.sp or PAGES.find(PAGES.main, "Self-Play", "Enable")
+	if want_on and aq_state.sp and not aq_state.sp:Get() then want_on, reason = false, "Self-Play выключен" end
 	if want_on and not apply_auto_queue_difficulty(target_diff or ((ui.diff and ui.diff:Get() or 4) + 1)) then
 		want_on, reason = false, "не удалось выставить выбранную сложность"
 		if not aq_state.warned_diff then Log.Write("[DC-Party] Auto Queue OFF, " .. reason) end
