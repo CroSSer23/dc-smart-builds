@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.3"
+local DC_VERSION = "1.4.4"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -10274,6 +10274,7 @@ local gc_heroes = {
 	[14260] = "ursa",
 	[14261] = "windrunner",
 }
+M.GC_DIFF5_HEROES = gc_heroes
 
 function M.on_gc_event_points(response)
 	local owner = M.load(true)
@@ -10315,14 +10316,18 @@ function M.on_gc_event_points(response)
 				M.gc_actions[sk] = times
 				changed = true
 			end
-			if gc_heroes[id] or (id >= 14400 and id <= 14430) then
-				local h = gc_heroes[id] or M.DIFF5_HERO_ORDER[id - 14400 + 1]
-				if h and not M.diff5_heroes[h] then
-					M.diff5_heroes[h] = true
-					changed = true
-				end
-			end
 		end
+	end
+	if complete and count == #rows then
+		local d5 = {}
+		for id, times in pairs(actions) do
+			local h = times and times > 0 and (gc_heroes[id] or (id >= 14400 and id <= 14430 and M.DIFF5_HERO_ORDER[id - 14400 + 1]))
+			if h then d5[h] = true end
+		end
+		local differs = false
+		for h in pairs(d5) do if not M.diff5_heroes[h] then differs = true end end
+		for h, v in pairs(M.diff5_heroes) do if v and not d5[h] then differs = true end end
+		if differs then M.diff5_heroes, changed = d5, true end
 	end
 	if changed then M.save() end
 	return complete and count == #rows and actions or nil, true
@@ -10391,13 +10396,6 @@ function M.scan_dashboard()
 			local sv = l_src:match("dark_carnival_relic_([%w_]+)")
 			if sv and not M.souvenirs[sv] then
 				M.souvenirs[sv] = true
-				changed = true
-				parsed = parsed + 1
-			end
-			local hero_m = l_src:match("npc_dota_hero_([%w_]+)")
-			local hero_par = hero_m and p_call(p.GetParent, p)
-			if hero_m and in_ach_ctx and not M.diff5_heroes[hero_m] and not panel_classes(p).Unlocked and not (hero_par and panel_classes(hero_par).Unlocked) then
-				M.diff5_heroes[hero_m] = true
 				changed = true
 				parsed = parsed + 1
 			end
@@ -31699,7 +31697,7 @@ local function read_points(actions, expected)
 	for id, times in pairs(actions) do
 		if times > 0 then
 			if id > ACTION_LEVEL and id < ACTION_LEVEL + 100 then gc.unlocked[id] = true end
-			local hero = ACH.DIFF5_HERO_ORDER[id - 14400 + 1]
+			local hero = ACH.GC_DIFF5_HEROES[id] or ACH.DIFF5_HERO_ORDER[id - 14400 + 1]
 			if hero then diff5[hero] = true end
 		end
 	end
@@ -44820,7 +44818,7 @@ end)
 ui.dump:SetCallback(function()
 	sync_modes()
 	ACH.request_gc_sync()
-	if ui.diff5:Get() and shared.ach_ask_points then pcall(shared.ach_ask_points) end
+	if shared.ach_ask_points then pcall(shared.ach_ask_points) end
 	ACH.capture_live_tooltip(true)
 	ACH.scan_dashboard()
 	local in_game = Engine.IsInGame() == true
@@ -44888,7 +44886,7 @@ function ach_mod.OnFrame()
 	if t >= next_gc_ask_t then
 		next_gc_ask_t = t + 60.0
 		ACH.request_gc_sync()
-		if ui.diff5:Get() and shared.ach_ask_points then pcall(shared.ach_ask_points) end
+		if shared.ach_ask_points then pcall(shared.ach_ask_points) end
 	end
 	refresh_status()
 end
