@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.7"
+local DC_VERSION = "1.4.8"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -17988,7 +17988,7 @@ function ext.chg_dodger(off)
 		local w = ext.umb_dodge
 		if not w then return end
 		local ok, v = pcall(w.Get, w)
-		if ok and v == true and pcall(w.Set, w, false) then
+		if ok and ((v == true and pcall(w.Set, w, false)) or (v == false and ext.custom())) then
 			ext.chg_off = true
 			pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 1)
 			log("charge: umbrella dodger paused")
@@ -49048,8 +49048,18 @@ F.icon = load_font("FontAwesomeEx", 400, F.w500)
 
 local st = {anim = {}, dt = 0}
 
-local key_g = PAGES.group(PAGES.main, "Dodger")
-key_g:ForceLocalization(T("Доджер", "Dodger"))
+local key_g
+for _, tab in ipairs({"Main", ""}) do
+	local okf, w = pcall(Menu.Find, "Miscellaneous", "Other", "Dark Carnival", tab, "Dodger", "Enable Dodger")
+	if okf and w then
+		local okc, g = pcall(Menu.Create, "Miscellaneous", "Other", "Dark Carnival", tab, "Dodger")
+		if okc and g then key_g = g break end
+	end
+end
+if not key_g then
+	key_g = PAGES.group(PAGES.main, "Dodger")
+	key_g:ForceLocalization(T("Доджер", "Dodger"))
+end
 local dkey_w = key_g:Find("Dodger Key") or key_g:Bind("Dodger Key", Enum.ButtonCode.KEY_NONE, "\u{f3ed}")
 dkey_w:ForceLocalization(T("Клавиша доджера", "Dodger key"))
 dkey_w:ToolTip(T("Включает и выключает доджер Umbrella (Dark Carnival → Доджер). В режиме «Свой» включает и выключает свой доджер", "Turns the Umbrella dodger on and off (Dark Carnival → Dodger). In Custom mode toggles the custom dodger"))
@@ -49057,9 +49067,6 @@ local dmode_w = key_g:Find("Dodger Mode") or key_g:Combo("Dodger Mode", {T("Umbr
 dmode_w:ForceLocalization(T("Режим доджера", "Dodger mode"))
 dmode_w:ToolTip(T("Свой: бот сам уклоняется, доджер Umbrella держится выключенным, пока бот играет", "Custom: the bot dodges itself and keeps Umbrella's dodger off while it plays"))
 shared.dodger_custom = function() return dmode_w:Get() == 1 and not shared.dodger_custom_off end
-dmode_w:SetCallback(function()
-	if dmode_w:Get() ~= 1 then shared.dodger_custom_off = nil end
-end)
 local DODGE_PATHS = {
 	{"Miscellaneous", "Other", "Dark Carnival", "Main", "Dodger", "Enable Dodger"},
 	{"Miscellaneous", "Other", "Dark Carnival", "", "Dodger", "Enable Dodger"},
@@ -49083,6 +49090,15 @@ local function dodger()
 	end
 	return dodge_sw
 end
+dmode_w:SetCallback(function()
+	local dw = dodger()
+	if dmode_w:Get() == 1 then
+		if dw then pcall(dw.Set, dw, false) end
+	else
+		shared.dodger_custom_off = nil
+		if dw then pcall(dw.Set, dw, true) end
+	end
+end)
 local dstate_w = key_g:Find("Dodger State") or key_g:Label(T("Доджер: ищу…", "Dodger: looking…"))
 local dstate_v = nil
 local function dodger_label()
