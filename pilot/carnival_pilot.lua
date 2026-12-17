@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.10"
+local DC_VERSION = "1.4.11"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -49305,7 +49305,7 @@ local function key_name(code)
 		KEYNAMES = {}
 		pcall(function()
 			for name, v in pairs(Enum.ButtonCode) do
-				KEYNAMES[v] = name:gsub("^KEY_", ""):gsub("^BUTTON_CODE_INVALID$", "")
+				if KEYNAMES[v] == nil or name:match("^KEY_") then KEYNAMES[v] = name:gsub("^KEY_", ""):gsub("^BUTTON_CODE_.*$", "") end
 			end
 		end)
 	end
@@ -49431,7 +49431,8 @@ local function draw_hud()
 		rect(W - 16 - dwid, fy - 3, dwid, 18, Color(dc.r, dc.g, dc.b, 36), 6)
 		text(F.w600, 11, dl, W - 16 - dwid / 2, fy - 1, dc, "center")
 	else
-		text(F.w500, 12, key_name(dkey_w:Get()) .. T(" · доджер", " · dodger"), W - 16, fy, N.DIM, "right")
+		local dk = dkey_w:Get()
+		if dk and dk ~= 0 and key_name(dk) ~= T("не задана", "not set") then text(F.w500, 12, key_name(dk) .. T(" · доджер", " · dodger"), W - 16, fy, N.DIM, "right") end
 	end
 end
 
