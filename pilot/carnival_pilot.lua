@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.4.2"
+local DC_VERSION = "1.4.3"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -9952,6 +9952,7 @@ function M.save()
 		relics = M.relics,
 		diff5_heroes = M.diff5_heroes,
 		gc_actions = M.gc_actions,
+		gc_synced = M.gc_synced == true or nil,
 		updated_at = os.time(),
 	})
 	if not payload then return end
@@ -9973,7 +9974,7 @@ function M.load(force)
 	if id == account then return account, account_epoch end
 	account, account_epoch = id, account_epoch + 1
 	M.souvenirs, M.relics, M.diff5_heroes, M.gc_actions = {}, {}, {}, {}
-	M.pending_souvenirs, M.first_boss_cleared, M.gc_meta = {}, false, {}
+	M.pending_souvenirs, M.first_boss_cleared, M.gc_meta, M.gc_synced = {}, false, {}, false
 	last_tip_times, seen_inactive_tips = {}, {}
 	scanned_inactive_panels = setmetatable({}, {__mode = "k"})
 	if not id then return nil, account_epoch end
@@ -9986,6 +9987,7 @@ function M.load(force)
 		if type(data.diff5_heroes) == "table" then M.diff5_heroes = data.diff5_heroes end
 		if type(data.gc_actions) == "table" then M.gc_actions = data.gc_actions end
 		if type(data.relics) == "table" then M.relics = data.relics end
+		M.gc_synced = data.gc_synced == true
 		migrate = not raw
 		for bad in pairs(obsolete_relic) do
 			if M.relics[bad] then M.relics[bad], migrate = nil, true end
@@ -9993,7 +9995,7 @@ function M.load(force)
 	end
 	if not raw and data and data.account_id == nil and not read_file(IMPORT_FILE) then M.import_legacy(id) end
 	local imported = j_decode(read_file(IMPORT_FILE))
-	if imported and imported.account_id == id then merge_legacy(M, imported) end
+	if imported and imported.account_id == id and not M.gc_synced then merge_legacy(M, imported) end
 	if migrate then M.save() end
 	return account, account_epoch
 end
@@ -10204,7 +10206,7 @@ local function collect_ids(rows, keys, additions)
 		local id = math.tointeger(tonumber(raw))
 		if math.type(i) ~= "integer" or i < 1 or i > #rows or not id or id <= 0 then return false end
 		n = n + 1
-		if keys[id] then additions[keys[id]] = true end
+		additions[keys[id] or ("gc_" .. id)] = true
 	end
 	return n == #rows
 end
@@ -10226,13 +10228,15 @@ function M.receive_gc_stats(msg)
 	if not collect_ids(data.collected_souvenir_ids, souvenirs, sv)
 		or not collect_ids(data.collected_antique_ids, antiques, rl) then return end
 	pending_stats = nil
-	local changed = false
-	for key in pairs(sv) do
-		if not M.souvenirs[key] then M.souvenirs[key], changed = true, true end
+	local function same_set(a, b)
+		for k, v in pairs(a) do if v and not b[k] then return false end end
+		for k, v in pairs(b) do if v and not a[k] then return false end end
+		return true
 	end
-	for key in pairs(rl) do
-		if not M.relics[key] then M.relics[key], changed = true, true end
-	end
+	local changed = not M.gc_synced
+	if data.collected_souvenir_ids ~= nil and not same_set(M.souvenirs, sv) then M.souvenirs, changed = sv, true end
+	if data.collected_antique_ids ~= nil and not same_set(M.relics, rl) then M.relics, changed = rl, true end
+	M.gc_synced = true
 	if changed then M.save() end
 	return changed
 end
@@ -44646,7 +44650,7 @@ local TEXT = {
 		import_result = {account="Account changed or unavailable", claimed="Old cache already claimed", empty="No untagged progress to import", failed="Could not save import", imported="Imported old progress"},
 		dump = "Scan Achievements",
 		dump_tip = "Open the Achievements tab in the Dota main menu and click.\nReads every (i) tooltip and updates the Souvenirs, Relics and Diff 5+ counters.",
-		status_sr = "Souv: %d/186 · Rel: %d/22",
+		status_sr = "Souv: %d/184 · Rel: %d/22",
 		status_d5 = "Diff 5+ wins: %d/31",
 		pending_fmt = " (+%d)",
 	},
@@ -44670,7 +44674,7 @@ local TEXT = {
 		import_result = {account="Аккаунт сменился или недоступен", claimed="Старый кэш уже закреплён", empty="Нет старых данных для импорта", failed="Не удалось сохранить импорт", imported="Старый прогресс импортирован"},
 		dump = "Сканировать ачивки",
 		dump_tip = "Откройте вкладку достижений в меню Доты и нажмите.\nОбойдёт все (i)-подсказки и обновит счётчики сувениров, реликвий и побед 5+.",
-		status_sr = "Сув: %d/186 · Рел: %d/22",
+		status_sr = "Сув: %d/184 · Рел: %d/22",
 		status_d5 = "Победы 5+: %d/31",
 		pending_fmt = " (+%d)",
 	},
