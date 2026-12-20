@@ -21,10 +21,10 @@ function B.affix_fit(aug)
 		end
 		mul = B.hw_affix(key, a)
 	end
-	local route = B.bp_plan() and B.bp_cache and B.bp_cache.route
+	local bp = B.bp_plan()
+	local route = bp and bp.bp_route
 	if route and B.prefix_match(key, route.skill) then
-		local n = route.n or 0
-		local conf = route.d and 0.65 + 0.35 * n / (n + 500) or 0.55
+		local conf = bp.confidence
 		gain = math.max(gain, 0.22 * conf) + 0.06 * conf
 	end
 	return (1 + gain) * mul
@@ -82,8 +82,11 @@ function B.bp_plan()
 		end
 		for _, n in ipairs(pick.core or {}) do add(n) end
 		for i, n in ipairs(pick.souv or {}) do souv[n] = souv[n] or i end
+		local n = pick.n or 0
+		local confidence = pick.d and 0.65 + 0.35 * n / (n + 500) or 0.55
 		c = {hero = hero, route = pick, tries = tries, retry = now + 3, locked = locked, souv = souv,
-			plan = #items > 0 and {items = items, abilities = base.abilities or {}, attacker = base.attacker} or nil}
+			plan = #items > 0 and {items = items, abilities = base.abilities or {}, attacker = base.attacker,
+				bp_route = pick, confidence = confidence} or nil}
 		B.bp_cache = c
 	end
 	if not c.logged then

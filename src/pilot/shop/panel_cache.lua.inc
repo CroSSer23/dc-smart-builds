@@ -4,34 +4,68 @@ local function find(id, prefer_custom)
 	local t_now = os.clock()
 	B._find_next = B._find_next or {}
 	if panel then
-		local ok_v, valid = pcall(B._pvalid, panel)
-		if ok_v and valid then
-			if not prefer_custom then return panel end
-			local ok_vis, vis = pcall(B._pvis, panel)
-			if (ok_vis and vis) or t_now < (B._find_next[id] or 0) then return panel end
-		else
-			cached[id] = nil
-			panel = nil
+		local ok, valid = pcall(B._pvalid, panel)
+		if not (ok and valid) then
+			cached[id], panel = nil, nil
+		elseif not prefer_custom then
+			return panel
 		end
-	elseif t_now < (B._find_next[id] or 0) then
-		return nil
 	end
+	if t_now < (B._find_next[id] or 0) then return panel end
 	B._find_next[id] = t_now + 0.25
 	local hud = Panorama.GetPanelByName("DotaHud", false)
-	if not hud then return nil end
-	local found
+	if not hud or not B._pvalid(hud) then return panel end
+	local function inspect(p)
+		if not B._pvalid(p) or p:GetID() ~= id then return false end
+		if not prefer_custom then return true, true end
+		local custom, visible = false, true
+		for _ = 1, 18 do
+			if p == hud then return custom, visible end
+			if not B._pvalid(p) then return false end
+			visible = visible and B._pvis(p)
+			custom = custom or p:GetID() == "CustomUIRoot"
+			p = p:GetParent()
+		end
+		return false
+	end
+	local fallback
+	local function accept(p)
+		if not p then return false end
+		local ok, valid, visible = pcall(inspect, p)
+		if not (ok and valid) then return false end
+		if visible then
+			cached[id] = p
+			return true
+		end
+		fallback = fallback or p
+		return false
+	end
+	if accept(panel) then return panel end
+	local cached_fallback = fallback
+	fallback = nil
 	if prefer_custom then
 		local ok_cr, croot = pcall(B._pfind, hud, "CustomUIRoot")
-		if ok_cr and croot then
+		if ok_cr and croot and B._pvalid(croot) then
 			local ok_cf, cf = pcall(B._pfind, croot, id)
-			if ok_cf and cf then found = cf end
+			if ok_cf and accept(cf) then return cf end
 		end
 	end
-	if not found then
-		local ok_f, hf = pcall(B._pfind, hud, id)
-		if ok_f and hf then found = hf end
+	local ok_f, hf = pcall(B._pfind, hud, id)
+	if ok_f and accept(hf) then return hf end
+	if prefer_custom and type(XHelpers) == "table" then
+		local success, panels = pcall(function()
+			local api = XHelpers.XPanorama
+			if not api or type(api.GetPanelsByPath) ~= "function" then return end
+			local path = "DotaHud/CustomUIRoot"
+			return api:GetPanelsByPath(id == "CustomUIRoot" and path or path .. "/" .. id, false)
+		end)
+		if success and type(panels) == "table" then
+			for _, candidate in pairs(panels) do
+				if accept(candidate) then return candidate end
+			end
+		end
 	end
-	cached[id] = found or panel
+	cached[id] = fallback or cached_fallback
 	return cached[id]
 end
 

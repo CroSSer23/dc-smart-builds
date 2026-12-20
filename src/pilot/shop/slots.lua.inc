@@ -1,3 +1,51 @@
+function B.bp_slots(c, state, p, route, confidence, add)
+	local counts = state.counts
+	local branch = B.owned_boot_branch(counts)
+	local boots = {
+		item_dc_boots_of_bearing = "tranquil", item_boots_of_bearing = "tranquil",
+		item_guardian_greaves = "arcane", item_treads_of_ermacor = "treads",
+		item_berserkers_sabatons = "phase", item_power_treads = "treads",
+		item_phase_boots = "phase", item_arcane_boots = "arcane", item_tranquil_boots = "tranquil",
+	}
+	local strength = confidence * (c.spike and 0.42 or c.hurt and 0.7 or 1)
+	local function allowed(id)
+		if not ITEM_DATA[id] or B.NEVER_BUY[id] or B.excluded(id) then return false end
+		if branch and boots[id] and branch ~= boots[id] then return false end
+		return not B.is_wrong_boot_sibling(id, branch, counts)
+	end
+	local function boost(id, amount)
+		c.edges[id] = (c.edges[id] or 0) + amount * strength
+	end
+	p.core, p.open = {}, {}
+	for i, name in ipairs(route.core or {}) do
+		local id = "item_" .. name
+		if allowed(id) then
+			local late = i > 3 and id == "item_bfury" and not c.crowd and (counts.item_pers or 0) == 0
+			p.core[id] = i
+			add(id, 135 - 9 * i - (late and 28 or 0), "meta")
+			boost(id, late and 0.10 or (i <= 3 and 0.79 - i * 0.07 or 0.53 - i * 0.045))
+		end
+	end
+	local boot = route.boots and "item_" .. route.boots
+	if boot and branch ~= "t3_done" and allowed(boot) then
+		p.core[boot] = 0
+		add(boot, 146, "boots")
+		boost(boot, 0.30)
+	end
+	if c.round <= 3 then
+		for i, name in ipairs(route.open or {}) do
+			local id = "item_" .. name
+			if allowed(id) then
+				p.open[id] = i
+				boost(id, 0.12)
+			end
+		end
+	end
+	if p.core.item_dc_spell_prism and allowed("item_dc_quickening_charm") then
+		boost("item_dc_quickening_charm", 0.30)
+	end
+end
+
 function B.plan_six(c, state, options, money)
 	local hk = strip_dc(hero_key())
 	local flex = B.STRAT.flex[hk]
@@ -30,11 +78,16 @@ function B.plan_six(c, state, options, money)
 		by[id] = row
 	end
 	for i, id in ipairs(B.wanted_list()) do add(id, 180 - i, "priority") end
-	for i, id in ipairs(plan().items or {}) do add(id, 135 - 9 * i, "plan") end
+	local build_plan = plan()
+	if build_plan.bp_route and B.adaptive_on() then
+		B.bp_slots(c, state, p, build_plan.bp_route, build_plan.confidence, add)
+	else
+		for i, id in ipairs(build_plan.items or {}) do add(id, 135 - 9 * i, "plan") end
+	end
 	for _, e in ipairs(state.equipped or {}) do
 		local d = ITEM_DATA[e.name]
 		if d and d.boots then
-			add(e.name, 42, "owned")
+			add(e.name, p.core and B.owned_boot_branch(state.counts) == "t3_done" and 155 or 42, "owned")
 		elseif d and (d.c or 0) >= 3000 and not B.is_raw_component(e.name) then
 			add(e.name, 85, "owned")
 		end
@@ -111,6 +164,8 @@ function B.plan_gain(o, g, rep, c, state)
 		if row.paid > 0 and main then mult = mult + 0.06 end
 		if c.spike and row.reason ~= "health" and row.reason ~= "dodge" then mult = 1 + (mult - 1) * 0.20 end
 		o.plan_reason = row.reason
+	elseif p.open and p.open[id] and not c.spike and not c.hurt then
+		mult, o.plan_reason = 1.20, "opening"
 	elseif not o.is_upgrade and not o.pinned and not B.wanted(id) and not c.spike and not c.hurt and not c.dry
 		and p.visits > 0 and B.is_cap_item(id) and not c.plan[id] then
 		mult = 0.86
@@ -165,16 +220,18 @@ function B.strategy_veto(o, c, state)
 	local typical = type(step) == "table" and tonumber(step.round) or nil
 	local before = c.round < 10 and typical and typical - c.round >= 3
 	local catch_up = fresh and not early and not eq.damage and c.attack and S.physical[id] and not B.is_semi_component(id) and price <= (state.money or 0)
+	local physical = c.attack or (id == "item_satanic" and c.six and c.six.core and c.six.core[id]
+		and eq.cores > 0 and eq.damage and (eq.speed or c.dmg >= 145))
 	if (id == "item_satanic" or id == "item_lifesteal") and not upgrade then
-		if not B.strat_can_drain(c) then return "sustain" end
+		if not B.strat_can_drain(c, physical) then return "sustain" end
 		if eq.drain and not c.hurt and not o.is_upgrade then return "covered" end
 	end
 	if c.phase ~= "final" and not upgrade then
 		if id == "item_satanic" then
 			local hits = c.uptime == nil or c.uptime >= 0.20
-			local ready = c.attack and hits and (eq.damage or c.dmg >= 145) and (eq.speed or c.aps >= 1.35)
+			local ready = physical and hits and (eq.damage or c.dmg >= 145) and (eq.speed or c.aps >= 1.35)
 			local exceptional = ready and (c.hurt or standout) and (eq.cores > 0 or c.dmg * c.aps >= 240)
-			if not exceptional and (not c.attack or not hits or early or eq.cores == 0 or (c.round < 7 and not ready)) then return "sustain" end
+			if not exceptional and (not physical or not hits or early or eq.cores == 0 or (c.round < 7 and not ready)) then return "sustain" end
 		elseif (early or fresh) and (S.late[id] or (before and cost >= 4000)) and not fit and not emergency and not standout
 			and not d.boots and not o.is_upgrade and not catch_up then
 			return "timing"

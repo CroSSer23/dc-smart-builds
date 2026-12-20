@@ -203,6 +203,7 @@ function selfplay.OnDraw()
 end
 
 function selfplay.OnGameEnd()
+	fight.void_phase = nil
 	TEAM.reset()
 	run.party_shape, run.party_t, run.door_boost_at = nil, nil, nil
 	if run.jr_room then pcall(run.jr_room, run.encounter or "", "") end

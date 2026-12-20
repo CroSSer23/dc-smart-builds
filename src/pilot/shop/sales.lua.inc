@@ -1,8 +1,8 @@
 function B.sale_present(hero, job)
-	if not Entity.IsAlive(hero) then return true end
+	if not hero or not Entity.IsEntity(hero) or not Entity.IsAlive(hero) then return true end
 	for slot = 0, 16 do
 		local it = NPC.GetItemByIndex(hero, slot)
-		if it and (it == job.item or Entity.GetIndex(it) == job.idx) then return true end
+		if it and (it == job.item or not Entity.IsEntity(it) or Entity.GetIndex(it) == job.idx) then return true end
 	end
 	return false
 end
@@ -10,19 +10,20 @@ end
 function B.settle_swap(t)
 	local job = buyer.sale
 	if not job then return false end
-	if t < job.poll then return true end
 	local hero = Heroes.GetLocal()
-	if hero ~= job.hero or job.visit ~= buyer.visit then
+	if hero ~= job.hero or job.visit ~= buyer.visit or t < job.started then
 		buyer.sale, buyer.sale_blocked = nil, true
+		buyer.plan_logged, shop.next = false, 0
 		return false
 	end
+	if t < job.poll then return true end
 	job.poll = t + 0.10
 	local ok, present = pcall(B.sale_present, hero, job)
 	if not ok or present then
 		job.absent = nil
 	elseif not job.absent then
 		job.absent = t
-	elseif t - job.absent >= 0.075 and (job.event or t - job.started >= 0.35) then
+	elseif t - job.absent >= 0.09 and (job.event or t - job.started >= 0.35) then
 		buyer.sale = nil
 		buyer.swaps = (buyer.swaps or 0) + 1
 		buyer.next_swap_t = t + 3.0
@@ -41,7 +42,7 @@ function B.settle_swap(t)
 end
 
 function B.try_swap_weak_slot(money, final_s, t)
-	if buyer.sale or buyer.sale_blocked then return false end
+	if buyer.sale or buyer.sale_blocked or buyer.tool_job or buyer.socket then return false end
 	local min_gold = final_s and 4500 or 6500
 	if (money or 0) < min_gold then return false end
 	if (buyer.swaps or 0) >= 2 or t < (buyer.next_swap_t or 0) then return false end
@@ -56,7 +57,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 	end
 	local hero = Heroes.GetLocal()
 	local player = Players and Players.GetLocal and Players.GetLocal() or nil
-	if not (hero and player and Entity.IsAlive(hero)) then return false end
+	if not (hero and player and Entity.IsEntity(hero) and Entity.IsAlive(hero)) then return false end
 
 	local best_card, best_cs = nil, -math.huge
 	local free_now = B.free_total_slots()
@@ -105,7 +106,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 	local victim, victim_nm, victim_c, victim_pri = nil, nil, 0, -math.huge
 	for slot = 0, 8 do
 		local it = NPC.GetItemByIndex(hero, slot)
-		if it then
+		if it and Entity.IsEntity(it) then
 			local nm = Ability.GetName(it)
 			if nm and B.is_cap_item(nm, it) then
 				local d = ITEM_DATA[nm]
@@ -137,7 +138,9 @@ function B.try_swap_weak_slot(money, final_s, t)
 			end
 		end
 	end
-	if not victim then return false end
+	if not victim or not Entity.IsEntity(victim) then return false end
+	local idx = Entity.GetIndex(victim)
+	if type(idx) ~= "number" or idx <= 0 then return false end
 
 	if not best_card.pinned and ui.auto_pin and ui.auto_pin:Get() then
 		local ok_pin, pinned = pcall(B.send_lock_item, best_card.slot, best_card.item, true)
@@ -146,7 +149,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 	end
 	local sell_ord = Enum.UnitOrder and Enum.UnitOrder.DOTA_UNIT_ORDER_SELL_ITEM or 17
 	local issuer = Enum.PlayerOrderIssuer and Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY or 3
-	buyer.sale = {item = victim, idx = Entity.GetIndex(victim), hero = hero, visit = buyer.visit, started = t, poll = t + 0.12,
+	buyer.sale = {item = victim, idx = idx, hero = hero, visit = buyer.visit, started = t, poll = t + 0.10,
 		card = (best_card.item or "?") .. ":" .. tostring(best_card.slot or 0), nm = victim_nm}
 	local ok_sell, accepted = pcall(Player.PrepareUnitOrders, player, sell_ord, nil, Vector(0, 0, 0), victim, issuer, hero, false, false, false, true, "dc_build")
 	if ok_sell and accepted ~= false then
@@ -155,13 +158,12 @@ function B.try_swap_weak_slot(money, final_s, t)
 			best_card.item:gsub("^item_", ""), math.floor(new_c), math.floor(money)))
 		return true
 	end
-	buyer.sale = nil
-	buyer.next_swap_t = t + 1.0
+	buyer.sale, buyer.sale_blocked = nil, true
 	return false
 end
 
 function build.OnUnitInventoryUpdated(unit)
-	if not unit or unit ~= Heroes.GetLocal() then return end
+	if not unit or unit ~= Heroes.GetLocal() or not Entity.IsEntity(unit) then return end
 	if buyer.sale and buyer.sale.hero == unit then buyer.sale.event = true end
 	if dialog and dialog.npc == SHOPKEEPER then shop.next = math.min(shop.next or 0, os.clock() + 0.12) end
 end

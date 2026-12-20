@@ -2,8 +2,51 @@ function selfplay.OnUpdateEx()
 	ext.tick_session()
 end
 
+function ext.void_phase_tick(hero, t)
+	local plan = fight.void_phase
+	if not plan then return false end
+	if plan.hero ~= hero or t < plan.cast or t > plan.cast + plan.phase + 0.55
+		or not run.on or not ui.fight:Get() or not Entities.Contains(hero) or not Entity.IsAlive(hero)
+		or run.in_airlock or run.backstage_since or run.arrow or run.survive_boss or fight.brawl
+		or (run.encounter or ""):find("bonus_", 1, true) or wants("DefeatBoss") or shared.stage_boss
+		or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or PILOT.yielding(t)
+		or (ext.foreign_t and ext.foreign_t >= plan.cast and ext.foreign_t <= t)
+		or (ext.reason == "manual" and ext.last_trigger and ext.last_trigger >= plan.cast and ext.last_trigger <= t)
+		or hp_frac(hero) < 0.72 then
+		fight.void_phase = nil
+		return false
+	end
+	if not NPC.HasModifier(hero, "modifier_void_spirit_dissimilate_phase")
+		and not NPC.HasModifier(hero, "modifier_void_spirit_dissimilate_phase_dc") then
+		if plan.start or t - plan.cast > 0.55 then fight.void_phase = nil end
+		return false
+	end
+	if not plan.start and t - plan.cast > 0.55 then fight.void_phase = nil return false end
+	plan.start = plan.start or t
+	local x, y = fight.void_portal(plan, t, function(px, py, z)
+		local dest = Vector(px, py, z)
+		return not plates.tree_blocked_pt(px, py, 60) and spot.point_hazard(px, py) <= 0
+			and plates.blink_safe(dest, t) and clear_line(plan.pos, dest)
+	end)
+	if x then
+		if t >= (run.next_order or 0) then
+			plan.attempts = (plan.attempts or 0) + 1
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, Vector(x, y, plan.pos.z))
+			if redirected then plan.stopped = true
+			elseif issued == true then plan.done = true
+			elseif plan.attempts >= 2 then plan.stopped = true end
+		end
+		local retry = math.max(t + 0.05, run.next_order or 0)
+		if not plan.done and not plan.stopped and retry <= plan.start + plan.phase - 0.12 then
+			run.next_think = math.min(run.next_think or retry, retry)
+		end
+	end
+	return true
+end
+
 local function selfplay_on_update_body()
 	if not ui.enable:Get() then
+		fight.void_phase = nil
 		ext.release_dodge()
 		ext.chg_dodger(false)
 		run._ui_en = false
@@ -27,6 +70,7 @@ local function selfplay_on_update_body()
 	end
 	shared.sp_on = run.on
 	if not run.on or not in_mode() then
+		fight.void_phase = nil
 		ext.release_dodge()
 		ext.chg_dodger(false)
 		ext.wr_post, run.combat_approach = nil, nil
@@ -56,6 +100,7 @@ local function selfplay_on_update_body()
 	local alive = Entity.IsAlive(hero)
 	local globe = alive and shared.globe_active(hero)
 	local wheels = alive and not globe and shared.cog_wheels(hero, t)
+	if wheels or globe or not alive then fight.void_phase = nil end
 	if (globe and true or false) ~= (run.globe_was == true) then
 		local gp = Entity.GetAbsOrigin(hero)
 		if globe then
@@ -156,6 +201,7 @@ local function selfplay_on_update_body()
 			else
 				ext.chg_dodger(true)
 				if took then
+					fight.void_phase = nil
 					if dd.issued_step and ext.kisses_stop(hero, t) and dd.step_dest then
 						order(dd.step_order or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dd.step_dest, nil, true)
 					end
@@ -253,6 +299,7 @@ local function selfplay_on_update_body()
 	run._ui_side_or_obj = ui.sideshows:Get() or ui.objectives:Get()
 	run._ui_spot = (ui.spotlight and ui.spotlight:Get()) == true
 	if combo_held() then
+		fight.void_phase = nil
 		ext.release_dodge()
 		ext.chg_dodger(false)
 		ext.wr_post = nil
@@ -324,6 +371,7 @@ local function selfplay_on_update_body()
 		set_task("sideshow", "globe")
 		return
 	end
+	if fight.void_phase and ext.void_phase_tick(hero, t) then return end
 	if wheels then
 		shared.goal = nil
 		run.last_move, run.mv, run.spot, run.flee_lock, run.swing = nil, nil, nil, nil, nil

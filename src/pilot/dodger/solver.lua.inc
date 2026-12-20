@@ -69,6 +69,31 @@ local function gt_now()
 	return HAZ.gt_now()
 end
 
+local function bex_barrier_end(hero, gt)
+	if not hero or not Entity.IsEntity(hero) or not NPC.GetUnitName or not NPC.GetModifiers or not Modifier then return end
+	local name = NPC.GetUnitName(hero)
+	if name ~= "npc_dota_hero_bex" and name ~= "npc_dota_hero_bex_dc" then return end
+	local ok, mods = pcall(NPC.GetModifiers, hero)
+	if not ok or type(mods) ~= "table" then return end
+	local latest
+	for _, mod in ipairs(mods) do
+		if mod then
+			local named, key = pcall(Modifier.GetName, mod)
+			if named and type(key) == "string" and key:find("bex_howling_mass", 1, true) then
+				local timed, until_t = pcall(Modifier.GetDieTime, mod)
+				if timed and type(until_t) == "number" and until_t >= gt and until_t <= gt + 40
+					and (not latest or until_t > latest) then latest = until_t end
+			end
+		end
+	end
+	return latest
+end
+
+local function all_barrier(def, dt)
+	if def.bar_end and def.gt + dt + 0.24 >= def.bar_end then return 0 end
+	return def.bar_all or 0
+end
+
 local function hero_defenses(hero)
 	local f = GlobalVars and GlobalVars.GetFrameCount and GlobalVars.GetFrameCount()
 	local cached = f and def_cache[hero]
@@ -126,6 +151,7 @@ local function hero_defenses(hero)
 		bkb_rem = bkb_rem, eth_rem = eth_rem,
 		grave_rem = grave_rem, sustain_up = sustain_up,
 		bar_phys = bar_phys, bar_magic = bar_magic, bar_all = bar_all,
+		bar_end = bar_all > 0 and bex_barrier_end(hero, gt) or nil,
 		ms = ms, hull = hull, tethered = tethered,
 	}
 	if f then d.frame = f; def_cache[hero] = d end
@@ -134,54 +160,72 @@ end
 
 function D.burst(unit, diff, p, def, samples)
 	local scale = 0.55 + 0.10 * math.max(1, math.min(5, tonumber(diff) or 3))
-	local hits, seen
+	local hits
 	HAZ.query(p.x, p.y, def.gt, function(h, dt)
 		if (h.target_ent and h.target_ent ~= unit) or h.sh == "zone" or not h.dt
 			or not (h.hp_pct or h.dmax) or type(dt) ~= "number" then return false end
 		if h.landing and h.eta then dt = math.max(dt, h.eta - def.gt) end
-		if dt < 0 or dt > 0.55 then return false end
+		if dt < 0 or dt > 0.55 or h.precaution or h.predicted
+			or h.wheel_warning or (h.t_exp and h.t_exp <= def.gt) then return false end
 		if h.layer == "cast" and h.sh == "capsule" and not h.whoopie and h.t_hit and h.t_hit > 0 and def.gt > h.t_hit then return false end
 		local damage = h.hp_pct and def.max_hp * h.hp_pct / 100 or h.dmax * scale
+		if (h.dt == "magic" or h.blocked_by_immunity) and not h.bkb and def.bkb_rem > dt then return false end
 		if h.dt == "magic" then
-			if not h.bkb and def.bkb_rem > dt then return false end
 			damage = damage * (1 - def.magic_res)
 		elseif h.dt == "phys" then
 			if def.eth_rem > dt then return false end
 			damage = damage * (1 - def.phys_red)
 		elseif h.dt ~= "pure" then return false end
-		local key = h.handle and h.handle ~= 0 and ("h:" .. tostring(h.handle)) or h.id or h
-		if not seen then hits, seen = {}, {} end
-		local old = seen[key]
-		if not old then
-			old = {}; seen[key] = old; hits[#hits + 1] = old
+		local shot = h.layer == "lin" or (h.layer == "trk" and h.target_ent == unit)
+		local source = shot and h.source_idx
+		local known = type(source) == "number" and source > 0
+		local barrier = h.dt == "magic" and def.bar_magic or h.dt == "phys" and def.bar_phys or 0
+		local lethal = dt >= def.grave_rem and damage >= def.cur_hp + all_barrier(def, dt) + barrier
+		if lethal or known then
+			hits = hits or {}
+			hits[#hits + 1] = {h = h, dt = dt, damage = damage, lethal = lethal}
 		end
-		if not old.damage or damage > old.damage then old.h, old.dt, old.damage = h, dt, damage end
 		return false
 	end, 0, unit, not samples and def.hull or nil, samples)
 	if not hits then return false end
-	if #hits > 1 then table.sort(hits, function(a, b) return a.dt < b.dt end) end
+	if #hits > 1 then
+		table.sort(hits, function(a, b)
+			if a.dt == b.dt then return a.damage > b.damage end
+			return a.dt < b.dt
+		end)
+	end
 	local pool = {magic = def.bar_magic, phys = def.bar_phys, pure = 0}
-	local left = def.cur_hp + def.bar_all
-	for i, hit in ipairs(hits) do
-		local k = hit.h.dt
-		local absorbed = math.min(pool[k] or 0, hit.damage)
-		pool[k] = (pool[k] or 0) - absorbed
-		left = left - (hit.damage - absorbed)
-		if def.grave_rem > hit.dt then left = math.max(1, left)
-		elseif left <= 0 then
-			for j = #hits, i + 1, -1 do hits[j] = nil end
-			return true, hits, hit.dt
+	local left, remaining = def.cur_hp, def.bar_all
+	local seen, counted = {}, {}
+	for _, hit in ipairs(hits) do
+		if hit.lethal then return true, {hit}, hit.dt end
+		local source, k = hit.h.source_idx, hit.h.dt
+		if not seen[source] then
+			seen[source] = true
+			counted[#counted + 1] = hit
+			local absorbed = math.min(pool[k], hit.damage)
+			pool[k] = pool[k] - absorbed
+			remaining = math.min(remaining, all_barrier(def, hit.dt))
+			local spill = hit.damage - absorbed
+			local blocked = math.min(remaining, spill)
+			remaining = remaining - blocked
+			left = left - (spill - blocked)
+			if hit.dt < def.grave_rem then left = math.max(1, left) end
+			if left <= 0 then return true, counted, hit.dt end
 		end
 	end
-	if samples and #hits >= 3 and def.grave_rem <= 0 and left <= def.cur_hp * 0.50 then
-		return false, hits, nil, true
+	if samples and #counted >= 3 and def.grave_rem <= 0 and left + remaining <= def.cur_hp * 0.50 then
+		return false, counted, nil, true
 	end
 	return false
 end
 
 function D.oracle_lethal(unit, diff)
-	if not unit or not HAZ.query or #HAZ.active_list() == 0 then return false end
-	local lethal, _, eta = D.burst(unit, diff, Entity.GetAbsOrigin(unit), hero_defenses(unit))
+	if not unit or not HAZ.query or #HAZ.active_list() == 0 or shared.in_airlock
+		or not Entity.IsEntity(unit) or not Entity.IsAlive(unit) or Entity.IsDormant(unit) then return false end
+	local p = Entity.GetAbsOrigin(unit)
+	if not p then return false end
+	local lethal, _, eta = D.burst(unit, diff, p, hero_defenses(unit))
 	return lethal, eta
 end
 
@@ -259,7 +303,7 @@ local function should_dodge(hz, tti, def, diff, rush_door, barrage_mult)
 	local raw = (tonumber(hz.dmax) or 650) * (0.55 + d_idx * 0.10) * mult
 	if hz.hp_pct then raw = math.ceil(def.max_hp * hz.hp_pct / 100) end
 	local post = raw
-	local shield = def.bar_all or 0
+	local shield = all_barrier(def, t_in)
 	if hz.dt == "magic" then
 		post = raw * (1 - def.magic_res)
 		shield = shield + (def.bar_magic or 0)

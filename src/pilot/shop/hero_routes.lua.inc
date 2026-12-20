@@ -100,8 +100,23 @@ function B.kunkka_sabre()
 	return ui.kunkka_sabre ~= nil and ui.kunkka_sabre:Get() == true and strip_dc(hero_key()) == "kunkka"
 end
 
+B.BP_ALIASES = {
+	hoodwink_bushwhack = {"hoodwink_bushwack"},
+	largo_healing_song = {"largo_island_elixir", "largo_song_3", "largo_song_island_elixir"},
+	largo_fight_song = {"largo_bullbelly_blitz", "largo_song_1", "largo_song_bullbelly_blitz"},
+	kez_falcon_rush = {"kez_echo_slash_falcon_rush"},
+	kez_talon_toss = {"kez_grappling_claw_talon_toss"},
+}
+
 function B.prefix_match(id, prefix)
-	return id == prefix or id:sub(1, #prefix + 1) == prefix .. "_"
+	if id == prefix or id:sub(1, #prefix + 1) == prefix .. "_" then return true end
+	local aliases = B.BP_ALIASES[prefix]
+	if aliases then
+		for _, key in ipairs(aliases) do
+			if id == key or id:sub(1, #key + 1) == key .. "_" then return true end
+		end
+	end
+	return false
 end
 
 function B.owned_affixes(hero)
@@ -162,7 +177,10 @@ function B.pick_meta(routes, hk, hero, prev)
 		end
 		local aff = 0
 		for _, sh in ipairs(shorts) do
-			if B.prefix_match(sh, r.skill) then aff = aff + 1 end
+			if B.prefix_match(sh, r.skill) then
+				local song = r.skill == "largo_healing_song" or r.skill == "largo_fight_song"
+				aff = aff + (song and 1.5 or 1)
+			end
 		end
 		value = value + math.min(aff, 4) * 1.12
 		for _, ab in ipairs(learned) do

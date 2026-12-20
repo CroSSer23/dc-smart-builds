@@ -335,12 +335,13 @@ function hb.arc_warden(hero, ctx, allow_fn)
 	local flx = hb.find_ab(hero, {"arc_warden_flux_dc", "arc_warden_flux"}, allow_fn)
 	local fx_team = flx and ((Ability.GetTargetTeam and Ability.GetTargetTeam(flx)) or 0) or 0
 	if flx and hb.ready_ok(hero, flx, ctx) and (has(fx_team, TEAM_FRIENDLY_BIT) or (fx_team == 0 and Ability.GetName(flx) == "arc_warden_flux_dc"))
-		and ctx.hp <= (ctx.kiting and 0.80 or 0.72) and not hb.has_mod(hero, "modifier_arc_warden_flux") and not hb.has_mod(hero, "modifier_arc_warden_flux_dc")
+		and ctx.hp <= (ctx.kiting and 0.80 or 0.72) and fight.can_heal(hero)
+		and not hb.has_mod(hero, "modifier_arc_warden_flux") and not hb.has_mod(hero, "modifier_arc_warden_flux_dc")
 		and not hb.unsafe(ctx, hx, hy) then
 		local ok_fx, cp_fx, in_fx = hb.cast_tgt(flx, hero, ctx)
 		if ok_fx then return ok_fx, cp_fx, in_fx end
 	end
-	if flx and hb.ready_ok(hero, flx, ctx) then
+	if flx and (fx_team == 0 or has(fx_team, TEAM_ENEMY_BIT)) and hb.ready_ok(hero, flx, ctx) then
 		local rng = hb.ab_range(hero, flx, 700)
 		local u = fight.kite_unit(ctx, flx, hx, hy, rng, 0)
 		if u then

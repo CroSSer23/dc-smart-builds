@@ -117,13 +117,43 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 		local prio = post_meteor and 112 or (peel and 85 or (70 + math.min(14, hits * 2)))
 		return true, prio
 	elseif canon == "invoker_emp" then
+		if ab and (not Entities.Contains(ab) or not fight.is_ab(ab)) then return false, 0 end
 		local ok_r, cr = false, 0
 		if ab then ok_r, cr = pcall(Ability.GetCastRange, ab) end
 		local range = math.max((ok_r and cr) or 950, 950) + bonus
-		local x, y, score, hits = fight.best_circle(hx, hy, units, 600, range, 1.35, ctx.focus)
+		local radius = ab and special(ab, {"area_of_effect"}) or 0
+		if radius <= 0 then radius = 675 end
+		local targets, focus = {}, nil
+		for _, u in ipairs(units) do
+			if fight.volley_target(u) then
+				targets[#targets + 1] = u
+				if u == ctx.focus then focus = u end
+			end
+		end
+		local x, y, score, hits = fight.best_circle(hx, hy, targets, radius, range - 20, 1.2, focus)
 		if not x or hits <= 0 then return false, 0 end
-		local post_torn = (t - (invoker_mem.tornado_at or -99)) <= 2.2
-		if not post_torn and hits < 2 and score < 2.2 and (ctx.mana or 1) > 0.72 and not ctx.big then return false, 0 end
+		if #targets >= 3 and hits < #targets then
+			local wave = {}
+			for i, u in ipairs(targets) do
+				wave[i] = {x=u.x, y=u.y, vx=u.vx, vy=u.vy, hull=u.hull, weight=1}
+			end
+			local wx, wy, _, count = fight.best_circle(hx, hy, wave, radius, range - 20, 1.2, nil)
+			if count > hits then x, y, hits = wx, wy, count end
+		end
+		local torn = invoker_mem.tornado_at
+		local post_torn = torn and t >= torn and t - torn <= 2.2
+		if hits == 1 and score < 2.2 and not post_torn and not ctx.big then
+			if (ctx.mana or 1) > 0.72 then return false, 0 end
+			local drain = false
+			for _, u in ipairs(targets) do
+				if dist(x, y, u.x + u.vx * 1.2, u.y + u.vy * 1.2) <= radius + u.hull * 0.5
+					and Entities.Contains(u.npc) and (NPC.GetMana(u.npc) or 0) > 0 then
+					drain = true
+					break
+				end
+			end
+			if not drain then return false, 0 end
+		end
 		if do_cast and ab then
 			local cp = inv_clamp_pos(hx, hy, x, y, math.max(400, range - 20), hz)
 			if inv_safe_cast_pos(hero, ab, cp, push, ctx.tag) then

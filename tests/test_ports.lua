@@ -230,3 +230,107 @@ do
 end
 
 print("redirect, keep, block, rejection, room, revival and Blink OK")
+
+do
+	local env = {fight={volley_target=yes}, hb={hero_forward=function() return 1,0 end}, rd={shared={}},
+		Entity={IsAlive=yes, IsDormant=no, GetAbsOrigin=function() return {x=0,y=0,z=0} end},
+		Entities={Contains=function(n) return n==1 or not n.removed end}, special=function() return 0 end,
+		origin=function(n) assert(not n.removed) return n.x,n.y end}
+	run(cut("function hb.void_exit_plan","function hb.void_spirit("),env)
+	local ctx={tag="dc_selfplay",hp=1,units={}}
+	for _, y in ipairs({-175,0,175}) do
+		local npc={x=520,y=y}
+		ctx.units[#ctx.units+1]={npc=npc,x=520,y=y}
+	end
+	local function arm() return env.hb.void_exit_plan(1,ctx,1,1,1,275) end
+	local function choose(safe, removed)
+		local p=assert(arm())
+		p.start=1
+		assert(not env.fight.void_portal(p,1.6,safe))
+		ctx.units[1].npc.removed=removed
+		local x,y=env.fight.void_portal(p,1.8,safe)
+		ctx.units[1].npc.removed=nil
+		assert(not env.fight.void_portal(p,1.83,safe))
+		return x,y
+	end
+	local x,y=choose(yes)
+	assert(x==520 and y==0 and not choose(no) and not choose(yes,true))
+	for _,k in ipairs({"kiting","boss_fight","exit_rush","dodge_only"}) do
+		ctx[k]=true
+		assert(not arm())
+		ctx[k]=nil
+	end
+	env.ext,env.run,env.ui,env.spot,env.shared={},{on=true},{fight={Get=yes}},{point_hazard=function() return 0 end},{}
+	env.PILOT,env.wants,env.hp_frac,env.NPC={yielding=no},no,function() return 1 end,{HasModifier=no}
+	env.plates,env.clear_line,env.ORDER={tree_blocked_pt=no,blink_safe=yes},yes,{DOTA_UNIT_ORDER_MOVE_TO_POSITION=5}
+	local moves=0
+	env.Vector=function(a,b,c) return {x=a,y=b,z=c} end
+	local issued,redirected=true,false
+	env.order=function(kind,_,p)
+		assert(kind==5 and p.x==520 and p.y==0)
+		moves=moves+1
+		return issued,p,redirected
+	end
+	run(cut("function ext.void_phase_tick","local function selfplay_on_update_body"),env)
+	local function tick(t) return env.ext.void_phase_tick(1,t) end
+	env.fight.void_phase=arm()
+	assert(not tick(1.57) and not env.fight.void_phase)
+	env.NPC.HasModifier=yes
+	env.fight.void_phase=arm()
+	assert(tick(1.1) and tick(1.7) and tick(1.9) and tick(1.94) and moves==1)
+	for _,pair in ipairs({{env.ext,"foreign_t",1.2},{env.PILOT,"yielding",yes},{env.run,"arrow",true}}) do
+		env.fight.void_phase=arm()
+		assert(tick(1.1) and tick(1.7))
+		local prev=pair[1][pair[2]]
+		pair[1][pair[2]]=pair[3]
+		assert(not tick(1.9) and not env.fight.void_phase and moves==1)
+		pair[1][pair[2]]=prev
+	end
+	local function start()
+		moves=0
+		env.fight.void_phase=assert(arm())
+		assert(tick(1.1) and tick(1.7))
+		return env.fight.void_phase
+	end
+	env.ext.reason,env.ext.last_trigger="manual",9
+	local p=start()
+	env.run.next_order,env.run.next_think=1.92,2
+	assert(tick(1.87) and moves==0 and not p.done and env.run.next_think<=1.93)
+	assert(tick(1.93) and moves==1 and p.done)
+	assert(tick(1.98) and moves==1)
+	env.ext.reason,env.ext.last_trigger,env.run.next_order=nil,nil,nil
+	for _,status in ipairs({false,"kept","nil"}) do
+		p=start()
+		issued=status
+		if status=="nil" then issued=nil end
+		local mob=ctx.units[1].npc
+		mob.x=560
+		assert(tick(1.87) and moves==1 and not p.done)
+		assert(p.mobs[1].x==560 and p.mobs[1].px>600)
+		assert(tick(1.91) and moves==1)
+		issued,mob.x=true,570
+		assert(tick(1.93) and moves==2 and p.done)
+		local expected=570+(570-560)/0.06*0.17
+		assert(p.mobs[1].x==570 and math.abs(p.mobs[1].px-expected)<0.001)
+		assert(tick(1.97) and moves==2)
+		mob.x=520
+	end
+	p=start()
+	issued=false
+	assert(tick(1.861) and tick(1.916) and tick(1.975) and moves==2 and not p.done)
+	p=start()
+	issued,redirected=true,true
+	assert(tick(1.87) and tick(1.94) and moves==1 and not p.done)
+	redirected=false
+	p=start()
+	env.run.next_order=1.99
+	assert(tick(1.87) and tick(1.99) and moves==0)
+	env.run.next_order=nil
+	p=start()
+	env.ext.reason,env.ext.last_trigger="manual",1.8
+	assert(not tick(1.87) and not env.fight.void_phase and moves==0)
+	table.remove(ctx.units)
+	assert(not arm())
+end
+
+print("Void Spirit portal timing, safe fallback and ownership OK")

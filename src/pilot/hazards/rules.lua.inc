@@ -292,11 +292,15 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 end
 
 function H.linear_missing(data)
-	if not data.handle or (data.origin and data.velocity) then return data end
+	if not data.handle or (data.origin and data.velocity and data.source) then return data end
 	local lib = LinearProjectilesManager
 	if type(lib) ~= "table" or type(lib.get_by_handle) ~= "function" then return data end
 	local ok, obj = pcall(lib.get_by_handle, lib, data.handle)
 	if not ok or type(obj) ~= "table" or (obj.handle and obj.handle ~= data.handle) then return data end
+	if obj.source and data.source and obj.source ~= data.source then return data end
+	local source = data.source or obj.source
+	if not source and data.origin and data.velocity then return data end
+	if source and not Entity.IsEntity(source) then return data end
 	local origin, velocity = data.origin or obj.origin, data.velocity or obj.velocity
 	local function valid(v)
 		if type(v) ~= "table" and type(v) ~= "userdata" then return false end
@@ -306,7 +310,7 @@ function H.linear_missing(data)
 	if not valid(origin) or not valid(velocity) then return data end
 	local merged = {}
 	for k, v in pairs(data) do merged[k] = v end
-	merged.origin, merged.velocity = origin, velocity
+	merged.origin, merged.velocity, merged.source = origin, velocity, source
 	return merged
 end
 

@@ -212,6 +212,7 @@ local function read_hud()
 		end
 	end
 	if run.encounter ~= prev_enc then
+		fight.void_phase = nil
 		run.jr_room(prev_enc, run.encounter)
 		run.j_focus, run.j_focus_nm = nil, nil
 		run.plate_avoid, run.plate_entered_at, run.plate_overlap_since, run.plate_lock_until = nil, nil, nil, nil

@@ -118,6 +118,11 @@ local function plan_shop(options, money, inventory, prof)
 					local base_w = item_worth(part.item, prof or {}, 0, part.price or 0)
 					if not base_w then base_w = (part.price or 0) * 0.94 end
 					local pw = base_w * 0.92 + (o.pinned and 140 or 0)
+					local six = ctx.six
+					if six and six.open and six.open[part.item] and six.core[o.item] and not ctx.spike
+						and part.price <= B.item_cost(part.item, 0) * 1.12 then
+						pw = math.max(pw, part.price + 150)
+					end
 					local pin = part.item or ("row:" .. tostring(part.index))
 					local ptag = string.format("шаг->%s:%s",
 						tostring(o.item):gsub("^item_", ""), tostring(pin):gsub("^item_", ""))

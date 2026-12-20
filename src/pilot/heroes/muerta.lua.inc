@@ -53,16 +53,50 @@ function hb.mu_rico(ds, ctx, hx, hy, rng, spirits)
 	end
 	return best, bx, by, hits
 end
+function hb.mu_shot(ds, u, bx, by, ctx)
+	if not Entities.Contains(u.npc) or not Entity.IsAlive(u.npc) then return false end
+	local beh = hb.ab_beh(ds)
+	if has(beh, B_VECTOR) then
+		if dist(u.x, u.y, bx, by) < 2 then bx = u.x + 200 end
+		if has(beh, B_UNIT) then return hb.castvt(ds, u.npc, bx, by, ctx) end
+		return hb.cast_vec(ds, u.x, u.y, bx, by, ctx)
+	elseif has(beh, B_POINT) then
+		return hb.cast_pos(ds, u.x, u.y, ctx)
+	elseif has(beh, B_UNIT) then
+		return hb.cast_tgt(ds, u.npc, ctx)
+	end
+	return false
+end
+local failed_shot_hero, failed_shot_at
 function hb.muerta(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
+	local now = GameRules.GetGameTime()
+	local tried = failed_shot_hero == hero and failed_shot_at == now
+	local one = #units == 1 and units[1]
+	if one and (not one.npc or not Entities.Contains(one.npc) or not Entity.IsAlive(one.npc)) then return false end
+	if not tried and one and ctx.hp >= 0.60 and (one.hits_to_kill or 3) > 1.05
+		and not (one.on_me or ctx.peel or ctx.dodge_only or ctx.kiting or ctx.boss_fight or ctx.dodge_pending)
+		and fight.volley_target(one) then
+		local shot = hb.find_ab(hero, {"muerta_dead_shot", "muerta_dead_shot_dc"}, allow_fn)
+		local d = dist(hx, hy, one.x, one.y)
+		if shot and d <= hb.ab_range(hero, shot, 1000) and hb.ready_ok(hero, shot, ctx) then
+			local speed = special(shot, {"speed"})
+			local eta = fight.cast_delay(shot, 0.15) + d / (speed > 100 and speed or 2000)
+			if hb.magic_finish(hero, one, special(shot, {"damage"}) * 0.95, eta) then
+				local ok, cp, instant = hb.mu_shot(shot, one, one.x * 2 - hx, one.y * 2 - hy, ctx)
+				if ok then return ok, cp, instant end
+				failed_shot_hero, failed_shot_at, tried = hero, now, true
+			end
+		end
+	end
 	local ult = hb.find_ab(hero, {"muerta_pierce_the_veil_dc", "muerta_pierce_the_veil"}, allow_fn)
 	if ult and hb.ready_ok(hero, ult, ctx) and not hb.has_mod(hero, "modifier_muerta_pierce_the_veil_buff") then
 		local flight = hb.rlc(hero, "veilwalkers_shroud")
 		local fr = fighting_range(ctx)
 		local alive, heavy, finish, pressure, incoming = 0, 0, false, false, false
 		for _, u in ipairs(units) do
-			if u.npc and u.visible ~= false and not (u.attack_only or u.immune) and Entity.IsAlive(u.npc) then
+			if u.npc and Entities.Contains(u.npc) and u.visible ~= false and not (u.attack_only or u.immune) and Entity.IsAlive(u.npc) then
 				local d = dist(hx, hy, u.x, u.y)
 				local on_me = false
 				if NPC.GetAttackTarget then
@@ -113,9 +147,9 @@ function hb.muerta(hero, ctx, allow_fn)
 			return hb.cast_pos(sb, x, y, ctx)
 		end
 	end
-	local ds = hb.find_ab(hero, {"muerta_dead_shot"}, allow_fn)
+	if tried then return false end
+	local ds = hb.find_ab(hero, {"muerta_dead_shot", "muerta_dead_shot_dc"}, allow_fn)
 	if ds and hb.ready_ok(hero, ds, ctx) then
-		local beh = hb.ab_beh(ds)
 		local rng = hb.ab_range(hero, ds, 1000)
 		local spirits = hb.rlc(hero, "restless_round") and call and (Ability.GetLevel(call) or 0) > 0
 		local u, bx, by, n = hb.mu_rico(ds, ctx, hx, hy, rng, spirits)
@@ -124,15 +158,9 @@ function hb.muerta(hero, ctx, allow_fn)
 			if not el and (u.hits_to_kill or 3) <= 1.05 and n == 0 then return false end
 			if hb.rlc(hero, "deadeye_flintlocks") and not spirits and not ctx.big and not ctx.kiting and n < 2 and not el
 				and (u.hits_to_kill or 3) <= 2 and dist(hx, hy, u.x, u.y) <= fighting_range(ctx) - 250 then return false end
-			if has(beh, B_VECTOR) then
-				if dist(u.x, u.y, bx, by) < 2 then bx = u.x + 200 end
-				if has(beh, B_UNIT) then return hb.castvt(ds, u.npc, bx, by, ctx) end
-				return hb.cast_vec(ds, u.x, u.y, bx, by, ctx)
-			elseif has(beh, B_POINT) then
-				return hb.cast_pos(ds, u.x, u.y, ctx)
-			elseif has(beh, B_UNIT) then
-				return hb.cast_tgt(ds, u.npc, ctx)
-			end
+			local ok, cp, instant = hb.mu_shot(ds, u, bx, by, ctx)
+			if not ok then failed_shot_hero, failed_shot_at = hero, now end
+			return ok, cp, instant
 		end
 	end
 	return false

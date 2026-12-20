@@ -5,7 +5,7 @@ function hb.vs_pulled(hero, ctx, t, phase, radius)
 	if (hx - pull.x) ^ 2 + (hy - pull.y) ^ 2 > (radius - 30) ^ 2 then return false end
 	local count = 0
 	for _, u in ipairs(ctx.units) do
-		if u.visible ~= false and not u.attack_only and not u.immune then
+		if u.visible ~= false and not u.decoy and not u.attack_only and not u.immune and (u.hp or 1) > 0 then
 			local dx = u.x + (u.vx or 0) * 0.20 - pull.x
 			local dy = u.y + (u.vy or 0) * 0.20 - pull.y
 			local along = dx * pull.nx + dy * pull.ny
@@ -35,6 +35,76 @@ function hb.vs_retreat(hero, ctx, step, hx, hy)
 	if bx then return hb.cast_pos(step, bx, by, ctx) end
 	return false
 end
+function hb.void_exit_plan(hero, ctx, dis, t, phase, radius)
+	if ctx.tag ~= "dc_selfplay" or ctx.hp < 0.72 or ctx.kiting or ctx.trapped or ctx.spotlight or ctx.no_dash
+		or ctx.boss_fight or ctx.exit_rush or ctx.dodge_only or fight.brawl or rd.shared.dc_dodger_pending
+		or phase < 0.55 or phase > 1.2 or radius <= 35 then return end
+	local fx, fy = hb.hero_forward(hero)
+	if not fx or fx * fx + fy * fy < 0.5 then return end
+	local ring = special(dis, {"first_ring_distance_offset"})
+	local count = special(dis, {"portals_per_ring"})
+	if ring <= 0 then ring = 520 end
+	if count <= 0 then count = 6 end
+	if count < 3 or count > 12 or count % 1 ~= 0 or ring > 850 then return end
+	local pos = Entity.GetAbsOrigin(hero)
+	if not pos then return end
+	local mobs = {}
+	for _, u in ipairs(ctx.units) do
+		if fight.volley_target(u) and (pos.x - u.x)^2 + (pos.y - u.y)^2 <= (ring + radius + 650)^2 then
+			if #mobs == 24 then return end
+			mobs[#mobs + 1] = {npc = u.npc}
+		end
+	end
+	if #mobs < 3 then return end
+	return {hero = hero, cast = t, phase = phase, pos = pos, radius = radius, ring = ring,
+		count = count, angle = math.atan(fy, fx), mobs = mobs}
+end
+
+function fight.void_portal(plan, t, safe)
+	local left = plan.phase - (t - plan.start)
+	if plan.done or plan.stopped or left < 0.12 or left > 0.45 then return end
+	local dt = plan.sample and t - plan.sample
+	if dt and (left > 0.24 or t < plan.sample + 0.05 or dt > 0.38) then return end
+	for _, m in ipairs(plan.mobs) do
+		local unit = m.npc
+		if Entities.Contains(unit) and Entity.IsAlive(unit) and not Entity.IsDormant(unit) then
+			local x, y = origin(unit)
+			m.px, m.py = x, y
+			if dt and m.x then
+				local dx, dy = x - m.x, y - m.y
+				if dx * dx + dy * dy < (650 * dt)^2 then
+					m.px, m.py = x + dx * left / dt, y + dy * left / dt
+				end
+			end
+			m.x, m.y = x, y
+		else
+			m.x, m.y, m.px, m.py = nil, nil, nil, nil
+		end
+	end
+	plan.sample = t
+	if not dt then return end
+	local function hits(x, y, r)
+		local total = 0
+		for _, m in ipairs(plan.mobs) do
+			if m.px and (x - m.px)^2 + (y - m.py)^2 <= r * r then total = total + 1 end
+		end
+		return total
+	end
+	local pos = plan.pos
+	local best = math.max(2, hits(pos.x, pos.y, plan.radius + 15) + 1)
+	local bx, by
+	for i = 0, plan.count - 1 do
+		local a = plan.angle + 2 * math.pi * i / plan.count
+		local x, y = pos.x + plan.ring * math.cos(a), pos.y + plan.ring * math.sin(a)
+		local n = hits(x, y, plan.radius - 35)
+		if n > best and hits(x, y, 140) < 3 and hits(x, y, 350) <= 4 and safe(x, y, pos.z) then
+			bx, by, best = x, y, n
+		end
+	end
+	if not bx then plan.stopped = true end
+	return bx, by
+end
+
 function hb.void_spirit(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
@@ -54,7 +124,10 @@ function hb.void_spirit(hero, ctx, allow_fn)
 	end
 	if dis and (risk or hb.vs_pulled(hero, ctx, now, phase, radius)) and hb.ready_ok(hero, dis, ctx) then
 		hb.void_pull = nil
-		return hb.cast_nt(dis, ctx)
+		local plan = not risk and hb.void_exit_plan(hero, ctx, dis, now, phase, radius)
+		local ok, cp, inst = hb.cast_nt(dis, ctx)
+		fight.void_phase = ok and plan or nil
+		return ok, cp, inst
 	end
 	local rp = hb.find_ab(hero, {"void_spirit_resonant_pulse_dc", "void_spirit_resonant_pulse"}, allow_fn)
 	if rp and hb.ready_ok(hero, rp, ctx) and hb.future_hits(units, hx, hy, hb.radius(rp, 500), fight.cast_delay(rp, 0)) >= 1 then

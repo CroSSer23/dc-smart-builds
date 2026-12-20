@@ -42,6 +42,28 @@ local function wheel_intersections(add,lanes,hx,hy,t,ux,uy,mid,half_w)
 	end
 end
 
+function D.fire_tangents(list, hx, hy, hull, t, add)
+	local dx, dy, radius, nearest
+	for _, h in ipairs(list) do
+		if h.burn and h.sh == "zone" and h.x and h.y and h.r and h.r > 0 and (not h.t_exp or h.t_exp > t) then
+			local x, y = h.x - hx, h.y - hy
+			local r = h.r + hull + 16
+			local d2 = x*x + y*y
+			local length2 = d2 - r*r
+			if length2 > 0 and length2 < 560^2 and (not nearest or d2 < nearest) then
+				dx, dy, radius, nearest = x, y, r, d2
+			end
+		end
+	end
+	if not nearest then return end
+	local length = math.sqrt(nearest - radius*radius)
+	local scale = math.max(310, math.min(590, length + 85)) / nearest
+	for side = -1, 1, 2 do
+		local offset = side * radius
+		add(hx + scale * (length*dx - offset*dy), hy + scale * (length*dy + offset*dx), 430)
+	end
+end
+
 local function build_candidates(hx, hy, hull, q, ctx, spot_sz, t, tether_anchor, lanes, ms)
 	local cands = {}
 	local n = 0
@@ -67,6 +89,9 @@ local function build_candidates(hx, hy, hull, q, ctx, spot_sz, t, tether_anchor,
 	end
 
 	local pri = q.primary
+	if pri and (pri.bounce or pri.burn) then
+		D.fire_tangents(HAZ.active_list(), hx, hy, hull, t, add)
+	end
 	if pri and (pri.pugna_ray or pri.pugna_warning) then pugna_gaps(add,hx,hy,hull,t,pri) end
 	local d_out = math.max(64, (q.max_dout or 120) + 40)
 

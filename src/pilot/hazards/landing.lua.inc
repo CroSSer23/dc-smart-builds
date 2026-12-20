@@ -109,6 +109,7 @@ function H.on_particle_create(data)
 		merge_calldown = rule.merge_calldown == true,
 		static_beam = rule.static_beam == true,
 		sharp_warning = rule.pat == "hoodwink_sharpshooter_range_finder",
+		burn = rule.pat == "cogliacci_bounce_burn",
 		follow_ent = rule.follow_ent == true,
 		src_is_thinker = (ent ~= nil and safe_uname(ent) == "npc_dota_thinker"),
 		exact_tti = rule.exact_tti == true,

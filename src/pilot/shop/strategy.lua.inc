@@ -168,8 +168,8 @@ function B.wanted_list()
 	return out
 end
 
-function B.strat_can_drain(c)
-	if not c.attack or c.spike or (c.share and c.share < 0.24) or (c.uptime and c.uptime < 0.20) then return false end
+function B.strat_can_drain(c, physical)
+	if not (c.attack or physical) or c.spike or (c.share and c.share < 0.24) or (c.uptime and c.uptime < 0.20) then return false end
 	return not c.aps or c.aps == 0 or c.aps >= 0.65
 end
 
