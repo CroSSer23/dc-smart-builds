@@ -1,0 +1,282 @@
+function B.trigger_reroll(way)
+	local panel = shop.specials and shop.specials.reroll_panel
+	if not (panel and panel:IsValid()) then
+		panel = Panorama.GetPanelByName("DotaHud", false)
+	end
+	if not (panel and panel:IsValid()) then return false end
+	local js = (way == 2) and B.REROLL_JS_2 or B.REROLL_JS_1
+	return B.run_shop_script(js, panel)
+end
+
+B.CLICK_SOCKET_JS = [[
+try {
+  var p = $.GetContextPanel();
+  if (p && p.IsValid && p.IsValid() && p.visible !== false) {
+    var target = p;
+    var pt = p.paneltype || '';
+    if (pt !== 'Button' && pt !== 'TextButton' && p.GetChildCount) {
+      var n = p.GetChildCount();
+      for (var i = 0; i < n; i++) {
+        var ch = p.GetChild(i);
+        if (ch && ch.visible !== false && (ch.paneltype === 'Button' || ch.paneltype === 'TextButton')) {
+          target = ch; break;
+        }
+      }
+    }
+    $.DispatchEvent('Activated', target, 'mouse');
+  }
+} catch (e) {}
+]]
+
+B.CLICK_CELL_JS = [[
+try {
+  var p = $.GetContextPanel();
+  for (var c = p ? p.GetParent() : null, d = 0; c && d < 6; c = c.GetParent(), d++) {
+    if (!c.IsValid() || c.visible === false || c.enabled === false || c.BHasClass('EmptySlot')) break;
+    if (c.BHasClass('InventoryCell') || c.BHasClass('AutoSocketTarget')) {
+      if (c.BHasClass('AutoSocketTarget') && !c.BHasClass('InvalidTarget')) $.DispatchEvent('Activated', c, 'mouse');
+      break;
+    }
+  }
+} catch (e) {}
+]]
+
+B.CLOSE_GRID_JS = [[
+try {
+  var grid = $.GetContextPanel();
+  if (grid && grid.IsValid && grid.IsValid()) {
+    var closed = false;
+    var ids = ['CloseButton', 'CancelButton', 'ExitButton', 'DismissButton', 'Close'];
+    for (var i = 0; i < ids.length; i++) {
+      var b = grid.FindChildTraverse ? grid.FindChildTraverse(ids[i]) : null;
+      if (b && b.IsValid && b.IsValid() && b.visible !== false && b.enabled !== false) {
+        $.DispatchEvent('Activated', b, 'mouse');
+        closed = true;
+        break;
+      }
+    }
+    if (!closed) {
+      var gp = grid.GetParent ? grid.GetParent() : null;
+      var searchRoot = gp || grid;
+      var gr = grid.GetPositionWithinWindow ? grid.GetPositionWithinWindow() : {x: 0, y: 0};
+      var gw = grid.actuallayoutwidth || 0;
+      var bestBtn = null, bestScore = -1e9;
+      var walk = function(p, d) {
+        if (!p || d > 4 || p.visible === false) return;
+        var pid = (p.id || '').toLowerCase();
+        var pt = p.paneltype || '';
+        if (pid === 'inventorygrid') return;
+        if ((pt === 'Button' || pt === 'TextButton') || pid.indexOf('close') !== -1 || pid.indexOf('cancel') !== -1) {
+          var pw = p.actuallayoutwidth || 0, ph = p.actuallayoutheight || 0;
+          if (pw >= 16 && pw <= 88 && ph >= 16 && ph <= 88 && p.enabled !== false) {
+            var pos = p.GetPositionWithinWindow ? p.GetPositionWithinWindow() : {x: 0, y: 0};
+            var isClose = (pid.indexOf('close') !== -1 || pid.indexOf('cancel') !== -1) ? 5000 : 0;
+            var sc = isClose + (pos.x - gr.x) - (pos.y - gr.y) * 2;
+            if (isClose > 0 || (gw > 200 && pos.x >= gr.x + gw * 0.72 && pos.y <= gr.y + 120)) {
+              if (sc > bestScore) { bestScore = sc; bestBtn = p; }
+            }
+          }
+        }
+        var n = p.GetChildCount ? p.GetChildCount() : 0;
+        for (var i = 0; i < n; i++) walk(p.GetChild(i), d + 1);
+      };
+      walk(grid, 0);
+      if (!bestBtn && searchRoot !== grid) walk(searchRoot, 0);
+      if (bestBtn) {
+        $.DispatchEvent('Activated', bestBtn, 'mouse');
+        closed = true;
+      }
+    }
+    if (!closed) {
+      try { $.DispatchEvent('Cancel', grid); } catch (e2) {}
+      try { $.DispatchEvent('UIPopupButtonClicked', grid); } catch (e3) {}
+    }
+  }
+} catch (e) {}
+]]
+
+B.HIDE_GRID_JS = [[
+try {
+  var grid = $.GetContextPanel();
+  if (grid && grid.IsValid && grid.IsValid() && grid.BHasClass && grid.BHasClass('ShowGrid')) {
+    grid.RemoveClass('ShowGrid');
+  }
+} catch (e) {}
+]]
+
+B.OPEN_LOOSE_AUG_JS = [[
+(function() {
+  var hud = $.GetContextPanel(), idx = __DC_IDX__;
+  try {
+    function has(p, c) { return p && p.BHasClass && p.BHasClass(c); }
+    function visible(p) {
+      for (var q = p; q && q !== hud; q = q.GetParent()) {
+        if (!q.IsValid() || q.visible === false || q.actualopacity <= 0.05 ||
+            has(q,'EmptyStash') || has(q,'NoStash') || has(q,'EmptyAugment') ||
+            has(q,'Hidden') || has(q,'Collapsed') || has(q,'IsTool') ||
+            has(q,'Eldritch') || has(q,'Empty') || has(q,'ShopPanel') ||
+            q.id === 'InventoryAugmentGrid' || q.id === 'NPCDialogPanel') return false;
+      }
+      return p.enabled !== false && p.actuallayoutwidth !== 0 && p.actuallayoutheight !== 0;
+    }
+    function children(root, cls) {
+      return root.FindChildrenWithClassTraverse ? root.FindChildrenWithClassTraverse(cls) : [];
+    }
+    function add(p) {
+      if (p && visible(p) && !children(p,'Eldritch').length && !children(p,'EmptyAugment').length &&
+          !children(p,'IsTool').length && list.indexOf(p) < 0) list.push(p);
+    }
+    var list = [];
+    children(hud,'StashEntry').forEach(function(p) {
+      if (has(p,'IsAugment')) add(p);
+    });
+    if (!list.length) {
+      children(hud,'AugmentStashPile').forEach(function(pile) {
+        children(pile,'StashPileImage').forEach(add);
+      });
+    }
+    if (!list.length) {
+      ['LooseAugment','PendingAugment','FreeAugment','UnassignedAugment','HeldAugment','AugmentPickup'].forEach(function(id) {
+        add(hud.FindChildTraverse(id));
+        children(hud,id).forEach(add);
+      });
+    }
+    if (!list.length) return;
+    $.DispatchEvent('Activated', list[idx % list.length], 'mouse');
+  } catch (e) {}
+})();
+]]
+
+function B.loose_aug_js(idx)
+	return (B.OPEN_LOOSE_AUG_JS:gsub("__DC_IDX__", tostring(math.floor(idx or 0)), 1))
+end
+
+function B.open_loose_ui(key, t)
+	B.loose_open_tries = B.loose_open_tries or {}
+	local n = B.loose_open_tries[key] or 0
+	if n >= 3 then return false end
+	if t < (B.loose_ui_next or 0) then return true end
+	local ok_h, hud = pcall(Panorama.GetPanelByName, "DotaHud", false)
+	if not (ok_h and hud) then return false end
+	B.loose_open_tries[key] = n + 1
+	B.loose_ui_next = t + 2.5
+	pcall(Engine.RunScript, B.loose_aug_js(n), hud)
+	Log.Write(string.format("[Build] Opening loose affix UI (%d/3) for %s", n + 1, tostring(key)))
+	return true
+end
+
+function B.schedule_close_grid(t, delay)
+	B.close_grid_plan = {at = (t or os.clock()) + (delay or 0.35), tries = 0}
+end
+
+function B.close_socket_grid(force_hide)
+	local grid = find("InventoryAugmentGrid")
+	if not grid then return false end
+	local ok_v, val = pcall(grid.IsValid, grid)
+	if not (ok_v and val) then return false end
+	if not grid_open() then return true end
+	if shop_open() then
+		pcall(Engine.RunScript, B.HIDE_GRID_JS, grid)
+	else
+		pcall(Engine.RunScript, B.CLOSE_GRID_JS, grid)
+		if force_hide then
+			pcall(Engine.RunScript, B.HIDE_GRID_JS, grid)
+		end
+	end
+	sockets.next = 0
+	B._inv_grid_c = nil
+	return true
+end
+
+function B.tick_close_grid()
+	local plan = B.close_grid_plan
+	if not plan then return end
+	local t = os.clock()
+	if not grid_open() then
+		B.close_grid_plan = nil
+		sockets.view = nil
+		return
+	end
+	if t < plan.at then return end
+	plan.tries = (plan.tries or 0) + 1
+	B.close_socket_grid(plan.tries >= 3)
+	if plan.tries >= 4 then
+		B.close_grid_plan = nil
+	else
+		plan.at = t + 0.45
+	end
+end
+
+function B.affix_name(aug)
+	if not aug then return nil end
+	local name = item_by_title(aug.title)
+	if not name and aug.ability then
+		if aug.ability:find("^item_dark_carnival_affix_[%w_]+$") then return aug.ability end
+		name = "item_dark_carnival_affix_" .. aug.ability:gsub("^item_dark_carnival_affix_", "")
+	end
+	if name and name:find("^item_dark_carnival_affix_") and ITEM_IDS[name] then return name end
+end
+
+function B.same_augment(a, b)
+	if not a or not b or (a.rarity and b.rarity and a.rarity ~= b.rarity) then return false end
+	local lines = table.concat(a.lines or {}, "\n")
+	local other = table.concat(b.lines or {}, "\n")
+	if lines:find("%S") and other:find("%S") and lines ~= other then return false end
+	local an, bn = B.affix_name(a), B.affix_name(b)
+	if an and bn then return an == bn end
+	if a.title and b.title and a.title:find("%S") then
+		return a.title == b.title and a.ability ~= nil and a.ability == b.ability
+	end
+	if not a.ability or a.ability == "" or a.ability ~= b.ability then return false end
+	return lines:find("%S") ~= nil and lines == other
+end
+
+function B.local_scroll(hero, aug, before)
+	local name = B.affix_name(aug)
+	if not hero or not (name or before) then return nil end
+	local found
+	for slot = 0, 8 do
+		local it = NPC.GetItemByIndex(hero, slot)
+		local nm = it and Ability.GetName(it)
+		if nm and (nm == name or (not name and nm:find("^item_dark_carnival_affix_"))) and not (before and before[Entity.GetIndex(it)]) then
+			if found and not name then return nil end
+			found = found or it
+		end
+	end
+	return found
+end
+
+function B.live_affix(idx, expected, name)
+	local ent = Entity.Get(idx)
+	if not ent or ent ~= expected or not Entities.Contains(ent) then return nil end
+	local actual = Ability.GetName(ent)
+	if actual and (actual == name or (not name and actual:find("^item_dark_carnival_affix_"))) then return ent end
+end
+
+function B.prune_socket_queue(hero, idx, affix)
+	local queue = B.loose_queue or {}
+	local slotted = {}
+	if affix then
+		slotted[idx] = affix
+	elseif #queue > 0 and B.seen_affixes then
+		local equipped, checked = {}, {}
+		for slot = 0, 5 do
+			local item = NPC.GetItemByIndex(hero, slot)
+			if item and Entities.Contains(item) then equipped[item] = true end
+		end
+		for _, queued in ipairs(queue) do
+			if not checked[queued] then
+				checked[queued] = true
+				local ent = B.live_affix(queued, B.seen_affixes[queued])
+				if ent and equipped[Entity.GetOwner(ent)] then slotted[queued] = ent end
+			end
+		end
+	end
+	if not next(slotted) then return end
+	B.slotted_affixes = B.slotted_affixes or {}
+	for key, ent in pairs(slotted) do B.slotted_affixes[key] = ent end
+	for i = #queue, 1, -1 do
+		if slotted[queue[i]] then table.remove(queue, i) end
+	end
+end
+

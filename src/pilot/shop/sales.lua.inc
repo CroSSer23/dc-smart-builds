@@ -1,0 +1,357 @@
+function B.sale_present(hero, job)
+	if not Entity.IsAlive(hero) then return true end
+	for slot = 0, 16 do
+		local it = NPC.GetItemByIndex(hero, slot)
+		if it and (it == job.item or Entity.GetIndex(it) == job.idx) then return true end
+	end
+	return false
+end
+
+function B.settle_swap(t)
+	local job = buyer.sale
+	if not job then return false end
+	if t < job.poll then return true end
+	local hero = Heroes.GetLocal()
+	if hero ~= job.hero or job.visit ~= buyer.visit then
+		buyer.sale, buyer.sale_blocked = nil, true
+		return false
+	end
+	job.poll = t + 0.10
+	local ok, present = pcall(B.sale_present, hero, job)
+	if not ok or present then
+		job.absent = nil
+	elseif not job.absent then
+		job.absent = t
+	elseif t - job.absent >= 0.075 and (job.event or t - job.started >= 0.35) then
+		buyer.sale = nil
+		buyer.swaps = (buyer.swaps or 0) + 1
+		buyer.next_swap_t = t + 3.0
+		buyer.skip[job.card] = nil
+		buyer.plan_logged = false
+		shop.next = 0
+		Log.Write("[Build] Продажа подтверждена: " .. tostring(job.nm))
+		return false
+	end
+	if t - job.started < 1.6 then return true end
+	buyer.sale, buyer.sale_blocked = nil, true
+	buyer.plan_logged = false
+	shop.next = 0
+	Log.Write("[Build] Продажа не подтверждена: " .. tostring(job.nm) .. " — замены в этой лавке выключены")
+	return false
+end
+
+function B.try_swap_weak_slot(money, final_s, t)
+	if buyer.sale or buyer.sale_blocked then return false end
+	local min_gold = final_s and 4500 or 6500
+	if (money or 0) < min_gold then return false end
+	if (buyer.swaps or 0) >= 2 or t < (buyer.next_swap_t or 0) then return false end
+	local st = shop.state
+	local cap = B.max_items_cap()
+	if not st or B.owned_cap_count(st) < cap then return false end
+	for _, cr in ipairs((shop.specials and shop.specials.crafts) or {}) do
+		local ck = (cr.item or cr.kind or "?") .. ":" .. tostring(cr.slot or cr.index or 0)
+			if not buyer.skip[ck] and cr.cost and cr.cost >= 0 and money >= cr.cost and not buyer.craft_disabled then
+			return false
+		end
+	end
+	local hero = Heroes.GetLocal()
+	local player = Players and Players.GetLocal and Players.GetLocal() or nil
+	if not (hero and player and Entity.IsAlive(hero)) then return false end
+
+	local best_card, best_cs = nil, -math.huge
+	local free_now = B.free_total_slots()
+	for _, o in ipairs(shop.offers or {}) do
+		local k = (o.item or "?") .. ":" .. tostring(o.slot or 0)
+		if o.item and o.parts and o.slot ~= nil and not buyer.skip[k]
+			and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and not B.EARLY_JUNK[o.item]
+			and not (B.REMOVED_742 and B.REMOVED_742[o.item])
+			and B.count_owned(o.item) == 0 then
+			local od = ITEM_DATA[o.item]
+			local is_dup_boot = od and od.boots == true and B.owned_boot_branch(shop.counts) ~= nil
+			local need_g = math.max(o.cost or 0, o.parts_sum or 0)
+			local full_c = B.item_cost(o.item, need_g)
+			local mult = o.mult or 0
+			local curse_bad = (o.aug_fit == "curse") and not o.is_core
+			if (not is_dup_boot) and (not curse_bad) and full_c >= 3800 and need_g > 0 and money >= need_g
+				and mult >= 1.05 and B.all_parts_buyable(o) then
+				local _, _, _, non_rec_miss = B.card_part_counts(o)
+				local req_slots = math.max(1, non_rec_miss or 1)
+				if (free_now + 1) >= req_slots then
+					local sc = full_c * mult + (o.is_core and 1800 or 0)
+					if sc > best_cs then best_card, best_cs = o, sc end
+				end
+			end
+		end
+	end
+	if not best_card then return false end
+	local new_c = B.item_cost(best_card.item, best_card.cost or 0)
+
+	local filled_by_slot = {}
+	local gview = B.read_grid and B.read_grid(true) or nil
+	if not (gview and gview.cells) then return false end
+	if gview and gview.cells then
+		for _, cell in ipairs(gview.cells) do
+			if cell.slot ~= nil then
+				local f = 0
+				for _, sock in ipairs(cell.sockets or {}) do
+					if not sock.empty then f = f + (((B.orb_on() and B.orb_affix(sock)) or (sock.rarity or 1) >= 3) and 9 or 1) end
+				end
+				filled_by_slot[cell.slot] = f
+			end
+		end
+	end
+
+	local boot_br = B.owned_boot_branch(shop.counts)
+	local victim, victim_nm, victim_c, victim_pri = nil, nil, 0, -math.huge
+	for slot = 0, 8 do
+		local it = NPC.GetItemByIndex(hero, slot)
+		if it then
+			local nm = Ability.GetName(it)
+			if nm and B.is_cap_item(nm, it) then
+				local d = ITEM_DATA[nm]
+				local is_boot = d and d.boots == true
+				local ok_c, ic = pcall(Item.GetCost, it)
+				local oc = B.item_cost(nm, (ok_c and tonumber(ic)) or 1500)
+				local used_by_card = B.is_part_of and B.is_part_of(nm, best_card.item, 1)
+				local filled = filled_by_slot[slot] or 0
+				if (not is_boot) and (not used_by_card) and oc < 2400 and filled <= 1 then
+					local wrong_boot = B.is_wrong_boot_sibling(nm, boot_br, shop.counts)
+					local dup_base = B.has_finished_parent_of(nm, shop.counts) ~= nil
+					local is_raw = B.is_raw_component(nm)
+					local is_junk = B.EARLY_JUNK[nm] == true
+					local pri = nil
+					if (wrong_boot or dup_base) and new_c >= 3800 then
+						pri = 5000 - filled * 800 - oc
+					elseif (is_raw or is_junk) and oc <= 1500 and filled == 0 then
+						pri = 4200 - oc
+					elseif (is_raw or is_junk) and oc <= 1400 and filled == 1 and money >= 9000 and new_c >= oc + 3000 then
+						pri = 3000 - oc
+					elseif filled == 0 and oc <= 1950 and (best_card.mult or 0) >= 1.15 and new_c >= 4400
+						and ((final_s and money >= 7500) or money >= 11000) then
+						pri = 2200 - oc
+					end
+					if pri and pri > victim_pri then
+						victim, victim_nm, victim_c, victim_pri = it, nm, oc, pri
+					end
+				end
+			end
+		end
+	end
+	if not victim then return false end
+
+	if not best_card.pinned and ui.auto_pin and ui.auto_pin:Get() then
+		local ok_pin, pinned = pcall(B.send_lock_item, best_card.slot, best_card.item, true)
+		if not (ok_pin and pinned) then return false end
+		best_card.pinned = true
+	end
+	local sell_ord = Enum.UnitOrder and Enum.UnitOrder.DOTA_UNIT_ORDER_SELL_ITEM or 17
+	local issuer = Enum.PlayerOrderIssuer and Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY or 3
+	buyer.sale = {item = victim, idx = Entity.GetIndex(victim), hero = hero, visit = buyer.visit, started = t, poll = t + 0.12,
+		card = (best_card.item or "?") .. ":" .. tostring(best_card.slot or 0), nm = victim_nm}
+	local ok_sell, accepted = pcall(Player.PrepareUnitOrders, player, sell_ord, nil, Vector(0, 0, 0), victim, issuer, hero, false, false, false, true, "dc_build")
+	if ok_sell and accepted ~= false then
+		Log.Write(string.format("[Build] Замена слабого слота: продаём %s (%dg) ради %s (%dg, gold=%d)",
+			victim_nm:gsub("^item_", ""), math.floor(victim_c),
+			best_card.item:gsub("^item_", ""), math.floor(new_c), math.floor(money)))
+		return true
+	end
+	buyer.sale = nil
+	buyer.next_swap_t = t + 1.0
+	return false
+end
+
+function build.OnUnitInventoryUpdated(unit)
+	if not unit or unit ~= Heroes.GetLocal() then return end
+	if buyer.sale and buyer.sale.hero == unit then buyer.sale.event = true end
+	if dialog and dialog.npc == SHOPKEEPER then shop.next = math.min(shop.next or 0, os.clock() + 0.12) end
+end
+
+function B.underbuilt(money)
+	local st = shop.state
+	return money >= 3500 and st ~= nil and (st.free or 0) >= 2 and B.owned_cap_count(st) < B.max_items_cap()
+end
+
+function B.free_search_ok(sp, st, can_socket)
+	local open = false
+	for _, o in ipairs(shop.offers or {}) do
+		if not o.item then return false end
+		if not o.pinned then
+			open = true
+			if not B.NEVER_BUY[o.item] and B.count_owned(o.item) == 0 and o.aug_fit ~= "curse"
+				and (o.is_core or o.is_ach_relic or o.is_ach_relic_part or (o.mult or 0) >= 1
+				or (buyer.crafted_items and buyer.crafted_items[o.item])
+				or B.path_step(shop.view, o.item) or B.plan_index(o.item)) then
+				return false
+			end
+		end
+	end
+	if sp and not sp.aug_pinned and can_socket then
+		for _, sc in ipairs(sp.scrolls or {}) do
+			if not sc.is_curse and sc.top_scroll then return false end
+		end
+	end
+	return open
+end
+
+function B.search_before_purchase(p, money)
+	if not (p and ui.free_search and ui.free_search:Get() and ui.auto_reroll and ui.auto_reroll:Get()) then return false end
+	local sp = shop.specials
+	if not (sp and sp.reroll_ready and sp.reroll == 0 and sp.reroll_panel and sp.reroll_panel:IsValid()) then return false end
+	if buyer.reroll_blocked or shop.save_target or (buyer.free_rerolls or 0) >= 6 or B.is_final_shop() or not B.underbuilt(money) then return false end
+	if not p.item or (p.kind ~= nil and p.kind ~= "offer") or (p.cost or 0) < money * 0.60 or not B.is_cap_item(p.item)
+		or p.pinned or p.is_core or p.is_upgrade or p.is_ach_relic or p.is_ach_relic_part or TOOL_GOLD[p.item]
+		or (ITEM_DATA[p.item] or {}).boots or B.path_step(shop.view, p.item) or B.plan_index(p.item)
+		or (buyer.crafted_items and buyer.crafted_items[p.item]) then return false end
+	for _, o in ipairs(shop.picked or {}) do
+		if o.item and (o.is_core or B.path_step(shop.view, o.item) or B.plan_index(o.item)) then return false end
+	end
+	return true
+end
+
+function B.can_reroll(money, life, want_max_life)
+	if not (ui.auto_reroll and ui.auto_reroll:Get()) then return false, nil end
+	if buyer.reroll_blocked then return false, nil end
+	local final_s = B.is_final_shop()
+	local counts = shop.counts or {}
+	for _, o in ipairs(shop.offers or {}) do
+		if o.pinned and o.item and o.parts and o.slot ~= nil and not B.NEVER_BUY[o.item] then
+			local k = (o.item or "?") .. ":" .. tostring(o.slot or 0)
+			if not buyer.skip[k] and B.count_owned(o.item) == 0 then
+				local need_g = math.max(o.cost or 0, o.parts_sum or 0)
+				local owned_all = math.max(B.card_part_counts(o), B.effective_owned_parts(o, counts))
+				local has_pair = B.owned_pair_upgrade(o.item, counts, shop.view) ~= nil
+				if need_g > 0 and money >= need_g and ((o.mult or 0) >= 0.80 or o.is_ach_relic or o.is_ach_relic_part)
+					and B.cap_allows(o.item, owned_all, shop.state, o.is_core, o.cost, has_pair, true, shop.view, o.orb)
+					and B.all_parts_buyable(o) and B.slots_can_fit(o) then
+					return false, nil
+				end
+			end
+		end
+	end
+	if not final_s and shop.save_target and shop.save_target.kind ~= "craft" and not shop.save_target.pinned then
+		return false, nil
+	end
+	local sp = shop.specials
+	if not (sp and sp.reroll_ready and sp.reroll ~= nil and sp.reroll_panel and sp.reroll_panel:IsValid()) then
+		return false, nil
+	end
+	local cost = sp.reroll
+	if cost ~= 0 and ((ui.no_paid_reroll and ui.no_paid_reroll:Get()) or (ui.free_search and ui.free_search:Get())) then return false, nil end
+	if cost > 0 and B.current_round() <= 0 then return false, nil end
+	if cost < 0 or cost > money then return false, nil end
+	local st = shop.state
+	local cap_n = B.owned_cap_count(st)
+	local phase = B.build_phase(st, shop.view)
+	local paid = buyer.rerolls or 0
+	local has_open_sockets = st and (st.empty_sockets or 0) > 0 and (final_s or not (B.sockets_full_sig and B.sockets_full_sig == B.inv_signature()))
+	local pinned_offers, unpinned_offers = 0, 0
+	for _, o in ipairs(shop.offers or {}) do
+		if o.item then
+			if o.pinned then pinned_offers = pinned_offers + 1 else unpinned_offers = unpinned_offers + 1 end
+		end
+	end
+	local aug_pinned = sp.aug_pinned == true
+	if cost == 0 then
+		if (buyer.free_rerolls or 0) >= 6 then return false, nil end
+		if ui.free_search and ui.free_search:Get() then
+			if B.free_search_ok(sp, st, has_open_sockets) then return true, 0 end
+			return false, nil
+		end
+		if unpinned_offers == 0 and (aug_pinned or not has_open_sockets) then return false, nil end
+		local any_buyable_now = false
+		for _, o in ipairs(shop.offers or {}) do
+			if o.item and not o.pinned then
+				local need = math.max(o.cost or 0, o.parts_sum or 0)
+				if need > 0 and money >= need then any_buyable_now = true break end
+			end
+		end
+		local aug_use = has_open_sockets and not aug_pinned
+		if not any_buyable_now and not aug_use then return false, nil end
+		if pinned_offers >= 2 and unpinned_offers <= 1 and not aug_use then return false, nil end
+		return true, 0
+	end
+	if final_s and has_open_sockets and not aug_pinned then
+		local loose_n = 0
+		for nm, c in pairs(st.counts or {}) do
+			if type(nm) == "string" and nm:find("^item_dark_carnival_affix_") then loose_n = loose_n + (tonumber(c) or 0) end
+		end
+		if (st.empty_sockets or 0) > loose_n and paid < 25 and cost <= money then
+			Log.Write(string.format("[Build] Финал: реролл ради примочек (пустых сокетов %d, свитков на руках %d, реролл за %d, золото %d, рероллов %d)",
+				math.floor(st.empty_sockets or 0), math.floor(loose_n), math.floor(cost), math.floor(money), math.floor(paid)))
+			return true, cost
+		end
+	end
+	if (not final_s and (money < 1200 or (money - cost) < 750))
+		or (final_s and (money < 1000 or (money - cost) < 600)) then
+		return false, nil
+	end
+	if unpinned_offers == 0 then
+		if not (has_open_sockets and not aug_pinned and money >= (final_s and 1800 or 3200)) then
+			return false, nil
+		end
+	elseif pinned_offers >= 2 and unpinned_offers <= 1 then
+		local hunting_scroll = phase == "affixes" and has_open_sockets and not aug_pinned and money >= 2600
+		local rich_single = (final_s and money >= 2600) or (money >= 5500 and (money - cost) >= 3200)
+		if not hunting_scroll and not rich_single then
+			return false, nil
+		end
+	end
+	if not final_s then
+		for _, cr in ipairs(sp.crafts or {}) do
+			if cr.cost and cr.cost > 0 and money < cr.cost + 900 then
+				return false, nil
+			end
+		end
+		if shop.save_target and shop.save_target.cost and (shop.save_target.cost - money) <= 850 then
+			return false, nil
+		end
+		local last_life = want_max_life and life and not life.unknown and (life.total or 0) > 0 and (life.filled or 0) <= 1
+		if last_life and life.price and money < life.price
+			and money >= life.price * 0.72 and (life.price - money) <= 1100 then
+			return false, nil
+		end
+	end
+	if final_s then
+		local max_f = money >= 6000 and 12 or 6
+		local max_fc = money >= 6000 and 2000 or 1200
+		if money >= 1200 and paid < max_f and cost <= math.min(max_fc, money * 0.24) and (money - cost) >= 700 then
+			return true, cost
+		end
+		return false, nil
+	end
+	if phase == "affixes" and has_open_sockets then
+		local max_ap = money >= 9000 and 8 or 4
+		if money >= 1600 and paid < max_ap and cost <= math.min(900, money * 0.16) and (money - cost) >= 900 then
+			return true, cost
+		end
+		if money < 2400 then return false, nil end
+	elseif cap_n >= B.max_items_cap() and money < 2400 then
+		return false, nil
+	end
+	if st and (st.free or 0) <= 0 and (st.bp_free or 0) <= 0 and phase ~= "affixes" and money < 4200 then
+		return false, nil
+	end
+	local all_weak = unpinned_offers >= 2
+	for _, o in ipairs(shop.offers or {}) do
+		if not o.pinned and (o.is_core or (o.mult or 0) >= 0.96) and o.aug_fit ~= "curse" then
+			all_weak = false
+			break
+		end
+	end
+	if money >= 18000 then
+		if paid < 12 and cost <= math.min(2400, money * 0.12) and (money - cost) >= 6500 then return true, cost end
+	elseif money >= 11000 then
+		if paid < 8 and cost <= math.min(1600, money * 0.14) and (money - cost) >= 4800 then return true, cost end
+	elseif money >= 7000 then
+		if paid < 6 and cost <= math.min(1200, money * 0.16) and (money - cost) >= 3400 then return true, cost end
+	elseif money >= 4500 then
+		if paid < 4 and cost <= math.min(800, money * 0.14) and (money - cost) >= 2600 then return true, cost end
+	elseif money >= 2800 then
+		if paid < 3 and cost <= math.min(phase == "upgrade" and 650 or 500, money * (phase == "upgrade" and 0.16 or 0.13)) and (money - cost) >= 1700 then return true, cost end
+	elseif money >= 1400 and unpinned_offers >= 2 and (all_weak or (st and (st.real_items or 0) <= 2)) then
+		local max_p = all_weak and 2 or 1
+		if paid < max_p and cost <= math.min(220, money * 0.12) and (money - cost) >= 1000 then return true, cost end
+	end
+	return false, nil
+end
+
