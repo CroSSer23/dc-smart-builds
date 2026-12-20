@@ -1,0 +1,98 @@
+local suite = {}
+local __names = {}
+for _, m in ipairs(__modules) do
+	for key, value in pairs(m[2]) do
+		if type(value) == "function" and key:sub(1, 2) == "On" then __names[key] = true end
+	end
+end
+local __err_at, __err_msg, __err_n = {}, {}, {}
+local __rt = {shared = __require("assets.dc_shared"), slow_at = {}, busy_at = {}, busy = {}, calls = {}, from = os.clock()}
+function __rt.wait_dash(t)
+	local sh = __rt.shared
+	local start = sh.leaving_at
+	if not start then return false end
+	local age = t - start
+	if age >= 0 and age < 2.5 then
+		if age < 0.35 or t < (sh.exit_poll_at or 0) then return true end
+		sh.exit_poll_at = t + 0.12
+		local ok, playing = pcall(Engine.IsInGame)
+		if not ok then return true end
+		if playing then
+			local got, state = pcall(GameRules.GetGameState)
+			local gs = Enum.GameState
+			if not got or not (state == gs.DOTA_GAMERULES_STATE_HERO_SELECTION or state == gs.DOTA_GAMERULES_STATE_GAME_IN_PROGRESS) then return true end
+		else
+			local read, ready = pcall(function()
+				local p = Panorama.GetPanelByName("DotaDashboard", false)
+				return p and p:IsValid() and p:IsVisible()
+			end)
+			if not read or not ready then
+				sh.dash_since = nil
+				return true
+			end
+			sh.dash_since = sh.dash_since or t
+			if t - sh.dash_since < 0.25 then return true end
+		end
+	end
+	sh.leaving_at, sh.exit_poll_at, sh.dash_since = nil, nil, nil
+	return false
+end
+for name in pairs(__names) do
+	local fns, keys = {}, {}
+	for i = 1, #__modules do
+		local m = __modules[i]
+		local fn = m[2][name]
+		if type(fn) == "function" then
+			local k = #fns + 1
+			fns[k] = fn
+			keys[k] = m[1] .. "." .. name
+		end
+	end
+	local n = #fns
+	local ui_tick = name == "OnUpdate" or name == "OnUpdateEx" or name == "OnFrame" or name == "OnDraw"
+	suite[name] = function(...)
+		if ui_tick and __rt.shared.leaving_at and __rt.wait_dash(os.clock()) then return end
+		local result
+		for i = 1, n do
+			if ui_tick and __rt.shared.leaving_at then break end
+			local t0 = os.clock()
+			local ok, r = pcall(fns[i], ...)
+			local key = keys[i]
+			local dt = os.clock() - t0
+			local busy = __rt.busy
+			busy[key] = (busy[key] or 0) + dt
+			__rt.calls[key] = (__rt.calls[key] or 0) + 1
+			if dt > 0.05 and t0 >= (__rt.slow_at[key] or 0) then
+				__rt.slow_at[key] = t0 + 5
+				Log.Write(string.format("[CarnivalPilot] slow: %s took %.0f ms", key, dt * 1000))
+			end
+			if t0 - __rt.from >= 5 then
+				local span = t0 - __rt.from
+				for k, total in pairs(busy) do
+					if total > span * 0.1 and t0 >= (__rt.busy_at[k] or 0) then
+						__rt.busy_at[k] = t0 + 60
+						Log.Write(string.format("[CarnivalPilot] busy: %s %.0f ms over %.0f s (%d calls)", k, total * 1000, span, __rt.calls[k] or 0))
+					end
+				end
+				__rt.busy, __rt.calls, __rt.from = {}, {}, t0
+			end
+			if not ok then
+				local t = os.clock()
+				local msg = tostring(r)
+				local last = __err_at[key]
+				if not last or t - last >= 60 or (msg ~= __err_msg[key] and t - last >= 1) then
+					local skipped = __err_n[key] or 0
+					__err_at[key], __err_msg[key], __err_n[key] = t, msg, 0
+					Log.Write("[CarnivalPilot " .. DC_VERSION .. "] Error in " .. key .. ": " .. msg .. (skipped > 0 and (" (+" .. skipped .. " suppressed)") or ""))
+				else
+					__err_n[key] = (__err_n[key] or 0) + 1
+				end
+			elseif r == false then
+				result = false
+			end
+		end
+		return result
+	end
+end
+
+return suite
