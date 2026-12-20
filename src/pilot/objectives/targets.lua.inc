@@ -33,7 +33,8 @@ end
 local function attack(npc)
 	local last = run.last_move
 	if last and last.attack_target == npc and now() < (last.until_t or 0) then return end
-	if order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc) == false then return end
+	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc)
+	if issued ~= true or redirected or not Entities.Contains(npc) then return end
 	run.last_move = {attack_target = npc, pos = Entity.GetAbsOrigin(npc), until_t = now() + 3}
 end
 

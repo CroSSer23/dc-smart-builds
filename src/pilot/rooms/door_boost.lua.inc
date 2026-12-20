@@ -1,3 +1,18 @@
+function plates.blink_safe(dest, t)
+	if shared.dc_dodger_pending or shared.dc_spotlight_active or t < (run.hazard_hold or 0) then return false end
+	if not plates.grid_ok(dest.x, dest.y, dest.z) or (shared.blocked_at and shared.blocked_at(dest.x, dest.y, t)) then return false end
+	if shared.hazard_off then return true end
+	local hz = __require("assets.dc_hazard")
+	local function imminent(h, time)
+		return h.sh ~= "tracking" and time <= 0.60
+	end
+	for _, dt in ipairs({0.12, 0.22}) do
+		local q = hz.query(dest.x, dest.y, t + dt, imminent, 36)
+		if q.outside_safe or q.danger > 0 then return false end
+	end
+	return true
+end
+
 function plates.door_boost(hero, pos, goal, dist, t)
 	if t < (run.door_boost_at or 0) or t < (run.next_order or 0) or PILOT.yielding(t) then return false end
 	if dist < 320 or dist > 1600 or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) then return false end
@@ -14,11 +29,11 @@ function plates.door_boost(hero, pos, goal, dist, t)
 		local dest = plates.door_through_pt(hero, goal, 0)
 		local d = (dest - pos):Length2D()
 		if d < 1150 and d > 300 and #fight.enemies(hero, dest, 360) == 0
-			and not (shared.danger_at and (shared.danger_at(dest.x, dest.y) or 0) > 0) then
+			and not (shared.danger_at and (shared.danger_at(dest.x, dest.y) or 0) > 0) and plates.blink_safe(dest, t) then
 			for _, nm in ipairs({"item_blink", "item_overwhelming_blink", "item_swift_blink", "item_arcane_blink"}) do
 				local ab = NPC.GetItem(hero, nm, true)
-				if ab and Entities.Contains(ab) and Ability.IsCastable(ab, mana) and d <= (Ability.GetCastRange(ab) or 0) then
-					Ability.CastPosition(ab, dest, false, ext.enabled(), true, TAG)
+				if ab and Entities.Contains(ab) and Ability.IsCastable(ab, mana) and d <= (Ability.GetCastRange(ab) or 0)
+					and Ability.CastPosition(ab, dest, false, ext.enabled(), true, TAG) ~= false then
 					fight.note_blink(hero, dest.x, dest.y)
 					return used(ab)
 				end

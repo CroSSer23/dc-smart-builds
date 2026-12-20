@@ -155,3 +155,78 @@ do
 end
 
 print("heal immunity, Shukuchi cooldown and Earthshock prediction OK")
+
+do
+	local function vec(x,y,z)
+		return setmetatable({x=x,y=y,z=z}, {__sub=function(a,b)
+			return {Length2D=function() return math.sqrt((a.x-b.x)^2+(a.y-b.y)^2) end}
+		end})
+	end
+	local act, accepted, t, calls, last, keep = "redirect", true, 1, 0, nil, false
+	local dest, redirect = vec(500,0,0),vec(0,220,0)
+	local env={now=function() return t end,Vector=vec,log=yes,hero_and_player=function() return 1,2 end,
+		Heroes={GetLocal=yes}, Entities={Contains=yes}, Entity={GetAbsOrigin=function() return vec(0,0,0) end},
+		ext={mode=function() return 2 end,custom=yes,attackable=yes,swing_unsafe=no,block_orders={},PURSUIT={},
+			can_keep=function() return keep end}, ui={ported_extra={Get=yes}}, shared={dc_dodger_native_active=true},
+		run={task="backstage",encounter="room",_dodger={filter_order=function() return act, redirect end}},
+		NPC={IsRunning=yes,IsStunned=no,GetUnitName=function() return "unit" end},
+		ORDER={DOTA_UNIT_ORDER_MOVE_TO_POSITION=1,DOTA_UNIT_ORDER_ATTACK_MOVE=2,DOTA_UNIT_ORDER_ATTACK_TARGET=3,DOTA_UNIT_ORDER_HOLD_POSITION=4},
+		Player={PrepareUnitOrders=function(_,kind,target,pos)
+			calls, last=calls+1,{kind=kind,target=target,pos=pos}
+			return accepted
+		end}}
+	local move,attack=run(cut("function ext.remember_walk", "local function stalled(") ..
+		cut("local function attack(npc)", "local function objective_walk(") .. "return move_to, attack",env)
+	local r, sh=env.run,env.shared
+	move(dest,true)
+	assert(last.kind==1 and last.pos==redirect and r.last_move.pos==redirect and not r.last_move.attack and sh.goal.y==220)
+	attack(7)
+	assert(last.kind==1 and not r.last_move.attack_target and not r.swing)
+	act="allow"
+	attack(7)
+	assert(last.kind==3 and last.target==7 and r.last_move.attack_target==7)
+	attack(7)
+	assert(calls==3)
+	move(dest)
+	move(dest)
+	assert(calls==4)
+	r.encounter="new"
+	move(dest)
+	assert(calls==5)
+	t, r.revived=1.1,1.1
+	move(dest)
+	assert(calls==6)
+	t,sh.dodge_until=1.4,1.3
+	move(dest)
+	assert(calls==7)
+	keep=true
+	move(redirect)
+	assert(calls==7 and r.last_move.pos==dest)
+	keep,act=false,"block"
+	move(redirect)
+	assert(last.kind==4 and not sh.goal and not r.last_move)
+	act,accepted="redirect",false
+	attack(7)
+	assert(not r.last_move and not sh.goal)
+end
+
+do
+	local queries=0
+	local danger=false
+	local env={shared={},run={},plates={grid_ok=yes}, __require=function()
+		return {query=function(x,y,t,filter,pad)
+			queries=queries+1
+			assert(pad==36 and x==150 and y==50 and filter({sh="circle"},.5) and not filter({sh="tracking"},.1))
+			return {danger=danger and t>1.2 and 1 or 0}
+		end}
+	end}
+	run(cut("function plates.blink_safe", "function plates.door_boost"),env)
+	local p={x=150,y=50,z=0}
+	assert(env.plates.blink_safe(p,1) and queries==2)
+	danger=true
+	assert(not env.plates.blink_safe(p,1) and queries==4)
+	env.shared.dc_dodger_pending=true
+	assert(not env.plates.blink_safe(p,1) and queries==4)
+end
+
+print("redirect, keep, block, rejection, room, revival and Blink OK")

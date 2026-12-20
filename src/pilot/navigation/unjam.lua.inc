@@ -1,9 +1,7 @@
 function plates.combat_move_active(hero, last, dest, t)
 	if not (last and last.pos and last.attack == false and t < (last.until_t or 0)
 		and (last.pos - dest):Length2D() < 60) then return false end
-	local same = not last.stamped or (last.task == run.task and last.room == run.encounter
-		and (last.sent_t or 0) >= (shared.dodge_until or -1) and (last.sent_t or 0) >= (run.hazard_hold or -1))
-	if not same then return false end
+	if not ext.same_walk(last) then return false end
 	return NPC.IsRunning(hero) or (last.sent_t ~= nil and t >= last.sent_t and t - last.sent_t < 0.24)
 end
 
@@ -93,7 +91,8 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 		end
 	end
 	if not best then return false end
-	if order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, best) == false then return false end
+	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, best)
+	if issued ~= true or redirected then return issued ~= false end
 	run.exit_side = {dest = best, pos = pos, room = run.encounter, side = side, at = t}
 	run.last_move = {pos = best, attack = false, until_t = t + 0.38}
 	run.spot, run.mv, run.walk_direct, run.walk_detour = nil, nil, nil, nil

@@ -1,3 +1,17 @@
+function ext.remember_walk(pos, attack, t, duration)
+	run.last_move = {pos = pos, attack = attack, until_t = t + duration, sent_t = t, stamped = true,
+		task = run.task, room = run.encounter, stage = run.stage_start_at, revive = run.revived}
+	shared.goal = {x = pos.x, y = pos.y, until_t = t + 2}
+end
+
+function ext.same_walk(last)
+	if not last.stamped then return true end
+	local at = last.sent_t or 0
+	return last.task == run.task and last.room == run.encounter and last.stage == run.stage_start_at
+		and last.revive == run.revived and at >= (run.manual_until or -1)
+		and at >= (shared.dodge_until or -1) and at >= (run.hazard_hold or -1)
+end
+
 local function order(kind, target, pos, ability, skip_clip)
 	local hero, player = hero_and_player()
 	if not hero or not player then return false end
@@ -18,6 +32,7 @@ local function order(kind, target, pos, ability, skip_clip)
 	end
 	if not skip_clip and not ability and ui.ported_extra:Get() and ext.can_keep(hero, t, kind, target, pos) then return "kept" end
 	run.recent_dispatch = nil
+	local redirected = false
 	if run._dodger and shared.dc_dodger_native_active and not skip_clip and run.encounter ~= "bonus_tight_rope" and ext.custom()
 		and (kind == ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION or kind == ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or (kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET and target)) then
 		local act, np = run._dodger.filter_order(hero, kind, target, pos, run._dctx and run._dctx.diff or 3, run._dctx)
@@ -30,6 +45,7 @@ local function order(kind, target, pos, ability, skip_clip)
 			run.next_order = t + 0.06
 			return false
 		elseif act == "redirect" and np then
+			redirected = true
 			kind, target, pos, skip_clip = ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, np, true
 		end
 	end
@@ -74,11 +90,15 @@ local function order(kind, target, pos, ability, skip_clip)
 	end
 	if not skip_clip and not ability and (kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET or (kind == ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION and ext.PURSUIT[run.task]))
 		and not shared.dc_dodger_pending and not shared.dc_spotlight_active and t >= (shared.dodge_until or 0) then
-		run.recent_dispatch = {hero = hero, at = t, kind = kind, room = run.encounter, task = run.task, pos = pos, target = target}
+		run.recent_dispatch = {hero = hero, at = t, kind = kind, room = run.encounter, task = run.task, pos = pos, target = target, stage = run.stage_start_at, revive = run.revived}
 	end
 	run.next_order = now() + 0.15
 	run.last_order_t = now()
-	return true
+	if redirected then
+		run.swing, run.mv, run.spot = nil, nil, nil
+		ext.remember_walk(pos, false, t, 0.24)
+	end
+	return true, pos, redirected
 end
 
 local function move_to(pos, attack_move)
@@ -95,13 +115,13 @@ local function move_to(pos, attack_move)
 	if (origin - pos):Length2D() < 40 and not run.backstage_since then return end
 	local last = run.last_move
 	attack_move = attack_move == true
-	if last and last.pos and last.attack == attack_move and (last.pos - pos):Length2D() < 60 and t < (last.until_t or 0) then
+	if last and last.pos and ext.same_walk(last) and last.attack == attack_move and (last.pos - pos):Length2D() < 60 and t < (last.until_t or 0) then
 		if NPC.IsRunning(hero) then return end
 		if NPC.IsStunned(hero) and last.sent_t and t >= last.sent_t and t < last.sent_t + 0.45 then return end
 	end
-	if order(attack_move and ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, pos) ~= true then return end
-	run.last_move = {pos = pos, attack = attack_move, until_t = t + 1.5, sent_t = t}
-	shared.goal = {x = pos.x, y = pos.y, until_t = t + 2}
+	local issued, actual, redirected = order(attack_move and ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, pos)
+	if issued ~= true or redirected then return end
+	ext.remember_walk(actual or pos, attack_move, t, 1.5)
 end
 
 local path_length

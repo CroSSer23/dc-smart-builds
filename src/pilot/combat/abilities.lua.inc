@@ -166,7 +166,8 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		local last = run.last_move
 		local idle = not NPC.IsAttacking(hero) and not NPC.IsRunning(hero)
 		if not (last and last.attack_target == focus.npc and last.until_t and (now() < last.until_t or not idle)) then
-			order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, focus.npc)
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, focus.npc)
+			if issued ~= true or redirected then return true end
 			run.last_move = {attack_target = focus.npc, pos = Entity.GetAbsOrigin(focus.npc), until_t = now() + 3}
 		end
 		return true
@@ -240,8 +241,9 @@ function PILOT.cog_hit(hero, t)
 		tgt = boss
 	end
 	if not tgt or not Entities.Contains(tgt.npc) then return false end
+	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, tgt.npc)
+	if issued ~= true or redirected then return issued ~= false end
 	run.cog_hit_next = t + attack_interval(hero)
-	order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, tgt.npc)
 	ext.last_cmd, ext.sent_pending = nil, false
 	if t >= (run.cog_hit_log or 0) or t < (run.cog_hit_log or 0) - 2 then
 		run.cog_hit_log = t + 2

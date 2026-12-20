@@ -53,7 +53,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			run.swing = nil
 			run.spot = nil
 			local dv = Vector(dest.x, dest.y, pos.z)
-			order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dv)
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dv)
+			if issued ~= true or redirected then return true end
 			run.last_move = {pos = dv, attack = false, until_t = t + 1}
 			return true
 		end

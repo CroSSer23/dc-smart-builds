@@ -11,8 +11,10 @@
 		run.spot = {x = x, y = y, until_t = t + 0.6}
 		local dest = Vector(x, y, pos.z)
 		if not plates.combat_move_active(hero, run.last_move, dest, t) then
-			if order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest) ~= false then
-				run.last_move = {pos = dest, attack = false, stamped = true, task = run.task, room = run.encounter, sent_t = t, until_t = t + 1, attack_target = focus and focus.npc}
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest)
+			if issued == true and not redirected then
+				run.last_move = {pos = dest, attack = false, stamped = true, task = run.task, room = run.encounter, sent_t = t,
+					stage = run.stage_start_at, revive = run.revived, until_t = t + 1, attack_target = focus and focus.npc}
 			end
 		end
 		return true
@@ -59,7 +61,8 @@
 
 	local function shoot()
 		set_task(goal and "to_exit" or "fight")
-		if order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc) == false then return true end
+		local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc)
+		if issued ~= true or redirected then return true end
 		run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
 		run.last_shot = t
 		run.spot = nil
@@ -88,7 +91,8 @@
 	end
 	if pump and pump_target and not evade and not pinched and not boss_near and (not ui.ported_extra:Get() or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) then
 		set_task(fight.brawl and "arena" or "boss")
-		order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, pump_target.npc)
+		local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, pump_target.npc)
+		if issued ~= true or redirected then return true end
 		run.swing = {target = pump_target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, pump_target.npc) + point + 0.05}
 		run.last_shot = t
 		run.spot, run.mv = nil, nil

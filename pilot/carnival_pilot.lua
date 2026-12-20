@@ -24596,6 +24596,20 @@ local function order_interact(target)
 end
 
 
+function ext.remember_walk(pos, attack, t, duration)
+	run.last_move = {pos = pos, attack = attack, until_t = t + duration, sent_t = t, stamped = true,
+		task = run.task, room = run.encounter, stage = run.stage_start_at, revive = run.revived}
+	shared.goal = {x = pos.x, y = pos.y, until_t = t + 2}
+end
+
+function ext.same_walk(last)
+	if not last.stamped then return true end
+	local at = last.sent_t or 0
+	return last.task == run.task and last.room == run.encounter and last.stage == run.stage_start_at
+		and last.revive == run.revived and at >= (run.manual_until or -1)
+		and at >= (shared.dodge_until or -1) and at >= (run.hazard_hold or -1)
+end
+
 local function order(kind, target, pos, ability, skip_clip)
 	local hero, player = hero_and_player()
 	if not hero or not player then return false end
@@ -24616,6 +24630,7 @@ local function order(kind, target, pos, ability, skip_clip)
 	end
 	if not skip_clip and not ability and ui.ported_extra:Get() and ext.can_keep(hero, t, kind, target, pos) then return "kept" end
 	run.recent_dispatch = nil
+	local redirected = false
 	if run._dodger and shared.dc_dodger_native_active and not skip_clip and run.encounter ~= "bonus_tight_rope" and ext.custom()
 		and (kind == ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION or kind == ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or (kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET and target)) then
 		local act, np = run._dodger.filter_order(hero, kind, target, pos, run._dctx and run._dctx.diff or 3, run._dctx)
@@ -24628,6 +24643,7 @@ local function order(kind, target, pos, ability, skip_clip)
 			run.next_order = t + 0.06
 			return false
 		elseif act == "redirect" and np then
+			redirected = true
 			kind, target, pos, skip_clip = ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, np, true
 		end
 	end
@@ -24672,11 +24688,15 @@ local function order(kind, target, pos, ability, skip_clip)
 	end
 	if not skip_clip and not ability and (kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET or (kind == ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION and ext.PURSUIT[run.task]))
 		and not shared.dc_dodger_pending and not shared.dc_spotlight_active and t >= (shared.dodge_until or 0) then
-		run.recent_dispatch = {hero = hero, at = t, kind = kind, room = run.encounter, task = run.task, pos = pos, target = target}
+		run.recent_dispatch = {hero = hero, at = t, kind = kind, room = run.encounter, task = run.task, pos = pos, target = target, stage = run.stage_start_at, revive = run.revived}
 	end
 	run.next_order = now() + 0.15
 	run.last_order_t = now()
-	return true
+	if redirected then
+		run.swing, run.mv, run.spot = nil, nil, nil
+		ext.remember_walk(pos, false, t, 0.24)
+	end
+	return true, pos, redirected
 end
 
 local function move_to(pos, attack_move)
@@ -24693,13 +24713,13 @@ local function move_to(pos, attack_move)
 	if (origin - pos):Length2D() < 40 and not run.backstage_since then return end
 	local last = run.last_move
 	attack_move = attack_move == true
-	if last and last.pos and last.attack == attack_move and (last.pos - pos):Length2D() < 60 and t < (last.until_t or 0) then
+	if last and last.pos and ext.same_walk(last) and last.attack == attack_move and (last.pos - pos):Length2D() < 60 and t < (last.until_t or 0) then
 		if NPC.IsRunning(hero) then return end
 		if NPC.IsStunned(hero) and last.sent_t and t >= last.sent_t and t < last.sent_t + 0.45 then return end
 	end
-	if order(attack_move and ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, pos) ~= true then return end
-	run.last_move = {pos = pos, attack = attack_move, until_t = t + 1.5, sent_t = t}
-	shared.goal = {x = pos.x, y = pos.y, until_t = t + 2}
+	local issued, actual, redirected = order(attack_move and ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, pos)
+	if issued ~= true or redirected then return end
+	ext.remember_walk(actual or pos, attack_move, t, 1.5)
 end
 
 local path_length
@@ -31308,7 +31328,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			run.swing = nil
 			run.spot = nil
 			local dv = Vector(dest.x, dest.y, pos.z)
-			order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dv)
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dv)
+			if issued ~= true or redirected then return true end
 			run.last_move = {pos = dv, attack = false, until_t = t + 1}
 			return true
 		end
@@ -31633,8 +31654,10 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		run.spot = {x = x, y = y, until_t = t + 0.6}
 		local dest = Vector(x, y, pos.z)
 		if not plates.combat_move_active(hero, run.last_move, dest, t) then
-			if order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest) ~= false then
-				run.last_move = {pos = dest, attack = false, stamped = true, task = run.task, room = run.encounter, sent_t = t, until_t = t + 1, attack_target = focus and focus.npc}
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest)
+			if issued == true and not redirected then
+				run.last_move = {pos = dest, attack = false, stamped = true, task = run.task, room = run.encounter, sent_t = t,
+					stage = run.stage_start_at, revive = run.revived, until_t = t + 1, attack_target = focus and focus.npc}
 			end
 		end
 		return true
@@ -31681,7 +31704,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 
 	local function shoot()
 		set_task(goal and "to_exit" or "fight")
-		if order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc) == false then return true end
+		local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc)
+		if issued ~= true or redirected then return true end
 		run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
 		run.last_shot = t
 		run.spot = nil
@@ -31710,7 +31734,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	end
 	if pump and pump_target and not evade and not pinched and not boss_near and (not ui.ported_extra:Get() or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) then
 		set_task(fight.brawl and "arena" or "boss")
-		order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, pump_target.npc)
+		local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, pump_target.npc)
+		if issued ~= true or redirected then return true end
 		run.swing = {target = pump_target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, pump_target.npc) + point + 0.05}
 		run.last_shot = t
 		run.spot, run.mv = nil, nil
@@ -31955,7 +31980,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			end
 			if blocker and ready then
 				set_task("to_exit")
-				order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, blocker.npc)
+				local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, blocker.npc)
+				if issued ~= true or redirected then return true end
 				run.swing = {target = blocker.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, blocker.npc) + point + 0.05}
 				return true
 			end
@@ -32191,7 +32217,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			return move(tx, ty, "approach")
 		elseif d <= range + (nearest.hull or 24) + 55 and nearest.visible ~= false and ready then
 			set_task("fight")
-			order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, nearest.npc)
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, nearest.npc)
+			if issued ~= true or redirected then return true end
 			run.swing = {target = nearest.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, nearest.npc) + point + 0.05}
 			return true
 		end
@@ -32399,7 +32426,8 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		local last = run.last_move
 		local idle = not NPC.IsAttacking(hero) and not NPC.IsRunning(hero)
 		if not (last and last.attack_target == focus.npc and last.until_t and (now() < last.until_t or not idle)) then
-			order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, focus.npc)
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, focus.npc)
+			if issued ~= true or redirected then return true end
 			run.last_move = {attack_target = focus.npc, pos = Entity.GetAbsOrigin(focus.npc), until_t = now() + 3}
 		end
 		return true
@@ -32473,8 +32501,9 @@ function PILOT.cog_hit(hero, t)
 		tgt = boss
 	end
 	if not tgt or not Entities.Contains(tgt.npc) then return false end
+	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, tgt.npc)
+	if issued ~= true or redirected then return issued ~= false end
 	run.cog_hit_next = t + attack_interval(hero)
-	order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, tgt.npc)
 	ext.last_cmd, ext.sent_pending = nil, false
 	if t >= (run.cog_hit_log or 0) or t < (run.cog_hit_log or 0) - 2 then
 		run.cog_hit_log = t + 2
@@ -32623,7 +32652,8 @@ end
 local function attack(npc)
 	local last = run.last_move
 	if last and last.attack_target == npc and now() < (last.until_t or 0) then return end
-	if order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc) == false then return end
+	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc)
+	if issued ~= true or redirected or not Entities.Contains(npc) then return end
 	run.last_move = {attack_target = npc, pos = Entity.GetAbsOrigin(npc), until_t = now() + 3}
 end
 
@@ -38976,7 +39006,8 @@ function plates.breakout_step(hero, pos, near, t, goal, press)
 	if old and old.wait and not phased and t < old.wait then return true end
 	local function send(dest)
 		set_task("breakout")
-		if order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest) == false then return false end
+		local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest)
+		if issued ~= true or redirected then return issued ~= false end
 		if not phased and press and press >= 2 then
 			jam = jam or {pos = pos, at = t, room = run.encounter}
 			jam.dir, jam.expires = math.atan(dest.y - pos.y, dest.x - pos.x), t + 1.25
@@ -39077,7 +39108,9 @@ function plates.make_gap(hero, pos, near, t, range, ready, swinging)
 			and (u.hp or 0) > 0 and Entity.IsAlive(u.npc) and (u.x - pos.x) ^ 2 + (u.y - pos.y) ^ 2 <= reach ^ 2
 			and clear_line(pos, Vector(u.x, u.y, pos.z)) and (not victim or u.hp < victim.hp) then victim = u end
 	end
-	if not victim or order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, victim.npc) == false then return false end
+	if not victim then return false end
+	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, victim.npc)
+	if issued ~= true or redirected then return issued ~= false end
 	run.swing = {target = victim.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, victim.npc) + attack_point(hero) + 0.05}
 	run.last_shot = t
 	run.breakout = nil
@@ -39088,9 +39121,7 @@ end
 function plates.combat_move_active(hero, last, dest, t)
 	if not (last and last.pos and last.attack == false and t < (last.until_t or 0)
 		and (last.pos - dest):Length2D() < 60) then return false end
-	local same = not last.stamped or (last.task == run.task and last.room == run.encounter
-		and (last.sent_t or 0) >= (shared.dodge_until or -1) and (last.sent_t or 0) >= (run.hazard_hold or -1))
-	if not same then return false end
+	if not ext.same_walk(last) then return false end
 	return NPC.IsRunning(hero) or (last.sent_t ~= nil and t >= last.sent_t and t - last.sent_t < 0.24)
 end
 
@@ -39180,7 +39211,8 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 		end
 	end
 	if not best then return false end
-	if order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, best) == false then return false end
+	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, best)
+	if issued ~= true or redirected then return issued ~= false end
 	run.exit_side = {dest = best, pos = pos, room = run.encounter, side = side, at = t}
 	run.last_move = {pos = best, attack = false, until_t = t + 0.38}
 	run.spot, run.mv, run.walk_direct, run.walk_detour = nil, nil, nil, nil
@@ -39468,6 +39500,21 @@ function spot.follow_cog(hero, boss, inv, units, pos, t)
 	return true
 end
 
+function plates.blink_safe(dest, t)
+	if shared.dc_dodger_pending or shared.dc_spotlight_active or t < (run.hazard_hold or 0) then return false end
+	if not plates.grid_ok(dest.x, dest.y, dest.z) or (shared.blocked_at and shared.blocked_at(dest.x, dest.y, t)) then return false end
+	if shared.hazard_off then return true end
+	local hz = __require("assets.dc_hazard")
+	local function imminent(h, time)
+		return h.sh ~= "tracking" and time <= 0.60
+	end
+	for _, dt in ipairs({0.12, 0.22}) do
+		local q = hz.query(dest.x, dest.y, t + dt, imminent, 36)
+		if q.outside_safe or q.danger > 0 then return false end
+	end
+	return true
+end
+
 function plates.door_boost(hero, pos, goal, dist, t)
 	if t < (run.door_boost_at or 0) or t < (run.next_order or 0) or PILOT.yielding(t) then return false end
 	if dist < 320 or dist > 1600 or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) then return false end
@@ -39484,11 +39531,11 @@ function plates.door_boost(hero, pos, goal, dist, t)
 		local dest = plates.door_through_pt(hero, goal, 0)
 		local d = (dest - pos):Length2D()
 		if d < 1150 and d > 300 and #fight.enemies(hero, dest, 360) == 0
-			and not (shared.danger_at and (shared.danger_at(dest.x, dest.y) or 0) > 0) then
+			and not (shared.danger_at and (shared.danger_at(dest.x, dest.y) or 0) > 0) and plates.blink_safe(dest, t) then
 			for _, nm in ipairs({"item_blink", "item_overwhelming_blink", "item_swift_blink", "item_arcane_blink"}) do
 				local ab = NPC.GetItem(hero, nm, true)
-				if ab and Entities.Contains(ab) and Ability.IsCastable(ab, mana) and d <= (Ability.GetCastRange(ab) or 0) then
-					Ability.CastPosition(ab, dest, false, ext.enabled(), true, TAG)
+				if ab and Entities.Contains(ab) and Ability.IsCastable(ab, mana) and d <= (Ability.GetCastRange(ab) or 0)
+					and Ability.CastPosition(ab, dest, false, ext.enabled(), true, TAG) ~= false then
 					fight.note_blink(hero, dest.x, dest.y)
 					return used(ab)
 				end
@@ -40710,6 +40757,8 @@ ext.PURSUIT = {approach = true, hunt = true, pull = true, boss = true}
 function ext.can_keep(hero, t, kind, target, pos)
 	local prev = run.recent_dispatch
 	if not prev or prev.hero ~= hero or prev.kind ~= kind or prev.room ~= run.encounter
+		or prev.stage ~= run.stage_start_at or prev.revive ~= run.revived
+		or prev.at < (run.manual_until or -1) or prev.at < (shared.dodge_until or -1) or prev.at < (run.hazard_hold or -1)
 		or t < prev.at or t - prev.at >= 0.24 or run.in_airlock or run.backstage_since
 		or shared.dc_dodger_pending or shared.dc_spotlight_active or t < (shared.dodge_until or 0)
 		or tostring(run.task or ""):find("dodge", 1, true) then return false end

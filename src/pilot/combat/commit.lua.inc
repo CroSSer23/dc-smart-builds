@@ -27,7 +27,8 @@
 			end
 			if blocker and ready then
 				set_task("to_exit")
-				order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, blocker.npc)
+				local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, blocker.npc)
+				if issued ~= true or redirected then return true end
 				run.swing = {target = blocker.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, blocker.npc) + point + 0.05}
 				return true
 			end
@@ -263,7 +264,8 @@
 			return move(tx, ty, "approach")
 		elseif d <= range + (nearest.hull or 24) + 55 and nearest.visible ~= false and ready then
 			set_task("fight")
-			order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, nearest.npc)
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, nearest.npc)
+			if issued ~= true or redirected then return true end
 			run.swing = {target = nearest.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, nearest.npc) + point + 0.05}
 			return true
 		end

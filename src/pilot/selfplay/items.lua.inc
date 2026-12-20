@@ -46,6 +46,8 @@ ext.PURSUIT = {approach = true, hunt = true, pull = true, boss = true}
 function ext.can_keep(hero, t, kind, target, pos)
 	local prev = run.recent_dispatch
 	if not prev or prev.hero ~= hero or prev.kind ~= kind or prev.room ~= run.encounter
+		or prev.stage ~= run.stage_start_at or prev.revive ~= run.revived
+		or prev.at < (run.manual_until or -1) or prev.at < (shared.dodge_until or -1) or prev.at < (run.hazard_hold or -1)
 		or t < prev.at or t - prev.at >= 0.24 or run.in_airlock or run.backstage_since
 		or shared.dc_dodger_pending or shared.dc_spotlight_active or t < (shared.dodge_until or 0)
 		or tostring(run.task or ""):find("dodge", 1, true) then return false end

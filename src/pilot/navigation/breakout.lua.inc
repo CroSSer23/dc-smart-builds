@@ -30,7 +30,8 @@ function plates.breakout_step(hero, pos, near, t, goal, press)
 	if old and old.wait and not phased and t < old.wait then return true end
 	local function send(dest)
 		set_task("breakout")
-		if order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest) == false then return false end
+		local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest)
+		if issued ~= true or redirected then return issued ~= false end
 		if not phased and press and press >= 2 then
 			jam = jam or {pos = pos, at = t, room = run.encounter}
 			jam.dir, jam.expires = math.atan(dest.y - pos.y, dest.x - pos.x), t + 1.25
@@ -131,7 +132,9 @@ function plates.make_gap(hero, pos, near, t, range, ready, swinging)
 			and (u.hp or 0) > 0 and Entity.IsAlive(u.npc) and (u.x - pos.x) ^ 2 + (u.y - pos.y) ^ 2 <= reach ^ 2
 			and clear_line(pos, Vector(u.x, u.y, pos.z)) and (not victim or u.hp < victim.hp) then victim = u end
 	end
-	if not victim or order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, victim.npc) == false then return false end
+	if not victim then return false end
+	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, victim.npc)
+	if issued ~= true or redirected then return issued ~= false end
 	run.swing = {target = victim.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, victim.npc) + attack_point(hero) + 0.05}
 	run.last_shot = t
 	run.breakout = nil

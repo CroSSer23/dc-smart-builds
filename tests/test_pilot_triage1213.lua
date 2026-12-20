@@ -20,7 +20,8 @@ end
 do
 	local orders = {}
 	local env = {run = {}, now = function() return 10 end, ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4},
-		order = function(_, n) orders[#orders + 1] = n end, Entity = {GetAbsOrigin = function() return 0 end}}
+		order = function(_, n) orders[#orders + 1] = n return true end, Entity = {GetAbsOrigin = function() return 0 end},
+		Entities = {Contains = function() return true end}}
 	local attack = run_chunk(cut("local function attack(npc)", "\nlocal function objective_walk(") .. "\nreturn attack", env)
 	env.run.last_move = {attack_target = "X"}
 	attack("X")
@@ -35,7 +36,7 @@ end
 do
 	local orders, st = {}, {attacking = false, running = false}
 	local env = {run = {}, now = function() return 10 end, ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4},
-		order = function(_, n) orders[#orders + 1] = n end, Entity = {GetAbsOrigin = function() return 0 end},
+		order = function(_, n) orders[#orders + 1] = n return true end, Entity = {GetAbsOrigin = function() return 0 end},
 		NPC = {IsAttacking = function() return st.attacking end, IsRunning = function() return st.running end}}
 	local blk = cut("\tif not largo_in_song and focus and not on_the_move and not no_attack then\n", "\t\treturn true\n")
 	local step = run_chunk("return function(focus)\nlocal largo_in_song, on_the_move, no_attack = false, false, false\n" .. blk .. "\t\treturn true\n\tend\nreturn false\nend", env)
@@ -163,7 +164,9 @@ do
         ui={items={Get=no}}, ORDER={DOTA_UNIT_ORDER_MOVE_TO_POSITION=1}, set_task=function() end,
         order=function(kind,_,dest) assert(kind==1) sent[#sent+1]=dest return accept end,
         fight={dist=function(x,y,a,b) return math.sqrt((x-a)^2+(y-b)^2) end}}
-    run_chunk(cut("function plates.breakout_step(", "function plates.make_gap(") ..
+    env.ext = {}
+    run_chunk(cut("function ext.same_walk(", "local function order(kind,") ..
+        cut("function plates.breakout_step(", "function plates.make_gap(") ..
         cut("function plates.combat_move_active(", "function plates.defend_exit("),env)
     local run, p = env.run, env.plates
     local pos, goal, near = vec(0,0,0), vec(800,0,0), {{x=10,y=10},{x=50,y=50}}
