@@ -4,6 +4,12 @@ core/menu.lua.inc
 core/shared.lua.inc
 core/net.lua.inc
 data/items/catalog.lua.inc
+data/items/affixes_arc_to_oracle.lua.inc
+data/items/affixes_relics.lua.inc
+data/items/affixes_shredder_to_windrunner.lua.inc
+data/items/event.lua.inc
+data/items/equipment.lua.inc
+data/items/recipes_and_remaining.lua.inc
 data/hero_plan.lua.inc
 team/formation.lua.inc
 fight/core.lua.inc
@@ -19,6 +25,12 @@ lobby/autoplay.lua.inc
 fight/combo.lua.inc
 heroes/sniper_controls.lua.inc
 shop/controller.lua.inc
+data/shop/souvenir_tiers.lua.inc
+data/shop/titles_part_1.lua.inc
+data/shop/titles_part_2.lua.inc
+data/shop/values.lua.inc
+data/shop/rarities.lua.inc
+shop/events.lua.inc
 stats/overlay.lua.inc
 core/helper.lua.inc
 lobby/queue.lua.inc
