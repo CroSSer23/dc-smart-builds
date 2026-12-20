@@ -12,9 +12,20 @@ function ext.same_walk(last)
 		and at >= (shared.dodge_until or -1) and at >= (run.hazard_hold or -1)
 end
 
+function ext.rune_class(e)
+	if not (e and Entities.Contains(e)) or Entity.IsDormant(e) then return end
+	local cn = Entity.GetClassName(e)
+	if cn == "C_DOTA_Item_Rune" or cn == "CDOTA_Item_Rune" then return cn end
+end
+
 local function order(kind, target, pos, ability, skip_clip)
 	local hero, player = hero_and_player()
 	if not hero or not player then return false end
+	local rune_class
+	if kind == ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE then
+		rune_class = ext.rune_class(target)
+		if not rune_class then return false end
+	end
 	local t = now()
 	local mode = ext.mode()
 	local cb = mode ~= 2
@@ -72,6 +83,7 @@ local function order(kind, target, pos, ability, skip_clip)
 		return false
 	end
 	local ok_nm, nm = pcall(function()
+		if rune_class then return rune_class end
 		if not target then return "" end
 		if Entity.GetClassName and NPC.GetUnitName == nil then return Entity.GetClassName(target) or "" end
 		local ok1, n1 = pcall(NPC.GetUnitName, target)

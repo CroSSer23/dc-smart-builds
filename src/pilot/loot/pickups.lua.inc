@@ -37,9 +37,15 @@ function plates.pickup_desc(e)
 	return table.concat(parts, " ")
 end
 
+function plates.is_regen(e)
+	if not (Rune and Rune.GetRuneType and ext.rune_class(e)) then return false end
+	local ok, kind = pcall(Rune.GetRuneType, e)
+	return ok and kind == (Enum.RuneType and Enum.RuneType.DOTA_RUNE_REGENERATION or 4)
+end
+
 function plates.classify_pickup(e)
 	local s = plates.pickup_desc(e)
-	if s:find("item_rune", 1, true) or s:find("dota_item_rune", 1, true) then
+	if ext.rune_class(e) then
 		return "rune", s
 	end
 	if s:find("extra_life", 1, true) or s:find("bonus_life", 1, true) or s:find("life_pickup", 1, true)
@@ -160,7 +166,7 @@ local function nearest_pickup(hero, radius, opts)
 			local ok_r, rlist = pcall(Runes.GetAll)
 			if ok_r and type(rlist) == "table" then
 				for _, r in pairs(rlist) do
-					if r and Entity.IsEntity(r) then
+					if ext.rune_class(r) then
 						local idx = Entity.GetIndex(r)
 						if not seen[idx] then
 							seen[idx] = true
@@ -203,6 +209,7 @@ local function nearest_pickup(hero, radius, opts)
 		local e, idx = rec.e, rec.idx
 		if (include_phys or not rec.phys)
 			and Entities.Contains(e) and not Entity.IsDormant(e)
+			and (not rec.rune or ext.rune_class(e))
 			and run.pickup_skip[idx] ~= e
 			and not (run.pickup_skip_temp[idx] and t < run.pickup_skip_temp[idx]) then
 			local o = Entity.GetAbsOrigin(e)
@@ -284,6 +291,7 @@ local function nearest_pickup(hero, radius, opts)
 									or (kind == "hp" and hp < 0.48 and -520)
 									or 0
 							end
+							if rec.rune and hp < 0.85 and plates.is_regen(e) then bonus = bonus - 450 end
 							local sc = d + bonus
 							if sc < best_sc then
 								best_sc, pick, pick_info = sc, e, {idx = idx, phys = rec.phys, rune = rec.rune, kind = kind, pos = o, d = d}

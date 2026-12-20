@@ -34,6 +34,11 @@ function plates.loot_route(hero, pos, o, kind, t)
 	return nearby < 4 or (heal and d <= 185)
 end
 
+function plates.regen_lane(hero, pos, o, d, near)
+	if d < 36 then return true end
+	return plates.lane_gap(pos, o, near or fight.enemies(hero, pos, d + 100), NPC.GetHullRadius(hero) or 24) ~= nil
+end
+
 function plates.approach_pickup(hero, e, info, max_walk_s)
 	if not (e and Entities.Contains(e) and not Entity.IsDormant(e)) then
 		run.pickup_watch = nil
@@ -47,6 +52,16 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 	local is_rune = info and info.rune == true
 	local pos = Entity.GetAbsOrigin(hero)
 	local d = (o - pos):Length2D()
+	if is_rune then
+		if not ext.rune_class(e) or shared.dc_dodger_pending or t < (shared.dodge_until or 0)
+			or t < (shared.cog_until or 0) or t < (run.manual_until or 0) or t < (run.next_order or 0)
+			or (run.breakout and t < run.breakout.until_t) then return false end
+		if d <= 185 and Entity.GetHealth(hero) < 0.85 * math.max(1, Entity.GetMaxHealth(hero)) and plates.is_regen(e) then
+			if not plates.step_safe(pos, o, NPC.GetHullRadius(hero) or 24) or not plates.regen_lane(hero, pos, o, d) then return false end
+			kind = "hp"
+		end
+		if d <= 650 and not ext.dodger_allows(hero, ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, o) then return false end
+	end
 	run.pickup_skip = run.pickup_skip or {}
 	run.pickup_skip_temp = run.pickup_skip_temp or {}
 	if not plates.loot_route(hero, pos, o, kind, t)
@@ -98,7 +113,7 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 	if is_rune and d <= 650 and ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE then
 		if t >= (pw.clicked or 0) then
 			pw.clicked = t + 0.35
-			order(ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE, e)
+			return order(ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE, e) == true
 		end
 	elseif is_phys and d <= 260 then
 		if t >= (pw.clicked or 0) then
@@ -120,7 +135,8 @@ end
 function plates.loot_low(hero, drop_r, crate_r)
 	local pos = Entity.GetAbsOrigin(hero)
 	local ldrop, linfo = nearest_pickup(hero, drop_r, {fast = true, safe_only = true, include_physical = true, hp_thresh = 0.9, mp_thresh = 0.9})
-	if ldrop and linfo and (linfo.kind == "hp" or linfo.kind == "mana" or linfo.kind == "life" or (linfo.kind == "other" and not linfo.phys))
+	if ldrop and linfo and (linfo.kind == "hp" or linfo.kind == "mana" or linfo.kind == "life"
+		or (linfo.rune and plates.is_regen(ldrop)) or (linfo.kind == "other" and not linfo.phys))
 		and plates.approach_pickup(hero, ldrop, linfo, 3.6) then
 		return true
 	end

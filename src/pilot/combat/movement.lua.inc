@@ -71,6 +71,12 @@
 		return true
 	end
 
+	if hp < 0.85 and not (is_rooted or exit_rush or fight.brawl or run.in_airlock or run.backstage_since
+		or run.survive_boss or spot.active or shared.dc_spotlight_active or type(door_left) == "number")
+		and (left == nil or left > 12) and not NPC.HasModifier(hero, PLATE) then
+		local tight = trapped or evade or pinched or (run.flee_lock and t < run.flee_lock.t)
+		if plates.grab_nearby_rune(hero, tight and 95 or 185, {regen = true, near = close_u}) then return true end
+	end
 	if not (exit_rush or is_rooted or fight.brawl or NPC.IsStunned(hero))
 		and (boxed or (run.breakout and run.breakout.dest and t < run.breakout.until_t and press > 0)) then
 		local moving, pinned = plates.breakout_step(hero, pos, close_n, t, retreat_hint or goal or anchor or goal_final, press)

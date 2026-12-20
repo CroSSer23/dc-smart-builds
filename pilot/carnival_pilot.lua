@@ -24894,9 +24894,20 @@ function ext.same_walk(last)
 		and at >= (shared.dodge_until or -1) and at >= (run.hazard_hold or -1)
 end
 
+function ext.rune_class(e)
+	if not (e and Entities.Contains(e)) or Entity.IsDormant(e) then return end
+	local cn = Entity.GetClassName(e)
+	if cn == "C_DOTA_Item_Rune" or cn == "CDOTA_Item_Rune" then return cn end
+end
+
 local function order(kind, target, pos, ability, skip_clip)
 	local hero, player = hero_and_player()
 	if not hero or not player then return false end
+	local rune_class
+	if kind == ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE then
+		rune_class = ext.rune_class(target)
+		if not rune_class then return false end
+	end
 	local t = now()
 	local mode = ext.mode()
 	local cb = mode ~= 2
@@ -24954,6 +24965,7 @@ local function order(kind, target, pos, ability, skip_clip)
 		return false
 	end
 	local ok_nm, nm = pcall(function()
+		if rune_class then return rune_class end
 		if not target then return "" end
 		if Entity.GetClassName and NPC.GetUnitName == nil then return Entity.GetClassName(target) or "" end
 		local ok1, n1 = pcall(NPC.GetUnitName, target)
@@ -26678,9 +26690,15 @@ function plates.pickup_desc(e)
 	return table.concat(parts, " ")
 end
 
+function plates.is_regen(e)
+	if not (Rune and Rune.GetRuneType and ext.rune_class(e)) then return false end
+	local ok, kind = pcall(Rune.GetRuneType, e)
+	return ok and kind == (Enum.RuneType and Enum.RuneType.DOTA_RUNE_REGENERATION or 4)
+end
+
 function plates.classify_pickup(e)
 	local s = plates.pickup_desc(e)
-	if s:find("item_rune", 1, true) or s:find("dota_item_rune", 1, true) then
+	if ext.rune_class(e) then
 		return "rune", s
 	end
 	if s:find("extra_life", 1, true) or s:find("bonus_life", 1, true) or s:find("life_pickup", 1, true)
@@ -26801,7 +26819,7 @@ local function nearest_pickup(hero, radius, opts)
 			local ok_r, rlist = pcall(Runes.GetAll)
 			if ok_r and type(rlist) == "table" then
 				for _, r in pairs(rlist) do
-					if r and Entity.IsEntity(r) then
+					if ext.rune_class(r) then
 						local idx = Entity.GetIndex(r)
 						if not seen[idx] then
 							seen[idx] = true
@@ -26844,6 +26862,7 @@ local function nearest_pickup(hero, radius, opts)
 		local e, idx = rec.e, rec.idx
 		if (include_phys or not rec.phys)
 			and Entities.Contains(e) and not Entity.IsDormant(e)
+			and (not rec.rune or ext.rune_class(e))
 			and run.pickup_skip[idx] ~= e
 			and not (run.pickup_skip_temp[idx] and t < run.pickup_skip_temp[idx]) then
 			local o = Entity.GetAbsOrigin(e)
@@ -26925,6 +26944,7 @@ local function nearest_pickup(hero, radius, opts)
 									or (kind == "hp" and hp < 0.48 and -520)
 									or 0
 							end
+							if rec.rune and hp < 0.85 and plates.is_regen(e) then bonus = bonus - 450 end
 							local sc = d + bonus
 							if sc < best_sc then
 								best_sc, pick, pick_info = sc, e, {idx = idx, phys = rec.phys, rune = rec.rune, kind = kind, pos = o, d = d}
@@ -26974,6 +26994,11 @@ function plates.loot_route(hero, pos, o, kind, t)
 	return nearby < 4 or (heal and d <= 185)
 end
 
+function plates.regen_lane(hero, pos, o, d, near)
+	if d < 36 then return true end
+	return plates.lane_gap(pos, o, near or fight.enemies(hero, pos, d + 100), NPC.GetHullRadius(hero) or 24) ~= nil
+end
+
 function plates.approach_pickup(hero, e, info, max_walk_s)
 	if not (e and Entities.Contains(e) and not Entity.IsDormant(e)) then
 		run.pickup_watch = nil
@@ -26987,6 +27012,16 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 	local is_rune = info and info.rune == true
 	local pos = Entity.GetAbsOrigin(hero)
 	local d = (o - pos):Length2D()
+	if is_rune then
+		if not ext.rune_class(e) or shared.dc_dodger_pending or t < (shared.dodge_until or 0)
+			or t < (shared.cog_until or 0) or t < (run.manual_until or 0) or t < (run.next_order or 0)
+			or (run.breakout and t < run.breakout.until_t) then return false end
+		if d <= 185 and Entity.GetHealth(hero) < 0.85 * math.max(1, Entity.GetMaxHealth(hero)) and plates.is_regen(e) then
+			if not plates.step_safe(pos, o, NPC.GetHullRadius(hero) or 24) or not plates.regen_lane(hero, pos, o, d) then return false end
+			kind = "hp"
+		end
+		if d <= 650 and not ext.dodger_allows(hero, ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, o) then return false end
+	end
 	run.pickup_skip = run.pickup_skip or {}
 	run.pickup_skip_temp = run.pickup_skip_temp or {}
 	if not plates.loot_route(hero, pos, o, kind, t)
@@ -27038,7 +27073,7 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 	if is_rune and d <= 650 and ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE then
 		if t >= (pw.clicked or 0) then
 			pw.clicked = t + 0.35
-			order(ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE, e)
+			return order(ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE, e) == true
 		end
 	elseif is_phys and d <= 260 then
 		if t >= (pw.clicked or 0) then
@@ -27060,7 +27095,8 @@ end
 function plates.loot_low(hero, drop_r, crate_r)
 	local pos = Entity.GetAbsOrigin(hero)
 	local ldrop, linfo = nearest_pickup(hero, drop_r, {fast = true, safe_only = true, include_physical = true, hp_thresh = 0.9, mp_thresh = 0.9})
-	if ldrop and linfo and (linfo.kind == "hp" or linfo.kind == "mana" or linfo.kind == "life" or (linfo.kind == "other" and not linfo.phys))
+	if ldrop and linfo and (linfo.kind == "hp" or linfo.kind == "mana" or linfo.kind == "life"
+		or (linfo.rune and plates.is_regen(ldrop)) or (linfo.kind == "other" and not linfo.phys))
 		and plates.approach_pickup(hero, ldrop, linfo, 3.6) then
 		return true
 	end
@@ -31494,28 +31530,39 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 end
 
 function plates.grab_nearby_rune(hero, max_r, opts)
-	if not (hero and Entity.IsAlive(hero) and ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE) then return false end
+	if not (PILOT.loaded(hero) and Entity.IsAlive(hero) and ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE) then return false end
 	local t = now()
+	if PILOT.yielding(t) or shared.dc_dodger_pending or t < (run.next_order or 0)
+		or t < (run.manual_until or 0) or (run.breakout and t < run.breakout.until_t) or hero_restricted(hero) then return false end
 	local pos = Entity.GetAbsOrigin(hero)
 	if not pos then return false end
+	local regen = opts and opts.regen == true
 	run.pickup_skip = run.pickup_skip or {}
 	run.pickup_skip_temp = run.pickup_skip_temp or {}
 	local best, best_d, best_idx = nil, (max_r or 420), nil
 	local function consider(r)
-		if not (r and Entity.IsEntity(r) and Entities.Contains(r) and not Entity.IsDormant(r)) then return end
+		if not ext.rune_class(r) then return end
 		local idx = Entity.GetIndex(r)
 		if run.pickup_skip[idx] == r or t < (run.pickup_skip_temp[idx] or 0) then return end
 		local o = Entity.GetAbsOrigin(r)
 		if not o or math.abs((o.z or pos.z) - pos.z) > 260 then return end
 		local d = (o - pos):Length2D()
 		if d >= best_d or (shared.dc_spotlight_active and d > 100) then return end
-		if shared.danger_at and (shared.danger_at(o.x, o.y) or 0) > 0.25 then return end
+		local healing = plates.is_regen(r)
+		if regen and not healing then return end
+		local hull = NPC.GetHullRadius(hero) or 24
+		if not plates.step_safe(pos, o, hull) then return end
+		if healing and hp_frac(hero) < 0.85 then
+			if not plates.regen_lane(hero, pos, o, d, opts and opts.near)
+				or (d > 95 and not plates.loot_route(hero, pos, o, d <= 185 and "hp" or "rune", t)) then return end
+		end
 		if opts and opts.avoid_mobs then
 			local mobs_on = #fight.enemies(hero, o, 280)
 			if mobs_on >= 2 or (mobs_on == 1 and d > 150) then return end
 		end
 		if opts and opts.in_spot and spot.active and spot.best
 			and fight.dist(o.x, o.y, spot.best.x, spot.best.y) > (spot.best.r or 300) - 20 then return end
+		if not ext.dodger_allows(hero, ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, o) then return end
 		best, best_d, best_idx = r, d, idx
 	end
 	if Runes and Runes.GetAll then
@@ -31524,38 +31571,53 @@ function plates.grab_nearby_rune(hero, max_r, opts)
 			for _, r in pairs(rlist) do consider(r) end
 		end
 	end
-	if not best and fight.aw_rune_spawn_t and t - fight.aw_rune_spawn_t < 7 and t >= (run.aw_scan_at or 0) then
-		run.aw_scan_at = t + 0.30
-		for _, en in pairs(fight.entities() or {}) do
-			if en and Entity.IsEntity(en) then
-				local cn = Entity.GetClassName(en)
-				if cn == "C_DOTA_Item_Rune" or cn == "CDOTA_Item_Rune" then consider(en) end
+	if not best and fight.aw_rune_spawn_t and t >= fight.aw_rune_spawn_t and t - fight.aw_rune_spawn_t < 7 then
+		if t >= (run.aw_scan_at or 0) then
+			run.aw_scan_at, run.aw_runes = t + 0.30, {}
+			for _, en in pairs(fight.entities() or {}) do
+				if en and Entities.Contains(en) then
+					local cn = Entity.GetClassName(en)
+					if cn == "C_DOTA_Item_Rune" or cn == "CDOTA_Item_Rune" then run.aw_runes[#run.aw_runes + 1] = en end
+				end
 			end
 		end
+		for _, r in ipairs(run.aw_runes or {}) do consider(r) end
 	end
 	for _, rec in ipairs(run.pickups or {}) do
 		if rec.rune then consider(rec.e) end
 	end
 	if not best then
-		run.rune_watch, run.rune_busy_since = nil, nil
+		if not regen or (run.rune_watch and run.rune_watch.regen) then run.rune_watch, run.rune_busy_since = nil, nil end
 		return false
 	end
-	run.rune_busy_since = run.rune_busy_since or t
 	local rw = run.rune_watch
-	if not rw or rw.idx ~= best_idx then
-		rw = {idx = best_idx, started = t}
+	if not rw or t < rw.seen or t - rw.seen > 0.85 or rw.regen ~= regen then
+		rw, run.rune_busy_since = nil, t
+	end
+	if not rw or rw.e ~= best or rw.idx ~= best_idx then
+		rw = {idx = best_idx, e = best, started = t, regen = regen}
 		run.rune_watch = rw
+	end
+	rw.seen = t
+	if regen and rw.retry and t >= rw.retry then
+		run.pickup_skip_temp[best_idx] = t + 1.2
+		run.rune_watch, run.rune_busy_since = nil, nil
+		return false
 	end
 	if t - rw.started > 2.2 or t - run.rune_busy_since > 4.5 then
 		run.rune_fail = run.rune_fail or {}
 		run.rune_fail[best_idx] = (run.rune_fail[best_idx] or 0) + 1
 		if run.rune_fail[best_idx] >= 2 then run.pickup_skip[best_idx] = best else run.pickup_skip_temp[best_idx] = t + 3 end
-		run.rune_watch, run.rune_busy_since = nil, t + 1.5
+		run.rune_watch, run.rune_busy_since = nil, nil
 		return false
 	end
 	if t < (rw.retry or 0) then return true end
-	local sent = order(ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE, best) ~= false
-	if sent then rw.retry = t + math.min(0.65, 0.22 + best_d / 600) end
+	local sent = order(ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE, best) == true
+	if sent then
+		rw.retry = t + (regen and (best_d <= 95 and 0.25 or 0.55) or math.min(0.65, 0.22 + best_d / 600))
+		run.mv, run.last_move = nil, nil
+		if regen then log("regen pickup", best_idx, string.format("d %.0f hp %.2f", best_d, hp_frac(hero))) end
+	end
 	return sent
 end
 
@@ -32000,6 +32062,12 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		return true
 	end
 
+	if hp < 0.85 and not (is_rooted or exit_rush or fight.brawl or run.in_airlock or run.backstage_since
+		or run.survive_boss or spot.active or shared.dc_spotlight_active or type(door_left) == "number")
+		and (left == nil or left > 12) and not NPC.HasModifier(hero, PLATE) then
+		local tight = trapped or evade or pinched or (run.flee_lock and t < run.flee_lock.t)
+		if plates.grab_nearby_rune(hero, tight and 95 or 185, {regen = true, near = close_u}) then return true end
+	end
 	if not (exit_rush or is_rooted or fight.brawl or NPC.IsStunned(hero))
 		and (boxed or (run.breakout and run.breakout.dest and t < run.breakout.until_t and press > 0)) then
 		local moving, pinned = plates.breakout_step(hero, pos, close_n, t, retreat_hint or goal or anchor or goal_final, press)
@@ -42621,6 +42689,8 @@ function selfplay.OnGameEnd()
 	run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
 	run.plate_unmet_since, run.shop_click_at = nil, nil
 	run.stage_chest_at, run.pickup_skip, run.spot_mv, run.len_path, run.roshan_steer, run.died_at = nil, nil, nil, nil, nil, nil
+	run.rune_watch, run.rune_busy_since, run.rune_fail, run.pickup_skip_temp = nil, nil, nil, nil
+	run.aw_scan_at, run.aw_runes, fight.aw_rune_spawn_t = nil, nil, nil
 	rope_pad_offset = nil
 	run.marci_throw_at, rope.block, rope.detour, rope.detour_after = nil, nil, nil, nil
 	run.explore_steps, run.plate_settled, run.plate_recheck, run.plate_ready_cnt = 0, nil, nil, 0

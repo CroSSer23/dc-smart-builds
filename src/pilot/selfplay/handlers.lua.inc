@@ -231,6 +231,8 @@ function selfplay.OnGameEnd()
 	run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
 	run.plate_unmet_since, run.shop_click_at = nil, nil
 	run.stage_chest_at, run.pickup_skip, run.spot_mv, run.len_path, run.roshan_steer, run.died_at = nil, nil, nil, nil, nil, nil
+	run.rune_watch, run.rune_busy_since, run.rune_fail, run.pickup_skip_temp = nil, nil, nil, nil
+	run.aw_scan_at, run.aw_runes, fight.aw_rune_spawn_t = nil, nil, nil
 	rope_pad_offset = nil
 	run.marci_throw_at, rope.block, rope.detour, rope.detour_after = nil, nil, nil, nil
 	run.explore_steps, run.plate_settled, run.plate_recheck, run.plate_ready_cnt = 0, nil, nil, 0
