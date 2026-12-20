@@ -44,6 +44,7 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 	local o = (info and info.pos) or Entity.GetAbsOrigin(e)
 	local is_phys = info and info.phys == true
 	local kind = (info and info.kind) or "other"
+	local is_rune = info and info.rune == true
 	local pos = Entity.GetAbsOrigin(hero)
 	local d = (o - pos):Length2D()
 	run.pickup_skip = run.pickup_skip or {}
@@ -66,15 +67,17 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 	if (pos - pw.last_pos):Length2D() > 38 then
 		pw.last_pos, pw.move_t = pos, t
 	end
-	local arrive_r = is_phys and 175 or 72
+	local arrive_r = (is_phys or is_rune) and 175 or 72
 	if d <= arrive_r then
 		pw.arrived = pw.arrived or t
 		local hold_s = t - pw.arrived
-		local max_hold = is_phys and 1.15 or 0.90
+		local max_hold = (is_phys or is_rune) and 1.15 or 0.90
 		if hold_s >= max_hold then
 			local hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
 			local mp = plates.mana_frac(hero)
-			if not is_phys and kind == "other" and (hp >= 0.94 or mp >= 0.94) then
+			if is_rune then
+				run.pickup_skip_temp[idx] = t + 3
+			elseif not is_phys and kind == "other" and (hp >= 0.94 or mp >= 0.94) then
 				run.pickup_skip_temp[idx] = t + 10.0
 				log("pickup: temp skip full-resource orb", idx)
 			else
@@ -85,14 +88,19 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 			return false
 		end
 	elseif (t - pw.started > (max_walk_s or 4.0)) or (t - pw.move_t > 2.0 and not NPC.IsStunned(hero)) then
-		run.pickup_skip_temp[idx] = t + 10.0
+		run.pickup_skip_temp[idx] = t + (is_rune and 3 or 10.0)
 		run.pickup_watch = nil
 		log("pickup: skipping unreachable drop", kind, idx)
 		return false
 	end
 
 	set_task("pickup")
-	if is_phys and d <= 260 then
+	if is_rune and d <= 650 and ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE then
+		if t >= (pw.clicked or 0) then
+			pw.clicked = t + 0.35
+			order(ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE, e)
+		end
+	elseif is_phys and d <= 260 then
 		if t >= (pw.clicked or 0) then
 			pw.clicked = t + 0.45
 			if ORDER.DOTA_UNIT_ORDER_PICKUP_ITEM then

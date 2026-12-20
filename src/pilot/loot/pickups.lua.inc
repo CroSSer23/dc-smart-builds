@@ -39,6 +39,9 @@ end
 
 function plates.classify_pickup(e)
 	local s = plates.pickup_desc(e)
+	if s:find("item_rune", 1, true) or s:find("dota_item_rune", 1, true) then
+		return "rune", s
+	end
 	if s:find("extra_life", 1, true) or s:find("bonus_life", 1, true) or s:find("life_pickup", 1, true)
 		or s:find("item_dark_carnival_life", 1, true) or s:find("revive", 1, true) or s:find("aegis", 1, true)
 		or s:find("1up", 1, true) or s:find("heart_container", 1, true) or s:find("phoenix_ash", 1, true) then
@@ -142,11 +145,26 @@ local function nearest_pickup(hero, radius, opts)
 				if e and Entity.IsEntity(e) then
 					local cn = Entity.GetClassName(e) or ""
 					local is_phys = (cn == "CDOTA_Item_Physical" or cn == "C_DOTA_Item_Physical")
-					if cn == "CDOTA_DarkCarnival_Pickup" or cn == "C_DOTA_DarkCarnival_Pickup" or is_phys then
+					local is_rune = (cn == "CDOTA_Item_Rune" or cn == "C_DOTA_Item_Rune")
+					if cn == "CDOTA_DarkCarnival_Pickup" or cn == "C_DOTA_DarkCarnival_Pickup" or is_phys or is_rune then
 						local idx = Entity.GetIndex(e)
 						if not seen[idx] then
 							seen[idx] = true
-							list[#list + 1] = {e = e, idx = idx, phys = is_phys}
+							list[#list + 1] = {e = e, idx = idx, phys = is_phys, rune = is_rune}
+						end
+					end
+				end
+			end
+		end
+		if Runes and Runes.GetAll then
+			local ok_r, rlist = pcall(Runes.GetAll)
+			if ok_r and type(rlist) == "table" then
+				for _, r in pairs(rlist) do
+					if r and Entity.IsEntity(r) then
+						local idx = Entity.GetIndex(r)
+						if not seen[idx] then
+							seen[idx] = true
+							list[#list + 1] = {e = r, idx = idx, phys = false, rune = true}
 						end
 					end
 				end
@@ -193,9 +211,13 @@ local function nearest_pickup(hero, radius, opts)
 				if d <= radius then
 					local meta = run.pickup_meta[idx]
 					if not meta or meta.e ~= e or (meta.retry and t >= meta.retry) then
-						local other_own = plates.is_other_owner(hero, e)
+						local other_own = (not rec.rune) and plates.is_other_owner(hero, e) or false
 						local k_p, d_p = nil, nil
-						if not other_own then k_p, d_p = plates.classify_pickup(e) end
+						if rec.rune then
+							k_p, d_p = "rune", "cdota_item_rune"
+						elseif not other_own then
+							k_p, d_p = plates.classify_pickup(e)
+						end
 						meta = {e = e, other = other_own, kind = k_p, desc = d_p, retry = k_p == "other" and t + 0.25 or nil}
 						run.pickup_meta[idx] = meta
 					end
@@ -215,9 +237,9 @@ local function nearest_pickup(hero, radius, opts)
 						local skip_kind = (kind == "hazard")
 							or (kind == "hp" and (hp >= allow_hp_t or (not heal_only and TEAM.should_yield_hp_orb(hero, o))))
 							or (kind == "mana" and mp >= allow_mp_t)
-							or (heal_only and kind ~= "hp" and kind ~= "life")
+							or (heal_only and kind ~= "hp" and kind ~= "life" and kind ~= "rune")
 							or (kind == "other" and not rec.phys and hp >= 0.84 and mp >= 0.78 and d > 180)
-							or (coins_only and kind ~= "coin" and kind ~= "life" and kind ~= "tome" and kind ~= "affix" and (kind ~= "other" or not rec.phys))
+							or (coins_only and kind ~= "coin" and kind ~= "life" and kind ~= "tome" and kind ~= "affix" and kind ~= "rune" and (kind ~= "other" or not rec.phys))
 						if not skip_kind and heal_only and safe_only and #fight.enemies(hero, o, 350) > 0 then skip_kind = true end
 						if not skip_kind and opts and opts.exit_pos and ((kind == "hp" and hp >= 0.72) or (kind == "mana" and mp >= 0.5) or (kind == "other" and hp >= 0.72 and mp >= 0.5)) then
 							local d_me_ex = (pos - opts.exit_pos):Length2D()
@@ -248,12 +270,14 @@ local function nearest_pickup(hero, radius, opts)
 							local bonus
 							if heal_priority and hp < 0.58 then
 								bonus = (kind == "hp" and -1400)
+									or (kind == "rune" and -850)
 									or (kind == "life" and -900)
 									or (kind == "other" and -480)
 									or (kind == "coin" and -160)
 									or 0
 							else
-								bonus = (kind == "life" and -420)
+								bonus = (kind == "rune" and -850)
+									or (kind == "life" and -420)
 									or (kind == "coin" and -90)
 									or (kind == "affix" and -220)
 									or (kind == "tome" and -200)
@@ -262,7 +286,7 @@ local function nearest_pickup(hero, radius, opts)
 							end
 							local sc = d + bonus
 							if sc < best_sc then
-								best_sc, pick, pick_info = sc, e, {idx = idx, phys = rec.phys, kind = kind, pos = o, d = d}
+								best_sc, pick, pick_info = sc, e, {idx = idx, phys = rec.phys, rune = rec.rune, kind = kind, pos = o, d = d}
 							end
 						end
 					end

@@ -9941,6 +9941,7 @@ function hb.arc_warden_micro_clone(hero, ctx)
 						local rx, ry, rz = cx, cy, cz
 						if h_alive and dist(cx, cy, hx, hy) <= rng - 40 then rx, ry, rz = hx, hy, hz end
 						acted = hb.aw_clone_order(player, clone, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_POSITION, nil, Vector(rx, ry, rz), sr, ctx)
+						if acted then fight.aw_rune_spawn_t = GameRules.GetGameTime() end
 					end
 				end
 				if not acted then
@@ -10041,11 +10042,18 @@ function hb.arc_warden(hero, ctx, allow_fn)
 		end
 	end
 	local sr = hb.find_ab(hero, {"arc_warden_summon_runes_dc"}, allow_fn)
-	if sr and hb.ready_ok(hero, sr, ctx) and near_d <= 1200 then
+	if sr and hb.ready_ok(hero, sr, ctx) and near_d <= 1200 and ctx.hp >= 0.42
+		and GameRules.GetGameTime() - (fight.aw_rune_spawn_t or -99) > 7 then
 		local fx, fy = hb.hero_forward(hero)
-		local rx = hx + (fx or 0) * 85
-		local ry = hy + (fy or 0) * 85
-		return hb.cast_pos(sr, rx, ry, ctx)
+		local rx = hx + (fx or 0) * 40
+		local ry = hy + (fy or 0) * 40
+		local dfn = ctx.danger_fn
+		if dfn and (dfn(rx, ry) or 0) > 0.25 then rx, ry = hx, hy end
+		if not (dfn and (dfn(rx, ry) or 0) > 0.25) then
+			local ok_sr, cp_sr, in_sr = hb.cast_pos(sr, rx, ry, ctx)
+			if ok_sr then fight.aw_rune_spawn_t = GameRules.GetGameTime() end
+			return ok_sr, cp_sr, in_sr
+		end
 	end
 	local flx = hb.find_ab(hero, {"arc_warden_flux_dc", "arc_warden_flux"}, allow_fn)
 	local fx_team = flx and ((Ability.GetTargetTeam and Ability.GetTargetTeam(flx)) or 0) or 0
@@ -26322,6 +26330,9 @@ end
 
 function plates.classify_pickup(e)
 	local s = plates.pickup_desc(e)
+	if s:find("item_rune", 1, true) or s:find("dota_item_rune", 1, true) then
+		return "rune", s
+	end
 	if s:find("extra_life", 1, true) or s:find("bonus_life", 1, true) or s:find("life_pickup", 1, true)
 		or s:find("item_dark_carnival_life", 1, true) or s:find("revive", 1, true) or s:find("aegis", 1, true)
 		or s:find("1up", 1, true) or s:find("heart_container", 1, true) or s:find("phoenix_ash", 1, true) then
@@ -26425,11 +26436,26 @@ local function nearest_pickup(hero, radius, opts)
 				if e and Entity.IsEntity(e) then
 					local cn = Entity.GetClassName(e) or ""
 					local is_phys = (cn == "CDOTA_Item_Physical" or cn == "C_DOTA_Item_Physical")
-					if cn == "CDOTA_DarkCarnival_Pickup" or cn == "C_DOTA_DarkCarnival_Pickup" or is_phys then
+					local is_rune = (cn == "CDOTA_Item_Rune" or cn == "C_DOTA_Item_Rune")
+					if cn == "CDOTA_DarkCarnival_Pickup" or cn == "C_DOTA_DarkCarnival_Pickup" or is_phys or is_rune then
 						local idx = Entity.GetIndex(e)
 						if not seen[idx] then
 							seen[idx] = true
-							list[#list + 1] = {e = e, idx = idx, phys = is_phys}
+							list[#list + 1] = {e = e, idx = idx, phys = is_phys, rune = is_rune}
+						end
+					end
+				end
+			end
+		end
+		if Runes and Runes.GetAll then
+			local ok_r, rlist = pcall(Runes.GetAll)
+			if ok_r and type(rlist) == "table" then
+				for _, r in pairs(rlist) do
+					if r and Entity.IsEntity(r) then
+						local idx = Entity.GetIndex(r)
+						if not seen[idx] then
+							seen[idx] = true
+							list[#list + 1] = {e = r, idx = idx, phys = false, rune = true}
 						end
 					end
 				end
@@ -26476,9 +26502,13 @@ local function nearest_pickup(hero, radius, opts)
 				if d <= radius then
 					local meta = run.pickup_meta[idx]
 					if not meta or meta.e ~= e or (meta.retry and t >= meta.retry) then
-						local other_own = plates.is_other_owner(hero, e)
+						local other_own = (not rec.rune) and plates.is_other_owner(hero, e) or false
 						local k_p, d_p = nil, nil
-						if not other_own then k_p, d_p = plates.classify_pickup(e) end
+						if rec.rune then
+							k_p, d_p = "rune", "cdota_item_rune"
+						elseif not other_own then
+							k_p, d_p = plates.classify_pickup(e)
+						end
 						meta = {e = e, other = other_own, kind = k_p, desc = d_p, retry = k_p == "other" and t + 0.25 or nil}
 						run.pickup_meta[idx] = meta
 					end
@@ -26498,9 +26528,9 @@ local function nearest_pickup(hero, radius, opts)
 						local skip_kind = (kind == "hazard")
 							or (kind == "hp" and (hp >= allow_hp_t or (not heal_only and TEAM.should_yield_hp_orb(hero, o))))
 							or (kind == "mana" and mp >= allow_mp_t)
-							or (heal_only and kind ~= "hp" and kind ~= "life")
+							or (heal_only and kind ~= "hp" and kind ~= "life" and kind ~= "rune")
 							or (kind == "other" and not rec.phys and hp >= 0.84 and mp >= 0.78 and d > 180)
-							or (coins_only and kind ~= "coin" and kind ~= "life" and kind ~= "tome" and kind ~= "affix" and (kind ~= "other" or not rec.phys))
+							or (coins_only and kind ~= "coin" and kind ~= "life" and kind ~= "tome" and kind ~= "affix" and kind ~= "rune" and (kind ~= "other" or not rec.phys))
 						if not skip_kind and heal_only and safe_only and #fight.enemies(hero, o, 350) > 0 then skip_kind = true end
 						if not skip_kind and opts and opts.exit_pos and ((kind == "hp" and hp >= 0.72) or (kind == "mana" and mp >= 0.5) or (kind == "other" and hp >= 0.72 and mp >= 0.5)) then
 							local d_me_ex = (pos - opts.exit_pos):Length2D()
@@ -26531,12 +26561,14 @@ local function nearest_pickup(hero, radius, opts)
 							local bonus
 							if heal_priority and hp < 0.58 then
 								bonus = (kind == "hp" and -1400)
+									or (kind == "rune" and -850)
 									or (kind == "life" and -900)
 									or (kind == "other" and -480)
 									or (kind == "coin" and -160)
 									or 0
 							else
-								bonus = (kind == "life" and -420)
+								bonus = (kind == "rune" and -850)
+									or (kind == "life" and -420)
 									or (kind == "coin" and -90)
 									or (kind == "affix" and -220)
 									or (kind == "tome" and -200)
@@ -26545,7 +26577,7 @@ local function nearest_pickup(hero, radius, opts)
 							end
 							local sc = d + bonus
 							if sc < best_sc then
-								best_sc, pick, pick_info = sc, e, {idx = idx, phys = rec.phys, kind = kind, pos = o, d = d}
+								best_sc, pick, pick_info = sc, e, {idx = idx, phys = rec.phys, rune = rec.rune, kind = kind, pos = o, d = d}
 							end
 						end
 					end
@@ -26602,6 +26634,7 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 	local o = (info and info.pos) or Entity.GetAbsOrigin(e)
 	local is_phys = info and info.phys == true
 	local kind = (info and info.kind) or "other"
+	local is_rune = info and info.rune == true
 	local pos = Entity.GetAbsOrigin(hero)
 	local d = (o - pos):Length2D()
 	run.pickup_skip = run.pickup_skip or {}
@@ -26624,15 +26657,17 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 	if (pos - pw.last_pos):Length2D() > 38 then
 		pw.last_pos, pw.move_t = pos, t
 	end
-	local arrive_r = is_phys and 175 or 72
+	local arrive_r = (is_phys or is_rune) and 175 or 72
 	if d <= arrive_r then
 		pw.arrived = pw.arrived or t
 		local hold_s = t - pw.arrived
-		local max_hold = is_phys and 1.15 or 0.90
+		local max_hold = (is_phys or is_rune) and 1.15 or 0.90
 		if hold_s >= max_hold then
 			local hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
 			local mp = plates.mana_frac(hero)
-			if not is_phys and kind == "other" and (hp >= 0.94 or mp >= 0.94) then
+			if is_rune then
+				run.pickup_skip_temp[idx] = t + 3
+			elseif not is_phys and kind == "other" and (hp >= 0.94 or mp >= 0.94) then
 				run.pickup_skip_temp[idx] = t + 10.0
 				log("pickup: temp skip full-resource orb", idx)
 			else
@@ -26643,14 +26678,19 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 			return false
 		end
 	elseif (t - pw.started > (max_walk_s or 4.0)) or (t - pw.move_t > 2.0 and not NPC.IsStunned(hero)) then
-		run.pickup_skip_temp[idx] = t + 10.0
+		run.pickup_skip_temp[idx] = t + (is_rune and 3 or 10.0)
 		run.pickup_watch = nil
 		log("pickup: skipping unreachable drop", kind, idx)
 		return false
 	end
 
 	set_task("pickup")
-	if is_phys and d <= 260 then
+	if is_rune and d <= 650 and ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE then
+		if t >= (pw.clicked or 0) then
+			pw.clicked = t + 0.35
+			order(ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE, e)
+		end
+	elseif is_phys and d <= 260 then
 		if t >= (pw.clicked or 0) then
 			pw.clicked = t + 0.45
 			if ORDER.DOTA_UNIT_ORDER_PICKUP_ITEM then
@@ -31102,6 +31142,72 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 	return ox, oy
 end
 
+function plates.grab_nearby_rune(hero, max_r, opts)
+	if not (hero and Entity.IsAlive(hero) and ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE) then return false end
+	local t = now()
+	local pos = Entity.GetAbsOrigin(hero)
+	if not pos then return false end
+	run.pickup_skip = run.pickup_skip or {}
+	run.pickup_skip_temp = run.pickup_skip_temp or {}
+	local best, best_d, best_idx = nil, (max_r or 420), nil
+	local function consider(r)
+		if not (r and Entity.IsEntity(r) and Entities.Contains(r) and not Entity.IsDormant(r)) then return end
+		local idx = Entity.GetIndex(r)
+		if run.pickup_skip[idx] == r or t < (run.pickup_skip_temp[idx] or 0) then return end
+		local o = Entity.GetAbsOrigin(r)
+		if not o or math.abs((o.z or pos.z) - pos.z) > 260 then return end
+		local d = (o - pos):Length2D()
+		if d >= best_d or (shared.dc_spotlight_active and d > 100) then return end
+		if shared.danger_at and (shared.danger_at(o.x, o.y) or 0) > 0.25 then return end
+		if opts and opts.avoid_mobs then
+			local mobs_on = #fight.enemies(hero, o, 280)
+			if mobs_on >= 2 or (mobs_on == 1 and d > 150) then return end
+		end
+		if opts and opts.in_spot and spot.active and spot.best
+			and fight.dist(o.x, o.y, spot.best.x, spot.best.y) > (spot.best.r or 300) - 20 then return end
+		best, best_d, best_idx = r, d, idx
+	end
+	if Runes and Runes.GetAll then
+		local ok_r, rlist = pcall(Runes.GetAll)
+		if ok_r and type(rlist) == "table" then
+			for _, r in pairs(rlist) do consider(r) end
+		end
+	end
+	if not best and fight.aw_rune_spawn_t and t - fight.aw_rune_spawn_t < 7 and t >= (run.aw_scan_at or 0) then
+		run.aw_scan_at = t + 0.30
+		for _, en in pairs(fight.entities() or {}) do
+			if en and Entity.IsEntity(en) then
+				local cn = Entity.GetClassName(en)
+				if cn == "C_DOTA_Item_Rune" or cn == "CDOTA_Item_Rune" then consider(en) end
+			end
+		end
+	end
+	for _, rec in ipairs(run.pickups or {}) do
+		if rec.rune then consider(rec.e) end
+	end
+	if not best then
+		run.rune_watch, run.rune_busy_since = nil, nil
+		return false
+	end
+	run.rune_busy_since = run.rune_busy_since or t
+	local rw = run.rune_watch
+	if not rw or rw.idx ~= best_idx then
+		rw = {idx = best_idx, started = t}
+		run.rune_watch = rw
+	end
+	if t - rw.started > 2.2 or t - run.rune_busy_since > 4.5 then
+		run.rune_fail = run.rune_fail or {}
+		run.rune_fail[best_idx] = (run.rune_fail[best_idx] or 0) + 1
+		if run.rune_fail[best_idx] >= 2 then run.pickup_skip[best_idx] = best else run.pickup_skip_temp[best_idx] = t + 3 end
+		run.rune_watch, run.rune_busy_since = nil, t + 1.5
+		return false
+	end
+	if t < (rw.retry or 0) then return true end
+	local sent = order(ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE, best) ~= false
+	if sent then rw.retry = t + math.min(0.65, 0.22 + best_d / 600) end
+	return sent
+end
+
 local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rush, door_left, retreat_hint)
 	if not PILOT.loaded(hero) or not Entity.IsAlive(hero) then return true end
 	local t = now()
@@ -31547,6 +31653,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	else
 		run.breakout, run.body_jam = nil, nil
 	end
+	if not (trapped or is_rooted or exit_rush) and hp > 0.42 and fight.aw_rune_spawn_t and t >= fight.aw_rune_spawn_t and t - fight.aw_rune_spawn_t < 7
+		and plates.grab_nearby_rune(hero, kiting_now and 240 or 560, {in_spot = spot.active, avoid_mobs = true}) then return true end
 	if attack_cast() or pending_attack then return true end
 	if boss_fight_mode and boss_tgt and target == boss_tgt and not evade and not pinched
 		and hp >= 0.25 and blocked < 9 and allowance > 0 and not goal
@@ -31615,6 +31723,9 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			and plates.door_intercept(hero, pos, anchor, units, door_left, t) then return true end
 	end
 
+	if not (trapped or exit_rush or is_rooted or (type(door_left) == "number") or NPC.HasModifier(hero, PLATE)) and hp > 0.30 and here_haz < 0.8
+		and (left == nil or left > 12)
+		and plates.grab_nearby_rune(hero, kiting_now and 180 or 420, {in_spot = spot.active and spot.best and ui.spotlight and ui.spotlight:Get(), avoid_mobs = kiting_now or close_melee > 0}) then return true end
 	if is_rooted and ready and target then return shoot() end
 	local angles, pack = {}, 0
 	for _, u in ipairs(units) do

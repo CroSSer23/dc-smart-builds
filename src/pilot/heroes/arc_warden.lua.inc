@@ -188,6 +188,7 @@ function hb.arc_warden_micro_clone(hero, ctx)
 						local rx, ry, rz = cx, cy, cz
 						if h_alive and dist(cx, cy, hx, hy) <= rng - 40 then rx, ry, rz = hx, hy, hz end
 						acted = hb.aw_clone_order(player, clone, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_POSITION, nil, Vector(rx, ry, rz), sr, ctx)
+						if acted then fight.aw_rune_spawn_t = GameRules.GetGameTime() end
 					end
 				end
 				if not acted then
@@ -288,11 +289,18 @@ function hb.arc_warden(hero, ctx, allow_fn)
 		end
 	end
 	local sr = hb.find_ab(hero, {"arc_warden_summon_runes_dc"}, allow_fn)
-	if sr and hb.ready_ok(hero, sr, ctx) and near_d <= 1200 then
+	if sr and hb.ready_ok(hero, sr, ctx) and near_d <= 1200 and ctx.hp >= 0.42
+		and GameRules.GetGameTime() - (fight.aw_rune_spawn_t or -99) > 7 then
 		local fx, fy = hb.hero_forward(hero)
-		local rx = hx + (fx or 0) * 85
-		local ry = hy + (fy or 0) * 85
-		return hb.cast_pos(sr, rx, ry, ctx)
+		local rx = hx + (fx or 0) * 40
+		local ry = hy + (fy or 0) * 40
+		local dfn = ctx.danger_fn
+		if dfn and (dfn(rx, ry) or 0) > 0.25 then rx, ry = hx, hy end
+		if not (dfn and (dfn(rx, ry) or 0) > 0.25) then
+			local ok_sr, cp_sr, in_sr = hb.cast_pos(sr, rx, ry, ctx)
+			if ok_sr then fight.aw_rune_spawn_t = GameRules.GetGameTime() end
+			return ok_sr, cp_sr, in_sr
+		end
 	end
 	local flx = hb.find_ab(hero, {"arc_warden_flux_dc", "arc_warden_flux"}, allow_fn)
 	local fx_team = flx and ((Ability.GetTargetTeam and Ability.GetTargetTeam(flx)) or 0) or 0

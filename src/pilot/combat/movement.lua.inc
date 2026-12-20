@@ -76,6 +76,8 @@
 	else
 		run.breakout, run.body_jam = nil, nil
 	end
+	if not (trapped or is_rooted or exit_rush) and hp > 0.42 and fight.aw_rune_spawn_t and t >= fight.aw_rune_spawn_t and t - fight.aw_rune_spawn_t < 7
+		and plates.grab_nearby_rune(hero, kiting_now and 240 or 560, {in_spot = spot.active, avoid_mobs = true}) then return true end
 	if attack_cast() or pending_attack then return true end
 	if boss_fight_mode and boss_tgt and target == boss_tgt and not evade and not pinched
 		and hp >= 0.25 and blocked < 9 and allowance > 0 and not goal
@@ -144,6 +146,9 @@
 			and plates.door_intercept(hero, pos, anchor, units, door_left, t) then return true end
 	end
 
+	if not (trapped or exit_rush or is_rooted or (type(door_left) == "number") or NPC.HasModifier(hero, PLATE)) and hp > 0.30 and here_haz < 0.8
+		and (left == nil or left > 12)
+		and plates.grab_nearby_rune(hero, kiting_now and 180 or 420, {in_spot = spot.active and spot.best and ui.spotlight and ui.spotlight:Get(), avoid_mobs = kiting_now or close_melee > 0}) then return true end
 	if is_rooted and ready and target then return shoot() end
 	local angles, pack = {}, 0
 	for _, u in ipairs(units) do
