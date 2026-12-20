@@ -18,7 +18,11 @@
 			hold = hold_spot(exit, pos)
 			if run.hold_override and now() >= run.hold_override.until_t then run.hold_override = nil end
 			local d = (hold - pos):Length2D()
-			local plen = path_length(pos, hold)
+			local bend, remaining
+			if left <= 35 and not open and not carrying_crystal(hero) and not run.survive_boss then
+				bend, remaining = plates.exit_bend(run.hold, pos, hold, now())
+			end
+			local plen = remaining or path_length(pos, hold)
 			local allies_ahead = 0
 			local ok_a, near_a = pcall(Heroes.InRadius, hold, 2400, Entity.GetTeamNum(hero), Enum.TeamType.TEAM_FRIEND, true, true)
 			if ok_a and near_a then
@@ -44,7 +48,7 @@
 			local in_win = plates.exit_window(left, travel, buf)
 			free_wave = not exit_priority and not in_win
 			if free_wave and hp_now < 0.49 and overwhelmed and left <= 42 and eff_d > 460 then
-				retreat_hint = (corridor and waypoint(pos, hold)) or hold
+				retreat_hint = bend or (corridor and waypoint(pos, hold)) or hold
 			end
 			if free_wave then
 				run.exit_commit_until, run.to_exit_lock, run.hold_override = nil, nil, nil
@@ -57,16 +61,21 @@
 				run.exit_commit_until = nil
 			end
 			local flood = flood_raw or run.exit_commit_until ~= nil
+			local follow_bend = bend and not free_wave and eff_d > 600 and left <= travel + buf + 4
+			if bend and not follow_bend then run.hold.bend = nil end
 			if ui.fight:Get() and cw >= 4 and eff_d > 600
 				and ((not free_wave and (flood or left <= travel + buf + 4)) or (retreat_hint and hp_now < 0.43))
 				and not (run.in_airlock or fight.brawl or run.survive_boss or carrying_crystal(hero) or run.swing)
 				and t_fl >= (run.next_order or 0) then
-				local via = waypoint(pos, hold) or hold
+				local via = bend or waypoint(pos, hold) or hold
 				if plates.exit_lane_step(hero, pos, units, via, t_fl, hp_now, left - travel) then
 					shared.goal = {x = via.x, y = via.y, until_t = t_fl + 0.65}
 					set_task("to_exit", "pack")
 					return true
 				end
+			end
+			if follow_bend then
+				return plates.follow_exit_bend(bend, "to_exit", t_fl)
 			end
 			if not free_wave and not carrying_crystal(hero) and plates.exit_late(hero, pos, hold, units, eff_d, left, travel, hp_now, cw, t_fl) then return true end
 			if ui.optional:Get() and (carrying_crystal(hero) or plates.escort_live(hero)) and optional_safe(hero) and optional_step(hero) then return true end

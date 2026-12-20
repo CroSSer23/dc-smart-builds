@@ -78,7 +78,7 @@
 				end
 			end
 			set_task("backstage")
-			if finale_phase >= 2 then move_to(exit_goal, false) else walk_to(exit_goal, false) end
+			if finale_phase >= 2 and direct_safe then move_to(exit_goal, false) else walk_to(exit_goal, false) end
 			return true
 		end
 		if ui.fight:Get() and #units > 0 then

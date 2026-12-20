@@ -27908,6 +27908,7 @@ local function ensure_path(pos, goal, force, slot)
 	local ttl = points and (scale > 0 and 0.85 or 2.2) or 1.2
 	c = {goal = goal, until_t = t + ttl, built_at = t, points = points, idx = 1, len = plen,
 		walls = run.wall_version or 0, native = used_native, scale = scale,
+		engine = used_native and native_path or nil, from = pos,
 		dead = points ~= nil and (points[#points] - pos):Length2D() < 40 and d_goal > 140}
 	run[slot] = c
 	return c
@@ -39428,7 +39429,7 @@ function plates.exit_unjam(hero, pos, units, goal, t)
 	if #close < 2 then return false end
 	watch.next_try = t + 0.38
 	if plates.breakout_step(hero, pos, close, t, goal, #close) then
-		run.last_move, run.walk_direct, run.walk_detour, run.path = nil, nil, nil, nil
+		run.last_move, run.walk_direct, run.walk_detour, run.path, run.nav_stick = nil, nil, nil, nil, nil
 		watch.since = t
 		return true
 	end
@@ -39502,6 +39503,86 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 	run.last_move = {pos = best, attack = false, until_t = t + 0.38}
 	run.spot, run.mv, run.walk_direct, run.walk_detour = nil, nil, nil, nil
 	set_task("to_exit", "pack")
+	return true
+end
+
+function plates.exit_bend(owner, pos, goal, t)
+	if not owner or run.in_airlock or fight.brawl or spot.active or shared.dc_spotlight_active
+		or (run.encounter or ""):find("^bonus_") or not ui.ported_extra:Get() then return end
+	if (goal - pos):Length2D() < 420 then owner.bend = nil return end
+	local r = owner.bend
+	local stale = r and (r.room ~= run.encounter or r.stage ~= run.stage_start_at or r.exit ~= run.backstage_since
+		or r.walls ~= run.wall_version or t < r.seen or t - r.seen > 0.75
+		or r.seen < (shared.dodge_until or 0) or r.seen < (shared.cog_until or 0) or r.seen < (run.manual_until or 0)
+		or (r.goal - goal):Length2D() > 64 or (pos - r.pos):Length2D() > 480)
+	if r and not stale then
+		local p = r.path[r.index]
+		local a, b = p - r.pos, p - pos
+		stale = b:Length2D() > 78 and a.x * b.x + a.y * b.y < 0
+	end
+	if stale then owner.bend, r = nil, nil end
+	if not r then
+		if owner.retry_bend and t < owner.retry_bend and t >= owner.retry_bend - 0.65 then return end
+		local slot = owner == run and "path" or "len_path"
+		local old = run[slot]
+		local force = stale or (old and (t < old.built_at or (old.goal - goal):Length2D() > 64))
+		local c = ensure_path(pos, goal, force, slot)
+		local tail = plates.exit_tail(c, goal)
+		if not tail then return end
+		if (c.from - pos):Length2D() > 78 then
+			c = ensure_path(pos, goal, true, slot)
+			tail = plates.exit_tail(c, goal)
+			if not tail then return end
+		end
+		r = {goal = goal, room = run.encounter, stage = run.stage_start_at, walls = run.wall_version,
+			exit = run.backstage_since, path = c.engine, index = 1, tail = tail}
+		owner.bend = r
+	end
+	r.seen, r.pos = t, pos
+	local p = r.path[r.index]
+	while p and (p - pos):Length2D() <= 78 do
+		r.index, r.best = r.index + 1, nil
+		local next_pt = r.path[r.index]
+		if next_pt then r.tail = r.tail - (next_pt - p):Length2D() end
+		p = next_pt
+	end
+	if not p or plates.path_hits_walls({p}, t, pos) or plates.hot_segment(pos, p, goal, plates.route_scale(t)) then
+		owner.bend = nil
+		return
+	end
+	local d = (p - pos):Length2D()
+	if not r.best or d < r.best - 22 then
+		r.best, r.last, r.mark = d, t, pos
+	elseif t - r.last > 0.95 then
+		owner.bend, owner.retry_bend = nil, t + 0.65
+		run.path, run.len_path, run.nav_stick, run.last_move = nil, nil, nil, nil
+		if (pos - r.mark):Length2D() <= 62 then
+			run.exit_jam = {room = run.encounter, pos = pos, since = r.last, last = t}
+		end
+		return
+	end
+	return p, d + r.tail
+end
+
+function plates.exit_tail(c, goal)
+	local path = c.engine
+	if not path or c.dead or #path < 2 or (path[#path] - goal):Length2D() > 240 then return end
+	if c.engine_length == nil then
+		local len = 0
+		for i = #path, 2, -1 do len = len + (path[i] - path[i - 1]):Length2D() end
+		c.engine_length = len
+	end
+	local tail = c.engine_length + (goal - path[#path]):Length2D()
+	local direct = (goal - c.from):Length2D()
+	if tail + (c.from - path[1]):Length2D() >= direct + math.max(130, direct * 0.08) then return tail end
+end
+
+function plates.follow_exit_bend(bend, task, t)
+	run.progress, run.walk_detour, run.walk_direct, run.walk_osc, run.nav_stick = nil, nil, nil, nil, nil
+	run.exit_push = nil
+	set_task(task, "bend")
+	shared.goal = {x = bend.x, y = bend.y, until_t = t + 0.6}
+	move_to(bend, false)
 	return true
 end
 
@@ -40067,6 +40148,7 @@ local function stage_step(hero)
 		end
 		if not run.backstage_since and open then
 			run.backstage_since = t_now
+			run.bend, run.retry_bend, run.nav_stick, run.len_path, run.exit_jam = nil, nil, nil, nil, nil
 			run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.wall_cells, run.channel_wait, run.curtain_hold_t = nil, nil, nil, nil, nil, nil, nil
 			run.door_hyst = nil
 			run.spot, run.path, run.mv, run.last_move, run.stuck_dirs = nil, nil, nil, nil, nil
@@ -40130,22 +40212,33 @@ local function stage_step(hero)
 		if open and not at_door and not roshan_live
 			and t_now >= (run.exit_push_ban or 0)
 			and plates.door_boost(hero, pos, exit_goal, dist_exit, t_now) then return true end
+		if open and not at_door and not run.in_vestibule and not roshan_close and not carrying_crystal(hero) then
+			local bend = plates.exit_bend(run, pos, exit_goal, t_now)
+			if bend then
+				if sustain(hero) then return true end
+				return plates.follow_exit_bend(bend, "backstage", t_now)
+			end
+		end
+		local direct_safe = not at_door and t_now >= (run.exit_push_ban or 0) and dist_exit <= 1100
+			and plates.clear_line_wide(pos, exit_goal, 22)
 		local ep = run.exit_push
-		if ep and (t_now < (run.exit_push_ban or 0) or t_now >= ep.until_t or (ep.goal - exit_goal):Length2D() > 200) then
+		if ep and (t_now < (run.exit_push_ban or 0) or (not at_door and not direct_safe)
+			or t_now >= ep.until_t or (ep.goal - exit_goal):Length2D() > 200) then
 			run.exit_push, ep = nil, nil
 		end
 		local wp_off = false
-		if not ep and dist_exit <= 900 and dist_exit > 1 and t_now >= (run.exit_push_ban or 0) then
+		if direct_safe and not ep and dist_exit <= 900 and dist_exit > 1 then
 			local wdx, wdy = exit_wp.x - pos.x, exit_wp.y - pos.y
 			local wl = math.sqrt(wdx * wdx + wdy * wdy)
 			local cos_w = wl > 25 and ((wdx * (exit_goal.x - pos.x) + wdy * (exit_goal.y - pos.y)) / (wl * dist_exit)) or 1
 			wp_off = cos_w < 0.5 or eff_exit > dist_exit * 1.6 + 120
 		end
-		if not at_door and t_now >= (run.exit_push_ban or 0) and dist_exit <= 1500 and not NPC.IsStunned(hero) and not (roshan_live and roshan_dist < 760)
+		if direct_safe and not NPC.IsStunned(hero) and not (roshan_live and roshan_dist < 760)
 			and (ep or wp_off
-				or (dist_exit <= 1500 and stalled(pos, exit_goal, 1.1) and (dist_exit <= 680 or hp > 0.34))
-				or (run.backstage_since and (t_now - run.backstage_since) <= 12 and dist_exit <= 1500)) then
+				or (stalled(pos, exit_goal, 1.1) and (dist_exit <= 680 or hp > 0.34))
+				or (run.backstage_since and (t_now - run.backstage_since) <= 12)) then
 			if plates.try_exit_push(pos, exit_goal, dist_exit, t_now) then return true end
+			direct_safe = false
 			exit_wp = waypoint(pos, exit_goal)
 			shared.goal = {x = exit_wp.x, y = exit_wp.y, until_t = t_now + 2.5}
 		end
@@ -40302,7 +40395,7 @@ local function stage_step(hero)
 				end
 			end
 			set_task("backstage")
-			if finale_phase >= 2 then move_to(exit_goal, false) else walk_to(exit_goal, false) end
+			if finale_phase >= 2 and direct_safe then move_to(exit_goal, false) else walk_to(exit_goal, false) end
 			return true
 		end
 		if ui.fight:Get() and #units > 0 then
@@ -40349,7 +40442,11 @@ local function stage_step(hero)
 			hold = hold_spot(exit, pos)
 			if run.hold_override and now() >= run.hold_override.until_t then run.hold_override = nil end
 			local d = (hold - pos):Length2D()
-			local plen = path_length(pos, hold)
+			local bend, remaining
+			if left <= 35 and not open and not carrying_crystal(hero) and not run.survive_boss then
+				bend, remaining = plates.exit_bend(run.hold, pos, hold, now())
+			end
+			local plen = remaining or path_length(pos, hold)
 			local allies_ahead = 0
 			local ok_a, near_a = pcall(Heroes.InRadius, hold, 2400, Entity.GetTeamNum(hero), Enum.TeamType.TEAM_FRIEND, true, true)
 			if ok_a and near_a then
@@ -40375,7 +40472,7 @@ local function stage_step(hero)
 			local in_win = plates.exit_window(left, travel, buf)
 			free_wave = not exit_priority and not in_win
 			if free_wave and hp_now < 0.49 and overwhelmed and left <= 42 and eff_d > 460 then
-				retreat_hint = (corridor and waypoint(pos, hold)) or hold
+				retreat_hint = bend or (corridor and waypoint(pos, hold)) or hold
 			end
 			if free_wave then
 				run.exit_commit_until, run.to_exit_lock, run.hold_override = nil, nil, nil
@@ -40388,16 +40485,21 @@ local function stage_step(hero)
 				run.exit_commit_until = nil
 			end
 			local flood = flood_raw or run.exit_commit_until ~= nil
+			local follow_bend = bend and not free_wave and eff_d > 600 and left <= travel + buf + 4
+			if bend and not follow_bend then run.hold.bend = nil end
 			if ui.fight:Get() and cw >= 4 and eff_d > 600
 				and ((not free_wave and (flood or left <= travel + buf + 4)) or (retreat_hint and hp_now < 0.43))
 				and not (run.in_airlock or fight.brawl or run.survive_boss or carrying_crystal(hero) or run.swing)
 				and t_fl >= (run.next_order or 0) then
-				local via = waypoint(pos, hold) or hold
+				local via = bend or waypoint(pos, hold) or hold
 				if plates.exit_lane_step(hero, pos, units, via, t_fl, hp_now, left - travel) then
 					shared.goal = {x = via.x, y = via.y, until_t = t_fl + 0.65}
 					set_task("to_exit", "pack")
 					return true
 				end
+			end
+			if follow_bend then
+				return plates.follow_exit_bend(bend, "to_exit", t_fl)
 			end
 			if not free_wave and not carrying_crystal(hero) and plates.exit_late(hero, pos, hold, units, eff_d, left, travel, hp_now, cw, t_fl) then return true end
 			if ui.optional:Get() and (carrying_crystal(hero) or plates.escort_live(hero)) and optional_safe(hero) and optional_step(hero) then return true end

@@ -23,7 +23,7 @@ function plates.exit_unjam(hero, pos, units, goal, t)
 	if #close < 2 then return false end
 	watch.next_try = t + 0.38
 	if plates.breakout_step(hero, pos, close, t, goal, #close) then
-		run.last_move, run.walk_direct, run.walk_detour, run.path = nil, nil, nil, nil
+		run.last_move, run.walk_direct, run.walk_detour, run.path, run.nav_stick = nil, nil, nil, nil, nil
 		watch.since = t
 		return true
 	end
@@ -97,6 +97,86 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 	run.last_move = {pos = best, attack = false, until_t = t + 0.38}
 	run.spot, run.mv, run.walk_direct, run.walk_detour = nil, nil, nil, nil
 	set_task("to_exit", "pack")
+	return true
+end
+
+function plates.exit_bend(owner, pos, goal, t)
+	if not owner or run.in_airlock or fight.brawl or spot.active or shared.dc_spotlight_active
+		or (run.encounter or ""):find("^bonus_") or not ui.ported_extra:Get() then return end
+	if (goal - pos):Length2D() < 420 then owner.bend = nil return end
+	local r = owner.bend
+	local stale = r and (r.room ~= run.encounter or r.stage ~= run.stage_start_at or r.exit ~= run.backstage_since
+		or r.walls ~= run.wall_version or t < r.seen or t - r.seen > 0.75
+		or r.seen < (shared.dodge_until or 0) or r.seen < (shared.cog_until or 0) or r.seen < (run.manual_until or 0)
+		or (r.goal - goal):Length2D() > 64 or (pos - r.pos):Length2D() > 480)
+	if r and not stale then
+		local p = r.path[r.index]
+		local a, b = p - r.pos, p - pos
+		stale = b:Length2D() > 78 and a.x * b.x + a.y * b.y < 0
+	end
+	if stale then owner.bend, r = nil, nil end
+	if not r then
+		if owner.retry_bend and t < owner.retry_bend and t >= owner.retry_bend - 0.65 then return end
+		local slot = owner == run and "path" or "len_path"
+		local old = run[slot]
+		local force = stale or (old and (t < old.built_at or (old.goal - goal):Length2D() > 64))
+		local c = ensure_path(pos, goal, force, slot)
+		local tail = plates.exit_tail(c, goal)
+		if not tail then return end
+		if (c.from - pos):Length2D() > 78 then
+			c = ensure_path(pos, goal, true, slot)
+			tail = plates.exit_tail(c, goal)
+			if not tail then return end
+		end
+		r = {goal = goal, room = run.encounter, stage = run.stage_start_at, walls = run.wall_version,
+			exit = run.backstage_since, path = c.engine, index = 1, tail = tail}
+		owner.bend = r
+	end
+	r.seen, r.pos = t, pos
+	local p = r.path[r.index]
+	while p and (p - pos):Length2D() <= 78 do
+		r.index, r.best = r.index + 1, nil
+		local next_pt = r.path[r.index]
+		if next_pt then r.tail = r.tail - (next_pt - p):Length2D() end
+		p = next_pt
+	end
+	if not p or plates.path_hits_walls({p}, t, pos) or plates.hot_segment(pos, p, goal, plates.route_scale(t)) then
+		owner.bend = nil
+		return
+	end
+	local d = (p - pos):Length2D()
+	if not r.best or d < r.best - 22 then
+		r.best, r.last, r.mark = d, t, pos
+	elseif t - r.last > 0.95 then
+		owner.bend, owner.retry_bend = nil, t + 0.65
+		run.path, run.len_path, run.nav_stick, run.last_move = nil, nil, nil, nil
+		if (pos - r.mark):Length2D() <= 62 then
+			run.exit_jam = {room = run.encounter, pos = pos, since = r.last, last = t}
+		end
+		return
+	end
+	return p, d + r.tail
+end
+
+function plates.exit_tail(c, goal)
+	local path = c.engine
+	if not path or c.dead or #path < 2 or (path[#path] - goal):Length2D() > 240 then return end
+	if c.engine_length == nil then
+		local len = 0
+		for i = #path, 2, -1 do len = len + (path[i] - path[i - 1]):Length2D() end
+		c.engine_length = len
+	end
+	local tail = c.engine_length + (goal - path[#path]):Length2D()
+	local direct = (goal - c.from):Length2D()
+	if tail + (c.from - path[1]):Length2D() >= direct + math.max(130, direct * 0.08) then return tail end
+end
+
+function plates.follow_exit_bend(bend, task, t)
+	run.progress, run.walk_detour, run.walk_direct, run.walk_osc, run.nav_stick = nil, nil, nil, nil, nil
+	run.exit_push = nil
+	set_task(task, "bend")
+	shared.goal = {x = bend.x, y = bend.y, until_t = t + 0.6}
+	move_to(bend, false)
 	return true
 end
 

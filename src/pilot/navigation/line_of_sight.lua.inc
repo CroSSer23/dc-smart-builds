@@ -230,6 +230,7 @@ local function ensure_path(pos, goal, force, slot)
 	local ttl = points and (scale > 0 and 0.85 or 2.2) or 1.2
 	c = {goal = goal, until_t = t + ttl, built_at = t, points = points, idx = 1, len = plen,
 		walls = run.wall_version or 0, native = used_native, scale = scale,
+		engine = used_native and native_path or nil, from = pos,
 		dead = points ~= nil and (points[#points] - pos):Length2D() < 40 and d_goal > 140}
 	run[slot] = c
 	return c

@@ -50,22 +50,33 @@
 		if open and not at_door and not roshan_live
 			and t_now >= (run.exit_push_ban or 0)
 			and plates.door_boost(hero, pos, exit_goal, dist_exit, t_now) then return true end
+		if open and not at_door and not run.in_vestibule and not roshan_close and not carrying_crystal(hero) then
+			local bend = plates.exit_bend(run, pos, exit_goal, t_now)
+			if bend then
+				if sustain(hero) then return true end
+				return plates.follow_exit_bend(bend, "backstage", t_now)
+			end
+		end
+		local direct_safe = not at_door and t_now >= (run.exit_push_ban or 0) and dist_exit <= 1100
+			and plates.clear_line_wide(pos, exit_goal, 22)
 		local ep = run.exit_push
-		if ep and (t_now < (run.exit_push_ban or 0) or t_now >= ep.until_t or (ep.goal - exit_goal):Length2D() > 200) then
+		if ep and (t_now < (run.exit_push_ban or 0) or (not at_door and not direct_safe)
+			or t_now >= ep.until_t or (ep.goal - exit_goal):Length2D() > 200) then
 			run.exit_push, ep = nil, nil
 		end
 		local wp_off = false
-		if not ep and dist_exit <= 900 and dist_exit > 1 and t_now >= (run.exit_push_ban or 0) then
+		if direct_safe and not ep and dist_exit <= 900 and dist_exit > 1 then
 			local wdx, wdy = exit_wp.x - pos.x, exit_wp.y - pos.y
 			local wl = math.sqrt(wdx * wdx + wdy * wdy)
 			local cos_w = wl > 25 and ((wdx * (exit_goal.x - pos.x) + wdy * (exit_goal.y - pos.y)) / (wl * dist_exit)) or 1
 			wp_off = cos_w < 0.5 or eff_exit > dist_exit * 1.6 + 120
 		end
-		if not at_door and t_now >= (run.exit_push_ban or 0) and dist_exit <= 1500 and not NPC.IsStunned(hero) and not (roshan_live and roshan_dist < 760)
+		if direct_safe and not NPC.IsStunned(hero) and not (roshan_live and roshan_dist < 760)
 			and (ep or wp_off
-				or (dist_exit <= 1500 and stalled(pos, exit_goal, 1.1) and (dist_exit <= 680 or hp > 0.34))
-				or (run.backstage_since and (t_now - run.backstage_since) <= 12 and dist_exit <= 1500)) then
+				or (stalled(pos, exit_goal, 1.1) and (dist_exit <= 680 or hp > 0.34))
+				or (run.backstage_since and (t_now - run.backstage_since) <= 12)) then
 			if plates.try_exit_push(pos, exit_goal, dist_exit, t_now) then return true end
+			direct_safe = false
 			exit_wp = waypoint(pos, exit_goal)
 			shared.goal = {x = exit_wp.x, y = exit_wp.y, until_t = t_now + 2.5}
 		end
