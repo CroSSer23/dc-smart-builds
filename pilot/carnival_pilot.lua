@@ -17294,6 +17294,10 @@ local function sync_linear_projectiles(t)
 			local spd = math.sqrt(vx*vx+vy*vy)
 			if spd>=25 and not ignored_linear[id] then
 				local cur,p = active[id],pr.position
+				local source = pr.source and Entity.IsEntity(pr.source) and Entity.GetIndex(pr.source) or nil
+				if cur and source and cur.source_idx and cur.source_idx ~= source then
+					active[id], cur = nil, nil
+				end
 				local start = pr.start_position
 				local ox,oy = start and start.x or (cur and cur.ox) or p.x, start and start.y or (cur and cur.oy) or p.y
 				local traveled = math.sqrt((p.x-ox)^2+(p.y-oy)^2)
@@ -17306,7 +17310,7 @@ local function sync_linear_projectiles(t)
 					if cur then cur.polled,cur.poll_name,cur.no_start = true,name,not start end
 				else
 					cur.x,cur.y,cur.z = p.x,p.y,p.z or 0
-					if not cur.source_idx and pr.source and Entity.IsEntity(pr.source) then cur.source_idx=Entity.GetIndex(pr.source) end
+					if source then cur.source_idx = source end
 					if start then
 						cur.ox,cur.oy=ox,oy
 						if cur.no_start then cur.launch=math.min(cur.launch,t-traveled/spd) end
@@ -46886,21 +46890,30 @@ local function read_offer(card)
 			if not p.item and not p.recipe then unresolved[#unresolved + 1] = p end
 		end
 		if #unresolved > 0 then
-			local rem = {}
-			for _, cname in ipairs(odata.parts) do
-				if not cname:find("^item_recipe_") then rem[#rem + 1] = cname end
-			end
-			for _, p in ipairs(offer.parts) do
-				if p.item and not p.recipe then
-					local pbase = B.norm_item(p.item)
-					for ri, cname in ipairs(rem) do
-						if cname == p.item or B.norm_item(cname) == pbase then
-							table.remove(rem, ri)
-							break
+			local function remaining(parts)
+				local rem = {}
+				for _, id in ipairs(parts) do
+					if not id:find("^item_recipe_") then rem[#rem + 1] = id end
+				end
+				for _, p in ipairs(offer.parts) do
+					if p.item and not p.recipe then
+						local found
+						for i, id in ipairs(rem) do
+							if B.same_item(id, p.item) then found = i break end
 						end
+						if not found then return end
+						table.remove(rem, found)
 					end
 				end
+				return rem
 			end
+			local rem = remaining(odata.parts)
+			for _, parts in pairs(B.RECIPE_VARIANTS[offer.item] or {}) do
+				local other = remaining(parts)
+				if rem and other then rem = nil break end
+				rem = rem or other
+			end
+			rem = rem or {}
 			local left = {}
 			for _, p in ipairs(unresolved) do
 				local ref = p.old or p.price

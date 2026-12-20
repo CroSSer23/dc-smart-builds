@@ -208,21 +208,30 @@ local function read_offer(card)
 			if not p.item and not p.recipe then unresolved[#unresolved + 1] = p end
 		end
 		if #unresolved > 0 then
-			local rem = {}
-			for _, cname in ipairs(odata.parts) do
-				if not cname:find("^item_recipe_") then rem[#rem + 1] = cname end
-			end
-			for _, p in ipairs(offer.parts) do
-				if p.item and not p.recipe then
-					local pbase = B.norm_item(p.item)
-					for ri, cname in ipairs(rem) do
-						if cname == p.item or B.norm_item(cname) == pbase then
-							table.remove(rem, ri)
-							break
+			local function remaining(parts)
+				local rem = {}
+				for _, id in ipairs(parts) do
+					if not id:find("^item_recipe_") then rem[#rem + 1] = id end
+				end
+				for _, p in ipairs(offer.parts) do
+					if p.item and not p.recipe then
+						local found
+						for i, id in ipairs(rem) do
+							if B.same_item(id, p.item) then found = i break end
 						end
+						if not found then return end
+						table.remove(rem, found)
 					end
 				end
+				return rem
 			end
+			local rem = remaining(odata.parts)
+			for _, parts in pairs(B.RECIPE_VARIANTS[offer.item] or {}) do
+				local other = remaining(parts)
+				if rem and other then rem = nil break end
+				rem = rem or other
+			end
+			rem = rem or {}
 			local left = {}
 			for _, p in ipairs(unresolved) do
 				local ref = p.old or p.price

@@ -18,6 +18,10 @@ local function sync_linear_projectiles(t)
 			local spd = math.sqrt(vx*vx+vy*vy)
 			if spd>=25 and not ignored_linear[id] then
 				local cur,p = active[id],pr.position
+				local source = pr.source and Entity.IsEntity(pr.source) and Entity.GetIndex(pr.source) or nil
+				if cur and source and cur.source_idx and cur.source_idx ~= source then
+					active[id], cur = nil, nil
+				end
 				local start = pr.start_position
 				local ox,oy = start and start.x or (cur and cur.ox) or p.x, start and start.y or (cur and cur.oy) or p.y
 				local traveled = math.sqrt((p.x-ox)^2+(p.y-oy)^2)
@@ -30,7 +34,7 @@ local function sync_linear_projectiles(t)
 					if cur then cur.polled,cur.poll_name,cur.no_start = true,name,not start end
 				else
 					cur.x,cur.y,cur.z = p.x,p.y,p.z or 0
-					if not cur.source_idx and pr.source and Entity.IsEntity(pr.source) then cur.source_idx=Entity.GetIndex(pr.source) end
+					if source then cur.source_idx = source end
 					if start then
 						cur.ox,cur.oy=ox,oy
 						if cur.no_start then cur.launch=math.min(cur.launch,t-traveled/spd) end

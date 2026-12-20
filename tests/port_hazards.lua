@@ -81,6 +81,9 @@ do
 	obj.source = nil
 	sim.H.on_linear_create({handle=15, name="classified", origin=obj.origin, velocity=obj.velocity})
 	assert(active["lin:15"].classified and active["lin:15"].source_idx == 41)
+	poll.source, poll.name, poll.position.x = other, "classified", 32
+	sync(clock + 0.05)
+	assert(active["lin:15"].source_idx == 42 and active["lin:15"].classified)
 	obj.source = unit
 end
 

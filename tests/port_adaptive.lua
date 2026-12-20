@@ -167,6 +167,20 @@ do
 		"return match_craftable_from_inv, predict",
 		{ITEM_DATA=values, ITEM_IDS=ids, B=shop, hero_key=env.hero_key, strip_dc=env.strip_dc,
 			plan=function() return {items={"item_dc_apex"}} end})
+	local read_parts = run("return function(offer)\n" .. cut("local odata = offer.item and ITEM_DATA[offer.item]\n\tif odata and odata.parts then", "offer.rect = bounds(card)") ..
+		"end", {B=shop,ITEM_DATA=values})
+	local function resolve(id,a,b,cost)
+		local missing={price=cost}
+		local parts={{item=a},missing}
+		if b then parts[#parts+1]={item=b} end
+		read_parts({item=id,parts=parts})
+		return missing.item
+	end
+	assert(not resolve("item_power_treads","item_gloves","item_boots",450))
+	assert(resolve("item_power_treads","item_boots","item_robe",450)=="item_gloves")
+	assert(resolve("item_dc_vambrace","item_null_talisman",nil,505)=="item_null_talisman")
+	assert(not resolve("item_dc_apex","item_dc_vambrace",nil,2800))
+	assert(resolve("item_dc_apex","item_eagle",nil,2000)=="item_dc_vambrace")
 	local function craft(id, counts, buttons)
 		local specials = {crafts={}}
 		predict(specials, counts, buttons or {})
