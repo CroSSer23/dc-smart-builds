@@ -42,6 +42,11 @@ end
 
 local function get_client_version()
 	local observed = gc_party.observed_version or 0
+	if Engine and Engine.GetBuildVersion then
+		local ok, raw = pcall(Engine.GetBuildVersion)
+		local version = ok and tonumber(raw)
+		if version and version >= MIN_CLIENT_VERSION and version <= 99999 and version % 1 == 0 then return math.max(version, observed) end
+	end
 	local n = build_info_version()
 	if n then return math.max(n, observed) end
 	if observed >= MIN_CLIENT_VERSION then return observed end
@@ -98,6 +103,11 @@ end
 
 local access = {limits = {}, rejected = {}, next_refresh = 0}
 
+function gc_party.clear_expected()
+	auth.want_accept_from, auth.want_accept_party, auth.want_accept_until = nil, nil, 0
+	gc_party.pending_accept_pid = nil
+end
+
 local function invalidate_party_sync()
 	gc_party.revision = (gc_party.revision or 0) + 1
 	gc_party.force_sync = true
@@ -106,7 +116,7 @@ local function account_access(sid)
 	if access.owner ~= sid then
 		access.owner, access.report, access.badge_at = sid, nil, nil
 		access.limits, access.rejected, access.queue, access.next_refresh = {}, {}, nil, 0
-		auth.want_accept_from, gc_party.pending_accept_pid = nil, nil
+		gc_party.clear_expected()
 	end
 end
 
@@ -139,7 +149,7 @@ local function selected_difficulty()
 			access.setting = true
 			pcall(ui.diff.Set, ui.diff, cap - 1)
 			access.setting = nil
-			auth.want_accept_from, gc_party.pending_accept_pid = nil, nil
+			gc_party.clear_expected()
 			gc_party.force_sync = true
 			Log.Write(string.format("[DC-Party] D%d закрыта, доступно до D%d", d, cap))
 		end

@@ -49,7 +49,7 @@ local function check_party_access(t)
 	end
 	local d = selected_difficulty()
 	request_party_levels(t)
-	if not active or gc_party.leader_id ~= me or gc_party.state ~= "UI" or #gc_party.members < 2 then return false end
+	if not active or gc_party.roster_pending or gc_party.leader_id ~= me or gc_party.state ~= "UI" or #gc_party.members < 2 then return false end
 	local blocked = false
 	for _, m in ipairs(gc_party.members) do
 		local sid = m.steam_id
@@ -102,17 +102,17 @@ end
 
 gc_party.avoid_peers = gc_party.avoid_peers or {}
 
-function gc_party.has_url()
-	local t = os.clock()
-	if not gc_party.url_at or t >= gc_party.url_at then
-		gc_party.url_ok, gc_party.url_at = get_base_url() ~= "", t + 1
-	end
-	return gc_party.url_ok
+function gc_party.search_requested()
+	return (ui.party_on:Get() == true and not auth.remote_stopped) or auth.remote_search == true
+end
+
+function gc_party.search_active()
+	return ui.network:Get() == true and auth.verified and gc_party.search_requested()
 end
 
 function gc_party.is_auto_party_active()
 	if Engine and Engine.IsInGame and Engine.IsInGame() == true then return false end
-	return ui.network:Get() == true and ((ui.party_on and ui.party_on:Get() == true) or auth.remote_search == true) and gc_party.has_url()
+	return gc_party.search_active()
 end
 
 function gc_party.is_peer_avoided(sid)

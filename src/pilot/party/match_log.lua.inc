@@ -1,3 +1,17 @@
+local function report_difficulty(snap,pg)
+	local function level(value)
+		local n=tonumber(value)
+		if n and n>=1 and n<=6 and n%1==0 then return n end
+		return 0
+	end
+	local live=level(snap.diff)
+	if snap.diff_hud and live>0 then return live end
+	local result=level(pg.diff)
+	if result==1 and live>1 then return live end
+	if result>0 then return result end
+	return live
+end
+
 local function send_match_log(outcome, pg_info, snap_override)
 	local snap = snap_override or match
 	if not snap_override and match.logged then return end
@@ -47,10 +61,7 @@ local function send_match_log(outcome, pg_info, snap_override)
 		or math.max(snap.real_deaths or 0, snap.deaths or 0)
 	local networth = (pg.has_col and pg.has_gold and (pg.gold or 0) > 0) and pg.gold
 		or math.max(snap.networth or 0, pg.gold or 0)
-	local diff = (pg.has_dc_pg and pg.diff and pg.diff > 0 and (pg.pg_mid == mid or not snap.diff_hud)) and pg.diff
-		or ((snap.diff_hud and tonumber(snap.diff) and tonumber(snap.diff) > 0) and tonumber(snap.diff))
-		or ((pg.diff and pg.diff > 0) and pg.diff)
-		or (tonumber(snap.diff) or 0)
+	local diff = report_difficulty(snap, pg)
 
 	local sid = get_steam_info()
 	local sv_cnt, rl_cnt, h5_cnt = ACH.counts()
@@ -103,91 +114,3 @@ local function send_match_log(outcome, pg_info, snap_override)
 			or ("[DC-TG] Ошибка отправки лога матча: " .. tostring(code)))
 	end, "dc_tg_match_log")
 end
-
-local last_bug_sent_t = 0
-local function send_bug_report(trigger)
-	local t = os.clock()
-	if t - last_bug_sent_t < 3.0 then return end
-	last_bug_sent_t = t
-	local key = get_tg_key()
-	if key == "" or get_base_url() == "" then
-		Log.Write("[DC-Bug] Привяжите TG Key в Лобби -> Telegram и пати, чтобы отправлять баг-репорты!")
-		return
-	end
-	local sid, aid, pname = get_steam_info()
-	local in_game = Engine and Engine.IsInGame and Engine.IsInGame() == true
-	local hero = in_game and Heroes and Heroes.GetLocal and Heroes.GetLocal() or nil
-	local hname = match.hero
-	local pos_str, hp_str, mp_str, lvl = "", "", "", 0
-	local inv = {}
-	if hero and Entity.IsEntity(hero) then
-		local ok_hn, hn = pcall(NPC.GetUnitName, hero)
-		if ok_hn and type(hn) == "string" and hn ~= "" then hname = hn end
-		local ok_p, p = pcall(Entity.GetAbsOrigin, hero)
-		if ok_p and p then pos_str = string.format("%.0f, %.0f, %.0f", p.x, p.y, p.z) end
-		local ok_hp, hp = pcall(Entity.GetHealth, hero)
-		local ok_mhp, mhp = pcall(Entity.GetMaxHealth, hero)
-		if ok_hp and ok_mhp then hp_str = string.format("%d/%d", math.floor(hp), math.floor(mhp)) end
-		local ok_mp, mp = pcall(NPC.GetMana, hero)
-		local ok_mmp, mmp = pcall(NPC.GetMaxMana, hero)
-		if ok_mp and ok_mmp then mp_str = string.format("%d/%d", math.floor(mp), math.floor(mmp)) end
-		local ok_lv, lv = pcall(NPC.GetCurrentLevel, hero)
-		if ok_lv and lv then lvl = lv end
-		for slot = 0, 8 do
-			local it = NPC.GetItemByIndex(hero, slot)
-			if it and Entity.IsAbility(it) then
-				local ok_in, inm = pcall(Ability.GetName, it)
-				if ok_in and type(inm) == "string" then inv[#inv + 1] = inm:gsub("^item_", "") end
-			end
-		end
-	end
-	local obj_parts = {}
-	if type(shared.cur_objectives) == "table" then
-		for k, v in pairs(shared.cur_objectives) do
-			obj_parts[#obj_parts + 1] = tostring(k) .. (v and "+" or "-")
-		end
-		table.sort(obj_parts)
-	end
-	local note = trim(ui.bug_note and ui.bug_note:Get() or "")
-	local logs = {}
-	local ring = shared.dbg_ring
-	if ring and (ring.n or 0) > 0 then
-		for i = math.max(1, ring.n - 199), ring.n do logs[#logs + 1] = ring[(i - 1) % 2000 + 1] end
-	end
-	post_json("/api/bugreport", {
-		key = key,
-		steam_id = sid,
-		account_id = aid,
-		persona_name = pname,
-		trigger = trigger or "keybind",
-		in_game = in_game,
-		match_id = match.match_id ~= 0 and tostring(match.match_id) or "",
-		hero = hname ~= "" and hname or "menu",
-		level = lvl,
-		hp = hp_str,
-		mp = mp_str,
-		pos = pos_str,
-		difficulty = tonumber(match.diff) or 0,
-		duration_sec = math.floor(math.max(match.max_dota_time or 0, read_dota_duration())),
-		stage = shared.run_stage or match.stage or "",
-		death_stage = match.death_stage or "",
-		death_cause = match.death_cause or {},
-		unused_saves = match.unused_saves or {},
-		team_auras = match.team_auras or {},
-		task = tostring(shared.cur_task or "") .. ((shared.cur_detail and shared.cur_detail ~= "") and (" (" .. tostring(shared.cur_detail) .. ")") or ""),
-		objectives = table.concat(obj_parts, " "),
-		items = inv,
-		recent_logs = logs,
-		comment = note,
-		version = DC_VERSION,
-	}, function(ok, data, code)
-		if ok then
-			local rid = data and data.report_id or "?"
-			Log.Write(string.format("[DC-Bug] Баг-репорт #%s отправлен (последние %d строк лога)! Ответьте (Reply) на сообщение бота в Telegram чтобы добавить комментарий.", tostring(rid), #logs))
-			if ui.bug_note and ui.bug_note.Set and note ~= "" then pcall(ui.bug_note.Set, ui.bug_note, "") end
-		else
-			Log.Write("[DC-Bug] Ошибка отправки баг-репорта: " .. tostring(code))
-		end
-	end, "dc_tg_bug")
-end
-

@@ -9,6 +9,8 @@ local function cancel_party_invite(sid)
 end
 
 local function reset_party_search()
+	gc_party.clear_expected()
+	act_cd.accept_pid, act_cd.accept_tries, act_cd.accept = nil, 0, 0
 	gc_party.outgoing, gc_party.skipped, gc_party.unconfirmed = {}, {}, {}
 	access.rejected, access.queue = {}, nil
 end
@@ -17,9 +19,7 @@ local function update_search_settings(diff, size)
 	if gc_party.search_diff and (gc_party.search_diff ~= diff or gc_party.search_size ~= size) then
 
 		for sid in pairs(gc_party.outgoing) do cancel_party_invite(sid) end
-		gc_party.outgoing, gc_party.unconfirmed = {}, {}
-		auth.want_accept_from, gc_party.pending_accept_pid = nil, nil
-		access.queue = nil
+		reset_party_search()
 		invalidate_party_sync()
 		if gc_party.is_auto_party_active() then apply_auto_queue(false, nil, "изменены параметры поиска") end
 	end
@@ -68,7 +68,7 @@ local function tick_outgoing_invites(t, in_game)
 	for sid, deadline in pairs(gc_party.outgoing) do
 		local check = gc_party.unconfirmed[sid]
 		if #gc_party.members >= get_target_size()
-			or (#gc_party.members >= 2 and gc_party.leader_id and gc_party.leader_id ~= "" and gc_party.leader_id ~= my_sid)
+			or (#gc_party.members >= 2 and gc_party.leader_id ~= my_sid)
 			or gc_party.state == "FINDING_MATCH" or gc_party.state == "IN_MATCH" then
 			gc_party.outgoing[sid], gc_party.unconfirmed[sid] = nil, nil
 			cancel_party_invite(sid)
@@ -96,7 +96,7 @@ local function send_party_invite(target_sid)
 		or gc_party.outgoing[sid] or gc_party.is_peer_avoided(sid) or #gc_party.members >= get_target_size()
 		or gc_party.state == "FINDING_MATCH" or gc_party.state == "IN_MATCH" then return false end
 
-	if #gc_party.members >= 2 and gc_party.leader_id and gc_party.leader_id ~= "" and gc_party.leader_id ~= my_sid then
+	if gc_party.roster_pending or (#gc_party.members >= 2 and gc_party.leader_id ~= my_sid) then
 		return false
 	end
 
@@ -140,24 +140,18 @@ local function accept_party_invite()
 	local t = os.clock()
 	local sid = auth.want_accept_from
 	gc_party.pending_accept_pid = nil
-	if not sid or t > auth.want_accept_until or not gc_party.is_auto_party_active()
+	if not sid or gc_party.roster_pending or t > (auth.want_accept_until or 0) or not gc_party.is_auto_party_active()
 		or #gc_party.members >= 2 or gc_party.is_peer_avoided(sid)
 		or gc_party.state == "IN_MATCH" or gc_party.state == "FINDING_MATCH" then return end
 
-	local want_pid = auth.want_accept_party ~= "" and auth.want_accept_party or nil
-	local pid, ambiguous
+	local pid
 	for i = #gc_party.invites, 1, -1 do
 		local inv = gc_party.invites[i]
-		if inv.sender_id == sid then
-			if want_pid and inv.party_id == want_pid then
-				pid, ambiguous = inv.party_id, nil
-				break
-			end
-			if pid and pid ~= inv.party_id then ambiguous = true end
-			pid = pid or inv.party_id
+		if inv.sender_id == sid and (not auth.want_accept_party or inv.party_id == auth.want_accept_party) then
+			if pid and pid ~= inv.party_id then return end
+			pid = inv.party_id
 		end
 	end
-	if ambiguous then return end
 	if not pid then return end
 	if act_cd.accept_pid ~= pid then
 		act_cd.accept_pid, act_cd.accept_tries, act_cd.accept = pid, 0, 0
@@ -196,6 +190,35 @@ local function accept_party_invite()
 	if use_popup then try_invite_popup() end
 end
 
+function gc_party.waiting_for_invite(t)
+	return auth.want_accept_from and t<=(auth.want_accept_until or 0) and #gc_party.members<2
+		and gc_party.state~="IN_MATCH" and gc_party.state~="FINDING_MATCH" and gc_party.is_auto_party_active()
+		and not gc_party.is_peer_avoided(auth.want_accept_from)
+end
+
+function gc_party.invite_action(action,resp,t)
+	if action=="accept_invite" then
+		local sid=tostring(resp.from_steam_id or "")
+		local pid=tostring(resp.from_party_id or "")
+		if pid=="" or pid=="0" then pid=nil end
+		if not sid:match("^%d+$") or sid=="0" or sid==get_steam_info() or gc_party.is_peer_avoided(sid)
+			or #gc_party.members>=2 or not gc_party.is_auto_party_active() then
+			gc_party.clear_expected()
+			return
+		end
+		local fresh = auth.want_accept_from ~= sid or auth.want_accept_party ~= pid
+		if fresh then
+			auth.want_accept_from, auth.want_accept_party, auth.want_accept_until = sid, pid, t + 12
+			act_cd.accept_pid, act_cd.accept_tries, act_cd.accept = nil, 0, 0
+		end
+		accept_party_invite()
+		if fresh and not gc_party.pending_accept_pid then
+			Log.Write("[DC-Party] Сервер подобрал лидера, ждём входящий инвайт Dota до 12 с")
+		end
+	elseif action~="wait_in_pool" or not gc_party.waiting_for_invite(t) then
+		gc_party.clear_expected()
+	end
+end
 function gc_party.decline_invite(party_id)
 	local pid = tostring(party_id or "")
 	if pid == "" or pid == "0" then return false end
@@ -219,8 +242,8 @@ end
 function gc_party.kick_member(target_sid, reason)
 	local sid = tostring(target_sid or "")
 	local my_sid = get_steam_info()
-	if sid == "" or sid == my_sid then return false end
-	if gc_party.leader_id and gc_party.leader_id ~= "" and gc_party.leader_id ~= my_sid then return false end
+	if not sid:match("^%d+$") or sid == "0" or sid == my_sid then return false end
+	if gc_party.roster_pending or my_sid == "" or gc_party.leader_id ~= my_sid then return false end
 	local t = os.clock()
 	if t < (act_cd.kicked[sid] or 0) then return false end
 	act_cd.kicked[sid] = t + 6.0

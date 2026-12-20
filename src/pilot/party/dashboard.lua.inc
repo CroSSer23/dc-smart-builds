@@ -27,7 +27,7 @@ end
 
 local function read_party_snapshot()
 	local sid, _, pname = get_steam_info()
-	if #gc_party.members >= 1 then
+	if #gc_party.members >= 1 and not gc_party.roster_pending then
 		return {
 			party_id = gc_party.party_id or "",
 			state = gc_party.state or "UI",
@@ -180,7 +180,7 @@ local function apply_auto_queue_difficulty(diff_1based)
 end
 
 local function apply_auto_queue(want_on, target_diff, reason)
-	if not ui.manage_aq:Get() then return end
+	if not ui.manage_aq:Get() and (want_on or not aq_state.last_set) then return end
 	aq_state.sp = aq_state.sp or PAGES.find(PAGES.main, "Self-Play", "Enable")
 	if want_on and aq_state.sp and not aq_state.sp:Get() then want_on, reason = false, "Self-Play выключен" end
 	if want_on and not apply_auto_queue_difficulty(target_diff or ((ui.diff and ui.diff:Get() or 4) + 1)) then
@@ -199,8 +199,14 @@ local function apply_auto_queue(want_on, target_diff, reason)
 		return
 	end
 	local ok_g, cur = pcall(w.Get, w)
+	if ok_g and not cur and not want_on then aq_state.last_set = false end
 	if ok_g and cur ~= want_on then
-		pcall(w.Set, w, want_on)
+		local wrote = pcall(w.Set, w, want_on)
+		local readback, value = pcall(w.Get, w)
+		if not wrote or not readback or value ~= want_on then
+			Log.Write("[DC-Party] Не удалось переключить Auto Queue, проверьте настройки Umbrella")
+			return
+		end
 		aq_state.last_set = want_on
 		local why = reason or (want_on and "пати собрана, вы лидер" or "добор пати")
 		Log.Write(string.format("[DC-Party] Auto Queue -> %s (%s)", want_on and "ON" or "OFF", why))

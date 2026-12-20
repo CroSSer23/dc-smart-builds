@@ -2,9 +2,19 @@ local function parse_gc_party_json(tbl)
 	if type(tbl) ~= "table" then return end
 	if tbl.party_id or tbl.leader_id or type(tbl.member_ids) == "table" or type(tbl.members) == "table" then
 		local prev_pid = gc_party.party_id
+		if tbl.party_id and prev_pid ~= tostring(tbl.party_id) then
+			gc_party.leader_id, gc_party.members, gc_party.roster = nil, {}, nil
+			gc_party.roster_pending = true
+			gc_party.clear_expected()
+			access.queue, access.rejected = nil, {}
+			invalidate_party_sync()
+		end
 		if tbl.party_id then gc_party.party_id = tostring(tbl.party_id) end
 		if tbl.leader_id then gc_party.leader_id = tostring(tbl.leader_id) end
+		local previous_state = gc_party.state
 		gc_party.state = gc_party.normalize_party_state(tbl.state)
+		if previous_state ~= gc_party.state then invalidate_party_sync() end
+		if gc_party.state == "IN_MATCH" or gc_party.state == "FINDING_MATCH" then gc_party.clear_expected() end
 		if gc_party.state == "FINDING_MATCH" or gc_party.state == "IN_MATCH" or (prev_pid and gc_party.party_id and prev_pid ~= gc_party.party_id) then
 			gc_party.queue_fail = nil
 		end
@@ -47,6 +57,7 @@ local function parse_gc_party_json(tbl)
 			end
 		end
 		if #list > 0 then
+			gc_party.roster_pending = nil
 			observe_personal_level(my_sid, limits[my_sid], "party_event")
 			limits[my_sid] = access.limits[my_sid]
 			local prev_n = #gc_party.members
@@ -62,7 +73,9 @@ local function parse_gc_party_json(tbl)
 			for _, m in ipairs(list) do present[m.steam_id] = true end
 			access.limits = limits
 			for sid in pairs(access.rejected) do
-				if not present[sid] or prev_pid ~= gc_party.party_id then access.rejected[sid] = nil end
+				if not present[sid] or prev_pid ~= gc_party.party_id or (limits[sid] and limits[sid] >= access.rejected[sid]) then
+					access.rejected[sid] = nil
+				end
 			end
 			access.dirty = true
 			if prev_n ~= #list then access.next_refresh = 0 end
@@ -73,8 +86,7 @@ local function parse_gc_party_json(tbl)
 			if gc_party.leader_id and gc_party.leader_id ~= my_sid then gc_party.outgoing, gc_party.unconfirmed = {}, {} end
 			if #list >= 2 then
 				gc_party.invites = {}
-				gc_party.pending_accept_pid = nil
-				auth.want_accept_from = nil
+				gc_party.clear_expected()
 			end
 			local sig = tostring(gc_party.party_id) .. ":" .. tostring(gc_party.leader_id) .. ":" .. tostring(#list) .. ":" .. tostring(gc_party.state)
 			if sig ~= gc_party.last_logged_sig then
@@ -121,7 +133,7 @@ local function parse_gc_invite_json(tbl)
 		Log.Write(string.format("[DC-Party] Получен GC инвайт: party_id=%s от %s (%s)", spid, sname, sid))
 
 		if Engine and Engine.IsInGame and Engine.IsInGame() == true then
-			if (ui.party_on and ui.party_on:Get() == true) or auth.remote_search then
+			if gc_party.search_active() then
 				gc_party.pending_decline_pid = spid
 			end
 			return
@@ -133,7 +145,7 @@ local function parse_gc_invite_json(tbl)
 		end
 
 		if auth.want_accept_from and os.clock() <= (auth.want_accept_until or 0) then
-			if sid == auth.want_accept_from then
+			if sid == auth.want_accept_from and (not auth.want_accept_party or auth.want_accept_party == spid) then
 				gc_party.pending_accept_pid = spid
 			end
 		end
@@ -164,13 +176,34 @@ local function decode_proto_b64(proto, b64)
 	return nil, nil
 end
 
-local function decode_so_object(type_id, obj_data, is_remove)
+local function decode_so_object(type_id, obj_data, is_remove, owner)
 	local tid = tonumber(type_id)
 	if not tid then return end
 	if is_remove then
 		if tid == 2003 then
+			if gc_party.party_id then
+				local removed = type(obj_data) == "table" and obj_data or {obj_data}
+				local identified, current = false, false
+				for _, b64 in ipairs(removed) do
+					local parsed = decode_proto_b64("CSODOTAParty", b64)
+					local pid = parsed and tostring(parsed.party_id or "") or ""
+					if pid ~= "" and pid ~= "0" then
+						identified = true
+						if pid == gc_party.party_id then current = true break end
+					end
+				end
+				if not identified and owner and tonumber(owner.type) == 2 and owner.id then
+					identified, current = true, tostring(owner.id) == gc_party.party_id
+				end
+				if not identified then
+					gc_party.roster_pending = true
+					invalidate_party_sync()
+					return
+				end
+				if not current then return end
+			end
 			gc_party.party_id, gc_party.leader_id, gc_party.state, gc_party.members = nil, nil, nil, {}
-			gc_party.roster = nil
+			gc_party.roster, gc_party.roster_pending = nil, nil
 			invalidate_party_sync()
 			gc_party.queue_fail = nil
 			gc_party.last_logged_sig = nil

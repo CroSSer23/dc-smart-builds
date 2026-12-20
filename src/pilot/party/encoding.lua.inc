@@ -19,49 +19,60 @@ local function trim(s)
 end
 
 local function get_custom_url()
-	local u = trim((ui.server_url and ui.server_url:Get()) or "")
-	if u == "" then u = trim(Config.ReadString(CFG, "server_url", "")) end
+	local u = trim(ui.server_url:Get())
+	if u == "" then return "" end
 	u = u:gsub("/+$", "")
-	local a, b = (u .. "/"):match("^http://(%d+)%.(%d+)%.%d+%.%d+[:/]")
+	local scheme, host, port, path = u:match("^(https?)://([%w%.%-]+)(:?%d*)(.*)$")
+	if not host or (path ~= "" and not path:match("^/[%w_%.%/%-]*$")) then return nil end
+	if port ~= "" then
+		local n = tonumber(port:match("^:(%d+)$") or "")
+		if not n or n < 1 or n > 65535 then return nil end
+	end
+	if scheme == "https" or host == "localhost" then return u end
+	local a, b, c, d = host:match("^(%d+)%.(%d+)%.(%d+)%.(%d+)$")
+	if not a or table.concat({tonumber(a), tonumber(b), tonumber(c), tonumber(d)}, ".") ~= host then return nil end
 	a, b = tonumber(a), tonumber(b)
-	if (u .. "/"):find("^http://localhost[:/]") or a == 10 or a == 127 or (a == 192 and b == 168) or (a == 172 and b >= 16 and b <= 31) then return u end
-	if u ~= "" and u:find("^https://") then return u end
-	return ""
+	if b > 255 or tonumber(c) > 255 or tonumber(d) > 255 then return nil end
+	if a == 10 or a == 127 or (a == 192 and b == 168) or (a == 172 and b >= 16 and b <= 31) then return u end
+	return nil
 end
 
 local function get_server_list()
-	local list = {}
-	if not ui.network:Get() then return list end
+	if not ui.network:Get() or ui.server_pending then return {} end
 	local custom = get_custom_url()
-	if custom ~= "" then list[#list + 1] = custom end
-	for _, u in ipairs(SERVER_URLS) do
-		if u ~= custom then list[#list + 1] = u end
-	end
-	return list
+	if not custom then return {} end
+	if custom ~= "" then return {custom} end
+	if ui.original_vps:Get() then return {PRIMARY_VPS_URL, FALLBACK_CF_URL} end
+	return {FALLBACK_CF_URL}
 end
 
 local function get_base_url()
 	local list = get_server_list()
-	return list[1] or DEFAULT_SERVER_URL
+	return list[1] or ""
 end
 
+local key_pattern = "DC%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x"
 local function normalize_tg_key(raw)
-	local s = trim(raw or ""):upper()
-	local extracted = s:match("DC%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x")
-	return extracted or s
+	local s=trim(raw or ""):gsub("[a-z]",string.upper)
+	local clean=s:gsub("\226\128[\144-\148]","-"):gsub("\226\136\146","-")
+	clean=clean:gsub("\226\128\139",""):gsub("\239\187\191",""):gsub("\194\160"," "):gsub("%s*%-%s*","-")
+	local key=clean:match(key_pattern.."%f[^%x]")
+	if key then return key end
+	local custom = get_custom_url()
+	if custom and custom ~= "" then return s end
+	return ""
 end
 
 local function get_tg_key()
-	local k = normalize_tg_key(ui.key:Get() or "")
-	if k == "" then k = normalize_tg_key(Config.ReadString(CFG, "tg_key", "")) end
-	return k
+	if not ui.network:Get() then return "" end
+	return normalize_tg_key(ui.key:Get())
 end
 
 local function save_creds()
 	local k = normalize_tg_key(ui.key:Get() or "")
 	Config.WriteString(CFG, "tg_key", k)
 	if ui.server_url and ui.server_url.Get then
-		Config.WriteString(CFG, "server_url", (trim(ui.server_url:Get() or ""):gsub("/+$", "")))
+		Config.WriteString(CFG, "server_url", get_custom_url() or trim(ui.server_url:Get()))
 	end
 end
 
@@ -84,10 +95,16 @@ local function get_steam_info()
 	return sid, aid, name
 end
 
-local srv_state = { active_idx = 1, retry_primary_at = 0, last_logged = "" }
-local party_server = { active_idx = 1, retry_primary_at = 0, last_logged = "" }
+local srv_state, party_server = {}, {}
+local report_revision = 0
+local function reset_party_server()
+	party_server, srv_state = {}, {}
+end
 
 local function post_json(path, payload, cb, tag)
+	local report, revision = path == "/api/match/log", report_revision
+	if report and not ui.log_matches:Get() then return false end
+	if not ui.network:Get() or not payload.key or payload.key == "" or payload.key ~= get_tg_key() then return false end
 	local servers = get_server_list()
 	if #servers == 0 then
 		if cb then cb(false, nil, "no_url") end
@@ -103,7 +120,7 @@ local function post_json(path, payload, cb, tag)
 
 	local is_party = path == "/api/party/sync"
 	local route = is_party and party_server or srv_state
-	local start_idx = route.active_idx
+	local start_idx = route.active_idx or 1
 	if start_idx > #servers or (start_idx > 1 and now_t >= route.retry_primary_at) then
 		start_idx = 1
 	end
@@ -114,22 +131,33 @@ local function post_json(path, payload, cb, tag)
 		if i ~= start_idx then order[#order + 1] = i end
 	end
 
+	local function current()
+		return ui.network:Get() and route == (is_party and party_server or srv_state)
+			and (not report or (revision == report_revision and ui.log_matches:Get()))
+			and (payload.key == get_tg_key())
+			and (not payload.steam_id or payload.steam_id == get_steam_info())
+			and get_base_url() == servers[1]
+			and (not is_party or now_t >= (route.last_success or 0))
+	end
 	local function attempt(pos)
+		if not current() then return false end
+		local finished = false
 		local sidx = order[pos]
 		local base = servers[sidx]
 		local ok, sent = pcall(HTTP.Request, "POST", base .. path, {
 			headers = {
 				["Content-Type"] = "application/json",
-				["User-Agent"] = "DarkCarnival/" .. tostring(DC_VERSION or "3.0"),
+				["User-Agent"] = "DarkCarnival",
 			},
 			data = body,
 			timeout = (pos == 1 and #order > 1) and 6 or 10,
 		}, function(res)
-			if is_party and (route ~= party_server or now_t < (route.last_success or 0)) then return end
+			if finished or not current() then return end
+			finished = true
 			local code = tonumber(res and res.code) or 0
 			local data = j_decode(res and res.response)
 			local good_http = code >= 200 and code < 300 and type(data) == "table"
-			local definitive_client_err = (code == 400 or code == 401 or code == 403 or code == 404) and type(data) == "table"
+			local definitive_client_err = code >= 400 and code < 500 and code ~= 408
 			if good_http or definitive_client_err then
 				if now_t >= (route.last_success or 0) then
 					route.last_success = now_t
@@ -137,25 +165,27 @@ local function post_json(path, payload, cb, tag)
 						route.retry_primary_at = sidx > 1 and os.clock() + 60.0 or 0
 					end
 					if route.last_logged ~= base then
-						Log.Write((is_party and "[DC-Party] Активный сервер: " or "[DC-TG] Активный сервер: ") .. base)
+						local name = base == PRIMARY_VPS_URL and "VPS HTTP" or base == FALLBACK_CF_URL and "Cloudflare HTTPS" or "custom"
+						Log.Write((is_party and "[DC-Party] " or "[DC-TG] ") .. name)
 					end
 					route.active_idx, route.last_logged = sidx, base
 				end
-				if cb then cb(good_http and data.ok == true, data, code) end
+				if cb then cb(good_http and data.ok == true, data, code, base) end
 				return
 			end
 
 			if pos < #order then
 				attempt(pos + 1)
 			else
-				if cb then cb(false, data, code) end
+				if cb then cb(false, data, code, base) end
 			end
 		end, tag or "dc_tg")
-		if not ok or sent == false then
+		if (not ok or sent == false) and not finished and current() then
+			finished = true
 			if pos < #order then
 				attempt(pos + 1)
 			elseif cb then
-				cb(false, nil, "send_fail")
+				cb(false, nil, "send_fail", base)
 			end
 		end
 	end
@@ -187,14 +217,17 @@ local function render_status()
 		auth.shown_party = ptxt
 		pcall(function() ui.party_status:ForceLocalization(ptxt) end)
 	end
-	local show_open_bot = TG_BOT_URL ~= "" and not auth.verified
+	local connected = ui.network:Get()
+	local show_open_bot = connected and get_custom_url() == ""
 	if show_open_bot ~= auth._vis_open_bot then
 		auth._vis_open_bot = show_open_bot
 		if ui.open_bot and ui.open_bot.Visible then pcall(ui.open_bot.Visible, ui.open_bot, show_open_bot) end
 	end
-	local show_party = (ui.party_on and ui.party_on:Get() == true) or auth.remote_search == true
+	local show_party = connected and (ui.party_on:Get() == true or auth.remote_search == true)
 	if show_party ~= auth._vis_party then
 		auth._vis_party = show_party
+		ui.diff:Visible(show_party)
+		ui.party_size:Visible(show_party)
 		if ui.party_status and ui.party_status.Visible then pcall(ui.party_status.Visible, ui.party_status, show_party) end
 	end
 end
@@ -206,40 +239,59 @@ local function set_tg_status(txt)
 end
 
 local function verify_key(silent)
+	if not ui.network:Get() or ui.server_pending then return end
 	save_creds()
+	auth.retry_at = nil
 	local key = get_tg_key()
 	auth.last_key = key
 	if key == "" or get_base_url() == "" then
 		auth.verified = false
 		auth.who = nil
-		local raw_url = trim((ui.server_url and ui.server_url:Get()) or "")
-		if key ~= "" and ui.network:Get() and raw_url ~= "" and get_custom_url() == "" then
-			set_tg_status(S.unlinked .. (language_code == "ru" and " (URL отклонён: нужен https://)" or " (URL rejected: https:// required)"))
+		if not get_custom_url() then
+			set_tg_status(language_code == "ru" and "ТГ · проверьте адрес сервера" or "TG · check server address")
+		elseif trim(ui.key:Get()) ~= "" then
+			set_tg_status(language_code == "ru" and "ТГ · проверьте ключ из /key" or "TG · check the key from /key")
 		else
 			set_tg_status(S.unlinked)
 		end
 		return
 	end
 	local sid, aid, pname = get_steam_info()
+	auth.account = sid
+	if sid == "" or sid == "0" then
+		auth.retry_at = os.clock() + 2
+		return
+	end
 	if not silent then set_tg_status(S.checking) end
 	post_json("/api/auth/verify", {
 		key = key,
 		steam_id = sid,
 		account_id = aid,
 		persona_name = pname,
-	}, function(ok, data, code)
+	}, function(ok, data, code, base)
 		if ok and data then
 			auth.verified = true
 			local who = (data.tg_username and data.tg_username ~= "" and ("@" .. data.tg_username)) or data.tg_name or data.tg_id or "OK"
 			auth.who = who
+			auth.retry_at = nil
+			auth.force_sync = true
 			render_status()
-			Log.Write("[DC-TG] Ключ привязан: " .. tostring(who) .. " (Steam " .. tostring(sid) .. ")")
+			Log.Write("[DC-TG] Ключ привязан")
 		else
 			auth.verified = false
 			auth.who = nil
-			local err = (data and data.error) or tostring(code)
-			set_tg_status(string.format(S.err_fmt, tostring(err)))
-			Log.Write("[DC-TG] Ошибка проверки ключа: " .. tostring(err))
+			local server = base == PRIMARY_VPS_URL and "VPS HTTP" or base == FALLBACK_CF_URL and "Cloudflare HTTPS" or "custom"
+			if (data and data.error == "invalid_key") or code == 401 or code == 403 then
+				local hint = language_code == "ru" and "ключ отклонён, проверьте /key" or "key rejected, check /key"
+				if base == FALLBACK_CF_URL and not ui.original_vps:Get() then
+					hint = hint .. (language_code == "ru" and " · выбор сервера в настройках ключа" or " · server in key settings")
+				end
+				set_tg_status(server .. " · " .. hint)
+			else
+				if not tonumber(code) or code == 0 or code == 408 or code >= 500 then auth.retry_at = os.clock() + 30 end
+				set_tg_status(server .. " · " .. string.format(S.err_fmt, tostring(code)))
+			end
+			Log.Write("[DC-TG] " .. server .. " · " .. tostring(code))
 		end
 	end, "dc_tg_verify")
 end

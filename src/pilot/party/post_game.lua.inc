@@ -270,9 +270,8 @@ local function read_post_game_ui(want_hero, want_persona, want_match_id, expect_
 			if asc then
 				local av = find_by_class(asc, "AscensionValue", 3)
 				local av_n = av and parse_int_label(first_label_text(av, 2)) or nil
-				if av_n and av_n >= 1 and av_n <= 6 then
-					info.diff = av_n
-				else
+				if av_n and av_n >= 1 and av_n <= 6 then info.diff = av_n end
+				if info.diff <= 1 then
 					local al = find_by_class(asc, "AscensionLabel", 3)
 					local d_t = al and diff_from_text(utf8_lo(first_label_text(al, 2))) or 0
 					if d_t > 0 then info.diff = d_t end

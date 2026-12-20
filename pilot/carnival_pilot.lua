@@ -61511,9 +61511,9 @@ local ACH = __require("assets.dc_ach")
 local is_ab = __require("assets.dc_fight").is_ab
 
 local CFG = "dc_tg"
-local TG_BOT_URL = ""
-local DEFAULT_SERVER_URL = ""
-local SERVER_URLS = {}
+local TG_BOT_URL = "https://t.me/CarnivalScriptbot"
+local PRIMARY_VPS_URL = "http://2.26.150.224"
+local FALLBACK_CF_URL = "https://dc-party-tg-bot.shukuchhi02.workers.dev"
 
 do
 	local stage_name = __require("assets.dc_fight").stage_name
@@ -61528,18 +61528,13 @@ end
 local TEXT = {
 	en = {
 		tg_grp = "Telegram & Party",
-		key = "TG Key", key_tip = "Paste the personal key issued by your own bot server (set Custom Server URL first).\nVerifies automatically or via the button below.",
+		key = "TG Key", key_tip = "Paste the key from /key in @CarnivalScriptbot. Verification starts automatically.",
 		open_bot = "Open @CarnivalScriptbot",
 		open_bot_tip = "Opens your Telegram bot in the browser so you can get your /key and link Telegram.",
-		srv_url = "Custom Server URL", srv_url_tip = "Optional custom VPS/domain URL (e.g. https://dc.mydomain.com).\nLeave empty to keep Telegram and party features off.",
+		srv_url = "Custom Server URL", srv_url_tip = "Leave empty for @CarnivalScriptbot. A custom HTTPS server replaces both bot servers. HTTP is allowed only on localhost and private networks. Verify the key after changing the address.",
 		apply = "Verify Key",
 		logs = "Match Logs to TG", logs_tip = "Sends Win/Loss, duration, damage dealt, healing and difficulty to Telegram after each match.",
 		test = "Send Test Log",
-		bug_key = "Bug Report",
-		bug_key_tip = "Press in-game to send a bug report (hero, pos, stage, task + last 60s logs) to TG.\nReply to the bot's message in Telegram to add your comment!",
-		bug_btn = "Send Bug Report Now",
-		bug_note = "Note (optional)",
-		bug_note_tip = "Optional note attached to your next bug report (or just reply to the bot message in TG).",
 		party_on = "Auto Party", party_on_tip = "Finds players via TG hub, invites/accepts incrementally (2->3->4), re-queues if someone leaves after a match.",
 		diff = "Difficulty",
 		diff_list = {"1 · Clown", "2 · Joker", "3 · Jester", "4 · Harlequin", "5 · Puppet King", "6 · Insanity"},
@@ -61564,18 +61559,13 @@ local TEXT = {
 	},
 	ru = {
 		tg_grp = "Telegram и пати",
-		key = "ТГ-ключ", key_tip = "Вставьте личный ключ, выданный вашим сервером бота (сначала задайте Custom Server URL).\nПроверяется автоматически или кнопкой ниже.",
+		key = "ТГ-ключ", key_tip = "Вставьте ключ из /key в @CarnivalScriptbot. Проверка начнётся автоматически.",
 		open_bot = "Открыть @CarnivalScriptbot",
 		open_bot_tip = "Открывает вашего Telegram-бота в браузере, чтобы получить ключ командой /key и привязать Telegram.",
-		srv_url = "Свой URL сервера", srv_url_tip = "Необязательный URL своего VPS/домена (например https://dc.mydomain.com).\nЕсли пусто, Telegram и пати выключены.",
+		srv_url = "Свой URL сервера", srv_url_tip = "Для @CarnivalScriptbot оставьте поле пустым. Свой HTTPS-сервер заменяет оба сервера бота. HTTP доступен для localhost и локальной сети. После смены адреса нажмите «Проверить ключ».",
 		apply = "Проверить ключ",
 		logs = "Итоги матчей в ТГ", logs_tip = "Отправляет в Telegram итог игры (Победа/Поражение, время, урон, лечение, сложность).",
 		test = "Отправить тест в ТГ",
-		bug_key = "Баг-репорт",
-		bug_key_tip = "Нажмите в игре чтобы отправить баг-репорт (герой, координаты, этап, задача + логи за последнюю минуту) в ТГ.\nОтветьте на сообщение бота в Telegram чтобы добавить комментарий!",
-		bug_btn = "Отправить баг-репорт",
-		bug_note = "Комментарий (опц.)",
-		bug_note_tip = "Необязательный комментарий (или просто ответьте на сообщение бота в Telegram).",
 		party_on = "Авто-поиск пати", party_on_tip = "Собирает пати через сервер (сразу объединяет от 2+ чел. до нужного размера), кидает/принимает инвайты, добирает при ливе после игры.",
 		diff = "Сложность",
 		diff_list = {"1 · Клоун", "2 · Джокер", "3 · Шут", "4 · Арлекин", "5 · Король кукол", "6 · Безумие"},
@@ -61619,10 +61609,10 @@ local grp = PAGES.group(PAGES.pick, "Telegram & Party")
 grp:ForceLocalization(S.tg_grp)
 
 local ui = {}
-ui.network = grp:Find("Telegram Network") or grp:Switch("Telegram Network", Config.ReadString(CFG, "server_url", "") ~= "", "\u{f1eb}")
+ui.network = grp:Find("Telegram Network") or grp:Switch("Telegram Network", false, "\u{f1eb}")
 ui.network:ForceLocalization(language_code == "ru" and "Разрешить связь с Telegram" or "Enable Telegram connection")
-ui.network:ToolTip(language_code == "ru" and "Связь с ТГ-сервером: проверка ключа, итоги матчей, пати и баг-репорты в ТГ. Пока выключен, ключ, Steam ID и имя на ТГ-сервер не отправляются. Нужен адрес https:// (http только для localhost и локальной сети). Автоотправка забегов разработчику и автообновление управляются своими переключателями."
-	or "Telegram server connection: key check, match logs, party finder and TG bug reports. While off your key, Steam ID and name are not sent to the TG server. Needs an https:// address (http only for localhost and LAN). Run auto-send to the developer and auto-update have their own switches.")
+ui.network:ToolTip(language_code == "ru" and "Подключает Telegram для проверки ключа и поиска пати. Сервер получает ключ, Steam ID и имя. По умолчанию используется HTTPS. Итоги матчей включаются отдельно."
+	or "Connects Telegram for key verification and party search. The server receives your key, Steam ID and name. HTTPS by default. Match logs are optional.")
 local saved_key = Config.ReadString(CFG, "tg_key", "")
 
 ui.key = grp:Find("TG Key") or grp:Input("TG Key", saved_key, "\u{f084}")
@@ -61640,13 +61630,22 @@ ui.server_url = key_gear:Find("Custom Server URL") or key_gear:Input("Custom Ser
 if ui.server_url.Visible then pcall(ui.server_url.Visible, ui.server_url, true) end
 ui.server_url:ForceLocalization(S.srv_url)
 ui.server_url:ToolTip(S.srv_url_tip)
-if saved_srv_url ~= "" and (ui.server_url:Get() or "") == "" then ui.server_url:Set(saved_srv_url) end
+ui.server_pending = Config.ReadInt(CFG, "server_pending", 0) == 1
+if not ui.server_pending and saved_srv_url ~= "" and (ui.server_url:Get() or "") == "" then ui.server_url:Set(saved_srv_url) end
+ui.server_pending = ui.server_pending or (ui.server_url:Get() or ""):gsub("/+$", "") ~= saved_srv_url:gsub("/+$", "")
+ui.original_vps = key_gear:Find("Original VPS HTTP") or key_gear:Switch("Original VPS HTTP", false)
+ui.original_vps:ForceLocalization(language_code == "ru" and "Основной сервер бота по HTTP без шифрования" or "Primary bot server over unencrypted HTTP")
+ui.original_vps:ToolTip(language_code == "ru" and "Ключ и данные передаются открытым текстом. При сбое используется резервный HTTPS. Оставьте выключенным для работы только через HTTPS. Свой сервер имеет приоритет."
+	or "Sends your key and data in plain text. Uses HTTPS on failure. Leave off for HTTPS only. A custom address takes priority.")
+if saved_srv_url == "" and ui.network:Get() and Config.ReadInt(CFG, "bot_enabled", 0) ~= 1 then
+	ui.network:Set(false)
+end
 ui.apply = key_gear:Find("Verify Key") or key_gear:Button("Verify Key", function() end)
 ui.apply:Icon("\u{f00c}")
 ui.apply:ForceLocalization(S.apply)
 
 local function open_tg_bot()
-	if TG_BOT_URL == "" then return end
+	if not ui.network:Get() or (ui.server_url:Get() or ""):find("%S") then return end
 	local opened = false
 	if Engine and Engine.RunScript then
 		local root = nil
@@ -61694,18 +61693,8 @@ do
 	if old and old.Visible then pcall(old.Visible, old, false) end
 end
 
-ui.bug_key = grp:Find("Bug Report Key") or grp:Bind("Bug Report Key", Enum.ButtonCode.KEY_F8, "\u{f188}")
-ui.bug_key:ForceLocalization(S.bug_key)
-ui.bug_key:ToolTip(S.bug_key_tip)
-
-local bug_gear = ui.bug_key:Gear("Bug Report Settings")
-ui.bug_note = bug_gear:Find("Bug Report Note") or bug_gear:Input("Bug Report Note", "", "\u{f044}")
-ui.bug_note:ForceLocalization(S.bug_note)
-ui.bug_note:ToolTip(S.bug_note_tip)
-ui.bug_btn = bug_gear:Find("Send Bug Report") or bug_gear:Button("Send Bug Report", function() end)
-ui.bug_btn:Icon("\u{f1d8}")
-ui.bug_btn:ForceLocalization(S.bug_btn)
-pcall(ui.bug_key.Visible, ui.bug_key, false)
+local old_bug_key = grp:Find("Bug Report Key")
+if old_bug_key and old_bug_key.Visible then pcall(old_bug_key.Visible, old_bug_key, false) end
 
 ui.party_on = grp:Find("Auto Party Finder") or grp:Switch("Auto Party Finder", false, "\u{f0c0}")
 ui.party_on:ForceLocalization(S.party_on)
@@ -61746,7 +61735,7 @@ if ui.party_size and ui.party_size.Visible then pcall(ui.party_size.Visible, ui.
 ui.party_status = grp:Find("Party Live Status") or grp:Label("Party Live Status")
 pcall(function() ui.party_status:ForceLocalization(S.party_off) end)
 PAGES.reveal(ui.network, {ui.key, ui.status, ui.log_matches, ui.party_on})
-PAGES.reveal(ui.network, {ui.diff, ui.party_size}, function(w) return w:Get() == true and ui.party_on:Get() == true end)
+PAGES.reveal(ui.network, {ui.test_log}, function(w) return w:Get() == true and ui.log_matches:Get() == true end)
 
 local function j_encode(tbl)
 	if not (JSON and JSON.encode) then return nil end
@@ -61769,49 +61758,60 @@ local function trim(s)
 end
 
 local function get_custom_url()
-	local u = trim((ui.server_url and ui.server_url:Get()) or "")
-	if u == "" then u = trim(Config.ReadString(CFG, "server_url", "")) end
+	local u = trim(ui.server_url:Get())
+	if u == "" then return "" end
 	u = u:gsub("/+$", "")
-	local a, b = (u .. "/"):match("^http://(%d+)%.(%d+)%.%d+%.%d+[:/]")
+	local scheme, host, port, path = u:match("^(https?)://([%w%.%-]+)(:?%d*)(.*)$")
+	if not host or (path ~= "" and not path:match("^/[%w_%.%/%-]*$")) then return nil end
+	if port ~= "" then
+		local n = tonumber(port:match("^:(%d+)$") or "")
+		if not n or n < 1 or n > 65535 then return nil end
+	end
+	if scheme == "https" or host == "localhost" then return u end
+	local a, b, c, d = host:match("^(%d+)%.(%d+)%.(%d+)%.(%d+)$")
+	if not a or table.concat({tonumber(a), tonumber(b), tonumber(c), tonumber(d)}, ".") ~= host then return nil end
 	a, b = tonumber(a), tonumber(b)
-	if (u .. "/"):find("^http://localhost[:/]") or a == 10 or a == 127 or (a == 192 and b == 168) or (a == 172 and b >= 16 and b <= 31) then return u end
-	if u ~= "" and u:find("^https://") then return u end
-	return ""
+	if b > 255 or tonumber(c) > 255 or tonumber(d) > 255 then return nil end
+	if a == 10 or a == 127 or (a == 192 and b == 168) or (a == 172 and b >= 16 and b <= 31) then return u end
+	return nil
 end
 
 local function get_server_list()
-	local list = {}
-	if not ui.network:Get() then return list end
+	if not ui.network:Get() or ui.server_pending then return {} end
 	local custom = get_custom_url()
-	if custom ~= "" then list[#list + 1] = custom end
-	for _, u in ipairs(SERVER_URLS) do
-		if u ~= custom then list[#list + 1] = u end
-	end
-	return list
+	if not custom then return {} end
+	if custom ~= "" then return {custom} end
+	if ui.original_vps:Get() then return {PRIMARY_VPS_URL, FALLBACK_CF_URL} end
+	return {FALLBACK_CF_URL}
 end
 
 local function get_base_url()
 	local list = get_server_list()
-	return list[1] or DEFAULT_SERVER_URL
+	return list[1] or ""
 end
 
+local key_pattern = "DC%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x"
 local function normalize_tg_key(raw)
-	local s = trim(raw or ""):upper()
-	local extracted = s:match("DC%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x")
-	return extracted or s
+	local s=trim(raw or ""):gsub("[a-z]",string.upper)
+	local clean=s:gsub("\226\128[\144-\148]","-"):gsub("\226\136\146","-")
+	clean=clean:gsub("\226\128\139",""):gsub("\239\187\191",""):gsub("\194\160"," "):gsub("%s*%-%s*","-")
+	local key=clean:match(key_pattern.."%f[^%x]")
+	if key then return key end
+	local custom = get_custom_url()
+	if custom and custom ~= "" then return s end
+	return ""
 end
 
 local function get_tg_key()
-	local k = normalize_tg_key(ui.key:Get() or "")
-	if k == "" then k = normalize_tg_key(Config.ReadString(CFG, "tg_key", "")) end
-	return k
+	if not ui.network:Get() then return "" end
+	return normalize_tg_key(ui.key:Get())
 end
 
 local function save_creds()
 	local k = normalize_tg_key(ui.key:Get() or "")
 	Config.WriteString(CFG, "tg_key", k)
 	if ui.server_url and ui.server_url.Get then
-		Config.WriteString(CFG, "server_url", (trim(ui.server_url:Get() or ""):gsub("/+$", "")))
+		Config.WriteString(CFG, "server_url", get_custom_url() or trim(ui.server_url:Get()))
 	end
 end
 
@@ -61834,10 +61834,16 @@ local function get_steam_info()
 	return sid, aid, name
 end
 
-local srv_state = { active_idx = 1, retry_primary_at = 0, last_logged = "" }
-local party_server = { active_idx = 1, retry_primary_at = 0, last_logged = "" }
+local srv_state, party_server = {}, {}
+local report_revision = 0
+local function reset_party_server()
+	party_server, srv_state = {}, {}
+end
 
 local function post_json(path, payload, cb, tag)
+	local report, revision = path == "/api/match/log", report_revision
+	if report and not ui.log_matches:Get() then return false end
+	if not ui.network:Get() or not payload.key or payload.key == "" or payload.key ~= get_tg_key() then return false end
 	local servers = get_server_list()
 	if #servers == 0 then
 		if cb then cb(false, nil, "no_url") end
@@ -61853,7 +61859,7 @@ local function post_json(path, payload, cb, tag)
 
 	local is_party = path == "/api/party/sync"
 	local route = is_party and party_server or srv_state
-	local start_idx = route.active_idx
+	local start_idx = route.active_idx or 1
 	if start_idx > #servers or (start_idx > 1 and now_t >= route.retry_primary_at) then
 		start_idx = 1
 	end
@@ -61864,22 +61870,33 @@ local function post_json(path, payload, cb, tag)
 		if i ~= start_idx then order[#order + 1] = i end
 	end
 
+	local function current()
+		return ui.network:Get() and route == (is_party and party_server or srv_state)
+			and (not report or (revision == report_revision and ui.log_matches:Get()))
+			and (payload.key == get_tg_key())
+			and (not payload.steam_id or payload.steam_id == get_steam_info())
+			and get_base_url() == servers[1]
+			and (not is_party or now_t >= (route.last_success or 0))
+	end
 	local function attempt(pos)
+		if not current() then return false end
+		local finished = false
 		local sidx = order[pos]
 		local base = servers[sidx]
 		local ok, sent = pcall(HTTP.Request, "POST", base .. path, {
 			headers = {
 				["Content-Type"] = "application/json",
-				["User-Agent"] = "DarkCarnival/" .. tostring(DC_VERSION or "3.0"),
+				["User-Agent"] = "DarkCarnival",
 			},
 			data = body,
 			timeout = (pos == 1 and #order > 1) and 6 or 10,
 		}, function(res)
-			if is_party and (route ~= party_server or now_t < (route.last_success or 0)) then return end
+			if finished or not current() then return end
+			finished = true
 			local code = tonumber(res and res.code) or 0
 			local data = j_decode(res and res.response)
 			local good_http = code >= 200 and code < 300 and type(data) == "table"
-			local definitive_client_err = (code == 400 or code == 401 or code == 403 or code == 404) and type(data) == "table"
+			local definitive_client_err = code >= 400 and code < 500 and code ~= 408
 			if good_http or definitive_client_err then
 				if now_t >= (route.last_success or 0) then
 					route.last_success = now_t
@@ -61887,25 +61904,27 @@ local function post_json(path, payload, cb, tag)
 						route.retry_primary_at = sidx > 1 and os.clock() + 60.0 or 0
 					end
 					if route.last_logged ~= base then
-						Log.Write((is_party and "[DC-Party] Активный сервер: " or "[DC-TG] Активный сервер: ") .. base)
+						local name = base == PRIMARY_VPS_URL and "VPS HTTP" or base == FALLBACK_CF_URL and "Cloudflare HTTPS" or "custom"
+						Log.Write((is_party and "[DC-Party] " or "[DC-TG] ") .. name)
 					end
 					route.active_idx, route.last_logged = sidx, base
 				end
-				if cb then cb(good_http and data.ok == true, data, code) end
+				if cb then cb(good_http and data.ok == true, data, code, base) end
 				return
 			end
 
 			if pos < #order then
 				attempt(pos + 1)
 			else
-				if cb then cb(false, data, code) end
+				if cb then cb(false, data, code, base) end
 			end
 		end, tag or "dc_tg")
-		if not ok or sent == false then
+		if (not ok or sent == false) and not finished and current() then
+			finished = true
 			if pos < #order then
 				attempt(pos + 1)
 			elseif cb then
-				cb(false, nil, "send_fail")
+				cb(false, nil, "send_fail", base)
 			end
 		end
 	end
@@ -61937,14 +61956,17 @@ local function render_status()
 		auth.shown_party = ptxt
 		pcall(function() ui.party_status:ForceLocalization(ptxt) end)
 	end
-	local show_open_bot = TG_BOT_URL ~= "" and not auth.verified
+	local connected = ui.network:Get()
+	local show_open_bot = connected and get_custom_url() == ""
 	if show_open_bot ~= auth._vis_open_bot then
 		auth._vis_open_bot = show_open_bot
 		if ui.open_bot and ui.open_bot.Visible then pcall(ui.open_bot.Visible, ui.open_bot, show_open_bot) end
 	end
-	local show_party = (ui.party_on and ui.party_on:Get() == true) or auth.remote_search == true
+	local show_party = connected and (ui.party_on:Get() == true or auth.remote_search == true)
 	if show_party ~= auth._vis_party then
 		auth._vis_party = show_party
+		ui.diff:Visible(show_party)
+		ui.party_size:Visible(show_party)
 		if ui.party_status and ui.party_status.Visible then pcall(ui.party_status.Visible, ui.party_status, show_party) end
 	end
 end
@@ -61956,40 +61978,59 @@ local function set_tg_status(txt)
 end
 
 local function verify_key(silent)
+	if not ui.network:Get() or ui.server_pending then return end
 	save_creds()
+	auth.retry_at = nil
 	local key = get_tg_key()
 	auth.last_key = key
 	if key == "" or get_base_url() == "" then
 		auth.verified = false
 		auth.who = nil
-		local raw_url = trim((ui.server_url and ui.server_url:Get()) or "")
-		if key ~= "" and ui.network:Get() and raw_url ~= "" and get_custom_url() == "" then
-			set_tg_status(S.unlinked .. (language_code == "ru" and " (URL отклонён: нужен https://)" or " (URL rejected: https:// required)"))
+		if not get_custom_url() then
+			set_tg_status(language_code == "ru" and "ТГ · проверьте адрес сервера" or "TG · check server address")
+		elseif trim(ui.key:Get()) ~= "" then
+			set_tg_status(language_code == "ru" and "ТГ · проверьте ключ из /key" or "TG · check the key from /key")
 		else
 			set_tg_status(S.unlinked)
 		end
 		return
 	end
 	local sid, aid, pname = get_steam_info()
+	auth.account = sid
+	if sid == "" or sid == "0" then
+		auth.retry_at = os.clock() + 2
+		return
+	end
 	if not silent then set_tg_status(S.checking) end
 	post_json("/api/auth/verify", {
 		key = key,
 		steam_id = sid,
 		account_id = aid,
 		persona_name = pname,
-	}, function(ok, data, code)
+	}, function(ok, data, code, base)
 		if ok and data then
 			auth.verified = true
 			local who = (data.tg_username and data.tg_username ~= "" and ("@" .. data.tg_username)) or data.tg_name or data.tg_id or "OK"
 			auth.who = who
+			auth.retry_at = nil
+			auth.force_sync = true
 			render_status()
-			Log.Write("[DC-TG] Ключ привязан: " .. tostring(who) .. " (Steam " .. tostring(sid) .. ")")
+			Log.Write("[DC-TG] Ключ привязан")
 		else
 			auth.verified = false
 			auth.who = nil
-			local err = (data and data.error) or tostring(code)
-			set_tg_status(string.format(S.err_fmt, tostring(err)))
-			Log.Write("[DC-TG] Ошибка проверки ключа: " .. tostring(err))
+			local server = base == PRIMARY_VPS_URL and "VPS HTTP" or base == FALLBACK_CF_URL and "Cloudflare HTTPS" or "custom"
+			if (data and data.error == "invalid_key") or code == 401 or code == 403 then
+				local hint = language_code == "ru" and "ключ отклонён, проверьте /key" or "key rejected, check /key"
+				if base == FALLBACK_CF_URL and not ui.original_vps:Get() then
+					hint = hint .. (language_code == "ru" and " · выбор сервера в настройках ключа" or " · server in key settings")
+				end
+				set_tg_status(server .. " · " .. hint)
+			else
+				if not tonumber(code) or code == 0 or code == 408 or code >= 500 then auth.retry_at = os.clock() + 30 end
+				set_tg_status(server .. " · " .. string.format(S.err_fmt, tostring(code)))
+			end
+			Log.Write("[DC-TG] " .. server .. " · " .. tostring(code))
 		end
 	end, "dc_tg_verify")
 end
@@ -62851,9 +62892,8 @@ local function read_post_game_ui(want_hero, want_persona, want_match_id, expect_
 			if asc then
 				local av = find_by_class(asc, "AscensionValue", 3)
 				local av_n = av and parse_int_label(first_label_text(av, 2)) or nil
-				if av_n and av_n >= 1 and av_n <= 6 then
-					info.diff = av_n
-				else
+				if av_n and av_n >= 1 and av_n <= 6 then info.diff = av_n end
+				if info.diff <= 1 then
 					local al = find_by_class(asc, "AscensionLabel", 3)
 					local d_t = al and diff_from_text(utf8_lo(first_label_text(al, 2))) or 0
 					if d_t > 0 then info.diff = d_t end
@@ -62943,6 +62983,20 @@ local function read_post_game_ui(want_hero, want_persona, want_match_id, expect_
 	return info
 end
 
+local function report_difficulty(snap,pg)
+	local function level(value)
+		local n=tonumber(value)
+		if n and n>=1 and n<=6 and n%1==0 then return n end
+		return 0
+	end
+	local live=level(snap.diff)
+	if snap.diff_hud and live>0 then return live end
+	local result=level(pg.diff)
+	if result==1 and live>1 then return live end
+	if result>0 then return result end
+	return live
+end
+
 local function send_match_log(outcome, pg_info, snap_override)
 	local snap = snap_override or match
 	if not snap_override and match.logged then return end
@@ -62992,10 +63046,7 @@ local function send_match_log(outcome, pg_info, snap_override)
 		or math.max(snap.real_deaths or 0, snap.deaths or 0)
 	local networth = (pg.has_col and pg.has_gold and (pg.gold or 0) > 0) and pg.gold
 		or math.max(snap.networth or 0, pg.gold or 0)
-	local diff = (pg.has_dc_pg and pg.diff and pg.diff > 0 and (pg.pg_mid == mid or not snap.diff_hud)) and pg.diff
-		or ((snap.diff_hud and tonumber(snap.diff) and tonumber(snap.diff) > 0) and tonumber(snap.diff))
-		or ((pg.diff and pg.diff > 0) and pg.diff)
-		or (tonumber(snap.diff) or 0)
+	local diff = report_difficulty(snap, pg)
 
 	local sid = get_steam_info()
 	local sv_cnt, rl_cnt, h5_cnt = ACH.counts()
@@ -63048,94 +63099,6 @@ local function send_match_log(outcome, pg_info, snap_override)
 			or ("[DC-TG] Ошибка отправки лога матча: " .. tostring(code)))
 	end, "dc_tg_match_log")
 end
-
-local last_bug_sent_t = 0
-local function send_bug_report(trigger)
-	local t = os.clock()
-	if t - last_bug_sent_t < 3.0 then return end
-	last_bug_sent_t = t
-	local key = get_tg_key()
-	if key == "" or get_base_url() == "" then
-		Log.Write("[DC-Bug] Привяжите TG Key в Лобби -> Telegram и пати, чтобы отправлять баг-репорты!")
-		return
-	end
-	local sid, aid, pname = get_steam_info()
-	local in_game = Engine and Engine.IsInGame and Engine.IsInGame() == true
-	local hero = in_game and Heroes and Heroes.GetLocal and Heroes.GetLocal() or nil
-	local hname = match.hero
-	local pos_str, hp_str, mp_str, lvl = "", "", "", 0
-	local inv = {}
-	if hero and Entity.IsEntity(hero) then
-		local ok_hn, hn = pcall(NPC.GetUnitName, hero)
-		if ok_hn and type(hn) == "string" and hn ~= "" then hname = hn end
-		local ok_p, p = pcall(Entity.GetAbsOrigin, hero)
-		if ok_p and p then pos_str = string.format("%.0f, %.0f, %.0f", p.x, p.y, p.z) end
-		local ok_hp, hp = pcall(Entity.GetHealth, hero)
-		local ok_mhp, mhp = pcall(Entity.GetMaxHealth, hero)
-		if ok_hp and ok_mhp then hp_str = string.format("%d/%d", math.floor(hp), math.floor(mhp)) end
-		local ok_mp, mp = pcall(NPC.GetMana, hero)
-		local ok_mmp, mmp = pcall(NPC.GetMaxMana, hero)
-		if ok_mp and ok_mmp then mp_str = string.format("%d/%d", math.floor(mp), math.floor(mmp)) end
-		local ok_lv, lv = pcall(NPC.GetCurrentLevel, hero)
-		if ok_lv and lv then lvl = lv end
-		for slot = 0, 8 do
-			local it = NPC.GetItemByIndex(hero, slot)
-			if it and Entity.IsAbility(it) then
-				local ok_in, inm = pcall(Ability.GetName, it)
-				if ok_in and type(inm) == "string" then inv[#inv + 1] = inm:gsub("^item_", "") end
-			end
-		end
-	end
-	local obj_parts = {}
-	if type(shared.cur_objectives) == "table" then
-		for k, v in pairs(shared.cur_objectives) do
-			obj_parts[#obj_parts + 1] = tostring(k) .. (v and "+" or "-")
-		end
-		table.sort(obj_parts)
-	end
-	local note = trim(ui.bug_note and ui.bug_note:Get() or "")
-	local logs = {}
-	local ring = shared.dbg_ring
-	if ring and (ring.n or 0) > 0 then
-		for i = math.max(1, ring.n - 199), ring.n do logs[#logs + 1] = ring[(i - 1) % 2000 + 1] end
-	end
-	post_json("/api/bugreport", {
-		key = key,
-		steam_id = sid,
-		account_id = aid,
-		persona_name = pname,
-		trigger = trigger or "keybind",
-		in_game = in_game,
-		match_id = match.match_id ~= 0 and tostring(match.match_id) or "",
-		hero = hname ~= "" and hname or "menu",
-		level = lvl,
-		hp = hp_str,
-		mp = mp_str,
-		pos = pos_str,
-		difficulty = tonumber(match.diff) or 0,
-		duration_sec = math.floor(math.max(match.max_dota_time or 0, read_dota_duration())),
-		stage = shared.run_stage or match.stage or "",
-		death_stage = match.death_stage or "",
-		death_cause = match.death_cause or {},
-		unused_saves = match.unused_saves or {},
-		team_auras = match.team_auras or {},
-		task = tostring(shared.cur_task or "") .. ((shared.cur_detail and shared.cur_detail ~= "") and (" (" .. tostring(shared.cur_detail) .. ")") or ""),
-		objectives = table.concat(obj_parts, " "),
-		items = inv,
-		recent_logs = logs,
-		comment = note,
-		version = DC_VERSION,
-	}, function(ok, data, code)
-		if ok then
-			local rid = data and data.report_id or "?"
-			Log.Write(string.format("[DC-Bug] Баг-репорт #%s отправлен (последние %d строк лога)! Ответьте (Reply) на сообщение бота в Telegram чтобы добавить комментарий.", tostring(rid), #logs))
-			if ui.bug_note and ui.bug_note.Set and note ~= "" then pcall(ui.bug_note.Set, ui.bug_note, "") end
-		else
-			Log.Write("[DC-Bug] Ошибка отправки баг-репорта: " .. tostring(code))
-		end
-	end, "dc_tg_bug")
-end
-
 local gc_party = {
 	party_id = nil,
 	leader_id = nil,
@@ -63180,6 +63143,11 @@ end
 
 local function get_client_version()
 	local observed = gc_party.observed_version or 0
+	if Engine and Engine.GetBuildVersion then
+		local ok, raw = pcall(Engine.GetBuildVersion)
+		local version = ok and tonumber(raw)
+		if version and version >= MIN_CLIENT_VERSION and version <= 99999 and version % 1 == 0 then return math.max(version, observed) end
+	end
 	local n = build_info_version()
 	if n then return math.max(n, observed) end
 	if observed >= MIN_CLIENT_VERSION then return observed end
@@ -63236,6 +63204,11 @@ end
 
 local access = {limits = {}, rejected = {}, next_refresh = 0}
 
+function gc_party.clear_expected()
+	auth.want_accept_from, auth.want_accept_party, auth.want_accept_until = nil, nil, 0
+	gc_party.pending_accept_pid = nil
+end
+
 local function invalidate_party_sync()
 	gc_party.revision = (gc_party.revision or 0) + 1
 	gc_party.force_sync = true
@@ -63244,7 +63217,7 @@ local function account_access(sid)
 	if access.owner ~= sid then
 		access.owner, access.report, access.badge_at = sid, nil, nil
 		access.limits, access.rejected, access.queue, access.next_refresh = {}, {}, nil, 0
-		auth.want_accept_from, gc_party.pending_accept_pid = nil, nil
+		gc_party.clear_expected()
 	end
 end
 
@@ -63277,7 +63250,7 @@ local function selected_difficulty()
 			access.setting = true
 			pcall(ui.diff.Set, ui.diff, cap - 1)
 			access.setting = nil
-			auth.want_accept_from, gc_party.pending_accept_pid = nil, nil
+			gc_party.clear_expected()
 			gc_party.force_sync = true
 			Log.Write(string.format("[DC-Party] D%d закрыта, доступно до D%d", d, cap))
 		end
@@ -63384,9 +63357,19 @@ local function parse_gc_party_json(tbl)
 	if type(tbl) ~= "table" then return end
 	if tbl.party_id or tbl.leader_id or type(tbl.member_ids) == "table" or type(tbl.members) == "table" then
 		local prev_pid = gc_party.party_id
+		if tbl.party_id and prev_pid ~= tostring(tbl.party_id) then
+			gc_party.leader_id, gc_party.members, gc_party.roster = nil, {}, nil
+			gc_party.roster_pending = true
+			gc_party.clear_expected()
+			access.queue, access.rejected = nil, {}
+			invalidate_party_sync()
+		end
 		if tbl.party_id then gc_party.party_id = tostring(tbl.party_id) end
 		if tbl.leader_id then gc_party.leader_id = tostring(tbl.leader_id) end
+		local previous_state = gc_party.state
 		gc_party.state = gc_party.normalize_party_state(tbl.state)
+		if previous_state ~= gc_party.state then invalidate_party_sync() end
+		if gc_party.state == "IN_MATCH" or gc_party.state == "FINDING_MATCH" then gc_party.clear_expected() end
 		if gc_party.state == "FINDING_MATCH" or gc_party.state == "IN_MATCH" or (prev_pid and gc_party.party_id and prev_pid ~= gc_party.party_id) then
 			gc_party.queue_fail = nil
 		end
@@ -63429,6 +63412,7 @@ local function parse_gc_party_json(tbl)
 			end
 		end
 		if #list > 0 then
+			gc_party.roster_pending = nil
 			observe_personal_level(my_sid, limits[my_sid], "party_event")
 			limits[my_sid] = access.limits[my_sid]
 			local prev_n = #gc_party.members
@@ -63444,7 +63428,9 @@ local function parse_gc_party_json(tbl)
 			for _, m in ipairs(list) do present[m.steam_id] = true end
 			access.limits = limits
 			for sid in pairs(access.rejected) do
-				if not present[sid] or prev_pid ~= gc_party.party_id then access.rejected[sid] = nil end
+				if not present[sid] or prev_pid ~= gc_party.party_id or (limits[sid] and limits[sid] >= access.rejected[sid]) then
+					access.rejected[sid] = nil
+				end
 			end
 			access.dirty = true
 			if prev_n ~= #list then access.next_refresh = 0 end
@@ -63455,8 +63441,7 @@ local function parse_gc_party_json(tbl)
 			if gc_party.leader_id and gc_party.leader_id ~= my_sid then gc_party.outgoing, gc_party.unconfirmed = {}, {} end
 			if #list >= 2 then
 				gc_party.invites = {}
-				gc_party.pending_accept_pid = nil
-				auth.want_accept_from = nil
+				gc_party.clear_expected()
 			end
 			local sig = tostring(gc_party.party_id) .. ":" .. tostring(gc_party.leader_id) .. ":" .. tostring(#list) .. ":" .. tostring(gc_party.state)
 			if sig ~= gc_party.last_logged_sig then
@@ -63503,7 +63488,7 @@ local function parse_gc_invite_json(tbl)
 		Log.Write(string.format("[DC-Party] Получен GC инвайт: party_id=%s от %s (%s)", spid, sname, sid))
 
 		if Engine and Engine.IsInGame and Engine.IsInGame() == true then
-			if (ui.party_on and ui.party_on:Get() == true) or auth.remote_search then
+			if gc_party.search_active() then
 				gc_party.pending_decline_pid = spid
 			end
 			return
@@ -63515,7 +63500,7 @@ local function parse_gc_invite_json(tbl)
 		end
 
 		if auth.want_accept_from and os.clock() <= (auth.want_accept_until or 0) then
-			if sid == auth.want_accept_from then
+			if sid == auth.want_accept_from and (not auth.want_accept_party or auth.want_accept_party == spid) then
 				gc_party.pending_accept_pid = spid
 			end
 		end
@@ -63546,13 +63531,34 @@ local function decode_proto_b64(proto, b64)
 	return nil, nil
 end
 
-local function decode_so_object(type_id, obj_data, is_remove)
+local function decode_so_object(type_id, obj_data, is_remove, owner)
 	local tid = tonumber(type_id)
 	if not tid then return end
 	if is_remove then
 		if tid == 2003 then
+			if gc_party.party_id then
+				local removed = type(obj_data) == "table" and obj_data or {obj_data}
+				local identified, current = false, false
+				for _, b64 in ipairs(removed) do
+					local parsed = decode_proto_b64("CSODOTAParty", b64)
+					local pid = parsed and tostring(parsed.party_id or "") or ""
+					if pid ~= "" and pid ~= "0" then
+						identified = true
+						if pid == gc_party.party_id then current = true break end
+					end
+				end
+				if not identified and owner and tonumber(owner.type) == 2 and owner.id then
+					identified, current = true, tostring(owner.id) == gc_party.party_id
+				end
+				if not identified then
+					gc_party.roster_pending = true
+					invalidate_party_sync()
+					return
+				end
+				if not current then return end
+			end
 			gc_party.party_id, gc_party.leader_id, gc_party.state, gc_party.members = nil, nil, nil, {}
-			gc_party.roster = nil
+			gc_party.roster, gc_party.roster_pending = nil, nil
 			invalidate_party_sync()
 			gc_party.queue_fail = nil
 			gc_party.last_logged_sig = nil
@@ -63667,7 +63673,7 @@ end
 
 local function read_party_snapshot()
 	local sid, _, pname = get_steam_info()
-	if #gc_party.members >= 1 then
+	if #gc_party.members >= 1 and not gc_party.roster_pending then
 		return {
 			party_id = gc_party.party_id or "",
 			state = gc_party.state or "UI",
@@ -63820,7 +63826,7 @@ local function apply_auto_queue_difficulty(diff_1based)
 end
 
 local function apply_auto_queue(want_on, target_diff, reason)
-	if not ui.manage_aq:Get() then return end
+	if not ui.manage_aq:Get() and (want_on or not aq_state.last_set) then return end
 	aq_state.sp = aq_state.sp or PAGES.find(PAGES.main, "Self-Play", "Enable")
 	if want_on and aq_state.sp and not aq_state.sp:Get() then want_on, reason = false, "Self-Play выключен" end
 	if want_on and not apply_auto_queue_difficulty(target_diff or ((ui.diff and ui.diff:Get() or 4) + 1)) then
@@ -63839,8 +63845,14 @@ local function apply_auto_queue(want_on, target_diff, reason)
 		return
 	end
 	local ok_g, cur = pcall(w.Get, w)
+	if ok_g and not cur and not want_on then aq_state.last_set = false end
 	if ok_g and cur ~= want_on then
-		pcall(w.Set, w, want_on)
+		local wrote = pcall(w.Set, w, want_on)
+		local readback, value = pcall(w.Get, w)
+		if not wrote or not readback or value ~= want_on then
+			Log.Write("[DC-Party] Не удалось переключить Auto Queue, проверьте настройки Umbrella")
+			return
+		end
 		aq_state.last_set = want_on
 		local why = reason or (want_on and "пати собрана, вы лидер" or "добор пати")
 		Log.Write(string.format("[DC-Party] Auto Queue -> %s (%s)", want_on and "ON" or "OFF", why))
@@ -63868,6 +63880,8 @@ local function cancel_party_invite(sid)
 end
 
 local function reset_party_search()
+	gc_party.clear_expected()
+	act_cd.accept_pid, act_cd.accept_tries, act_cd.accept = nil, 0, 0
 	gc_party.outgoing, gc_party.skipped, gc_party.unconfirmed = {}, {}, {}
 	access.rejected, access.queue = {}, nil
 end
@@ -63876,9 +63890,7 @@ local function update_search_settings(diff, size)
 	if gc_party.search_diff and (gc_party.search_diff ~= diff or gc_party.search_size ~= size) then
 
 		for sid in pairs(gc_party.outgoing) do cancel_party_invite(sid) end
-		gc_party.outgoing, gc_party.unconfirmed = {}, {}
-		auth.want_accept_from, gc_party.pending_accept_pid = nil, nil
-		access.queue = nil
+		reset_party_search()
 		invalidate_party_sync()
 		if gc_party.is_auto_party_active() then apply_auto_queue(false, nil, "изменены параметры поиска") end
 	end
@@ -63927,7 +63939,7 @@ local function tick_outgoing_invites(t, in_game)
 	for sid, deadline in pairs(gc_party.outgoing) do
 		local check = gc_party.unconfirmed[sid]
 		if #gc_party.members >= get_target_size()
-			or (#gc_party.members >= 2 and gc_party.leader_id and gc_party.leader_id ~= "" and gc_party.leader_id ~= my_sid)
+			or (#gc_party.members >= 2 and gc_party.leader_id ~= my_sid)
 			or gc_party.state == "FINDING_MATCH" or gc_party.state == "IN_MATCH" then
 			gc_party.outgoing[sid], gc_party.unconfirmed[sid] = nil, nil
 			cancel_party_invite(sid)
@@ -63955,7 +63967,7 @@ local function send_party_invite(target_sid)
 		or gc_party.outgoing[sid] or gc_party.is_peer_avoided(sid) or #gc_party.members >= get_target_size()
 		or gc_party.state == "FINDING_MATCH" or gc_party.state == "IN_MATCH" then return false end
 
-	if #gc_party.members >= 2 and gc_party.leader_id and gc_party.leader_id ~= "" and gc_party.leader_id ~= my_sid then
+	if gc_party.roster_pending or (#gc_party.members >= 2 and gc_party.leader_id ~= my_sid) then
 		return false
 	end
 
@@ -63999,24 +64011,18 @@ local function accept_party_invite()
 	local t = os.clock()
 	local sid = auth.want_accept_from
 	gc_party.pending_accept_pid = nil
-	if not sid or t > auth.want_accept_until or not gc_party.is_auto_party_active()
+	if not sid or gc_party.roster_pending or t > (auth.want_accept_until or 0) or not gc_party.is_auto_party_active()
 		or #gc_party.members >= 2 or gc_party.is_peer_avoided(sid)
 		or gc_party.state == "IN_MATCH" or gc_party.state == "FINDING_MATCH" then return end
 
-	local want_pid = auth.want_accept_party ~= "" and auth.want_accept_party or nil
-	local pid, ambiguous
+	local pid
 	for i = #gc_party.invites, 1, -1 do
 		local inv = gc_party.invites[i]
-		if inv.sender_id == sid then
-			if want_pid and inv.party_id == want_pid then
-				pid, ambiguous = inv.party_id, nil
-				break
-			end
-			if pid and pid ~= inv.party_id then ambiguous = true end
-			pid = pid or inv.party_id
+		if inv.sender_id == sid and (not auth.want_accept_party or inv.party_id == auth.want_accept_party) then
+			if pid and pid ~= inv.party_id then return end
+			pid = inv.party_id
 		end
 	end
-	if ambiguous then return end
 	if not pid then return end
 	if act_cd.accept_pid ~= pid then
 		act_cd.accept_pid, act_cd.accept_tries, act_cd.accept = pid, 0, 0
@@ -64055,6 +64061,35 @@ local function accept_party_invite()
 	if use_popup then try_invite_popup() end
 end
 
+function gc_party.waiting_for_invite(t)
+	return auth.want_accept_from and t<=(auth.want_accept_until or 0) and #gc_party.members<2
+		and gc_party.state~="IN_MATCH" and gc_party.state~="FINDING_MATCH" and gc_party.is_auto_party_active()
+		and not gc_party.is_peer_avoided(auth.want_accept_from)
+end
+
+function gc_party.invite_action(action,resp,t)
+	if action=="accept_invite" then
+		local sid=tostring(resp.from_steam_id or "")
+		local pid=tostring(resp.from_party_id or "")
+		if pid=="" or pid=="0" then pid=nil end
+		if not sid:match("^%d+$") or sid=="0" or sid==get_steam_info() or gc_party.is_peer_avoided(sid)
+			or #gc_party.members>=2 or not gc_party.is_auto_party_active() then
+			gc_party.clear_expected()
+			return
+		end
+		local fresh = auth.want_accept_from ~= sid or auth.want_accept_party ~= pid
+		if fresh then
+			auth.want_accept_from, auth.want_accept_party, auth.want_accept_until = sid, pid, t + 12
+			act_cd.accept_pid, act_cd.accept_tries, act_cd.accept = nil, 0, 0
+		end
+		accept_party_invite()
+		if fresh and not gc_party.pending_accept_pid then
+			Log.Write("[DC-Party] Сервер подобрал лидера, ждём входящий инвайт Dota до 12 с")
+		end
+	elseif action~="wait_in_pool" or not gc_party.waiting_for_invite(t) then
+		gc_party.clear_expected()
+	end
+end
 function gc_party.decline_invite(party_id)
 	local pid = tostring(party_id or "")
 	if pid == "" or pid == "0" then return false end
@@ -64078,8 +64113,8 @@ end
 function gc_party.kick_member(target_sid, reason)
 	local sid = tostring(target_sid or "")
 	local my_sid = get_steam_info()
-	if sid == "" or sid == my_sid then return false end
-	if gc_party.leader_id and gc_party.leader_id ~= "" and gc_party.leader_id ~= my_sid then return false end
+	if not sid:match("^%d+$") or sid == "0" or sid == my_sid then return false end
+	if gc_party.roster_pending or my_sid == "" or gc_party.leader_id ~= my_sid then return false end
 	local t = os.clock()
 	if t < (act_cd.kicked[sid] or 0) then return false end
 	act_cd.kicked[sid] = t + 6.0
@@ -64156,7 +64191,7 @@ local function check_party_access(t)
 	end
 	local d = selected_difficulty()
 	request_party_levels(t)
-	if not active or gc_party.leader_id ~= me or gc_party.state ~= "UI" or #gc_party.members < 2 then return false end
+	if not active or gc_party.roster_pending or gc_party.leader_id ~= me or gc_party.state ~= "UI" or #gc_party.members < 2 then return false end
 	local blocked = false
 	for _, m in ipairs(gc_party.members) do
 		local sid = m.steam_id
@@ -64209,17 +64244,17 @@ end
 
 gc_party.avoid_peers = gc_party.avoid_peers or {}
 
-function gc_party.has_url()
-	local t = os.clock()
-	if not gc_party.url_at or t >= gc_party.url_at then
-		gc_party.url_ok, gc_party.url_at = get_base_url() ~= "", t + 1
-	end
-	return gc_party.url_ok
+function gc_party.search_requested()
+	return (ui.party_on:Get() == true and not auth.remote_stopped) or auth.remote_search == true
+end
+
+function gc_party.search_active()
+	return ui.network:Get() == true and auth.verified and gc_party.search_requested()
 end
 
 function gc_party.is_auto_party_active()
 	if Engine and Engine.IsInGame and Engine.IsInGame() == true then return false end
-	return ui.network:Get() == true and ((ui.party_on and ui.party_on:Get() == true) or auth.remote_search == true) and gc_party.has_url()
+	return gc_party.search_active()
 end
 
 function gc_party.is_peer_avoided(sid)
@@ -64342,34 +64377,42 @@ function gc_party.check_lobby_mode(tbl)
 	return false, nil
 end
 
+local function accept_widget()
+	local ok,w=pcall(Menu.Find,"Miscellaneous","Other","Match Accept","Main","Auto Accept","Enable")
+	if ok and w then return w end
+end
+
 function gc_party.pause_auto_accept(reason)
-	local w = aq_state.accept_widget
-	if not w then
-		local ok, found = pcall(Menu.Find, "Miscellaneous", "Other", "Match Accept", "Main", "Auto Accept", "Enable")
-		if ok and found then
-			w = found
-			aq_state.accept_widget = w
-		end
-	end
+	local w=accept_widget()
 	if not w then return end
-	local ok_g, cur = pcall(w.Get, w)
-	if ok_g and cur == true then
-		pcall(w.Set, w, false)
-		aq_state.restore_accept_at = os.clock() + 15.0
-		Log.Write(string.format("[DC-Party] Auto Accept на паузе 15с (выход из %s)", tostring(reason or "не-ивента")))
+	local ok,cur=pcall(w.Get,w)
+	if ok and cur==true and pcall(w.Set,w,false) then
+		local check,v=pcall(w.Get,w)
+		if check and v==true then aq_state.restore_accept_at=nil; return end
+		aq_state.restore_accept_at=os.clock()+15
+		if check and v==false then
+			Log.Write("[DC-Party] Auto Accept paused, "..tostring(reason))
+		end
 	elseif aq_state.restore_accept_at then
-		aq_state.restore_accept_at = os.clock() + 15.0
+		aq_state.restore_accept_at=os.clock()+15
 	end
 end
 
 function gc_party.tick_auto_accept_restore(t)
-	if not aq_state.restore_accept_at or t < aq_state.restore_accept_at then return end
-	aq_state.restore_accept_at = nil
-	local w = aq_state.accept_widget
-	if w then
-		pcall(w.Set, w, true)
-		Log.Write("[DC-Party] Auto Accept восстановлен (ON)")
-	end
+	if not aq_state.restore_accept_at or t<aq_state.restore_accept_at then return end
+	local w=accept_widget()
+	aq_state.restore_accept_at=os.clock()+1
+	if not w then return end
+	local ok,v=pcall(w.Get,w)
+	if ok and v==false and pcall(w.Set,w,true) then ok,v=pcall(w.Get,w) end
+	if not ok or v~=true then return end
+	aq_state.restore_accept_at=nil
+	Log.Write("[DC-Party] Auto Accept restored")
+end
+
+function tg.OnPreReload()
+	reset_party_server()
+	gc_party.tick_auto_accept_restore(math.huge)
 end
 
 function gc_party.handle_wrong_queue(mode_desc, leader_sid, from_lobby)
@@ -64382,8 +64425,7 @@ function gc_party.handle_wrong_queue(mode_desc, leader_sid, from_lobby)
 		desc, from_lobby and ", ReadyUp" or "", #avoided))
 	gc_party.pause_auto_accept(desc)
 	apply_auto_queue(false, nil, "выход из не-ивент пати: " .. desc)
-	auth.want_accept_from = nil
-	gc_party.pending_accept_pid = nil
+	gc_party.clear_expected()
 	leave_party()
 	gc_party.force_sync = true
 end
@@ -64426,38 +64468,80 @@ end
 local next_sync_t = 0
 local init_verified = false
 local key_debounce_t = 0
-ui.apply:SetCallback(function()
-	party_server = {active_idx = 1, retry_primary_at = 0}
-	invalidate_party_sync()
-	srv_state.active_idx = 1
-	srv_state.retry_primary_at = 0
-	verify_key(false)
-end)
-if ui.server_url then
-	ui.server_url:SetCallback(function()
-		save_creds()
-		party_server = {active_idx = 1, retry_primary_at = 0}
-		invalidate_party_sync()
-		srv_state.active_idx = 1
-		srv_state.retry_primary_at = 0
-		srv_state.last_logged = ""
-		next_sync_t = 0
-	end)
+local function refresh_reports()
+	report_revision = report_revision + 1
+	if not ui.network:Get() or not ui.log_matches:Get() then
+		match.pending_post = nil
+		if match.was_post_game then match.logged = true end
+	end
 end
-ui.network:SetCallback(function()
-	party_server = {active_idx = 1, retry_primary_at = 0}
+ui.log_matches:SetCallback(refresh_reports)
+ui.manage_aq:SetCallback(function()
+	if not ui.manage_aq:Get() then
+		if aq_state.last_set then apply_auto_queue(false, nil, "управление очередью отключено") end
+		shared.tg_party_on = false
+	end
 	invalidate_party_sync()
-	srv_state.active_idx, srv_state.retry_primary_at, srv_state.last_logged = 1, 0, ""
-	next_sync_t = 0
-	if not ui.network:Get() then auth.remote_search = false end
-	verify_key(true)
+end)
+
+local function reset_connection()
+	reset_party_server()
+	invalidate_party_sync()
+	reset_party_search()
+	if aq_state.last_set then apply_auto_queue(false, nil, "смена подключения Telegram") end
+	gc_party.tick_auto_accept_restore(math.huge)
+	shared.tg_party_on = false
+	init_verified, auth.verified, auth.remote_search = false, false, false
+	auth.last_key, auth.who, auth.party_txt = "", nil, nil
+	auth.was_party_active, auth.ui_override, auth.remote_stopped = false, false, false
+	auth.retry_at, auth.force_sync, auth.account = nil, nil, nil
+	act_cd.last_leave_seq, key_debounce_t, next_sync_t = 0, 0, 0
+	gc_party.pending_wrong_action, gc_party.pending_decline_pid, gc_party.pending_in_game_culprits = nil, nil, nil
+	match.pending_post = nil
+	if ui.server_pending then
+		set_tg_status(language_code == "ru" and "ТГ · подтвердите адрес кнопкой «Проверить ключ»" or "TG · confirm the address with Verify Key")
+	else
+		set_tg_status(S.unlinked)
+	end
+end
+if ui.server_pending then reset_connection() end
+
+ui.network:SetCallback(function()
+	if get_custom_url() == "" then Config.WriteInt(CFG, "bot_enabled", ui.network:Get() and 1 or 0) end
+	refresh_reports()
+	reset_connection()
+end)
+ui.apply:SetCallback(function()
+	if not ui.network:Get() then return end
+	if not get_custom_url() then
+		set_tg_status(language_code == "ru" and "ТГ · проверьте адрес сервера" or "TG · check server address")
+		return
+	end
+	ui.server_pending = nil
+	if get_custom_url() == "" then Config.WriteInt(CFG, "bot_enabled", 1) end
+	reset_connection()
+	init_verified = true
+	verify_key(false)
+	Config.WriteInt(CFG, "server_pending", 0)
+end)
+ui.server_url:SetCallback(function()
+	ui.server_pending = true
+	Config.WriteInt(CFG, "server_pending", 1)
+	reset_connection()
+end)
+ui.original_vps:SetCallback(function()
+	if get_custom_url() == "" then reset_connection() end
 end)
 ui.key:SetCallback(function()
-	save_creds()
+	if trim(ui.key:Get()) == "" then Config.WriteString(CFG, "tg_key", "") end
+	if not ui.server_pending then save_creds() end
+	reset_connection()
+	init_verified = true
 	key_debounce_t = os.clock() + 0.65
 end)
-if ui.bug_btn then ui.bug_btn:SetCallback(function() send_bug_report("button") end) end
 ui.party_on:SetCallback(function()
+	if not ui.network:Get() then return end
+	auth.remote_search, auth.remote_stopped = false, false
 	invalidate_party_sync()
 	auth.ui_override = true
 	next_sync_t = 0
@@ -64467,7 +64551,8 @@ ui.party_on:SetCallback(function()
 	else
 		auth.party_txt = nil
 		reset_party_search()
-		auth.want_accept_from = nil
+		gc_party.tick_auto_accept_restore(math.huge)
+		shared.tg_party_on = false
 		auth.was_party_active = false
 		apply_auto_queue(false, nil, "авто-поиск пати выключен")
 	end
@@ -64475,8 +64560,8 @@ ui.party_on:SetCallback(function()
 end)
 if ui.diff then
 	ui.diff:SetCallback(function()
-		if access.setting then return end
-		auth.want_accept_from, gc_party.pending_accept_pid = nil, nil
+		if not ui.network:Get() or access.setting then return end
+		gc_party.clear_expected()
 		access.dirty, access.editing = true, true
 		local d = selected_difficulty()
 		update_search_settings(d, get_target_size())
@@ -64485,11 +64570,13 @@ if ui.diff then
 	end)
 end
 if ui.party_size then ui.party_size:SetCallback(function()
+	if not ui.network:Get() then return end
 	update_search_settings(selected_difficulty(), get_target_size())
 	next_sync_t = 0
 	render_status()
 end) end
 ui.test_log:SetCallback(function()
+	if not ui.network:Get() or not ui.log_matches:Get() or not auth.verified then return end
 	save_creds()
 	local sid = get_steam_info()
 	post_json("/api/match/log", {
@@ -64571,7 +64658,9 @@ function tg.OnGCMessage(msg)
 						if otype == 2 then
 							if oid == "" or not gc_party.party_id or oid == tostring(gc_party.party_id) then
 								gc_party.party_id, gc_party.leader_id, gc_party.state, gc_party.members = nil, nil, nil, {}
+								gc_party.roster, gc_party.roster_pending = nil, nil
 								gc_party.queue_fail = nil
+								invalidate_party_sync()
 								gc_party.last_logged_sig = nil
 								Log.Write(string.format("[DC-Party] GC Party отписка (SO Unsubscribed type=2 id=%s)", oid))
 							else
@@ -64583,11 +64672,11 @@ function tg.OnGCMessage(msg)
 					elseif mt == 26 then
 						for _, obj in ipairs(tbl.objects_added or {}) do decode_so_object(obj.type_id, obj.object_data, false) end
 						for _, obj in ipairs(tbl.objects_modified or {}) do decode_so_object(obj.type_id, obj.object_data, false) end
-						for _, obj in ipairs(tbl.objects_removed or {}) do decode_so_object(obj.type_id, obj.object_data, true) end
+						for _, obj in ipairs(tbl.objects_removed or {}) do decode_so_object(obj.type_id, obj.object_data, true, tbl.owner_soid) end
 					elseif mt == 21 or mt == 22 then
 						decode_so_object(tbl.type_id, tbl.object_data, false)
 					elseif mt == 23 then
-						decode_so_object(tbl.type_id, tbl.object_data, true)
+						decode_so_object(tbl.type_id, tbl.object_data, true, tbl.owner_soid)
 					end
 				end
 			end
@@ -64794,7 +64883,11 @@ end
 
 function tg.OnFrame()
 	local t = os.clock()
-	shared.tg_party_on = ui.network:Get() == true and ((ui.party_on:Get() == true) or auth.remote_search == true) and ui.manage_aq:Get() == true and gc_party.has_url()
+	shared.tg_party_on = gc_party.search_active() and ui.manage_aq:Get() == true
+	if not ui.network:Get() or not ui.log_matches:Get() then
+		match.pending_post = nil
+		return
+	end
 
 	if match.pending_post then
 		local pp = match.pending_post
@@ -64834,7 +64927,9 @@ function tg.OnFrame()
 
 	local ok_st, st = pcall(GameRules.GetGameState)
 	local state = ok_st and st or 0
-	if state == STATE_POST_GAME then
+	local ok_et, et = pcall(GameRules.GetGameEndTime)
+	local end_t = ok_et and tonumber(et) or 0
+	if state == STATE_POST_GAME or (end_t > 1 and state ~= STATE_IN_PROGRESS) then
 		match.post_seen_at = match.post_seen_at or t
 		match.was_post_game = true
 
@@ -64857,37 +64952,49 @@ function tg.OnFrame()
 	end
 end
 
+function gc_party.live_status(tag,action,server_size,target,stopped)
+	local live=read_party_snapshot()
+	if not stopped then
+		if live.state=="FINDING_MATCH" then
+			tag=language_code=="ru" and "Dota ищет матч" or "Dota is finding a match"
+		elseif live.size<target and (action=="accept_invite"
+			or (action=="wait_in_pool" and gc_party.waiting_for_invite(os.clock()))) then
+			tag=language_code=="ru" and "Ждём приглашение Dota" or "Waiting for Dota invite"
+		elseif live.size<target and (server_size>=target or action=="ready_to_queue" or action=="ready") then
+			tag=language_code=="ru" and "Ждём входа игроков" or "Waiting for players to join"
+		end
+	end
+	return string.format(S.party_fmt,live.size,target,tag)
+end
+
 local key_poll_t = 0
 local was_in_game = false
 function tg.OnUpdateEx()
 	local t = os.clock()
+	if not ui.network:Get() or ui.server_pending then
+		gc_party.tick_auto_accept_restore(t)
+		return
+	end
 	if not init_verified then
 		init_verified = true
-		if get_tg_key() ~= "" then
-			verify_key(true)
-		end
+		if trim(ui.key:Get()) ~= "" then verify_key(true) end
 	end
-	if t >= key_poll_t then
+	if key_debounce_t > 0 then
+		if t >= key_debounce_t then
+			key_debounce_t = 0
+			verify_key(false)
+		end
+	elseif auth.retry_at and t >= auth.retry_at then
+		verify_key(true)
+	elseif t >= key_poll_t then
 		key_poll_t = t + 1.0
-		local cur_k = get_tg_key()
-		if cur_k ~= "" and cur_k ~= auth.last_key and cur_k:match("^DC%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x$") then
+		if get_tg_key() ~= auth.last_key or (auth.account and auth.account ~= get_steam_info()) then
+			reset_connection()
+			init_verified = true
 			verify_key(false)
 		end
 	end
-	if key_debounce_t > 0 and t >= key_debounce_t then
-		key_debounce_t = 0
-		local cur_k = get_tg_key()
-		if cur_k == "" then
-			auth.last_key = ""
-			auth.verified = false
-			auth.who = nil
-			auth.party_txt = nil
-			auth.remote_search = false
-			set_tg_status(S.unlinked)
-		elseif cur_k ~= auth.last_key then
-			verify_key(false)
-		end
-	end
+	if auth.force_sync then auth.force_sync, next_sync_t = nil, 0 end
 
 	if gc_party.tick_auto_accept_restore then gc_party.tick_auto_accept_restore(t) end
 	if gc_party.pending_wrong_action then
@@ -64902,7 +65009,7 @@ function tg.OnUpdateEx()
 	if gc_party.pending_decline_pid then
 		local dpid = gc_party.pending_decline_pid
 		gc_party.pending_decline_pid = nil
-		if Engine and Engine.IsInGame and Engine.IsInGame() == true and ((ui.party_on:Get() == true) or auth.remote_search) then
+		if Engine and Engine.IsInGame and Engine.IsInGame() == true and gc_party.search_active() then
 			gc_party.decline_invite(dpid)
 		end
 	end
@@ -64937,8 +65044,7 @@ function tg.OnUpdateEx()
 		invalidate_party_sync()
 		next_sync_t = 0
 		if in_game then
-			auth.want_accept_from = nil
-			gc_party.pending_accept_pid = nil
+			gc_party.clear_expected()
 		end
 	end
 	was_in_game = in_game
@@ -64952,12 +65058,19 @@ function tg.OnUpdateEx()
 		check_party_access(t)
 		update_search_settings(selected_difficulty(), get_target_size())
 		if aq_state.last_set and gc_party.is_auto_party_active() and gc_party.state ~= "IN_MATCH"
-			and (#gc_party.members < get_target_size() or gc_party.leader_id ~= get_steam_info())
+			and (gc_party.roster_pending or #gc_party.members ~= get_target_size() or gc_party.leader_id ~= get_steam_info())
 			and (gc_party.roster or gc_party.force_sync) then
 			apply_auto_queue(false, nil, "изменился состав группы")
 		end
 	end
 	tick_outgoing_invites(t, in_game)
+	if auth.want_accept_from and not gc_party.waiting_for_invite(t) then
+		if not in_game and #gc_party.members < 2 and t > (auth.want_accept_until or 0) then
+			Log.Write("[DC-Party] Нет входа за 12 с, обновляем состав")
+			invalidate_party_sync()
+		end
+		gc_party.clear_expected()
+	end
 	if gc_party.pending_accept_pid and (gc_party.pending_accept_pid ~= act_cd.accept_pid or t >= act_cd.accept) then
 		accept_party_invite()
 	end
@@ -64966,14 +65079,13 @@ function tg.OnUpdateEx()
 		gc_party.force_sync = nil
 		next_sync_t = 0
 	end
-	if t < next_sync_t then return end
-	local active_search = (ui.party_on:Get() == true) or auth.remote_search
+	if t < next_sync_t or key_debounce_t > 0 or not auth.verified then return end
+	local active_search = gc_party.search_active()
 	local in_party_now = #gc_party.members >= 2
 	next_sync_t = t + (in_game and (active_search and (in_party_now and 18.0 or 45.0) or 90.0) or (active_search and 6.0 or 45.0))
 
 	local key = get_tg_key()
-	if key == "" or get_base_url() == "" then return end
-	if not ui.party_on:Get() and not auth.verified then return end
+	if key == "" or get_base_url() == "" or auth.account ~= get_steam_info() then return end
 
 	local sid, aid, pname = get_steam_info()
 	if sid == "" then return end
@@ -64987,7 +65099,7 @@ function tg.OnUpdateEx()
 	end
 
 	local cur_diff = selected_difficulty()
-	local report = not in_game and access.report or nil
+	local report = not in_game and active_search and access.report or nil
 	if report and report.steam_id ~= sid then report = nil end
 	local cur_tsz = get_target_size()
 	local ui_ov = auth.ui_override
@@ -65023,7 +65135,7 @@ function tg.OnUpdateEx()
 		persona_name = pname,
 		in_game = in_game,
 		ui_state = in_game and "in_game" or "menu",
-		want_search = ui.party_on:Get() == true,
+		want_search = ui.party_on:Get() == true and not auth.remote_stopped,
 		ui_override = ui_ov,
 		difficulty = cur_diff,
 		difficulty_access = report,
@@ -65040,7 +65152,7 @@ function tg.OnUpdateEx()
 			or os.clock() - t >= 15 or key ~= get_tg_key() then return end
 		gc_party.applied_seq = seq
 		if sid ~= get_steam_info() or cur_tsz ~= get_target_size() or cur_diff ~= selected_difficulty()
-			or (tonumber(resp.difficulty) or cur_diff) ~= cur_diff or (not in_game and report ~= access.report) then
+			or (tonumber(resp.difficulty) or cur_diff) ~= cur_diff or (not in_game and active_search and report ~= access.report) then
 			next_sync_t = 0
 			return
 		end
@@ -65075,14 +65187,20 @@ function tg.OnUpdateEx()
 		if not ui.party_on:Get() and resp.remote_search ~= 1 and raw_act == "idle" then
 			auth.party_txt = nil
 		else
-			auth.party_txt = string.format(S.party_fmt, psz, tsz, tag)
+			auth.party_txt = gc_party.live_status(tag, raw_act, psz, cur_tsz, resp.remote_search == 0)
 		end
-		render_status()
 
-		auth.remote_search = (resp.remote_search == 1)
-		local party_active = auth.remote_search or (resp.remote_search ~= 0 and ui.party_on:Get() == true)
+		if resp.remote_search == 0 or resp.remote_search == 1 then
+			auth.remote_search = resp.remote_search == 1
+			auth.remote_stopped = resp.remote_search == 0
+		end
+		local party_active = gc_party.search_active()
+		render_status()
 		if auth.was_party_active and not party_active then
 			reset_party_search()
+			gc_party.tick_auto_accept_restore(math.huge)
+			shared.tg_party_on = false
+			invalidate_party_sync()
 			apply_auto_queue(false, nil, resp.remote_search == 0 and "стоп из ТГ" or "авто-поиск пати выключен")
 		end
 		auth.was_party_active = party_active
@@ -65105,13 +65223,17 @@ function tg.OnUpdateEx()
 		if not in_game and party_active then
 			if (Engine and Engine.IsInGame and Engine.IsInGame()) or check_party_access(os.clock())
 				or cur_diff ~= selected_difficulty() then
-				auth.want_accept_from = nil
+				gc_party.clear_expected()
 				return
+			end
+			gc_party.invite_action(raw_act, resp, os.clock())
+			if gc_party.waiting_for_invite(os.clock()) then
+				next_sync_t = math.min(next_sync_t, os.clock() + 2.5)
 			end
 			if resp.manage_auto_queue then
 				if resp.auto_queue == true then
 					local live = read_party_snapshot()
-					if not live.is_leader or live.size < cur_tsz or tsz ~= cur_tsz then
+					if gc_party.roster_pending or not live.is_leader or live.size ~= cur_tsz or tsz ~= cur_tsz or raw_act == "accept_invite" then
 						apply_auto_queue(false, nil, "состав не готов")
 						next_sync_t = math.min(next_sync_t, os.clock() + 2.5)
 						return
@@ -65128,39 +65250,21 @@ function tg.OnUpdateEx()
 				end
 			end
 			if raw_act == "leave_party" then
-				auth.want_accept_from = nil
 				leave_party()
-			elseif raw_act == "kick_members" then
-				auth.want_accept_from = nil
 			elseif raw_act == "invite_members" and type(resp.targets) == "table" then
-				auth.want_accept_from = nil
 				for _, tgt in ipairs(resp.targets) do
 					if tgt.steam_id then
 						send_party_invite(tgt.steam_id)
 					end
 				end
-			elseif raw_act == "accept_invite" then
-				local from_sid = tostring(resp.from_steam_id or "")
-				if from_sid == "" or from_sid == "0" then
-					auth.want_accept_from = nil
-				elseif gc_party.is_peer_avoided(from_sid) then
-					auth.want_accept_from = nil
-				else
-					auth.want_accept_from = from_sid
-					auth.want_accept_party = tostring(resp.from_party_id or "")
-					auth.want_accept_until = os.clock() + 12.0
-					accept_party_invite()
-				end
-			else
-				auth.want_accept_from = nil
 			end
 		elseif in_game and party_active and raw_act == "leave_party" and resp.in_game_leave == true then
 
-			auth.want_accept_from = nil
+			gc_party.clear_expected()
 			leave_party()
 			next_sync_t = math.min(next_sync_t, os.clock() + 5.0)
 		else
-			auth.want_accept_from = nil
+			gc_party.clear_expected()
 		end
 	end, "dc_party_sync")
 end
@@ -65213,7 +65317,7 @@ function tg.OnGameEnd()
 	end
 	reset_match()
 	next_sync_t = 0
-	if ui.network:Get() and (ui.party_on:Get() or auth.remote_search) and ui.manage_aq:Get() and get_base_url() ~= "" then
+	if gc_party.search_active() and ui.manage_aq:Get() then
 		apply_auto_queue(false)
 	end
 end

@@ -11,9 +11,9 @@ local ACH = __require("assets.dc_ach")
 local is_ab = __require("assets.dc_fight").is_ab
 
 local CFG = "dc_tg"
-local TG_BOT_URL = ""
-local DEFAULT_SERVER_URL = ""
-local SERVER_URLS = {}
+local TG_BOT_URL = "https://t.me/CarnivalScriptbot"
+local PRIMARY_VPS_URL = "http://2.26.150.224"
+local FALLBACK_CF_URL = "https://dc-party-tg-bot.shukuchhi02.workers.dev"
 
 do
 	local stage_name = __require("assets.dc_fight").stage_name
@@ -28,18 +28,13 @@ end
 local TEXT = {
 	en = {
 		tg_grp = "Telegram & Party",
-		key = "TG Key", key_tip = "Paste the personal key issued by your own bot server (set Custom Server URL first).\nVerifies automatically or via the button below.",
+		key = "TG Key", key_tip = "Paste the key from /key in @CarnivalScriptbot. Verification starts automatically.",
 		open_bot = "Open @CarnivalScriptbot",
 		open_bot_tip = "Opens your Telegram bot in the browser so you can get your /key and link Telegram.",
-		srv_url = "Custom Server URL", srv_url_tip = "Optional custom VPS/domain URL (e.g. https://dc.mydomain.com).\nLeave empty to keep Telegram and party features off.",
+		srv_url = "Custom Server URL", srv_url_tip = "Leave empty for @CarnivalScriptbot. A custom HTTPS server replaces both bot servers. HTTP is allowed only on localhost and private networks. Verify the key after changing the address.",
 		apply = "Verify Key",
 		logs = "Match Logs to TG", logs_tip = "Sends Win/Loss, duration, damage dealt, healing and difficulty to Telegram after each match.",
 		test = "Send Test Log",
-		bug_key = "Bug Report",
-		bug_key_tip = "Press in-game to send a bug report (hero, pos, stage, task + last 60s logs) to TG.\nReply to the bot's message in Telegram to add your comment!",
-		bug_btn = "Send Bug Report Now",
-		bug_note = "Note (optional)",
-		bug_note_tip = "Optional note attached to your next bug report (or just reply to the bot message in TG).",
 		party_on = "Auto Party", party_on_tip = "Finds players via TG hub, invites/accepts incrementally (2->3->4), re-queues if someone leaves after a match.",
 		diff = "Difficulty",
 		diff_list = {"1 · Clown", "2 · Joker", "3 · Jester", "4 · Harlequin", "5 · Puppet King", "6 · Insanity"},
@@ -64,18 +59,13 @@ local TEXT = {
 	},
 	ru = {
 		tg_grp = "Telegram и пати",
-		key = "ТГ-ключ", key_tip = "Вставьте личный ключ, выданный вашим сервером бота (сначала задайте Custom Server URL).\nПроверяется автоматически или кнопкой ниже.",
+		key = "ТГ-ключ", key_tip = "Вставьте ключ из /key в @CarnivalScriptbot. Проверка начнётся автоматически.",
 		open_bot = "Открыть @CarnivalScriptbot",
 		open_bot_tip = "Открывает вашего Telegram-бота в браузере, чтобы получить ключ командой /key и привязать Telegram.",
-		srv_url = "Свой URL сервера", srv_url_tip = "Необязательный URL своего VPS/домена (например https://dc.mydomain.com).\nЕсли пусто, Telegram и пати выключены.",
+		srv_url = "Свой URL сервера", srv_url_tip = "Для @CarnivalScriptbot оставьте поле пустым. Свой HTTPS-сервер заменяет оба сервера бота. HTTP доступен для localhost и локальной сети. После смены адреса нажмите «Проверить ключ».",
 		apply = "Проверить ключ",
 		logs = "Итоги матчей в ТГ", logs_tip = "Отправляет в Telegram итог игры (Победа/Поражение, время, урон, лечение, сложность).",
 		test = "Отправить тест в ТГ",
-		bug_key = "Баг-репорт",
-		bug_key_tip = "Нажмите в игре чтобы отправить баг-репорт (герой, координаты, этап, задача + логи за последнюю минуту) в ТГ.\nОтветьте на сообщение бота в Telegram чтобы добавить комментарий!",
-		bug_btn = "Отправить баг-репорт",
-		bug_note = "Комментарий (опц.)",
-		bug_note_tip = "Необязательный комментарий (или просто ответьте на сообщение бота в Telegram).",
 		party_on = "Авто-поиск пати", party_on_tip = "Собирает пати через сервер (сразу объединяет от 2+ чел. до нужного размера), кидает/принимает инвайты, добирает при ливе после игры.",
 		diff = "Сложность",
 		diff_list = {"1 · Клоун", "2 · Джокер", "3 · Шут", "4 · Арлекин", "5 · Король кукол", "6 · Безумие"},
@@ -119,10 +109,10 @@ local grp = PAGES.group(PAGES.pick, "Telegram & Party")
 grp:ForceLocalization(S.tg_grp)
 
 local ui = {}
-ui.network = grp:Find("Telegram Network") or grp:Switch("Telegram Network", Config.ReadString(CFG, "server_url", "") ~= "", "\u{f1eb}")
+ui.network = grp:Find("Telegram Network") or grp:Switch("Telegram Network", false, "\u{f1eb}")
 ui.network:ForceLocalization(language_code == "ru" and "Разрешить связь с Telegram" or "Enable Telegram connection")
-ui.network:ToolTip(language_code == "ru" and "Связь с ТГ-сервером: проверка ключа, итоги матчей, пати и баг-репорты в ТГ. Пока выключен, ключ, Steam ID и имя на ТГ-сервер не отправляются. Нужен адрес https:// (http только для localhost и локальной сети). Автоотправка забегов разработчику и автообновление управляются своими переключателями."
-	or "Telegram server connection: key check, match logs, party finder and TG bug reports. While off your key, Steam ID and name are not sent to the TG server. Needs an https:// address (http only for localhost and LAN). Run auto-send to the developer and auto-update have their own switches.")
+ui.network:ToolTip(language_code == "ru" and "Подключает Telegram для проверки ключа и поиска пати. Сервер получает ключ, Steam ID и имя. По умолчанию используется HTTPS. Итоги матчей включаются отдельно."
+	or "Connects Telegram for key verification and party search. The server receives your key, Steam ID and name. HTTPS by default. Match logs are optional.")
 local saved_key = Config.ReadString(CFG, "tg_key", "")
 
 ui.key = grp:Find("TG Key") or grp:Input("TG Key", saved_key, "\u{f084}")
@@ -140,13 +130,22 @@ ui.server_url = key_gear:Find("Custom Server URL") or key_gear:Input("Custom Ser
 if ui.server_url.Visible then pcall(ui.server_url.Visible, ui.server_url, true) end
 ui.server_url:ForceLocalization(S.srv_url)
 ui.server_url:ToolTip(S.srv_url_tip)
-if saved_srv_url ~= "" and (ui.server_url:Get() or "") == "" then ui.server_url:Set(saved_srv_url) end
+ui.server_pending = Config.ReadInt(CFG, "server_pending", 0) == 1
+if not ui.server_pending and saved_srv_url ~= "" and (ui.server_url:Get() or "") == "" then ui.server_url:Set(saved_srv_url) end
+ui.server_pending = ui.server_pending or (ui.server_url:Get() or ""):gsub("/+$", "") ~= saved_srv_url:gsub("/+$", "")
+ui.original_vps = key_gear:Find("Original VPS HTTP") or key_gear:Switch("Original VPS HTTP", false)
+ui.original_vps:ForceLocalization(language_code == "ru" and "Основной сервер бота по HTTP без шифрования" or "Primary bot server over unencrypted HTTP")
+ui.original_vps:ToolTip(language_code == "ru" and "Ключ и данные передаются открытым текстом. При сбое используется резервный HTTPS. Оставьте выключенным для работы только через HTTPS. Свой сервер имеет приоритет."
+	or "Sends your key and data in plain text. Uses HTTPS on failure. Leave off for HTTPS only. A custom address takes priority.")
+if saved_srv_url == "" and ui.network:Get() and Config.ReadInt(CFG, "bot_enabled", 0) ~= 1 then
+	ui.network:Set(false)
+end
 ui.apply = key_gear:Find("Verify Key") or key_gear:Button("Verify Key", function() end)
 ui.apply:Icon("\u{f00c}")
 ui.apply:ForceLocalization(S.apply)
 
 local function open_tg_bot()
-	if TG_BOT_URL == "" then return end
+	if not ui.network:Get() or (ui.server_url:Get() or ""):find("%S") then return end
 	local opened = false
 	if Engine and Engine.RunScript then
 		local root = nil
@@ -194,18 +193,8 @@ do
 	if old and old.Visible then pcall(old.Visible, old, false) end
 end
 
-ui.bug_key = grp:Find("Bug Report Key") or grp:Bind("Bug Report Key", Enum.ButtonCode.KEY_F8, "\u{f188}")
-ui.bug_key:ForceLocalization(S.bug_key)
-ui.bug_key:ToolTip(S.bug_key_tip)
-
-local bug_gear = ui.bug_key:Gear("Bug Report Settings")
-ui.bug_note = bug_gear:Find("Bug Report Note") or bug_gear:Input("Bug Report Note", "", "\u{f044}")
-ui.bug_note:ForceLocalization(S.bug_note)
-ui.bug_note:ToolTip(S.bug_note_tip)
-ui.bug_btn = bug_gear:Find("Send Bug Report") or bug_gear:Button("Send Bug Report", function() end)
-ui.bug_btn:Icon("\u{f1d8}")
-ui.bug_btn:ForceLocalization(S.bug_btn)
-pcall(ui.bug_key.Visible, ui.bug_key, false)
+local old_bug_key = grp:Find("Bug Report Key")
+if old_bug_key and old_bug_key.Visible then pcall(old_bug_key.Visible, old_bug_key, false) end
 
 ui.party_on = grp:Find("Auto Party Finder") or grp:Switch("Auto Party Finder", false, "\u{f0c0}")
 ui.party_on:ForceLocalization(S.party_on)
@@ -246,5 +235,5 @@ if ui.party_size and ui.party_size.Visible then pcall(ui.party_size.Visible, ui.
 ui.party_status = grp:Find("Party Live Status") or grp:Label("Party Live Status")
 pcall(function() ui.party_status:ForceLocalization(S.party_off) end)
 PAGES.reveal(ui.network, {ui.key, ui.status, ui.log_matches, ui.party_on})
-PAGES.reveal(ui.network, {ui.diff, ui.party_size}, function(w) return w:Get() == true and ui.party_on:Get() == true end)
+PAGES.reveal(ui.network, {ui.test_log}, function(w) return w:Get() == true and ui.log_matches:Get() == true end)
 

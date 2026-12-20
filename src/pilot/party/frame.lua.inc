@@ -1,6 +1,10 @@
 function tg.OnFrame()
 	local t = os.clock()
-	shared.tg_party_on = ui.network:Get() == true and ((ui.party_on:Get() == true) or auth.remote_search == true) and ui.manage_aq:Get() == true and gc_party.has_url()
+	shared.tg_party_on = gc_party.search_active() and ui.manage_aq:Get() == true
+	if not ui.network:Get() or not ui.log_matches:Get() then
+		match.pending_post = nil
+		return
+	end
 
 	if match.pending_post then
 		local pp = match.pending_post
@@ -40,7 +44,9 @@ function tg.OnFrame()
 
 	local ok_st, st = pcall(GameRules.GetGameState)
 	local state = ok_st and st or 0
-	if state == STATE_POST_GAME then
+	local ok_et, et = pcall(GameRules.GetGameEndTime)
+	local end_t = ok_et and tonumber(et) or 0
+	if state == STATE_POST_GAME or (end_t > 1 and state ~= STATE_IN_PROGRESS) then
 		match.post_seen_at = match.post_seen_at or t
 		match.was_post_game = true
 
@@ -63,37 +69,49 @@ function tg.OnFrame()
 	end
 end
 
+function gc_party.live_status(tag,action,server_size,target,stopped)
+	local live=read_party_snapshot()
+	if not stopped then
+		if live.state=="FINDING_MATCH" then
+			tag=language_code=="ru" and "Dota ищет матч" or "Dota is finding a match"
+		elseif live.size<target and (action=="accept_invite"
+			or (action=="wait_in_pool" and gc_party.waiting_for_invite(os.clock()))) then
+			tag=language_code=="ru" and "Ждём приглашение Dota" or "Waiting for Dota invite"
+		elseif live.size<target and (server_size>=target or action=="ready_to_queue" or action=="ready") then
+			tag=language_code=="ru" and "Ждём входа игроков" or "Waiting for players to join"
+		end
+	end
+	return string.format(S.party_fmt,live.size,target,tag)
+end
+
 local key_poll_t = 0
 local was_in_game = false
 function tg.OnUpdateEx()
 	local t = os.clock()
+	if not ui.network:Get() or ui.server_pending then
+		gc_party.tick_auto_accept_restore(t)
+		return
+	end
 	if not init_verified then
 		init_verified = true
-		if get_tg_key() ~= "" then
-			verify_key(true)
-		end
+		if trim(ui.key:Get()) ~= "" then verify_key(true) end
 	end
-	if t >= key_poll_t then
+	if key_debounce_t > 0 then
+		if t >= key_debounce_t then
+			key_debounce_t = 0
+			verify_key(false)
+		end
+	elseif auth.retry_at and t >= auth.retry_at then
+		verify_key(true)
+	elseif t >= key_poll_t then
 		key_poll_t = t + 1.0
-		local cur_k = get_tg_key()
-		if cur_k ~= "" and cur_k ~= auth.last_key and cur_k:match("^DC%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x$") then
+		if get_tg_key() ~= auth.last_key or (auth.account and auth.account ~= get_steam_info()) then
+			reset_connection()
+			init_verified = true
 			verify_key(false)
 		end
 	end
-	if key_debounce_t > 0 and t >= key_debounce_t then
-		key_debounce_t = 0
-		local cur_k = get_tg_key()
-		if cur_k == "" then
-			auth.last_key = ""
-			auth.verified = false
-			auth.who = nil
-			auth.party_txt = nil
-			auth.remote_search = false
-			set_tg_status(S.unlinked)
-		elseif cur_k ~= auth.last_key then
-			verify_key(false)
-		end
-	end
+	if auth.force_sync then auth.force_sync, next_sync_t = nil, 0 end
 
 	if gc_party.tick_auto_accept_restore then gc_party.tick_auto_accept_restore(t) end
 	if gc_party.pending_wrong_action then
@@ -108,7 +126,7 @@ function tg.OnUpdateEx()
 	if gc_party.pending_decline_pid then
 		local dpid = gc_party.pending_decline_pid
 		gc_party.pending_decline_pid = nil
-		if Engine and Engine.IsInGame and Engine.IsInGame() == true and ((ui.party_on:Get() == true) or auth.remote_search) then
+		if Engine and Engine.IsInGame and Engine.IsInGame() == true and gc_party.search_active() then
 			gc_party.decline_invite(dpid)
 		end
 	end
@@ -143,8 +161,7 @@ function tg.OnUpdateEx()
 		invalidate_party_sync()
 		next_sync_t = 0
 		if in_game then
-			auth.want_accept_from = nil
-			gc_party.pending_accept_pid = nil
+			gc_party.clear_expected()
 		end
 	end
 	was_in_game = in_game
@@ -158,12 +175,19 @@ function tg.OnUpdateEx()
 		check_party_access(t)
 		update_search_settings(selected_difficulty(), get_target_size())
 		if aq_state.last_set and gc_party.is_auto_party_active() and gc_party.state ~= "IN_MATCH"
-			and (#gc_party.members < get_target_size() or gc_party.leader_id ~= get_steam_info())
+			and (gc_party.roster_pending or #gc_party.members ~= get_target_size() or gc_party.leader_id ~= get_steam_info())
 			and (gc_party.roster or gc_party.force_sync) then
 			apply_auto_queue(false, nil, "изменился состав группы")
 		end
 	end
 	tick_outgoing_invites(t, in_game)
+	if auth.want_accept_from and not gc_party.waiting_for_invite(t) then
+		if not in_game and #gc_party.members < 2 and t > (auth.want_accept_until or 0) then
+			Log.Write("[DC-Party] Нет входа за 12 с, обновляем состав")
+			invalidate_party_sync()
+		end
+		gc_party.clear_expected()
+	end
 	if gc_party.pending_accept_pid and (gc_party.pending_accept_pid ~= act_cd.accept_pid or t >= act_cd.accept) then
 		accept_party_invite()
 	end
@@ -172,14 +196,13 @@ function tg.OnUpdateEx()
 		gc_party.force_sync = nil
 		next_sync_t = 0
 	end
-	if t < next_sync_t then return end
-	local active_search = (ui.party_on:Get() == true) or auth.remote_search
+	if t < next_sync_t or key_debounce_t > 0 or not auth.verified then return end
+	local active_search = gc_party.search_active()
 	local in_party_now = #gc_party.members >= 2
 	next_sync_t = t + (in_game and (active_search and (in_party_now and 18.0 or 45.0) or 90.0) or (active_search and 6.0 or 45.0))
 
 	local key = get_tg_key()
-	if key == "" or get_base_url() == "" then return end
-	if not ui.party_on:Get() and not auth.verified then return end
+	if key == "" or get_base_url() == "" or auth.account ~= get_steam_info() then return end
 
 	local sid, aid, pname = get_steam_info()
 	if sid == "" then return end
@@ -193,7 +216,7 @@ function tg.OnUpdateEx()
 	end
 
 	local cur_diff = selected_difficulty()
-	local report = not in_game and access.report or nil
+	local report = not in_game and active_search and access.report or nil
 	if report and report.steam_id ~= sid then report = nil end
 	local cur_tsz = get_target_size()
 	local ui_ov = auth.ui_override
@@ -229,7 +252,7 @@ function tg.OnUpdateEx()
 		persona_name = pname,
 		in_game = in_game,
 		ui_state = in_game and "in_game" or "menu",
-		want_search = ui.party_on:Get() == true,
+		want_search = ui.party_on:Get() == true and not auth.remote_stopped,
 		ui_override = ui_ov,
 		difficulty = cur_diff,
 		difficulty_access = report,
@@ -246,7 +269,7 @@ function tg.OnUpdateEx()
 			or os.clock() - t >= 15 or key ~= get_tg_key() then return end
 		gc_party.applied_seq = seq
 		if sid ~= get_steam_info() or cur_tsz ~= get_target_size() or cur_diff ~= selected_difficulty()
-			or (tonumber(resp.difficulty) or cur_diff) ~= cur_diff or (not in_game and report ~= access.report) then
+			or (tonumber(resp.difficulty) or cur_diff) ~= cur_diff or (not in_game and active_search and report ~= access.report) then
 			next_sync_t = 0
 			return
 		end
@@ -281,14 +304,20 @@ function tg.OnUpdateEx()
 		if not ui.party_on:Get() and resp.remote_search ~= 1 and raw_act == "idle" then
 			auth.party_txt = nil
 		else
-			auth.party_txt = string.format(S.party_fmt, psz, tsz, tag)
+			auth.party_txt = gc_party.live_status(tag, raw_act, psz, cur_tsz, resp.remote_search == 0)
 		end
-		render_status()
 
-		auth.remote_search = (resp.remote_search == 1)
-		local party_active = auth.remote_search or (resp.remote_search ~= 0 and ui.party_on:Get() == true)
+		if resp.remote_search == 0 or resp.remote_search == 1 then
+			auth.remote_search = resp.remote_search == 1
+			auth.remote_stopped = resp.remote_search == 0
+		end
+		local party_active = gc_party.search_active()
+		render_status()
 		if auth.was_party_active and not party_active then
 			reset_party_search()
+			gc_party.tick_auto_accept_restore(math.huge)
+			shared.tg_party_on = false
+			invalidate_party_sync()
 			apply_auto_queue(false, nil, resp.remote_search == 0 and "стоп из ТГ" or "авто-поиск пати выключен")
 		end
 		auth.was_party_active = party_active
@@ -311,13 +340,17 @@ function tg.OnUpdateEx()
 		if not in_game and party_active then
 			if (Engine and Engine.IsInGame and Engine.IsInGame()) or check_party_access(os.clock())
 				or cur_diff ~= selected_difficulty() then
-				auth.want_accept_from = nil
+				gc_party.clear_expected()
 				return
+			end
+			gc_party.invite_action(raw_act, resp, os.clock())
+			if gc_party.waiting_for_invite(os.clock()) then
+				next_sync_t = math.min(next_sync_t, os.clock() + 2.5)
 			end
 			if resp.manage_auto_queue then
 				if resp.auto_queue == true then
 					local live = read_party_snapshot()
-					if not live.is_leader or live.size < cur_tsz or tsz ~= cur_tsz then
+					if gc_party.roster_pending or not live.is_leader or live.size ~= cur_tsz or tsz ~= cur_tsz or raw_act == "accept_invite" then
 						apply_auto_queue(false, nil, "состав не готов")
 						next_sync_t = math.min(next_sync_t, os.clock() + 2.5)
 						return
@@ -334,39 +367,21 @@ function tg.OnUpdateEx()
 				end
 			end
 			if raw_act == "leave_party" then
-				auth.want_accept_from = nil
 				leave_party()
-			elseif raw_act == "kick_members" then
-				auth.want_accept_from = nil
 			elseif raw_act == "invite_members" and type(resp.targets) == "table" then
-				auth.want_accept_from = nil
 				for _, tgt in ipairs(resp.targets) do
 					if tgt.steam_id then
 						send_party_invite(tgt.steam_id)
 					end
 				end
-			elseif raw_act == "accept_invite" then
-				local from_sid = tostring(resp.from_steam_id or "")
-				if from_sid == "" or from_sid == "0" then
-					auth.want_accept_from = nil
-				elseif gc_party.is_peer_avoided(from_sid) then
-					auth.want_accept_from = nil
-				else
-					auth.want_accept_from = from_sid
-					auth.want_accept_party = tostring(resp.from_party_id or "")
-					auth.want_accept_until = os.clock() + 12.0
-					accept_party_invite()
-				end
-			else
-				auth.want_accept_from = nil
 			end
 		elseif in_game and party_active and raw_act == "leave_party" and resp.in_game_leave == true then
 
-			auth.want_accept_from = nil
+			gc_party.clear_expected()
 			leave_party()
 			next_sync_t = math.min(next_sync_t, os.clock() + 5.0)
 		else
-			auth.want_accept_from = nil
+			gc_party.clear_expected()
 		end
 	end, "dc_party_sync")
 end
@@ -419,7 +434,7 @@ function tg.OnGameEnd()
 	end
 	reset_match()
 	next_sync_t = 0
-	if ui.network:Get() and (ui.party_on:Get() or auth.remote_search) and ui.manage_aq:Get() and get_base_url() ~= "" then
+	if gc_party.search_active() and ui.manage_aq:Get() then
 		apply_auto_queue(false)
 	end
 end

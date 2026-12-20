@@ -58,7 +58,9 @@ function tg.OnGCMessage(msg)
 						if otype == 2 then
 							if oid == "" or not gc_party.party_id or oid == tostring(gc_party.party_id) then
 								gc_party.party_id, gc_party.leader_id, gc_party.state, gc_party.members = nil, nil, nil, {}
+								gc_party.roster, gc_party.roster_pending = nil, nil
 								gc_party.queue_fail = nil
+								invalidate_party_sync()
 								gc_party.last_logged_sig = nil
 								Log.Write(string.format("[DC-Party] GC Party отписка (SO Unsubscribed type=2 id=%s)", oid))
 							else
@@ -70,11 +72,11 @@ function tg.OnGCMessage(msg)
 					elseif mt == 26 then
 						for _, obj in ipairs(tbl.objects_added or {}) do decode_so_object(obj.type_id, obj.object_data, false) end
 						for _, obj in ipairs(tbl.objects_modified or {}) do decode_so_object(obj.type_id, obj.object_data, false) end
-						for _, obj in ipairs(tbl.objects_removed or {}) do decode_so_object(obj.type_id, obj.object_data, true) end
+						for _, obj in ipairs(tbl.objects_removed or {}) do decode_so_object(obj.type_id, obj.object_data, true, tbl.owner_soid) end
 					elseif mt == 21 or mt == 22 then
 						decode_so_object(tbl.type_id, tbl.object_data, false)
 					elseif mt == 23 then
-						decode_so_object(tbl.type_id, tbl.object_data, true)
+						decode_so_object(tbl.type_id, tbl.object_data, true, tbl.owner_soid)
 					end
 				end
 			end
