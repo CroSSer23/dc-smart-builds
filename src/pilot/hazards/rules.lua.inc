@@ -277,6 +277,19 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 	if rule and rule.wheel then wheel_until = t + 1.25 end
 	local launch = t-traveled/spd
 	if previous then launch = math.min(previous.launch, launch) end
+	local source_idx = data.source and Entity.IsEntity(data.source) and Entity.GetIndex(data.source) or nil
+	if not data.source and previous and previous.source_idx and data.handle and previous.handle == data.handle
+		and t >= previous.t0 and t < previous.t_exp and previous.ux*ux + previous.uy*uy > 0.95
+		and math.abs(previous.spd - spd) <= spd * 0.05 then
+		local dt = t - previous.t0
+		local dx, dy = p.x - previous.x, p.y - previous.y
+		local sx, sy = previous.ox - start.x, previous.oy - start.y
+		local same_start = sx*sx + sy*sy < 32^2 or (previous.no_start and sx*ux + sy*uy >= 0 and math.abs(sx*uy - sy*ux) < 32)
+		if same_start and (p == previous or (dx*ux + dy*uy >= 0
+			and (dx - previous.vx*dt)^2 + (dy - previous.vy*dt)^2 < 32^2)) then
+			source_idx = previous.source_idx
+		end
+	end
 	active[id] = {
 		id=id, layer="lin", sh="capsule", handle=data.handle, wheel=rule and rule.wheel,
 		whoopie=whoopie, barrage=rule and rule.barrage==true, pugna_ray=rule and rule.pugna_ray,
@@ -286,7 +299,7 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 		dmax=(rule and rule.dmax) or 750, ability_name=rule and rule.ability,
 		hp_pct=rule and rule.hp_pct, blocked_by_immunity=rule and rule.blocked_by_immunity,
 		x=p.x, y=p.y, z=p.z or 0, ux=ux, uy=uy, vx=vx, vy=vy, spd=spd, dist=dist,
-		w=w, ew=rule and rule.ew, depth=rule and rule.depth, r=w, exact_tti=true, source_idx=data.source and Entity.IsEntity(data.source) and Entity.GetIndex(data.source) or nil,
+		w=w, ew=rule and rule.ew, depth=rule and rule.depth, r=w, exact_tti=true, source_idx=source_idx,
 		t0=t, t_hit=0, t_exp=t+math.min(12,dist/spd+0.45), label=short_label(name),
 	}
 end

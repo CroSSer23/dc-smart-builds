@@ -166,25 +166,53 @@ function B.same_count(counts, name)
 	return n > 0 and n or 0
 end
 
-function B.is_part_of(part, parent, depth)
+function B.recipe_parts(id, counts, candidate)
+	local d = ITEM_DATA[id]
+	local variants = B.RECIPE_VARIANTS[id]
+	if not variants or not d or not d.parts then return d and d.parts or {} end
+	local best, complete, paid, preferred, key
+	local stock = counts or {}
+	local function consider(parts, tag)
+		local used, full, cost, match = {}, true, 0, false
+		for _, part in ipairs(parts) do
+			if not part:find("^item_recipe_") then
+				local n = (used[part] or 0) + 1
+				used[part] = n
+				if not counts and stock[part] == nil then stock[part] = B.count_owned(part) end
+				local have = B.same_count(stock, part)
+				if have >= n then cost = cost + B.item_cost(part, 0) else full = false end
+				if candidate and B.same_item(part, candidate) then match = true end
+			end
+		end
+		if best then
+			if full ~= complete then
+				if not full then return end
+			elseif cost ~= paid then
+				if cost < paid then return end
+			elseif match ~= preferred then
+				if not match then return end
+			elseif tag >= key then return end
+		end
+		best, complete, paid, preferred, key = parts, full, cost, match, tag
+	end
+	consider(d.parts, "")
+	for tag, parts in pairs(variants) do consider(parts, tag) end
+	return best
+end
+
+function B.is_part_of(part, parent, depth, counts)
 	depth = depth or 1
 	if depth > 4 or not (part and parent) then return false, nil end
 	local d = ITEM_DATA[parent]
 	if not (d and d.parts) then return false, nil end
-	for _, p in ipairs(d.parts) do
+	local parts = B.recipe_parts(parent, counts, part)
+	for _, p in ipairs(parts) do
 		if B.same_item(p, part) then return true, depth end
 	end
-	for key, row in pairs(B.RECIPE_VARIANTS[parent] or {}) do
-		if B.count_owned(key) > 0 then
-			for _, p in ipairs(row) do
-				if B.same_item(p, part) then return true, depth end
-			end
-		end
-	end
 	if depth < 4 then
-		for _, p in ipairs(d.parts) do
+		for _, p in ipairs(parts) do
 			if not p:find("^item_recipe_") then
-				local ok, found_d = B.is_part_of(part, p, depth + 1)
+				local ok, found_d = B.is_part_of(part, p, depth + 1, counts)
 				if ok then return true, found_d end
 			end
 		end
@@ -198,7 +226,7 @@ B.DISASM_FOR = {item_dc_trident = B.DUAL_SWORDS, item_satanic = {item_mask_of_ma
 function B.part_wanted(name)
 	for _, id in ipairs(plan().items or {}) do
 		if B.same_item(id, name) then return true end
-		for _, p in ipairs(id and ITEM_DATA[id] and ITEM_DATA[id].parts or {}) do
+		for _, p in ipairs(B.recipe_parts(id, nil, name)) do
 			if p == name then return true end
 		end
 	end
@@ -273,11 +301,12 @@ function B.core_part_of(name, v, counts)
 	local function consider(cname, sh)
 		if B.same_count(counts, cname) > 0 or B.dazzle_crit(cname) then return end
 		if B.DUAL_SWORDS[cname] and B.eats_reserved(cname, v) then return end
-		local ok, depth = B.is_part_of(name, cname, 1)
+		local ok, depth = B.is_part_of(name, cname, 1, counts)
 		if not ok then return end
 		local cd = ITEM_DATA[cname]
+		if cd and cd.offer_only then return end
 		local is_boot = cd and cd.boots == true or false
-		if is_boot and owned_boot_c >= 900 and owned_boot_name and not B.is_part_of(owned_boot_name, cname, 1) then
+		if is_boot and owned_boot_c >= 900 and owned_boot_name and not B.is_part_of(owned_boot_name, cname, 1, counts) then
 			return
 		end
 		local eff = sh * (depth == 1 and 1.0 or (depth == 2 and 0.62 or 0.40)) + (is_boot and 0.08 or 0)

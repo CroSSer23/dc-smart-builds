@@ -112,4 +112,119 @@ assert(B.strategy_veto(offer,c,{})=="sustain")
 enabled=false
 local fallback = six(2)
 assert(fallback.by.item_other and not fallback.core)
-print("port_adaptive ok")
+do
+	local loaders = {}
+	local bp = run(cut('__loaders["assets.dc_bp"]', '__loaders["assets.dc_menu"]') ..
+		'return __loaders["assets.dc_bp"]()', {__loaders=loaders})
+	local ids = run(cut('__loaders["assets.dc_item_ids"]', '__loaders["assets.dc_hero_plan"]') ..
+		'return __loaders["assets.dc_item_ids"]()', {__loaders=loaders})
+	local values = run(cut("local ITEM_DATA = {", "local SHARD_OF = {") .. "return ITEM_DATA", {})
+	local names = run(cut("local ITEM_BY_TITLE = {", "local GOLD_PER = {") .. "return ITEM_BY_TITLE", {})
+	local heroes, paths, restricted = 0, 0, 0
+	local function valid(id)
+		assert(ids[id] and values[id] and values[id].c > 0, id)
+		return values[id]
+	end
+	for _, branches in pairs(bp.heroes) do
+		heroes = heroes + 1
+		local seen = {}
+		for _, route in ipairs(branches) do
+			paths = paths + 1
+			local key = table.concat({route.skill,route.boots,table.concat(route.core,","),table.concat(route.souv,",")}, "|")
+			assert(not seen[key] and route.n > 0 and #route.core > 0, key)
+			seen[key] = true
+			valid("item_" .. route.boots)
+			for _, group in ipairs({route.open,route.core}) do
+				for _, key in ipairs(group) do assert(not valid("item_" .. key).offer_only, key) end
+			end
+			for _, relic in ipairs(route.souv) do assert(ids["item_dark_carnival_relic_" .. relic], relic) end
+		end
+	end
+	assert(heroes == 31 and paths == 117 and bp.heroes.largo[1].skill == "largo_frogstomp")
+	assert(names["APEX"] == "item_dc_apex" and names["VINDICATOR'S AXE"] == "item_dc_vindicators_axe")
+	assert(names["ARCANIST'S ARMOR"] == "item_dc_arcanists_armor" and names["VERMILLION ROBE"] == "item_dc_vermillion_robe")
+	assert(names["TRIDENT"] == "item_dc_trident" and names["FLIGHTLESS TACHI"] == "item_dark_carnival_relic_kazurai_katana")
+	for id, d in pairs(values) do
+		if d.offer_only then
+			restricted = restricted + 1
+			valid(id)
+			for _, part in ipairs(d.parts) do valid(part) end
+		end
+	end
+	assert(restricted == 11)
+	local shop = {NEVER_BUY={}, EARLY_JUNK={}, SUPPORT_AURA={}, STANDALONE_NO_PARTS={},
+		STRAT={flex={}}, wanted_list=function() return {} end, excluded=no, clamp=B.clamp,
+		stats_view=no, eats_reserved=no, dual_blocks_trident=no, is_cap_item=yes}
+	local match, predict = run(cut("B.RECIPE_VARIANTS = {", "B.REPEAT_CRAFT =") ..
+		cut("function B.item_cost(", "function B.alias_lookup(") ..
+		cut("B.REMOVED_742 = {", "function B.owned_pair_upgrade(") ..
+		cut("function B.has_pending_upgrades(", "function B.build_phase(") ..
+		cut("function B.paid_toward(", "function B.strat_output(") ..
+		cut("function B.plan_six(", "function B.plan_gain(") ..
+		cut("local function match_craftable_from_inv", "local function read_craftable_specials") ..
+		"local function predict(specials, counts, cand_btns)\n" ..
+		cut("local used_names, price_counts, named_counts", "local function read_specials(counts)") ..
+		"return match_craftable_from_inv, predict",
+		{ITEM_DATA=values, ITEM_IDS=ids, B=shop, hero_key=env.hero_key, strip_dc=env.strip_dc,
+			plan=function() return {items={"item_dc_apex"}} end})
+	local function craft(id, counts, buttons)
+		local specials = {crafts={}}
+		predict(specials, counts, buttons or {})
+		for _, cr in ipairs(specials.crafts) do
+			if cr.item == id then return cr end
+		end
+	end
+	assert(not match(1000, {item_radiance=1}))
+	assert(match(3000, {item_dc_vambrace=1,item_reaver=1})=="item_dc_apex")
+	local apex, vam = "item_dc_apex", "item_dc_vambrace"
+	for _, stat in ipairs({"item_reaver","item_mystic_staff","item_eagle"}) do
+		local counts = {[vam]=1,[stat]=1}
+		local id, parts = match(3000, counts)
+		assert(id == apex and #parts == 2 and parts[1] ~= parts[2] and counts[parts[1]] and counts[parts[2]])
+		local cr = assert(craft(apex, counts))
+		assert(cr.synthetic and cr.cost == 3000 and cr.consumed[1] == vam and cr.consumed[2] == stat)
+		local named = assert(craft(apex, counts, {{hint_item=apex,price=3000}}))
+		assert(not named.synthetic and named.consumed[2] == stat)
+		assert(shop.paid_toward(apex, counts) == 4800 and counts[stat] == 1)
+		local forecast = shop.plan_six({round=4,edges={}}, {counts=counts}, {}, 3000)
+		assert(forecast.by[apex].cost == 3000 and forecast.path[stat] == forecast.by[apex])
+		if stat ~= "item_reaver" then assert(not forecast.path.item_reaver) end
+		assert(shop.pair_upgrade_info(stat, {[vam]=1}) == apex)
+		assert(shop.is_part_of(stat, apex, 1, counts))
+		assert(shop.has_pending_upgrades({counts=counts}))
+	end
+	local all = {[vam]=1,item_reaver=1,item_mystic_staff=1,item_eagle=1}
+	assert(shop.recipe_parts(apex, all)[2] == "item_reaver")
+	assert(shop.recipe_parts(apex, all, "item_eagle")[2] == "item_eagle")
+	assert(shop.recipe_parts(apex, {item_dc_vambrace=1}, "item_mystic_staff")[2] == "item_mystic_staff")
+	assert(shop.recipe_parts(apex, all, "item_dc_vambrace")[2] == "item_reaver")
+	assert(shop.recipe_parts(apex, {item_mystic_staff=1}, "item_eagle")[2] == "item_mystic_staff")
+	for _, part in ipairs({"item_bracer","item_null_talisman","item_wraith_band"}) do
+		local pair = {[part]=2}
+		local cr = assert(craft(vam, pair))
+		assert(cr.consumed[1] == part and cr.consumed[2] == part and shop.paid_toward(vam, pair) == 1010)
+	end
+	local mixed = {item_null_talisman=1,item_wraith_band=1}
+	assert(shop.recipe_parts(vam, mixed, "item_wraith_band")[1] == "item_wraith_band")
+	assert(shop.recipe_parts(vam, {item_bracer=1,item_null_talisman=1})[1] == "item_bracer")
+	assert(not craft(vam, mixed) and match(990, mixed) ~= vam and shop.paid_toward(vam, mixed) == 505)
+	assert(#craft(vam, mixed, {{hint_item=vam,price=990}}).consumed == 1)
+	mixed.item_wraith_band = 2
+	assert(shop.recipe_parts(vam, mixed, "item_null_talisman")[1] == "item_wraith_band")
+	assert(shop.paid_toward(apex, {item_null_talisman=2,item_eagle=1}) == 3810)
+	for _, part in ipairs({"item_belt_of_strength","item_robe","item_boots_of_elves"}) do
+		local counts = {item_boots=1,item_gloves=1,[part]=1}
+		assert(craft("item_power_treads", counts).consumed[3] == part)
+	end
+	for id, d in pairs(values) do
+		if d.offer_only then
+			local counts = {}
+			for _, part in ipairs(d.parts) do
+				if not part:find("^item_recipe_") then counts[part] = 1 end
+			end
+			assert(not craft(id, counts) and match(values[d.parts[#d.parts]].c, counts) ~= id)
+		end
+	end
+	assert(B.owned_boot_branch({item_dc_mistwoods_striders=1}) == "t3_done")
+end
+print("port_adaptive ok, 117 routes, 31 heroes")

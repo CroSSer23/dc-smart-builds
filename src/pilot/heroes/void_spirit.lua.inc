@@ -60,7 +60,7 @@ function hb.void_exit_plan(hero, ctx, dis, t, phase, radius)
 		count = count, angle = math.atan(fy, fx), mobs = mobs}
 end
 
-function fight.void_portal(plan, t, safe)
+function fight.void_portal(plan, t, safe, waiting)
 	local left = plan.phase - (t - plan.start)
 	if plan.done or plan.stopped or left < 0.12 or left > 0.45 then return end
 	local dt = plan.sample and t - plan.sample
@@ -76,12 +76,12 @@ function fight.void_portal(plan, t, safe)
 					m.px, m.py = x + dx * left / dt, y + dy * left / dt
 				end
 			end
-			m.x, m.y = x, y
+			if not dt or not waiting then m.x, m.y = x, y end
 		else
 			m.x, m.y, m.px, m.py = nil, nil, nil, nil
 		end
 	end
-	plan.sample = t
+	if not dt or not waiting then plan.sample = t end
 	if not dt then return end
 	local function hits(x, y, r)
 		local total = 0
@@ -105,6 +105,21 @@ function fight.void_portal(plan, t, safe)
 	return bx, by
 end
 
+local function remnant_state(hero, ab)
+	if not hb.valid_ab(ab) or (NPC.GetAbility(hero, "void_spirit_aether_remnant_dc") ~= ab
+		and NPC.GetAbility(hero, "void_spirit_aether_remnant") ~= ab) then return end
+	local cd
+	if Ability.GetCooldown then
+		local ok, value = pcall(Ability.GetCooldown, ab)
+		if ok and type(value) == "number" then cd = value end
+	end
+	if Ability.GetCurrentCharges then
+		local ok, charges = pcall(Ability.GetCurrentCharges, ab)
+		if ok and type(charges) == "number" then return cd, charges end
+	end
+	return cd
+end
+
 function hb.void_spirit(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
@@ -123,8 +138,14 @@ function hb.void_spirit(hero, ctx, allow_fn)
 		if ok then return ok, cp, inst end
 	end
 	if dis and (risk or hb.vs_pulled(hero, ctx, now, phase, radius)) and hb.ready_ok(hero, dis, ctx) then
+		local pull, plan = hb.void_pull
 		hb.void_pull = nil
-		local plan = not risk and hb.void_exit_plan(hero, ctx, dis, now, phase, radius)
+		if not risk and ctx.tag == "dc_selfplay" and pull.ab then
+			local cd, charges = remnant_state(hero, pull.ab)
+			if (cd and pull.cd and cd > pull.cd) or (charges and pull.charges and charges < pull.charges) then
+				plan = hb.void_exit_plan(hero, ctx, dis, now, phase, radius)
+			end
+		end
 		local ok, cp, inst = hb.cast_nt(dis, ctx)
 		fight.void_phase = ok and plan or nil
 		return ok, cp, inst
@@ -148,8 +169,11 @@ function hb.void_spirit(hero, ctx, allow_fn)
 					offset = dl - 96
 				end
 				local px, py = x - nx * offset, y - ny * offset
+				local cd, charges
+				if ctx.tag == "dc_selfplay" then cd, charges = remnant_state(hero, ar) end
 				local ok, cp, inst = hb.cast_vec(ar, px, py, x + nx * 350, y + ny * 350, ctx)
-				if ok then hb.void_pull = {hero = hero, t = now, x = px, y = py, nx = nx, ny = ny} end
+				if ok then hb.void_pull = {hero = hero, t = now, x = px, y = py, nx = nx, ny = ny,
+					ab = ar, cd = cd, charges = charges} end
 				return ok, cp, inst
 			end
 		end

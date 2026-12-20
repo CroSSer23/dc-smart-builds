@@ -33,6 +33,8 @@ local eval = assert(load(
 	cut("function fight.best_circle(", "function fight.best_line(") ..
 	cut("function hb.magic_hit(", "function hb.cone_aim(") ..
 	cut("function hb.mu_rico(", "function hb.hoodwink(") ..
+	cut("function hb.aw_clone_order(", "function hb.aw_clone_mark_cast(") ..
+	cut("function hb.arc_warden_micro_clone(", "function fight.aw_clone_tick(") ..
 	cut("function hb.arc_warden(", "hb.DISPATCH.arc_warden") ..
 	cut("local function inv_eval_cast(", "function fight.invoker_auto_orbs(") ..
 	"return inv_eval_cast", "heroes", "t", env))()
@@ -142,6 +144,37 @@ do
 	end
 	team = 2
 	assert(hb.arc_warden(hero,ctx) == u.npc)
+
+	local clone, marks, busy, orders, accepted = {}, 0, 0, 0, false
+	ctx.player = {}
+	env.Enum = {PlayerOrderIssuer={DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY=1}, UnitOrder={DOTA_UNIT_ORDER_CAST_TARGET=6}}
+	env.Vector = function() return {} end
+	env.Player = {PrepareUnitOrders=function(_, _, target, _, ab)
+		assert(target == u.npc and ab == flux)
+		orders = orders + 1
+		return accepted
+	end}
+	env.mark = function(ab) assert(ab == flux) marks = marks + 1 end
+	hb.aw_clone_mark_cast = function(c, ab) assert(c == clone and ab == flux) busy = busy + 1 end
+	local function order()
+		return hb.aw_clone_order(ctx.player, clone, 6, u.npc, nil, flux, ctx)
+	end
+	assert(order() == false and marks == 0 and busy == 0)
+	accepted = nil
+	assert(order() == true and marks == 1 and busy == 1)
+	accepted = true
+	assert(order() == true and marks == 2 and busy == 2)
+	fight.heroes = function() return {clone} end
+	fight.best_unit = function() return u end
+	hb.aw_is_my_double, hb.aw_clone_in_cast_phase, hb.aw_clone_use_items = yes, no, no
+	env.NPC.IsStunned, env.NPC.HasState, env.__hero_channel_like = no, no, no
+	env.ready, env.Ability.IsCastable = yes, yes
+	for _, mask in ipairs({1, 0, 2, 3}) do
+		team, orders = mask, 0
+		hb.clone_micro_t, hb.clone_atk_t = -99, 10
+		assert(hb.arc_warden_micro_clone(hero, ctx))
+		assert(orders == (mask == 1 and 0 or 1), mask)
+	end
 end
 
 print("Muerta, Invoker and Arc Warden OK")

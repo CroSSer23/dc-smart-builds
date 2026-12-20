@@ -201,7 +201,7 @@ function B.paid_toward(id, counts)
 		local d = ITEM_DATA[x]
 		if depth > 5 or not (d and d.parts) then return 0 end
 		local sum = 0
-		for _, part in ipairs(d.parts) do
+		for _, part in ipairs(B.recipe_parts(x, pool)) do
 			if not part:find("^item_recipe_") then
 				local key
 				for k, n in pairs(pool) do
@@ -223,15 +223,15 @@ function B.paid_toward(id, counts)
 	return math.min(walk(id, 1), B.item_cost(id, 0))
 end
 
-function B.all_parts(id, out, depth)
+function B.all_parts(id, out, depth, counts)
 	out = out or {}
 	depth = depth or 1
 	local d = ITEM_DATA[id]
 	if depth > 4 or not (d and d.parts) then return out end
-	for _, part in ipairs(d.parts) do
+	for _, part in ipairs(B.recipe_parts(id, counts)) do
 		if not part:find("^item_recipe_") then
 			out[#out + 1] = part
-			B.all_parts(part, out, depth + 1)
+			B.all_parts(part, out, depth + 1, counts)
 		end
 	end
 	return out
@@ -325,7 +325,7 @@ function B.adaptive_gain(o, g, rep, c, state)
 	local id = o.item
 	if not c.metrics or not id or not ITEM_DATA[id] or g <= 0 or (o.kind and o.kind ~= "offer" and o.kind ~= "craft") or o.is_ach_relic then return g end
 	local removed, used = {}, {}
-	for _, part in ipairs(ITEM_DATA[id].parts or {}) do
+	for _, part in ipairs(B.recipe_parts(id, state.counts)) do
 		if B.same_count(state.counts, part) > (used[part] or 0) then
 			used[part] = (used[part] or 0) + 1
 			removed[#removed + 1] = part

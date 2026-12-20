@@ -50,13 +50,14 @@ end
 fight.is_tempest_double = hb.aw_is_my_double
 function hb.aw_clone_order(player, clone, ord, target, pos, ab, ctx)
 	local push = ctx.push == true
-	local ok = pcall(Player.PrepareUnitOrders, player, ord, target, pos or Vector(0, 0, 0), ab,
+	local ok, accepted = pcall(Player.PrepareUnitOrders, player, ord, target, pos or Vector(0, 0, 0), ab,
 		Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, clone, false, false, push, true, ctx.tag)
-	if ok and ab then
+	if not ok or accepted == false then return false end
+	if ab then
 		mark(ab)
 		hb.aw_clone_mark_cast(clone, ab)
 	end
-	return ok
+	return true
 end
 function hb.aw_clone_mark_cast(clone, ab)
 	hb.clone_busy_until = hb.clone_busy_until or {}
@@ -223,7 +224,8 @@ function hb.arc_warden_micro_clone(hero, ctx)
 				end
 				if not acted then
 					local flx = hb.find_ab(clone, {"arc_warden_flux_dc", "arc_warden_flux"}, ctx.allow_spell)
-					if flx and ready(clone, flx) and Ability.IsCastable(flx, cmana) then
+					local fx_team = flx and Ability.GetTargetTeam and Ability.GetTargetTeam(flx) or 0
+					if flx and (fx_team == 0 or has(fx_team, TEAM_ENEMY_BIT)) and ready(clone, flx) and Ability.IsCastable(flx, cmana) then
 						local rng = hb.ab_range(clone, flx, 700)
 						local u = fight.best_unit(cx, cy, units, rng, 0, focus, true)
 						if u then

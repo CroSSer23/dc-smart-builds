@@ -13,13 +13,13 @@ local function match_craftable_from_inv(price, counts, used_names)
 	if not (counts and price and price >= 0) then return nil, {} end
 	local match_name, match_parts, weak_name, weak_parts, weak_dup
 	for cname, d in pairs(ITEM_DATA) do
-		if d and d.parts and #d.parts >= 1
+		if d and not d.offer_only and d.parts and #d.parts >= 1
 			and B.same_count(counts, cname) == 0 and not (used_names and used_names[cname]) then
 			local need = {}
 			local non_rec = 0
 			local parts_cost = 0
 			local has_recipe = false
-			for _, p in ipairs(d.parts) do
+			for _, p in ipairs(B.recipe_parts(cname, counts)) do
 				if p:find("^item_recipe_") then
 					has_recipe = true
 				else
@@ -265,9 +265,11 @@ local function read_craftable_specials(specials, counts)
 		local unique_price = price_counts[cb.price] == 1
 		if not unique_price and (not item_name or named_counts[item_name .. ":" .. cb.price] ~= 1) then goto next_craft end
 		if item_name and ITEM_DATA[item_name] and ITEM_DATA[item_name].parts then
-			for _, pp in ipairs(ITEM_DATA[item_name].parts) do
-				if not pp:find("^item_recipe_") and B.same_count(counts or {}, pp) > 0 then
+			local used = {}
+			for _, pp in ipairs(B.recipe_parts(item_name, counts or {})) do
+				if not pp:find("^item_recipe_") and B.same_count(counts, pp) > (used[pp] or 0) then
 					consumed[#consumed + 1] = pp
+					if B.RECIPE_VARIANTS[item_name] then used[pp] = (used[pp] or 0) + 1 end
 				end
 			end
 		elseif not item_name then
@@ -302,7 +304,7 @@ local function read_craftable_specials(specials, counts)
 		local boot_br = B.owned_boot_branch and B.owned_boot_branch(counts) or nil
 		local sv = B.stats_view()
 		for cname, d in pairs(ITEM_DATA) do
-			if d and d.parts and #d.parts >= 2 and not have_craft[cname]
+			if d and not d.offer_only and d.parts and #d.parts >= 2 and not have_craft[cname]
 				and not (B.NEVER_BUY and B.NEVER_BUY[cname])
 				and not (B.EARLY_JUNK and B.EARLY_JUNK[cname])
 				and not (B.DUAL_SWORDS[cname] and B.dual_blocks_trident(cname, sv))
@@ -314,7 +316,8 @@ local function read_craftable_specials(specials, counts)
 				local rec_p, need_ok, non_rec_n, parts_sum = nil, true, 0, 0
 				local rem = {}
 				for ok, oc in pairs(counts) do rem[ok] = oc end
-				for _, p in ipairs(d.parts) do
+				local parts = B.recipe_parts(cname, counts)
+				for _, p in ipairs(parts) do
 					if p:find("^item_recipe_") then
 						if rec_p then need_ok = false; break end
 						rec_p = p
@@ -352,7 +355,7 @@ local function read_craftable_specials(specials, counts)
 					end
 					if rid then
 						local cons = {}
-						for _, p in ipairs(d.parts) do
+						for _, p in ipairs(parts) do
 							if not p:find("^item_recipe_") then cons[#cons + 1] = p end
 						end
 						have_craft[cname] = true

@@ -151,7 +151,7 @@ function B.has_pending_upgrades(state, v)
 			local is_raw_or_semi = B.is_raw_component(owned) or (B.SEMI_COMPONENTS and B.SEMI_COMPONENTS[owned] == true)
 			local found_upg = false
 			for parent, pd in pairs(ITEM_DATA) do
-				if parent ~= owned and pd and pd.parts and #pd.parts > 0
+				if parent ~= owned and pd and not pd.offer_only and pd.parts and #pd.parts > 0
 					and not B.NEVER_BUY[parent] and not B.EARLY_JUNK[parent]
 					and not (B.REMOVED_742 and B.REMOVED_742[parent])
 					and not (parent == "item_trident" and ITEM_DATA.item_dc_trident) then
@@ -161,7 +161,7 @@ function B.has_pending_upgrades(state, v)
 							and (B.is_wrong_boot_sibling(owned, boot_br, counts) or B.is_wrong_boot_sibling(parent, boot_br, counts))
 						local uses_owned = false
 						if not boot_conflict then
-							for _, part in ipairs(pd.parts) do
+							for _, part in ipairs(B.recipe_parts(parent, counts, owned)) do
 								if B.same_item(part, owned) then uses_owned = true; break end
 							end
 						end

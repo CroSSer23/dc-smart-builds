@@ -14,6 +14,7 @@ function B.owned_boot_branch(counts)
 		if cnt > 0 then
 			if on == "item_guardian_greaves" or on == "item_boots_of_bearing" or on == "item_dc_boots_of_bearing"
 				or on == "item_berserkers_sabatons" or on == "item_slippers_of_the_abyss"
+				or on == "item_dc_mistwoods_striders" or on == "item_dc_crusaders_sabatons" or on == "item_dc_demolitionists_boots"
 				or on == "item_treads_of_ermacor" or on == "item_dc_force_boots" or on == "item_travel_boots_2" then
 				return "t3_done", true
 			end
@@ -104,8 +105,8 @@ function B.pair_upgrade_info(name, counts, v)
 			end
 		end
 		local d = ITEM_DATA[cname]
-		if not (d and d.parts and #d.parts >= 2) then return false end
-		if d.boots and owned_boot_c >= 900 and owned_boot and not B.is_part_of(owned_boot, cname, 1) then
+		if not (d and d.parts and #d.parts >= 2) or d.offer_only then return false end
+		if d.boots and owned_boot_c >= 900 and owned_boot and not B.is_part_of(owned_boot, cname, 1, counts) then
 			return false
 		end
 		local rem = {}
@@ -113,7 +114,7 @@ function B.pair_upgrade_info(name, counts, v)
 		local matched_self = false
 		local has_real_sib, best_sib, best_sib_c = false, nil, 0
 		local missing_other, has_recipe = 0, false
-		for _, p in ipairs(d.parts) do
+		for _, p in ipairs(B.recipe_parts(cname, counts, name)) do
 			if p:find("^item_recipe_") then
 				has_recipe = true
 			elseif not matched_self and B.same_item(p, name) then

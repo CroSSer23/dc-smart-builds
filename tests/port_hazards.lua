@@ -39,6 +39,51 @@ assert(H.linear_missing(data) == data)
 obj.source, data.source, obj.velocity.x = unit, unit, math.huge
 assert(H.linear_missing(data) == data)
 
+do
+	local clock, active, poll = 5, {}, {}
+	local sim = {
+		H={}, shared={}, active=active, Entity=env.Entity, LinearProjectilesManager=env.LinearProjectilesManager,
+		LinearProjectiles={GetAll=function() return {poll} end},
+		gt_now=function() return clock end,
+		match_rule=function(_, name) if name == "classified" then return {w=100} end end,
+		short_label=tostring, safe_uname=function() return "" end, is_ally_npc=function() return false end
+	}
+	sim.Entity.GetIndex = function(e) assert(sim.Entity.IsEntity(e)) return e == unit and 41 or 42 end
+	local first = assert(src:find("local linear_seq = 0", 1, true))
+	local stop = assert(src:find("local function on_track_proj(", first, true))
+	local sync = assert(load(src:sub(first,stop-1) .. "return sync_linear_projectiles", "linear", "t",
+		setmetatable(sim, {__index=_G})))()
+	obj.velocity.x = 300
+	local function classify(x, start, vx, source, destroy, delay)
+		sim.H.on_linear_create(geometry)
+		assert(active["lin:15"].source_idx == 41 and not active["lin:15"].classified)
+		if destroy then sim.H.on_linear_destroy(geometry) end
+		poll = {handle=15, name="classified", source=source, start_position=start,
+			position={x=x,y=3}, velocity={x=vx,y=0}}
+		sync(clock + (delay or 0.05))
+		assert(active["lin:15"].classified)
+		local idx = active["lin:15"].source_idx
+		sim.H.on_linear_destroy(geometry)
+		return idx
+	end
+	assert(classify(17, obj.origin, 300) == 41)
+	assert(classify(17, nil, 300) == 41)
+	assert(classify(17, obj.origin, 300, other) == 42)
+	assert(classify(17, obj.origin, 300, nil, true) == nil)
+	assert(classify(17, {x=-200,y=3}, 300) == nil)
+	assert(classify(17, obj.origin, -300) == nil)
+	assert(classify(900, nil, 300) == nil)
+	assert(classify(1802, obj.origin, 300, nil, false, 6) == nil)
+	poll = {handle=15, name="unknown", source=unit, start_position=obj.origin,
+		position={x=17,y=3}, velocity=obj.velocity}
+	sync(clock)
+	clock = clock + 0.05
+	obj.source = nil
+	sim.H.on_linear_create({handle=15, name="classified", origin=obj.origin, velocity=obj.velocity})
+	assert(active["lin:15"].classified and active["lin:15"].source_idx == 41)
+	obj.source = unit
+end
+
 env.safe_zones = {}
 extract("local function contact(rx,ry,", "local function clip_axis(", env)
 extract("local def_cache = setmetatable", "local MINIGAME_KEYS", env)

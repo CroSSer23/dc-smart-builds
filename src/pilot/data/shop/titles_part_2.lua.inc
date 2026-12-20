@@ -255,7 +255,7 @@
 	["VEIL OF DISCORD"] = "item_veil_of_discord",
 	["VEIL OF DISCORD RECIPE"] = "item_recipe_veil_of_discord",
 	["VEILWALKER'S SHROUD"] = "item_dark_carnival_relic_veilwalkers_shroud",
-	["VINDICATOR'S AXE"] = "item_vindicators_axe",
+	["VINDICATOR'S AXE"] = "item_dc_vindicators_axe",
 	["VITAL TOADSTOOL"] = "item_foragers_health",
 	["VITALITY BOOSTER"] = "item_vitality_booster",
 	["VLADMIR'S OFFERING"] = "item_vladmir",

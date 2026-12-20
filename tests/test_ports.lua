@@ -299,6 +299,19 @@ do
 	assert(tick(1.93) and moves==1 and p.done)
 	assert(tick(1.98) and moves==1)
 	env.ext.reason,env.ext.last_trigger,env.run.next_order=nil,nil,nil
+	for _,safe in ipairs({true,false}) do
+		p=start()
+		local checks=0
+		env.plates.blink_safe=function()
+			checks=checks+1
+			return checks==1 or safe
+		end
+		env.run.next_order,env.run.next_think=1.97,2.05
+		assert(tick(1.95) and moves==0 and checks==1 and env.run.next_think<=1.97)
+		assert(tick(1.97) and checks==2 and moves==(safe and 1 or 0))
+		assert(not not p.done==safe)
+	end
+	env.run.next_order,env.plates.blink_safe=nil,yes
 	for _,status in ipairs({false,"kept","nil"}) do
 		p=start()
 		issued=status
@@ -331,6 +344,47 @@ do
 	assert(not tick(1.87) and not env.fight.void_phase and moves==0)
 	table.remove(ctx.units)
 	assert(not arm())
+	run(cut("function hb.vs_pulled","function hb.slark("),env)
+	local h,clock,ar,dis,casts=env.hb,0,{},{},0
+	local invalid=0
+	env.GameRules={GetGameTime=function() return clock end}
+	env.origin=function() return 0,0 end
+	env.dist=function(x,y,a,b) return math.sqrt((x-a)^2+(y-b)^2) end
+	env.NPC.GetMana=function() return 500 end
+	env.NPC.GetAbility=function(_,name) if name=="void_spirit_aether_remnant_dc" then return ar end end
+	env.Ability={GetManaCost=function() return 25 end,
+		GetCooldown=function(a) if a.removed then invalid=invalid+1 end return a.cd end,
+		GetCurrentCharges=function(a) if a.removed then invalid=invalid+1 end return a.charges end}
+	h.valid_ab=env.Entities.Contains
+	h.find_ab=function(_,names)
+		if names[1]=="void_spirit_dissimilate" then return dis end
+		return env.NPC.GetAbility(1,names[1])
+	end
+	h.ready_ok,h.rlc,h.eliteu,h.cast_vec=yes,no,no,yes
+	h.enemies_in=function() return 3 end
+	h.ab_range=function() return 850 end
+	h.cast_nt=function(a) assert(a==dis) casts=casts+1 return true end
+	env.fight.best_circle=function() return 300,0,3,3 end
+	local combo={tag="dc_selfplay",hp=1,units={}}
+	for i=1,3 do combo.units[i]={npc={},x=300,y=i} end
+	local function remnant(cd,charges,removed)
+		clock,ar,casts=2,{cd=0,charges=2},0
+		assert(h.void_spirit(1,combo) and h.void_pull)
+		clock,ar.cd,ar.charges,ar.removed=2.3,cd,charges,removed
+		assert(h.void_spirit(1,combo) and casts==1 and not h.void_pull)
+		return env.fight.void_phase
+	end
+	assert(not remnant(0,2))
+	assert(remnant(8,2) and remnant(0,1))
+	assert(not remnant(8,1,true) and invalid==0)
+	env.Ability.GetCooldown=nil
+	assert(remnant(nil,1) and not remnant(nil,2))
+	env.Ability.GetCurrentCharges=nil
+	assert(not remnant(nil,nil))
+	ar,casts=nil,0
+	h.contact=function() return 3,false end
+	env.fight.cast_delay=function() return 0 end
+	assert(h.void_spirit(1,combo) and casts==1 and not env.fight.void_phase)
 end
 
 print("Void Spirit portal timing, safe fallback and ownership OK")

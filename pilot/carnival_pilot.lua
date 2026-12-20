@@ -118,185 +118,185 @@ end
 __loaders["assets.dc_bp"] = function()
 local R = {}
 R["arc_warden"] = {
-	{skill = "arc_warden_magnetic_field", n = 330, d = nil, boots = "power_treads", core = {"greater_crit", "hydras_breath", "mjollnir", "satanic", "dc_trident", "dc_ballista"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"double_bubble", "blastfire_wraith", "attunement_core", "flux_repulsor"}},
-	{skill = "arc_warden_spark_wraith", n = 306, d = nil, boots = "power_treads", core = {"greater_crit", "hydras_breath", "dc_trident", "mjollnir", "ultimate_scepter", "satanic"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"blastfire_wraith", "attunement_core", "double_bubble", "flux_repulsor"}},
-	{skill = "arc_warden_tempest_double", n = 278, d = nil, boots = "power_treads", core = {"greater_crit", "hydras_breath", "satanic", "dc_trident", "mjollnir", "dc_ballista"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"attunement_core", "double_bubble", "blastfire_wraith", "gatling_core"}},
-	{skill = "arc_warden_flux", n = 215, d = nil, boots = "power_treads", core = {"greater_crit", "dc_trident", "hydras_breath", "mjollnir", "satanic", "dc_ballista"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"flux_repulsor", "blastfire_wraith", "attunement_core", "double_bubble"}},
+	{skill = "arc_warden_magnetic_field", n = 544, d = 0.5, boots = "power_treads", core = {"greater_crit", "satanic", "hydras_breath", "mjollnir", "dc_ballista", "dc_trident"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"double_bubble", "blastfire_wraith", "attunement_core", "flux_repulsor"}},
+	{skill = "arc_warden_spark_wraith", n = 480, d = 0.9, boots = "power_treads", core = {"greater_crit", "dc_trident", "hydras_breath", "ultimate_scepter", "mjollnir", "satanic"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"blastfire_wraith", "attunement_core", "double_bubble", "flux_repulsor"}},
+	{skill = "arc_warden_tempest_double", n = 458, d = 1.4, boots = "power_treads", core = {"greater_crit", "hydras_breath", "satanic", "mjollnir", "dc_trident", "dc_ballista"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"attunement_core", "double_bubble", "blastfire_wraith", "gatling_core"}},
+	{skill = "arc_warden_flux", n = 332, d = nil, boots = "power_treads", core = {"greater_crit", "dc_trident", "hydras_breath", "satanic", "mjollnir", "dc_ballista"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"flux_repulsor", "blastfire_wraith", "attunement_core", "double_bubble"}},
 }
 R["axe"] = {
-	{skill = "axe_counter_helix", n = 2128, d = 4.7, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_arcanists_armor", "wind_waker", "assault", "dc_vermillion_robe"}, open = {"blades_of_attack", "chainmail", "belt_of_strength"}, souv = {"raging_rotor", "red_mist_war_drum", "berserkers_blood", "bristleback"}},
-	{skill = "axe_battle_hunger", n = 585, d = -4.6, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_arcanists_armor", "dc_vermillion_robe", "assault", "wind_waker"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"raging_rotor", "bloody_stew", "red_mist_war_drum", "executioners_whetstone"}},
-	{skill = "axe_berserkers_call", n = 520, d = -5.5, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_arcanists_armor", "dc_vermillion_robe", "assault", "consecrated_wraps"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"red_mist_war_drum", "raging_rotor", "executioners_whetstone", "bristleback"}},
-	{skill = "axe_culling_blade", n = 482, d = -6.6, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_arcanists_armor", "dc_vermillion_robe", "assault", "consecrated_wraps"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"executioners_whetstone", "raging_rotor", "red_mist_war_drum", "bloody_stew"}},
+	{skill = "axe_counter_helix", n = 3307, d = 4.6, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_arcanists_armor", "wind_waker", "assault", "dc_vermillion_robe"}, open = {"blades_of_attack", "chainmail", "belt_of_strength"}, souv = {"raging_rotor", "red_mist_war_drum", "berserkers_blood", "bloody_stew"}},
+	{skill = "axe_culling_blade", n = 742, d = -5.6, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_arcanists_armor", "dc_vermillion_robe", "assault", "wind_waker"}, open = {"blades_of_attack", "chainmail", "belt_of_strength"}, souv = {"executioners_whetstone", "raging_rotor", "red_mist_war_drum", "bloody_stew"}},
+	{skill = "axe_battle_hunger", n = 895, d = -4.9, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_arcanists_armor", "dc_vermillion_robe", "wind_waker", "assault"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"raging_rotor", "bloody_stew", "red_mist_war_drum", "executioners_whetstone"}},
+	{skill = "axe_berserkers_call", n = 793, d = -6.9, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_arcanists_armor", "assault", "dc_vermillion_robe", "wind_waker"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"red_mist_war_drum", "raging_rotor", "executioners_whetstone", "bristleback"}},
 }
 R["bex"] = {
-	{skill = "bex_cosmic_horrors", n = 472, d = -1.4, boots = "dc_boots_of_bearing", core = {"octarine_core", "ultimate_scepter", "wind_waker", "dc_spell_prism", "ristuls_devotion", "cyclone"}, open = {"wind_lace", "void_stone", "ring_of_regen"}, souv = {"bloated_bilesac", "fertile_wraps", "curse_whistle", "engorgers_orb"}},
-	{skill = "bex_shriek", n = 425, d = 1.5, boots = "dc_boots_of_bearing", core = {"octarine_core", "ultimate_scepter", "wind_waker", "ristuls_devotion", "dc_spell_prism", "dc_trident"}, open = {"ring_of_basilius", "wind_lace", "void_stone"}, souv = {"curse_whistle", "bloated_bilesac", "engorgers_orb", "fertile_wraps"}},
-	{skill = "bex_howling_mass", n = 163, d = nil, boots = "_", core = {"octarine_core", "ultimate_scepter", "ristuls_devotion", "wind_waker", "consecrated_wraps"}, open = {"wind_lace", "void_stone", "ring_of_regen"}, souv = {"engorgers_orb", "fertile_wraps", "bloated_bilesac"}},
-	{skill = "bex_eldritch_grasp", n = 163, d = nil, boots = "dc_boots_of_bearing", core = {"octarine_core", "ultimate_scepter", "wind_waker", "ristuls_devotion", "dc_arcanists_armor"}, open = {"wind_lace", "dc_tranquil_boots", "ring_of_regen"}, souv = {"fertile_wraps", "bloated_bilesac"}},
+	{skill = "bex_cosmic_horrors", n = 734, d = -0.1, boots = "dc_boots_of_bearing", core = {"octarine_core", "ultimate_scepter", "wind_waker", "dc_spell_prism", "ristuls_devotion", "dc_arcanists_armor"}, open = {"wind_lace", "void_stone", "robe"}, souv = {"bloated_bilesac", "fertile_wraps", "curse_whistle", "engorgers_orb"}},
+	{skill = "bex_shriek", n = 634, d = 2.1, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_trident"}, open = {"wind_lace", "ring_of_basilius", "void_stone"}, souv = {"curse_whistle", "bloated_bilesac", "engorgers_orb", "fertile_wraps"}},
+	{skill = "bex_howling_mass", n = 257, d = nil, boots = "dc_boots_of_bearing", core = {"octarine_core", "ultimate_scepter", "ristuls_devotion", "wind_waker", "dc_quickening_charm", "consecrated_wraps"}, open = {"wind_lace", "void_stone", "robe"}, souv = {"engorgers_orb", "bloated_bilesac", "curse_whistle", "fertile_wraps"}},
+	{skill = "bex_eldritch_grasp", n = 237, d = nil, boots = "dc_boots_of_bearing", core = {"octarine_core", "ultimate_scepter", "wind_waker", "ristuls_devotion", "dc_spell_prism", "dc_arcanists_armor"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"fertile_wraps", "bloated_bilesac", "curse_whistle", "engorgers_orb"}},
 }
 R["crystal_maiden"] = {
-	{skill = "crystal_maiden_freezing_field", n = 832, d = 0.2, boots = "dc_boots_of_bearing", core = {"ultimate_scepter", "octarine_core", "wind_waker", "dc_spell_prism", "dc_quickening_charm", "wand_of_the_brine"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"arctic_coat", "chilling_cane", "frosty_locket", "miniature_igloo"}},
-	{skill = "crystal_maiden_crystal_nova", n = 429, d = -2.2, boots = "dc_boots_of_bearing", core = {"ultimate_scepter", "octarine_core", "wind_waker", "dc_spell_prism", "dc_quickening_charm", "dc_trickster_cloak"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"frosty_locket", "arctic_coat", "miniature_igloo", "chilling_cane"}},
-	{skill = "crystal_maiden_frostbite", n = 321, d = nil, boots = "dc_boots_of_bearing", core = {"ultimate_scepter", "octarine_core", "wind_waker", "dc_spell_prism", "dc_trickster_cloak", "wand_of_the_brine"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"miniature_igloo", "frosty_locket", "chilling_cane", "arctic_coat"}},
-	{skill = "crystal_maiden_brilliance_aura", n = 238, d = nil, boots = "dc_boots_of_bearing", core = {"octarine_core", "ultimate_scepter", "wind_waker", "dc_spell_prism", "cyclone", "wand_of_the_brine"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"arctic_coat", "gorgons_gem", "miniature_igloo", "frosty_locket"}},
+	{skill = "crystal_maiden_freezing_field", n = 1189, d = 0.3, boots = "dc_boots_of_bearing", core = {"ultimate_scepter", "octarine_core", "wind_waker", "dc_spell_prism", "wand_of_the_brine", "dc_timeless_relic"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"arctic_coat", "chilling_cane", "frosty_locket", "miniature_igloo"}},
+	{skill = "crystal_maiden_crystal_nova", n = 640, d = -3.2, boots = "dc_boots_of_bearing", core = {"ultimate_scepter", "octarine_core", "wind_waker", "dc_spell_prism", "cyclone", "dc_trickster_cloak"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"frosty_locket", "arctic_coat", "chilling_cane", "miniature_igloo"}},
+	{skill = "crystal_maiden_frostbite", n = 548, d = 3.8, boots = "dc_boots_of_bearing", core = {"octarine_core", "ultimate_scepter", "wind_waker", "dc_spell_prism", "wand_of_the_brine", "dc_trickster_cloak"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"miniature_igloo", "frosty_locket", "chilling_cane", "arctic_coat"}},
+	{skill = "crystal_maiden_brilliance_aura", n = 344, d = nil, boots = "dc_boots_of_bearing", core = {"octarine_core", "ultimate_scepter", "wind_waker", "dc_spell_prism", "cyclone", "wand_of_the_brine"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"arctic_coat", "miniature_igloo", "gorgons_gem", "frosty_locket"}},
 }
 R["dark_seer"] = {
-	{skill = "dark_seer_ion_shell", n = 666, d = -1.4, boots = "guardian_greaves", core = {"ultimate_scepter", "ristuls_devotion", "wind_waker", "octarine_core", "dc_spell_prism", "dc_arcanists_armor"}, open = {"ring_of_basilius", "wind_lace", "robe"}, souv = {"ishkafels_kaleidoscope", "pocket_mirror", "quantum_knuckles", "damathryx_belt"}},
-	{skill = "dark_seer_wall_of_replica", n = 380, d = 1.4, boots = "dc_boots_of_bearing", core = {"ultimate_scepter", "ristuls_devotion", "octarine_core", "wind_waker", "dc_arcanists_armor", "dc_spell_prism"}, open = {"wind_lace", "ring_of_basilius", "robe"}, souv = {"pocket_mirror", "quantum_knuckles", "ishkafels_kaleidoscope", "aggrons_lucky_tibia"}},
-	{skill = "dark_seer_surge", n = 376, d = 2.1, boots = "dc_boots_of_bearing", core = {"ristuls_devotion", "wind_waker", "ultimate_scepter", "octarine_core", "dc_arcanists_armor", "dc_spell_prism"}, open = {"wind_lace", "ring_of_basilius", "robe"}, souv = {"pocket_mirror", "proximity_mine", "damathryx_belt", "ishkafels_kaleidoscope"}},
-	{skill = "dark_seer_vacuum", n = 301, d = nil, boots = "guardian_greaves", core = {"ultimate_scepter", "ristuls_devotion", "octarine_core", "wind_waker", "dc_arcanists_armor", "dc_spell_prism"}, open = {"ring_of_basilius", "robe", "wind_lace"}, souv = {"quantum_knuckles", "pocket_mirror", "ishkafels_kaleidoscope", "proximity_mine"}},
+	{skill = "dark_seer_ion_shell", n = 967, d = -1.8, boots = "guardian_greaves", core = {"ultimate_scepter", "ristuls_devotion", "octarine_core", "wind_waker", "dc_spell_prism", "dc_arcanists_armor"}, open = {"wind_lace", "ring_of_basilius", "robe"}, souv = {"ishkafels_kaleidoscope", "pocket_mirror", "quantum_knuckles", "proximity_mine"}},
+	{skill = "dark_seer_surge", n = 562, d = 1.5, boots = "dc_boots_of_bearing", core = {"ristuls_devotion", "wind_waker", "ultimate_scepter", "octarine_core", "dc_arcanists_armor", "dc_spell_prism"}, open = {"wind_lace", "ring_of_basilius", "robe"}, souv = {"pocket_mirror", "proximity_mine", "damathryx_belt", "ishkafels_kaleidoscope"}},
+	{skill = "dark_seer_wall_of_replica", n = 547, d = 1.1, boots = "dc_boots_of_bearing", core = {"ultimate_scepter", "ristuls_devotion", "octarine_core", "wind_waker", "dc_arcanists_armor", "dc_spell_prism"}, open = {"wind_lace", "robe", "ring_of_basilius"}, souv = {"pocket_mirror", "quantum_knuckles", "ishkafels_kaleidoscope", "aggrons_lucky_tibia"}},
+	{skill = "dark_seer_vacuum", n = 451, d = 0, boots = "guardian_greaves", core = {"ristuls_devotion", "ultimate_scepter", "octarine_core", "wind_waker", "dc_arcanists_armor", "dc_spell_prism"}, open = {"ring_of_basilius", "robe", "wind_lace"}, souv = {"quantum_knuckles", "pocket_mirror", "ishkafels_kaleidoscope", "proximity_mine"}},
 }
 R["dawnbreaker"] = {
-	{skill = "dawnbreaker_luminosity", n = 1170, d = 4.1, boots = "berserkers_sabatons", core = {"greater_crit", "echo_sabre", "satanic", "ristuls_devotion", "assault", "watchers_gaze"}, open = {"blades_of_attack", "gloves", "chainmail"}, souv = {"solar_battery", "sunward_armor", "pulsar_explosion", "gleaming_hammer"}},
-	{skill = "dawnbreaker_fire_wreath", n = 518, d = -2.8, boots = "berserkers_sabatons", core = {"greater_crit", "ristuls_devotion", "echo_sabre", "watchers_gaze", "satanic", "assault"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"sunward_armor", "solar_battery", "pulsar_explosion", "gleaming_hammer"}},
-	{skill = "dawnbreaker_solar_guardian", n = 471, d = -3.7, boots = "berserkers_sabatons", core = {"ristuls_devotion", "ultimate_scepter", "greater_crit", "dc_arcanists_armor", "assault", "echo_sabre"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"pulsar_explosion", "gleaming_hammer", "sunward_armor", "solar_battery"}},
-	{skill = "dawnbreaker_celestial_hammer", n = 391, d = -4, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "greater_crit", "assault", "echo_sabre", "dc_arcanists_armor"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"pulsar_explosion", "gleaming_hammer", "solar_battery", "sunward_armor"}},
+	{skill = "dawnbreaker_luminosity", n = 1907, d = 3.6, boots = "berserkers_sabatons", core = {"greater_crit", "echo_sabre", "satanic", "ristuls_devotion", "watchers_gaze", "assault"}, open = {"blades_of_attack", "gloves", "chainmail"}, souv = {"solar_battery", "sunward_armor", "pulsar_explosion", "gleaming_hammer"}},
+	{skill = "dawnbreaker_fire_wreath", n = 841, d = -1.5, boots = "berserkers_sabatons", core = {"greater_crit", "echo_sabre", "ristuls_devotion", "satanic", "watchers_gaze", "assault"}, open = {"blades_of_attack", "gloves", "chainmail"}, souv = {"sunward_armor", "solar_battery", "gleaming_hammer", "pulsar_explosion"}},
+	{skill = "dawnbreaker_solar_guardian", n = 738, d = -4.8, boots = "berserkers_sabatons", core = {"ristuls_devotion", "ultimate_scepter", "greater_crit", "echo_sabre", "dc_arcanists_armor", "assault"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"pulsar_explosion", "gleaming_hammer", "sunward_armor", "solar_battery"}},
+	{skill = "dawnbreaker_celestial_hammer", n = 633, d = -4.1, boots = "berserkers_sabatons", core = {"ristuls_devotion", "greater_crit", "ultimate_scepter", "echo_sabre", "assault", "satanic"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"pulsar_explosion", "gleaming_hammer", "solar_battery", "sunward_armor"}},
 }
 R["dazzle"] = {
-	{skill = "dazzle_shallow_grave", n = 1132, d = 2.6, boots = "guardian_greaves", core = {"octarine_core", "dc_spell_prism", "ultimate_scepter", "wind_waker", "dc_quickening_charm", "dc_trickster_cloak"}, open = {"void_stone", "wizard_hat", "ring_of_basilius"}, souv = {"dezun_charm", "gravediggers_cloak", "hexbloom_orchid", "froglings"}},
-	{skill = "dazzle_shadow_wave", n = 533, d = -0.2, boots = "guardian_greaves", core = {"ultimate_scepter", "octarine_core", "dc_spell_prism", "wind_waker", "dc_trickster_cloak", "dc_trident"}, open = {"wizard_hat", "staff_of_wizardry", "void_stone"}, souv = {"dezun_charm", "hexbloom_orchid", "gravediggers_cloak", "froglings"}},
-	{skill = "dazzle_poison_touch", n = 241, d = nil, boots = "guardian_greaves", core = {"ultimate_scepter", "octarine_core", "wind_waker", "dc_spell_prism", "dc_trident", "greater_crit"}, open = {"void_stone", "wind_lace", "wizard_hat"}, souv = {"hexbloom_orchid", "nothl_sigil", "dezun_charm", "gravediggers_cloak"}},
-	{skill = "dazzle_nothl_projection", n = 191, d = nil, boots = "guardian_greaves", core = {"octarine_core", "ultimate_scepter", "dc_spell_prism", "wind_waker", "dc_trident", "dc_trickster_cloak"}, open = {"void_stone", "wizard_hat", "ring_of_basilius"}, souv = {"nothl_sigil", "dezun_charm", "hexbloom_orchid"}},
+	{skill = "dazzle_shallow_grave", n = 2093, d = 2.6, boots = "guardian_greaves", core = {"octarine_core", "dc_spell_prism", "ultimate_scepter", "wind_waker", "cyclone", "dc_trickster_cloak"}, open = {"void_stone", "wizard_hat", "wind_lace"}, souv = {"dezun_charm", "hexbloom_orchid", "gravediggers_cloak", "froglings"}},
+	{skill = "dazzle_shadow_wave", n = 883, d = -0.9, boots = "guardian_greaves", core = {"ultimate_scepter", "octarine_core", "dc_spell_prism", "wind_waker", "dc_trickster_cloak", "dc_trident"}, open = {"wizard_hat", "staff_of_wizardry", "ring_of_basilius"}, souv = {"dezun_charm", "hexbloom_orchid", "gravediggers_cloak", "nothl_sigil"}},
+	{skill = "dazzle_poison_touch", n = 377, d = nil, boots = "guardian_greaves", core = {"ultimate_scepter", "octarine_core", "dc_spell_prism", "wind_waker", "dc_trident", "greater_crit"}, open = {"belt_of_strength", "void_stone", "wind_lace"}, souv = {"hexbloom_orchid", "nothl_sigil", "dezun_charm", "gravediggers_cloak"}},
+	{skill = "dazzle_nothl_projection", n = 299, d = nil, boots = "guardian_greaves", core = {"octarine_core", "ultimate_scepter", "dc_spell_prism", "wind_waker", "dc_trident", "dc_trickster_cloak"}, open = {"void_stone", "wizard_hat", "staff_of_wizardry"}, souv = {"dezun_charm", "nothl_sigil", "hexbloom_orchid", "gravediggers_cloak"}},
 }
 R["gyrocopter"] = {
-	{skill = "gyrocopter_flak_cannon", n = 1426, d = 0.3, boots = "treads_of_ermacor", core = {"greater_crit", "ultimate_scepter", "hydras_breath", "satanic", "dc_ballista", "mjollnir"}, open = {"blades_of_attack", "gloves", "boots_of_elves"}, souv = {"napalm_array", "wingmans_badge", "eldwurms_heart", "moon_glaive"}},
-	{skill = "gyrocopter_call_down", n = 930, d = -2.2, boots = "power_treads", core = {"octarine_core", "greater_crit", "dc_spell_prism", "hydras_breath", "ultimate_scepter", "wind_waker"}, open = {"gloves", "boots_of_elves", "blades_of_attack"}, souv = {"wingmans_badge", "aviators_radio", "napalm_array", "rocket_rig"}},
-	{skill = "gyrocopter_rocket_barrage", n = 868, d = 0.8, boots = "power_treads", core = {"octarine_core", "greater_crit", "dc_spell_prism", "wind_waker", "hydras_breath", "ultimate_scepter"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"rocket_rig", "wingmans_badge", "napalm_array", "aviators_radio"}},
-	{skill = "gyrocopter_homing_missile", n = 449, d = 1.6, boots = "treads_of_ermacor", core = {"greater_crit", "ultimate_scepter", "hydras_breath", "satanic", "dc_ballista", "octarine_core"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"aviators_radio", "napalm_array", "wingmans_badge", "rocket_rig"}},
+	{skill = "gyrocopter_flak_cannon", n = 2124, d = 1, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "ultimate_scepter", "hydras_breath", "dc_ballista", "mjollnir"}, open = {"blades_of_attack", "gloves", "boots_of_elves"}, souv = {"napalm_array", "wingmans_badge", "eldwurms_heart", "moon_glaive"}},
+	{skill = "gyrocopter_call_down", n = 1360, d = -2.3, boots = "power_treads", core = {"octarine_core", "greater_crit", "dc_spell_prism", "ultimate_scepter", "hydras_breath", "satanic"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"wingmans_badge", "aviators_radio", "napalm_array", "rocket_rig"}},
+	{skill = "gyrocopter_rocket_barrage", n = 1281, d = 0.8, boots = "power_treads", core = {"greater_crit", "octarine_core", "dc_spell_prism", "wind_waker", "hydras_breath", "ultimate_scepter"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"rocket_rig", "wingmans_badge", "aviators_radio", "napalm_array"}},
+	{skill = "gyrocopter_homing_missile", n = 646, d = -0.1, boots = "treads_of_ermacor", core = {"greater_crit", "ultimate_scepter", "satanic", "hydras_breath", "dc_ballista", "octarine_core"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"aviators_radio", "napalm_array", "wingmans_badge", "rocket_rig"}},
 }
 R["hoodwink"] = {
-	{skill = "hoodwink_acorn_shot", n = 1745, d = 2.6, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "watchers_gaze", "dc_ballista", "butterfly"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"seed_repeater", "conifer_caltrops", "bandits_net", "moon_glaive"}},
-	{skill = "hoodwink_scurry", n = 656, d = -0.5, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "watchers_gaze", "dc_ballista", "butterfly"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"conifer_caltrops", "seed_repeater", "bandits_net", "proximity_mine"}},
-	{skill = "hoodwink_bushwhack", n = 463, d = -3.3, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "watchers_gaze", "wind_waker", "dc_ballista"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"bandits_net", "seed_repeater", "conifer_caltrops", "squirrel_scope"}},
-	{skill = "hoodwink_sharpshooter", n = 364, d = nil, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "dc_ballista", "butterfly", "wind_waker"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"squirrel_scope", "seed_repeater", "bandits_net", "conifer_caltrops"}},
+	{skill = "hoodwink_acorn_shot", n = 2672, d = 2.4, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "watchers_gaze", "dc_ballista", "butterfly"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"seed_repeater", "conifer_caltrops", "bandits_net", "moon_glaive"}},
+	{skill = "hoodwink_scurry", n = 1007, d = -1, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "watchers_gaze", "dc_ballista", "wind_waker"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"conifer_caltrops", "seed_repeater", "bandits_net", "squirrel_scope"}},
+	{skill = "hoodwink_bushwhack", n = 682, d = -1.5, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "watchers_gaze", "dc_ballista", "wind_waker"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"bandits_net", "seed_repeater", "conifer_caltrops", "squirrel_scope"}},
+	{skill = "hoodwink_sharpshooter", n = 548, d = -6.6, boots = "power_treads", core = {"greater_crit", "hydras_breath", "mjollnir", "wind_waker", "dc_ballista", "watchers_gaze"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"squirrel_scope", "seed_repeater", "bandits_net", "conifer_caltrops"}},
 }
 R["invoker"] = {
-	{skill = "invoker_alacrity", n = 247, d = nil, boots = "power_treads", core = {"octarine_core", "wind_waker", "ultimate_scepter", "dc_spell_prism", "dc_trident", "bloodthorn"}, open = {"robe", "void_stone", "gloves"}, souv = {"emberfall_gauntlets", "resounding_gong", "meteoric_lodestone", "frostbound_compass"}},
-	{skill = "invoker_chaos_meteor", n = 205, d = nil, boots = "boots", core = {"octarine_core", "ultimate_scepter", "dc_spell_prism", "dc_trident", "wind_waker", "cyclone"}, open = {"robe", "void_stone", "mantle"}, souv = {"meteoric_lodestone", "solar_mirror", "resounding_gong", "emberfall_gauntlets"}},
-	{skill = "invoker_sun_strike", n = 162, d = nil, boots = "power_treads", core = {"octarine_core", "ultimate_scepter", "dc_spell_prism", "dc_trident", "wind_waker"}, open = {"robe", "void_stone", "gloves"}, souv = {"solar_mirror", "meteoric_lodestone", "emberfall_gauntlets"}},
+	{skill = "invoker_alacrity", n = 396, d = 6.5, boots = "treads_of_ermacor", core = {"octarine_core", "wind_waker", "ultimate_scepter", "dc_trident", "dc_spell_prism", "bloodthorn"}, open = {"robe", "void_stone", "gloves"}, souv = {"emberfall_gauntlets", "resounding_gong", "meteoric_lodestone", "solar_mirror"}},
+	{skill = "invoker_chaos_meteor", n = 302, d = nil, boots = "power_treads", core = {"octarine_core", "ultimate_scepter", "dc_trident", "dc_spell_prism", "wind_waker", "cyclone"}, open = {"robe", "void_stone", "mantle"}, souv = {"meteoric_lodestone", "solar_mirror", "emberfall_gauntlets", "resounding_gong"}},
+	{skill = "invoker_sun_strike", n = 281, d = nil, boots = "power_treads", core = {"octarine_core", "ultimate_scepter", "dc_spell_prism", "dc_trident", "wind_waker", "dc_timeless_relic"}, open = {"robe", "staff_of_wizardry", "void_stone"}, souv = {"solar_mirror", "meteoric_lodestone", "emberfall_gauntlets", "resounding_gong"}},
 }
 R["keeper_of_the_light"] = {
-	{skill = "keeper_of_the_light_chakra_magic", n = 475, d = 0.3, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "dc_spell_prism", "ultimate_scepter", "ristuls_devotion", "dc_trickster_cloak"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"wizards_staff", "prayer_beads", "celestial_saddle", "sanctified_shroud"}},
-	{skill = "keeper_of_the_light_spirit_form", n = 275, d = nil, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "ultimate_scepter", "dc_spell_prism", "ristuls_devotion", "dc_quickening_charm"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"wizards_staff", "celestial_saddle", "prayer_beads", "sanctified_shroud"}},
-	{skill = "keeper_of_the_light_illuminate", n = 274, d = nil, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "cyclone"}, open = {"wind_lace", "ring_of_regen", "fluffy_hat"}, souv = {"celestial_saddle", "wizards_staff", "prayer_beads", "sanctified_shroud"}},
-	{skill = "keeper_of_the_light_blinding_light", n = 152, d = nil, boots = "boots", core = {"octarine_core", "wind_waker", "ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_trident"}, open = {"wind_lace", "void_stone", "ring_of_regen"}, souv = {"sanctified_shroud", "wizards_staff"}},
+	{skill = "keeper_of_the_light_chakra_magic", n = 758, d = -0.8, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "dc_spell_prism", "ultimate_scepter", "ristuls_devotion", "dc_trident"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"wizards_staff", "prayer_beads", "celestial_saddle", "deploy_turrets"}},
+	{skill = "keeper_of_the_light_spirit_form", n = 460, d = -2.3, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "ultimate_scepter", "dc_spell_prism", "ristuls_devotion", "dc_trickster_cloak"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"wizards_staff", "prayer_beads", "celestial_saddle", "sanctified_shroud"}},
+	{skill = "keeper_of_the_light_illuminate", n = 458, d = 3.3, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_trident"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"celestial_saddle", "wizards_staff", "prayer_beads", "sanctified_shroud"}},
+	{skill = "keeper_of_the_light_blinding_light", n = 240, d = nil, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_trickster_cloak"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"sanctified_shroud", "wizards_staff", "prayer_beads", "celestial_saddle"}},
 }
 R["kez"] = {
-	{skill = "kez_falcon_rush", n = 903, d = 4.4, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "dc_trident", "watchers_gaze", "ultimate_scepter", "echo_sabre"}, open = {"blades_of_attack", "gloves", "boots_of_elves"}, souv = {"resonant_uchigatana", "blade_dance", "tag_team", "juxtapose"}},
-	{skill = "kez_shodo_sai", n = 533, d = 1.8, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "dc_trident", "echo_sabre", "watchers_gaze", "ultimate_scepter"}, open = {"blades_of_attack", "gloves", "boots_of_elves"}, souv = {"resonant_uchigatana", "blade_dance", "kraws_old_faithful", "juxtapose"}},
-	{skill = "kez_kazurai_katana", n = 276, d = nil, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "echo_sabre", "dc_trident", "watchers_gaze", "butterfly"}, open = {"blades_of_attack", "gloves", "lifesteal"}, souv = {"blade_dance", "tag_team", "juxtapose"}},
-	{skill = "kez_talon_toss", n = 260, d = nil, boots = "power_treads", core = {"greater_crit", "satanic", "dc_trident", "echo_sabre", "watchers_gaze", "ultimate_scepter"}, open = {"blades_of_attack", "gloves", "boots_of_elves"}, souv = {"kraws_old_faithful", "blade_dance", "jaw_of_the_vile", "tag_team"}},
+	{skill = "kez_falcon_rush", n = 1847, d = 3.5, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "dc_trident", "watchers_gaze", "echo_sabre", "ultimate_scepter"}, open = {"blades_of_attack", "gloves", "boots_of_elves"}, souv = {"resonant_uchigatana", "blade_dance", "tag_team", "juxtapose"}},
+	{skill = "kez_shodo_sai", n = 1082, d = -0.8, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "dc_trident", "echo_sabre", "watchers_gaze", "ultimate_scepter"}, open = {"blades_of_attack", "gloves", "boots_of_elves"}, souv = {"resonant_uchigatana", "blade_dance", "kraws_old_faithful", "tag_team"}},
+	{skill = "kez_kazurai_katana", n = 685, d = 7.5, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "echo_sabre", "dc_trident", "watchers_gaze", "dc_apex"}, open = {"blades_of_attack", "gloves", "boots_of_elves"}, souv = {"kraws_old_faithful", "blade_dance", "juxtapose", "tag_team"}},
+	{skill = "kez_talon_toss", n = 571, d = -6, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "dc_trident", "echo_sabre", "watchers_gaze", "ultimate_scepter"}, open = {"blades_of_attack", "gloves", "boots_of_elves"}, souv = {"kraws_old_faithful", "tag_team", "blade_dance", "resonant_uchigatana"}},
 }
 R["kunkka"] = {
-	{skill = "kunkka_ghostship", n = 1527, d = 4.2, boots = "berserkers_sabatons", core = {"ultimate_scepter", "octarine_core", "dc_spell_prism", "ristuls_devotion", "wind_waker", "dc_quickening_charm"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"captains_wheel", "tiny_boat", "claddish_cutlass", "sea_legs"}},
-	{skill = "kunkka_tidebringer", n = 1364, d = -1.3, boots = "berserkers_sabatons", core = {"greater_crit", "ristuls_devotion", "echo_sabre", "ultimate_scepter", "satanic", "octarine_core"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"claddish_cutlass", "captains_wheel", "tiny_boat", "tag_team"}},
-	{skill = "kunkka_torrent", n = 1158, d = -3.8, boots = "phase_boots", core = {"ultimate_scepter", "octarine_core", "ristuls_devotion", "dc_spell_prism", "wind_waker", "shivas_guard"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"captains_wheel", "tiny_boat", "sea_legs", "claddish_cutlass"}},
+	{skill = "kunkka_ghostship", n = 2787, d = 4.7, boots = "berserkers_sabatons", core = {"ultimate_scepter", "octarine_core", "dc_spell_prism", "ristuls_devotion", "wind_waker", "cyclone"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"captains_wheel", "tiny_boat", "claddish_cutlass", "sea_legs"}},
+	{skill = "kunkka_tidebringer", n = 2445, d = -1, boots = "berserkers_sabatons", core = {"greater_crit", "echo_sabre", "ristuls_devotion", "satanic", "ultimate_scepter", "octarine_core"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"claddish_cutlass", "captains_wheel", "tiny_boat", "tag_team"}},
+	{skill = "kunkka_torrent", n = 1750, d = -5.4, boots = "berserkers_sabatons", core = {"ultimate_scepter", "octarine_core", "ristuls_devotion", "dc_spell_prism", "wind_waker", "greater_crit"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"captains_wheel", "tiny_boat", "sea_legs", "claddish_cutlass"}},
 }
 R["largo"] = {
-	{skill = "largo_croak_of_genius", n = 189, d = nil, boots = "guardian_greaves", core = {"ultimate_scepter", "ristuls_devotion", "kaya_and_sange", "wind_waker", "dc_arcanists_armor", "dc_trickster_cloak"}, open = {"ring_of_basilius", "wind_lace", "wizard_hat"}, souv = {"stomping_metronome", "swan_song_score", "frogling_flippers"}},
-	{skill = "largo_frogstomp", n = 188, d = nil, boots = "guardian_greaves", core = {"ristuls_devotion", "ultimate_scepter", "kaya_and_sange", "dc_arcanists_armor", "octarine_core", "wind_waker"}, open = {"ring_of_basilius", "wizard_hat", "arcane_boots"}, souv = {"stomping_metronome", "frogling_flippers", "swan_song_score"}},
-	{skill = "largo_healing_song", n = 165, d = nil, boots = "guardian_greaves", core = {"ultimate_scepter", "ristuls_devotion", "wind_waker", "kaya_and_sange", "dc_arcanists_armor"}, open = {"ring_of_basilius", "wizard_hat", "wind_lace"}, souv = {"stomping_metronome", "frogling_flippers"}},
-	{skill = "largo_fight_song", n = 162, d = nil, boots = "guardian_greaves", core = {"ultimate_scepter", "kaya_and_sange", "ristuls_devotion", "wind_waker", "dc_arcanists_armor"}, open = {"ring_of_basilius", "wind_lace", "wizard_hat"}, souv = {"stomping_metronome", "swan_song_score", "frogling_flippers"}},
+	{skill = "largo_frogstomp", n = 324, d = nil, boots = "guardian_greaves", core = {"ultimate_scepter", "ristuls_devotion", "kaya_and_sange", "dc_arcanists_armor", "wind_waker", "octarine_core"}, open = {"ring_of_basilius", "wizard_hat", "wind_lace"}, souv = {"stomping_metronome", "frogling_flippers", "swan_song_score", "bottomless_gullet"}},
+	{skill = "largo_croak_of_genius", n = 292, d = nil, boots = "guardian_greaves", core = {"ultimate_scepter", "ristuls_devotion", "kaya_and_sange", "wind_waker", "dc_arcanists_armor", "dc_trickster_cloak"}, open = {"ring_of_basilius", "wizard_hat", "arcane_boots"}, souv = {"stomping_metronome", "swan_song_score", "frogling_flippers", "bottomless_gullet"}},
+	{skill = "largo_healing_song", n = 253, d = nil, boots = "guardian_greaves", core = {"ultimate_scepter", "ristuls_devotion", "kaya_and_sange", "wind_waker", "dc_arcanists_armor", "octarine_core"}, open = {"ring_of_basilius", "wizard_hat", "wind_lace"}, souv = {"stomping_metronome", "frogling_flippers", "purification", "swan_song_score"}},
+	{skill = "largo_fight_song", n = 250, d = nil, boots = "guardian_greaves", core = {"ultimate_scepter", "ristuls_devotion", "kaya_and_sange", "wind_waker", "dc_arcanists_armor", "bloodstone"}, open = {"ring_of_basilius", "wind_lace", "wizard_hat"}, souv = {"stomping_metronome", "frogling_flippers", "swan_song_score", "bottomless_gullet"}},
 }
 R["legion_commander"] = {
-	{skill = "legion_commander_gladiators_unite", n = 7616, d = 4, boots = "berserkers_sabatons", core = {"greater_crit", "ristuls_devotion", "satanic", "assault", "echo_sabre", "dc_spell_prism"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"commanders_warhorn", "stonehall_gauntlet", "bronze_legion_emblem", "pyrebrand"}},
-	{skill = "legion_commander_moment_of_courage", n = 3878, d = -1.2, boots = "berserkers_sabatons", core = {"greater_crit", "satanic", "ristuls_devotion", "echo_sabre", "assault", "watchers_gaze"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"stonehall_gauntlet", "commanders_warhorn", "bronze_legion_emblem", "pyrebrand"}},
-	{skill = "legion_commander_overwhelming_odds", n = 1532, d = -10.2, boots = "berserkers_sabatons", core = {"greater_crit", "ristuls_devotion", "satanic", "assault", "echo_sabre", "watchers_gaze"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"bronze_legion_emblem", "stonehall_gauntlet", "commanders_warhorn", "pyrebrand"}},
+	{skill = "legion_commander_gladiators_unite", n = 14515, d = 3.9, boots = "berserkers_sabatons", core = {"greater_crit", "ristuls_devotion", "echo_sabre", "satanic", "assault", "dc_spell_prism"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"commanders_warhorn", "stonehall_gauntlet", "bronze_legion_emblem", "pyrebrand"}},
+	{skill = "legion_commander_moment_of_courage", n = 7012, d = -1.8, boots = "berserkers_sabatons", core = {"greater_crit", "echo_sabre", "satanic", "ristuls_devotion", "assault", "watchers_gaze"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"stonehall_gauntlet", "commanders_warhorn", "bronze_legion_emblem", "tag_team"}},
+	{skill = "legion_commander_overwhelming_odds", n = 2509, d = -10.3, boots = "berserkers_sabatons", core = {"greater_crit", "ristuls_devotion", "satanic", "assault", "echo_sabre", "watchers_gaze"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"bronze_legion_emblem", "stonehall_gauntlet", "commanders_warhorn", "pyrebrand"}},
 	{skill = "legion_commander_press_the_attack", n = 1160, d = -8, boots = "berserkers_sabatons", core = {"ultimate_scepter", "greater_crit", "ristuls_devotion", "assault", "satanic", "echo_sabre"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"pyrebrand", "stonehall_gauntlet", "commanders_warhorn", "bronze_legion_emblem"}},
 }
 R["lina"] = {
-	{skill = "lina_fiery_soul", n = 1631, d = 4.1, boots = "power_treads", core = {"greater_crit", "hydras_breath", "satanic", "mjollnir", "dc_ballista", "devastator"}, open = {"gloves", "robe", "blades_of_attack"}, souv = {"smoldering_soul", "brightest_core", "dancing_dragon", "lightning_hands"}},
-	{skill = "lina_laguna_blade", n = 1367, d = -1.8, boots = "power_treads", core = {"octarine_core", "ultimate_scepter", "yasha_and_kaya", "wind_waker", "dc_spell_prism", "greater_crit"}, open = {"robe", "void_stone", "gloves"}, souv = {"splintered_bolt", "dancing_dragon", "brightest_core", "smoldering_soul"}},
-	{skill = "lina_dragon_slave", n = 1039, d = -4, boots = "power_treads", core = {"octarine_core", "ultimate_scepter", "greater_crit", "yasha_and_kaya", "wind_waker", "dc_spell_prism"}, open = {"robe", "gloves", "void_stone"}, souv = {"dancing_dragon", "brightest_core", "splintered_bolt", "smoldering_soul"}},
-	{skill = "lina_light_strike_array", n = 962, d = -0.2, boots = "power_treads", core = {"octarine_core", "ultimate_scepter", "greater_crit", "wind_waker", "yasha_and_kaya", "dc_spell_prism"}, open = {"robe", "void_stone", "gloves"}, souv = {"dancing_dragon", "brightest_core", "smoldering_soul", "splintered_bolt"}},
+	{skill = "lina_fiery_soul", n = 2469, d = 5.2, boots = "power_treads", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "mjollnir", "wind_waker"}, open = {"gloves", "robe", "blades_of_attack"}, souv = {"smoldering_soul", "brightest_core", "dancing_dragon", "lightning_hands"}},
+	{skill = "lina_laguna_blade", n = 1895, d = -2.2, boots = "power_treads", core = {"octarine_core", "ultimate_scepter", "wind_waker", "yasha_and_kaya", "dc_spell_prism", "greater_crit"}, open = {"robe", "void_stone", "gloves"}, souv = {"splintered_bolt", "dancing_dragon", "brightest_core", "smoldering_soul"}},
+	{skill = "lina_light_strike_array", n = 1322, d = -1.7, boots = "power_treads", core = {"octarine_core", "ultimate_scepter", "greater_crit", "wind_waker", "yasha_and_kaya", "dc_spell_prism"}, open = {"robe", "gloves", "void_stone"}, souv = {"dancing_dragon", "brightest_core", "smoldering_soul", "splintered_bolt"}},
+	{skill = "lina_dragon_slave", n = 1481, d = -4.4, boots = "power_treads", core = {"octarine_core", "ultimate_scepter", "greater_crit", "yasha_and_kaya", "wind_waker", "hydras_breath"}, open = {"robe", "gloves", "void_stone"}, souv = {"dancing_dragon", "brightest_core", "smoldering_soul", "splintered_bolt"}},
 }
 R["marci"] = {
-	{skill = "marci_unleash", n = 1665, d = 0.8, boots = "berserkers_sabatons", core = {"greater_crit", "ultimate_scepter", "satanic", "sange_and_yasha", "ristuls_devotion", "echo_sabre"}, open = {"blades_of_attack", "gloves", "chainmail"}, souv = {"tempest_wraps", "royal_escort_sash", "springstep_boots", "tag_team"}},
-	{skill = "marci_bodyguard", n = 802, d = 0.4, boots = "berserkers_sabatons", core = {"greater_crit", "ultimate_scepter", "satanic", "echo_sabre", "ristuls_devotion", "sange_and_yasha"}, open = {"blades_of_attack", "gloves", "chainmail"}, souv = {"royal_escort_sash", "tempest_wraps", "springstep_boots", "tag_team"}},
-	{skill = "marci_bodyguard", n = 384, d = 3.7, boots = "berserkers_sabatons", core = {"greater_crit", "ultimate_scepter", "satanic", "ristuls_devotion", "sange_and_yasha", "echo_sabre"}, open = {"blades_of_attack", "gloves", "chainmail"}, souv = {"tempest_wraps", "royal_escort_sash", "springstep_boots", "tag_team"}},
+	{skill = "marci_unleash", n = 3023, d = 0.4, boots = "berserkers_sabatons", core = {"greater_crit", "ultimate_scepter", "satanic", "echo_sabre", "sange_and_yasha", "ristuls_devotion"}, open = {"blades_of_attack", "gloves", "chainmail"}, souv = {"tempest_wraps", "royal_escort_sash", "springstep_boots", "tag_team"}},
+	{skill = "marci_bodyguard", n = 1522, d = -0.6, boots = "berserkers_sabatons", core = {"greater_crit", "ultimate_scepter", "satanic", "echo_sabre", "ristuls_devotion", "dc_apex"}, open = {"blades_of_attack", "gloves", "chainmail"}, souv = {"royal_escort_sash", "tempest_wraps", "springstep_boots", "tag_team"}},
+	{skill = "marci_bodyguard", n = 760, d = 4.6, boots = "berserkers_sabatons", core = {"greater_crit", "ultimate_scepter", "satanic", "ristuls_devotion", "echo_sabre", "dc_apex"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"tempest_wraps", "royal_escort_sash", "springstep_boots", "tag_team"}},
 }
 R["mars"] = {
-	{skill = "mars_arena_of_blood", n = 3443, d = 2.9, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_arcanists_armor", "octarine_core", "wind_waker"}, open = {"blades_of_attack", "chainmail", "ring_of_health"}, souv = {"colosseum", "legion_standard", "boomstick", "total_rebuke"}},
-	{skill = "mars_spear", n = 742, d = -3.1, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_arcanists_armor", "wind_waker", "octarine_core"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"boomstick", "colosseum", "legion_standard", "total_rebuke"}},
-	{skill = "mars_bulwark", n = 589, d = -3.7, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_arcanists_armor", "wind_waker", "octarine_core"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"legion_standard", "colosseum", "total_rebuke", "boomstick"}},
-	{skill = "mars_gods_rebuke", n = 933, d = -4.7, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_arcanists_armor", "wind_waker", "assault"}, open = {"blades_of_attack", "chainmail", "lifesteal"}, souv = {"total_rebuke", "colosseum", "legion_standard", "boomstick"}},
+	{skill = "mars_arena_of_blood", n = 5450, d = 3.3, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_arcanists_armor", "octarine_core", "wind_waker"}, open = {"blades_of_attack", "chainmail", "ring_of_health"}, souv = {"colosseum", "legion_standard", "boomstick", "total_rebuke"}},
+	{skill = "mars_spear", n = 1104, d = -4.5, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_arcanists_armor", "wind_waker", "octarine_core"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"boomstick", "colosseum", "legion_standard", "total_rebuke"}},
+	{skill = "mars_bulwark", n = 958, d = -3.6, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_arcanists_armor", "wind_waker", "octarine_core"}, open = {"blades_of_attack", "chainmail", "gloves"}, souv = {"legion_standard", "colosseum", "boomstick", "total_rebuke"}},
+	{skill = "mars_gods_rebuke", n = 1475, d = -6, boots = "berserkers_sabatons", core = {"ultimate_scepter", "ristuls_devotion", "dc_spell_prism", "dc_arcanists_armor", "wind_waker", "assault"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"total_rebuke", "colosseum", "legion_standard", "boomstick"}},
 }
 R["mirana"] = {
-	{skill = "mirana_solar_flare", n = 809, d = 2.5, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "mjollnir", "dc_ballista", "octarine_core"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"sunburst_quiver", "moonstrider_saddle", "starcallers_sight", "moonlit_fletching"}},
-	{skill = "mirana_starfall", n = 317, d = nil, boots = "treads_of_ermacor", core = {"greater_crit", "ultimate_scepter", "dc_trident", "octarine_core", "hydras_breath", "wind_waker"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"starcallers_sight", "sunburst_quiver", "moonstrider_saddle", "moonlit_fletching"}},
-	{skill = "mirana_leap", n = 276, d = nil, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "mjollnir", "dc_ballista", "dc_trident"}, open = {"gloves", "boots_of_elves", "blades_of_attack"}, souv = {"moonstrider_saddle", "sunburst_quiver", "gatling_core", "eldwurms_heart"}},
-	{skill = "mirana_arrow", n = 230, d = nil, boots = "treads_of_ermacor", core = {"greater_crit", "ultimate_scepter", "hydras_breath", "octarine_core", "dc_trident", "satanic"}, open = {"gloves", "boots_of_elves", "blade_of_alacrity"}, souv = {"moonlit_fletching", "sunburst_quiver", "moonstrider_saddle", "starcallers_sight"}},
+	{skill = "mirana_solar_flare", n = 1348, d = 2.6, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "mjollnir", "octarine_core"}, open = {"gloves", "boots_of_elves", "blades_of_attack"}, souv = {"sunburst_quiver", "moonstrider_saddle", "starcallers_sight", "moonlit_fletching"}},
+	{skill = "mirana_starfall", n = 515, d = -4.5, boots = "treads_of_ermacor", core = {"greater_crit", "ultimate_scepter", "dc_trident", "hydras_breath", "octarine_core", "satanic"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"starcallers_sight", "sunburst_quiver", "moonstrider_saddle", "moonlit_fletching"}},
+	{skill = "mirana_leap", n = 450, d = 1.4, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "mjollnir", "dc_trident"}, open = {"gloves", "boots_of_elves", "blades_of_attack"}, souv = {"moonstrider_saddle", "sunburst_quiver", "gatling_core", "eldwurms_heart"}},
+	{skill = "mirana_arrow", n = 374, d = nil, boots = "treads_of_ermacor", core = {"greater_crit", "ultimate_scepter", "octarine_core", "hydras_breath", "dc_trident", "satanic"}, open = {"gloves", "boots_of_elves", "power_treads"}, souv = {"moonlit_fletching", "sunburst_quiver", "moonstrider_saddle", "starcallers_sight"}},
 }
 R["muerta"] = {
-	{skill = "muerta_gunslinger", n = 1600, d = 1.1, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "dc_ballista", "devastator", "mask_of_madness"}, open = {"gloves", "blades_of_attack", "robe"}, souv = {"deadeye_flintlocks", "veilwalkers_shroud", "gatling_core", "lightning_hands"}},
-	{skill = "muerta_pierce_the_veil", n = 1368, d = 0.5, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "dc_ballista", "devastator", "mask_of_madness"}, open = {"gloves", "blades_of_attack", "robe"}, souv = {"veilwalkers_shroud", "deadeye_flintlocks", "gatling_core", "lightning_hands"}},
-	{skill = "muerta_dead_shot", n = 503, d = -3.7, boots = "power_treads", core = {"greater_crit", "hydras_breath", "mjollnir", "dc_ballista", "devastator", "mask_of_madness"}, open = {"gloves", "blades_of_attack", "robe"}, souv = {"deadeye_flintlocks", "veilwalkers_shroud", "restless_round", "gatling_core"}},
-	{skill = "muerta_the_calling", n = 445, d = -0.1, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "devastator", "dc_ballista", "mask_of_madness"}, open = {"gloves", "blades_of_attack", "robe"}, souv = {"veilwalkers_shroud", "deadeye_flintlocks", "revenant_charm", "restless_round"}},
+	{skill = "muerta_gunslinger", n = 2486, d = 0.8, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "dc_ballista", "devastator", "mask_of_madness"}, open = {"gloves", "blades_of_attack", "robe"}, souv = {"deadeye_flintlocks", "veilwalkers_shroud", "gatling_core", "lightning_hands"}},
+	{skill = "muerta_pierce_the_veil", n = 2099, d = 0.8, boots = "power_treads", core = {"greater_crit", "hydras_breath", "mjollnir", "dc_ballista", "devastator", "mask_of_madness"}, open = {"gloves", "blades_of_attack", "robe"}, souv = {"veilwalkers_shroud", "deadeye_flintlocks", "gatling_core", "lightning_hands"}},
+	{skill = "muerta_dead_shot", n = 765, d = -4.4, boots = "power_treads", core = {"greater_crit", "hydras_breath", "mjollnir", "dc_ballista", "devastator", "mask_of_madness"}, open = {"gloves", "blades_of_attack", "robe"}, souv = {"deadeye_flintlocks", "veilwalkers_shroud", "restless_round", "gatling_core"}},
+	{skill = "muerta_the_calling", n = 693, d = -0.2, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "mjollnir", "dc_ballista", "devastator", "mask_of_madness"}, open = {"gloves", "blades_of_attack", "robe"}, souv = {"revenant_charm", "veilwalkers_shroud", "deadeye_flintlocks", "restless_round"}},
 }
 R["oracle"] = {
-	{skill = "oracle_false_promise", n = 531, d = 3.9, boots = "guardian_greaves", core = {"octarine_core", "dc_spell_prism", "wind_waker", "ultimate_scepter", "dc_trickster_cloak", "dc_arcanists_armor"}, open = {"wizard_hat", "wind_lace", "void_stone"}, souv = {"false_prophets_manuscripts", "pyromancers_flint", "fatespinners_threads", "wheel_of_fortune"}},
-	{skill = "oracle_purifying_flames", n = 299, d = nil, boots = "guardian_greaves", core = {"octarine_core", "wind_waker", "ultimate_scepter", "dc_spell_prism", "dc_trickster_cloak", "dc_arcanists_armor"}, open = {"wizard_hat", "void_stone", "ring_of_basilius"}, souv = {"pyromancers_flint", "false_prophets_manuscripts", "fatespinners_threads", "froglings"}},
-	{skill = "oracle_fates_edict", n = 227, d = nil, boots = "guardian_greaves", core = {"octarine_core", "wind_waker", "ultimate_scepter", "dc_spell_prism", "dc_trickster_cloak", "dc_arcanists_armor"}, open = {"wizard_hat", "void_stone", "wind_lace"}, souv = {"fatespinners_threads", "false_prophets_manuscripts", "pyromancers_flint", "wheel_of_fortune"}},
-	{skill = "oracle_fortunes_end", n = 216, d = nil, boots = "guardian_greaves", core = {"octarine_core", "ultimate_scepter", "dc_spell_prism", "wind_waker", "dc_trickster_cloak", "dc_quickening_charm"}, open = {"wizard_hat", "void_stone", "wind_lace"}, souv = {"wheel_of_fortune", "false_prophets_manuscripts", "pyromancers_flint", "fatespinners_threads"}},
+	{skill = "oracle_false_promise", n = 870, d = 3.3, boots = "guardian_greaves", core = {"octarine_core", "dc_spell_prism", "wind_waker", "ultimate_scepter", "dc_trickster_cloak", "dc_arcanists_armor"}, open = {"wizard_hat", "wind_lace", "void_stone"}, souv = {"false_prophets_manuscripts", "pyromancers_flint", "fatespinners_threads", "wheel_of_fortune"}},
+	{skill = "oracle_purifying_flames", n = 484, d = -1.1, boots = "guardian_greaves", core = {"octarine_core", "wind_waker", "dc_spell_prism", "ultimate_scepter", "dc_trickster_cloak", "dc_arcanists_armor"}, open = {"wizard_hat", "void_stone", "wind_lace"}, souv = {"pyromancers_flint", "false_prophets_manuscripts", "fatespinners_threads", "wheel_of_fortune"}},
+	{skill = "oracle_fortunes_end", n = 384, d = -4.7, boots = "guardian_greaves", core = {"octarine_core", "dc_spell_prism", "wind_waker", "ultimate_scepter", "dc_trickster_cloak", "dc_trident"}, open = {"wizard_hat", "void_stone", "wind_lace"}, souv = {"wheel_of_fortune", "false_prophets_manuscripts", "pyromancers_flint", "fatespinners_threads"}},
+	{skill = "oracle_fates_edict", n = 358, d = nil, boots = "guardian_greaves", core = {"octarine_core", "wind_waker", "dc_spell_prism", "ultimate_scepter", "dc_trickster_cloak", "dc_arcanists_armor"}, open = {"wizard_hat", "void_stone", "wind_lace"}, souv = {"fatespinners_threads", "false_prophets_manuscripts", "pyromancers_flint", "wheel_of_fortune"}},
 }
 R["shredder"] = {
-	{skill = "shredder_chakram", n = 1930, d = 5.4, boots = "guardian_greaves", core = {"kaya_and_sange", "wind_waker", "octarine_core", "dc_arcanists_armor", "bloodstone", "ultimate_scepter"}, open = {"wizard_hat", "ring_of_basilius", "arcane_boots"}, souv = {"warped_saw", "barbed_plate", "nishai_totem", "death_ward"}},
-	{skill = "shredder_reactive_armor", n = 542, d = -6.4, boots = "guardian_greaves", core = {"kaya_and_sange", "ultimate_scepter", "dc_arcanists_armor", "wind_waker", "octarine_core", "bloodstone"}, open = {"wizard_hat", "ring_of_basilius", "arcane_boots"}, souv = {"barbed_plate", "warped_saw", "nishai_totem", "lifeline_chain"}},
-	{skill = "shredder_timber_chain", n = 361, d = nil, boots = "guardian_greaves", core = {"kaya_and_sange", "octarine_core", "ultimate_scepter", "wind_waker", "dc_arcanists_armor", "bloodstone"}, open = {"ring_of_basilius", "wizard_hat", "arcane_boots"}, souv = {"lifeline_chain", "whirlwind_rig", "warped_saw", "nishai_totem"}},
-	{skill = "shredder_whirling_death", n = 777, d = -5.8, boots = "guardian_greaves", core = {"kaya_and_sange", "octarine_core", "wind_waker", "ultimate_scepter", "dc_arcanists_armor", "dc_spell_prism"}, open = {"wizard_hat", "ring_of_basilius", "arcane_boots"}, souv = {"whirlwind_rig", "warped_saw", "nishai_totem", "barbed_plate"}},
+	{skill = "shredder_chakram", n = 2996, d = 4.6, boots = "guardian_greaves", core = {"kaya_and_sange", "wind_waker", "octarine_core", "dc_arcanists_armor", "bloodstone", "ultimate_scepter"}, open = {"wizard_hat", "ring_of_basilius", "arcane_boots"}, souv = {"warped_saw", "barbed_plate", "nishai_totem", "death_ward"}},
+	{skill = "shredder_timber_chain", n = 569, d = -4.4, boots = "guardian_greaves", core = {"kaya_and_sange", "octarine_core", "wind_waker", "dc_arcanists_armor", "ultimate_scepter", "bloodstone"}, open = {"wizard_hat", "ring_of_basilius", "arcane_boots"}, souv = {"lifeline_chain", "whirlwind_rig", "warped_saw", "barbed_plate"}},
+	{skill = "shredder_whirling_death", n = 1279, d = -4.5, boots = "guardian_greaves", core = {"octarine_core", "kaya_and_sange", "wind_waker", "dc_spell_prism", "dc_arcanists_armor", "ultimate_scepter"}, open = {"wizard_hat", "ring_of_basilius", "arcane_boots"}, souv = {"whirlwind_rig", "warped_saw", "nishai_totem", "barbed_plate"}},
+	{skill = "shredder_reactive_armor", n = 828, d = -6.2, boots = "guardian_greaves", core = {"ultimate_scepter", "kaya_and_sange", "dc_arcanists_armor", "wind_waker", "octarine_core", "bloodstone"}, open = {"wizard_hat", "ring_of_basilius", "arcane_boots"}, souv = {"barbed_plate", "warped_saw", "nishai_totem", "whirlwind_rig"}},
 }
 R["snapfire"] = {
-	{skill = "snapfire_lil_shredder", n = 8219, d = 1.8, boots = "treads_of_ermacor", core = {"greater_crit", "dc_ballista", "satanic", "hydras_breath", "watchers_gaze", "desolator"}, open = {"blades_of_attack", "belt_of_strength", "gloves"}, souv = {"spread_shooter", "dragon_shells", "moon_glaive", "autocannon"}},
+	{skill = "snapfire_lil_shredder", n = 17300, d = 1.6, boots = "treads_of_ermacor", core = {"greater_crit", "dc_ballista", "satanic", "watchers_gaze", "hydras_breath", "desolator"}, open = {"blades_of_attack", "belt_of_strength", "gloves"}, souv = {"spread_shooter", "dragon_shells", "moon_glaive", "autocannon"}},
 }
 R["sniper"] = {
-	{skill = "sniper_headshot", n = 2475, d = -0.2, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "mjollnir", "dc_ballista", "moon_shard"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"flak_bombs", "drum_magazine", "training_scope", "gatling_core"}},
-	{skill = "sniper_take_aim", n = 2254, d = 1, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "mjollnir", "moon_shard"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"drum_magazine", "training_scope", "gatling_core", "flak_bombs"}},
-	{skill = "sniper_assassinate", n = 1512, d = -1, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "ultimate_scepter", "mjollnir"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"training_scope", "flak_bombs", "drum_magazine", "gatling_core"}},
-	{skill = "sniper_shrapnel", n = 1319, d = -0.2, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "mjollnir", "moon_shard"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"flak_bombs", "training_scope", "drum_magazine", "sawed_off_barrel"}},
+	{skill = "sniper_headshot", n = 3981, d = -0.3, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "mjollnir", "moon_shard"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"flak_bombs", "drum_magazine", "training_scope", "gatling_core"}},
+	{skill = "sniper_take_aim", n = 3506, d = 0.9, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "mjollnir", "moon_shard"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"drum_magazine", "training_scope", "flak_bombs", "gatling_core"}},
+	{skill = "sniper_assassinate", n = 2341, d = -1.1, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "ultimate_scepter", "mjollnir"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"training_scope", "flak_bombs", "drum_magazine", "gatling_core"}},
+	{skill = "sniper_shrapnel", n = 2175, d = 0.1, boots = "treads_of_ermacor", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "mjollnir", "moon_shard"}, open = {"gloves", "blades_of_attack", "boots_of_elves"}, souv = {"flak_bombs", "training_scope", "drum_magazine", "gatling_core"}},
 }
 R["spirit_breaker"] = {
-	{skill = "spirit_breaker_charge_of_darkness", n = 809, d = 0.1, boots = "phase_boots", core = {"ultimate_scepter", "octarine_core", "dc_trident", "wind_waker", "ristuls_devotion", "cyclone"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"frenzied_whistle", "imperators_regalia", "heavy_dice", "planeshifting_gauntlets"}},
-	{skill = "spirit_breaker_greater_bash", n = 471, d = -2.6, boots = "phase_boots", core = {"ultimate_scepter", "dc_trident", "octarine_core", "ristuls_devotion", "wind_waker", "cyclone"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"heavy_dice", "frenzied_whistle", "imperators_regalia", "planeshifting_gauntlets"}},
-	{skill = "spirit_breaker_bulldoze", n = 347, d = nil, boots = "phase_boots", core = {"ultimate_scepter", "octarine_core", "dc_trident", "ristuls_devotion", "wind_waker", "dc_spell_prism"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"imperators_regalia", "frenzied_whistle", "heavy_dice", "proximity_mine"}},
-	{skill = "spirit_breaker_nether_strike", n = 248, d = nil, boots = "phase_boots", core = {"ultimate_scepter", "octarine_core", "dc_trident", "ristuls_devotion", "wind_waker", "dc_quickening_charm"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"planeshifting_gauntlets", "heavy_dice", "frenzied_whistle", "imperators_regalia"}},
+	{skill = "spirit_breaker_charge_of_darkness", n = 1245, d = -0.5, boots = "phase_boots", core = {"ultimate_scepter", "octarine_core", "dc_trident", "wind_waker", "ristuls_devotion", "cyclone"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"frenzied_whistle", "imperators_regalia", "heavy_dice", "planeshifting_gauntlets"}},
+	{skill = "spirit_breaker_greater_bash", n = 747, d = -1.6, boots = "phase_boots", core = {"ultimate_scepter", "dc_trident", "octarine_core", "ristuls_devotion", "wind_waker", "cyclone"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"heavy_dice", "frenzied_whistle", "imperators_regalia", "planeshifting_gauntlets"}},
+	{skill = "spirit_breaker_bulldoze", n = 555, d = 1.1, boots = "phase_boots", core = {"ultimate_scepter", "dc_trident", "octarine_core", "wind_waker", "ristuls_devotion", "dc_spell_prism"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"imperators_regalia", "frenzied_whistle", "heavy_dice", "proximity_mine"}},
+	{skill = "spirit_breaker_nether_strike", n = 359, d = nil, boots = "phase_boots", core = {"ultimate_scepter", "octarine_core", "dc_trident", "ristuls_devotion", "wind_waker", "dc_quickening_charm"}, open = {"blades_of_attack", "chainmail", "phase_boots"}, souv = {"planeshifting_gauntlets", "heavy_dice", "frenzied_whistle", "imperators_regalia"}},
 }
 R["techies"] = {
-	{skill = "techies_land_mines", n = 334, d = nil, boots = "guardian_greaves", core = {"octarine_core", "wind_waker", "dc_spell_prism", "ultimate_scepter", "dc_trident", "dc_quickening_charm"}, open = {"void_stone", "wizard_hat", "wind_lace"}, souv = {"bombastic_ordnance", "spare_coil", "aggrons_lucky_tibia", "cluster_charge"}},
-	{skill = "techies_sticky_bomb", n = 301, d = nil, boots = "dc_force_boots", core = {"octarine_core", "dc_trident", "wind_waker", "dc_spell_prism", "ultimate_scepter", "dc_quickening_charm"}, open = {"void_stone", "wizard_hat", "wind_lace"}, souv = {"cluster_charge", "bombastic_ordnance", "spare_coil", "aggrons_lucky_tibia"}},
-	{skill = "techies_reactive_tazer", n = 231, d = nil, boots = "guardian_greaves", core = {"octarine_core", "wind_waker", "dc_spell_prism", "dc_trident", "ultimate_scepter", "dc_quickening_charm"}, open = {"void_stone", "wizard_hat", "fluffy_hat"}, souv = {"spare_coil", "cluster_charge", "bombastic_ordnance"}},
-	{skill = "techies_suicide", n = 167, d = nil, boots = "guardian_greaves", core = {"octarine_core", "wind_waker", "dc_spell_prism", "dc_trident", "ultimate_scepter", "dc_quickening_charm"}, open = {"wind_lace", "wizard_hat", "fluffy_hat"}, souv = {"medic_spring", "cluster_charge", "bombastic_ordnance"}},
+	{skill = "techies_land_mines", n = 536, d = -0.2, boots = "guardian_greaves", core = {"octarine_core", "wind_waker", "dc_spell_prism", "ultimate_scepter", "dc_trident", "dc_quickening_charm"}, open = {"void_stone", "wind_lace", "wizard_hat"}, souv = {"bombastic_ordnance", "spare_coil", "cluster_charge", "death_ward"}},
+	{skill = "techies_sticky_bomb", n = 450, d = -2, boots = "dc_force_boots", core = {"octarine_core", "wind_waker", "dc_trident", "dc_spell_prism", "ultimate_scepter", "dc_quickening_charm"}, open = {"void_stone", "wind_lace", "wizard_hat"}, souv = {"cluster_charge", "bombastic_ordnance", "spare_coil", "death_ward"}},
+	{skill = "techies_reactive_tazer", n = 338, d = nil, boots = "dc_force_boots", core = {"octarine_core", "wind_waker", "dc_spell_prism", "dc_trident", "ultimate_scepter", "dc_arcanists_armor"}, open = {"void_stone", "wind_lace", "wizard_hat"}, souv = {"spare_coil", "cluster_charge", "bombastic_ordnance", "medic_spring"}},
+	{skill = "techies_suicide", n = 257, d = nil, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "dc_spell_prism", "dc_trident", "ultimate_scepter", "dc_quickening_charm"}, open = {"wind_lace", "fluffy_hat", "wizard_hat"}, souv = {"medic_spring", "bombastic_ordnance", "cluster_charge", "spare_coil"}},
 }
 R["troll_warlord"] = {
-	{skill = "troll_warlord_fervor", n = 1175, d = 3.1, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "watchers_gaze", "sange_and_yasha", "butterfly", "mjollnir"}, open = {"blades_of_attack", "lifesteal", "gloves"}, souv = {"rage_band", "blade_dance", "tag_team", "hypnotic_salts"}},
-	{skill = "troll_warlord_battle_trance", n = 1107, d = 4.8, boots = "berserkers_sabatons", core = {"greater_crit", "satanic", "watchers_gaze", "sange_and_yasha", "butterfly", "mjollnir"}, open = {"blades_of_attack", "lifesteal", "gloves"}, souv = {"hypnotic_salts", "rage_band", "blade_dance", "tag_team"}},
-	{skill = "troll_warlord_berserkers_rage", n = 612, d = 3.7, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "watchers_gaze", "sange_and_yasha", "mjollnir", "butterfly"}, open = {"blades_of_attack", "lifesteal", "gloves"}, souv = {"rage_band", "tag_team", "blade_dance", "hypnotic_salts"}},
-	{skill = "troll_warlord_whirling_axes", n = 2280, d = -5.4, boots = "treads_of_ermacor", core = {"ultimate_scepter", "greater_crit", "dc_spell_prism", "ristuls_devotion", "satanic", "sange_and_yasha"}, open = {"blades_of_attack", "gloves", "lifesteal"}, souv = {"berserkers_kit", "trick_hatchets", "berserkers_blood", "hypnotic_salts"}},
+	{skill = "troll_warlord_fervor", n = 2095, d = 3, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "watchers_gaze", "sange_and_yasha", "butterfly", "mjollnir"}, open = {"blades_of_attack", "lifesteal", "gloves"}, souv = {"rage_band", "blade_dance", "tag_team", "hypnotic_salts"}},
+	{skill = "troll_warlord_battle_trance", n = 1918, d = 4.5, boots = "berserkers_sabatons", core = {"greater_crit", "satanic", "watchers_gaze", "sange_and_yasha", "butterfly", "mjollnir"}, open = {"blades_of_attack", "lifesteal", "gloves"}, souv = {"rage_band", "hypnotic_salts", "tag_team", "blade_dance"}},
+	{skill = "troll_warlord_berserkers_rage", n = 1021, d = 3.8, boots = "berserkers_sabatons", core = {"greater_crit", "satanic", "watchers_gaze", "sange_and_yasha", "butterfly", "mjollnir"}, open = {"blades_of_attack", "lifesteal", "gloves"}, souv = {"rage_band", "tag_team", "blade_dance", "hypnotic_salts"}},
+	{skill = "troll_warlord_whirling_axes", n = 2915, d = -6.8, boots = "treads_of_ermacor", core = {"ultimate_scepter", "greater_crit", "satanic", "dc_spell_prism", "ristuls_devotion", "watchers_gaze"}, open = {"blades_of_attack", "gloves", "lifesteal"}, souv = {"berserkers_kit", "trick_hatchets", "berserkers_blood", "hypnotic_salts"}},
 }
 R["ursa"] = {
-	{skill = "ursa_fury_swipes", n = 837, d = 2.8, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "echo_sabre", "bfury", "watchers_gaze", "ultimate_scepter"}, open = {"blades_of_attack", "lifesteal", "gloves"}, souv = {"bear_scouts_sash", "sharp_shredders", "dirty_claws", "rampage_paws"}},
-	{skill = "ursa_enrage", n = 428, d = -2.6, boots = "treads_of_ermacor", core = {"greater_crit", "ultimate_scepter", "satanic", "echo_sabre", "dc_spell_prism", "ristuls_devotion"}, open = {"blades_of_attack", "gloves", "lifesteal"}, souv = {"rampage_paws", "bear_scouts_sash", "dirty_claws", "sharp_shredders"}},
-	{skill = "ursa_overpower", n = 329, d = nil, boots = "berserkers_sabatons", core = {"greater_crit", "satanic", "bfury", "ultimate_scepter", "watchers_gaze", "echo_sabre"}, open = {"blades_of_attack", "lifesteal", "gloves"}, souv = {"sharp_shredders", "bear_scouts_sash", "rampage_paws", "dirty_claws"}},
-	{skill = "ursa_earthshock", n = 255, d = nil, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "ultimate_scepter", "echo_sabre", "bfury", "ristuls_devotion"}, open = {"blades_of_attack", "gloves", "lifesteal"}, souv = {"dirty_claws", "rampage_paws", "sharp_shredders", "bear_scouts_sash"}},
+	{skill = "ursa_fury_swipes", n = 1518, d = 2.7, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "echo_sabre", "bfury", "watchers_gaze", "ultimate_scepter"}, open = {"blades_of_attack", "lifesteal", "gloves"}, souv = {"bear_scouts_sash", "sharp_shredders", "dirty_claws", "rampage_paws"}},
+	{skill = "ursa_enrage", n = 719, d = -2.2, boots = "treads_of_ermacor", core = {"greater_crit", "ultimate_scepter", "satanic", "echo_sabre", "ristuls_devotion", "dc_spell_prism"}, open = {"blades_of_attack", "lifesteal", "gloves"}, souv = {"rampage_paws", "bear_scouts_sash", "dirty_claws", "sharp_shredders"}},
+	{skill = "ursa_overpower", n = 575, d = -2.4, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "bfury", "ultimate_scepter", "watchers_gaze", "echo_sabre"}, open = {"blades_of_attack", "lifesteal", "gloves"}, souv = {"sharp_shredders", "bear_scouts_sash", "rampage_paws", "dirty_claws"}},
+	{skill = "ursa_earthshock", n = 419, d = nil, boots = "treads_of_ermacor", core = {"greater_crit", "satanic", "ultimate_scepter", "echo_sabre", "dc_spell_prism", "ristuls_devotion"}, open = {"blades_of_attack", "gloves", "lifesteal"}, souv = {"dirty_claws", "rampage_paws", "bear_scouts_sash", "sharp_shredders"}},
 }
 R["venomancer"] = {
-	{skill = "venomancer_snakekiss", n = 612, d = 1.6, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "ultimate_scepter", "dc_trident", "dc_trickster_cloak", "dc_spell_prism"}, open = {"wind_lace", "fluffy_hat", "ring_of_regen"}, souv = {"serpent_locket", "spiteblood_gland", "miasma_fang", "caustic_finale"}},
-	{skill = "venomancer_noxious_plague", n = 603, d = 1.3, boots = "dc_boots_of_bearing", core = {"ultimate_scepter", "octarine_core", "wind_waker", "dc_trident", "dc_spell_prism", "bloodstone"}, open = {"wind_lace", "void_stone", "ring_of_regen"}, souv = {"spiteblood_gland", "miasma_fang", "serpent_locket", "fatal_bonds"}},
-	{skill = "venomancer_plague_ward", n = 492, d = -2.6, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "ultimate_scepter", "dc_spell_prism", "dc_trident", "dc_quickening_charm"}, open = {"wind_lace", "ring_of_regen", "void_stone"}, souv = {"nesting_urn", "miasma_fang", "serpent_locket", "spiteblood_gland"}},
-	{skill = "venomancer_venomous_gale", n = 316, d = nil, boots = "dc_boots_of_bearing", core = {"octarine_core", "ultimate_scepter", "wind_waker", "dc_trident", "dc_spell_prism", "bloodstone"}, open = {"wind_lace", "ring_of_regen", "dc_tranquil_boots"}, souv = {"miasma_fang", "spiteblood_gland", "fatal_bonds", "serpent_locket"}},
+	{skill = "venomancer_snakekiss", n = 1011, d = 3.1, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "dc_trident", "ultimate_scepter", "dc_trickster_cloak", "dc_spell_prism"}, open = {"wind_lace", "ring_of_regen", "fluffy_hat"}, souv = {"serpent_locket", "spiteblood_gland", "miasma_fang", "fatal_bonds"}},
+	{skill = "venomancer_noxious_plague", n = 972, d = 0.7, boots = "dc_boots_of_bearing", core = {"ultimate_scepter", "octarine_core", "wind_waker", "dc_spell_prism", "dc_trident", "bloodstone"}, open = {"wind_lace", "void_stone", "ring_of_regen"}, souv = {"spiteblood_gland", "miasma_fang", "serpent_locket", "fatal_bonds"}},
+	{skill = "venomancer_plague_ward", n = 920, d = -3.9, boots = "dc_boots_of_bearing", core = {"octarine_core", "wind_waker", "ultimate_scepter", "dc_spell_prism", "dc_trident", "dc_quickening_charm"}, open = {"wind_lace", "ring_of_regen", "void_stone"}, souv = {"nesting_urn", "miasma_fang", "spiteblood_gland", "serpent_locket"}},
+	{skill = "venomancer_venomous_gale", n = 517, d = -0.3, boots = "dc_boots_of_bearing", core = {"octarine_core", "ultimate_scepter", "wind_waker", "dc_trident", "dc_spell_prism", "bloodstone"}, open = {"wind_lace", "ring_of_regen", "void_stone"}, souv = {"miasma_fang", "spiteblood_gland", "serpent_locket", "fatal_bonds"}},
 }
 R["void_spirit"] = {
-	{skill = "void_spirit_astral_step", n = 1059, d = 2.3, boots = "treads_of_ermacor", core = {"dc_trident", "greater_crit", "octarine_core", "ultimate_scepter", "satanic", "dc_spell_prism"}, open = {"belt_of_strength", "gloves", "power_treads"}, souv = {"dimensional_blade", "aether_echoes", "reverberating_gloves", "fire_remnant"}},
-	{skill = "void_spirit_resonant_pulse", n = 636, d = -0.9, boots = "treads_of_ermacor", core = {"dc_trident", "greater_crit", "ultimate_scepter", "octarine_core", "satanic", "dc_spell_prism"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"reverberating_gloves", "dimensional_blade", "aether_echoes", "nishai_totem"}},
-	{skill = "void_spirit_aether_remnant", n = 483, d = -2.6, boots = "treads_of_ermacor", core = {"dc_trident", "greater_crit", "octarine_core", "ultimate_scepter", "dc_spell_prism", "devastator"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"aether_echoes", "dimensional_blade", "reverberating_gloves", "fire_remnant"}},
-	{skill = "void_spirit_dissimilate", n = 421, d = -0.9, boots = "treads_of_ermacor", core = {"dc_trident", "greater_crit", "octarine_core", "ultimate_scepter", "dc_spell_prism", "satanic"}, open = {"belt_of_strength", "gloves", "power_treads"}, souv = {"dimensional_blade", "aether_echoes", "rift_aid_kit", "reverberating_gloves"}},
+	{skill = "void_spirit_astral_step", n = 1820, d = 2.4, boots = "treads_of_ermacor", core = {"dc_trident", "greater_crit", "octarine_core", "ultimate_scepter", "satanic", "dc_spell_prism"}, open = {"belt_of_strength", "gloves", "power_treads"}, souv = {"dimensional_blade", "aether_echoes", "reverberating_gloves", "nishai_totem"}},
+	{skill = "void_spirit_resonant_pulse", n = 1089, d = -0.8, boots = "treads_of_ermacor", core = {"dc_trident", "greater_crit", "ultimate_scepter", "satanic", "octarine_core", "dc_spell_prism"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"reverberating_gloves", "dimensional_blade", "aether_echoes", "nishai_totem"}},
+	{skill = "void_spirit_aether_remnant", n = 821, d = -2.6, boots = "treads_of_ermacor", core = {"dc_trident", "greater_crit", "octarine_core", "ultimate_scepter", "dc_spell_prism", "satanic"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"aether_echoes", "dimensional_blade", "reverberating_gloves", "fire_remnant"}},
+	{skill = "void_spirit_dissimilate", n = 742, d = -1.6, boots = "treads_of_ermacor", core = {"dc_trident", "greater_crit", "octarine_core", "ultimate_scepter", "satanic", "dc_spell_prism"}, open = {"belt_of_strength", "gloves", "power_treads"}, souv = {"dimensional_blade", "aether_echoes", "rift_aid_kit", "reverberating_gloves"}},
 }
 R["windrunner"] = {
-	{skill = "windrunner_focusfire", n = 2952, d = 3.8, boots = "power_treads", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "mjollnir", "watchers_gaze"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"scattering_prism", "bladed_fletchettes", "kazurai_katana", "sunbreeze_twine"}},
-	{skill = "windrunner_windrun", n = 1043, d = -2.7, boots = "power_treads", core = {"greater_crit", "hydras_breath", "satanic", "mjollnir", "dc_ballista", "watchers_gaze"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"bladed_fletchettes", "scattering_prism", "behemoths_sinew", "moon_glaive"}},
-	{skill = "windrunner_powershot", n = 582, d = -9.5, boots = "power_treads", core = {"greater_crit", "hydras_breath", "satanic", "mjollnir", "dc_trident", "dc_ballista"}, open = {"belt_of_strength", "gloves", "power_treads"}, souv = {"behemoths_sinew", "scattering_prism", "bladed_fletchettes", "kazurai_katana"}},
+	{skill = "windrunner_focusfire", n = 5136, d = 3.7, boots = "power_treads", core = {"greater_crit", "satanic", "hydras_breath", "dc_ballista", "mjollnir", "watchers_gaze"}, open = {"belt_of_strength", "gloves", "power_treads"}, souv = {"scattering_prism", "bladed_fletchettes", "kazurai_katana", "sunbreeze_twine"}},
+	{skill = "windrunner_windrun", n = 1787, d = -3, boots = "power_treads", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "mjollnir", "watchers_gaze"}, open = {"gloves", "belt_of_strength", "power_treads"}, souv = {"bladed_fletchettes", "scattering_prism", "kazurai_katana", "behemoths_sinew"}},
+	{skill = "windrunner_powershot", n = 1009, d = -8.5, boots = "power_treads", core = {"greater_crit", "hydras_breath", "satanic", "dc_ballista", "mjollnir", "dc_trident"}, open = {"belt_of_strength", "gloves", "power_treads"}, souv = {"behemoths_sinew", "scattering_prism", "bladed_fletchettes", "sunbreeze_twine"}},
 }
-return {stamp = "2026-12-17", heroes = R}
+return {stamp = "2026-12-20", heroes = R}
 end
 
 __loaders["assets.dc_menu"] = function()
@@ -9854,13 +9854,14 @@ end
 fight.is_tempest_double = hb.aw_is_my_double
 function hb.aw_clone_order(player, clone, ord, target, pos, ab, ctx)
 	local push = ctx.push == true
-	local ok = pcall(Player.PrepareUnitOrders, player, ord, target, pos or Vector(0, 0, 0), ab,
+	local ok, accepted = pcall(Player.PrepareUnitOrders, player, ord, target, pos or Vector(0, 0, 0), ab,
 		Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, clone, false, false, push, true, ctx.tag)
-	if ok and ab then
+	if not ok or accepted == false then return false end
+	if ab then
 		mark(ab)
 		hb.aw_clone_mark_cast(clone, ab)
 	end
-	return ok
+	return true
 end
 function hb.aw_clone_mark_cast(clone, ab)
 	hb.clone_busy_until = hb.clone_busy_until or {}
@@ -10027,7 +10028,8 @@ function hb.arc_warden_micro_clone(hero, ctx)
 				end
 				if not acted then
 					local flx = hb.find_ab(clone, {"arc_warden_flux_dc", "arc_warden_flux"}, ctx.allow_spell)
-					if flx and ready(clone, flx) and Ability.IsCastable(flx, cmana) then
+					local fx_team = flx and Ability.GetTargetTeam and Ability.GetTargetTeam(flx) or 0
+					if flx and (fx_team == 0 or has(fx_team, TEAM_ENEMY_BIT)) and ready(clone, flx) and Ability.IsCastable(flx, cmana) then
 						local rng = hb.ab_range(clone, flx, 700)
 						local u = fight.best_unit(cx, cy, units, rng, 0, focus, true)
 						if u then
@@ -13622,7 +13624,7 @@ function hb.void_exit_plan(hero, ctx, dis, t, phase, radius)
 		count = count, angle = math.atan(fy, fx), mobs = mobs}
 end
 
-function fight.void_portal(plan, t, safe)
+function fight.void_portal(plan, t, safe, waiting)
 	local left = plan.phase - (t - plan.start)
 	if plan.done or plan.stopped or left < 0.12 or left > 0.45 then return end
 	local dt = plan.sample and t - plan.sample
@@ -13638,12 +13640,12 @@ function fight.void_portal(plan, t, safe)
 					m.px, m.py = x + dx * left / dt, y + dy * left / dt
 				end
 			end
-			m.x, m.y = x, y
+			if not dt or not waiting then m.x, m.y = x, y end
 		else
 			m.x, m.y, m.px, m.py = nil, nil, nil, nil
 		end
 	end
-	plan.sample = t
+	if not dt or not waiting then plan.sample = t end
 	if not dt then return end
 	local function hits(x, y, r)
 		local total = 0
@@ -13667,6 +13669,21 @@ function fight.void_portal(plan, t, safe)
 	return bx, by
 end
 
+local function remnant_state(hero, ab)
+	if not hb.valid_ab(ab) or (NPC.GetAbility(hero, "void_spirit_aether_remnant_dc") ~= ab
+		and NPC.GetAbility(hero, "void_spirit_aether_remnant") ~= ab) then return end
+	local cd
+	if Ability.GetCooldown then
+		local ok, value = pcall(Ability.GetCooldown, ab)
+		if ok and type(value) == "number" then cd = value end
+	end
+	if Ability.GetCurrentCharges then
+		local ok, charges = pcall(Ability.GetCurrentCharges, ab)
+		if ok and type(charges) == "number" then return cd, charges end
+	end
+	return cd
+end
+
 function hb.void_spirit(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
@@ -13685,8 +13702,14 @@ function hb.void_spirit(hero, ctx, allow_fn)
 		if ok then return ok, cp, inst end
 	end
 	if dis and (risk or hb.vs_pulled(hero, ctx, now, phase, radius)) and hb.ready_ok(hero, dis, ctx) then
+		local pull, plan = hb.void_pull
 		hb.void_pull = nil
-		local plan = not risk and hb.void_exit_plan(hero, ctx, dis, now, phase, radius)
+		if not risk and ctx.tag == "dc_selfplay" and pull.ab then
+			local cd, charges = remnant_state(hero, pull.ab)
+			if (cd and pull.cd and cd > pull.cd) or (charges and pull.charges and charges < pull.charges) then
+				plan = hb.void_exit_plan(hero, ctx, dis, now, phase, radius)
+			end
+		end
 		local ok, cp, inst = hb.cast_nt(dis, ctx)
 		fight.void_phase = ok and plan or nil
 		return ok, cp, inst
@@ -13710,8 +13733,11 @@ function hb.void_spirit(hero, ctx, allow_fn)
 					offset = dl - 96
 				end
 				local px, py = x - nx * offset, y - ny * offset
+				local cd, charges
+				if ctx.tag == "dc_selfplay" then cd, charges = remnant_state(hero, ar) end
 				local ok, cp, inst = hb.cast_vec(ar, px, py, x + nx * 350, y + ny * 350, ctx)
-				if ok then hb.void_pull = {hero = hero, t = now, x = px, y = py, nx = nx, ny = ny} end
+				if ok then hb.void_pull = {hero = hero, t = now, x = px, y = py, nx = nx, ny = ny,
+					ab = ar, cd = cd, charges = charges} end
 				return ok, cp, inst
 			end
 		end
@@ -17154,6 +17180,19 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 	if rule and rule.wheel then wheel_until = t + 1.25 end
 	local launch = t-traveled/spd
 	if previous then launch = math.min(previous.launch, launch) end
+	local source_idx = data.source and Entity.IsEntity(data.source) and Entity.GetIndex(data.source) or nil
+	if not data.source and previous and previous.source_idx and data.handle and previous.handle == data.handle
+		and t >= previous.t0 and t < previous.t_exp and previous.ux*ux + previous.uy*uy > 0.95
+		and math.abs(previous.spd - spd) <= spd * 0.05 then
+		local dt = t - previous.t0
+		local dx, dy = p.x - previous.x, p.y - previous.y
+		local sx, sy = previous.ox - start.x, previous.oy - start.y
+		local same_start = sx*sx + sy*sy < 32^2 or (previous.no_start and sx*ux + sy*uy >= 0 and math.abs(sx*uy - sy*ux) < 32)
+		if same_start and (p == previous or (dx*ux + dy*uy >= 0
+			and (dx - previous.vx*dt)^2 + (dy - previous.vy*dt)^2 < 32^2)) then
+			source_idx = previous.source_idx
+		end
+	end
 	active[id] = {
 		id=id, layer="lin", sh="capsule", handle=data.handle, wheel=rule and rule.wheel,
 		whoopie=whoopie, barrage=rule and rule.barrage==true, pugna_ray=rule and rule.pugna_ray,
@@ -17163,7 +17202,7 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 		dmax=(rule and rule.dmax) or 750, ability_name=rule and rule.ability,
 		hp_pct=rule and rule.hp_pct, blocked_by_immunity=rule and rule.blocked_by_immunity,
 		x=p.x, y=p.y, z=p.z or 0, ux=ux, uy=uy, vx=vx, vy=vy, spd=spd, dist=dist,
-		w=w, ew=rule and rule.ew, depth=rule and rule.depth, r=w, exact_tti=true, source_idx=data.source and Entity.IsEntity(data.source) and Entity.GetIndex(data.source) or nil,
+		w=w, ew=rule and rule.ew, depth=rule and rule.depth, r=w, exact_tti=true, source_idx=source_idx,
 		t0=t, t_hit=0, t_exp=t+math.min(12,dist/spd+0.45), label=short_label(name),
 	}
 end
@@ -41641,20 +41680,21 @@ function ext.void_phase_tick(hero, t)
 	end
 	if not plan.start and t - plan.cast > 0.55 then fight.void_phase = nil return false end
 	plan.start = plan.start or t
+	local waiting = t < (run.next_order or 0)
 	local x, y = fight.void_portal(plan, t, function(px, py, z)
 		local dest = Vector(px, py, z)
 		return not plates.tree_blocked_pt(px, py, 60) and spot.point_hazard(px, py) <= 0
 			and plates.blink_safe(dest, t) and clear_line(plan.pos, dest)
-	end)
+	end, waiting)
 	if x then
-		if t >= (run.next_order or 0) then
+		if not waiting then
 			plan.attempts = (plan.attempts or 0) + 1
 			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, Vector(x, y, plan.pos.z))
 			if redirected then plan.stopped = true
 			elseif issued == true then plan.done = true
 			elseif plan.attempts >= 2 then plan.stopped = true end
 		end
-		local retry = math.max(t + 0.05, run.next_order or 0)
+		local retry = waiting and run.next_order or math.max(t + 0.05, run.next_order or 0)
 		if not plan.done and not plan.stopped and retry <= plan.start + plan.phase - 0.12 then
 			run.next_think = math.min(run.next_think or retry, retry)
 		end
@@ -44722,6 +44762,17 @@ local OPTION_TITLES = {
 	rubick_buy_item_dark_carnival_tome_of_aghanim = {"Buy a Tome of Aghanim", "Купить Tome of Aghanim", "Книга Аганима", "Купить книгу Аганима", "Фолиант Аганима"},
 }
 local ITEM_BY_TITLE = {
+	["APEX RECIPE"] = "item_recipe_dc_apex",
+	["ARCANIST'S ARMOR RECIPE"] = "item_recipe_dc_arcanists_armor",
+	["IRONWOOD TREE RECIPE"] = "item_recipe_dc_ironwood_tree",
+	["RECIPE: APEX"] = "item_recipe_dc_apex",
+	["RECIPE: IRONWOOD TREE"] = "item_recipe_dc_ironwood_tree",
+	["RECIPE: VINDICATOR'S AXE"] = "item_recipe_dc_vindicators_axe",
+	["VERMILLION ROBE"] = "item_dc_vermillion_robe",
+	["VERMILLION ROBE RECIPE"] = "item_recipe_dc_vermillion_robe",
+	["VINDICATOR'S AXE RECIPE"] = "item_recipe_dc_vindicators_axe",
+	["РЕЦЕПТ: ARCANIST'S ARMOR"] = "item_recipe_dc_arcanists_armor",
+	["РЕЦЕПТ: VERMILLION ROBE"] = "item_recipe_dc_vermillion_robe",
 	["WIZARD HAT"] = "item_wizard_hat",
 	["WIZARD'S HAT"] = "item_wizard_hat",
 	["ШЛЯПА ВОЛШЕБНИКА"] = "item_wizard_hat",
@@ -44765,13 +44816,13 @@ local ITEM_BY_TITLE = {
 	["AGHANIM'S TOME"] = "item_dark_carnival_aghanims_tome",
 	["AIUSHTHA'S PENDANT"] = "item_dark_carnival_relic_holy_persuasion",
 	["ANCIENT GUARDIAN"] = "item_ancient_guardian",
-	["APEX"] = "item_apex",
+	["APEX"] = "item_dc_apex",
 	["ARCANE BLINK"] = "item_arcane_blink",
 	["ARCANE BLINK RECIPE"] = "item_recipe_arcane_blink",
 	["ARCANE BOOTS"] = "item_arcane_boots",
 	["ARCANE BOOTS RECIPE"] = "item_recipe_arcane_boots",
 	["ARCANE RING"] = "item_arcane_ring",
-	["ARCANIST'S ARMOR"] = "item_force_field",
+	["ARCANIST'S ARMOR"] = "item_dc_arcanists_armor",
 	["ARCTIC COAT"] = "item_dark_carnival_relic_arctic_coat",
 	["ARMLET OF MORDIGGIAN"] = "item_armlet",
 	["ARMLET OF MORDIGGIAN RECIPE"] = "item_recipe_armlet",
@@ -45050,7 +45101,7 @@ local ITEM_BY_TITLE = {
 	["IRON BRANCH"] = "item_branches",
 	["IRON TALON RECIPE"] = "item_recipe_iron_talon",
 	["IRONWOOD NUT"] = "item_foragers_stats",
-	["IRONWOOD TREE"] = "item_ironwood_tree",
+	["IRONWOOD TREE"] = "item_dc_ironwood_tree",
 	["ISHKAFEL'S KALEIDOSCOPE"] = "item_dark_carnival_relic_ishkafels_kaleidoscope",
 	["ITEM ACTIVE ABILITY"] = "item_dark_carnival_affix_item_active_bonus",
 	["ITEM BASE STATS"] = "item_dark_carnival_affix_item_stat_bonus",
@@ -45403,7 +45454,7 @@ local ITEM_BY_TITLE = {
 	["VEIL OF DISCORD"] = "item_veil_of_discord",
 	["VEIL OF DISCORD RECIPE"] = "item_recipe_veil_of_discord",
 	["VEILWALKER'S SHROUD"] = "item_dark_carnival_relic_veilwalkers_shroud",
-	["VINDICATOR'S AXE"] = "item_vindicators_axe",
+	["VINDICATOR'S AXE"] = "item_dc_vindicators_axe",
 	["VITAL TOADSTOOL"] = "item_foragers_health",
 	["VITALITY BOOSTER"] = "item_vitality_booster",
 	["VLADMIR'S OFFERING"] = "item_vladmir",
@@ -45567,6 +45618,36 @@ local ITEM_BY_TITLE = {
 }
 local GOLD_PER = {agi = 75, all = 112.5, armor = 125, attack_range = 8, attack_speed = 22.5, cast_range = 5, cdr = 120, damage = 50, evasion = 86.67, hp = 4, hp_regen = 140, int = 75, lifesteal = 50, magic_res = 50, mana = 3.2, mana_regen = 250, ms = 15, spell_amp = 70, spell_lifesteal = 45, status_res = 50, str = 75}
 local ITEM_DATA = {
+	item_dc_apex = {c = 7800, s = {all = 10, hp = 175, hp_regen = 3, armor = 6, mana_regen = 3, attack_speed = 20}, act = true, parts = {"item_dc_vambrace", "item_reaver", "item_recipe_dc_apex"}},
+	item_dc_arcanists_armor = {c = 8250, s = {hp = 250, all = 5, armor = 5, hp_regen = 15, magic_res = 30}, act = true, tex = "force_field", parts = {"item_consecrated_wraps", "item_pipe", "item_buckler", "item_recipe_dc_arcanists_armor"}},
+	item_dc_bandits_arbalest = {c = 5150, offer_only = true, parts = {"item_maelstrom", "item_blitz_knuckles", "item_recipe_dc_bandits_arbalest"}},
+	item_dc_bronze_legion_gauntlets = {c = 4205, offer_only = true, parts = {"item_armlet", "item_bracer", "item_recipe_dc_bronze_legion_gauntlets"}},
+	item_dc_cluster_bomb = {c = 4200, offer_only = true, parts = {"item_aether_lens", "item_chasm_stone", "item_recipe_dc_cluster_bomb"}},
+	item_dc_crusaders_sabatons = {c = 4350, offer_only = true, boots = true, parts = {"item_phase_boots", "item_vanguard", "item_recipe_dc_crusaders_sabatons"}},
+	item_dc_demolitionists_boots = {c = 7200, offer_only = true, boots = true, parts = {"item_arcane_boots", "item_octarine_core", "item_recipe_dc_demolitionists_boots"}},
+	item_dc_explosive_spring = {c = 3850, offer_only = true, parts = {"item_voodoo_mask", "item_kaya", "item_recipe_dc_explosive_spring"}},
+	item_dc_ironwood_tree = {c = 4100, offer_only = true, parts = {"item_kaya", "item_chasm_stone", "item_recipe_dc_ironwood_tree"}},
+	item_dc_mistwoods_striders = {c = 4325, offer_only = true, boots = true, parts = {"item_arcane_boots", "item_ancient_janggo", "item_recipe_dc_mistwoods_striders"}},
+	item_dc_pyrebrand = {c = 5700, offer_only = true, parts = {"item_radiance", "item_recipe_dc_pyrebrand"}},
+	item_dc_tesla_coil = {c = 3955, offer_only = true, parts = {"item_rod_of_atos", "item_null_talisman", "item_recipe_dc_tesla_coil"}},
+	item_dc_tomokan_ballista = {c = 4875, offer_only = true, parts = {"item_specialists_array", "item_falcon_blade", "item_recipe_dc_tomokan_ballista"}},
+	item_dc_vermillion_robe = {c = 9425, s = {hp = 300, hp_regen = 10, armor = 6, damage = 60, evasion = 25}, act = true, tex = "dark_carnival_game_mode/vermillion_robe", parts = {"item_radiance", "item_crimson_guard", "item_recipe_dc_vermillion_robe"}},
+	item_dc_vindicators_axe = {c = 6250, s = {agi = 20, damage = 60, attack_speed = 30, lifesteal = 22}, act = true, parts = {"item_mask_of_madness", "item_demon_edge", "item_yasha", "item_recipe_dc_vindicators_axe"}},
+	item_recipe_dc_apex = {c = 3000},
+	item_recipe_dc_arcanists_armor = {c = 1500},
+	item_recipe_dc_bandits_arbalest = {c = 1200},
+	item_recipe_dc_bronze_legion_gauntlets = {c = 1200},
+	item_recipe_dc_cluster_bomb = {c = 1200},
+	item_recipe_dc_crusaders_sabatons = {c = 1200},
+	item_recipe_dc_demolitionists_boots = {c = 600},
+	item_recipe_dc_explosive_spring = {c = 1200},
+	item_recipe_dc_ironwood_tree = {c = 1200},
+	item_recipe_dc_mistwoods_striders = {c = 1200},
+	item_recipe_dc_pyrebrand = {c = 1000},
+	item_recipe_dc_tesla_coil = {c = 1200},
+	item_recipe_dc_tomokan_ballista = {c = 1200},
+	item_recipe_dc_vermillion_robe = {c = 1000},
+	item_recipe_dc_vindicators_axe = {c = 250},
 	item_abyssal_blade = {c = 6150, s = {agi = 15, damage = 35, str = 30}, e = "a", act = true, parts = {"item_basher", "item_dragon_lance", "item_recipe_abyssal_blade"}},
 	item_aeon_disk = {c = 3000, s = {hp = 250, mana = 300, status_res = 75}, parts = {"item_vitality_booster", "item_energy_booster", "item_recipe_aeon_disk"}},
 	item_aether_lens = {c = 2100, s = {cast_range = 200, mana = 300, mana_regen = 2.5}, parts = {"item_energy_booster", "item_void_stone", "item_recipe_aether_lens"}},
@@ -46865,13 +46946,13 @@ local function match_craftable_from_inv(price, counts, used_names)
 	if not (counts and price and price >= 0) then return nil, {} end
 	local match_name, match_parts, weak_name, weak_parts, weak_dup
 	for cname, d in pairs(ITEM_DATA) do
-		if d and d.parts and #d.parts >= 1
+		if d and not d.offer_only and d.parts and #d.parts >= 1
 			and B.same_count(counts, cname) == 0 and not (used_names and used_names[cname]) then
 			local need = {}
 			local non_rec = 0
 			local parts_cost = 0
 			local has_recipe = false
-			for _, p in ipairs(d.parts) do
+			for _, p in ipairs(B.recipe_parts(cname, counts)) do
 				if p:find("^item_recipe_") then
 					has_recipe = true
 				else
@@ -47117,9 +47198,11 @@ local function read_craftable_specials(specials, counts)
 		local unique_price = price_counts[cb.price] == 1
 		if not unique_price and (not item_name or named_counts[item_name .. ":" .. cb.price] ~= 1) then goto next_craft end
 		if item_name and ITEM_DATA[item_name] and ITEM_DATA[item_name].parts then
-			for _, pp in ipairs(ITEM_DATA[item_name].parts) do
-				if not pp:find("^item_recipe_") and B.same_count(counts or {}, pp) > 0 then
+			local used = {}
+			for _, pp in ipairs(B.recipe_parts(item_name, counts or {})) do
+				if not pp:find("^item_recipe_") and B.same_count(counts, pp) > (used[pp] or 0) then
 					consumed[#consumed + 1] = pp
+					if B.RECIPE_VARIANTS[item_name] then used[pp] = (used[pp] or 0) + 1 end
 				end
 			end
 		elseif not item_name then
@@ -47154,7 +47237,7 @@ local function read_craftable_specials(specials, counts)
 		local boot_br = B.owned_boot_branch and B.owned_boot_branch(counts) or nil
 		local sv = B.stats_view()
 		for cname, d in pairs(ITEM_DATA) do
-			if d and d.parts and #d.parts >= 2 and not have_craft[cname]
+			if d and not d.offer_only and d.parts and #d.parts >= 2 and not have_craft[cname]
 				and not (B.NEVER_BUY and B.NEVER_BUY[cname])
 				and not (B.EARLY_JUNK and B.EARLY_JUNK[cname])
 				and not (B.DUAL_SWORDS[cname] and B.dual_blocks_trident(cname, sv))
@@ -47166,7 +47249,8 @@ local function read_craftable_specials(specials, counts)
 				local rec_p, need_ok, non_rec_n, parts_sum = nil, true, 0, 0
 				local rem = {}
 				for ok, oc in pairs(counts) do rem[ok] = oc end
-				for _, p in ipairs(d.parts) do
+				local parts = B.recipe_parts(cname, counts)
+				for _, p in ipairs(parts) do
 					if p:find("^item_recipe_") then
 						if rec_p then need_ok = false; break end
 						rec_p = p
@@ -47204,7 +47288,7 @@ local function read_craftable_specials(specials, counts)
 					end
 					if rid then
 						local cons = {}
-						for _, p in ipairs(d.parts) do
+						for _, p in ipairs(parts) do
 							if not p:find("^item_recipe_") then cons[#cons + 1] = p end
 						end
 						have_craft[cname] = true
@@ -47606,6 +47690,7 @@ B.ORACLE_ATTACK = "yasha sange_and_yasha yasha_and_kaya maelstrom mjollnir lesse
 B.ORACLE_CORE = "kaya_and_sange ultimate_scepter octarine_core bloodstone shivas_guard dc_spell_prism dc_timeless_relic"
 B.HW_PROC = "maelstrom mjollnir desolator lesser_crit greater_crit monkey_king_bar hydras_breath daedalus javelin demon_edge mithril_hammer broadsword"
 B.RECIPE_VARIANTS = {
+	item_dc_apex = {item_mystic_staff = {"item_dc_vambrace", "item_mystic_staff", "item_recipe_dc_apex"}, item_eagle = {"item_dc_vambrace", "item_eagle", "item_recipe_dc_apex"}},
 	item_power_treads = {item_robe = {"item_boots", "item_gloves", "item_robe"}, item_boots_of_elves = {"item_boots", "item_gloves", "item_boots_of_elves"}},
 	item_dc_vambrace = {item_null_talisman = {"item_null_talisman", "item_null_talisman", "item_recipe_dc_vambrace"}, item_wraith_band = {"item_wraith_band", "item_wraith_band", "item_recipe_dc_vambrace"}},
 }
@@ -48336,25 +48421,53 @@ function B.same_count(counts, name)
 	return n > 0 and n or 0
 end
 
-function B.is_part_of(part, parent, depth)
+function B.recipe_parts(id, counts, candidate)
+	local d = ITEM_DATA[id]
+	local variants = B.RECIPE_VARIANTS[id]
+	if not variants or not d or not d.parts then return d and d.parts or {} end
+	local best, complete, paid, preferred, key
+	local stock = counts or {}
+	local function consider(parts, tag)
+		local used, full, cost, match = {}, true, 0, false
+		for _, part in ipairs(parts) do
+			if not part:find("^item_recipe_") then
+				local n = (used[part] or 0) + 1
+				used[part] = n
+				if not counts and stock[part] == nil then stock[part] = B.count_owned(part) end
+				local have = B.same_count(stock, part)
+				if have >= n then cost = cost + B.item_cost(part, 0) else full = false end
+				if candidate and B.same_item(part, candidate) then match = true end
+			end
+		end
+		if best then
+			if full ~= complete then
+				if not full then return end
+			elseif cost ~= paid then
+				if cost < paid then return end
+			elseif match ~= preferred then
+				if not match then return end
+			elseif tag >= key then return end
+		end
+		best, complete, paid, preferred, key = parts, full, cost, match, tag
+	end
+	consider(d.parts, "")
+	for tag, parts in pairs(variants) do consider(parts, tag) end
+	return best
+end
+
+function B.is_part_of(part, parent, depth, counts)
 	depth = depth or 1
 	if depth > 4 or not (part and parent) then return false, nil end
 	local d = ITEM_DATA[parent]
 	if not (d and d.parts) then return false, nil end
-	for _, p in ipairs(d.parts) do
+	local parts = B.recipe_parts(parent, counts, part)
+	for _, p in ipairs(parts) do
 		if B.same_item(p, part) then return true, depth end
 	end
-	for key, row in pairs(B.RECIPE_VARIANTS[parent] or {}) do
-		if B.count_owned(key) > 0 then
-			for _, p in ipairs(row) do
-				if B.same_item(p, part) then return true, depth end
-			end
-		end
-	end
 	if depth < 4 then
-		for _, p in ipairs(d.parts) do
+		for _, p in ipairs(parts) do
 			if not p:find("^item_recipe_") then
-				local ok, found_d = B.is_part_of(part, p, depth + 1)
+				local ok, found_d = B.is_part_of(part, p, depth + 1, counts)
 				if ok then return true, found_d end
 			end
 		end
@@ -48368,7 +48481,7 @@ B.DISASM_FOR = {item_dc_trident = B.DUAL_SWORDS, item_satanic = {item_mask_of_ma
 function B.part_wanted(name)
 	for _, id in ipairs(plan().items or {}) do
 		if B.same_item(id, name) then return true end
-		for _, p in ipairs(id and ITEM_DATA[id] and ITEM_DATA[id].parts or {}) do
+		for _, p in ipairs(B.recipe_parts(id, nil, name)) do
 			if p == name then return true end
 		end
 	end
@@ -48443,11 +48556,12 @@ function B.core_part_of(name, v, counts)
 	local function consider(cname, sh)
 		if B.same_count(counts, cname) > 0 or B.dazzle_crit(cname) then return end
 		if B.DUAL_SWORDS[cname] and B.eats_reserved(cname, v) then return end
-		local ok, depth = B.is_part_of(name, cname, 1)
+		local ok, depth = B.is_part_of(name, cname, 1, counts)
 		if not ok then return end
 		local cd = ITEM_DATA[cname]
+		if cd and cd.offer_only then return end
 		local is_boot = cd and cd.boots == true or false
-		if is_boot and owned_boot_c >= 900 and owned_boot_name and not B.is_part_of(owned_boot_name, cname, 1) then
+		if is_boot and owned_boot_c >= 900 and owned_boot_name and not B.is_part_of(owned_boot_name, cname, 1, counts) then
 			return
 		end
 		local eff = sh * (depth == 1 and 1.0 or (depth == 2 and 0.62 or 0.40)) + (is_boot and 0.08 or 0)
@@ -48520,6 +48634,7 @@ function B.owned_boot_branch(counts)
 		if cnt > 0 then
 			if on == "item_guardian_greaves" or on == "item_boots_of_bearing" or on == "item_dc_boots_of_bearing"
 				or on == "item_berserkers_sabatons" or on == "item_slippers_of_the_abyss"
+				or on == "item_dc_mistwoods_striders" or on == "item_dc_crusaders_sabatons" or on == "item_dc_demolitionists_boots"
 				or on == "item_treads_of_ermacor" or on == "item_dc_force_boots" or on == "item_travel_boots_2" then
 				return "t3_done", true
 			end
@@ -48610,8 +48725,8 @@ function B.pair_upgrade_info(name, counts, v)
 			end
 		end
 		local d = ITEM_DATA[cname]
-		if not (d and d.parts and #d.parts >= 2) then return false end
-		if d.boots and owned_boot_c >= 900 and owned_boot and not B.is_part_of(owned_boot, cname, 1) then
+		if not (d and d.parts and #d.parts >= 2) or d.offer_only then return false end
+		if d.boots and owned_boot_c >= 900 and owned_boot and not B.is_part_of(owned_boot, cname, 1, counts) then
 			return false
 		end
 		local rem = {}
@@ -48619,7 +48734,7 @@ function B.pair_upgrade_info(name, counts, v)
 		local matched_self = false
 		local has_real_sib, best_sib, best_sib_c = false, nil, 0
 		local missing_other, has_recipe = 0, false
-		for _, p in ipairs(d.parts) do
+		for _, p in ipairs(B.recipe_parts(cname, counts, name)) do
 			if p:find("^item_recipe_") then
 				has_recipe = true
 			elseif not matched_self and B.same_item(p, name) then
@@ -49531,7 +49646,7 @@ function B.has_pending_upgrades(state, v)
 			local is_raw_or_semi = B.is_raw_component(owned) or (B.SEMI_COMPONENTS and B.SEMI_COMPONENTS[owned] == true)
 			local found_upg = false
 			for parent, pd in pairs(ITEM_DATA) do
-				if parent ~= owned and pd and pd.parts and #pd.parts > 0
+				if parent ~= owned and pd and not pd.offer_only and pd.parts and #pd.parts > 0
 					and not B.NEVER_BUY[parent] and not B.EARLY_JUNK[parent]
 					and not (B.REMOVED_742 and B.REMOVED_742[parent])
 					and not (parent == "item_trident" and ITEM_DATA.item_dc_trident) then
@@ -49541,7 +49656,7 @@ function B.has_pending_upgrades(state, v)
 							and (B.is_wrong_boot_sibling(owned, boot_br, counts) or B.is_wrong_boot_sibling(parent, boot_br, counts))
 						local uses_owned = false
 						if not boot_conflict then
-							for _, part in ipairs(pd.parts) do
+							for _, part in ipairs(B.recipe_parts(parent, counts, owned)) do
 								if B.same_item(part, owned) then uses_owned = true; break end
 							end
 						end
@@ -51104,7 +51219,7 @@ function B.paid_toward(id, counts)
 		local d = ITEM_DATA[x]
 		if depth > 5 or not (d and d.parts) then return 0 end
 		local sum = 0
-		for _, part in ipairs(d.parts) do
+		for _, part in ipairs(B.recipe_parts(x, pool)) do
 			if not part:find("^item_recipe_") then
 				local key
 				for k, n in pairs(pool) do
@@ -51126,15 +51241,15 @@ function B.paid_toward(id, counts)
 	return math.min(walk(id, 1), B.item_cost(id, 0))
 end
 
-function B.all_parts(id, out, depth)
+function B.all_parts(id, out, depth, counts)
 	out = out or {}
 	depth = depth or 1
 	local d = ITEM_DATA[id]
 	if depth > 4 or not (d and d.parts) then return out end
-	for _, part in ipairs(d.parts) do
+	for _, part in ipairs(B.recipe_parts(id, counts)) do
 		if not part:find("^item_recipe_") then
 			out[#out + 1] = part
-			B.all_parts(part, out, depth + 1)
+			B.all_parts(part, out, depth + 1, counts)
 		end
 	end
 	return out
@@ -51228,7 +51343,7 @@ function B.adaptive_gain(o, g, rep, c, state)
 	local id = o.item
 	if not c.metrics or not id or not ITEM_DATA[id] or g <= 0 or (o.kind and o.kind ~= "offer" and o.kind ~= "craft") or o.is_ach_relic then return g end
 	local removed, used = {}, {}
-	for _, part in ipairs(ITEM_DATA[id].parts or {}) do
+	for _, part in ipairs(B.recipe_parts(id, state.counts)) do
 		if B.same_count(state.counts, part) > (used[part] or 0) then
 			used[part] = (used[part] or 0) + 1
 			removed[#removed + 1] = part
@@ -51321,7 +51436,7 @@ function B.plan_six(c, state, options, money)
 		if not done then
 			if B.NEVER_BUY[id] then return end
 			for key, n in pairs(state.counts) do
-				if n > 0 and key ~= id and B.is_part_of(id, key) then return end
+				if n > 0 and key ~= id and B.is_part_of(id, key, 1, state.counts) then return end
 			end
 		end
 		local row = {id = id, base = w, reason = why, done = done}
@@ -51365,7 +51480,8 @@ function B.plan_six(c, state, options, money)
 	for _, r in ipairs(pool) do
 		local clash = false
 		for _, s in ipairs(p.slots) do
-			if B.same_item(s.id, r.id) or (ITEM_DATA[s.id].boots and ITEM_DATA[r.id].boots) or B.is_part_of(s.id, r.id) or B.is_part_of(r.id, s.id) then
+			if B.same_item(s.id, r.id) or (ITEM_DATA[s.id].boots and ITEM_DATA[r.id].boots)
+				or B.is_part_of(s.id, r.id, 1, state.counts) or B.is_part_of(r.id, s.id, 1, state.counts) then
 				clash = true
 				break
 			end
@@ -51381,7 +51497,7 @@ function B.plan_six(c, state, options, money)
 		if not r.done then
 			forecast = forecast + r.cost
 			r.visits = math.ceil(math.max(0, forecast - money) / income)
-			for _, part in ipairs(B.all_parts(r.id)) do
+			for _, part in ipairs(B.all_parts(r.id, nil, nil, state.counts)) do
 				if not p.path[part] then p.path[part] = r end
 			end
 			local score = r.weight + (r.paid > 0 and 24 or 0) + (prices[r.id] and 10 or 0)

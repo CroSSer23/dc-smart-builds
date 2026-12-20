@@ -70,7 +70,7 @@ function B.plan_six(c, state, options, money)
 		if not done then
 			if B.NEVER_BUY[id] then return end
 			for key, n in pairs(state.counts) do
-				if n > 0 and key ~= id and B.is_part_of(id, key) then return end
+				if n > 0 and key ~= id and B.is_part_of(id, key, 1, state.counts) then return end
 			end
 		end
 		local row = {id = id, base = w, reason = why, done = done}
@@ -114,7 +114,8 @@ function B.plan_six(c, state, options, money)
 	for _, r in ipairs(pool) do
 		local clash = false
 		for _, s in ipairs(p.slots) do
-			if B.same_item(s.id, r.id) or (ITEM_DATA[s.id].boots and ITEM_DATA[r.id].boots) or B.is_part_of(s.id, r.id) or B.is_part_of(r.id, s.id) then
+			if B.same_item(s.id, r.id) or (ITEM_DATA[s.id].boots and ITEM_DATA[r.id].boots)
+				or B.is_part_of(s.id, r.id, 1, state.counts) or B.is_part_of(r.id, s.id, 1, state.counts) then
 				clash = true
 				break
 			end
@@ -130,7 +131,7 @@ function B.plan_six(c, state, options, money)
 		if not r.done then
 			forecast = forecast + r.cost
 			r.visits = math.ceil(math.max(0, forecast - money) / income)
-			for _, part in ipairs(B.all_parts(r.id)) do
+			for _, part in ipairs(B.all_parts(r.id, nil, nil, state.counts)) do
 				if not p.path[part] then p.path[part] = r end
 			end
 			local score = r.weight + (r.paid > 0 and 24 or 0) + (prices[r.id] and 10 or 0)

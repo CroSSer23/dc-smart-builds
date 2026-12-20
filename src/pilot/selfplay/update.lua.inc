@@ -23,20 +23,21 @@ function ext.void_phase_tick(hero, t)
 	end
 	if not plan.start and t - plan.cast > 0.55 then fight.void_phase = nil return false end
 	plan.start = plan.start or t
+	local waiting = t < (run.next_order or 0)
 	local x, y = fight.void_portal(plan, t, function(px, py, z)
 		local dest = Vector(px, py, z)
 		return not plates.tree_blocked_pt(px, py, 60) and spot.point_hazard(px, py) <= 0
 			and plates.blink_safe(dest, t) and clear_line(plan.pos, dest)
-	end)
+	end, waiting)
 	if x then
-		if t >= (run.next_order or 0) then
+		if not waiting then
 			plan.attempts = (plan.attempts or 0) + 1
 			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, Vector(x, y, plan.pos.z))
 			if redirected then plan.stopped = true
 			elseif issued == true then plan.done = true
 			elseif plan.attempts >= 2 then plan.stopped = true end
 		end
-		local retry = math.max(t + 0.05, run.next_order or 0)
+		local retry = waiting and run.next_order or math.max(t + 0.05, run.next_order or 0)
 		if not plan.done and not plan.stopped and retry <= plan.start + plan.phase - 0.12 then
 			run.next_think = math.min(run.next_think or retry, retry)
 		end

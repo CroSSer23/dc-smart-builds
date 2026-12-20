@@ -30,6 +30,7 @@ B.ORACLE_ATTACK = "yasha sange_and_yasha yasha_and_kaya maelstrom mjollnir lesse
 B.ORACLE_CORE = "kaya_and_sange ultimate_scepter octarine_core bloodstone shivas_guard dc_spell_prism dc_timeless_relic"
 B.HW_PROC = "maelstrom mjollnir desolator lesser_crit greater_crit monkey_king_bar hydras_breath daedalus javelin demon_edge mithril_hammer broadsword"
 B.RECIPE_VARIANTS = {
+	item_dc_apex = {item_mystic_staff = {"item_dc_vambrace", "item_mystic_staff", "item_recipe_dc_apex"}, item_eagle = {"item_dc_vambrace", "item_eagle", "item_recipe_dc_apex"}},
 	item_power_treads = {item_robe = {"item_boots", "item_gloves", "item_robe"}, item_boots_of_elves = {"item_boots", "item_gloves", "item_boots_of_elves"}},
 	item_dc_vambrace = {item_null_talisman = {"item_null_talisman", "item_null_talisman", "item_recipe_dc_vambrace"}, item_wraith_band = {"item_wraith_band", "item_wraith_band", "item_recipe_dc_vambrace"}},
 }
