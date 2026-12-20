@@ -1,0 +1,221 @@
+function H.on_unit_animation(data)
+	if shared.in_airlock or not (data and data.unit) then return end
+	local npc = data.unit
+	if not (Entity.IsEntity(npc) and Entity.IsNPC(npc) and Entity.IsAlive(npc)) then return end
+	if is_ally_npc(npc) then return end
+	local ok_p, np = pcall(Entity.GetAbsOrigin, npc)
+	if not (ok_p and np) then return end
+	local dx, dy = np.x - hero_x, np.y - hero_y
+	local scan_range = safe_uname(npc)=="npc_dota_morphling_automaton" and 3200 or 1900
+	if dx * dx + dy * dy > scan_range^2 then return end
+	local idx = Entity.GetIndex(npc)
+	local t = gt_now()
+	local slots = slot_abilities(npc, t)
+	for si = 1, #slots do
+		local ok_a, ab = pcall(NPC.GetAbilityByIndex, npc, slots[si])
+		if ok_a and ab and Entity.IsAbility(ab) then
+			local ok_ph, in_ph = pcall(Ability.IsInAbilityPhase, ab)
+			local ok_ch, in_ch = pcall(Ability.IsChannelling, ab)
+			if (ok_ph and in_ph) or (ok_ch and in_ch) then
+				local ok_an, anm = pcall(Ability.GetName, ab)
+				local kv = ok_an and cast_spec(anm, ab)
+				if kv and register_cast_hazard(npc, idx, np, anm, kv, ok_ch and in_ch, t) then
+					return
+				end
+			end
+		end
+	end
+end
+
+function H.on_unit_animation_end(data)
+	if not (data and data.unit) then return end
+	local u = data.unit
+	local ok_i, idx = pcall(Entity.GetIndex, u)
+	if not (ok_i and idx) then return end
+	local exact_id = "cast:" .. tostring(idx)
+	local pref = exact_id .. ":"
+	for id, hz in pairs(active) do
+		if hz.layer == "cast" and (id == exact_id or id:sub(1, #pref) == pref) then
+			local still_busy = false
+			if Entity.IsEntity(u) and Entity.IsAlive(u) then
+				local slots = slot_abilities(u, gt_now())
+				for si = 1, #slots do
+					local ok_a, ab = pcall(NPC.GetAbilityByIndex, u, slots[si])
+					if ok_a and ab and Entity.IsAbility(ab) then
+						local ok_ph, in_ph = pcall(Ability.IsInAbilityPhase, ab)
+						local ok_ch, in_ch = pcall(Ability.IsChannelling, ab)
+						if (ok_ph and in_ph) or (ok_ch and in_ch) then still_busy = true; break end
+					end
+				end
+			end
+			if not still_busy and not (hz.sh=="donut" and gt_now()>=hz.t0-0.05) then active[id] = nil end
+		end
+	end
+end
+
+function H.on_npc_dying(npc)
+	if not npc then return end
+	local ok_i, idx = pcall(Entity.GetIndex, npc)
+	if not (ok_i and idx) then return end
+	elite_death(npc, idx)
+	moving_ents[idx] = nil
+	active["unit:" .. tostring(idx)] = nil
+	active["aura:" .. tostring(idx)] = nil
+	active["song:"..tostring(idx)]=nil
+	active["infest:" .. tostring(idx)] = nil
+	active["drain:" .. tostring(idx)] = nil
+	local exact_id = "cast:" .. tostring(idx)
+	local pref = exact_id .. ":"
+	for id, hz in pairs(active) do
+		if hz.layer == "cast" and (id == exact_id or id:sub(1, #pref) == pref) then
+			active[id] = nil
+		end
+	end
+end
+
+function H.siphon_reach(hero, npc, idx, p, hpos, t)
+	local key = "siphon_reach:" .. idx
+	local ab = NPC.GetAbility(npc, "dark_carnival_death_prophet_spirit_siphon")
+	local d2 = (p.x - hpos.x) ^ 2 + (p.y - hpos.y) ^ 2
+	if d2 > 932 ^ 2 or active["drain:" .. idx] or not (ab and Entity.IsAbility(ab)) or Ability.IsHidden(ab)
+		or NPC.IsStunned(npc) or NPC.HasState(npc, Enum.ModifierState.MODIFIER_STATE_SILENCED)
+		or NPC.HasState(npc, Enum.ModifierState.MODIFIER_STATE_HEXED) or (Ability.GetLevel(ab) or 0) < 1 then
+		active[key] = nil
+		return
+	end
+	local healthy = Entity.GetHealth(hero) > 0.58 * Entity.GetMaxHealth(hero)
+	local cd = Ability.GetCooldown(ab) or 0
+	local ranged = NPC.IsRanged(hero)
+	local reach = ranged and (NPC.GetAttackRange(hero) or 0) or 0
+	local ms = math.max(145, math.min(650, NPC.GetMoveSpeed(hero) or 330))
+	local warn = math.max(0.27, math.min(1.70, 0.18 + (552 - math.sqrt(d2)) / ms))
+	local h = active[key]
+	local retreat = h and h.src_ent == npc and t >= h.t0 and t <= h.t_exp and cd <= 1.70 and d2 <= 567 ^ 2
+	if not Ability.IsInAbilityPhase(ab) and ((cd > warn and not retreat) or (healthy and not ranged)
+		or (healthy and reach < 525 and d2 > 360 ^ 2 and not retreat)) then
+		active[key] = nil
+		return
+	end
+	if not h or h.src_ent ~= npc then
+		h = {id = key, layer = "guard", sh = "zone", t = TIER_HEAVY, dt = "magic", bkb = false, cc = false, dmax = 0,
+			src_ent = npc, source_idx = idx, guarded = true, precaution = true, exact_tti = false, t_hit = 0, label = "siphon_range"}
+		active[key] = h
+	end
+	h.r, h.x, h.y, h.z, h.t0, h.t_exp = healthy and 496 or 537, p.x, p.y, p.z or 0, t, t + 0.18
+end
+
+function H.kidnap_reach(hero, npc, idx, p, hpos, t, npcs)
+	local key = "kidnap:" .. idx
+	local ab = NPC.GetAbility(npc, "dark_carnival_broodmother_kidnap")
+	if (p.x - hpos.x) ^ 2 + (p.y - hpos.y) ^ 2 > 710 ^ 2 or not (ab and Entity.IsAbility(ab))
+		or NPC.IsStunned(npc) or NPC.HasState(npc, Enum.ModifierState.MODIFIER_STATE_SILENCED)
+		or (Ability.GetLevel(ab) or 0) < 1 or (Ability.GetCooldown(ab) or 0) > 0.22 then
+		active[key] = nil
+		return
+	end
+	local melee = not NPC.IsRanged(hero) or (NPC.GetAttackRange(hero) or 0) < 350
+	if melee and Entity.GetHealth(hero) >= Entity.GetMaxHealth(hero) * 0.52 then
+		local adds = 0
+		for i = 1, #npcs do
+			local u = npcs[i]
+			if u ~= npc and Entity.IsEntity(u) and Entity.IsAlive(u) and not Entity.IsDormant(u) then
+				local q = Entity.GetAbsOrigin(u)
+				if q and (q.x - hpos.x) ^ 2 + (q.y - hpos.y) ^ 2 < 550 ^ 2 and not (NPC.GetUnitName(u) or ""):find("broodmother_egg", 1, true) then
+					adds = adds + 1
+					if adds >= 3 then break end
+				end
+			end
+		end
+		if adds < 3 then active[key] = nil return end
+	end
+	local h = active[key]
+	if not h or h.src_ent ~= npc then
+		h = {id = key, layer = "guard", sh = "zone", t = TIER_HEAVY, dt = "phys", bkb = true, cc = true, dmax = 0, precaution = true,
+			src_ent = npc, source_idx = idx, guarded = true, exact_tti = false, t_hit = 0, label = "kidnap_range"}
+		active[key] = h
+	end
+	h.r, h.x, h.y, h.z, h.t0, h.t_exp = melee and 348 or 288, p.x, p.y, p.z or 0, t, t + 0.17
+end
+
+function H.finale_clearance(hero, npc, idx, p, t)
+	local key = "cog_center:" .. idx
+	local h = active[key]
+	if h and (h.src_ent ~= npc or t < h.t0) then active[key], h = nil, nil end
+	local volley = false
+	local wheel = NPC.GetAbility(npc, "dark_carnival_cogliacci_wheel_of_wonder")
+	local ball = NPC.GetAbility(npc, "dark_carnival_cogliacci_bounce_attack")
+	if (wheel and (Ability.IsInAbilityPhase(wheel) or Ability.IsChannelling(wheel)))
+		or (ball and (Ability.IsInAbilityPhase(ball) or Ability.IsChannelling(ball))) then volley = true end
+	if not volley then
+		for i = 1, #active_list do
+			local w = active_list[i]
+			if (w.wheel or w.bounce) and w.x and w.y and (not w.t_exp or t < w.t_exp) then
+				local el = math.max(0, t - (w.t0 or t))
+				local dx, dy = w.x + (w.vx or 0) * el - p.x, w.y + (w.vy or 0) * el - p.y
+				local spent = w.wheel and w.sh == "capsule" and w.spd and w.dist and el * w.spd > w.dist
+				if not spent and dx * dx + dy * dy <= 820 ^ 2 then volley = true break end
+			end
+		end
+	end
+	if not volley and (not h or t >= h.t_exp) then active[key] = nil return end
+	if not h then
+		h = {id = key, layer = "guard", sh = "zone", t = TIER_HEAVY, dt = "pure", bkb = true, dmax = 0, precaution = true,
+			src_ent = npc, source_idx = idx, guarded = true, finale_center = true, exact_tti = false, t0 = t, t_hit = 0, label = "cog_clearance"}
+		active[key] = h
+	end
+	if volley then h.t_exp = math.max(h.t_exp or 0, t + 0.26) end
+	h.r = NPC.IsRanged(hero) and math.min(390, math.max(235, (NPC.GetAttackRange(hero) or 400) - 125)) or 196
+	h.x, h.y, h.z = p.x, p.y, p.z or 0
+end
+
+function H.precaution(hero, npc, idx, p, un_s, hpos, t, npcs)
+	if carriers[npc] == nil then H.elite_threat(npc) end
+	local pw = shared.dc_precaution_ui
+	if not (pw and pw:Get()) then return end
+	if un_s == "npc_dota_dark_carnival_death_prophet" then
+		H.siphon_reach(hero, npc, idx, p, hpos, t)
+	elseif un_s == "npc_dota_dark_carnival_broodmother" then
+		H.kidnap_reach(hero, npc, idx, p, hpos, t, npcs)
+	elseif un_s == "npc_dota_boss_cogliacci" or un_s == "npc_dota_practice_cogliacci" then
+		H.finale_clearance(hero, npc, idx, p, t)
+	end
+end
+
+function H.infest_party(hero, t)
+	local mine = false
+	local ok_m, mods = pcall(NPC.GetModifiers, hero)
+	if ok_m and type(mods) == "table" then
+		for i = 1, #mods do
+			local ok_n, n = pcall(Modifier.GetName, mods[i])
+			local l = ok_n and type(n) == "string" and n:lower() or ""
+			if l:find("infest", 1, true) and not l:find("modifier_life_stealer_infest", 1, true)
+				and not l:find("cooldown", 1, true) and not l:find("ready", 1, true) and not l:find("intrinsic", 1, true)
+				and not l:find("immunity", 1, true) and not l:find("counter", 1, true) then
+				mine = true
+				break
+			end
+		end
+	end
+	local zones = H.infest_zones
+	if not zones then zones = {}; H.infest_zones = zones end
+	local gen = (H.infest_gen or 0) + 1
+	H.infest_gen = gen
+	if mine and Heroes and Heroes.GetAll then
+		for _, mate in ipairs(Heroes.GetAll() or {}) do
+			if mate ~= hero and Entity.IsEntity(mate) and Entity.IsAlive(mate) and not Entity.IsDormant(mate)
+				and Entity.GetTeamNum(mate) == hero_team and not NPC.IsIllusion(mate) then
+				local mp = Entity.GetAbsOrigin(mate)
+				local id = "infest_party:" .. tostring(Entity.GetIndex(mate))
+				local z = zones[id] or {id = id, layer = "guard", sh = "zone", t = TIER_LETHAL, dt = "none", dmax = 0, cc = false, bkb = true,
+					guarded = true, infest = true, self_host = true, precaution = true, exact_tti = false, t_hit = 0, label = "ls_infest_self",
+					ability_name = "dark_carnival_life_stealer_automaton_infest"}
+				z.x, z.y, z.z, z.r, z.src_ent, z.t0, z.t_exp, z.gen = mp.x, mp.y, mp.z or 0, 500, mate, t, t + 0.35, gen
+				zones[id], active[id] = z, z
+			end
+		end
+	end
+	for id, z in pairs(zones) do
+		if z.gen ~= gen then active[id], zones[id] = nil, nil end
+	end
+end
+

@@ -1,0 +1,301 @@
+	local function move(x, y, label)
+		set_task(label)
+		run.swing = nil
+		if NPC.IsStunned(hero) then return true end
+		local a = math.atan(y - hy, x - hx)
+		local mv = run.mv
+		if not (mv and mv.a and math.abs(math.atan(math.sin(a - mv.a), math.cos(a - mv.a))) < math.rad(40)) then
+			run.mv = {x = hx, y = hy, t = t, a = a}
+		end
+		run.mv.escape = (label == "retreat" or label == "evade" or label == "breakout") and hp <= 0.34 and (x - hx) ^ 2 + (y - hy) ^ 2 > 95 ^ 2
+		run.spot = {x = x, y = y, until_t = t + 0.6}
+		local dest = Vector(x, y, pos.z)
+		if not plates.combat_move_active(hero, run.last_move, dest, t) then
+			if order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest) ~= false then
+				run.last_move = {pos = dest, attack = false, stamped = true, task = run.task, room = run.encounter, sent_t = t, until_t = t + 1, attack_target = focus and focus.npc}
+			end
+		end
+		return true
+	end
+
+	local allow_mul = easy_pack and (careful and 1.25 or 1.55)
+		or (boss_fight_mode and (careful and 2.0 or 3.0))
+		or (hp >= (careful and 0.82 or 0.78) and (careful and 1.15 or 1.30))
+		or (hp >= 0.45 and (careful and 0.92 or 1.04))
+		or (careful and 0.78 or 0.92)
+	if has_sustain and hp >= 0.42 then allow_mul = allow_mul + 0.22 end
+	local allowance = limit * allow_mul * bold
+	if t - (run.revived or -99) < 3 or evade then allowance = 0 end
+	local blocked, ring_walls = 0, 0
+	local close_u = {}
+	for i = 1, #units do
+		local u = units[i]
+		local ux, uy = u.x - hx, u.y - hy
+		local lim = 240 + (u.hull or 24)
+		if ux * ux + uy * uy < lim * lim then close_u[#close_u + 1] = u end
+	end
+	local rcos, rsin = RING.cos, RING.sin
+	for i = 1, #RING do
+		local px, py = hx + rcos[i] * 150, hy + rsin[i] * 150
+		local shut = not plates.grid_ok(px, py, pos.z) or plates.tree_blocked_pt(px, py, 62)
+		if shut then
+			ring_walls = ring_walls + 1
+		else
+			for j = 1, #close_u do
+				local u = close_u[j]
+				local dx, dy = px - u.x, py - u.y
+				local lim = 90 + (u.hull or 24)
+				if dx * dx + dy * dy < lim * lim then shut = true break end
+			end
+		end
+		if shut then blocked = blocked + 1 end
+	end
+	local close_n, press = plates.pressure_ring(pos, units)
+	local boxed = press >= 2 and (stuck_bodies or (ring_walls >= 3 and blocked >= 6)
+		or (press >= 3 and blocked >= 8 and (ranged or hp < 0.75 or press >= 4)))
+	trapped = is_rooted or (not exit_rush and not fight.brawl and boxed)
+	if trapped then kiting_now, cast_max_cp = false, nil end
+	run.dbg = (run.dbg or "") .. string.format(" allow %.1f shut %d%s%s", allowance, blocked, evade and " EVADE" or "", trapped and " TRAP" or "")
+
+	local function shoot()
+		set_task(goal and "to_exit" or "fight")
+		if order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc) == false then return true end
+		run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
+		run.last_shot = t
+		run.spot = nil
+		run.mv = nil
+		ext.satanic_step(hero, t, target)
+		return true
+	end
+
+	if not (exit_rush or is_rooted or fight.brawl or NPC.IsStunned(hero))
+		and (boxed or (run.breakout and run.breakout.dest and t < run.breakout.until_t and press > 0)) then
+		local moving, pinned = plates.breakout_step(hero, pos, close_n, t, retreat_hint or goal or anchor or goal_final, press)
+		if moving then return true end
+		if pinned and plates.make_gap(hero, pos, close_n, t, range, ready, swinging) then return true end
+	else
+		run.breakout, run.body_jam = nil, nil
+	end
+	if attack_cast() or pending_attack then return true end
+	if boss_fight_mode and boss_tgt and target == boss_tgt and not evade and not pinched
+		and hp >= 0.25 and blocked < 9 and allowance > 0 and not goal
+		and threatened <= allowance * 1.35 + (boss_tgt.threat or 0) then
+		local ox, oy, hold = spot.boss_orbit_spot(boss_tgt, hx, hy, pos.z, units, buffer, range, ranged, t, ready)
+		if ox then return move(ox, oy, "boss") end
+		if hold then return true end
+	end
+	if pump and pump_target and not evade and not pinched and not boss_near and (not ui.ported_extra:Get() or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) then
+		set_task(fight.brawl and "arena" or "boss")
+		order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, pump_target.npc)
+		run.swing = {target = pump_target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, pump_target.npc) + point + 0.05}
+		run.last_shot = t
+		run.spot, run.mv = nil, nil
+		return true
+	end
+
+	if hp < 0.35 and goal and (not evade or exit_rush) and blocked < 8
+		and (threatened > allowance * 0.62 or blocked >= 5 or adjacent >= 2.3) then
+		local bd = fight.dist(hx, hy, goal.x, goal.y)
+		if bd > 140 then
+			local gvec = Vector(goal.x, goal.y, pos.z)
+			local ga = math.atan(goal.y - hy, goal.x - hx)
+			if plates.clear_line_wide(pos, gvec, 22) and lane_cost(hx, hy, pos.z, ga, units, exit_rush) < 3.5 then
+				run.spot = nil
+				set_task(exit_rush and "backstage" or "to_exit")
+				move_to(gvec, false)
+				shared.kiting_until = t + 0.6
+				return true
+			end
+		end
+	end
+
+	local here_haz = (shared.dc_dodger_native_active == true) and 0 or spot.point_hazard(hx, hy, t)
+	if trapped then run.flee_lock = nil end
+	local lk = run.flee_lock
+	if lk then
+		local lk_boss_safe = true
+		if boss_tgt then
+			local d_lk_b = fight.dist(lk.x, lk.y, boss_tgt.x, boss_tgt.y)
+			if d_lk_b < 380 and d_lk_b < fight.dist(hx, hy, boss_tgt.x, boss_tgt.y) - 40 then
+				lk_boss_safe = false
+			end
+		end
+		if lk_boss_safe and t < lk.t and not exit_rush and hp > lk.hp - 0.08 and fight.dist(hx, hy, lk.x, lk.y) > (lk.stop_d or 140)
+			and walkable(lk.x, lk.y, pos.z, hx, hy) then
+			if ranged and ready and target and here_haz < 0.8 and (
+				(adjacent == 0 and hp >= 0.36)
+				or (hp >= 0.52 and (t - (run.last_shot or 0)) >= 0.55)
+			) then
+				return shoot()
+			end
+			shared.kiting_until = t + 0.4
+			run.dbg = (run.dbg or "") .. " commit"
+			return move(lk.x, lk.y, lk.tag)
+		end
+		run.flee_lock = nil
+	end
+	if type(door_left) == "number" and anchor and not (exit_rush or goal or run.survive_boss
+		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending
+		or evade or pinched or NPC.IsStunned(hero)) and t >= (shared.dodge_until or 0)
+		and hp >= 0.40 and here_haz < 0.8 then
+		if ready and target and door_left > point + face_time(hero, target.npc) + 0.25 then return shoot() end
+		if not target and not ranged and not trapped and hp >= 0.48 and door_left > 2
+			and t >= (shared.kiting_until or 0)
+			and plates.door_intercept(hero, pos, anchor, units, door_left, t) then return true end
+	end
+
+	if is_rooted and ready and target then return shoot() end
+	local angles, pack = {}, 0
+	for _, u in ipairs(units) do
+		if not u.ranged and fight.dist(hx, hy, u.x, u.y) < 650 then
+			angles[#angles + 1] = math.atan(u.y - hy, u.x - hx)
+			pack = pack + u.threat
+		end
+	end
+	if not is_rooted and not (trapped and ready and target) and runs and pack > math.max(4, allowance * 2) and #angles >= 3 then
+		table.sort(angles)
+		local gap, mid = 0, 0
+		for i, a in ipairs(angles) do
+			local g = (angles[i % #angles + 1] - a) % (2 * math.pi)
+			if g > gap then gap, mid = g, a + g / 2 end
+		end
+		if gap < math.rad(200) then
+			local steer = goal or (anchor and (pull or 0) >= 0.45 and anchor) or nil
+			local want = steer and math.atan(steer.y - hy, steer.x - hx)
+			local dest_ref = goal_final or goal or anchor
+			local d_now = dest_ref and fight.dist(hx, hy, dest_ref.x, dest_ref.y) or 0
+			if exit_rush and want and dest_ref then
+				local best, best_c
+				local offs = hp > 0.30 and {0, -0.26, 0.26, -0.54, 0.54, -0.84, 0.84}
+					or {0, -0.28, 0.28, -0.58, 0.58, -0.90, 0.90, -1.18, 1.18}
+				for _, off in ipairs(offs) do
+					local a = want + off
+					local x, y = hx + math.cos(a) * 420, hy + math.sin(a) * 420
+					local d_new = fight.dist(x, y, dest_ref.x, dest_ref.y)
+					if walkable(x, y, pos.z, hx, hy) and (d_new < d_now - 30 or (hp <= 0.30 and d_new <= d_now + 60)) then
+						local c = lane_cost(hx, hy, pos.z, a, units, true) + math.abs(off) * 1.9
+							+ stuck_cost(hx, hy, x, y) + closed_cost(x, y, pos.z, true)
+						if not best_c or c < best_c then best, best_c = {x = x, y = y}, c end
+					end
+				end
+				if best then
+					shared.kiting_until = t + 0.35
+					run.dbg = run.dbg .. " exit-break"
+					return move(best.x, best.y, "backstage")
+				end
+			else
+				local want_w = goal and 1.15 or math.min(2.0, (pull or 0.4) * 0.95)
+				local pre_gate_hold = (left ~= nil and left <= 14 and anchor ~= nil and d_now <= 950)
+				local best, best_c
+				for _, off in ipairs({0, -0.25, 0.25, -0.5, 0.5}) do
+					if math.abs(off) < gap / 2 - 0.15 or off == 0 then
+						local a = mid + off
+						local x, y = hx + math.cos(a) * 450, hy + math.sin(a) * 450
+						if walkable(x, y, pos.z, hx, hy) then
+							local c = lane_cost(hx, hy, pos.z, a, units) + math.abs(off) + stuck_cost(hx, hy, x, y) + closed_cost(x, y, pos.z)
+							if want then c = c + want_w * math.abs(math.atan(math.sin(a - want), math.cos(a - want))) end
+							if ally_a then c = c + 0.6 * math.abs(math.atan(math.sin(a - ally_a), math.cos(a - ally_a))) end
+							if pre_gate_hold then
+								local d_new = fight.dist(x, y, dest_ref.x, dest_ref.y)
+								if d_new > 820 then c = c + (d_new - 820) / 140 end
+							end
+							if not best_c or c < best_c then best, best_c = {x = x, y = y}, c end
+						end
+					end
+				end
+				if best then
+					shared.kiting_until = t + 0.4
+					run.dbg = run.dbg .. string.format(" gap %.0f", math.deg(gap))
+					run.flee_lock = {x = best.x, y = best.y, tag = "breakout", t = t + 0.9, hp = hp}
+					return move(best.x, best.y, "breakout")
+				end
+			end
+		end
+	end
+
+	local hug = boss_near
+	if ranged then
+		local reach_cap = range - (NPC.GetHullRadius(hero) or 24) - 150
+		for _, u in ipairs(units) do
+			if not u.ranged and fight.dist(hx, hy, u.x, u.y) < reach_cap then hug = true break end
+		end
+	end
+	local one_hit = target and (target.hp or math.huge) <= (NPC.GetMinDamage(hero) or 0) + (NPC.GetBonusDamage(hero) or 0)
+	local orb = ranged and hug and not boss_near
+	local hold_fire = t < (run.no_shoot_until or 0) and t > (run.no_shoot_until or 0) - 0.8 and not one_hit
+	if not exit_rush and trapped and ready and target then return shoot() end
+	if not exit_rush then
+		if evade then
+			if ready and target and adjacent == 0 and threatened <= math.max(1.5, limit * 0.25) then return shoot() end
+		elseif ready and target and blocked < 9 and not hold_fire and (orb and (adjacent == 0 or threatened <= allowance * 0.6 or one_hit) or not orb and (threatened <= allowance or (adjacent <= 2.2 and hp >= 0.4)
+			or easy_pack
+			or (hp >= 0.56 and adjacent < limit * 0.65)
+			or (hp >= 0.4 and attack_buff_up(hero)))) then return shoot() end
+	end
+
+	if hug and buffer then buffer = buffer + 80 end
+	if #units == 1 and not units[1].big and not units[1].hero then allowance = allowance * 1.5 end
+	if threatened > allowance then
+		shared.kiting_until = t + 0.4
+	end
+	local near_d_ret = nearest and fight.dist(hx, hy, nearest.x, nearest.y) or math.huge
+	local safe_far_low = (not evade) and (not pinched) and (not exit_rush) and adjacent == 0 and here_haz < 0.8 and hp < 0.35 and near_d_ret > 520
+	if not is_rooted and (not safe_far_low) and (threatened > allowance or (ranged and blocked >= 7 and threatened > 0) or (hug and threatened >= 1.2 and not exit_rush) or (not exit_rush and here_haz >= 0.8)) then
+		local boss_anchor = (boss_fight_mode and boss_tgt and hp >= 0.35 and not goal and not anchor) and Vector(boss_tgt.x, boss_tgt.y, pos.z) or nil
+		local eff_pull = goal and pull or (anchor and pull or (boss_anchor and (hp >= 0.45 and 0.65 or 0.30) or 0.04))
+		local x, y, here_c, best_c, mx, my = best_spot(hx, hy, pos.z, units, buffer, goal or anchor or boss_anchor, eff_pull, ally)
+		local hug_need = (here_haz >= 0.8 and 0.20) or ((hug and not evade) and 0.18 or nil)
+		local base_need = evade and 0.25 or (pinched and 0.24 or (easy_pack and 0.85 or ((hp < 0.35 and adjacent == 0) and 0.70 or 0.45)))
+		if here_c - best_c > (hug_need or base_need) then
+			local retreat_from_exit = false
+			local dest = exit_rush and (goal_final or goal) or (goal or goal_final or anchor)
+			local pinned_low = (not exit_rush) and (blocked >= 6 or hp < 0.32)
+			local guard_exit = (not pinned_low) and dest ~= nil and (
+				(goal ~= nil and (exit_rush or (left ~= nil and left <= 18 and hp >= 0.20) or (corridor_push and easy_pack and hp >= 0.62)))
+				or (goal == nil and left ~= nil and left <= 12 and hp >= 0.30)
+			)
+			if guard_exit then
+				local d_now = fight.dist(hx, hy, dest.x, dest.y)
+				local d_new = fight.dist(x, y, dest.x, dest.y)
+				local pad_d = exit_rush and -25 or 65
+				if d_new > d_now + pad_d and (hp > 0.08 or d_now < 2200) then
+					retreat_from_exit = true
+				end
+			end
+			if not retreat_from_exit and boss_anchor and hp >= 0.25 then
+				local max_boss_r = math.max(range + 420, 860)
+				local d_b_now = fight.dist(hx, hy, boss_anchor.x, boss_anchor.y)
+				local d_b_new = fight.dist(x, y, boss_anchor.x, boss_anchor.y)
+				if d_b_new > max_boss_r and d_b_new > d_b_now + 60 then
+					retreat_from_exit = true
+				end
+			end
+			if not retreat_from_exit and not ranged and not evade and not exit_rush and hp >= 0.36 and here_haz < 0.8 and (not pinched or adjacent == 0) then
+				local ref_u = target or nearest
+				if ref_u then
+					local melee_leash = range + (ref_u.hull or 24) + 85
+					local d_u_now = fight.dist(hx, hy, ref_u.x, ref_u.y)
+					local d_u_new = fight.dist(x, y, ref_u.x, ref_u.y)
+					if (d_u_new > melee_leash and d_u_new > d_u_now + 45) or (adjacent == 0 and d_u_new > d_u_now + 40) then
+						retreat_from_exit = true
+					end
+				end
+			end
+			if not retreat_from_exit then
+				if hp < 0.4 then run.no_shoot_until = t + 0.7 end
+				if evade and not trapped then run.flee_lock = {x = x, y = y, tag = "evade", t = t + 0.9, hp = hp}
+				elseif hp <= 0.22 and not (trapped or exit_rush) then
+					run.flee_lock = {x = x, y = y, tag = "retreat", t = t + 0.44, hp = 0, stop_d = 105}
+				end
+				return move(x, y, evade and "evade" or hp < 0.4 and "retreat" or "kite")
+			end
+		end
+		if (not trapped or not ready or not target) and (evade or (ranged and threatened > allowance)) and mx and not exit_rush
+			and (blocked >= 6 or hp < 0.36 or (ranged and not ready) or not (goal and left ~= nil and left <= 18 and hp >= 0.20)) then
+			if evade and not trapped then run.flee_lock = {x = mx, y = my, tag = "evade", t = t + 0.55, hp = hp} end
+			return move(mx, my, evade and "evade" or "kite")
+		end
+	end
+	if not exit_rush and ready and target and not hold_fire then return shoot() end
+	if hold_fire and not goal and not exit_rush then return true end
+

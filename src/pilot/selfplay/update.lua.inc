@@ -1,0 +1,361 @@
+function selfplay.OnUpdateEx()
+	ext.tick_session()
+end
+
+local function selfplay_on_update_body()
+	if not ui.enable:Get() then
+		ext.release_dodge()
+		ext.chg_dodger(false)
+		run._ui_en = false
+		run.route_grid = nil
+		run.on, run.armed = false, false
+		shared.sp_on = false
+		ext.leave_countdown_at, ext.sess_want_leave = nil, false
+		set_task("off")
+		return
+	end
+	run._ui_en = true
+	if not run.armed then run.on, run.armed = true, true end
+	if ui.key:IsPressed() then
+		run.on = not run.on
+		if not run.on and (ext.leave_countdown_at or ext.sess_safe or ext.sess_want_leave) then
+			ext.leave_countdown_at = nil
+			ext.sess_safe = false
+			ext.sess_want_leave = false
+			Log.Write("[SelfPlay] Авто-выход отменён пользователем (пауза).")
+		end
+	end
+	shared.sp_on = run.on
+	if not run.on or not in_mode() then
+		ext.release_dodge()
+		ext.chg_dodger(false)
+		ext.wr_post, run.combat_approach = nil, nil
+		run.route_grid = nil
+		set_task("off")
+		return
+	end
+	local hero = Heroes.GetLocal()
+	if not hero or not Entities.Contains(hero) then return end
+	local t = now()
+	if run.route_grid and t >= run.route_until then run.route_grid = nil end
+	local hidx = Entity.GetIndex(hero)
+	if run._hero_idx and (run._hero_idx ~= hidx or t < (run._hero_gt or t) - 5) then
+		log("new match or hero detected, resetting run state")
+		selfplay.OnGameEnd()
+		run._hero_idx, run._hero_gt = hidx, t
+		return
+	end
+	run._hero_idx, run._hero_gt = hidx, t
+	if run._is_largo_idx ~= hidx then
+		run._is_largo_idx = hidx
+		local hkl = hero_key(hero):lower()
+		run._is_largo = hkl:find("largo", 1, true) ~= nil
+		run._is_invoker = hkl:find("invoker", 1, true) ~= nil
+		run._is_bex = hkl:find("bex", 1, true) ~= nil
+	end
+	local alive = Entity.IsAlive(hero)
+	local globe = alive and shared.globe_active(hero)
+	local wheels = alive and not globe and shared.cog_wheels(hero, t)
+	if (globe and true or false) ~= (run.globe_was == true) then
+		local gp = Entity.GetAbsOrigin(hero)
+		if globe then
+			run.globe_was, run.globe_from, run.globe_at = true, gp, t
+			log("globe", "mount", NPC.HasModifier(hero, "modifier_dark_carnival_rolling_globe_on_ball") and "ball" or "dash")
+		else
+			log("globe", "dismount", string.format("%.1fs moved %.0f", t - (run.globe_at or t), run.globe_from and (gp - run.globe_from):Length2D() or 0))
+			run.globe_was, run.globe_from, run.globe_at = nil, nil, nil
+			run.path, run.progress, run.walk_detour = nil, nil, nil
+		end
+	end
+	if alive and not globe and not combo_held() and ui.fight:Get() and (wheels or PILOT.yielding(t)) and ext.reason ~= "manual"
+		and (type(DODGER_SLEEPS) ~= "table" or (tonumber(DODGER_SLEEPS.ALL) or 0) <= t)
+		and (Entity.GetHealth(hero) or 0) < 0.35 * math.max(1, Entity.GetMaxHealth(hero) or 1) then
+		local ro = run._rd_opts or {}
+		run._rd_opts = ro
+		ro.items = ui.items:Get()
+		ro.allow_spell = spell_user_enabled
+		ro.in_airlock = run.in_airlock
+		ro.burst_guard = false
+		ro.self_only = true
+		local used = fight.reactive_defense_tick(hero, TAG, ext.enabled(), ro)
+		ro.self_only = nil
+		if used then return end
+	end
+	ext.custom_live = ext.custom() and alive and not globe and not combo_held() and not run.in_airlock and not ext.charging(hero, t)
+		and not (ext.reason == "manual" and t < (shared.dodge_until or 0)) and (t >= (ext.dc_mg_until or 0) or ext.dc_mg_until - t > 1)
+	if not ext.custom_live then ext.release_dodge() end
+	if alive and not globe and not wheels and not combo_held() then
+		local yld = PILOT.yielding(t)
+		if not yld and t >= (shared.cog_until or 0) and t >= (shared.dodge_until or 0) and ui.fight:Get()
+			and (t >= (run.next_order or 0) or (Entity.GetHealth(hero) or 0) < 0.35 * math.max(1, Entity.GetMaxHealth(hero) or 1)) then
+			local ro = run._rd_opts or {}
+			run._rd_opts = ro
+			ro.items = ui.items:Get()
+			ro.allow_spell = spell_user_enabled
+			ro.in_airlock = run.in_airlock
+			ro.burst_guard = not fight.brawl
+			ro.ally_wind = ui.ally_wind:Get()
+			if fight.reactive_defense_tick(hero, TAG, ext.enabled(), ro) then
+				run.next_order = math.max(run.next_order or 0, t + 0.1)
+				return
+			end
+		end
+		if ext.custom_live then
+			local dd = run._dodger
+			if not dd then dd = __require("assets.dc_dodger") run._dodger = dd end
+			local dctx = run._dctx
+			if not dctx then dctx = {} run._dctx = dctx end
+			local sb = shared.stage_boss
+			dctx.is_boss = sb ~= nil and Entity.IsEntity(sb) and Entity.IsAlive(sb)
+			dctx.attack_shields = ui.fight:Get() and not run.survive_boss and (wants("DefeatBoss") or (run.encounter or ""):find("sven_automaton", 1, true) ~= nil)
+			dctx.items = ui.items:Get()
+			dctx.encounter = run.encounter
+			dctx.in_airlock = run.in_airlock
+			dctx.in_vestibule = run.in_vestibule == true
+			dctx.finale_commit = t < (run.finale_commit_until or 0)
+			dctx.dialog = run.dialog
+			dctx.diff = math.min(5, math.max(1, tonumber(STATS.read_difficulty()) or 1))
+			dctx.attack_range = (NPC.GetAttackRange(hero) or 180) + (NPC.GetAttackRangeBonus(hero) or 0)
+			dctx.save_until = fight.reactive_cast_until and fight.reactive_cast_until(hero, t) or 0
+			dctx.rush_door, dctx.exit_x, dctx.exit_y = false, nil, nil
+			if (run.backstage_since or run.backstage_event) and backstage_open() and ui.objectives:Get() then
+				local door = run.arrow or run.exit_last
+				if door then
+					dctx.exit_x, dctx.exit_y = door.x, door.y
+					if (door - Entity.GetAbsOrigin(hero)):Length2D() <= 540 and hp_frac(hero) > 0.25 then dctx.rush_door = true end
+				end
+			end
+			local an, sw = run.anim, run.swing
+			if an and t < an.t + an.point then
+				dctx.swing_rem = an.t + an.point - t
+			elseif sw and sw.in_range and t < (sw.release or 0) then
+				dctx.swing_rem = sw.release - t
+			else
+				dctx.swing_rem = 0
+			end
+			local kiting = run.task == "kite" or t < (shared.kiting_until or 0)
+			dctx.kiting, dctx.kite_x, dctx.kite_y = kiting, nil, nil
+			if kiting then
+				local kp = (run.last_move and run.last_move.pos) or run.spot
+				if kp and kp.x and kp.y then dctx.kite_x, dctx.kite_y = kp.x, kp.y end
+			end
+			local te = spot.boss
+			if not (te and Entity.IsEntity(te) and Entity.IsAlive(te)) then
+				te = not kiting and sw and sw.target or nil
+				if te and not (Entity.IsEntity(te) and Entity.IsAlive(te)) then te = nil end
+			end
+			dctx.target_x, dctx.target_y = nil, nil
+			if te then
+				local ok_bp, bp = pcall(Entity.GetAbsOrigin, te)
+				if ok_bp and bp then dctx.target_x, dctx.target_y = bp.x, bp.y end
+			end
+			local took = dd.tick(hero, dctx)
+			if dd.last_reason == "minigame" or dd.last_reason == "minigame_mod" then
+				ext.dc_mg_until = t + 1
+				ext.release_dodge()
+			else
+				ext.chg_dodger(true)
+				if took then
+					if dd.issued_step and ext.kisses_stop(hero, t) and dd.step_dest then
+						order(dd.step_order or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dd.step_dest, nil, true)
+					end
+					ext.dodge_step(t, dd.issued_step)
+					if (dd.issued_step or NPC.IsRunning(hero)) and (ui.ported_extra == nil or ui.ported_extra:Get()) then ext.abyss_step(hero, t, dd.issued_step) end
+					if not run._was_dc_dodge then run.next_dodge_cast = math.max(run.next_dodge_cast or 0, t + 0.12) end
+					run._was_dc_dodge = true
+					set_task("dodge", dd.last_reason)
+					if ui.fight:Get() and t >= (run.next_dodge_cast or 0) and NPC.IsRunning(hero) then
+						run.next_dodge_cast = t + 0.16
+						dodge_cast(hero)
+					end
+					return
+				elseif run._was_dc_dodge then
+					ext.resume_after_dodge(t)
+				end
+			end
+		end
+		ext.port_clock(t)
+		if not yld and ui.fight:Get() and not run.in_airlock and not run.dialog then
+			if (ui.ported_extra == nil or ui.ported_extra:Get()) then
+				ext.abyss_step(hero, t, false)
+				if ext.kisses_step(hero, t) then return end
+			end
+		end
+		if run._is_largo and fight.largo_beat_tick then
+			if not yld then fight.largo_beat_tick(hero, TAG, ext.enabled()) end
+		elseif run._is_invoker and fight.invoker_fast_tick then
+			if not yld then fight.invoker_fast_tick(hero, TAG, ext.enabled()) end
+		elseif run._is_bex and fight.bex_check_shriek_stop and NPC.IsChannellingAbility(hero) then
+			local pos_b = Entity.GetAbsOrigin(hero)
+			fight.bex_check_shriek_stop(hero, fight.enemies(hero, pos_b, 1050), TAG, ext.enabled(), shared.danger_at)
+		elseif ui.fight:Get() and NPC.IsChannellingAbility(hero) then
+			fight.check_channel_stop(hero, TAG, ext.enabled(), shared.danger_at, spell_user_enabled)
+		end
+	end
+	if alive and not globe and not wheels and not combo_held() and ui.fight:Get() and t >= (run.next_order or 0) and not PILOT.yielding(t)
+		and NPC.GetUnitName(hero):find("crystal_maiden", 1, true) and ui.exp_tactics:Get() and plates.cm_cycle(hero, t) then return end
+	if fight.aw_clone_tick and not globe and not run.in_airlock and not combo_held() and ui.fight:Get()
+		and (not alive or wheels or PILOT.yielding(t)) then
+		fight.aw_clone_tick(hero, TAG, ext.enabled(), PILOT.spell_ok, PILOT.brain_item_ok)
+	end
+	if fight.meteor_wait(hero, t) and not (run.in_airlock or backstage_open()) then shared.boss_active_at = os.clock() return end
+	if t < run.next_think then return end
+	run.next_think = t + 0.1
+	run._ui_debug = ui.debug:Get()
+	do
+		local bh = Entity.GetHealth(hero) or 0
+		if Entity.IsAlive(hero) and run.burst_hp and bh < run.burst_hp then
+			local blost = run.burst_hp - bh
+			if blost > (run.burst_v or 0) or t - (run.burst_t or -99) > 10 then run.burst_v, run.burst_t = blost, t end
+			run.hit_at = t
+		end
+		run.burst_hp = Entity.IsAlive(hero) and bh or nil
+	end
+	if run.jr then
+		local jr, jp = run.jr, Entity.GetAbsOrigin(hero)
+		local jdt = t - (jr.tick_at or t)
+		jr.tick_at = t
+		if jdt > 0 and jdt < 1 and alive and (run.task == "fight" or run.task == "boss" or run.task == "kite" or run.task == "strafe") then
+			jr.combat = (jr.combat or 0) + jdt
+			local age = t - (fight.last_cast_at or -99)
+			if age >= 0 and age < 0.5 then jr.casting = (jr.casting or 0) + jdt
+			elseif not NPC.IsAttacking(hero) and not NPC.IsChannellingAbility(hero) then jr.quiet = (jr.quiet or 0) + jdt end
+		end
+		if jdt > 0 and jdt < 1 and jr.px and (jp.x - jr.px) ^ 2 + (jp.y - jr.py) ^ 2 < 100 and not NPC.IsAttacking(hero) then
+			jr.idle = jr.idle + jdt
+			jr.it = jr.it or {}
+			local itk = run.task or "?"
+			jr.it[itk] = (jr.it[itk] or 0) + jdt
+		end
+		jr.px, jr.py = jp.x, jp.y
+		local jalive = Entity.IsAlive(hero)
+		local jhp = Entity.GetHealth(hero) or 0
+		if jalive and jr.hp and jhp < jr.hp then
+			local lost = jr.hp - jhp
+			if not jr.ev then
+				jr.dmg = jr.dmg + lost
+				local jt = run.task or "?"
+				jr.src[jt] = (jr.src[jt] or 0) + lost
+			end
+		end
+		local hp_before = jr.hp
+		jr.hp = jalive and jhp or nil
+		if jr.alive and not jalive then
+			jr.deaths = jr.deaths + 1
+			log("j_death", run.encounter or "", "task", run.task, run.detail or "", "focus", run.j_focus_nm or "-",
+				string.format("room_dmg %.0f", jr.dmg),
+				string.format("hp_before %.2f", (hp_before or 0) / math.max(1, Entity.GetMaxHealth(hero) or 1)),
+				run.arrow_hide_at and t - run.arrow_hide_at <= 0.3 and "gate" or "")
+			if (run.encounter or ""):lower():find("tight_?rope") then run.rope_skip_until = now() + 20 end
+		end
+		jr.alive = jalive
+	end
+	run._ui_side_or_obj = ui.sideshows:Get() or ui.objectives:Get()
+	run._ui_spot = (ui.spotlight and ui.spotlight:Get()) == true
+	if combo_held() then
+		ext.release_dodge()
+		ext.chg_dodger(false)
+		ext.wr_post = nil
+		ext.leave_countdown_at = nil
+		set_task("paused")
+		return
+	end
+	ext.check_hopeless_solo(hero, t, spot.boss)
+	if ext.check_auto_leave(hero, t) then return end
+	read_hud()
+	survey_optional(hero)
+	if (ui.ported_extra == nil or ui.ported_extra:Get()) and ext.supernova_wait(hero, t) then return end
+	if side.uni_unstick(hero, t) then return end
+	if Entity.IsAlive(hero) then spot.scan(hero, t) else spot.active, spot.aim, spot.best = false, nil, nil end
+	do
+		local bn, b = nil, spot.boss
+		if not run.in_airlock and b and Entity.IsEntity(b) and Entities.Contains(b) and Entity.IsAlive(b) then
+			local ok_bn, nm = pcall(NPC.GetUnitName, b)
+			if ok_bn and type(nm) == "string" and nm ~= "" and spot.is_boss_unit(nm, b) then bn = nm end
+		end
+		shared.boss_active_name, shared.boss_active_at, shared.stage_boss = bn, os.clock(), bn and b or nil
+	end
+	if ext.enabled() then
+		ext.tick(hero, t)
+		if globe or not alive then ext.wr_post = nil
+		else ext.post_dodge(hero, t, wheels or t < (shared.dodge_until or 0)) end
+	end
+	if ui.debug:Get() and t >= (run.next_beat or 0) and Entity.IsAlive(hero) then
+		run.next_beat = t + 1
+		local hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
+		local near = fight.enemies(hero, Entity.GetAbsOrigin(hero), 650)
+		local exit = exit_spot(hero)
+		log("beat", string.format("hp %.0f%% (%d) crowd %.1f limit %.1f lvl %d left %s exit %s", hp * 100, math.floor(Entity.GetHealth(hero) or 0),
+			crowd_weight(hero, near, 650), engage_limit(hero, hp), math.floor(NPC.GetCurrentLevel(hero) or 0), tostring(phase_left()),
+			exit and string.format("%.0f at %.0f,%.0f me %.0f,%.0f", (exit - Entity.GetAbsOrigin(hero)):Length2D(), exit.x, exit.y,
+				Entity.GetAbsOrigin(hero).x, Entity.GetAbsOrigin(hero).y) or "-"))
+		log("combat", string.format("think %.1fms swings %d xp %.0f ", run.think_ms or 0, run.attacks or 0, Hero.GetCurrentXP(hero)) .. (run.dbg or ""))
+		run.think_ms, run.dbg, run.attacks = 0, nil, 0
+		if run.hurt then
+			local rows = {}
+			for k, v in pairs(run.hurt) do rows[#rows + 1] = {k, v} end
+			table.sort(rows, function(a, b) return a[2] > b[2] end)
+			local parts = {}
+			for i = 1, math.min(4, #rows) do parts[i] = string.format("%s %.0f", rows[i][1], rows[i][2]) end
+			log("hurt", table.concat(parts, ", "))
+			run.hurt = nil
+		end
+	end
+	if ui.debug:Get() then
+		local seen = {}
+		for kind, done in pairs(run.objectives) do seen[#seen + 1] = kind .. (done and "+" or "-") end
+		table.sort(seen)
+		local key = table.concat(seen, " ") .. (run.in_airlock and " [airlock]" or "")
+		if key ~= run.last_objectives then
+			run.last_objectives = key
+			log("objectives", key)
+		end
+	end
+	if globe then
+		shared.goal = nil
+		run.last_move, run.mv, run.spot, run.flee_lock, run.swing = nil, nil, nil, nil, nil
+		run.wd, run.walk_osc = nil, nil
+		if side.globe then
+			if not side.globe.open then plates.clear_nav_cache() end
+			side.globe.open, side.globe.mounted_ever = true, true
+			local left = phase_left()
+			if left and left > 0 then side.globe.min_left = math.min(side.globe.min_left or left, left) end
+		end
+		set_task("sideshow", "globe")
+		return
+	end
+	if wheels then
+		shared.goal = nil
+		run.last_move, run.mv, run.spot, run.flee_lock, run.swing = nil, nil, nil, nil, nil
+		if run.task ~= "dodge_ext" then set_task("dodge_ext") end
+		PILOT.cog_hit(hero, t)
+		return
+	end
+	if fight.reactive_cast_until then
+		local defensive_until = fight.reactive_cast_until(hero, t)
+		if defensive_until and defensive_until > t then
+			run.next_order = math.max(run.next_order or 0, defensive_until)
+		end
+	end
+	if t < run.next_order then return end
+	local xr = Entity.IsAlive(hero) and ext.reason ~= "manual" and t >= (shared.cog_until or 0)
+		and t >= (run.greedy_until or 0)
+		and (run.backstage_since ~= nil or run.backstage_open or run.arrow ~= nil) and backstage_open()
+		and hp_frac(hero) > 0.34
+	if xr then
+		local enc_l = (run.encounter or ""):lower()
+		if enc_l:find("boss", 1, true) or enc_l:find("cogliacci", 1, true) then xr = false end
+	end
+	if not xr or t - (ext.xr_last or -100) > 1.5 or t < (ext.xr_last or -100) or t < (ext.xr_t or -100) then
+		ext.xr_t, ext.xr_d, ext.xr_last = nil, nil, nil
+	end
+	local ycap = xr and 0.8 or 2.5
+	if (shared.dodge_until or 0) > t + ycap then shared.dodge_until = t + ycap end
+	if t < (shared.dodge_until or 0) and ext.reason ~= "manual" and ext.safe_no_dodge(t) then
+		ext.clear_dodge()
+	end
+	if t < (shared.dodge_until or 0) and ext.reason ~= "manual" and t < (run.finale_commit_until or 0)
+		and Entity.IsAlive(hero) and hp_frac(hero) > 0.34 then
+		local door = run.arrow or exit_spot(hero)
+		if door and (door - Entity.GetAbsOrigin(hero)):Length2D() <= 440 then ext.clear_dodge() end
+	end

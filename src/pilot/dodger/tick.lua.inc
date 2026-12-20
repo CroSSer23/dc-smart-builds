@@ -1,0 +1,294 @@
+local burst_samples = {}
+function D.tick(hero, ctx)
+	tick_scan.hero = nil
+	D.issued_step = false
+	D.step_order, D.step_dest = nil, nil
+	if shared.auto_dodge_v4 and not shared.auto_dodge_v4:Get() then
+		if D.running then D.reset() end
+		return false
+	end
+	shared.dc_dodger_native_active = true
+	D.running = true
+	D.active = false
+	D.pending = nil
+	shared.dc_dodger_pending = nil
+
+	if GameRules and GameRules.IsPaused and GameRules.IsPaused() then
+		clear_motion()
+		D.state = "idle"
+		return false
+	end
+
+	local items_allowed = not ctx or ctx.items ~= false
+
+	shared.dc_spotlight_active = false
+	local can_run, can_walk, ctx_reason = check_context(hero, ctx)
+	if not can_run then
+		D.state = "idle"
+		clear_motion()
+		D.last_preview = nil
+		D.last_reason = ctx_reason
+		return false
+	end
+
+	if not can_walk then clear_motion() end
+
+	local ok_p, hpos = pcall(Entity.GetAbsOrigin, hero)
+	if not (ok_p and hpos) then clear_motion(); return false end
+	local hx, hy, hz_z = hpos.x, hpos.y, hpos.z or 0
+	if #stall_dirs>0 and os.clock() >= stall_dirs[#stall_dirs].until_t then stall_dirs={} end
+	if can_walk and not D.commit and not D.recentering and not (ctx and ctx.rush_door)
+		and #HAZ.active_list() == 0 and #HAZ.safe_zones() == 0 then
+		local _, _, _, _, _, angry = collect_enemies(hero, hpos, false, gt_now(), tick_scan)
+		if not angry then
+			last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
+			stall_streak.yield_until, stall_streak.yield_hazard = 0, nil
+			D.state, D.last_reason, D.last_preview = "clear", "", nil
+			return false
+		end
+	end
+	local def = hero_defenses(hero)
+	if D.prec_free_until and def.gt < D.prec_free_until
+		and ((tonumber(ctx and ctx.swing_rem) or 0) > 0 or (NPC.IsAttacking and NPC.IsAttacking(hero))) then
+		D.prec_free_until = math.max(D.prec_free_until, def.gt + 1.5)
+	end
+	if D.commit and D.commit.obs_gt then
+		local c=D.commit
+		if def.gt<c.obs_gt or def.gt-c.obs_gt>0.60 or c.hero~=hero or c.stage~=(ctx and ctx.encounter or shared.run_stage) then
+			clear_motion()
+		elseif crossed_step(c,hx,hy,def.hull) then
+			D.commit = nil
+		else
+			c.obs_x,c.obs_y,c.obs_gt=hx,hy,def.gt
+		end
+	end
+	local diff = (ctx and ctx.diff) or 3
+	local rush_door = ctx and ctx.rush_door == true
+	local live_lat = auto_latency()
+	local margin_s = math.max(0.13, math.min(0.26, live_lat + 0.08))
+	WHEEL_ORDER.lag = math.max(WHEEL_DELAY, math.min(0.18, live_lat + 0.05))
+
+	local tank_reason = nil
+	local b_mult = count_nearby_barrage(hx, hy)
+
+	local nearby_barrage = b_mult
+	if b_mult > 1 and ctx and ctx.is_boss == false and not ctx.kiting and not rush_door
+		and ctx.encounter ~= "bonus_player_battle" and def.hp_frac >= 0.52
+		and ((tonumber(ctx.swing_rem) or 0) > 0 or (NPC.IsAttacking and NPC.IsAttacking(hero)))
+		and NPC.IsRunning and not NPC.IsRunning(hero) and NPC.GetUnitName then
+		local name = NPC.GetUnitName(hero)
+		if name == "npc_dota_hero_axe" or name == "npc_dota_hero_axe_dc" then
+			local incoming = HAZ.query(hx, hy, def.gt, function(h) return h.barrage == true end)
+			if incoming.count == 1 then b_mult = 1 end
+		end
+	end
+	local urgent, samples
+	if #HAZ.active_list() >= 2 then
+		samples = burst_samples
+		local lethal, hits, _, cluster = D.burst(hero, diff, hpos, def, samples)
+		if (lethal or (cluster and not rush_door and not NPC.IsChannellingAbility(hero))) and #hits > 1 then
+			urgent = {}
+			for _, hit in ipairs(hits) do urgent[hit.h] = true end
+		end
+	end
+	local function filter_fn(hz, tti)
+		if urgent and urgent[hz] and tti and tti >= 0 and tti <= 0.55 then return true end
+		if D.engage_shield(hz,ctx,def) then return false end
+		local want, why = should_dodge(hz, tti, def, diff, rush_door, b_mult)
+		if not want and not tank_reason then tank_reason = why end
+		return want
+	end
+
+	local q = HAZ.query(hx, hy, def.gt, filter_fn, 0, hero, nil, samples, true)
+
+	local track = q.tracking_soon
+	if track then
+		local original = filter_fn
+		filter_fn = function(hz,tti) return hz.sh ~= "tracking" and original(hz,tti) end
+		q = HAZ.query(hx,hy,def.gt,filter_fn,0,hero,nil,samples,true)
+		local h = track.hz
+		if track.tti <= 0.11 and (h.cc or h.t >= TIER_HEAVY)
+			and (track.tti <= q.min_tti or (h.cc and not q.has_cc)) then
+			local threat = {primary=h,min_tti=track.tti,tracking_soon=track,max_tier=h.t,has_cc=h.cc}
+			if not (ctx_reason == "pchan" or NPC.IsChannellingAbility(hero)) or should_break_channel(threat,def) then
+				local used, name = try_defensive_escape(hero,hpos,def,threat,nil,items_allowed)
+				if used then
+					D.state, D.last_reason, D.active = "escape", name, true
+					D.last_preview = {hx=hx,hy=hy,hz=hz_z,tag="ESCAPE: "..name,col=COL_ESC,t=os.clock()}
+					return true
+				end
+			end
+		end
+	end
+	b_mult = nearby_barrage
+	local spot_sz, spot_d = nearest_spotlight(hx, hy)
+	D.light_source = spot_sz
+
+	local finishing_commit = false
+	if D.commit and q.danger <= 0 and not q.outside_safe then
+		local cdx, cdy = D.commit.x - hx, D.commit.y - hy
+		local cd = math.sqrt(cdx * cdx + cdy * cdy)
+		if D.commit.pugna and D.commit.pugna.t_exp and cd>16 and cd<350 and D.commit.pugna.t_exp>def.gt
+			and def.gt<D.commit.finish_by and filter_fn(D.commit.pugna,0) then
+			local endseg=HAZ.eval_segment(hx,hy,D.commit.x,D.commit.y,def.gt,def.ms,filter_fn,
+				face_time(hero,D.commit.x,D.commit.y,hz_z),WHEEL_ORDER)
+			if not endseg.imminent_mid and endseg.end_danger==0 and not endseg.outside_safe then
+				q.primary,q.danger,q.max_tier,q.min_tti,q.all_exact_tti=D.commit.pugna,1,TIER_HEAVY,0,false
+				finishing_commit=true
+			end
+		elseif cd > 40 and cd < 140 then
+			local q_pad = HAZ.query(hx, hy, def.gt, filter_fn, 18)
+			if q_pad.danger > 0 and (q_pad.max_tier >= TIER_HEAVY or q_pad.has_cc) then
+				q = q_pad
+				finishing_commit = true
+			end
+		end
+	end
+
+	local predictive_intercept = false
+	if q.danger <= 0 and not q.outside_safe and can_walk and NPC.IsRunning(hero) then
+		local fx, fy = hero_forward(hero)
+		if fx and fy then
+			local look_d = math.min(130, def.ms * 0.24)
+			local route = HAZ.eval_segment(hx,hy,hx+fx*look_d,hy+fy*look_d,def.gt,def.ms,filter_fn,0,WHEEL_ORDER)
+			local hit = route.first_hit
+			local is_soft_zone = not route.live_area and hit and hit.sh == "zone" and hit.t < TIER_LETHAL and not hit.cc
+			local tti_lim = (hit and (hit.nether_pre or hit.wheel or hit.bounce or hit.pie_size or hit.whoopie)) and 0.85 or ((hit and hit.layer == "lin" and hit.t >= TIER_LETHAL) and 0.75 or 0.45)
+
+			if hit and not is_soft_zone and route.min_tti <= tti_lim
+				and (route.live_area or hit.t >= TIER_HEAVY or hit.cc or hit.wheel or hit.landing or hit.layer == "lin")
+				and not (rush_door and not route.live_area and hit.t < TIER_LETHAL and hit.landing ~= "smash") then
+				q.primary, q.min_tti, q.danger = hit, route.min_tti, route.max_danger
+				q.max_tier, q.has_cc, q.all_exact_tti = route.max_tier, hit.cc, false
+				predictive_intercept = true
+			end
+		end
+	end
+
+	local spotlight_drift = false
+	shared.dc_spotlight_active = (spot_sz ~= nil)
+	if spot_sz then
+		local lx,ly = spotlight_lead(spot_sz)
+		local core = light_core(spot_sz)
+		local moving = (spot_sz.vx or 0)^2+(spot_sz.vy or 0)^2 > 45^2
+		local threshold = D.recentering and 32 or (moving and math.min(60,core) or core)
+		local lead_d = math.sqrt((hx-lx)^2+(hy-ly)^2)
+		if q.outside_safe or lead_d > threshold or (spot_d > core and lead_d > 25) then
+			spotlight_drift = not q.outside_safe
+			if D.commit and ((D.commit.x - lx)^2 + (D.commit.y - ly)^2 > 45 * 45) then
+				local c=D.commit
+				local dx,dy=c.x-hx,c.y-hy
+
+				local dt=math.min(0.65,math.sqrt(dx*dx+dy*dy)/def.ms+WHEEL_ORDER.lag)
+				local rx,ry=c.x-spot_sz.x-(spot_sz.vx or 0)*dt,c.y-spot_sz.y-(spot_sz.vy or 0)*dt
+				if not c.progress or rx*rx+ry*ry>core^2 or dx*(lx-hx)+dy*(ly-hy)<=0 then
+					D.commit = nil
+				end
+			end
+		end
+	end
+	if spotlight_drift and q.danger<=0 and not q.spread and not q.outside_safe
+		and ctx and (ctx.save_until or 0)>def.gt then
+		local dt=ctx.save_until-def.gt+0.12
+		local dx,dy=hx-spot_sz.x,hy-spot_sz.y
+		local r=math.max(0,(spot_sz.r or 305)-90)
+		if dt<=0.65 and dx*dx+dy*dy<r*r
+			and (dx-(spot_sz.vx or 0)*dt)^2+(dy-(spot_sz.vy or 0)*dt)^2<r*r then spotlight_drift=false end
+	end
+	D.recentering = spotlight_drift or q.outside_safe
+
+	if q.danger <= 0 and not q.outside_safe and can_walk then
+		local flying_w, spawn_w, w_ax, w_ay = collect_wheels(def.gt)
+		if #flying_w > 0 or #spawn_w > 0 then
+			local near_sw, near_d2 = nil, 310 * 310
+			for i = 1, #spawn_w do
+				local h = spawn_w[i]
+				local sdx, sdy = hx - h.x, hy - h.y
+				local d2 = sdx * sdx + sdy * sdy
+				if d2 < near_d2 then near_sw, near_d2 = h, d2 end
+			end
+			if near_sw then
+				q.primary, q.danger, q.max_tier, q.min_tti, q.all_exact_tti = near_sw, 3.0, TIER_LETHAL, 0.25, false
+			else
+				local cur_wrisk, incoming = wheel_future_risk(hx, hy, def.gt, def.gt, def.hull, flying_w, spawn_w, w_ax, w_ay)
+				local rim2=w_ax and ((hx-w_ax)^2+(hy-w_ay)^2)
+				local phase2=wheel_phase(ctx)==2
+				local rim_out=rim2 and rim2<=3600^2 and rim2>(phase2 and 510 or 620)^2
+				local incoming_side=rim_out and phase2 and #flying_w>=3 and wheel_barrage(hx,hy,def.gt,WHEEL_HORIZON)
+				if cur_wrisk >= 460 or (rim_out and (#spawn_w>0 or incoming_side)) then
+					local ref_w = flying_w[1] or spawn_w[1]
+					q.primary = incoming or {
+						sh = "wheel_proj", wheel = true,
+						x = ref_w.x, y = ref_w.y, ax = w_ax, ay = w_ay,
+						t = TIER_LETHAL, dt = "pure", bkb = true, dmax = 2000,
+						label = "wheel_pocket",
+					}
+					q.danger, q.max_tier, q.min_tti, q.all_exact_tti = 2.5, TIER_LETHAL, 0.55, false
+					q.wheel_count = #flying_w
+				end
+			end
+		end
+	end
+
+	if q.danger <= 0 and not q.outside_safe and can_walk and not rush_door then
+
+		local enemies=collect_enemies(hero,hpos,false,def.gt,tick_scan)
+		local closest=math.huge
+		for i=1,enemies and #enemies or 0 do
+			local e=enemies[i]
+			if e.enraged and not e.is_anchor then
+				local dx,dy=hx-e.x,hy-e.y
+				local d=math.sqrt(dx*dx+dy*dy)
+				local dot=e.fx and d>1 and (dx*e.fx+dy*e.fy)/d or nil
+				local front=dot and dot>0.45
+				local closing=d>1 and (dx*e.vx+dy*e.vy)/d>75
+				local flank=e.ls_rage and NPC.IsRanged and NPC.IsRanged(hero)
+					and HAZ.ls_flank(d,dot,closing,def.hp_frac)
+				if d<closest and (d<460 or (d<580 and front)) and not flank then
+					closest=d
+					q.primary = {
+						sh = front and "cone" or "circle",
+						x = e.x, y = e.y, r = 610, ang = 0.72,
+						fx = e.fx or 1, fy = e.fy or 0,
+						t = TIER_HEAVY, dt = "phys", bkb = true, cc = false, dmax = 1200,
+						label = "enraged_boss",
+					}
+					q.danger, q.max_tier, q.min_tti, q.all_exact_tti = 2.0, TIER_HEAVY, 0.22, false
+					q.max_dout = math.max(120,610-d)
+				end
+			end
+		end
+	end
+
+	if can_walk and track and (track.hz.anti_clump or 0) > 0 then
+		local allies = ally_positions(hero)
+		local gap = track.hz.anti_clump - nearest_ally_dist(allies,hx,hy)
+		if gap > 0 and track.tti > 0.06 then
+			q.spread = math.min(gap,def.ms*track.tti)
+			q.anti_clump, q.track_tti, q.allies = track.hz.anti_clump, track.tti, allies
+		end
+	end
+	if q.danger <= 0 and not q.outside_safe and not q.spread and not spotlight_drift then
+		D.commit = nil
+		last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
+		stall_streak.yield_until, stall_streak.yield_hazard = 0, nil
+		if tank_reason then
+			D.state = "tank"
+			D.last_reason = tank_reason
+			D.last_preview = {hx = hx, hy = hy, hz = hz_z, tag = "TANK(" .. tank_reason .. ")", col = COL_TANK, t = os.clock()}
+		else
+			D.state = "clear"
+			D.last_reason = ""
+			D.last_preview = nil
+		end
+		return false
+	end
+
+	if (NPC.IsChannellingAbility(hero) or ctx_reason == "pchan") and not should_break_channel(q, def) then
+		D.state = "tank"
+		D.last_reason = "keep_channel"
+		clear_motion()
+		D.last_preview = {hx = hx, hy = hy, hz = hz_z, tag = "KEEP CHANNEL", col = COL_TANK, t = os.clock()}
+		return false
+	end
+

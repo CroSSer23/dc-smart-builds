@@ -1,0 +1,356 @@
+local function match_rule(list, low)
+	for i = 1, #list do
+		if low:find(list[i].pat, 1, true) then return list[i] end
+	end
+	return nil
+end
+
+H.PARTICLE_RULES = PARTICLE_RULES
+H.LINEAR_RULES = LINEAR_RULES
+H.TRACK_RULES = TRACK_RULES
+H.MOVING_UNITS = MOVING_UNITS
+H.THINKER_MOD_RULES = THINKER_MOD_RULES
+
+local shared = __require("assets.dc_shared")
+
+local active = {}
+local active_list = {}
+local safe_zones = {}
+local moving_ents = {}
+local cast_seen = {}
+local ally_heroes = {}
+local next_scan_t = 0
+local next_prune_t = 0
+local next_ally_t = 0
+local hero_ref, hero_team, hero_hull = nil, nil, 24
+local hero_x, hero_y, hero_z = 0, 0, 0
+local last_gt = 0
+
+local function gt_now()
+	if GameRules and GameRules.GetGameTime then
+		local ok, t = pcall(GameRules.GetGameTime)
+		if ok and type(t) == "number" and t > 0 then last_gt = t; return t end
+	end
+	return last_gt
+end
+H.gt_now = gt_now
+
+local seen_hits = {}
+local wheel_until
+function shared.wheels_busy()
+	if not wheel_until then return false end
+	local t = gt_now()
+	for _, h in pairs(active) do
+		if h.wheel and h.t_exp and h.t_exp >= t then wheel_until = t + 1.25; return true end
+	end
+	if t < wheel_until then return true end
+	wheel_until = nil
+	return false
+end
+
+local function safe_uname(ent)
+	if not (ent and Entity.IsEntity(ent)) then return nil end
+	if Entity.IsNPC(ent) then
+		local ok, nm = pcall(NPC.GetUnitName, ent)
+		if ok and type(nm) == "string" and nm ~= "" then return nm end
+	end
+	return nil
+end
+
+local function ent_forward(ent)
+	if not (ent and Entity.IsEntity(ent)) then return 1, 0 end
+	local ok_r, rot = pcall(Entity.GetRotation, ent)
+	if ok_r and rot and rot.GetForward then
+		local ok_f, fwd = pcall(rot.GetForward, rot)
+		if ok_f and fwd then
+			local l = math.sqrt(fwd.x * fwd.x + fwd.y * fwd.y)
+			if l > 0.001 then return fwd.x / l, fwd.y / l, true end
+		end
+	end
+	return 1, 0
+end
+
+local function is_ally_npc(ent)
+	if not (ent and hero_team and Entity.IsEntity(ent)) then return false end
+	local ok_t, tm = pcall(Entity.GetTeamNum, ent)
+	if not ok_t or tm ~= hero_team then return false end
+
+	local un = safe_uname(ent)
+	if un == "npc_dota_thinker" then return false end
+	return true
+end
+
+local function refresh_ally_heroes(t)
+	if t < next_ally_t or not hero_team then return end
+	next_ally_t = t + 3.0
+	ally_heroes = {}
+	local ok_h, list = pcall(Heroes.GetAll)
+	if not (ok_h and type(list) == "table") then return end
+	for i = 1, #list do
+		local h = list[i]
+		if h and Entity.IsEntity(h) and not NPC.IsIllusion(h) and Entity.GetTeamNum(h) == hero_team then
+			local un = safe_uname(h)
+			if un then ally_heroes[un:lower()] = true end
+		end
+	end
+end
+
+local function team_has_hero(sub)
+	if not sub or sub == "" then return false end
+	for nm in pairs(ally_heroes) do
+		if nm:find(sub, 1, true) then return true end
+	end
+	return false
+end
+
+local function extract_radius(p, any_y)
+	local x = p.x or 0
+	if x < 40 or x > 2400 then return nil end
+	if any_y then return x end
+	local ay, az = math.abs(p.y or 0), math.abs(p.z or 0)
+	if ay <= 6 and az <= 6 then return x end
+	if math.abs(ay - x) <= 6 and math.abs(az - x) <= 6 then return x end
+	return nil
+end
+
+local function short_label(s)
+	if not s or s == "" then return "?" end
+	local tail = s:match("([^/]+)$") or s
+	tail = tail:gsub("%.vpcf$", ""):gsub("^dark_carnival_", ""):gsub("^cogliacci_", "cog_"):gsub("^morphling_automaton_", "morph_")
+	if #tail > 22 then tail = tail:sub(1, 22) end
+	return tail
+end
+
+local function rebuild_dense(t)
+	local n, sn, has_particle_light = 0, 0, false
+	for id, hz in pairs(active) do
+
+		local hit_key = hz.ability_name or (hz.whip and "dark_carnival_cogliacci_whip") or (hz.wheel and "dark_carnival_cogliacci_wheel_of_wonder")
+		if hit_key then
+			local s = seen_hits[hit_key]
+			if not s or t - s.last > 0.6 then seen_hits[hit_key] = {first = t, last = t} else s.last = t end
+		end
+		if hz.sh == "tracking" then
+			local x, y = hero_x, hero_y
+			local unit = hz.target_ent
+			if not unit or unit ~= hero_ref then
+				local ok, pos = false, nil
+				if unit and Entity.IsEntity(unit) and Entity.IsAlive(unit) and not Entity.IsDormant(unit) then
+					ok, pos = pcall(Entity.GetAbsOrigin, unit)
+				end
+				if ok and pos and type(pos.x) == "number" and type(pos.y) == "number" then x, y = pos.x, pos.y
+				else hz.t_exp = t; x, y = hz.x, hz.y end
+			end
+			local dx, dy = x - hz.x, y - hz.y
+			local d = math.sqrt(dx * dx + dy * dy)
+			local step = math.max(0, t - (hz.updated or hz.t0)) * hz.spd
+			if step >= d then
+				hz.t_exp = t
+			else
+				hz.x, hz.y = hz.x + dx * step / d, hz.y + dy * step / d
+				hz.updated, hz.impact = t, t + (d - step) / hz.spd
+			end
+		end
+		if hz.t_exp and t >= hz.t_exp then
+			active[id] = nil
+		elseif hz.sharp_warning and not (hz.x and hz.y and hz.ex and hz.ey
+			and (hz.ex-hz.x)^2+(hz.ey-hz.y)^2>25^2) then
+
+		elseif hz.sh == "spotlight_arena" then
+
+		elseif hz.sh == "safe_zone" then
+
+			if hz.layer=="pt" and not has_particle_light then
+				has_particle_light,sn=true,0
+			end
+			if hz.x and hz.y and (not has_particle_light or hz.layer=="pt") then
+				sn = sn + 1
+				safe_zones[sn] = hz
+			end
+		else
+			n = n + 1
+			active_list[n] = hz
+		end
+	end
+	for i = n + 1, #active_list do active_list[i] = nil end
+	for i = sn + 1, #safe_zones do safe_zones[i] = nil end
+end
+
+local linear_seq = 0
+
+local WHOOPIE = "dark_carnival_whoopie_blast"
+local function whoopie_shot(src,rule,x,y,ux,uy,t)
+	local caster = src and safe_uname(src) == "npc_dota_dark_carnival_whoopie_clown"
+	if not caster and not (rule and rule.whoopie) then return false end
+	local idx = caster and Entity.GetIndex(src)
+	if not idx then
+		local best = 260^2
+		for _,h in pairs(active) do
+			if h.whoopie and h.layer=="cast" and h.ux*ux+h.uy*uy>0.85 then
+				local d2=(h.x-x)^2+(h.y-y)^2
+				if d2<best then best,idx=d2,h.caster_idx end
+			end
+		end
+	end
+	if idx then
+		local id="cast:"..tostring(idx)
+		if active[id] and active[id].whoopie then active[id]=nil end
+		cast_seen["shot:"..tostring(idx)]=t
+	end
+	return true
+end
+
+local recent_adaptive
+local MORPH = "dark_carnival_morphling_automaton_"
+local function is_morph_spell(name)
+	return name and name:sub(1,#MORPH)==MORPH
+end
+
+local SONG = MORPH.."largo_bullbelly_blitz"
+H.SONG_SOUND = "DarkCarnival.MorphlingAutomaton.BullbellyBlitz.Song"
+local function morph_song(npc,t)
+	if safe_uname(npc)~="npc_dota_morphling_automaton" or is_ally_npc(npc) then return end
+	local idx=Entity.GetIndex(npc)
+	local id="song:"..tostring(idx)
+	if active[id] and active[id].t_exp>t then return end
+	local p,kv=Entity.GetAbsOrigin(npc),KV_ABILITIES[SONG]
+	if not p then return end
+	active[id]={id=id,layer="song",sh="zone",t=kv.t,dt=kv.dt,dmax=kv.dmax,
+		x=p.x,y=p.y,z=p.z,r=kv.r,t0=t,t_hit=0,t_exp=t+kv.pulse*kv.pulses+0.12,
+		src_ent=npc,source_idx=idx,label="bullbelly_blitz",ability_name=SONG}
+end
+function H.on_start_sound(data)
+	if not data or shared.in_airlock or not data.source then return end
+	if data.name==H.SONG_SOUND then
+		morph_song(data.source,gt_now())
+	elseif data.name=="Hero_Morphling.ReplicateEnd" and safe_uname(data.source)=="npc_dota_morphling_automaton" then
+		active["song:"..tostring(Entity.GetIndex(data.source))]=nil
+	end
+end
+
+local WHOOPIE_RULE = match_rule(LINEAR_RULES, "whoopie_blast")
+local ignored_linear = {}
+local function linear_range(d)
+	if type(d) == "number" and d > 50 and d <= 20000 then return d end
+end
+
+local function waveform_form(data, low, check_cast)
+	if low:find("agi_waveform",1,true) then return "agi_waveform" end
+	if low:find("str_waveform",1,true) then return "str_waveform" end
+	local src=check_cast and data.source
+	local prev=src and Entity.IsEntity(src) and active["cast:"..tostring(Entity.GetIndex(src))]
+	if prev and prev.ability_name==MORPH.."agi_waveform" then return "agi_waveform" end
+	if prev and prev.ability_name==MORPH.."str_waveform" then return "str_waveform" end
+	local range=linear_range(data.distance) or linear_range(data.max_dist)
+	if range then return range<1200 and "agi_waveform" or "str_waveform" end
+end
+
+local function refine_waveform(h,data)
+	local form=waveform_form(data,tostring(data.fullName or data.name or ""):lower(),false)
+	if not form then return end
+	local rule=match_rule(LINEAR_RULES,form)
+	h.pending_wave,h.ability_name,h.r,h.w=nil,rule.ability,rule.w,rule.w
+	h.range=linear_range(data.distance) or linear_range(data.max_dist) or rule.d
+end
+
+local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, name, previous)
+	local low = name:lower()
+	local rule = match_rule(LINEAR_RULES, low)
+	local pending_wave
+	if rule and rule.pat=="waveform" then
+		local form=waveform_form(data,low,true)
+		if form then rule=match_rule(LINEAR_RULES,form) else pending_wave=true end
+	end
+	if (rule and rule.ignore) or (data.source and is_ally_npc(data.source)) then
+		active[id] = nil
+		if data.handle and LinearProjectiles and LinearProjectiles.GetAll then ignored_linear[id] = t end
+		return
+	end
+	local ux, uy = vx/spd, vy/spd
+	local whoopie = whoopie_shot(data.source, rule, start.x, start.y, ux, uy, t)
+	if whoopie then rule = WHOOPIE_RULE end
+	local fow = data.fowRadius or data.fow_radius
+	local w = (rule and rule.w) or (type(fow)=="number" and fow>=50 and fow<=350 and fow) or 115
+	local reported = linear_range(data.distance) or linear_range(data.max_dist)
+	local range = reported or (rule and rule.d) or (rule and rule.wheel and rule.ttl*spd) or 1400
+	local dist = math.max(0,range-traveled)
+	if rule and rule.wheel then wheel_until = t + 1.25 end
+	local launch = t-traveled/spd
+	if previous then launch = math.min(previous.launch, launch) end
+	active[id] = {
+		id=id, layer="lin", sh="capsule", handle=data.handle, wheel=rule and rule.wheel,
+		whoopie=whoopie, barrage=rule and rule.barrage==true, pugna_ray=rule and rule.pugna_ray,
+		launch=launch, ox=start.x, oy=start.y, range=range, classified=rule~=nil, pending_wave=pending_wave,
+		t=(rule and rule.t) or TIER_HEAVY, dt=(rule and rule.dt) or "magic",
+		bkb=rule and rule.bkb==true or false, cc=rule and rule.cc==true or false,
+		dmax=(rule and rule.dmax) or 750, ability_name=rule and rule.ability,
+		hp_pct=rule and rule.hp_pct, blocked_by_immunity=rule and rule.blocked_by_immunity,
+		x=p.x, y=p.y, z=p.z or 0, ux=ux, uy=uy, vx=vx, vy=vy, spd=spd, dist=dist,
+		w=w, ew=rule and rule.ew, depth=rule and rule.depth, r=w, exact_tti=true, source_idx=data.source and Entity.IsEntity(data.source) and Entity.GetIndex(data.source) or nil,
+		t0=t, t_hit=0, t_exp=t+math.min(12,dist/spd+0.45), label=short_label(name),
+	}
+end
+
+function H.linear_missing(data)
+	if not data.handle or (data.origin and data.velocity) then return data end
+	local lib = LinearProjectilesManager
+	if type(lib) ~= "table" or type(lib.get_by_handle) ~= "function" then return data end
+	local ok, obj = pcall(lib.get_by_handle, lib, data.handle)
+	if not ok or type(obj) ~= "table" or (obj.handle and obj.handle ~= data.handle) then return data end
+	local origin, velocity = data.origin or obj.origin, data.velocity or obj.velocity
+	local function valid(v)
+		if type(v) ~= "table" and type(v) ~= "userdata" then return false end
+		local x, y = v.x, v.y
+		return type(x) == "number" and type(y) == "number" and math.abs(x) < 100000 and math.abs(y) < 100000
+	end
+	if not valid(origin) or not valid(velocity) then return data end
+	local merged = {}
+	for k, v in pairs(data) do merged[k] = v end
+	merged.origin, merged.velocity = origin, velocity
+	return merged
+end
+
+function H.on_linear_create(data)
+	if type(data) == "table" and not shared.in_airlock then
+		local ok, merged = pcall(H.linear_missing, data)
+		if ok then data = merged end
+	end
+	if not (data and data.origin and data.velocity) or shared.in_airlock then return end
+	local vx,vy = data.velocity.x or 0, data.velocity.y or 0
+	local spd = math.sqrt(vx*vx+vy*vy)
+	if spd < 25 then return end
+	linear_seq = linear_seq+1
+	local id = "lin:" .. tostring(data.handle or ("anon:"..linear_seq))
+	ignored_linear[id] = nil
+	local t, p = gt_now(), data.origin
+	local prev, traveled = active[id], 0
+
+	if prev and prev.polled and t-prev.t0<=0.10 and prev.ux*vx+prev.uy*vy>0.95*spd
+		and ((prev.ox-p.x)^2+(prev.oy-p.y)^2<32^2 or (prev.no_start
+			and math.abs((prev.x-p.x)*prev.uy-(prev.y-p.y)*prev.ux)<32
+			and (prev.x-p.x)*prev.ux+(prev.y-p.y)*prev.uy>=0)) then
+		if prev.classified then
+			if data.source and is_ally_npc(data.source) then
+				active[id],ignored_linear[id]=nil,t
+			elseif data.source and Entity.IsEntity(data.source) then
+				prev.source_idx=Entity.GetIndex(data.source)
+			end
+			if prev.no_start or linear_range(data.distance) or prev.pending_wave then
+				if prev.pending_wave then refine_waveform(prev,data) end
+				local elapsed=math.sqrt((prev.x-p.x)^2+(prev.y-p.y)^2)
+				prev.no_start,prev.ox,prev.oy=nil,p.x,p.y
+				prev.range=linear_range(data.distance) or prev.range
+				prev.dist=math.max(0,prev.range-elapsed)
+				prev.launch=math.min(prev.launch,prev.t0-elapsed/spd)
+				prev.t_exp=prev.t0+prev.dist/spd+0.45
+			end
+			return
+		end
+		traveled = math.sqrt((prev.x-p.x)^2+(prev.y-p.y)^2)
+		p = prev
+	else
+		prev = nil
+	end
+	register_linear(id,data,p,data.origin,t,vx,vy,spd,traveled,tostring(data.fullName or data.name or "linear"),prev)
+end
+

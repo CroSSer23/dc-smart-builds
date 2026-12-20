@@ -1,0 +1,345 @@
+local function update_moving_units(t)
+	for idx, m in pairs(moving_ents) do
+		local ent = m.ent
+		local id = "unit:" .. tostring(idx)
+		if not (ent and Entity.IsEntity(ent) and Entity.IsAlive(ent) and not Entity.IsDormant(ent)) then
+			moving_ents[idx] = nil
+			active[id] = nil
+		else
+			local ok_p, p = pcall(Entity.GetAbsOrigin, ent)
+			if ok_p and p then
+				local dt = t - (m.pt or t)
+				if dt >= 0.04 then
+					local vx = (p.x - m.px) / dt
+					local vy = (p.y - m.py) / dt
+					if vx * vx + vy * vy < 3000 * 3000 then
+						m.vx = m.vx * 0.35 + vx * 0.65
+						m.vy = m.vy * 0.35 + vy * 0.65
+					else
+						m.vx, m.vy = 0, 0
+					end
+					m.px, m.py, m.pt = p.x, p.y, t
+				end
+				local sp = m.spec
+				local spd2 = m.vx * m.vx + m.vy * m.vy
+				local suppress = false
+				if sp.ground_only then
+
+					local z = p.z or 0
+					if math.abs(z-hero_z) > 70 or spd2 < 100^2 then
+						m.ground_since = nil
+					elseif not m.ground_since or math.abs(z-m.ground_z) > 12 then
+						m.ground_since, m.ground_z = t,z
+					end
+					suppress = not m.ground_since or t-m.ground_since < 0.22
+				end
+
+				if sp.move_min and spd2 < (sp.move_min * sp.move_min) then
+					suppress = true
+				end
+				if suppress then
+					active[id] = nil
+				elseif sp.watch then
+
+					local fx,fy,known=ent_forward(ent)
+					active[id]={id=id,layer="unit",sh=known and "capsule" or "zone",
+						static_beam=true,ux=fx,uy=fy,dist=sp.d,w=sp.r,r=sp.r,
+						x=p.x,y=p.y,z=p.z,t=sp.t,dt=sp.dt,cc=sp.cc,dmax=sp.dmax,
+						t0=t,t_hit=0,t_exp=t+0.12,source_idx=idx,label="aether_remnant",ability_name=sp.ability}
+				else
+					active[id] = {
+						id = id, layer = "unit", sh = "moving_unit",
+						t = sp.t, dt = sp.dt or "magic",
+						bkb = sp.bkb == true, cc = sp.cc == true,
+						dmax = sp.dmax or 1500,
+						x = p.x, y = p.y, z = p.z or 0,
+						vx = m.vx, vy = m.vy, lead = sp.lead or 0.4,
+						r = sp.r or 180,
+						src_ent = ent,
+						t0 = t, t_hit = 0, t_exp = t + 0.5,
+						label = short_label(m.name), bounce = sp.ground_only,
+						ability_name = sp.ability, roshan = m.name == "npc_dota_cosmic_roshan",
+					}
+				end
+			end
+		end
+	end
+end
+
+local next_sp_scan_t = 0
+local function scan_spotlight_thinkers(hero, t)
+	local has_dark = hero and NPC.HasModifier and NPC.HasModifier(hero, "modifier_dark_carnival_cogliacci_spotlight_darkness")
+	if not has_dark and not in_cogliacci() then return end
+	if t < next_sp_scan_t then return end
+	next_sp_scan_t = t + 0.05
+	local fight = __require("assets.dc_fight")
+	local ok_all, all_npcs = pcall(fight.world)
+	if not (ok_all and type(all_npcs) == "table") then return end
+	local sp_rad = 305
+	for i = 1, #all_npcs do
+		local npc = all_npcs[i]
+		if npc and Entity.IsEntity(npc) and not Entity.IsDormant(npc) then
+			local un = safe_uname(npc)
+			if un == "npc_dota_boss_cogliacci" and NPC.GetAbility then
+				local ab = NPC.GetAbility(npc, "dark_carnival_cogliacci_spotlight")
+				if ab and Entity.IsAbility(ab) and Ability.GetLevelSpecialValueFor then
+					local ok_r, rv = pcall(Ability.GetLevelSpecialValueFor, ab, "radius")
+					if ok_r and type(rv) == "number" and rv >= 150 and rv <= 600 then sp_rad = rv end
+				end
+			end
+		end
+	end
+	for i = 1, #all_npcs do
+		local npc = all_npcs[i]
+		if npc and Entity.IsEntity(npc) and not Entity.IsDormant(npc) and safe_uname(npc) == "npc_dota_thinker" then
+			local is_sp = NPC.HasModifier and NPC.HasModifier(npc, "modifier_dark_carnival_cogliacci_spotlight_thinker")
+			if not is_sp and NPC.GetModifiers then
+				local ok_ms, mods = pcall(NPC.GetModifiers, npc)
+				if ok_ms and mods then
+					for mi = 1, #mods do
+						local ok_mn, mn = pcall(Modifier.GetName, mods[mi])
+						if ok_mn and type(mn) == "string" then
+							local lmn = mn:lower()
+							if lmn:find("spotlight_thinker", 1, true) or lmn:find("safe_zone_thinker", 1, true) then
+								is_sp = true; break
+							end
+						end
+					end
+				end
+			end
+			if is_sp then
+				local ok_p, p = pcall(Entity.GetAbsOrigin, npc)
+				if ok_p and p and (p.z or 0) > 15 then
+					local sid = "sp_th:" .. tostring(Entity.GetIndex(npc))
+					local cur = active[sid]
+					if cur then
+						light_motion(cur,p,t)
+						cur.r = sp_rad
+						cur.t_exp = t + 0.6
+					else
+						active[sid] = {
+							id = sid, layer = "think", sh = "safe_zone",
+							t = TIER_LETHAL, dt = "magic", bkb = false, cc = false, dmax = 2000,
+							x = p.x, y = p.y, z = p.z or 0, vx = 0, vy = 0, vt = t, sample_x=p.x, sample_y=p.y,
+							r = sp_rad, t0 = t, t_hit = 0, t_exp = t + 0.6,
+							label = "SPOTLIGHT",
+						}
+					end
+				end
+			end
+		end
+	end
+end
+
+function H.tick(hero)
+	if shared.hazard_off then return end
+	if not (hero and Entity.IsEntity(hero)) then return end
+	if GameRules and GameRules.IsPaused and GameRules.IsPaused() then return end
+	hero_ref = hero
+	if not hero_team then
+		local ok_tm, tm = pcall(Entity.GetTeamNum, hero)
+		if ok_tm then hero_team = tm end
+	end
+	local ok_hu, hu = pcall(NPC.GetProjectileCollisionSize or NPC.GetHullRadius, hero)
+	if not (ok_hu and type(hu) == "number" and hu > 8 and hu <= 64) then
+		ok_hu, hu = pcall(NPC.GetHullRadius, hero)
+	end
+	if ok_hu and type(hu) == "number" and hu > 8 then hero_hull = hu end
+	local ok_hp, hp = pcall(Entity.GetAbsOrigin, hero)
+	if ok_hp and hp then hero_x, hero_y, hero_z = hp.x, hp.y, hp.z or 0 end
+
+	local t = gt_now()
+	refresh_ally_heroes(t)
+
+	if shared.in_airlock then
+		recent_adaptive=nil
+		if next(active) ~= nil then
+			active = {}
+			for i = 1, #active_list do active_list[i] = nil end
+			for i = 1, #safe_zones do safe_zones[i] = nil end
+		end
+		return
+	end
+
+	sync_linear_projectiles(t)
+
+	if #safe_zones == 0 or safe_zones[1].layer == "think" then
+		scan_spotlight_thinkers(hero, t)
+	end
+
+	update_moving_units(t)
+
+	for id, hz in pairs(active) do
+		if hz.layer=="song" then
+			if Entity.IsEntity(hz.src_ent) and Entity.IsAlive(hz.src_ent) and not Entity.IsDormant(hz.src_ent) then
+				local p=Entity.GetAbsOrigin(hz.src_ent)
+				if p then hz.x,hz.y,hz.z=p.x,p.y,p.z end
+			else
+				active[id]=nil
+			end
+		elseif hz.layer == "pt" and not hz.wheel and hz.src_ent then
+			local ent_ok = Entity.IsEntity(hz.src_ent) and Entity.IsAlive(hz.src_ent) and (not Entity.IsDormant or not Entity.IsDormant(hz.src_ent))
+			if ent_ok then
+				local is_thinker = (safe_uname(hz.src_ent) == "npc_dota_thinker")
+				if hz.sh == "safe_zone" or hz.sh == "cone" or (hz.sh == "zone" and (hz.follow_ent or is_thinker)) then
+					local ok_p, p = pcall(Entity.GetAbsOrigin, hz.src_ent)
+					if ok_p and p then hz.x, hz.y, hz.z = p.x, p.y, p.z end
+					if hz.sh == "cone" then hz.fx, hz.fy = ent_forward(hz.src_ent) end
+				end
+			elseif hz.sh == "zone" and hz.src_is_thinker then
+				active[id] = nil
+			end
+		end
+	end
+
+	if t >= next_scan_t then
+		next_scan_t = t + 0.05
+		scan_casts_and_units(hero, t)
+	end
+
+	rebuild_dense(t)
+	H._bt = t
+	H._bb = NPC.HasModifier(hero, "modifier_black_king_bar_immune") or NPC.HasModifier(hero, "modifier_magic_immune") or false
+	H._bh = (Entity.GetHealth(hero) or 1) / math.max(1, Entity.GetMaxHealth(hero) or 1) >= 0.45
+end
+
+function H.finale_channel_unsafe(hero, t)
+	if shared.in_airlock or not hero then return false end
+	local ok, p = pcall(Entity.GetAbsOrigin, hero)
+	if not (ok and p) then return false end
+	for i = 1, #active_list do
+		local h = active_list[i]
+		if (h.finale_center or h.wheel or h.bounce) and h.x and h.y and (not h.t_exp or t < h.t_exp) then
+			local dx, dy = p.x - h.x, p.y - h.y
+			local lane = h.wheel and (h.sh == "capsule" and h or H.wheel_forecast(h, t))
+			if lane and lane.ux and lane.uy and lane.spd then
+				local wait = math.max(0, (lane.t0 or t) - t)
+				local passed = math.max(0, t - (lane.t0 or t)) * lane.spd
+				local ahead = dx * lane.ux + dy * lane.uy - passed
+				local left = (lane.dist or math.huge) - passed
+				if left >= 0 and ahead >= -130 and ahead <= left + 130 and ahead < lane.spd * (1.6 - wait)
+					and math.abs(dx * lane.uy - dy * lane.ux) < 360 then return true end
+			end
+			if h.sh ~= "capsule" then
+				local reach = h.finale_center and 1740 or (h.bounce and 780 or 950)
+				if dx * dx + dy * dy < reach * reach then return true end
+			end
+		end
+	end
+	return false
+end
+
+function H.lich_channel_unsafe(hero, t)
+	if shared.in_airlock or not hero then return false end
+	if H.gaze_until and t < H.gaze_until then return true end
+	local ok, p = pcall(Entity.GetAbsOrigin, hero)
+	if not (ok and p) then return false end
+	for i = 1, #active_list do
+		local h = active_list[i]
+		local an = h.ability_name
+		if an and (not h.t_exp or t < h.t_exp) then
+			if an == "dark_carnival_lich_automaton_impending_gaze" then return true end
+			if an == "dark_carnival_lich_automaton_chain_frost_linear" and h.x and h.ux and h.uy then
+				local dx, dy = p.x - h.x, p.y - h.y
+				local ahead = dx * h.ux + dy * h.uy - (h.layer == "lin" and math.max(0, t - (h.t0 or t)) * (h.spd or 0) or 0)
+				if ahead >= -120 and ahead <= math.min(2400, (h.dist or 3000) + 90)
+					and math.abs(dx * h.uy - dy * h.ux) < (h.w or 75) + 285 then return true end
+			end
+		end
+	end
+	return false
+end
+
+H.cov = {seen = 0, late = 0, unseen = 0, by = {}}
+H.series = {}
+
+function H.repeated_hit(name, src, t)
+	local step, dur
+	if name == "dark_carnival_broodmother_kidnap" then step, dur = 0.50, 3
+	elseif name == "dark_carnival_primal_beast_pulverize" then step, dur = 0.75, 4
+	else return false end
+	if not (src and Entity.IsEntity(src)) then return false end
+	local idx = Entity.GetIndex(src)
+	local s = H.series[idx]
+	if s and s.name == name and t >= s.last and t - s.start <= dur + 0.12 and math.abs(t - s.last - step) <= 0.16 then
+		s.last = t
+		return true
+	end
+	H.series[idx] = {name = name, last = t, start = t}
+	return false
+end
+
+function H.cov_add(name, kind)
+	local c = H.cov
+	c[kind] = c[kind] + 1
+	local b = c.by[name]
+	if not b then b = {seen = 0, late = 0, unseen = 0}; c.by[name] = b end
+	b[kind] = b[kind] + 1
+end
+
+function H.coverage()
+	local c = H.cov
+	local det = c.seen + c.late
+	local tot = det + c.unseen
+	return det, c.unseen, tot > 0 and det * 100 / tot or nil, c.late
+end
+
+function H.on_entity_hurt(data)
+	if not (hero_ref and data and data.target == hero_ref and data.ability and (data.damage or 0) >= 40) or shared.in_airlock then return end
+	local ok, name = pcall(Ability.GetName, data.ability)
+	if not (ok and type(name) == "string" and name ~= "") then return end
+	local t = gt_now()
+	local repeated = H.repeated_hit(name, data.source, t)
+	local s = seen_hits[name]
+	local lead = s and t - s.last <= 0.45 and t - s.first or nil
+	local kv = KV_ABILITIES[name]
+	local tracked = s ~= nil or (kv ~= nil and kv.sh ~= "buff" and kv.sh ~= "passive" and kv.sh ~= "summon" and not CAST_SKIP[name])
+	if not repeated and (lead or tracked) then
+		H.cov_add(name, not lead and "unseen" or (lead < 0.10 and "late" or "seen"))
+	end
+	local ring = shared.hazard_hits
+	if not ring then ring = {}; shared.hazard_hits = ring end
+	if #ring >= 24 then table.remove(ring, 1) end
+	local dd = shared.dc_dodger_native_active and __require("assets.dc_dodger")
+	ring[#ring + 1] = {time = t, spell = name, damage = data.damage, lead = lead,
+		detection = not lead and "unseen" or (lead < 0.10 and "late" or "seen"),
+		state = dd and dd.state or "inactive", reason = dd and dd.last_reason or nil,
+		sent = dd and dd.issued_step or false}
+end
+
+function H.active_list() return active_list end
+function H.safe_zones() return safe_zones end
+
+function H.reset()
+	H.gaze_until = nil
+	carriers = setmetatable({}, {__mode = "k"})
+	seen_hits = {}
+	wheel_until = nil
+	recent_adaptive=nil
+	wheel_batch = nil
+	linear_seq = 0
+	ignored_linear = {}
+	whip_start = nil
+	landing_seq = 0
+	pie_catapult_seen_t = -999
+	scanned_live = false
+	active = {}
+	active_list = {}
+	safe_zones = {}
+	moving_ents = {}
+	cast_seen = {}
+	ally_heroes = {}
+	next_scan_t, next_prune_t, next_ally_t, next_sp_scan_t = 0, 0, 0, 0
+	hero_ref, hero_team, hero_hull = nil, nil, 24
+	hero_x, hero_y, hero_z = 0, 0, 0
+	last_gt = 0
+	H._bt, H._bb, H._bh = nil, nil, nil
+	H.cov = {seen = 0, late = 0, unseen = 0, by = {}}
+	H.series = {}
+	H.infest_zones, H.infest_gen = nil, nil
+end
+
+H.WHEEL_PAD = 34
+H.WHEEL_LOOK = 1.60
+H.WHEEL_GAP = 40
+

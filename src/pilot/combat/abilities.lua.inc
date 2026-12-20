@@ -1,0 +1,357 @@
+local IMMEDIATE, NO_TARGET = 2048, 4
+local function has_flag(flags, bit) return math.floor(flags / bit) % 2 == 1 end
+
+spot.boss_blocked_spells = {
+	crystal_maiden_freezing_field = true, keeper_of_the_light_illuminate = true,
+	keeper_of_the_light_spirit_form_illuminate = true, sniper_assassinate = true,
+	windrunner_powershot = true, windranger_powershot = true,
+	sniper_take_aim = true, snapfire_mortimer_kisses = true, spirit_breaker_nether_strike = true,
+	oracle_fortunes_end = true,
+	kunkka_x_marks_the_spot = true, mars_arena_of_blood = true, hoodwink_sharpshooter = true,
+}
+
+function spot.block_boss_spell(name)
+	return spot.boss_blocked_spells[(name:gsub("_dc$", ""))] == true and not fight.brawl and not run.in_airlock
+		and (wants("DefeatBoss") or (spot.boss ~= nil and Entity.IsEntity(spot.boss) and Entity.IsAlive(spot.boss)
+			and spot.is_boss_unit(NPC.GetUnitName(spot.boss) or "", nil)))
+end
+
+local function spell_user_enabled(ab)
+	local name = Ability.GetName(ab)
+	if not name then return true end
+	if spot.block_boss_spell(name) then return false end
+	local sc, tc = PILOT.spell_cfg, os.clock()
+	if not sc or tc >= sc[1] then sc = {tc + 1} PILOT.spell_cfg = sc end
+	local v = sc[name]
+	if v == nil then
+		local ok, r = pcall(Config.ReadInt, "dc_combo", "spell:" .. name, 1)
+		v = not ok or r ~= 0
+		sc[name] = v
+	end
+	return v
+end
+PILOT.spell_ok = spell_user_enabled
+function PILOT.brain_item_ok(item)
+	if not item or not Entities.Contains(item) or not ui.items:Get() then return false end
+	local spec, name = fight.item_spec(item)
+	return name and allowed_item(name, spec) and (not fight.brain_item_enabled or fight.brain_item_enabled(name))
+end
+
+function fight_step(hero, units, on_the_move, no_attack, opts)
+	local hx, hy = fight.origin(hero)
+	local plan_entry = HERO_PLAN[hero_key(hero)]
+	local is_caster = not (plan_entry and plan_entry.attacker)
+	opts = opts or {}
+	local focus
+	for _, u in ipairs(units) do
+		if u.hero and (not focus or fight.dist(hx, hy, u.x, u.y) < fight.dist(hx, hy, focus.x, focus.y)) then focus = u end
+	end
+	if not focus and run.last_move and run.last_move.attack_target then
+		for _, u in ipairs(units) do
+			if u.npc == run.last_move.attack_target then focus = u end
+		end
+	end
+	focus = focus or fight.nearest(hx, hy, units)
+	local ctx = fight.context(hero, units, focus, TAG, ext.enabled())
+	ctx.diff = STATS.read_difficulty()
+	ctx.caster = is_caster
+	ctx.kiting = opts.kiting == true or on_the_move == true
+	ctx.wave_left, ctx.exit_goal = phase_left(), run.arrow
+	if ctx.wave_left and ctx.wave_left <= 0 then ctx.wave_left = nil end
+	ctx.strict_unit_range = true
+	ctx.max_cast_point = opts.max_cp
+	ctx.trapped = opts.trapped == true
+	ctx.no_dash = opts.no_dash == true
+	ctx.exit_rush = opts.exit_rush == true
+	ctx.allow_spell, ctx.allow_item = spell_user_enabled, PILOT.brain_item_ok
+	fight.micro_summons(hero, ctx)
+	local largo_state, largo_cp
+	if hero_key(hero):lower():find("largo", 1, true) ~= nil and fight.largo_step then
+		largo_state, largo_cp = fight.largo_step(hero, ctx)
+		if largo_state == "basic" then
+			run.next_order = now() + math.max(0.28, (largo_cp or 0.25) + 0.14)
+			run.last_move = nil
+			log("brain", "largo", fight.last_cast_nm or largo_state, "units", #units)
+			return true
+		elseif largo_state == "song" then
+			log("brain", "largo", fight.last_cast_nm or largo_state, "units", #units)
+			run.next_order = now() + 0.06
+			return true
+		end
+	end
+	local largo_in_song = (largo_state == "songmode")
+	local hkl = hero_key(hero):lower()
+	local is_invoker = hkl:find("invoker", 1, true) ~= nil
+	local is_bex = hkl:find("bex", 1, true) ~= nil
+	if is_invoker and fight.invoker_step then
+		local inv_state, inv_cp = fight.invoker_step(hero, ctx)
+		if inv_state == "cast" then
+			run.next_order = now() + math.max(0.05, (inv_cp or 0.05) + 0.03)
+			run.last_move = nil
+			return true
+		end
+	end
+	if ui.items:Get() then
+		for _, item in ipairs(fight.items_in_order(hero, allowed_item)) do
+			local spec, iname = fight.item_spec(item)
+			local role = spec and spec.role
+			local early = role == "heal" or role == "blink" or role == "toggle" or role == "buff" or role == "self" or role == "disable"
+			local move_ok = role == "heal" or role == "buff" or role == "self"
+				or iname == "item_shivas_guard" or iname == "item_phase_boots" or iname == "item_blade_mail"
+				or iname == "item_crimson_guard" or iname == "item_pipe"
+			if role and early and (not on_the_move or move_ok) and fight.use_item(item, ctx) then
+				log("item", iname)
+				if on_the_move and move_ok then
+					break
+				end
+				run.next_order = now() + 0.08
+				return true
+			end
+		end
+	end
+	if is_bex and fight.bex_step then
+		local bex_state, bex_cp = fight.bex_step(hero, ctx)
+		if bex_state == "cast" then
+			run.next_order = now() + math.max(0.10, (bex_cp or 0.2) + 0.08)
+			run.last_move = nil
+			return true
+		end
+	end
+	if not largo_in_song and not is_invoker and not is_bex and now() >= (shared.dodge_until or 0) + 0.3 then
+	local hb_fired, hb_cp, hb_inst = fight.hero_brain_step(hero, ctx, spell_user_enabled)
+	if hb_fired then
+		log("brain", hkl, fight.last_cast_nm or "-", "units", #units, opts.kiting and "(kite)" or "")
+		if hb_inst and (on_the_move or opts.kiting) then return false end
+		run.next_order = now() + ((on_the_move or opts.kiting) and (hb_cp + 0.25) or (hb_cp + 0.10))
+		run.last_move = nil
+		run.mv = nil
+		run.last_cast_t = now()
+		return true
+	end
+	for _, ab in ipairs(fight.combo_order(hero)) do
+		if spell_user_enabled(ab) and not (fight.hb_owned and fight.hb_owned[Ability.GetName(ab) or ""]) and fight.cast_spell(ab, ctx) then
+			local cp = fight.cast_delay(ab, 0)
+			local flags = Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab, true) or 0
+			local instant_nt = cp <= 0.03 and has_flag(flags, NO_TARGET)
+			log("cast", Ability.GetName(ab), "units", #units, opts.kiting and "(kite)" or "", "focus", run.j_focus_nm or "-")
+			if instant_nt and (on_the_move or opts.kiting) then
+				return false
+			end
+			run.next_order = now() + (on_the_move and math.max(0.05, cp + 0.06) or (cp + 0.12))
+			run.last_move = nil
+			run.mv = nil
+			run.last_cast_t = now()
+			return true
+		end
+	end
+	end
+
+	if ui.items:Get() then
+		for _, item in ipairs(fight.items_in_order(hero, allowed_item)) do
+			local spec, iname = fight.item_spec(item)
+			local role = spec and spec.role
+			local is_instant_aoe = role == "heal" or role == "buff" or role == "self"
+				or iname == "item_shivas_guard" or iname == "item_blade_mail"
+				or iname == "item_crimson_guard" or iname == "item_pipe" or iname == "item_guardian_greaves"
+				or iname == "item_veil_of_discord" or iname == "item_crellas_crozier"
+			if role and (not on_the_move or is_instant_aoe) and fight.use_item(item, ctx) then
+				log("item", iname)
+				if on_the_move and is_instant_aoe then return false end
+				run.next_order = now() + 0.08
+				return true
+			end
+		end
+	end
+	if not largo_in_song and focus and not on_the_move and not no_attack then
+		local last = run.last_move
+		local idle = not NPC.IsAttacking(hero) and not NPC.IsRunning(hero)
+		if not (last and last.attack_target == focus.npc and last.until_t and (now() < last.until_t or not idle)) then
+			order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, focus.npc)
+			run.last_move = {attack_target = focus.npc, pos = Entity.GetAbsOrigin(focus.npc), until_t = now() + 3}
+		end
+		return true
+	end
+	return false
+end
+
+function fight.defensive_pass(hero, ctx)
+	if ui.items:Get() then
+		for _, item in ipairs(fight.items_in_order(hero, allowed_item)) do
+			local spec, iname = fight.item_spec(item)
+			local role = spec and spec.role
+			local dodge_ok = role == "heal" or role == "buff" or role == "self"
+				or iname == "item_shivas_guard" or iname == "item_veil_of_discord" or iname == "item_crellas_crozier"
+			if dodge_ok and fight.use_item(item, ctx) then
+				log("item", iname, "while dodging")
+				return true
+			end
+		end
+	end
+
+	for _, ab in ipairs(fight.hero_spells(hero)) do
+		if not spell_user_enabled(ab) then goto continue end
+		local flags = Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab, true) or 0
+		local info = fight.spell_info(ab)
+		local cp = fight.cast_delay(ab, 0)
+		local no_turn = has_flag(flags, NO_TARGET) and (has_flag(flags, IMMEDIATE) or cp <= 0.05)
+		local self_quick = info and (info.kind == "save" or info.kind == "self") and cp <= 0.22
+		if info and ((no_turn and (info.kind == "around" or info.kind == "buff" or info.kind == "toggle")) or self_quick) then
+			if fight.cast_spell(ab, ctx) then
+				log("cast", Ability.GetName(ab), "while dodging")
+				return true
+			end
+		end
+		::continue::
+	end
+	return false
+end
+
+function PILOT.cog_hit(hero, t)
+	if not ui.fight:Get() or not (run.encounter or ""):find("cogliacci", 1, true) or t < (run.cog_hit_next or 0) then return false end
+	if not Entity.IsAlive(hero) or hero_restricted(hero) or fight.busy(hero) or NPC.IsAttacking(hero) or NPC.IsRunning(hero) then return false end
+	if type(DODGER_SLEEPS) == "table" and (tonumber(DODGER_SLEEPS.ALL) or 0) > t then return false end
+	local pos = Entity.GetAbsOrigin(hero)
+	if not pos or (shared.danger_at and (shared.danger_at(pos.x, pos.y) or 0) > 0) then return false end
+	local ar = (NPC.GetAttackRange(hero) or 150) + (NPC.GetHullRadius(hero) or 24)
+	local clown, cd, boss = nil, math.huge, nil
+	for _, u in ipairs(fight.enemies(hero, pos, 3400)) do
+		local nm = u.name or ""
+		local d = fight.dist(pos.x, pos.y, u.x, u.y)
+		if nm:find("box_clown", 1, true) then
+			if u.visible ~= false and d <= ar + (u.hull or 24) and d < cd then clown, cd = u, d end
+		elseif not boss and u.big and nm:find("cogliacci", 1, true) and spot.is_boss_unit(nm, u.npc) then
+			boss = u
+		end
+	end
+	if boss and Entities.Contains(boss.npc) then
+		for i = 0, 15 do
+			local ab = NPC.GetAbilityByIndex(boss.npc, i)
+			if ab and Entities.Contains(ab) and Ability.IsInAbilityPhase(ab) then
+				local an = Ability.GetName(ab) or ""
+				if an:find("wheel", 1, true) or an:find("spotlight", 1, true) or an:find("bounce", 1, true)
+					or an:find("whip", 1, true) or an:find("unicycle", 1, true) then return false end
+			end
+		end
+	end
+	local tgt = clown
+	if not tgt and boss and boss.visible ~= false and Entities.Contains(boss.npc) and fight.hittable(boss.npc)
+		and not NPC.HasModifier(boss.npc, "modifier_dark_carnival_cogliacci_unicycle_move") and not NPC.IsRunning(boss.npc)
+		and fight.dist(pos.x, pos.y, boss.x, boss.y) <= ar + (boss.hull or 24) then
+		tgt = boss
+	end
+	if not tgt or not Entities.Contains(tgt.npc) then return false end
+	run.cog_hit_next = t + attack_interval(hero)
+	order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, tgt.npc)
+	ext.last_cmd, ext.sent_pending = nil, false
+	if t >= (run.cog_hit_log or 0) or t < (run.cog_hit_log or 0) - 2 then
+		run.cog_hit_log = t + 2
+		log("cog hit-in-place", tgt.name or "")
+	end
+	return true
+end
+
+local function dodge_cast(hero)
+	if not Entity.IsAlive(hero) then return end
+	if NPC.IsChannellingAbility(hero) then
+		local pos_c = Entity.GetAbsOrigin(hero)
+		if fight.kotl_check_release and fight.kotl_check_release(hero, fight.enemies(hero, pos_c, 500), TAG, ext.enabled(), shared.danger_at) then
+			return
+		end
+		if fight.bex_check_shriek_stop and fight.bex_check_shriek_stop(hero, fight.enemies(hero, pos_c, 1050), TAG, ext.enabled(), shared.danger_at) then
+			return
+		end
+		if ui.fight:Get() and fight.check_channel_stop(hero, TAG, ext.enabled(), shared.danger_at, spell_user_enabled) then return end
+	end
+	if fight.busy(hero) then return end
+	if run.finale_commit_until and now() < run.finale_commit_until then return end
+	local _, rpos_dc, rdist_dc = plates.find_roshan(hero)
+	if rpos_dc and rdist_dc < 1200 then return end
+	local pos = Entity.GetAbsOrigin(hero)
+	local units = fight.enemies(hero, pos, 1200)
+	if #units == 0 then return end
+	size_up(units, hero)
+	local t = now()
+	local hx, hy = pos.x, pos.y
+	local hp = hp_frac(hero)
+	local plan_entry = HERO_PLAN[hero_key(hero)]
+	local is_caster = not (plan_entry and plan_entry.attacker)
+	local ctx = fight.context(hero, units, fight.nearest(hx, hy, units), TAG, ext.enabled())
+	ctx.diff = STATS.read_difficulty()
+	ctx.caster = is_caster
+	ctx.kiting = true
+	ctx.strict_unit_range = true
+	ctx.dodge_only = true
+
+	if hero_key(hero):lower():find("largo", 1, true) ~= nil and fight.largo_step then
+		local ls = fight.largo_step(hero, ctx)
+		if ls == "song" then return end
+	end
+	if hero_key(hero):lower():find("invoker", 1, true) ~= nil and fight.invoker_step then
+		local inv_s = fight.invoker_step(hero, ctx)
+		if inv_s then return end
+	end
+
+	if fight.defensive_pass(hero, ctx) then return end
+
+	if not ext.enabled() and hp > 0.30 and t >= (run.next_fast_dodge_cast or 0) then
+		local standing_danger = shared.danger_at and (shared.danger_at(hx, hy) or 0) or 0
+		if standing_danger <= 0.1 then
+			local adj = 0
+			for _, u in ipairs(units) do
+				if not u.ranged and fight.dist(hx, hy, u.x, u.y) < u.reach + 45 then adj = adj + u.threat end
+			end
+			if adj <= (is_caster and 3.0 or 1.8) then
+				ctx.max_cast_point = is_caster and 0.30 or 0.20
+				for _, ab in ipairs(fight.hero_spells(hero)) do
+					if spell_user_enabled(ab) and fight.cast_spell(ab, ctx) then
+						run.next_fast_dodge_cast = t + 0.55
+						log("cast", Ability.GetName(ab), "on the run")
+						return
+					end
+				end
+			end
+		end
+	end
+end
+
+function sustain(hero)
+	local hkl = hero_key(hero):lower()
+	if hkl:find("largo", 1, true) ~= nil and fight.largo_idle then
+		if fight.largo_idle(hero, TAG, ext.enabled()) then
+			run.next_order = now() + 0.08
+			return true
+		end
+	elseif hkl:find("invoker", 1, true) ~= nil and fight.invoker_auto_orbs then
+		fight.invoker_auto_orbs(hero, TAG, ext.enabled())
+	end
+	local t_sup = now()
+	local sup_next = run.support_next or 0
+	if fight.support_idle and (t_sup >= sup_next or sup_next - t_sup > 0.3) and ui.fight:Get() and (ui.ported_extra == nil or ui.ported_extra:Get()) and not ext.safe_no_dodge(t_sup)
+		and run.task ~= "to_exit" and run.task ~= "backstage" and not backstage_open() and t_sup >= (shared.dodge_until or 0)
+		and not hero_restricted(hero) and not fight.busy(hero) then
+		run.support_next = t_sup + 0.22
+		local sctx = fight.context(hero, {}, nil, TAG, ext.enabled())
+		sctx.diff = STATS.read_difficulty()
+		sctx.allow_spell, sctx.allow_item = spell_user_enabled, PILOT.brain_item_ok
+		local ok_sup, cp_sup = fight.support_idle(hero, sctx, spell_user_enabled)
+		if ok_sup then
+			log("brain", "support_idle", fight.last_cast_nm or "")
+			run.next_order = t_sup + (cp_sup or 0.2) + 0.1
+			return true
+		end
+	end
+	if not ui.items:Get() then return false end
+	local ctx = fight.context(hero, {}, nil, TAG, ext.enabled())
+	for _, item in ipairs(fight.items_in_order(hero, allowed_item)) do
+		local spec, iname = fight.item_spec(item)
+		if spec and spec.role == "heal" and fight.use_item(item, ctx) then
+			log("sustain", iname)
+			run.next_order = now() + 0.15
+			return true
+		end
+	end
+	return false
+end
+
+local OPT = "npc_dota_dark_carnival_"
+
