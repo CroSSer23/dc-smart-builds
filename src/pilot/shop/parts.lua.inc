@@ -1,3 +1,12 @@
+function B.can_start_part(o, part, owned, used, cap, free, money, cost, target, final)
+	if owned > 0 or o.is_boots_upgrade or o.is_ach_relic or o.is_ach_relic_part then return true end
+	if part.price < 1200 and (used >= cap - 1 or (not final and money < cost * 0.36)) then return false end
+	if part.price >= 900 or not B.is_raw_component(part.item) then return true end
+	return not final and o.pinned and o.item == target and not o.defer and o.aug_fit ~= "curse"
+		and used <= 3 and free >= 3 and money >= math.max(420, cost * 0.36)
+		and part.price >= 300 and B.part_priority(part) >= 0
+end
+
 function B.pick_partial_craft(money)
 	local free_tot = B.free_total_slots()
 	if free_tot <= 0 then return nil, nil end
@@ -71,7 +80,7 @@ function B.pick_partial_craft(money)
 					local pt = B.next_unowned_part(o, nil, money)
 					if pt and not pt.recipe and (pt.price or 0) > 0 and (pt.price or 0) <= money and not B.excluded(pt.item) and not B.NEVER_BUY[pt.item] then
 						local pk = k .. ":p" .. tostring(pt.index)
-						if not buyer.skip[pk] then
+						if not buyer.skip[pk] and B.can_start_part(o, pt, owned_real, cur_cap, cap, free_tot, money, need_all, st_item, final_s) then
 							local sc = (is_save_card and 2600 or 0)
 								+ (o.is_core and 2600 or 0)
 								+ (o.pinned and 1200 or 0)

@@ -209,7 +209,8 @@ local function socket_step()
 			for _, sock in ipairs(cell.sockets) do
 				if sock.empty then
 					local keep = B.keep_score(Ability.GetName(item), prof, v, job.aug)
-					if not best or keep > best_keep then best, best_keep = {item = item, sock = sock}, keep end
+					local score = B.socket_score(keep, job.aug, cell.sockets, sock)
+					if score and (not best or score > best_keep) then best, best_keep = {item = item, sock = sock}, score end
 				end
 			end
 		end

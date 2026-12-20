@@ -1,6 +1,10 @@
 local function send_purchase(pick, way, forced_part)
 	pcall(B.wr_begin, pick, forced_part, tostring(pick.kind or "card") .. ":" .. tostring(way))
+	local act = buyer.active
+	local component = act and (forced_part or (pick.parts and B.next_unowned_part(pick)))
+	local rec = component and {sent = os.clock(), item = component.item, before = B.count_owned(component.item)}
 	local ok, sent, part, mode = pcall(B.wr_dispatch, pick, way, forced_part)
+	if ok and sent and rec and part and part.item == rec.item then act.receipt = rec end
 	if not ok then
 		B.wr_end("failed")
 		error(sent, 0)

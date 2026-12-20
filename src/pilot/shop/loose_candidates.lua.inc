@@ -210,7 +210,16 @@
 		end
 	end
 	if not target_aff and #generic_affs > 0 then
-		target_aff = generic_affs[1]
+		for _, aff in ipairs(generic_affs) do
+			local hint = {ability = aff.name}
+			for _, slot in ipairs(available) do
+				if slot.item ~= handles[aff.idx] and B.socket_score(0, hint, slot.sockets, slot.sock) then
+					target_aff = aff
+					break
+				end
+			end
+			if target_aff then break end
+		end
 	end
 
 	if target_aff then
@@ -221,7 +230,8 @@
 		for _, candidate in ipairs(available) do
 			if candidate.item ~= handles[target_aff.idx] then
 				local keep = B.keep_score(Ability.GetName(candidate.item), prof, v, hint)
-				if not best_sock or keep > best_keep then best_sock, best_keep = candidate, keep end
+				local score = B.socket_score(keep, hint, candidate.sockets, candidate.sock)
+				if score and (not best_sock or score > best_keep) then best_sock, best_keep = candidate, score end
 			end
 		end
 		if not best_sock then return end

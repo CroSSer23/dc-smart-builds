@@ -1,3 +1,49 @@
+function B.craft_signature()
+	local hero = Heroes.GetLocal()
+	if not hero then return nil end
+	local parts = {}
+	for slot = 0, 8 do
+		local it = NPC.GetItemByIndex(hero, slot)
+		if it then
+			if not Entities.Contains(it) then return nil end
+			local name = Ability.GetName(it)
+			if not name or name == "" then return nil end
+			parts[#parts + 1] = tostring(Entity.GetIndex(it)) .. ":" .. name
+		end
+	end
+	table.sort(parts)
+	return table.concat(parts, "|")
+end
+
+function B.purchase_receipt(t, money)
+	local ce, act = buyer.craft_expect, buyer.active
+	local receipt = ce or (act and act.receipt)
+	if not receipt then return end
+	local paid = money < buyer.gold
+	local age = t - receipt.sent
+	if ce then
+		local delivered
+		if ce.unknown then
+			local sig = B.craft_signature()
+			delivered = ce.sig and sig and sig ~= ce.sig
+		else
+			delivered = ce.item and B.count_owned(ce.item) > ce.before
+		end
+		if delivered and (paid or ce.price == 0) then return "delivered" end
+		if age >= 0 and age < ((paid or delivered) and 1.60 or 0.95) then return "wait" end
+		if delivered and not ce.unknown then return "delivered" end
+		return paid and "unverified" or "retry"
+	end
+	if not paid and age >= 0 then
+		local got = (receipt.item and B.count_owned(receipt.item) > receipt.before)
+			or B.count_owned(act.item) > act.before_count
+		if age < (got and 1.38 or 0.92) then return "wait" end
+		act.receipt = nil
+		return got and "delivered" or "retry"
+	end
+	act.receipt = nil
+end
+
 local function auto_buy()
 	local t = os.clock()
 	if buyer.sale and B.settle_swap(t) then return end
@@ -58,24 +104,17 @@ local function auto_buy()
 	end
 
 	if buyer.gold ~= nil then
-		local free_craft_ok = false
-		if buyer.craft_expect and (buyer.craft_expect.price or 0) == 0 then
-			local ce0 = buyer.craft_expect
-			local got0 = (not ce0.unknown) and ce0.item and (B.count_owned(ce0.item) > (ce0.before or 0))
-			local sig0 = ce0.unknown and (B.inv_signature() ~= ce0.sig)
-			if got0 or sig0 then free_craft_ok = true end
-		end
-		if money < buyer.gold or free_craft_ok then
+		local receipt = B.purchase_receipt(t, money)
+		if receipt == "wait" then buyer.next = t + 0.12 return end
+		if money < buyer.gold or receipt == "delivered" then
 			local spent = math.max(0, buyer.gold - money)
 			local bought_life = buyer.key == "life:0"
 			local ce = buyer.craft_expect
 			buyer.craft_expect = nil
 			if ce then
-				local got_item = (not ce.unknown) and ce.item and (B.count_owned(ce.item) > (ce.before or 0))
-				local sig_changed = B.inv_signature() ~= ce.sig
 				local price_ok = ((ce.price or 0) == 0 and spent == 0)
 					or ((ce.price or 0) > 0 and math.abs(spent - ce.price) <= math.max(80, ce.price * 0.25))
-				if (not ce.unknown and not got_item) or (ce.unknown and (not sig_changed or not price_ok)) then
+				if receipt ~= "delivered" or (ce.unknown and not price_ok) then
 					B.wr_end("unverified", true)
 					if B.DISASM_FOR[ce.item] and B.unlock_reserved_parts(t, ce.item) then
 						Log.Write("[Build] craft " .. tostring(ce.item) .. ": части заблокированы — включаем сборку и ждём")

@@ -258,6 +258,36 @@ local function read_grid(force)
 end
 B.read_grid = read_grid
 
+function B.socket_score(keep, aug, sockets, target)
+	local adjacent = "item_dark_carnival_affix_support_adjacent"
+	local universal = "item_dark_carnival_affix_support_all"
+	local name = B.affix_name(aug)
+	local n, neighbors, boosted, all, edge = #sockets, 0, false, false, false
+	if n < 2 and (name == adjacent or name == universal) then return nil end
+	for i, other in ipairs(sockets) do
+		if other ~= target then
+			local near = math.abs(other.index - target.index) == 1
+			if near then neighbors = neighbors + 1 end
+			if other.empty then
+				edge = edge or i == 1 or i == n
+			else
+				local id = B.affix_name(other)
+				all = all or id == universal
+				boosted = boosted or (near and id == adjacent)
+			end
+		end
+	end
+	if name == adjacent then
+		if neighbors == 0 then return nil end
+		return 0.60 * keep + (neighbors == 2 and 1500 or -500) + 280 * math.min(n, 4)
+	end
+	if name == universal then return 0.55 * keep + 580 * (n - 1) - (all and 1400 or 0) end
+	if boosted then keep = keep + 2400 end
+	if all then keep = keep + 1700 end
+	if not boosted and neighbors == 2 and edge then keep = keep - 320 end
+	return keep
+end
+
 local function socket_advice(view, prof)
 	local hero = Heroes.GetLocal()
 	local v = B.stats_view()
@@ -271,11 +301,12 @@ local function socket_advice(view, prof)
 		cell.inactive = false
 		for _, sock in ipairs(cell.sockets) do
 			if sock.empty then
-				if equipped and (not place or keep > place_keep) then place, place_keep = {cell = cell, sock = sock}, keep end
-				if not equipped and (not park or keep > park_keep) then park, park_keep = {cell = cell, sock = sock}, keep end
+				local score = B.socket_score(keep, view.placing, cell.sockets, sock)
+				if score and equipped and (not place or score > place_keep) then place, place_keep = {cell = cell, sock = sock}, score end
+				if score and not equipped and (not park or score > park_keep) then park, park_keep = {cell = cell, sock = sock}, score end
 			else
 				if not equipped then cell.inactive = true end
-				if equipped and new then
+				if equipped and new and B.socket_score(keep, view.placing, cell.sockets, sock) then
 					sock.worth = augment_worth({ability = sock.ability or "", title = sock.title, rarity = sock.rarity or 1, lines = sock.lines or {}}, name, prof, v)
 					if sock.worth < new and (not swap or sock.worth < swap.sock.worth) then swap = {cell = cell, sock = sock} end
 				end

@@ -107,7 +107,10 @@ local function plan_shop(options, money, inventory, prof)
 				or (final_s and (o.mult or 0) >= 0.78 and (o.gain or 0) > 0)
 			if want and o.gain > 0 and o.aug_fit ~= "curse" and not B.NEVER_BUY[o.item] and B.allow_partial_aura(o, money) then
 				local part = B.next_unowned_part and B.next_unowned_part(o, nil, money) or nil
-				if part and not part.recipe and not B.NEVER_BUY[part.item] and (part.price or 0) > 0 and part.price <= money then
+				local _, owned = B.card_part_counts(o)
+				if part and not part.recipe and not B.NEVER_BUY[part.item] and (part.price or 0) > 0 and part.price <= money
+					and B.can_start_part(o, part, owned, B.owned_cap_count(state), B.max_items_cap(), part_slots_free,
+						money, math.max(o.cost or 0, o.parts_sum or 0), o.pinned and o.item, final_s) then
 					local unowned_non_recipe = 0
 					for _, p in ipairs(o.parts) do
 						if not p.owned and not p.recipe then unowned_non_recipe = unowned_non_recipe + 1 end

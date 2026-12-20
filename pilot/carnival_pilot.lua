@@ -51610,7 +51610,10 @@ local function plan_shop(options, money, inventory, prof)
 				or (final_s and (o.mult or 0) >= 0.78 and (o.gain or 0) > 0)
 			if want and o.gain > 0 and o.aug_fit ~= "curse" and not B.NEVER_BUY[o.item] and B.allow_partial_aura(o, money) then
 				local part = B.next_unowned_part and B.next_unowned_part(o, nil, money) or nil
-				if part and not part.recipe and not B.NEVER_BUY[part.item] and (part.price or 0) > 0 and part.price <= money then
+				local _, owned = B.card_part_counts(o)
+				if part and not part.recipe and not B.NEVER_BUY[part.item] and (part.price or 0) > 0 and part.price <= money
+					and B.can_start_part(o, part, owned, B.owned_cap_count(state), B.max_items_cap(), part_slots_free,
+						money, math.max(o.cost or 0, o.parts_sum or 0), o.pinned and o.item, final_s) then
 					local unowned_non_recipe = 0
 					for _, p in ipairs(o.parts) do
 						if not p.owned and not p.recipe then unowned_non_recipe = unowned_non_recipe + 1 end
@@ -52378,6 +52381,36 @@ local function read_grid(force)
 end
 B.read_grid = read_grid
 
+function B.socket_score(keep, aug, sockets, target)
+	local adjacent = "item_dark_carnival_affix_support_adjacent"
+	local universal = "item_dark_carnival_affix_support_all"
+	local name = B.affix_name(aug)
+	local n, neighbors, boosted, all, edge = #sockets, 0, false, false, false
+	if n < 2 and (name == adjacent or name == universal) then return nil end
+	for i, other in ipairs(sockets) do
+		if other ~= target then
+			local near = math.abs(other.index - target.index) == 1
+			if near then neighbors = neighbors + 1 end
+			if other.empty then
+				edge = edge or i == 1 or i == n
+			else
+				local id = B.affix_name(other)
+				all = all or id == universal
+				boosted = boosted or (near and id == adjacent)
+			end
+		end
+	end
+	if name == adjacent then
+		if neighbors == 0 then return nil end
+		return 0.60 * keep + (neighbors == 2 and 1500 or -500) + 280 * math.min(n, 4)
+	end
+	if name == universal then return 0.55 * keep + 580 * (n - 1) - (all and 1400 or 0) end
+	if boosted then keep = keep + 2400 end
+	if all then keep = keep + 1700 end
+	if not boosted and neighbors == 2 and edge then keep = keep - 320 end
+	return keep
+end
+
 local function socket_advice(view, prof)
 	local hero = Heroes.GetLocal()
 	local v = B.stats_view()
@@ -52391,11 +52424,12 @@ local function socket_advice(view, prof)
 		cell.inactive = false
 		for _, sock in ipairs(cell.sockets) do
 			if sock.empty then
-				if equipped and (not place or keep > place_keep) then place, place_keep = {cell = cell, sock = sock}, keep end
-				if not equipped and (not park or keep > park_keep) then park, park_keep = {cell = cell, sock = sock}, keep end
+				local score = B.socket_score(keep, view.placing, cell.sockets, sock)
+				if score and equipped and (not place or score > place_keep) then place, place_keep = {cell = cell, sock = sock}, score end
+				if score and not equipped and (not park or score > park_keep) then park, park_keep = {cell = cell, sock = sock}, score end
 			else
 				if not equipped then cell.inactive = true end
-				if equipped and new then
+				if equipped and new and B.socket_score(keep, view.placing, cell.sockets, sock) then
 					sock.worth = augment_worth({ability = sock.ability or "", title = sock.title, rarity = sock.rarity or 1, lines = sock.lines or {}}, name, prof, v)
 					if sock.worth < new and (not swap or sock.worth < swap.sock.worth) then swap = {cell = cell, sock = sock} end
 				end
@@ -54454,6 +54488,15 @@ function B.manage_pins(money)
 	return false
 end
 
+function B.can_start_part(o, part, owned, used, cap, free, money, cost, target, final)
+	if owned > 0 or o.is_boots_upgrade or o.is_ach_relic or o.is_ach_relic_part then return true end
+	if part.price < 1200 and (used >= cap - 1 or (not final and money < cost * 0.36)) then return false end
+	if part.price >= 900 or not B.is_raw_component(part.item) then return true end
+	return not final and o.pinned and o.item == target and not o.defer and o.aug_fit ~= "curse"
+		and used <= 3 and free >= 3 and money >= math.max(420, cost * 0.36)
+		and part.price >= 300 and B.part_priority(part) >= 0
+end
+
 function B.pick_partial_craft(money)
 	local free_tot = B.free_total_slots()
 	if free_tot <= 0 then return nil, nil end
@@ -54527,7 +54570,7 @@ function B.pick_partial_craft(money)
 					local pt = B.next_unowned_part(o, nil, money)
 					if pt and not pt.recipe and (pt.price or 0) > 0 and (pt.price or 0) <= money and not B.excluded(pt.item) and not B.NEVER_BUY[pt.item] then
 						local pk = k .. ":p" .. tostring(pt.index)
-						if not buyer.skip[pk] then
+						if not buyer.skip[pk] and B.can_start_part(o, pt, owned_real, cur_cap, cap, free_tot, money, need_all, st_item, final_s) then
 							local sc = (is_save_card and 2600 or 0)
 								+ (o.is_core and 2600 or 0)
 								+ (o.pinned and 1200 or 0)
@@ -55613,7 +55656,8 @@ local function socket_step()
 			for _, sock in ipairs(cell.sockets) do
 				if sock.empty then
 					local keep = B.keep_score(Ability.GetName(item), prof, v, job.aug)
-					if not best or keep > best_keep then best, best_keep = {item = item, sock = sock}, keep end
+					local score = B.socket_score(keep, job.aug, cell.sockets, sock)
+					if score and (not best or score > best_keep) then best, best_keep = {item = item, sock = sock}, score end
 				end
 			end
 		end
@@ -55802,7 +55846,7 @@ function B.try_auto_socket_loose(sync_only)
 			for _, sk in ipairs(cell.sockets or {}) do
 				if sk.empty then
 					if it_c and cell.slot <= 5 then
-						available[#available + 1] = {item = it_c, slot = cell.slot, sock = sk}
+						available[#available + 1] = {item = it_c, slot = cell.slot, sock = sk, sockets = cell.sockets}
 					end
 				else
 					filled_total = filled_total + 1
@@ -56039,7 +56083,16 @@ function B.try_auto_socket_loose(sync_only)
 		end
 	end
 	if not target_aff and #generic_affs > 0 then
-		target_aff = generic_affs[1]
+		for _, aff in ipairs(generic_affs) do
+			local hint = {ability = aff.name}
+			for _, slot in ipairs(available) do
+				if slot.item ~= handles[aff.idx] and B.socket_score(0, hint, slot.sockets, slot.sock) then
+					target_aff = aff
+					break
+				end
+			end
+			if target_aff then break end
+		end
 	end
 
 	if target_aff then
@@ -56050,7 +56103,8 @@ function B.try_auto_socket_loose(sync_only)
 		for _, candidate in ipairs(available) do
 			if candidate.item ~= handles[target_aff.idx] then
 				local keep = B.keep_score(Ability.GetName(candidate.item), prof, v, hint)
-				if not best_sock or keep > best_keep then best_sock, best_keep = candidate, keep end
+				local score = B.socket_score(keep, hint, candidate.sockets, candidate.sock)
+				if score and (not best_sock or score > best_keep) then best_sock, best_keep = candidate, score end
 			end
 		end
 		if not best_sock then return end
@@ -56298,7 +56352,11 @@ end
 
 local function send_purchase(pick, way, forced_part)
 	pcall(B.wr_begin, pick, forced_part, tostring(pick.kind or "card") .. ":" .. tostring(way))
+	local act = buyer.active
+	local component = act and (forced_part or (pick.parts and B.next_unowned_part(pick)))
+	local rec = component and {sent = os.clock(), item = component.item, before = B.count_owned(component.item)}
 	local ok, sent, part, mode = pcall(B.wr_dispatch, pick, way, forced_part)
+	if ok and sent and rec and part and part.item == rec.item then act.receipt = rec end
 	if not ok then
 		B.wr_end("failed")
 		error(sent, 0)
@@ -56671,6 +56729,52 @@ function B.draw_plan_panel(fr)
 	end
 end
 
+function B.craft_signature()
+	local hero = Heroes.GetLocal()
+	if not hero then return nil end
+	local parts = {}
+	for slot = 0, 8 do
+		local it = NPC.GetItemByIndex(hero, slot)
+		if it then
+			if not Entities.Contains(it) then return nil end
+			local name = Ability.GetName(it)
+			if not name or name == "" then return nil end
+			parts[#parts + 1] = tostring(Entity.GetIndex(it)) .. ":" .. name
+		end
+	end
+	table.sort(parts)
+	return table.concat(parts, "|")
+end
+
+function B.purchase_receipt(t, money)
+	local ce, act = buyer.craft_expect, buyer.active
+	local receipt = ce or (act and act.receipt)
+	if not receipt then return end
+	local paid = money < buyer.gold
+	local age = t - receipt.sent
+	if ce then
+		local delivered
+		if ce.unknown then
+			local sig = B.craft_signature()
+			delivered = ce.sig and sig and sig ~= ce.sig
+		else
+			delivered = ce.item and B.count_owned(ce.item) > ce.before
+		end
+		if delivered and (paid or ce.price == 0) then return "delivered" end
+		if age >= 0 and age < ((paid or delivered) and 1.60 or 0.95) then return "wait" end
+		if delivered and not ce.unknown then return "delivered" end
+		return paid and "unverified" or "retry"
+	end
+	if not paid and age >= 0 then
+		local got = (receipt.item and B.count_owned(receipt.item) > receipt.before)
+			or B.count_owned(act.item) > act.before_count
+		if age < (got and 1.38 or 0.92) then return "wait" end
+		act.receipt = nil
+		return got and "delivered" or "retry"
+	end
+	act.receipt = nil
+end
+
 local function auto_buy()
 	local t = os.clock()
 	if buyer.sale and B.settle_swap(t) then return end
@@ -56731,24 +56835,17 @@ local function auto_buy()
 	end
 
 	if buyer.gold ~= nil then
-		local free_craft_ok = false
-		if buyer.craft_expect and (buyer.craft_expect.price or 0) == 0 then
-			local ce0 = buyer.craft_expect
-			local got0 = (not ce0.unknown) and ce0.item and (B.count_owned(ce0.item) > (ce0.before or 0))
-			local sig0 = ce0.unknown and (B.inv_signature() ~= ce0.sig)
-			if got0 or sig0 then free_craft_ok = true end
-		end
-		if money < buyer.gold or free_craft_ok then
+		local receipt = B.purchase_receipt(t, money)
+		if receipt == "wait" then buyer.next = t + 0.12 return end
+		if money < buyer.gold or receipt == "delivered" then
 			local spent = math.max(0, buyer.gold - money)
 			local bought_life = buyer.key == "life:0"
 			local ce = buyer.craft_expect
 			buyer.craft_expect = nil
 			if ce then
-				local got_item = (not ce.unknown) and ce.item and (B.count_owned(ce.item) > (ce.before or 0))
-				local sig_changed = B.inv_signature() ~= ce.sig
 				local price_ok = ((ce.price or 0) == 0 and spent == 0)
 					or ((ce.price or 0) > 0 and math.abs(spent - ce.price) <= math.max(80, ce.price * 0.25))
-				if (not ce.unknown and not got_item) or (ce.unknown and (not sig_changed or not price_ok)) then
+				if receipt ~= "delivered" or (ce.unknown and not price_ok) then
 					B.wr_end("unverified", true)
 					if B.DISASM_FOR[ce.item] and B.unlock_reserved_parts(t, ce.item) then
 						Log.Write("[Build] craft " .. tostring(ce.item) .. ": части заблокированы — включаем сборку и ждём")
@@ -57256,12 +57353,19 @@ local function auto_buy()
 		buyer.last_kind, buyer.expect_price = pick.kind, pick.cost or pick.price
 		buyer.last_part_name = (pick.kind == "life" and (pick.tag or "life")) or pick.item or (pick.aug and pick.aug.ability) or pick.kind
 		if pick.kind == "craft" then
+			local signature = pick.unknown_craft and B.craft_signature()
+			if pick.unknown_craft and not signature then
+				buyer.skip[key] = true
+				buyer.next = t + 0.25
+				return
+			end
 			buyer.craft_expect = {
 				key = key,
 				item = pick.item,
 				unknown = pick.unknown_craft == true,
 				before = pick.item and B.count_owned(pick.item) or 0,
-				sig = B.inv_signature(),
+				sig = signature,
+				sent = t,
 				price = pick.cost or pick.price or 0,
 			}
 		else

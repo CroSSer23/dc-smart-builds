@@ -177,7 +177,7 @@ function B.try_auto_socket_loose(sync_only)
 			for _, sk in ipairs(cell.sockets or {}) do
 				if sk.empty then
 					if it_c and cell.slot <= 5 then
-						available[#available + 1] = {item = it_c, slot = cell.slot, sock = sk}
+						available[#available + 1] = {item = it_c, slot = cell.slot, sock = sk, sockets = cell.sockets}
 					end
 				else
 					filled_total = filled_total + 1

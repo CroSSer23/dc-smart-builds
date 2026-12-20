@@ -352,12 +352,19 @@
 		buyer.last_kind, buyer.expect_price = pick.kind, pick.cost or pick.price
 		buyer.last_part_name = (pick.kind == "life" and (pick.tag or "life")) or pick.item or (pick.aug and pick.aug.ability) or pick.kind
 		if pick.kind == "craft" then
+			local signature = pick.unknown_craft and B.craft_signature()
+			if pick.unknown_craft and not signature then
+				buyer.skip[key] = true
+				buyer.next = t + 0.25
+				return
+			end
 			buyer.craft_expect = {
 				key = key,
 				item = pick.item,
 				unknown = pick.unknown_craft == true,
 				before = pick.item and B.count_owned(pick.item) or 0,
-				sig = B.inv_signature(),
+				sig = signature,
+				sent = t,
 				price = pick.cost or pick.price or 0,
 			}
 		else

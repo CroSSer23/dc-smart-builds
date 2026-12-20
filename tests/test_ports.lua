@@ -50,3 +50,54 @@ do
 end
 
 print("catalog, souvenirs and role selection OK")
+
+do
+	local inventory = {"helm","stone"}
+	local env = {B={}, buyer={gold=1200}, Heroes={GetLocal=yes}, Entities={Contains=yes},
+		Ability={GetName=function(x) return x end}, Entity={GetIndex=function(x) return #x end},
+		NPC={GetItemByIndex=function(_,slot) return inventory[slot+1] end}}
+	local B, buyer = env.B, env.buyer
+	B.count_owned=function(name) return name == inventory[1] and 1 or 0 end
+	run(cut("function B.craft_signature()", "local function auto_buy()"),env)
+	local receipt = B.purchase_receipt
+	local ce = {sent=0, item="plate", before=0, price=200}
+	buyer.craft_expect=ce
+	assert(receipt(.3,1000)=="wait" and receipt(1.61,1000)=="unverified")
+	assert(receipt(.94,1200)=="wait" and receipt(.96,1200)=="retry")
+	inventory[1]="plate"
+	assert(receipt(.1,1000)=="delivered" and receipt(.8,1200)=="wait" and receipt(1.61,1200)=="delivered")
+	env.Entities.Contains=no
+	assert(B.craft_signature()==nil)
+	env.Entities.Contains=yes
+	ce.unknown, ce.sig, ce.price=true, B.craft_signature(), 0
+	inventory[1], inventory[2]=inventory[2], inventory[1]
+	assert(receipt(1,1200)=="retry")
+	inventory[1]="new"
+	assert(receipt(.1,1200)=="delivered")
+	buyer.craft_expect=nil
+	buyer.active={item="finish",before_count=0,receipt={sent=0,item="new",before=0}}
+	assert(receipt(.97,1200)=="wait" and receipt(1.4,1200)=="delivered" and not buyer.active.receipt)
+	run(cut("function B.can_start_part", "function B.pick_partial_craft"),env)
+	B.is_raw_component=yes
+	B.part_priority=function() return 1 end
+	local o, pt = {item="gear",pinned=true}, {price=330,item="gem"}
+	assert(not B.can_start_part(o,pt,0,5,6,3,600,2600,"gear",false))
+	assert(B.can_start_part(o,pt,1,5,6,3,600,2600,"gear",false))
+	assert(B.can_start_part(o,pt,0,3,6,3,1000,2600,"gear",false))
+end
+
+do
+	local env={B={affix_name=function(aug) return aug and aug.ability end}}
+	run(cut("function B.socket_score", "local function socket_advice"),env)
+	local s={{index=0,empty=true},{index=1,empty=true},{index=2,empty=true}}
+	local adj, all={ability="item_dark_carnival_affix_support_adjacent"},{ability="item_dark_carnival_affix_support_all"}
+	local score=env.B.socket_score
+	assert(not score(500,adj,{s[1]},s[1]) and not score(500,all,{s[1]},s[1]))
+	assert(score(500,adj,s,s[2])>score(500,adj,s,s[1]))
+	assert(score(500,all,s,s[2])>score(500,all,{s[1],s[2]},s[2]))
+	assert(score(500,{},s,s[1])>score(500,{},s,s[2]))
+	s[2].ability,s[2].empty=adj.ability,false
+	assert(score(500,{},s,s[1])>500)
+end
+
+print("craft receipts, component starts and amplifier locations OK")
