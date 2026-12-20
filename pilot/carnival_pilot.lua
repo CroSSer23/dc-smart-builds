@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.5.1"
+local DC_VERSION = "1.5.2"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -1054,6 +1054,7 @@ return {
 	item_dark_carnival_affix_marci_unleash_pulse_radius_pulse_damage = 12870,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_AbilityCooldown_AbilityManaCost = 13377,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_arena_kill_buff = 13405,
+	item_dark_carnival_affix_mars_arena_of_blood_dc_duration = 13375,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_health_regen = 13376,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_level = 13378,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_spear_damage = 13374,
@@ -1361,6 +1362,7 @@ return {
 	item_dark_carnival_affix_relic_wisp_spirits_damage = 13310,
 	item_dark_carnival_affix_relic_wizards_staff_empower_duration = 13441,
 	item_dark_carnival_affix_relic_wizards_staff_empower_pct = 13440,
+	item_dark_carnival_affix_relic_wizards_staff_health_restoration_pct = 13329,
 	item_dark_carnival_affix_shredder_chakram_damage = 12674,
 	item_dark_carnival_affix_shredder_chakram_level = 12675,
 	item_dark_carnival_affix_shredder_chakram_radius = 12673,
@@ -15231,6 +15233,8 @@ function M.mark_pending_souvenir(key)
 	M.load()
 	local k = clean_souvenir_key(key)
 	if k == "" or M.souvenirs[k] or M.pending_souvenirs[k] then return false end
+	local valid = sv_valid()
+	if next(valid) and not valid[k] then return false end
 	if M.first_boss_cleared then
 		M.souvenirs[k] = true
 		M.save()
@@ -43324,7 +43328,7 @@ local function try_pick()
 	local mode_tag = "list"
 	if d5 then
 		mode_tag = mode == 7 and "diff5/list+auto" or "diff5"
-	elseif mode == 2 and #order >= 2 and #picked_names > 0 then
+	elseif mode == 2 and #order >= 2 then
 		local need_role
 		order, need_role = role_ranked_order(order, picked_names)
 		mode_tag = "role:" .. tostring(need_role)

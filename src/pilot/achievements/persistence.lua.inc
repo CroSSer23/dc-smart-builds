@@ -200,6 +200,8 @@ function M.mark_pending_souvenir(key)
 	M.load()
 	local k = clean_souvenir_key(key)
 	if k == "" or M.souvenirs[k] or M.pending_souvenirs[k] then return false end
+	local valid = sv_valid()
+	if next(valid) and not valid[k] then return false end
 	if M.first_boss_cleared then
 		M.souvenirs[k] = true
 		M.save()

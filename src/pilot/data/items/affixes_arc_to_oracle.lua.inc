@@ -349,6 +349,7 @@
 	item_dark_carnival_affix_marci_unleash_pulse_radius_pulse_damage = 12870,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_AbilityCooldown_AbilityManaCost = 13377,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_arena_kill_buff = 13405,
+	item_dark_carnival_affix_mars_arena_of_blood_dc_duration = 13375,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_health_regen = 13376,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_level = 13378,
 	item_dark_carnival_affix_mars_arena_of_blood_dc_spear_damage = 13374,

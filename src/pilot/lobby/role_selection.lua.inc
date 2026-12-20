@@ -106,7 +106,7 @@ local function try_pick()
 	local mode_tag = "list"
 	if d5 then
 		mode_tag = mode == 7 and "diff5/list+auto" or "diff5"
-	elseif mode == 2 and #order >= 2 and #picked_names > 0 then
+	elseif mode == 2 and #order >= 2 then
 		local need_role
 		order, need_role = role_ranked_order(order, picked_names)
 		mode_tag = "role:" .. tostring(need_role)

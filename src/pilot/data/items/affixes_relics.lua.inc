@@ -235,3 +235,4 @@
 	item_dark_carnival_affix_relic_wisp_spirits_damage = 13310,
 	item_dark_carnival_affix_relic_wizards_staff_empower_duration = 13441,
 	item_dark_carnival_affix_relic_wizards_staff_empower_pct = 13440,
+	item_dark_carnival_affix_relic_wizards_staff_health_restoration_pct = 13329,
