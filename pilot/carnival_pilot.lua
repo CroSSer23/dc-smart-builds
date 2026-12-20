@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.5.0"
+local DC_VERSION = "1.5.1"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -12756,17 +12756,24 @@ function hb.sniper(hero, ctx, allow_fn)
 		local zones = hb.active_zones("shrap", hero, t)
 		if #zones == 0 or t - zones[#zones].at >= 2.5 then
 			local radius = hb.radius(sh, 450)
-			local fresh = {}
+			local fresh, crowd = {}, {}
 			for _, u in ipairs(units) do
 				local covered = u.immune or u.prio_destroy
 				for _, z in ipairs(zones) do
 					if dist(u.x, u.y, z.x, z.y) <= z.radius then covered = true; break end
 				end
-				if not covered and (u.big or u.hero or (u.hp or 0) > attack_damage(hero) * 1.5) then fresh[#fresh + 1] = u end
+				if not covered then
+					crowd[#crowd + 1] = u
+					if u.big or u.hero or (u.hp or 0) > attack_damage(hero) * 1.5 then fresh[#fresh + 1] = u end
+				end
 			end
 			local rng = hb.ab_range(hero, sh, 1600)
 			local x, y, sc, hits = fight.best_circle(hx, hy, fresh, radius, rng, 0.8, ctx.focus)
 			local sh_need = (((Ability.GetCurrentCharges and Ability.GetCurrentCharges(sh)) or 2) <= 1 and not ctx.big) and 3 or 2
+			if not (x and (hits >= sh_need or sc >= 2.2 + (sh_need - 2) * 0.8)) and #crowd >= 6 then
+				local cx, cy, csc, chits = fight.best_circle(hx, hy, crowd, radius, rng, 0.8, ctx.focus)
+				if cx and chits >= 6 then x, y, sc, hits = cx, cy, csc, chits end
+			end
 			if x and (hits >= sh_need or sc >= 2.2 + (sh_need - 2) * 0.8) then
 				local overlap = false
 				for _, z in ipairs(zones) do
@@ -12780,7 +12787,7 @@ function hb.sniper(hero, ctx, allow_fn)
 		end
 	end
 	local ta = hb.find_ab(hero, {"sniper_take_aim_dc", "sniper_take_aim"}, allow_fn)
-	if ta and hb.ready_ok(hero, ta, ctx) and not ctx.kiting then
+	if ta and hb.ready_ok(hero, ta, ctx) and (not ctx.kiting or fight.cast_delay(ta, 0) <= 0.1) then
 		local near = fight.nearest(hx, hy, units)
 		if near then
 			local nd = dist(hx, hy, near.x, near.y)
@@ -21019,6 +21026,16 @@ local function build_candidates(hx, hy, hull, q, ctx, spot_sz, t, tether_anchor,
 		for _,off in ipairs({0,0.42,-0.42,0.85,-0.85,1.30,-1.30}) do
 			add(pri.x+r*math.cos(a+off),pri.y+r*math.sin(a+off),380-math.abs(off)*140)
 		end
+		if ctx and ctx.exit_x and ctx.exit_y then
+			local ex,ey=ctx.exit_x-hx,ctx.exit_y-hy
+			local el=math.sqrt(ex*ex+ey*ey)
+			if el>8 then
+				for _,d in ipairs({220,380,560}) do
+					if d<el then add(hx+ex/el*d,hy+ey/el*d,460) end
+				end
+				if el<=700 then add(ctx.exit_x,ctx.exit_y,520) end
+			end
+		end
 	end
 	if pri and pri.bounce and pri.sh == "moving_unit" then
 		local speed = math.sqrt(pri.vx^2+pri.vy^2)
@@ -21498,7 +21515,8 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 			if ctx and ctx.exit_x and ctx.exit_y and not is_wheel then
 				local d_ex0 = math.sqrt((hx - ctx.exit_x)^2 + (hy - ctx.exit_y)^2)
 				local d_ex1 = math.sqrt((cx - ctx.exit_x)^2 + (cy - ctx.exit_y)^2)
-				sc = sc + math.max(-600, math.min(600, (d_ex0 - d_ex1) * 2.2))
+				local ex_k = (q.primary and q.primary.roshan) and 2 or 1
+				sc = sc + math.max(-600 * ex_k, math.min(600 * ex_k, (d_ex0 - d_ex1) * 2.2 * ex_k))
 			end
 
 			if kiting and kx and ky and not is_wheel and not spot_sz then
@@ -23107,9 +23125,6 @@ do
 	local ru = language_code == "ru"
 	local pilot_g = PAGES.group(PAGES.main, "Pilot")
 	pilot_g:ForceLocalization(ru and "Пилот" or "Pilot")
-	ui.pilot = switch(pilot_g, "Smart Movement", true, "\u{f5b0}", ru and "Умное движение" or "Smart Movement",
-		ru and "Считает время до смерти по урону мобов рядом.\nМобов много: бьёт на ходу и смещается к выходу.\nПри резкой потере здоровья отступает сразу. В остальных случаях может прикрыть отход массовым заклинанием."
-		or "Estimates time to death from the damage of nearby mobs.\nBig pack: keeps hitting while moving toward the exit.\nEscapes immediately after critical damage. Otherwise it can cast an area spell to cover retreat.")
 	ui.route = switch(pilot_g, "Show Route", false, "\u{f4d7}", ru and "Показывать маршрут" or "Show route",
 		ru and "Риск пути от зелёного до красного. Серый означает отсутствие оценки. Синий круг отмечает цель, фиолетовый показывает манёвр."
 		or "Risk runs from green to red. Gray means unknown. Blue marks the goal, purple a combat maneuver.")
@@ -23117,18 +23132,9 @@ do
 		ru and "Держит героя вне досягаемости Kidnap и Spirit Siphon, центра финала Cogliacci и вдали от союзников при заражении Life Stealer. Экспериментально."
 		or "Keeps the hero out of Kidnap and Spirit Siphon reach, the Cogliacci finale centre, and away from allies while infested by Life Stealer. Experimental.")
 	shared.dc_precaution_ui = ui.precaution
-	ui.pilot_strafe = pilot_g:Find("Strafe Below") or pilot_g:Slider("Strafe Below", 3, 20, 8, "%ds")
-	ui.pilot_strafe:Icon("\u{f70c}")
-	ui.pilot_strafe:ForceLocalization(ru and "Стрейф, если до смерти меньше" or "Strafe when time to death below")
-	ui.pilot_strafe:ToolTip(ru and "Время до смерти в секундах, ниже которого бот бьёт на ходу к выходу." or "Seconds to death below which the bot fights while moving toward the exit.")
-	ui.pilot_panic = pilot_g:Find("Panic Below") or pilot_g:Slider("Panic Below", 1, 8, 3, "%ds")
-	ui.pilot_panic:Icon("\u{f071}")
-	ui.pilot_panic:ForceLocalization(ru and "Паника, если до смерти меньше" or "Panic when time to death below")
-	ui.pilot_panic:ToolTip(ru and "Время до смерти в секундах, ниже которого бот кидает все AoE и убегает." or "Seconds to death below which the bot fires every AoE and escapes.")
 	PAGES.reveal(ui.status, {ui.show_round, ui.show_timer})
 	PAGES.reveal(ui.auto_dc_end, {ui.auto_dc_delay})
 	PAGES.reveal(ui.auto_leave, {ui.leave_dc_wait}, function(w) return w:Get() ~= 0 end)
-	PAGES.reveal(ui.pilot, {ui.pilot_strafe, ui.pilot_panic})
 end
 
 local font = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600)
@@ -23710,8 +23716,8 @@ end
 function ext.resume_after_dodge(t)
 	run._was_dc_dodge = false
 	run.next_order, run.next_think = 0, 0
-	run.spot, run.mv, run.kite_lock, run.wd, run.path, run.progress, run.walk_detour, run.walk_direct = nil, nil, nil, nil, nil, nil, nil, nil
-	if run.pilot then run.pilot.lock, run.pilot.esc_chk = nil, nil end
+	run.spot, run.mv, run.flee_lock, run.wd, run.path, run.progress, run.walk_detour, run.walk_direct = nil, nil, nil, nil, nil, nil, nil, nil
+	run.breakout, run.body_jam, run.goal_stuck = nil, nil, nil
 	shared.goal = nil
 	if (shared.dodge_until or 0) <= t + 0.06 then shared.dodge_until = t end
 end
@@ -23872,7 +23878,7 @@ end
 
 function ext.tick(hero, t)
 	if not ext.enabled() then return end
-	ext.chg_dodger(ext.charging(hero, t) or ext.custom_live or (ext.custom() and ext.reason == "manual"))
+	ext.chg_dodger(ext.charging(hero, t) or ext.custom_live or ext.custom())
 	if not Entity.IsAlive(hero) then
 		ext.prev_pos = nil
 		ext.target_pos = nil
@@ -24733,6 +24739,7 @@ local function read_hud()
 		run.talk_watch, run.airlock_at, run.backstage_since, run.plate_direct_until = nil, now(), nil, nil
 		run.talk_direct_until, run.shop_closed, run.walk_direct = nil, nil, nil
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until = nil, nil, nil, nil, nil
+		run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
 		run.plate_unmet_since, run.shop_click_at = nil, nil
 		run.wall_cells, run.path, run.last_move = nil, nil, nil
 		run.plate_try, run.plate_spot, run.plate_arrived = 0, nil, nil
@@ -24776,6 +24783,7 @@ local function read_hud()
 		end
 	elseif was_airlock and not run.in_airlock then
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until = nil, nil, nil, nil, nil
+		run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
 		run.exit_min_dist, run.finale_commit_until = nil, nil
 		run.plate_unmet_since, run.shop_click_at = nil, nil
 		run.wall_cells, run.path, run.last_move, run.channel_wait = nil, nil, nil, nil
@@ -25087,6 +25095,7 @@ local function on_event(name, data)
 		run.exit_push, run.exit_push_ban, run.exit_blocked_goal = nil, nil, nil
 		run.route_grid, run.bad_targets, run.route_deadline = nil, nil, nil
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until, run.wall_cells, run.path = nil, nil, nil, nil, nil, nil, nil
+		run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
 		run.chest_stick = nil
 		run.nav_stick = nil
 	run.plate_unmet_since = nil
@@ -28748,11 +28757,12 @@ local function hold_spot(exit, hero_pos)
 		spot = best_p
 	end
 	if not hero_pos then return spot or run.safe end
+	local keep = cached and (cached.exit - exit):Length2D() < 50 and cached or nil
 	if not spot then
-		run.hold = {exit = exit, pos = hero_pos, retry = now() + 1}
+		run.hold = {exit = exit, pos = hero_pos, retry = now() + 1, prepare_at = keep and keep.prepare_at, crowd_approach = keep and keep.crowd_approach}
 		return hero_pos
 	end
-	run.hold = {exit = exit, pos = spot}
+	run.hold = {exit = exit, pos = spot, prepare_at = keep and keep.prepare_at, crowd_approach = keep and keep.crowd_approach}
 	return spot
 end
 
@@ -29820,7 +29830,7 @@ local function cog_wheel_signal(hero)
 			local name = NPC.GetUnitName(npc) or ""
 			if name == "npc_dota_thinker" and NPC.HasModifier(npc, "modifier_dark_carnival_cogliacci_wheel_of_wonder_thinker") then
 				local p = Entity.GetAbsOrigin(npc)
-				if p and (p - pos):Length2D() < 2600 then return true end
+				if p and (p - pos):Length2D() < 700 then return true end
 			elseif name:find("cogliacci", 1, true) and spot.is_boss_unit(name, npc) and Entity.IsAlive(npc)
 				and Entity.GetTeamNum(npc) ~= Entity.GetTeamNum(hero) then
 				local p = Entity.GetAbsOrigin(npc)
@@ -29899,9 +29909,13 @@ function shared.cog_wheels(hero, t)
 			return false
 		end
 	end
+	if ds_all <= t and t - (ext.last_trigger or -10) >= 0.3 and t >= (shared.dodge_until or 0) then
+		shared.cog_until = 0
+		return false
+	end
 	shared.cog_until = run.cog_wheels_until
 	ext.last_cmd, shared.goal = nil, nil
-	run.last_move, run.mv, run.spot, run.kite_lock, run.swing = nil, nil, nil, nil, nil
+	run.last_move, run.mv, run.spot, run.flee_lock, run.swing = nil, nil, nil, nil, nil
 	return true
 end
 
@@ -30458,21 +30472,15 @@ end
 
 local OPEN_DIRS = {}
 for i = 0, 7 do OPEN_DIRS[#OPEN_DIRS + 1] = {math.cos(i * math.pi / 4), math.sin(i * math.pi / 4)} end
-local function closed_cost(x, y, z, pushing, now_t, cx, cy, esc_k)
+local function closed_cost(x, y, z, pushing, now_t)
 	local c = 0
 	local u_near = pushing and 0.05 or 0.3
 	local u_far = pushing and 0.02 or 0.1
-	local ex, ey = 0, 0
-	if esc_k and esc_k > 0 then
-		local l = math.max(1, fight.dist(x, y, cx, cy))
-		ex, ey = (x - cx) / l, (y - cy) / l
-	end
 	for _, d in ipairs(OPEN_DIRS) do
 		local ax, ay, bx, by = x + d[1] * 350, y + d[2] * 350, x + d[1] * 700, y + d[2] * 700
-		local m = (d[1] * ex + d[2] * ey > 0.38) and (1 + esc_k) or 1
-		if blocked(ax, ay, z, now_t) then c = c + 0.6 * m
+		if blocked(ax, ay, z, now_t) then c = c + 0.6
 		elseif not known_ground(ax, ay) then c = c + u_near
-		elseif blocked(bx, by, z, now_t) then c = c + 0.25 * m
+		elseif blocked(bx, by, z, now_t) then c = c + 0.25
 		elseif not known_ground(bx, by) then c = c + u_far end
 	end
 	return c
@@ -30600,14 +30608,13 @@ local function target_in_range(hero, units, hx, hy, range, z, no_box)
 			if u.decoy and (u.name or ""):find("summon_box", 1, true) and (not box or (run.coffin_tgt and u.npc == run.coffin_tgt.npc)) then box = u end
 		end
 		if box then
-			local pm = run.pilot and t - (run.pilot.at or -9) < 0.6 and run.pilot.mode
 			local hpf = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
 			local clowns, close = 0, false
 			for _, u in ipairs(units) do
 				if (u.name or ""):find("box_clown", 1, true) then clowns = clowns + 1 end
 				if not u.decoy and not u.ranged and fight.dist(hx, hy, u.x, u.y) < (u.reach or 150) + 95 then close = true end
 			end
-			box_ok = not close and hpf >= 0.45 and pm ~= "escape" and pm ~= "panic" and not PILOT.yielding(t)
+			box_ok = not close and hpf >= 0.45 and not PILOT.yielding(t)
 				and t >= (run.boss_block_until or 0) and not spot.is_bad_target(box.npc, t)
 				and PILOT.coffin_ok(hero, hx, hy, box, units, t)
 			run.jl("j_box", 2, string.format("hp %.0f d %.0f clowns %d me %.2f ok %s", box.hp or 0, fight.dist(hx, hy, box.x, box.y), clowns, hpf, tostring(box_ok)))
@@ -30663,7 +30670,7 @@ local function best_spot(hx, hy, z, units, margin, goal, pull, ally, recovering)
 			if ux * ux + uy * uy <= lim2 then near_u[#near_u + 1] = u end
 		end
 	end
-	local cx, cy, esc_k, cw = 0, 0, 0, 0
+	local cx, cy, cw = 0, 0, 0
 	for i = 1, #near_u do
 		local u = near_u[i]
 		local th = u.threat or 0
@@ -30672,10 +30679,7 @@ local function best_spot(hx, hy, z, units, margin, goal, pull, ally, recovering)
 			cx, cy, cw = cx + u.x * th, cy + u.y * th, cw + th
 		end
 	end
-	if cw > 0 then
-		cx, cy = cx / cw, cy / cw
-		if not pushing then esc_k = math.min(3, cw / 2.5) end
-	end
+	if cw > 0 then cx, cy = cx / cw, cy / cw end
 	local hug_k = cw > 0 and (pushing and 0.7 or 1.2) or 0.3
 	local here_ad = ally and fight.dist(hx, hy, ally.x, ally.y) or 0
 	local use_ally = ally ~= nil and here_ad > 500
@@ -30691,15 +30695,23 @@ local function best_spot(hx, hy, z, units, margin, goal, pull, ally, recovering)
 	if shape and cw > 0 and shape.my_role == "TANK_AURA" then shape = nil end
 	local LANE = 0.25
 	local here_gc = has_goal and (gscale * fight.dist(hx, hy, gx, gy)) or 0
-	local here = spot_cost(hx, hy, near_u, margin, nil, 0, 0) + LANE * lane_sum / n_ring + here_gc + closed_cost(hx, hy, z, pushing, t, cx, cy, esc_k)
+	local here = spot_cost(hx, hy, near_u, margin, nil, 0, 0) + LANE * lane_sum / n_ring + here_gc + closed_cost(hx, hy, z, pushing, t)
 		+ hug_k * hug_cost(hx, hy, z, t) + (shape and TEAM.formation_cost(shape, hx, hy) * 0.6 or 0)
 	local best_x, best_y, best_c = hx, hy, here
 	local move_x, move_y, move_c
+	local mv_prev = run.mv
+	local mv_a = (mv_prev and (t - (mv_prev.t or 0)) < 1.6) and mv_prev.a or nil
 	local alt_x, alt_y, alt_c
 	local radii = {170, 340, 520}
 	for i = 1, n_ring do
 		local ca, sa = rcos[i], rsin[i]
 		local lcost = LANE * lanes[i]
+		local ray_a = RING[i]
+		local mom_pen = 0
+		if mv_a then
+			local da = math.abs(math.atan(math.sin(ray_a - mv_a), math.cos(ray_a - mv_a)))
+			if da < 1.05 then mom_pen = -0.55 elseif da > 2.15 then mom_pen = 0.70 end
+		end
 		local px, py = hx, hy
 		for ri = 1, 3 do
 			local r = radii[ri]
@@ -30708,15 +30720,17 @@ local function best_spot(hx, hy, z, units, margin, goal, pull, ally, recovering)
 			px, py = x, y
 			local gc = has_goal and (gscale * fight.dist(x, y, gx, gy)) or 0
 			local stuck = stuck_cost(hx, hy, x, y, t)
+			local dir_bias = (not pushing) and (mom_pen * 0.45) or 0
 			local c = spot_cost(x, y, near_u, margin, nil, 0, 0) + r / 600 + lcost + gc + stuck
-				+ closed_cost(x, y, z, pushing, t, cx, cy, esc_k) + (known_ground(x, y) and 0 or unknown_pen)
-				+ hug_k * hug_cost(x, y, z, t) + (shape and TEAM.formation_cost(shape, x, y) * 0.6 or 0)
+				+ closed_cost(x, y, z, pushing, t) + (known_ground(x, y) and 0 or unknown_pen)
+				+ hug_k * hug_cost(x, y, z, t) + (shape and TEAM.formation_cost(shape, x, y) * 0.6 or 0) + dir_bias
 			if use_ally then
 				local ab = 0.9 * math.min(0, fight.dist(x, y, ally.x, ally.y) - here_ad) / 520
 				if ab < 0 and not (cw > 0 and fight.dist(x, y, cx, cy) < here_td - 15) then c = c + ab end
 			end
 			if c < best_c then best_x, best_y, best_c = x, y, c end
-			if not move_c or c < move_c then move_x, move_y, move_c = x, y, c end
+			local mc = c - dir_bias + mom_pen - (ri >= 2 and 0.22 or 0)
+			if not move_c or mc < move_c then move_x, move_y, move_c = x, y, mc end
 			if recovering and stuck == 0 and (not alt_c or c < alt_c) then alt_x, alt_y, alt_c = x, y, c end
 		end
 	end
@@ -30729,13 +30743,13 @@ local function best_spot(hx, hy, z, units, margin, goal, pull, ally, recovering)
 			local a = math.atan(spot.y - hy, spot.x - hx)
 			local gc = has_goal and (gscale * fight.dist(spot.x, spot.y, gx, gy)) or 0
 			local c = spot_cost(spot.x, spot.y, near_u, margin, nil, 0, 0) + LANE * lane_cost(hx, hy, z, a, near_u, pushing, nil, nil, t) + gc
-				+ stuck_cost(hx, hy, spot.x, spot.y, t) + closed_cost(spot.x, spot.y, z, pushing, t, cx, cy, esc_k)
+				+ stuck_cost(hx, hy, spot.x, spot.y, t) + closed_cost(spot.x, spot.y, z, pushing, t)
 				+ hug_k * hug_cost(spot.x, spot.y, z, t) + (shape and TEAM.formation_cost(shape, spot.x, spot.y) * 0.6 or 0)
 			if use_ally then
 				local ab = 0.9 * math.min(0, fight.dist(spot.x, spot.y, ally.x, ally.y) - here_ad) / 520
 				if ab < 0 and not (cw > 0 and fight.dist(spot.x, spot.y, cx, cy) < here_td - 15) then c = c + ab end
 			end
-			if c <= best_c + 0.25 * (1 + esc_k) then best_x, best_y, best_c = spot.x, spot.y, c end
+			if c <= best_c + 0.25 then best_x, best_y, best_c = spot.x, spot.y, c end
 		end
 	end
 	return best_x, best_y, here, best_c, move_x, move_y
@@ -30804,11 +30818,7 @@ end
 PILOT = {
 	stat = {}, stat_n = 0, ELITE = "modifier_dark_carnival_elite_",
 	BLINK_ITEMS = {item_blink = true, item_arcane_blink = true, item_swift_blink = true, item_overwhelming_blink = true},
-	FORCE_ITEMS = {item_force_staff = true, item_hurricane_pike = true},
-	HASTE_ITEMS = {item_phase_boots = true, item_invis_sword = true, item_silver_edge = true},
 	BLINK_SPELLS = {antimage_blink = true, queenofpain_blink = true, faceless_void_time_walk = true, void_spirit_astral_step = true, morphling_waveform = true},
-	HASTE_SPELLS = {windrunner_windrun = true, weaver_shukuchi = true, bounty_hunter_wind_walk = true, nyx_assassin_vendetta = true, clinkz_wind_walk = true, dark_willow_shadow_realm = true},
-	SELF_SPELLS = {dark_seer_surge = true},
 	spell_ok = function() return true end,
 }
 
@@ -30853,7 +30863,6 @@ end
 
 function PILOT.team(hero, hx, hy, t)
 	if not PILOT.loaded(hero) then return {list = {}, dps = 0} end
-	local p = run.pilot
 	local tm = PILOT.team_c
 	if tm and not fight.brawl and tm.hero == hero and t >= tm.at and t < tm.until_t then
 		local valid = true
@@ -30862,7 +30871,6 @@ function PILOT.team(hero, hx, hy, t)
 				or a.target ~= PILOT.attack_target(a.npc) then valid = false break end
 		end
 		if valid then
-			if p then p.team = tm end
 			return tm
 		end
 	end
@@ -30885,7 +30893,6 @@ function PILOT.team(hero, hx, hy, t)
 		end
 	end
 	PILOT.team_c = tm
-	if p then p.team = tm end
 	return tm
 end
 
@@ -30908,8 +30915,7 @@ function PILOT.share(tm, u, s, my_gap)
 		end
 	end
 	if not target then
-		local solo = run.pilot and run.pilot.carry
-		share = math.max(solo and 0.75 or 0.3, mine / sum)
+		share = math.max(0.3, mine / sum)
 	end
 	return share, support
 end
@@ -30919,7 +30925,7 @@ function PILOT.pressure(tm, u, d, t)
 	local gap = d - s.rng - (u.hull or 24) - tm.hull
 	local reach = math.max(0, gap) / s.ms
 	local share, support = PILOT.share(tm, u, s, gap)
-	local dps = math.min(s.dmg * s.aps * tm.arm * (s.elite and 1.35 or 1) * share, math.max(tm.cap or 1000, (run.pilot and run.pilot.real or 0) * 2))
+	local dps = math.min(s.dmg * s.aps * tm.arm * (s.elite and 1.35 or 1) * share, (tm.cap or 1000))
 	if reach + math.min(s.ap, 1) > 1.5 then dps = 0 end
 	return dps, reach, support
 end
@@ -30968,11 +30974,7 @@ function PILOT.rank(tm, u, d, dps, reach, support, t, boss_on)
 	local mult = math.max(0.1, NPC.GetArmorDamageMultiplier(u.npc) or 1)
 	local hp = u.hp or Entity.GetHealth(u.npc) or 0
 	local own = tm.hit * tm.aps
-	local p = run.pilot
-	local prev = p and p.uhp and p.uhp[u.npc]
-	local dt = prev and t - p.uhp_t
-	local observed = dt and dt >= 0.1 and dt < 1 and math.max(0, prev - hp) / (dt * mult) or 0
-	local extra = math.min(support, own * 0.5, math.max(p and p.carry and 0 or own * 0.15, observed - own))
+	local extra = math.min(support, own * 0.15)
 	local ttk = math.max(tm.hit, hp / mult) / (own + extra)
 	local value = (1 + dps / (1 + reach)) / (ttk * (1 + d / 3000))
 	if dps > 0 and reach == 0 and NPC.IsAttacking(u.npc) then
@@ -31018,653 +31020,8 @@ function PILOT.coffin_ok(hero, hx, hy, box, units, t)
 	return ok
 end
 
-function PILOT.effective_hp(hero)
-	local eff = Entity.GetHealth(hero) or 0
-	local ok_b, b = pcall(NPC.GetBarriers, hero)
-	if ok_b and type(b) == "table" and type(b.all) == "table" and type(b.all.current) == "number" then eff = eff + b.all.current end
-	return eff
-end
-
-function PILOT.ttd(hero, units, hx, hy, t)
-	if not PILOT.loaded(hero) then return 99, 0, 0 end
-	local tm = PILOT.team(hero, hx, hy, t)
-	local dps, n = 0, 0
-	for _, u in ipairs(units) do
-		if not u.decoy and PILOT.visible(u) then
-			local loss = PILOT.pressure(tm, u, fight.dist(hx, hy, u.x, u.y), t)
-			if loss > 0 then dps, n = dps + loss, n + 1 end
-		end
-	end
-	local real = run.pilot and run.pilot.real or 0
-	local net = math.max(real, dps - (NPC.GetHealthRegen(hero) or 0))
-	return net > 1 and PILOT.effective_hp(hero) / net or 99, dps, n
-end
-
-function PILOT.verdict(p, hero)
-	local eff = PILOT.effective_hp(hero)
-	p.taken = p.win_damage * math.max(1, (p.real or 0) / math.max(1, p.win_dps))
-	p.risk = p.taken / math.max(1, eff)
-	p.win_c = p.win_dps > 0 and p.taken < eff * 0.55
-	return p.win_c
-end
-
-function PILOT.winnable(c, t)
-	local p = run.pilot
-	local hero, hx, hy = c.hero, c.hx, c.hy
-	if not p or not PILOT.loaded(hero) then return false end
-	local focus = c.target and c.target.npc
-	local tm = PILOT.team(hero, hx, hy, t)
-	if p.win_at and t < p.win_at and p.win_team == tm and p.win_focus == focus
-		and p.win_count == #c.units and (not p.win_ab or Entities.Contains(p.win_ab)) then
-		local valid = true
-		for _, u in ipairs(p.win_near) do
-			if not PILOT.visible(u) then valid = false break end
-		end
-		if valid then return PILOT.verdict(p, hero) end
-	end
-	p.win_at, p.win_focus, p.win_team, p.win_count = t + 0.3, focus, tm, #c.units
-	local list, near, cur, total, supported = {}, {}, {}, 0, false
-	for _, u in ipairs(c.units) do
-		if not u.decoy and PILOT.visible(u) then
-			local d = fight.dist(hx, hy, u.x, u.y)
-			local dps, reach, support = PILOT.pressure(tm, u, d, t)
-			if dps > 0 or u.npc == focus then
-				if support > 0 and (not focus or u.npc == focus or dps > 0) then
-					local prev = p.uhp and p.uhp[u.npc]
-					if prev and p.uhp_t and t - p.uhp_t < 0.8 and prev > (u.hp or Entity.GetHealth(u.npc) or 0) then
-						supported = true
-					end
-				end
-				local score, ttk = PILOT.rank(tm, u, d, dps, reach, support, t, c.boss)
-				local walk = math.max(0, d - (c.range or tm.rng + tm.hull) - (u.hull or 24)) / tm.ms
-				if u.npc == focus then score = 10 elseif walk > 0 then score = score - 5 end
-				list[#list + 1] = {npc = u.npc, score = score, ttk = ttk + walk, dps = dps}
-				near[#near + 1] = u
-				cur[u.npc] = u.hp or Entity.GetHealth(u.npc) or 0
-				total = total + dps
-			end
-		end
-	end
-	if not p.uhp_t or t - p.uhp_t >= 0.1 then p.uhp, p.uhp_t = cur, t end
-	if total > 0 and supported then p.help_at = t end
-	if not p.help_at then p.help_at = t end
-	local solo = total > 0 and t - p.help_at >= 1.25
-	if solo ~= (p.carry == true) then log("pilot carry", solo and "on" or "off", "attackers", #tm.list) end
-	p.carry = solo
-	p.win_near, p.win_ab, p.win_dps = near, nil, total
-	if total <= 0 then
-		p.win_damage, p.kills = 0, 0
-		return PILOT.verdict(p, hero)
-	end
-	local k, victims = 0, nil
-	local ok_c, ctx = pcall(fight.context, hero, near, fight.nearest(hx, hy, near), TAG, ext.enabled())
-	if ok_c and ctx then
-		ctx.kiting = true
-		ctx.strict_unit_range = true
-		ctx.min_hits = 1
-		for _, ab in ipairs(fight.combo_order(hero)) do
-			local nm = Entities.Contains(ab) and (Ability.GetName(ab) or ""):gsub("_dc$", "")
-			if nm and PILOT.spell_ok(ab) and not PILOT.BLINK_SPELLS[nm] then
-				local ok_p, plan = pcall(fight.panic_plan, ab, ctx)
-				if ok_p and plan and (plan.kills or 0) > k then
-					k, victims = plan.kills, plan.victims
-					p.win_ab = ab
-				end
-			end
-		end
-	end
-	k = math.min(k, #list)
-	local taken = k > 0 and total * 0.5 or 0
-	if victims then
-		for i = #list, 1, -1 do
-			if victims[list[i].npc] then total = total - table.remove(list, i).dps end
-		end
-	end
-	table.sort(list, function(x, y) return x.score > y.score end)
-	for _, target in ipairs(list) do
-		taken = taken + total * target.ttk
-		total = total - target.dps
-	end
-	p.win_damage, p.kills = taken, k
-	return PILOT.verdict(p, hero)
-end
-
-function PILOT.exit_pos(hero, goal, goal_final, z)
-	local g = goal_final or goal
-	if g then return Vector(g.x, g.y, z) end
-	if not run.backstage_open and not (run.arrow and backstage_open()) then return nil end
-	local a = run.arrow
-	if a then return Vector(a.x, a.y, z) end
-	local ok, e = pcall(exit_spot, hero, false)
-	if ok and e then return Vector(e.x, e.y, z) end
-	return nil
-end
-
-function PILOT.panic(c, ex, fast)
-	local hero, t = c.hero, c.t
-	local ctx = fight.context(hero, c.units, c.target or fight.nearest(c.hx, c.hy, c.units), TAG, ext.enabled())
-	ctx.diff = STATS.read_difficulty()
-	ctx.kiting = true
-	ctx.strict_unit_range = true
-	ctx.min_hits = 1
-	if run._is_largo and fight.largo_step then
-		local ls, lcp = fight.largo_step(hero, ctx)
-		if ls == "basic" then
-			run.next_order = t + math.max(0.28, (lcp or 0.25) + 0.14)
-			log("pilot panic largo", ls, fight.last_cast_nm or "?")
-			return true
-		elseif ls == "song" then
-			run.next_order = t + 0.06
-			log("pilot panic largo", ls, fight.last_cast_nm or "?")
-			return true
-		end
-	end
-	local exx, exy = ex and ex.x or nil, ex and ex.y or nil
-	local best
-	for _, ab in ipairs(fight.combo_order(hero)) do
-		if Entities.Contains(ab) and PILOT.spell_ok(ab) and not PILOT.BLINK_SPELLS[(Ability.GetName(ab) or ""):gsub("_dc$", "")]
-			and (not fast or fight.cast_delay(ab, 0) <= 0.2) then
-			local plan = fight.panic_plan(ab, ctx, exx, exy)
-			if plan and (not best or plan.score > best.score) then best = plan end
-		end
-	end
-	if best then
-		fight.panic_fire(best, ctx)
-		run.next_order = t + fight.cast_delay(best.ab, 0) + 0.08
-		log("pilot panic cast", Ability.GetName(best.ab) or "?", string.format("kills %d hits %d", best.kills, best.hits))
-		return true
-	end
-	if ui.items:Get() then
-		for _, item in ipairs(fight.items_in_order(hero, allowed_item)) do
-			local spec = fight.item_spec(item)
-			if spec and (spec.role == "aoe" or spec.role == "ground" or spec.role == "disable")
-				and (not fast or fight.cast_delay(item, 0) <= 0.2) and fight.use_item(item, ctx) then
-				run.next_order = t + 0.08
-				log("pilot panic item", Ability.GetName(item) or "?")
-				return true
-			end
-		end
-	end
-	for _, ab in ipairs(fight.combo_order(hero)) do
-		local info = fight.spell_info(ab)
-		if info and info.kind == "unit" and PILOT.spell_ok(ab)
-			and (not fast or fight.cast_delay(ab, 0) <= 0.2) and fight.cast_spell(ab, ctx) then
-			run.next_order = t + fight.cast_delay(ab, 0) + 0.08
-			log("pilot panic control", Ability.GetName(ab) or "?")
-			return true
-		end
-	end
-	if c.hp < 0.45 and fight.defensive_pass(hero, ctx) then
-		run.next_order = math.max(run.next_order or 0, t + 0.08)
-		log("pilot panic defensive")
-		return true
-	end
-	return false
-end
-
-function PILOT.mobility(c, lk, ex)
-	local hero, t, hx, hy, z = c.hero, c.t, c.hx, c.hy, c.pos.z
-	local p = run.pilot
-	if t < (p.mob_at or 0) then return false end
-	local tx, ty = lk.x, lk.y
-	if ex then
-		local wp = waypoint(c.pos, ex)
-		tx, ty = wp.x, wp.y
-	end
-	if fight.dist(hx, hy, tx, ty) < 120 then return false end
-	local ang = math.atan(ty - hy, tx - hx)
-	local mana = NPC.GetMana(hero)
-	local push = ext.enabled()
-	local function land(range)
-		for _, off in ipairs({0, 0.35, -0.35, 0.7, -0.7}) do
-			for _, k in ipairs({1, 0.7, 0.45}) do
-				local r = range * k
-				local x, y = hx + math.cos(ang + off) * r, hy + math.sin(ang + off) * r
-				if plates.grid_ok(x, y, z) then
-					local near = 0
-					for _, u in ipairs(c.units) do
-						if fight.dist(x, y, u.x, u.y) < 420 then near = near + 1 end
-					end
-					if near <= 1 then return x, y end
-				end
-			end
-		end
-		return nil
-	end
-	local function done(ab, what)
-		p.mob_at = t + 0.5
-		run.next_order = t + fight.cast_delay(ab, 0) + 0.08
-		log("pilot escape", what, Ability.GetName(ab) or "?")
-		return true
-	end
-	if ui.items:Get() and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_MUTED) then
-		for slot = 0, 5 do
-			local it = NPC.GetItemByIndex(hero, slot)
-			local nm = it and Ability.GetName(it) or ""
-			if it and Ability.IsCastable(it, mana) then
-				if PILOT.BLINK_ITEMS[nm] then
-					local x, y = land(1100)
-					if x then
-						Ability.CastPosition(it, Vector(x, y, z), false, push, true, TAG)
-						fight.note_blink(hero, x, y)
-						return done(it, "blink")
-					end
-				elseif PILOT.FORCE_ITEMS[nm] then
-					local ok_r, rot = pcall(Entity.GetRotation, hero)
-					if ok_r and rot then
-						local fwd = rot:GetForward()
-						local fa = math.atan(fwd.y, fwd.x)
-						if math.abs(math.atan(math.sin(fa - ang), math.cos(fa - ang))) < math.rad(30) then
-							Ability.CastTarget(it, hero, false, push, true, TAG)
-							return done(it, "force")
-						end
-					end
-				elseif PILOT.HASTE_ITEMS[nm] then
-					Ability.CastNoTarget(it, false, push, true, TAG)
-					return done(it, "haste")
-				end
-			end
-		end
-	end
-	if not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_SILENCED) then
-		for _, ab in ipairs(fight.hero_spells(hero)) do
-			local nm = (Ability.GetName(ab) or ""):gsub("_dc$", "")
-			if PILOT.spell_ok(ab) and Ability.GetLevel(ab) > 0 and Ability.IsCastable(ab, mana) then
-				if PILOT.BLINK_SPELLS[nm] then
-					local rng = (Ability.GetCastRange(ab) or 0) + (NPC.GetCastRangeBonus(hero) or 0)
-					if rng < 300 then rng = 600 end
-					local x, y = land(math.min(rng, 1150))
-					if x then
-						Ability.CastPosition(ab, Vector(x, y, z), false, push, true, TAG)
-						fight.note_blink(hero, x, y)
-						return done(ab, "blink")
-					end
-				elseif PILOT.HASTE_SPELLS[nm] then
-					Ability.CastNoTarget(ab, false, push, true, TAG)
-					return done(ab, "haste")
-				elseif PILOT.SELF_SPELLS[nm] then
-					Ability.CastTarget(ab, hero, false, push, true, TAG)
-					return done(ab, "haste")
-				end
-			end
-		end
-		local tch = NPC.GetAbility(hero, "shredder_timber_chain_dc") or NPC.GetAbility(hero, "shredder_timber_chain")
-		if tch and PILOT.spell_ok(tch) and Ability.GetLevel(tch) > 0 and Ability.IsCastable(tch, mana) then
-			local rng = (Ability.GetCastRange(tch) or 0) + (NPC.GetCastRangeBonus(hero) or 0)
-			if rng < 300 then rng = 850 end
-			local x, y = fight.chain_escape_tree(hx, hy, c.units, math.min(rng, 1500), ang)
-			if x then
-				Ability.CastPosition(tch, Vector(x, y, z), false, push, true, TAG)
-				return done(tch, "chain")
-			end
-		end
-	end
-	return false
-end
-
-function PILOT.blocked(c, wp)
-	local hx, hy = c.hx, c.hy
-	local dx, dy = wp.x - hx, wp.y - hy
-	local len = math.sqrt(dx * dx + dy * dy)
-	if len < 1 then return false end
-	dx, dy = dx / len, dy / len
-	local lim = math.min(len, 650)
-	local w = 0
-	for _, u in ipairs(c.units) do
-		if u.visible ~= false then
-			local rx, ry = u.x - hx, u.y - hy
-			local along = rx * dx + ry * dy
-			if along > 0 and along < lim and math.abs(rx * dy - ry * dx) < 110 + (u.hull or 24) then
-				w = w + math.max(0.5, u.threat or 1)
-			end
-		end
-	end
-	return w >= 2
-end
-
-function PILOT.held(hero)
-	return NPC.IsStunned(hero) or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_ROOTED)
-end
-
-function PILOT.escape(c, ex)
-	local hero, t, hx, hy, z = c.hero, c.t, c.hx, c.hy, c.pos.z
-	local p = run.pilot
-	local chk = p.esc_chk
-	if t < (run.next_order or 0) or PILOT.yielding(t) then return true end
-	local gap = t - (p.esc_seen or t)
-	p.esc_seen = t
-	if PILOT.held(hero) then
-		p.esc_chk, p.lock = nil, nil
-		if not NPC.IsStunned(hero) and #c.units > 0 and t >= (p.root_check or 0) then
-			p.root_check = t + 0.25
-			if PILOT.panic(c, ex, true) then p.root_check = t + 0.6 end
-		end
-		return true
-	end
-	if chk and (t - chk.t > 1.5 or chk.t < math.max(shared.dodge_until or 0, shared.cog_until or 0)) then
-		p.esc_chk, p.lock = nil, nil
-	elseif chk and (gap > 0.45 or (ext.foreign_t or -99) >= chk.t) then
-		p.esc_chk = nil
-		if t >= (p.esc_skip_log or 0) then
-			p.esc_skip_log = t + 2
-			log("pilot", "escape check reset", gap > 0.45 and string.format("gap %.2f", gap) or "foreign order")
-		end
-	elseif chk and t - chk.t >= 0.5 then
-		local remaining = fight.dist(hx, hy, chk.x, chk.y)
-		if remaining >= 70 and chk.d - remaining < 35 then
-			p.kite_until = t + 1.6
-			local dirs = {}
-			for _, dd in ipairs(run.stuck_dirs or {}) do
-				if t < dd.until_t then dirs[#dirs + 1] = dd end
-			end
-			dirs[#dirs + 1] = {a = math.atan(chk.y - hy, chk.x - hx), until_t = t + 2}
-			run.stuck_dirs = dirs
-			p.lock, run.spot, run.mv, run.last_move = nil, nil, nil, nil
-			log("pilot", "escape stuck, kiting", string.format("prog %.0f rem %.0f sent %s run %s", chk.d - remaining, remaining, chk.sent and "y" or "n", NPC.IsRunning(hero) and "y" or "n"))
-		end
-		p.esc_chk = nil
-	end
-	local lk = p.lock
-	if not lk or t >= lk.until_t or fight.dist(hx, hy, lk.x, lk.y) < 70
-		or (not lk.kite and (not ex or t < (run.exit_push_ban or 0) or PILOT.blocked(c, lk))) or near_wall(lk.x, lk.y, hx, hy, t) then
-		run.spot = nil
-		local recovering = t < (p.kite_until or 0) or t < (run.exit_push_ban or 0)
-		local wp = not recovering and ex and waypoint(c.pos, ex) or nil
-		if wp and near_wall(wp.x, wp.y, hx, hy, t) then wp = nil end
-		local blk = wp and PILOT.blocked(c, wp) or false
-		if blk and not c.esc_soft then wp, blk = nil, false end
-		if blk and t >= (p.skirt_log or 0) then
-			p.skirt_log = t + 2
-			log("pilot", "escape lane blocked, skirting toward goal")
-		end
-		run.party_shape = nil
-		local bx, by, _, _, mx, my = best_spot(hx, hy, z, c.units, math.max(c.buffer or 0, 240), wp, wp and (blk and 0.5 or 2.0) or 0.04, c.ally, recovering)
-		local x, y = bx, by
-		if fight.dist(hx, hy, x, y) < 60 then x, y = mx, my end
-		if not x and wp and not blk and fight.dist(hx, hy, wp.x, wp.y) >= 70 then x, y = wp.x, wp.y end
-		if not x then
-			p.lock, p.esc_chk = nil, nil
-			if wp and not blk then return false end
-			if not c.pending and #c.units > 0 and t >= (p.root_check or 0) then
-				p.root_check = t + 0.25
-				if not PILOT.panic(c, nil, true) and c.ready and c.target then c.shoot() end
-			end
-			return true
-		end
-		lk = {x = x, y = y, until_t = t + 0.6, kite = wp == nil or blk == true}
-		p.lock = lk
-	end
-	if PILOT.mobility(c, lk, (not lk.kite) and ex or nil) then
-		p.esc_chk = nil
-		return true
-	end
-	if c.cast and (c.hp or 1) >= 0.25 and (p.ttd or math.huge) >= 1.0 and c.cast(0.22) then
-		p.esc_chk = nil
-		return true
-	end
-	local o0 = run.last_order_t
-	local moved = c.move(lk.x, lk.y, "escape")
-	if not p.esc_chk or p.esc_chk.x ~= lk.x or p.esc_chk.y ~= lk.y then
-		p.esc_chk = {x = lk.x, y = lk.y, d = fight.dist(hx, hy, lk.x, lk.y), t = t, sent = run.last_order_t ~= o0}
-	end
-	return moved
-end
-
-function PILOT.strafe(c, ex)
-	if not ex then
-		if not c.free_kite then return false end
-		if c.pending then return true end
-		if c.ready and c.target then return (c.cast and c.cast()) or c.shoot() end
-		if c.cast and c.cast(0.22) then return true end
-		local x, y = best_spot(c.hx, c.hy, c.pos.z, c.units, c.buffer or 0, nil, 0, c.ally)
-		if fight.dist(c.hx, c.hy, x, y) < 60 then return false end
-		return c.move(x, y, "strafe")
-	end
-	local t, hx, hy, z = c.t, c.hx, c.hy, c.pos.z
-	if fight.dist(hx, hy, ex.x, ex.y) < 220 then return false end
-	local p = run.pilot
-	local sw = p.strafe_wp
-	if not sw or t >= sw.until_t or sw.walls ~= run.wall_version or fight.dist(sw.ex.x, sw.ex.y, ex.x, ex.y) > 60
-		or fight.dist(hx, hy, sw.wp.x, sw.wp.y) < 60 then
-		sw = {wp = waypoint(c.pos, ex), ex = ex, walls = run.wall_version, until_t = t + 0.3}
-		p.strafe_wp = sw
-	end
-	local wp = sw.wp
-	if PILOT.blocked(c, wp) then
-		p.lock = nil
-		return false
-	end
-	if c.pending then return true end
-	if c.ready and c.target and not c.rush then return (c.cast and c.cast()) or c.shoot() end
-	if not c.rush and c.cast and c.cast(0.22) then return true end
-	local lk = p.lock
-	if not lk or t >= lk.until_t or fight.dist(hx, hy, lk.x, lk.y) < 60 then
-		local margin = c.ranged and math.max(c.buffer or 0, c.range * 0.35) or math.max(c.buffer or 0, 40)
-		local bx, by, _, _, mx, my = best_spot(hx, hy, z, c.units, margin, wp, 2.4, c.ally)
-		local x, y = bx, by
-		local d_now = fight.dist(hx, hy, wp.x, wp.y)
-		if d_now < 60 then return false end
-		if fight.dist(hx, hy, x, y) < 60 or fight.dist(x, y, wp.x, wp.y) > d_now - 40 then
-			local step = math.min(d_now, 300)
-			local k = step / math.max(d_now, 1)
-			x, y = hx + (wp.x - hx) * k, hy + (wp.y - hy) * k
-			if not walkable(x, y, z, hx, hy, t) or stuck_cost(hx, hy, x, y, t) > 0 then
-				if not mx then return false end
-				x, y = mx, my
-			end
-		end
-		lk = {x = x, y = y, until_t = t + 0.45}
-		p.lock = lk
-	end
-	return c.move(lk.x, lk.y, "strafe")
-end
-
 function PILOT.yielding(t)
 	return t < (shared.dodge_until or 0) or t < (shared.cog_until or 0)
-end
-
-function PILOT.vitals(hero, t)
-	local p = run.pilot
-	if not p or not p.at or t < p.at or t - p.at > 1.5 or p.at < (run.revived or -1) then
-		p = {mode = "off", since = t}
-		run.pilot = p
-	end
-	if p.at == t then return p end
-	p.at, p.strafe_t = t, ui.pilot_strafe:Get()
-	p.panic_t = math.min(ui.pilot_panic:Get(), p.strafe_t - 0.5)
-	local hp_now = Entity.GetHealth(hero) or 0
-	local max_hp = Entity.GetMaxHealth(hero)
-	if max_hp ~= p.max_hp or p.hero ~= hero then p.hist, p.max_hp, p.hero = {}, max_hp, hero end
-	local hist = p.hist
-	local sample = run.hp_sample
-	if #hist == 0 and sample and sample.hero == hero and sample.cap == max_hp and t >= sample.t and t - sample.t <= 0.25 then
-		for _, v in ipairs(sample.hist) do if v.t < t then hist[#hist + 1] = v end end
-	end
-	while #hist > 0 and t - hist[1].t > 1.5 do table.remove(hist, 1) end
-	hist[#hist + 1] = {t = t, h = hp_now}
-	local span = t - hist[1].t
-	p.real = span >= 0.5 and math.max(0, (hist[1].h - hp_now) / span) or 0
-	local eff = hp_now
-	local ok_b, b = pcall(NPC.GetBarriers, hero)
-	if ok_b and type(b) == "table" and type(b.all) == "table" and type(b.all.current) == "number" then eff = eff + b.all.current end
-	p.eff, p.fast = eff, 0
-	local min_loss = math.min(max_hp * 0.08, hp_now * 0.2)
-	for i = #hist - 1, 1, -1 do
-		local dt, loss = t - hist[i].t, hist[i].h - hp_now
-		if dt > 0.65 then break end
-		if loss >= min_loss then p.fast = math.max(p.fast, loss / math.max(dt, 0.35)) end
-	end
-	p.emergency = p.fast > 1 and eff / p.fast <= math.min(2, p.panic_t)
-	return p
-end
-
-function PILOT.boss_close(c)
-	for _, u in ipairs(c.units) do
-		if u.big and u.x and u.y and fight.dist(c.hx, c.hy, u.x, u.y) <= (u.reach or 150) + 250 then return true end
-	end
-	return false
-end
-
-function PILOT.step(c)
-	if not (ui.pilot and ui.pilot:Get()) or fight.brawl then
-		run.pilot = nil
-		return false
-	end
-	local t, hero = c.t, c.hero
-	local p = PILOT.vitals(hero, t)
-	if PILOT.yielding(t) then return true end
-	if c.boss and not p.emergency and c.hp >= (c.ranged and 0.45 or 0.30) + (p.mode ~= "off" and 0.15 or 0) then
-		p.mode, p.lock, p.esc_chk, p.carry, p.help_at = "off", nil, nil, false, nil
-		p.w_panic, p.w_strafe, p.win, p.em_try = nil, nil, false, nil
-		return false
-	end
-	if t < (run.next_order or 0) then return true end
-	local real, eff, panic_t, strafe_t = p.real, p.eff, p.panic_t, p.strafe_t
-	local pred_ttd, dps, n = PILOT.ttd(hero, c.units, c.hx, c.hy, t)
-	if n > 0 then
-		PILOT.winnable(c, t)
-		p.risk0, p.risk_t = p.risk, t
-	else
-		p.win_c, p.win_ab, p.win_at, p.help_at, p.carry = false, nil, nil, nil, false
-		p.risk = (p.risk0 or 0) * math.max(0, 1 - (t - (p.risk_t or t)) / 4)
-	end
-	local risk = p.risk or 0
-	local dps_eff = math.max(real, p.emergency and p.fast or 0, risk > 1 and dps or dps * 0.5)
-	local ttd = dps_eff > 1 and eff / dps_eff or 99
-	p.ttd, p.dps, p.n = ttd, dps, n
-	p.hp, p.seen = c.hp, os.clock()
-	p.allies = p.team and #p.team.list or 0
-
-	local function held(key, cond, need)
-		if cond then
-			p[key] = p[key] or t
-			return t - p[key] >= need
-		end
-		p[key] = nil
-		return false
-	end
-	local losing = risk > 1 or c.hp < 0.35
-	local ongoing = real > 1 and eff / real < panic_t
-	local want_panic = ttd < panic_t and (losing or c.hp < 0.5 or ongoing)
-	local want_strafe = (ttd < strafe_t and risk > 0.6)
-		or (p.carry and c.ranged and n > 0 and real > 1 and ttd < strafe_t * 1.15 and risk > 0.45)
-		or (c.hp < 0.35 and n > 0 and (risk >= 0.45 or ttd < strafe_t * 1.2))
-	local mode = p.mode
-	local nxt = mode
-	local easing = not want_panic and (ttd >= panic_t * 1.3 or (risk < 0.55 and real <= 1))
-	local calm = not want_strafe and (risk < 0.6 or ttd >= strafe_t * 1.1)
-	if p.emergency or (n == 0 and ongoing) then
-		p.w_calm = nil
-		if p.emergency and n > 0 and mode ~= "escape" and mode ~= "panic" then p.em_try = true end
-		if n == 0 then p.loss_t = t end
-		nxt = "escape"
-	elseif n == 0 and c.boss and c.hp < 0.35 and (real > 1 or PILOT.boss_close(c)) then
-		p.w_panic, p.w_strafe, p.loss_t = nil, nil, t
-		nxt = "escape"
-	elseif n == 0 then
-		local hold = (mode == "escape" or mode == "panic") and ((c.hp < 0.35 and #c.units > 0 and t - math.max(p.risk_t or 0, p.loss_t or 0) < 8) or (risk > 1 and (real > 1 or c.hp < 0.9) and t - (p.risk_t or 0) < 2.5))
-		p.w_panic, p.w_strafe = nil, nil
-		if not hold then nxt = "off" elseif mode == "panic" then nxt = "escape" end
-	elseif mode == "escape" or mode == "panic" then
-		if held("w_calm", easing, 0.6) then
-			nxt = calm and "off" or "strafe"
-		elseif mode == "panic" and t - p.since >= 1.6 then
-			nxt = "escape"
-		end
-	elseif held("w_panic", want_panic, ttd < 1.5 and 0 or 0.25) then
-		nxt = "panic"
-	elseif mode == "strafe" then
-		if held("w_calm", calm, 0.6) then nxt = "off" end
-	elseif held("w_strafe", want_strafe, 0.5) then
-		nxt = "strafe"
-	end
-	if nxt ~= mode then
-		p.w_panic, p.w_calm, p.w_strafe = nil, nil, nil
-		log("pilot", mode, "->", nxt, string.format("ttd %.1f pred %.1f real %.0f dps %.0f risk %.2f n %d hp %.2f", ttd, pred_ttd, real, dps, risk, n, c.hp))
-		p.mode, p.since, p.lock, p.esc_chk, p.kite_until = nxt, t, nil, nil, nil
-		run.spot, run.mv, run.last_move = nil, nil, nil
-		mode = nxt
-	end
-	p.win = not want_panic and not p.emergency and n > 0 and c.hp > 0.3 and (p.mode == "off" or p.mode == "strafe") and p.win_c or false
-	if p.win and not c.pending then
-		if pred_ttd < strafe_t and p.win_ab and Entities.Contains(p.win_ab) and PILOT.spell_ok(p.win_ab) then
-			local near = {}
-			for _, u in ipairs(p.win_near or c.units) do
-				if u.npc and Entities.Contains(u.npc) then near[#near + 1] = u end
-			end
-			if #near == 0 then return false end
-			local ok_c, ctx = pcall(fight.context, hero, near, fight.nearest(c.hx, c.hy, near), TAG, ext.enabled())
-			if ok_c and ctx then
-				ctx.kiting = true
-				ctx.strict_unit_range = true
-				ctx.min_hits = 1
-				local ok_p, plan = pcall(fight.panic_plan, p.win_ab, ctx)
-				if ok_p and plan and (plan.kills or 0) >= 1 then
-					fight.panic_fire(plan, ctx)
-					run.next_order = t + fight.cast_delay(plan.ab, 0) + 0.08
-					p.win_at, p.win_ab = nil, nil
-					log("pilot beatable cast", Ability.GetName(plan.ab) or "?", string.format("kills %d", plan.kills))
-					return true
-				end
-			end
-		end
-	end
-	if mode == "off" then return false end
-	if t >= (p.log_at or 0) then
-		p.log_at = t + 1
-		log("pilot", mode, string.format("ttd %.1f real %.0f dps %.0f risk %.2f n %d hp %.2f", ttd, real, dps, risk, n, c.hp))
-	end
-	local ex
-	local stage_end = c.rush or c.goal or c.goal_final or run.backstage_open or run.arrow
-		or (c.anchor and (c.pull or 0) >= 1.35)
-	local team_pt = (not stage_end) and not p.carry and c.ally and fight.dist(c.hx, c.hy, c.ally.x, c.ally.y) > 350
-		and Vector(c.ally.x, c.ally.y, c.pos.z) or nil
-	if team_pt then
-		ex = team_pt
-	elseif c.free_kite then
-		shared.goal = nil
-	else
-		ex = PILOT.exit_pos(hero, c.goal or c.anchor, c.goal_final, c.pos.z)
-	end
-	local away
-	if c.boss and not team_pt and not c.free_kite and not (c.goal or c.goal_final) and (mode == "escape" or mode == "panic") then
-		local bx, by, bd
-		for _, u in ipairs(c.units) do
-			if u.big and u.x and u.y then
-				local d = fight.dist(c.hx, c.hy, u.x, u.y)
-				if not bd or d < bd then bx, by, bd = u.x, u.y, d end
-			end
-		end
-		if bd and bd > 1 then
-			local a0 = math.atan(c.hy - by, c.hx - bx)
-			for _, r in ipairs({750, 450}) do
-				for _, da in ipairs({0, 0.6, -0.6}) do
-					local x, y = c.hx + math.cos(a0 + da) * r, c.hy + math.sin(a0 + da) * r
-					if walkable(x, y, c.pos.z, c.hx, c.hy, t) then away = Vector(x, y, c.pos.z) break end
-				end
-				if away then break end
-			end
-		end
-	end
-	c.esc_soft = ex ~= nil and not team_pt
-	ex = ex or away
-	if mode == "panic" then
-		if PILOT.panic(c, ex, ttd < 1.5) then return true end
-		log("pilot", "panic -> escape", "nothing left to cast")
-		p.mode, p.since, p.lock = "escape", t, nil
-		mode = "escape"
-	end
-	if mode == "escape" then
-		local dest = ex
-		if not team_pt and not c.free_kite and c.anchor and not (c.goal_final or c.goal) then dest = PILOT.exit_pos(hero, nil, nil, c.pos.z) end
-		dest = dest or away
-		if p.em_try and not c.pending then
-			p.em_try = nil
-			if #c.units > 0 and not PILOT.held(hero) and PILOT.panic(c, dest, true) then return true end
-		end
-		return PILOT.escape(c, dest)
-	end
-	return PILOT.strafe(c, ex)
 end
 
 function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, ready)
@@ -31706,6 +31063,10 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 		if mh > 0 and (Entity.GetHealth(me) or 0) / mh >= 0.5 then return end
 	end
 	local ring = spot.active and spot.best and ui.spotlight and ui.spotlight:Get()
+	if ranged and not close and not front and dist <= reach and not (ring and not spot.point_inside(hx, hy, 35))
+		and not (cog and spot.in_hook({x = hx, y = hy}, t, 40)) and not (shared.danger_at and (shared.danger_at(hx, hy) or 0) > 0) then
+		return nil, nil, not ready
+	end
 	local function score(x, y)
 		local d = fight.dist(x, y, b.x, b.y)
 		local dot = ((x - b.x) * fx + (y - b.y) * fy) / math.max(1, d)
@@ -31741,7 +31102,7 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 	return ox, oy
 end
 
-local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rush, free_kite)
+local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rush, door_left, retreat_hint)
 	if not PILOT.loaded(hero) or not Entity.IsAlive(hero) then return true end
 	local t = now()
 	if PILOT.yielding(t) or t < (run.next_order or 0) then return true end
@@ -31809,24 +31170,28 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	size_up(units, hero)
 	local ally = ally_anchor(hero, hx, hy)
 	run.party_shape, run.party_t = nil, t
-	if ally and not fight.brawl and not exit_rush and not free_kite and not spot.active and hp > 0.4 then
+	if ally and not fight.brawl and not exit_rush and not spot.active and hp > 0.4 then
 		run.party_shape = TEAM.formation(hero, units)
 	end
 	local ally_a = ally and fight.dist(hx, hy, ally.x, ally.y) > 500 and math.atan(ally.y - hy, ally.x - hx) or nil
-	if not (run.task == "escape" and run.pilot and (run.pilot.mode == "escape" or run.pilot.mode == "panic")) then
-		set_task(exit_rush and "backstage" or (goal and "to_exit" or "fight"))
-	end
-	if free_kite and anchor and fight.dist(hx, hy, anchor.x, anchor.y) < 600 and (#units >= 4 or hp < 0.45) then
-		goal, goal_final, anchor, pull, shared.goal = nil, nil, nil, nil, nil
+	local cur_tk = run.task
+	if exit_rush then
+		set_task("backstage")
+	elseif goal then
+		if cur_tk ~= "evade" and cur_tk ~= "breakout" and cur_tk ~= "kite" and cur_tk ~= "cornered" then
+			set_task("to_exit")
+		end
+	elseif (cur_tk ~= "boss" and cur_tk ~= "breakout" and cur_tk ~= "evade" and cur_tk ~= "kite" and cur_tk ~= "retreat" and cur_tk ~= "cornered" and cur_tk ~= "approach" and cur_tk ~= "hold" and cur_tk ~= "pickup" and cur_tk ~= "reposition")
+		or ((cur_tk == "kite" or cur_tk == "evade" or cur_tk == "retreat" or cur_tk == "breakout") and NPC.IsAttacking(hero)) then
+		set_task("fight")
 	end
 	local steer_goal = goal or (anchor and (pull or 0) >= 0.75 and anchor) or nil
 	if steer_goal then shared.goal = {x = steer_goal.x, y = steer_goal.y, until_t = t + 2} end
 	if not goal then run.goal_stuck = nil end
 
 	local mv = run.mv
-	local esc_stuck = false
-	if after_dodge then run.mv, mv = nil, nil else esc_stuck = plates.recheck_escape(hero, hx, hy, t) == true end
-	if mv and (esc_stuck or t - mv.t > 0.65) then
+	if after_dodge then run.mv, mv = nil, nil elseif plates.recheck_escape(hero, hx, hy, t) then mv = nil end
+	if mv and t - mv.t > 0.65 then
 		if fight.dist(hx, hy, mv.x, mv.y) < 45 and (ext.foreign_t or -99) < mv.t and not hero_restricted(hero) and not NPC.HasModifier(hero, "modifier_axe_berserkers_call") and not NPC.HasModifier(hero, "modifier_legion_commander_duel") and not (run.last_cast_t and run.last_cast_t > mv.t and run.last_cast_t <= t) then
 			local cx, cy = hx + math.cos(mv.a) * 90, hy + math.sin(mv.a) * 90
 			local bodies = false
@@ -31849,14 +31214,13 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 				learn_wall_cell(cx, cy, 35)
 				learn_wall_cell(hx + math.cos(mv.a + 0.52) * 85, hy + math.sin(mv.a + 0.52) * 85, 30)
 				learn_wall_cell(hx + math.cos(mv.a - 0.52) * 85, hy + math.sin(mv.a - 0.52) * 85, 30)
+			else
+				run.body_trapped_until = t + 2.0
+				run.body_trapped_pos = {x = hx, y = hy}
 			end
 			run.walls = walls
 			run.spot = nil
 			log("stuck going", string.format("%.0f%s", math.deg(mv.a), bodies and " (bodies)" or " (wall)"))
-			if bodies and not esc_stuck and ui.ported_extra:Get() and ext.jam_breakout(hero, t, units, range, goal or exit_rush) then
-				run.mv = nil
-				return true
-			end
 		end
 		run.mv = nil
 	end
@@ -31904,7 +31268,13 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		end
 	end
 	if boss_tgt and target ~= boss_tgt and not run.coffin_tgt then
-		local why = (target and target.prio_destroy) and "prio" or cog_add and "add" or goal and "goal" or exit_rush and "rush" or run.survive_boss and "survive"
+		local adds_in = 0
+		if target and fight.dist(hx, hy, boss_tgt.x, boss_tgt.y) > range + (boss_tgt.hull or 24) + 400 then
+			for _, u in ipairs(units) do
+				if u ~= boss_tgt and not u.big and not u.decoy and PILOT.visible(u) and fight.dist(hx, hy, u.x, u.y) <= range + (u.hull or 24) then adds_in = adds_in + 1 end
+			end
+		end
+		local why = (target and target.prio_destroy) and "prio" or cog_add and "add" or adds_in >= 3 and "adds" or goal and "goal" or exit_rush and "rush" or run.survive_boss and "survive"
 			or hp < 0.45 and "hp" or not spot.is_reachable(pos, boss_tgt) and "unreach"
 			or t < (run.boss_block_until or 0) and "block" or not PILOT.visible(boss_tgt) and "vis"
 			or spot.is_bad_target(boss_tgt.npc, t) and "bad" or fight.dist(hx, hy, boss_tgt.x, boss_tgt.y) > 2400 and "far" or nil
@@ -31956,12 +31326,18 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	for _, u in ipairs(units) do
 		if not u.ranged and fight.dist(hx, hy, u.x, u.y) < u.reach + 95 then close_melee = close_melee + u.threat end
 	end
-	local kiting_now = exit_rush or hp < (careful and 0.66 or 0.55) or close_melee > engage_limit(hero, hp) * (careful and 0.75 or 0.9) or t < (shared.kiting_until or 0)
+	if run.body_trapped_pos and fight.dist(hx, hy, run.body_trapped_pos.x, run.body_trapped_pos.y) > 80 then
+		run.body_trapped_until, run.body_trapped_pos = nil, nil
+	end
+	local stuck_bodies = run.body_trapped_until ~= nil and t < run.body_trapped_until and close_melee >= 1.8
+	local is_rooted = NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_ROOTED) == true
+	local trapped = false
+	local kiting_now = exit_rush or (hp < (careful and 0.72 or 0.64) and close_melee > 0) or close_melee > engage_limit(hero, hp) * (careful and 0.65 or 0.78) or t < (shared.kiting_until or 0)
 	if kiting_now and not exit_rush and hp >= 0.35 and fight.aw_hold and fight.aw_hold(hero, units) and not (shared.danger_at and (shared.danger_at(hx, hy) or 0) > 0) then kiting_now = false end
 	local cast_max_cp = exit_rush and 0.22 or ((kiting_now and close_melee >= 2.5 and hp < 0.50) and 0.28 or nil)
 	local function attack_cast(cap)
 		local mv = kiting_now or cap ~= nil
-		return fight_step(hero, units, mv, true, {kiting = mv, max_cp = cap and math.min(cap, cast_max_cp or cap) or cast_max_cp, exit_rush = exit_rush})
+		return fight_step(hero, units, mv, true, {kiting = mv, max_cp = cap and math.min(cap, cast_max_cp or cap) or cast_max_cp, exit_rush = exit_rush, trapped = trapped, no_dash = trapped})
 	end
 
 	local spa, point = attack_interval(hero), attack_point(hero)
@@ -32096,23 +31472,19 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local function move(x, y, label)
 		set_task(label)
 		run.swing = nil
+		if NPC.IsStunned(hero) then return true end
 		local a = math.atan(y - hy, x - hx)
 		local mv = run.mv
-		if not (mv and math.abs(math.atan(math.sin(a - mv.a), math.cos(a - mv.a))) < math.rad(40)) then
-			run.mv = {x = hx, y = hy, t = t, a = a, escape = label == "evade" or label == "kite" or label == "retreat" or label == "escape" or label == "breakout"}
+		if not (mv and mv.a and math.abs(math.atan(math.sin(a - mv.a), math.cos(a - mv.a))) < math.rad(40)) then
+			run.mv = {x = hx, y = hy, t = t, a = a}
 		end
+		run.mv.escape = (label == "retreat" or label == "evade" or label == "breakout") and hp <= 0.34 and (x - hx) ^ 2 + (y - hy) ^ 2 > 95 ^ 2
 		run.spot = {x = x, y = y, until_t = t + 0.6}
 		local dest = Vector(x, y, pos.z)
-		local last = run.last_move
-		local repeat_move = last and last.pos and not last.attack and (last.pos - dest):Length2D() < 60
-		if repeat_move and label == "approach" then
-			repeat_move = t < (last.until_t or 0)
-		end
-		local ok, running = false, false
-		if repeat_move then ok, running = pcall(NPC.IsRunning, hero) end
-		if not (ok and running) then
-			order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest)
-			run.last_move = {pos = dest, attack = false, until_t = t + 1, attack_target = focus and focus.npc}
+		if not plates.combat_move_active(hero, run.last_move, dest, t) then
+			if order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest) ~= false then
+				run.last_move = {pos = dest, attack = false, stamped = true, task = run.task, room = run.encounter, sent_t = t, until_t = t + 1, attack_target = focus and focus.npc}
+			end
 		end
 		return true
 	end
@@ -32125,7 +31497,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	if has_sustain and hp >= 0.42 then allow_mul = allow_mul + 0.22 end
 	local allowance = limit * allow_mul * bold
 	if t - (run.revived or -99) < 3 or evade then allowance = 0 end
-	local blocked = 0
+	local blocked, ring_walls = 0, 0
 	local close_u = {}
 	for i = 1, #units do
 		local u = units[i]
@@ -32137,7 +31509,9 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	for i = 1, #RING do
 		local px, py = hx + rcos[i] * 150, hy + rsin[i] * 150
 		local shut = not plates.grid_ok(px, py, pos.z) or plates.tree_blocked_pt(px, py, 62)
-		if not shut then
+		if shut then
+			ring_walls = ring_walls + 1
+		else
 			for j = 1, #close_u do
 				local u = close_u[j]
 				local dx, dy = px - u.x, py - u.y
@@ -32147,7 +31521,12 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		end
 		if shut then blocked = blocked + 1 end
 	end
-	run.dbg = (run.dbg or "") .. string.format(" allow %.1f shut %d%s", allowance, blocked, evade and " EVADE" or "")
+	local close_n, press = plates.pressure_ring(pos, units)
+	local boxed = press >= 2 and (stuck_bodies or (ring_walls >= 3 and blocked >= 6)
+		or (press >= 3 and blocked >= 8 and (ranged or hp < 0.75 or press >= 4)))
+	trapped = is_rooted or (not exit_rush and not fight.brawl and boxed)
+	if trapped then kiting_now, cast_max_cp = false, nil end
+	run.dbg = (run.dbg or "") .. string.format(" allow %.1f shut %d%s%s", allowance, blocked, evade and " EVADE" or "", trapped and " TRAP" or "")
 
 	local function shoot()
 		set_task(goal and "to_exit" or "fight")
@@ -32160,11 +31539,14 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		return true
 	end
 
-	if PILOT.step({
-		hero = hero, units = units, pos = pos, hx = hx, hy = hy, t = t, hp = hp, ready = ready, target = target,
-		range = range, ranged = ranged, buffer = buffer, ally = ally, goal = goal, goal_final = goal_final, anchor = anchor, free_kite = free_kite, pull = pull,
-		boss = boss_fight_mode, move = move, shoot = shoot, rush = exit_rush, pending = pending_attack, cast = attack_cast,
-	}) then return true end
+	if not (exit_rush or is_rooted or fight.brawl or NPC.IsStunned(hero))
+		and (boxed or (run.breakout and run.breakout.dest and t < run.breakout.until_t and press > 0)) then
+		local moving, pinned = plates.breakout_step(hero, pos, close_n, t, retreat_hint or goal or anchor or goal_final, press)
+		if moving then return true end
+		if pinned and plates.make_gap(hero, pos, close_n, t, range, ready, swinging) then return true end
+	else
+		run.breakout, run.body_jam = nil, nil
+	end
 	if attack_cast() or pending_attack then return true end
 	if boss_fight_mode and boss_tgt and target == boss_tgt and not evade and not pinched
 		and hp >= 0.25 and blocked < 9 and allowance > 0 and not goal
@@ -32198,6 +31580,42 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		end
 	end
 
+	local here_haz = (shared.dc_dodger_native_active == true) and 0 or spot.point_hazard(hx, hy, t)
+	if trapped then run.flee_lock = nil end
+	local lk = run.flee_lock
+	if lk then
+		local lk_boss_safe = true
+		if boss_tgt then
+			local d_lk_b = fight.dist(lk.x, lk.y, boss_tgt.x, boss_tgt.y)
+			if d_lk_b < 380 and d_lk_b < fight.dist(hx, hy, boss_tgt.x, boss_tgt.y) - 40 then
+				lk_boss_safe = false
+			end
+		end
+		if lk_boss_safe and t < lk.t and not exit_rush and hp > lk.hp - 0.08 and fight.dist(hx, hy, lk.x, lk.y) > (lk.stop_d or 140)
+			and walkable(lk.x, lk.y, pos.z, hx, hy) then
+			if ranged and ready and target and here_haz < 0.8 and (
+				(adjacent == 0 and hp >= 0.36)
+				or (hp >= 0.52 and (t - (run.last_shot or 0)) >= 0.55)
+			) then
+				return shoot()
+			end
+			shared.kiting_until = t + 0.4
+			run.dbg = (run.dbg or "") .. " commit"
+			return move(lk.x, lk.y, lk.tag)
+		end
+		run.flee_lock = nil
+	end
+	if type(door_left) == "number" and anchor and not (exit_rush or goal or run.survive_boss
+		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending
+		or evade or pinched or NPC.IsStunned(hero)) and t >= (shared.dodge_until or 0)
+		and hp >= 0.40 and here_haz < 0.8 then
+		if ready and target and door_left > point + face_time(hero, target.npc) + 0.25 then return shoot() end
+		if not target and not ranged and not trapped and hp >= 0.48 and door_left > 2
+			and t >= (shared.kiting_until or 0)
+			and plates.door_intercept(hero, pos, anchor, units, door_left, t) then return true end
+	end
+
+	if is_rooted and ready and target then return shoot() end
 	local angles, pack = {}, 0
 	for _, u in ipairs(units) do
 		if not u.ranged and fight.dist(hx, hy, u.x, u.y) < 650 then
@@ -32205,7 +31623,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			pack = pack + u.threat
 		end
 	end
-	if runs and pack > math.max(4, allowance * 2) and #angles >= 3 then
+	if not is_rooted and not (trapped and ready and target) and runs and pack > math.max(4, allowance * 2) and #angles >= 3 then
 		table.sort(angles)
 		local gap, mid = 0, 0
 		for i, a in ipairs(angles) do
@@ -32259,16 +31677,13 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 				if best then
 					shared.kiting_until = t + 0.4
 					run.dbg = run.dbg .. string.format(" gap %.0f", math.deg(gap))
+					run.flee_lock = {x = best.x, y = best.y, tag = "breakout", t = t + 0.9, hp = hp}
 					return move(best.x, best.y, "breakout")
 				end
 			end
 		end
 	end
 
-	local kl = run.kite_lock
-	if kl and (t >= kl.until_t or t < (shared.dodge_until or 0) + 0.8 or fight.dist(hx, hy, kl.x, kl.y) < 60) then
-		run.kite_lock, kl = nil, nil
-	end
 	local hug = boss_near
 	if ranged then
 		local reach_cap = range - (NPC.GetHullRadius(hero) or 24) - 150
@@ -32279,10 +31694,11 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local one_hit = target and (target.hp or math.huge) <= (NPC.GetMinDamage(hero) or 0) + (NPC.GetBonusDamage(hero) or 0)
 	local orb = ranged and hug and not boss_near
 	local hold_fire = t < (run.no_shoot_until or 0) and t > (run.no_shoot_until or 0) - 0.8 and not one_hit
+	if not exit_rush and trapped and ready and target then return shoot() end
 	if not exit_rush then
 		if evade then
 			if ready and target and adjacent == 0 and threatened <= math.max(1.5, limit * 0.25) then return shoot() end
-		elseif ready and target and blocked < 9 and not (kl and hp < 0.4) and not hold_fire and (orb and (adjacent == 0 or threatened <= allowance * 0.6 or one_hit) or not orb and (threatened <= allowance or (adjacent <= 2.2 and hp >= 0.4)
+		elseif ready and target and blocked < 9 and not hold_fire and (orb and (adjacent == 0 or threatened <= allowance * 0.6 or one_hit) or not orb and (threatened <= allowance or (adjacent <= 2.2 and hp >= 0.4)
 			or easy_pack
 			or (hp >= 0.56 and adjacent < limit * 0.65)
 			or (hp >= 0.4 and attack_buff_up(hero)))) then return shoot() end
@@ -32293,20 +31709,20 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	if threatened > allowance then
 		shared.kiting_until = t + 0.4
 	end
-	if threatened > allowance or (ranged and blocked >= 7 and threatened > 0) or (hug and threatened >= 1.2 and not exit_rush) then
-		local boss_anchor = (boss_fight_mode and boss_tgt and not goal and not anchor) and Vector(boss_tgt.x, boss_tgt.y, pos.z) or nil
+	local near_d_ret = nearest and fight.dist(hx, hy, nearest.x, nearest.y) or math.huge
+	local safe_far_low = (not evade) and (not pinched) and (not exit_rush) and adjacent == 0 and here_haz < 0.8 and hp < 0.35 and near_d_ret > 520
+	if not is_rooted and (not safe_far_low) and (threatened > allowance or (ranged and blocked >= 7 and threatened > 0) or (hug and threatened >= 1.2 and not exit_rush) or (not exit_rush and here_haz >= 0.8)) then
+		local boss_anchor = (boss_fight_mode and boss_tgt and hp >= 0.35 and not goal and not anchor) and Vector(boss_tgt.x, boss_tgt.y, pos.z) or nil
 		local eff_pull = goal and pull or (anchor and pull or (boss_anchor and (hp >= 0.45 and 0.65 or 0.30) or 0.04))
 		local x, y, here_c, best_c, mx, my = best_spot(hx, hy, pos.z, units, buffer, goal or anchor or boss_anchor, eff_pull, ally)
-		local hug_need = (hug and not evade) and 0.18 or nil
-		local kite_need = hug_need or (evade and 0.25 or (pinched and 0.24 or (easy_pack and 0.85 or 0.45)))
-		if kl then kite_need = math.min(kite_need, 0.12) end
-		local pinned_low = (not exit_rush) and (blocked >= 6 or hp < 0.32)
-		if here_c - best_c > kite_need then
+		local hug_need = (here_haz >= 0.8 and 0.20) or ((hug and not evade) and 0.18 or nil)
+		local base_need = evade and 0.25 or (pinched and 0.24 or (easy_pack and 0.85 or ((hp < 0.35 and adjacent == 0) and 0.70 or 0.45)))
+		if here_c - best_c > (hug_need or base_need) then
 			local retreat_from_exit = false
-			local dest = goal_final or goal or anchor
+			local dest = exit_rush and (goal_final or goal) or (goal or goal_final or anchor)
+			local pinned_low = (not exit_rush) and (blocked >= 6 or hp < 0.32)
 			local guard_exit = (not pinned_low) and dest ~= nil and (
-				(goal ~= nil and (exit_rush or (left ~= nil and left <= 18 and hp >= 0.20) or (corridor_push and easy_pack and hp >= 0.62)
-				or (anchor ~= nil and goal_final == anchor and (pull or 0) >= 1.5 and hp >= 0.30)))
+				(goal ~= nil and (exit_rush or (left ~= nil and left <= 18 and hp >= 0.20) or (corridor_push and easy_pack and hp >= 0.62)))
 				or (goal == nil and left ~= nil and left <= 12 and hp >= 0.30)
 			)
 			if guard_exit then
@@ -32325,22 +31741,33 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 					retreat_from_exit = true
 				end
 			end
-			if not retreat_from_exit then
-				local lbl = evade and "evade" or hp < 0.4 and "retreat" or "kite"
-				if hp < 0.4 then run.no_shoot_until = t + 0.7 end
-				if lbl ~= "evade" and (goal or hp < 0.4) then
-					local t0 = kl and kl.t0 or t
-					run.kite_lock = {x = x, y = y, label = lbl, t0 = t0, until_t = math.min(t0 + 2.4, t + 1.2)}
+			if not retreat_from_exit and not ranged and not evade and not exit_rush and hp >= 0.36 and here_haz < 0.8 and (not pinched or adjacent == 0) then
+				local ref_u = target or nearest
+				if ref_u then
+					local melee_leash = range + (ref_u.hull or 24) + 85
+					local d_u_now = fight.dist(hx, hy, ref_u.x, ref_u.y)
+					local d_u_new = fight.dist(x, y, ref_u.x, ref_u.y)
+					if (d_u_new > melee_leash and d_u_new > d_u_now + 45) or (adjacent == 0 and d_u_new > d_u_now + 40) then
+						retreat_from_exit = true
+					end
 				end
-				return move(x, y, lbl)
+			end
+			if not retreat_from_exit then
+				if hp < 0.4 then run.no_shoot_until = t + 0.7 end
+				if evade and not trapped then run.flee_lock = {x = x, y = y, tag = "evade", t = t + 0.9, hp = hp}
+				elseif hp <= 0.22 and not (trapped or exit_rush) then
+					run.flee_lock = {x = x, y = y, tag = "retreat", t = t + 0.44, hp = 0, stop_d = 105}
+				end
+				return move(x, y, evade and "evade" or hp < 0.4 and "retreat" or "kite")
 			end
 		end
-		if evade and mx and not exit_rush and (pinned_low or not (goal and left ~= nil and left <= 18 and hp >= 0.20)) then
-			return move(mx, my, "evade")
+		if (not trapped or not ready or not target) and (evade or (ranged and threatened > allowance)) and mx and not exit_rush
+			and (blocked >= 6 or hp < 0.36 or (ranged and not ready) or not (goal and left ~= nil and left <= 18 and hp >= 0.20)) then
+			if evade and not trapped then run.flee_lock = {x = mx, y = my, tag = "evade", t = t + 0.55, hp = hp} end
+			return move(mx, my, evade and "evade" or "kite")
 		end
 	end
-	if kl and not evade and not exit_rush then return move(kl.x, kl.y, kl.label) end
-	if (not exit_rush or free_kite) and ready and target and not hold_fire then return shoot() end
+	if not exit_rush and ready and target and not hold_fire then return shoot() end
 	if hold_fire and not goal and not exit_rush then return true end
 
 	local dest_commit = goal_final or goal
@@ -32399,16 +31826,16 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			walk_to(dest_goal, true)
 			return true
 		end
-		if not evade and threatened <= allowance * 0.70 and (hp > 0.25 or (pull or 0) >= 1.5) and (dest_goal - pos):Length2D() > 140 then
+		if not evade and threatened <= allowance * 0.90 and (hp > 0.25 or (pull or 0) >= 1.5) and (dest_goal - pos):Length2D() > 140 then
 			set_task("to_exit")
 			walk_to(dest_goal, target == nil and #units > 0 and #units < 8 and (pull or 0) < 1.8)
 			return true
 		end
 		local x, y, here_c, best_c, mx, my = best_spot(hx, hy, pos.z, units, buffer or 0, goal, pull)
-		local dest_keep = goal_final or goal
+		local dest_keep = goal or goal_final
 		local d_keep_now = fight.dist(hx, hy, dest_keep.x, dest_keep.y)
 		local d_keep_new = fight.dist(x, y, dest_keep.x, dest_keep.y)
-		if here_c - best_c > 0.30 and d_keep_new <= d_keep_now + 80 then return move(x, y, "to_exit") end
+		if here_c - best_c > 0.30 and d_keep_new <= d_keep_now + 65 then return move(x, y, evade and "evade" or "to_exit") end
 		if not evade and (hp > 0.25 or (pull or 0) >= 1.5) and (dest_goal - pos):Length2D() > 140 then
 			set_task("to_exit")
 			walk_to(dest_goal, target == nil and #units > 0 and #units < 8 and (pull or 0) < 1.8)
@@ -32507,6 +31934,19 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		if d > stop + 30 then
 			local f = (d - stop) / d
 			local tx, ty = hx + (nearest.x - hx) * f, hy + (nearest.y - hy) * f
+			if anchor and (pull or 0) >= 0.9 then
+				local cur_ad = fight.dist(hx, hy, anchor.x, anchor.y)
+				local dst_ad = fight.dist(tx, ty, anchor.x, anchor.y)
+				if door_left or (dst_ad > cur_ad + 45 and ((pull or 0) >= 1.15 or dst_ad > 420)) then
+					if cur_ad > 220 then
+						set_task("to_exit")
+						walk_to(anchor, false)
+					else
+						set_task("hold")
+					end
+					return true
+				end
+			end
 			local dest = Vector(tx, ty, nearest.z or pos.z)
 			if spot.active and not spot.point_inside(tx, ty, 44) then
 				return step_into_spotlight()
@@ -32582,6 +32022,12 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			if (run.walk_detour and t < run.walk_detour.until_t) or t < (a.route_until or 0)
 				or dir_blocked or run.walk_direct or not plates.clear_line_wide(pos, dest, 22)
 				or plates.hot_segment(pos, dest, nvec, plates.route_scale(t)) then
+				if anchor and not is_boss_stage and not clear_line(pos, nvec)
+					and fight.dist(nearest.x, nearest.y, anchor.x, anchor.y) > fight.dist(hx, hy, anchor.x, anchor.y) + 120 then
+					set_task("to_exit")
+					walk_to(anchor, false)
+					return true
+				end
 				set_task("approach")
 				walk_to(nvec, false)
 				return true
@@ -32691,6 +32137,8 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	if ctx.wave_left and ctx.wave_left <= 0 then ctx.wave_left = nil end
 	ctx.strict_unit_range = true
 	ctx.max_cast_point = opts.max_cp
+	ctx.trapped = opts.trapped == true
+	ctx.no_dash = opts.no_dash == true
 	ctx.exit_rush = opts.exit_rush == true
 	ctx.allow_spell, ctx.allow_item = spell_user_enabled, PILOT.brain_item_ok
 	fight.micro_summons(hero, ctx)
@@ -39230,7 +38678,8 @@ local function airlock_step(hero)
 end
 
 function plates.exit_window(left, travel, buf)
-	local window = math.max(12, travel + buf)
+	if not left then return false end
+	local window = math.min(35, math.max(12, travel + buf + 4))
 	local h = run.hold
 	if h then
 		if h.prepare_at and left <= h.prepare_at then return true end
@@ -39285,6 +38734,239 @@ function plates.lane_gap(pos, dest, near, hull)
 		nearest = math.min(nearest, gap)
 	end
 	return nearest
+end
+
+function spot.point_hazard(x, y)
+	return shared.danger_at and (shared.danger_at(x, y) or 0) * ((shared.dc_dodger_native_active == true) and 2.5 or 6) or 0
+end
+
+function plates.pressure_ring(pos, units)
+	local close, press = {}, 0
+	for _, u in ipairs(units) do
+		local d2 = (u.x - pos.x) ^ 2 + (u.y - pos.y) ^ 2
+		if d2 < (350 + (u.hull or 24)) ^ 2 and u.visible ~= false and not u.decoy then
+			close[#close + 1] = u
+			if not u.prio_destroy and not u.caster_boss and not (u.big and spot.is_boss_unit(u.name, u.npc))
+				and d2 < (185 + (u.hull or 24)) ^ 2 and clear_line(pos, Vector(u.x, u.y, pos.z)) then
+				press = press + 1
+			end
+		end
+	end
+	return close, press
+end
+
+function plates.breakout_lane(pos, dest, near, hull, can_phase)
+	local dx, dy = dest.x - pos.x, dest.y - pos.y
+	local len2 = dx * dx + dy * dy
+	if len2 < 36 ^ 2 then return nil end
+	local nearest, needs_phase = 360, false
+	for _, u in ipairs(near) do
+		local x, y = u.x - pos.x, u.y - pos.y
+		local pad = hull + (u.hull or 24) + 4
+		local proj = (dx * x + dy * y) / len2
+		local f = math.max(0, math.min(1, proj))
+		if proj > 0 and (x - dx * f) ^ 2 + (y - dy * f) ^ 2 < pad * pad then
+			if not can_phase then return nil end
+			needs_phase = true
+		end
+		local gap = math.sqrt((x - dx) ^ 2 + (y - dy) ^ 2) - pad
+		if gap < 10 then return nil end
+		nearest = math.min(nearest, gap)
+	end
+	return nearest, needs_phase
+end
+
+function plates.breakout_safe(hero, pos, dest, hull, t)
+	if not plates.clear_line_wide(pos, dest, math.max(12, hull - 3))
+		or not walkable(dest.x, dest.y, pos.z, pos.x, pos.y, t) then return false end
+	if spot.active and spot.best and ui.spotlight and ui.spotlight:Get()
+		and not spot.point_inside(dest.x, dest.y, 42) then return false end
+	if shared.dc_dodger_native_active and run._dodger then
+		local dd = run._dodger
+		if dd.breakout_clear then return dd.breakout_clear(hero, dest, run._dctx) end
+	end
+	return spot.point_hazard(dest.x, dest.y) < 0.8
+end
+
+function plates.breakout_step(hero, pos, near, t, goal, press)
+	local ms = Enum.ModifierState
+	local phased = (ms.MODIFIER_STATE_NO_UNIT_COLLISION and NPC.HasState(hero, ms.MODIFIER_STATE_NO_UNIT_COLLISION))
+		or NPC.HasModifier(hero, "modifier_item_phase_boots_active") or NPC.HasModifier(hero, "modifier_item_spider_legs_active")
+		or (fight.has_relic and fight.has_relic(hero, "spectral_prowlers"))
+	local hull = NPC.GetHullRadius(hero) or 24
+	local jam = run.body_jam
+	if jam and (jam.room ~= run.encounter or t < jam.at or t > jam.expires or phased
+		or (pos - jam.pos):Length2D() >= 38 or (press and press < 2)) then
+		run.body_jam, jam = nil, nil
+	end
+	local pinned = jam ~= nil and t - jam.at >= 0.32 and t < jam.at + 0.97
+	if jam and t >= jam.at + 0.97 then
+		jam.avoid = jam.dir
+		jam.at, jam.pos = t, pos
+	end
+	local old = run.breakout
+	if old and (t >= old.until_t or (old.t and t < old.t) or old.room ~= run.encounter) then
+		run.breakout, old = nil, nil
+	end
+	local peel = run.peel
+	if not pinned and not old and peel and peel.pos and peel.room == run.encounter and t >= peel.at and t < peel.until_t
+		and run.last_move and run.last_move.pos == peel.dest and (peel.dest - pos):Length2D() > 78
+		and (t - peel.at < 0.24 or (NPC.IsRunning(hero) and (peel.pos - pos):Length2D() > 24))
+		and plates.breakout_lane(pos, peel.dest, near, hull, phased) and plates.breakout_safe(hero, pos, peel.dest, hull, t) then
+		set_task("evade")
+		shared.kiting_until = t + 0.28
+		return true
+	end
+	if old and old.wait and not phased and t < old.wait then return true end
+	local function send(dest)
+		set_task("breakout")
+		if order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest) == false then return false end
+		if not phased and press and press >= 2 then
+			jam = jam or {pos = pos, at = t, room = run.encounter}
+			jam.dir, jam.expires = math.atan(dest.y - pos.y, dest.x - pos.x), t + 1.25
+			run.body_jam = jam
+		end
+		run.breakout = {pos = pos, dest = dest, t = t, until_t = t + 0.65, room = run.encounter}
+		run.peel = nil
+		run.flee_lock, run.mv, run.spot, run.swing = nil, nil, nil, nil
+		if run.anim and t < run.anim.t + run.anim.point then run.anim, run.last_shot = nil, nil end
+		run.last_move = {pos = dest, attack = false, sent_t = t, until_t = t + 0.65}
+		shared.kiting_until = t + 0.35
+		return true
+	end
+	local avoid = (old and old.avoid) or (jam and jam.avoid)
+	if old and old.dest then
+		local stuck = t - old.t > 0.26 and fight.dist(pos.x, pos.y, old.pos.x, old.pos.y) < 26
+		if not pinned and not stuck and plates.breakout_lane(pos, old.dest, near, hull, phased)
+			and plates.breakout_safe(hero, pos, old.dest, hull, t) then
+			set_task("breakout")
+			if t - old.t < 0.26 or NPC.IsRunning(hero) then return true end
+			return send(old.dest)
+		end
+		if stuck then
+			avoid = math.atan(old.dest.y - pos.y, old.dest.x - pos.x)
+			old = {avoid = avoid, until_t = t + 0.40, room = run.encounter}
+		end
+	end
+	run.breakout = avoid and old or nil
+	local try_phase = not phased and ui.items:Get() and t >= (run.phase_retry_at or 0)
+		and not (ms.MODIFIER_STATE_MUTED and NPC.HasState(hero, ms.MODIFIER_STATE_MUTED))
+		and (NPC.GetItem(hero, "item_phase_boots", false) or NPC.GetItem(hero, "item_spider_legs", false)) ~= nil
+	if pinned and not try_phase then return false, true end
+	local candidates = {}
+	local goal_d = goal and fight.dist(goal.x, goal.y, pos.x, pos.y) or 0
+	local heading = peel and peel.pos and peel.room == run.encounter and t >= peel.at and t < peel.until_t
+		and math.atan(peel.dest.y - peel.pos.y, peel.dest.x - peel.pos.x)
+	for j = 0, 23 do
+		local a = j * math.pi / 12
+		local ux, uy = math.cos(a), math.sin(a)
+		if not avoid or math.cos(a - avoid) < 0.87 then
+			for dist = 275, 155, -120 do
+				local dest = Vector(pos.x + ux * dist, pos.y + uy * dist, pos.z)
+				local gap, needs_phase = plates.breakout_lane(pos, dest, near, hull, phased or try_phase)
+				if gap and plates.grid_ok(dest.x, dest.y, pos.z) then
+					local score = gap + dist * 0.16
+					if goal_d > 160 then score = score + (goal_d - fight.dist(goal.x, goal.y, dest.x, dest.y)) * 0.68 end
+					if heading then score = score + math.cos(a - heading) * 86 end
+					if not plates.grid_ok(dest.x + ux * 100, dest.y + uy * 100, pos.z) then score = score - 100 end
+					candidates[#candidates + 1] = {dest = dest, score = score, requires_item = needs_phase and not phased}
+				end
+			end
+		end
+	end
+	table.sort(candidates, function(a, b) return a.score > b.score end)
+	for _, c in ipairs(candidates) do
+		if not pinned and not c.requires_item and plates.breakout_safe(hero, pos, c.dest, hull, t) then return send(c.dest) end
+	end
+	if try_phase then
+		for _, name in ipairs({"item_phase_boots", "item_spider_legs"}) do
+			local item = NPC.GetItem(hero, name, false)
+			if item and ext.in_main_slots(hero, item) and Ability.IsCastable(item, NPC.GetMana(hero) or 0)
+				and not fight.item_buff_active(hero, item) then
+				local opens = false
+				for _, c in ipairs(candidates) do
+					if c.requires_item and plates.breakout_safe(hero, pos, c.dest, hull, t) then opens = true break end
+				end
+				if not opens then return false, pinned end
+				local accepted = Ability.CastNoTarget(item, false, ext.enabled(), true, TAG)
+				run.phase_retry_at = t + 0.65
+				if accepted ~= false then
+					run.body_jam = nil
+					run.breakout = {wait = t + 0.15, until_t = t + 0.2, room = run.encounter}
+					run.last_move, run.flee_lock = nil, nil
+					set_task("breakout")
+					return true
+				end
+			end
+		end
+	end
+	return false, pinned
+end
+
+function plates.make_gap(hero, pos, near, t, range, ready, swinging)
+	if shared.dc_dodger_pending or t < (shared.dodge_until or 0) or NPC.IsStunned(hero)
+		or spot.point_hazard(pos.x, pos.y) >= 0.8
+		or (shared.danger_at and (shared.danger_at(pos.x, pos.y) or 0) >= 0.8) then return false end
+	if fight.busy(hero) or swinging then return true end
+	if fight_step(hero, near, true, true, {trapped = true, no_dash = true, max_cp = 0.35}) then
+		run.breakout = nil
+		set_task("fight", "breakout_cast")
+		return true
+	end
+	if not ready or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) then return false end
+	local victim
+	local reach = math.min(240, range - 6)
+	for _, u in ipairs(near) do
+		if u.npc and u.visible ~= false and not u.decoy and not u.prio_destroy and not u.attack_only
+			and (u.hp or 0) > 0 and Entity.IsAlive(u.npc) and (u.x - pos.x) ^ 2 + (u.y - pos.y) ^ 2 <= reach ^ 2
+			and clear_line(pos, Vector(u.x, u.y, pos.z)) and (not victim or u.hp < victim.hp) then victim = u end
+	end
+	if not victim or order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, victim.npc) == false then return false end
+	run.swing = {target = victim.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, victim.npc) + attack_point(hero) + 0.05}
+	run.last_shot = t
+	run.breakout = nil
+	set_task("fight", "breakout_hit")
+	return true
+end
+
+function plates.combat_move_active(hero, last, dest, t)
+	if not (last and last.pos and last.attack == false and t < (last.until_t or 0)
+		and (last.pos - dest):Length2D() < 60) then return false end
+	local same = not last.stamped or (last.task == run.task and last.room == run.encounter
+		and (last.sent_t or 0) >= (shared.dodge_until or -1) and (last.sent_t or 0) >= (run.hazard_hold or -1))
+	if not same then return false end
+	return NPC.IsRunning(hero) or (last.sent_t ~= nil and t >= last.sent_t and t - last.sent_t < 0.24)
+end
+
+function plates.exit_unjam(hero, pos, units, goal, t)
+	local watch = run.exit_jam
+	if not watch or watch.room ~= run.encounter or t < watch.last or t - watch.last > 0.65
+		or (watch.pos - pos):Length2D() > 62 then
+		run.exit_jam = {room = run.encounter, since = t, last = t, pos = pos}
+		return false
+	end
+	watch.last = t
+	if t - watch.since < 0.40 or t < (watch.next_try or 0) or NPC.IsStunned(hero)
+		or NPC.IsChannellingAbility(hero) or shared.dc_spotlight_active or shared.dc_dodger_pending then return false end
+	local close = {}
+	for _, u in ipairs(units) do
+		if u.visible ~= false and not (u.decoy or u.attack_only) and (u.hp or 1) > 0
+			and (pos.x - u.x) ^ 2 + (pos.y - u.y) ^ 2 <= 290 ^ 2 then close[#close + 1] = u end
+	end
+	if #close < 2 then return false end
+	watch.next_try = t + 0.38
+	if plates.breakout_step(hero, pos, close, t, goal, #close) then
+		run.last_move, run.walk_direct, run.walk_detour, run.path = nil, nil, nil, nil
+		watch.since = t
+		return true
+	end
+	return false
+end
+
+function plates.defend_exit(hero, units, hold, left, distance, speed, pull, open)
+	if open or #units == 0 or distance > 360 or pull < 1.15 then return false end
+	if distance > 170 and left <= 1.3 + 1.25 * distance / speed then return false end
+	return combat_step(hero, units, nil, pull, hold, nil, false, left)
 end
 
 function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
@@ -39358,10 +39040,10 @@ function plates.exit_late(hero, pos, hold, units, dist, left, travel, hp, cw, t)
 	if plates.exit_pressure(pos, units, dist, left, travel) then h.crowd_approach = t end
 	local late = plates.exit_deadline(left, travel, dist, hp, cw)
 	if not late and not (h.crowd_approach and not stalled(pos, hold, 1.1)) then return false end
+	set_task("to_exit", late and "deadline" or "pack")
 	local via = waypoint(pos, hold) or hold
 	shared.goal = {x = via.x, y = via.y, until_t = t + 0.65}
-	if ui.fight:Get() and cw >= 4 and (ui.ported_extra == nil or ui.ported_extra:Get()) and plates.exit_lane_step(hero, pos, units, via, t, hp, left - travel) then return true end
-	set_task("to_exit", late and "deadline" or "pack")
+	if late and ui.fight:Get() and cw >= 2 and plates.exit_unjam(hero, pos, units, via, t) then return true end
 	walk_to(hold, false)
 	return true
 end
@@ -39436,7 +39118,7 @@ function plates.evade_at_gate(hero, pos, units, hold, left, dist, speed, hp, t)
 		end
 	end
 	if not best then return false end
-	run.peel = {dest = best, at = t, until_t = t + 0.71, room = run.encounter}
+	run.peel = {dest = best, pos = pos, at = t, until_t = t + 0.71, room = run.encounter}
 	set_task("evade")
 	move_to(best, false)
 	return true
@@ -39491,7 +39173,7 @@ end
 
 function plates.recheck_escape(hero, hx, hy, t)
 	local mv = run.mv
-	if not (mv and mv.escape and t >= mv.t + 0.45 and t < mv.t + 0.85) or NPC.IsStunned(hero) or hero_restricted(hero) then return false end
+	if not (mv and mv.escape and t >= mv.t + 0.27 and t < mv.t + 0.85) or NPC.IsStunned(hero) or hero_restricted(hero) then return false end
 	if (hx - mv.x) ^ 2 + (hy - mv.y) ^ 2 >= 23 ^ 2 then return false end
 	local dirs = {}
 	for _, d in ipairs(run.stuck_dirs or {}) do
@@ -39499,7 +39181,7 @@ function plates.recheck_escape(hero, hx, hy, t)
 	end
 	dirs[#dirs + 1] = {a = mv.a, until_t = t + 1.05, penalty = 18}
 	run.stuck_dirs = dirs
-	run.mv, run.last_move, run.spot = nil, nil, nil
+	run.flee_lock, run.mv, run.last_move, run.spot = nil, nil, nil, nil
 	return true
 end
 
@@ -39946,39 +39628,19 @@ local function stage_step(hero)
 				end
 			end
 		end
-		local can_guard_exit = not at_door and dist_exit > 440 and finale_phase < 3
-			and not (roshan_live and roshan_dist < 1400)
-			and (not fleft or eff_exit < (fleft - 2) * math.max(150, NPC.GetMoveSpeed(hero) or 300))
-			and ui.fight:Get() and ui.pilot and ui.pilot:Get() and not fight.brawl
 		local units = not at_door and ui.fight:Get() and fight.enemies(hero, pos, 950) or {}
-		local rush_pv = can_guard_exit and PILOT.vitals(hero, t_now) or nil
-		local crowded = rush_pv and #units >= 4 and PILOT.blocked({hx = pos.x, hy = pos.y, units = units}, exit_wp)
-		if rush_pv and #units > 0 then
-			local critical = rush_pv.emergency or (#units >= 4 and PILOT.ttd(hero, units, pos.x, pos.y, t_now) <= math.min(2, rush_pv.panic_t))
-			if critical or (hp < 0.45 and #units >= 4) then
-				run.jl("j_rush_guard", 1, critical and "critical" or "low_hp_crowd", crowded and "crowded" or "open", #units, string.format("hp %.2f", hp))
-				run.exit_push, run.rush_commit_until = nil, nil
-				combat_step(hero, units, exit_wp, 5.2, nil, exit_goal, true)
-				set_task("backstage")
-				return true
-			end
-		end
 		if t_now < (run.exit_push_ban or 0) then run.exit_blocked_goal = exit_goal end
-		local rush_fight = not crowded and finale_phase < 3 and hp > 0.5 and #units > 0 and ui.fight:Get()
-			and not (roshan_live and roshan_dist < 1400)
-			and ((fleft or 60) - eff_exit / math.max(150, NPC.GetMoveSpeed(hero) or 300)) > 10
 		do
-			local j_key = finale_phase * 16 + (crowded and 8 or 0) + (rush_fight and 4 or 0) + (can_guard_exit and 2 or 0) + (#units > 0 and 1 or 0)
+			local j_key = finale_phase * 16 + (#units > 0 and 1 or 0)
 			if j_key ~= run.j_rush then
 				run.j_rush = j_key
-				run.jl("j_rush", 0.5, string.format("phase %d fleft %s d %.0f eff %.0f n %d hp %.2f slack %.1f crowded %s fight %s guard %s",
+				run.jl("j_rush", 0.5, string.format("phase %d fleft %s d %.0f eff %.0f n %d hp %.2f slack %.1f",
 					finale_phase, fleft and string.format("%.1f", fleft) or "-", dist_exit, eff_exit, #units, hp,
-					(fleft or 60) - eff_exit / math.max(150, NPC.GetMoveSpeed(hero) or 300),
-					tostring(crowded and true or false), tostring(rush_fight and true or false), tostring(can_guard_exit and true or false)))
+					(fleft or 60) - eff_exit / math.max(150, NPC.GetMoveSpeed(hero) or 300)))
 			end
 		end
-		if open and not at_door and not crowded and not rush_fight and not roshan_live
-			and t_now >= (run.exit_push_ban or 0) and not PILOT.blocked({units = units, hx = pos.x, hy = pos.y}, exit_wp)
+		if open and not at_door and not roshan_live
+			and t_now >= (run.exit_push_ban or 0)
 			and plates.door_boost(hero, pos, exit_goal, dist_exit, t_now) then return true end
 		local ep = run.exit_push
 		if ep and (t_now < (run.exit_push_ban or 0) or t_now >= ep.until_t or (ep.goal - exit_goal):Length2D() > 200) then
@@ -39991,7 +39653,7 @@ local function stage_step(hero)
 			local cos_w = wl > 25 and ((wdx * (exit_goal.x - pos.x) + wdy * (exit_goal.y - pos.y)) / (wl * dist_exit)) or 1
 			wp_off = cos_w < 0.5 or eff_exit > dist_exit * 1.6 + 120
 		end
-		if not at_door and not crowded and not rush_fight and t_now >= (run.exit_push_ban or 0) and dist_exit <= 1500 and not NPC.IsStunned(hero) and not (roshan_live and roshan_dist < 760)
+		if not at_door and t_now >= (run.exit_push_ban or 0) and dist_exit <= 1500 and not NPC.IsStunned(hero) and not (roshan_live and roshan_dist < 760)
 			and (ep or wp_off
 				or (dist_exit <= 1500 and stalled(pos, exit_goal, 1.1) and (dist_exit <= 680 or hp > 0.34))
 				or (run.backstage_since and (t_now - run.backstage_since) <= 12 and dist_exit <= 1500)) then
@@ -40104,39 +39766,32 @@ local function stage_step(hero)
 			or (eff_exit <= 2200 and hp > 0.36)
 			or (rush_s > 2.5 and eff_exit <= 4200 and hp > 0.32)))
 		if finale_phase == 3 or (finale_phase == 2 and eff_exit <= 1600 and hp > 0.20) then direct_commit = true end
-		if crowded then
-			run.rush_commit_until, run.exit_push = nil, nil
-		elseif direct_commit then
+		if direct_commit then
 			run.rush_commit_until = t_now + 1.4
 		elseif not door_camped and hp > 0.32 and (t_now < (run.rush_commit_until or 0) or (run.walk_detour and t_now < run.walk_detour.until_t)) then
 			direct_commit = true
 		end
-		local defer = direct_commit and not crowded and finale_phase < 3 and #units > 0 and run.pilot and (run.pilot.mode == "escape" or run.pilot.mode == "panic") and t_now - (run.pilot.at or -9) < 0.6
 		do
-			local path = (defer and "defer_pilot") or (rush_fight and "fight") or (crowded and "crowded") or (direct_commit and "commit") or ((ui.fight:Get() and #units > 0) and "pull") or "walk"
+			local path = (direct_commit and "commit") or ((ui.fight:Get() and #units > 0) and "pull") or "walk"
 			if path ~= run.j_exit_path and os.clock() >= (run.jgate.j_exit or 0) then
 				run.j_exit_path = path
 				run.jl("j_exit", 0.2, string.format("path %s rosh %s camped %s commit %s eff %.0f hp %.2f", path,
 					roshan_live and roshan_dist and string.format("%.0f", roshan_dist) or "-", tostring(door_camped), tostring(direct_commit and true or false), eff_exit, hp))
 			end
 		end
-		if rush_fight then
-			if combat_step(hero, units, exit_wp, 2.2, nil, exit_goal, false) then
-				set_task("backstage", "fight")
-				return true
-			end
-		end
-		if direct_commit and not crowded and not defer then
+		if direct_commit then
 			set_task("backstage")
 			sustain(hero)
 			local sprint_only = finale_phase >= 3
 			if ui.fight:Get() and #units > 0 and not sprint_only then
 				local rosh_near = roshan_live and roshan_dist < 1400
-				local rush_cp = (eff_exit <= 480 and 0.05) or (rosh_near and 0.12) or (hp > 0.5 and eff_exit > 900 and 0.4) or 0.22
-				if fight_step(hero, units, true, true, {kiting = true, max_cp = rush_cp, exit_rush = true}) then
+				local rush_cp = eff_exit > 480 and 0.22 or 0.05
+				if not rosh_near and fight_step(hero, units, true, true, {kiting = true, max_cp = rush_cp, exit_rush = true}) then
 					set_task("backstage")
 					return true
 				end
+				if not rosh_near and finale_phase < 3 and #units >= 2
+					and plates.exit_unjam(hero, pos, units, exit_wp, t_now) then return true end
 				if not rosh_near and finale_phase < 3 and stalled(pos, exit_goal, 1.8) and t_now >= (run.rush_blk_at or 0) and not NPC.IsStunned(hero) then
 					local fdx, fdy = exit_wp.x - pos.x, exit_wp.y - pos.y
 					local flen = math.sqrt(fdx * fdx + fdy * fdy)
@@ -40186,11 +39841,12 @@ local function stage_step(hero)
 		run.exit_push = nil
 		run.gate_open_at = nil
 	end
-	local hold, hold_exit, hold_left, hunt_reach, corridor_goal, anchor_pull
+	local hold, hold_exit, hold_left, hunt_reach, corridor_goal, anchor_pull, free_wave, retreat_hint, greedy_stay
 	local exit_priority = want_exit or roshan_live
 	run.free_wave = nil
 	if ui.objectives:Get() and wants("Survive") and not wants("DefeatBoss") then
 		local left = phase_left()
+		if left then left = left + 10 end
 		local greedy = ui.fight:Get() and ui.fight_style and ui.fight_style:Get() == 2
 		local exit = exit_spot(hero)
 		if (not left or not exit) and not open and not roshan_live and not (run.encounter or ""):find("^bonus_") then
@@ -40206,73 +39862,111 @@ local function stage_step(hero)
 			if run.hold_override and now() >= run.hold_override.until_t then run.hold_override = nil end
 			local d = (hold - pos):Length2D()
 			local plen = path_length(pos, hold)
-			local corridor = plen > d * 1.35 and plen > 1200
+			local allies_ahead = 0
+			local ok_a, near_a = pcall(Heroes.InRadius, hold, 2400, Entity.GetTeamNum(hero), Enum.TeamType.TEAM_FRIEND, true, true)
+			if ok_a and near_a then
+				for _, ah in ipairs(near_a) do
+					if ah ~= hero and Entity.IsAlive(ah) and not NPC.IsIllusion(ah) and (Entity.GetAbsOrigin(ah) - hold):Length2D() + 850 < d then
+						allies_ahead = allies_ahead + 1
+					end
+				end
+			end
+			local corridor = (plen > d * 1.22 and plen > 1100) or (d > 2600 and left < 45) or (allies_ahead >= 2 and d > 1500)
 			local eff_d = math.max(d, plen)
 			local speed = math.max(100, NPC.GetMoveSpeed(hero) or 300)
 			local travel = math.max(1.22 * plen, 1.45 * d, 1.35 * (exit - pos):Length2D()) / speed
-			local hp_now = hp_frac(hero)
+			local hp_now = fight.combat_health(hero, hp_frac(hero))
 			local units = fight.enemies(hero, pos, 1050)
 			size_up(units, hero)
 			local cw = crowd_weight(hero, units, 650)
 			local lim_s = engage_limit(hero, hp_now)
-			local overwhelmed = cw > lim_s * (hp_now < 0.72 and 1.15 or 1.6)
+			local overwhelmed = (hp_now < 0.72 and cw > lim_s * 1.45) or cw > lim_s * 2.25
 			local in_danger = hp_now < 0.44 or overwhelmed
-			local buf = in_danger and 15 or (corridor and 12 or (greedy and 6 or 9))
-			local greedy_stay = greedy and not in_danger
-			local flood_raw = exit_priority or (plates.exit_window(left, travel, buf) and not greedy_stay)
+			local buf = in_danger and 10 or (corridor and 8 or 5)
+			greedy_stay = greedy and not in_danger
+			local in_win = plates.exit_window(left, travel, buf)
+			free_wave = not exit_priority and not in_win
+			if free_wave and hp_now < 0.49 and overwhelmed and left <= 42 and eff_d > 460 then
+				retreat_hint = (corridor and waypoint(pos, hold)) or hold
+			end
+			if free_wave then
+				run.exit_commit_until, run.to_exit_lock, run.hold_override = nil, nil, nil
+			end
+			local flood_raw = exit_priority or (not free_wave and not greedy_stay and left < travel + buf)
 			local t_fl = now()
 			if flood_raw then
-				run.exit_commit_until = t_fl + 3.2
-			elseif run.exit_commit_until and (t_fl >= run.exit_commit_until or eff_d <= 420) then
+				run.exit_commit_until = t_fl + 4.0
+			elseif run.exit_commit_until and ((t_fl >= run.exit_commit_until and left > travel + buf + 5) or (eff_d <= 600 and left > (in_danger and 9 or 6))) then
 				run.exit_commit_until = nil
 			end
-			local flood = flood_raw or (run.exit_commit_until ~= nil and left < travel + buf + 4.5)
-			if (not flood or (not roshan_live and hp_now >= 0.30 and left > travel + 3 and plates.escort_live(hero))) and not overwhelmed and ui.optional:Get() and optional_step(hero) then return true end
+			local flood = flood_raw or run.exit_commit_until ~= nil
+			if ui.fight:Get() and cw >= 4 and eff_d > 600
+				and ((not free_wave and (flood or left <= travel + buf + 4)) or (retreat_hint and hp_now < 0.43))
+				and not (run.in_airlock or fight.brawl or run.survive_boss or carrying_crystal(hero) or run.swing)
+				and t_fl >= (run.next_order or 0) then
+				local via = waypoint(pos, hold) or hold
+				if plates.exit_lane_step(hero, pos, units, via, t_fl, hp_now, left - travel) then
+					shared.goal = {x = via.x, y = via.y, until_t = t_fl + 0.65}
+					set_task("to_exit", "pack")
+					return true
+				end
+			end
+			if not free_wave and not carrying_crystal(hero) and plates.exit_late(hero, pos, hold, units, eff_d, left, travel, hp_now, cw, t_fl) then return true end
+			if ui.optional:Get() and (carrying_crystal(hero) or plates.escort_live(hero)) and optional_safe(hero) and optional_step(hero) then return true end
+			local opt_time_ok = not flood and left > travel + buf + 8
+			if opt_time_ok and ui.optional:Get() and optional_safe(hero) and optional_step(hero) then return true end
 			exit_priority = flood
-			if (ui.ported_extra == nil or ui.ported_extra:Get()) and plates.exit_late(hero, pos, hold, units, eff_d, left, travel, hp_now, cw, t_fl) then return true end
-			if not open and ui.fight:Get() and (ui.ported_extra == nil or ui.ported_extra:Get()) and plates.evade_at_gate(hero, pos, units, hold, left, eff_d, speed, hp_now, t_fl) then return true end
-			local leash = (left <= 6 and not greedy_stay) and 210 or (flood and (in_danger and 360 or 520) or 2600)
-			local pull_win = in_danger and 34 or 28
-			if greedy and not flood and not in_danger then
+			local safe_roam = math.max(240, (left - (in_danger and 8 or 5)) * speed * 0.65)
+			local leash = left <= 4.5 and 220 or (flood and math.max(in_danger and 360 or 520, math.min(1400, safe_roam)) or 2600)
+			local pull_win = in_danger and 28 or 22
+			if greedy_stay and not flood then
 				anchor_pull = 0.25
-			elseif left <= math.max(10, buf + 3) then
-				anchor_pull = 1.35 + (1 - left / math.max(10, buf + 3)) * 1.15
+			elseif left <= math.max(7, buf + 2) then
+				anchor_pull = 1.25 + (1 - left / math.max(7, buf + 2)) * 1.15
 			elseif left <= pull_win then
-				anchor_pull = 0.35 + (pull_win - left) / math.max(8, pull_win) * 0.85
+				anchor_pull = 0.28 + (pull_win - left) / math.max(8, pull_win) * 0.72
 			else
-				anchor_pull = (in_danger and 0.24) or 0.10
+				anchor_pull = (in_danger and 0.22) or 0.08
 			end
 			local hurt = not flood and hp_now < 0.42
-			local shrink_t = in_danger and 18 or 11
-			local reach = math.max(leash, (left - shrink_t) * speed * 0.78)
-			local fighting = (not flood or (left > 10 and d <= 420 and not in_danger)) and ui.fight:Get() and #units > 0 and eff_d <= reach
-			hunt_reach = math.min(in_danger and 1200 or 5800, math.max(320, (left - travel - buf) * speed * 0.48))
-			if greedy_stay then hunt_reach = math.max(hunt_reach, 2600) end
+			local shrink_t = in_danger and 12 or 6
+			local reach = math.max(leash, (left - shrink_t) * speed * 0.72)
+			local eff_lim = flood and leash or reach
+			if free_wave then
+				run.to_exit_lock = nil
+			elseif eff_d > eff_lim then
+				run.to_exit_lock = true
+			elseif eff_d <= math.max(200, eff_lim - 220) then
+				run.to_exit_lock = nil
+			end
+			local far = not free_wave and (eff_d > eff_lim or (run.to_exit_lock == true and flood))
+			local fighting = (not flood or (left > 5.5 and eff_d <= eff_lim and not in_danger and not run.to_exit_lock)) and ui.fight:Get() and #units > 0 and eff_d <= reach
+			local raw_hunt = (left > 20 and not in_danger) and 5800
+				or (left > 10 and math.max(1400, safe_roam) or (left > 5.5 and math.max(600, safe_roam) or 280))
+			if greedy_stay then raw_hunt = math.max(raw_hunt, 2600) end
+			hunt_reach = (left <= 20) and math.min(raw_hunt, math.max(260, eff_lim - 120)) or raw_hunt
 			if fighting then run.progress = nil end
-			if (corridor or left <= 28) and fighting and eff_d > leash then corridor_goal = hold end
+			if flood and not free_wave and fighting and eff_d > math.min(leash, corridor and 1100 or leash) then corridor_goal = hold end
 			local stuck, closest, slow = false, nil, 0
-			local far = eff_d > (flood and leash or reach)
 			if far and not hurt and not fighting then stuck, closest, slow = stalled(pos, hold, 10) end
-			if stuck and #units == 0 and not run.hold_override then
+			if stuck and closest and #units == 0 and not run.hold_override then
 				run.hold_override = {pos = closest, until_t = now() + 12}
 				run.progress = nil
 				log("exit hold out of reach, waiting at", string.format("%.0f,%.0f", closest.x, closest.y))
 				hold, d, eff_d = closest, (closest - pos):Length2D(), (closest - pos):Length2D()
-				far = eff_d > (flood and leash or reach)
+				far = eff_d > eff_lim
 			end
-			if flood and not far and not open and not in_danger and ui.fight:Get() and hp_now >= 0.48 and eff_d <= 360
-				and (ui.ported_extra == nil or ui.ported_extra:Get()) and plates.door_intercept(hero, pos, hold, units, left, t_fl) then return true end
+			if not free_wave and not open and ui.fight:Get() and plates.evade_at_gate(hero, pos, units, hold, left, eff_d, speed, hp_now, t_fl) then return true end
+			if not free_wave and ui.fight:Get() and plates.defend_exit(hero, units, hold, left, eff_d, speed, anchor_pull, open) then return true end
 			if far and not hurt and not fighting then
 				local urgency = flood and math.min(3.5, math.max(1.5, (travel + buf - left) / 4.2)) or (corridor and 1.35 or 1.15)
 				if flood then urgency = math.min(4.0, urgency + math.min(1.6, slow / 5.5)) end
-				if flood and ui.fight:Get() and cw >= 4 and eff_d > 600
-					and (ui.ported_extra == nil or ui.ported_extra:Get()) and plates.exit_lane_step(hero, pos, units, waypoint(pos, hold), t_fl, hp_now, left - travel) then return true end
-				set_task("to_exit")
-				if left <= 9 and eff_d <= 600 and not in_danger and plates.clear_line_wide(pos, hold, 22) then
+				if left <= (in_danger and 8 or 5) and eff_d <= 600 then
+					set_task("to_exit")
 					if ui.fight:Get() and #units > 0 then
 						fight_step(hero, units, true, true, {kiting = true, max_cp = 0.12})
 					end
-					move_to(hold)
+					walk_to(hold, false)
 					return true
 				end
 				local close_for_exit = false
@@ -40281,10 +39975,11 @@ local function stage_step(hero)
 						if fight.dist(pos.x, pos.y, u.x, u.y) <= 520 then close_for_exit = true break end
 					end
 				end
-				if close_for_exit or (#units > 0 and run.pilot and (run.pilot.mode == "escape" or run.pilot.mode == "panic") and t_fl - (run.pilot.at or -9) < 0.6) then
-					if not combat_step(hero, units, waypoint(pos, hold), urgency, hold, hold, false, not open) then walk_to(hold, false) end
+				if close_for_exit then
+					if not combat_step(hero, units, waypoint(pos, hold), urgency, hold, hold, false) then walk_to(hold, false) end
 					return true
 				end
+				set_task("to_exit")
 				if ui.fight:Get() then
 					local poke = #units > 0 and units or fight.enemies(hero, pos, 1300)
 					if #poke > 0 then
@@ -40292,8 +39987,34 @@ local function stage_step(hero)
 						fight_step(hero, poke, true, true, {kiting = true, max_cp = poke_cp})
 					end
 				end
-				if left <= 8 and eff_d <= 650 and not in_danger and plates.clear_line_wide(pos, hold, 22) then move_to(hold) else walk_to(hold, false) end
+				walk_to(hold, false)
 				return true
+			end
+			if not free_wave and not hurt and left <= (in_danger and 8 or 5) then
+				if eff_d > 170 then
+					local close_for_exit = false
+					if ui.fight:Get() and #units > 0 then
+						for _, u in ipairs(units) do
+							if fight.dist(pos.x, pos.y, u.x, u.y) <= 460 then close_for_exit = true break end
+						end
+					end
+					if close_for_exit then
+						if not combat_step(hero, units, waypoint(pos, hold), math.max(anchor_pull or 2.0, 2.2), hold, hold, false) then walk_to(hold, false) end
+						return true
+					end
+					set_task("to_exit")
+					if ui.fight:Get() and #units > 0 then
+						fight_step(hero, units, true, true, {kiting = true, max_cp = 0.12})
+					end
+					walk_to(hold, false)
+					return true
+				elseif ui.fight:Get() and #units > 0 then
+					if not combat_step(hero, units, nil, math.max(anchor_pull or 2.0, 2.2), hold) then set_task("hold") end
+					return true
+				else
+					set_task("hold")
+					return true
+				end
 			end
 		end
 	elseif run.survive_boss then
@@ -40350,28 +40071,29 @@ local function stage_step(hero)
 		if mcrate then return plates.hit_crate(hero, mcrate) end
 	end
 	if ui.fight:Get() then
-		local radius = exit_priority and 750 or ((is_boss_stage or is_brawl) and 3400 or 1400)
+		local radius = (is_boss_stage or is_brawl) and 3400 or 1400
 		local raw_units = fight.enemies(hero, pos, radius)
 		if is_boss_stage and live_boss and not is_brawl and not run.survive_boss
 			and ui.exp_tactics:Get() and spot.follow_cog(hero, live_boss, live_boss_inv, raw_units, pos, now()) then return true end
 		local units, has_reach = spot.filter_reachable(pos, raw_units, now(), hero)
 		if (ui.ported_extra == nil or ui.ported_extra:Get()) then units = spot.phase_targets(units, now()) end
-		if #units > 0 and (has_reach or not is_boss_stage)
-			and not (exit_priority and not open and plates.gate_late(hero, pos, hold, hold_left)) then
+		if #units > 0 and (has_reach or not is_boss_stage) then
 			run.combat_since = run.combat_since or now()
 			if not is_boss_stage and not is_brawl and not exit_priority and not spot.active
 				and plates.mana_frac(hero) < 0.25 and hp_frac(hero) >= 0.45 and not PILOT.yielding(now())
-				and not (run.pilot and run.pilot.mode and run.pilot.mode ~= "off")
 				and #fight.enemies(hero, pos, 450) == 0 and plates.loot_low(hero, 420, 330) then
 				return true
 			end
 			if push_goal and (push_goal - pos):Length2D() > 280 then
 				local p_pull = corridor_goal and 1.15 or 1.45
-				if combat_step(hero, units, waypoint(pos, push_goal), p_pull, nil, push_goal, false, not open and corridor_goal ~= nil) then return true end
+				if combat_step(hero, units, waypoint(pos, push_goal), p_pull, nil, push_goal, false) then return true end
 			else
-				local eff_hold = (is_boss_stage and not run.survive_boss) and nil or hold
-				local eff_pull = (is_boss_stage and not run.survive_boss) and nil or anchor_pull
-				if combat_step(hero, units, nil, eff_pull, eff_hold, nil, false, not open and eff_hold ~= nil) then return true end
+				local anchor_ok = (not free_wave or greedy_stay == true) and (not is_boss_stage or run.survive_boss)
+				local eff_hold = anchor_ok and hold or nil
+				local eff_pull = anchor_ok and anchor_pull or nil
+				if run.survive_boss and eff_hold and (eff_hold - pos):Length2D() > 515 then
+					if combat_step(hero, units, waypoint(pos, eff_hold), eff_pull, eff_hold, eff_hold) then return true end
+				elseif combat_step(hero, units, nil, eff_pull, eff_hold, nil, false, nil, retreat_hint) then return true end
 			end
 		else
 			run.combat_since = nil
@@ -40878,7 +40600,8 @@ function ext.busy_at_rest(hero, t)
 			return dash ~= nil and not Ability.IsHidden(dash) and Ability.IsActivated(dash) == true
 		end
 	end
-	if run.task ~= "fight" and run.task ~= "boss" and run.task ~= "optional" and run.task ~= "arena" then return false end
+	if run.task ~= "fight" and run.task ~= "boss" and run.task ~= "optional" and run.task ~= "arena"
+		and run.task ~= "kite" and run.task ~= "evade" and run.task ~= "breakout" and run.task ~= "retreat" then return false end
 	local a, sw = shared.last_attack_t, run.swing
 	return NPC.IsAttacking(hero) or (a ~= nil and t >= a and t - a < 0.7)
 		or (sw ~= nil and sw.t ~= nil and sw.release ~= nil and t >= sw.t and t <= sw.release)
@@ -41504,23 +41227,6 @@ local function selfplay_on_update_body()
 	local alive = Entity.IsAlive(hero)
 	local globe = alive and shared.globe_active(hero)
 	local wheels = alive and not globe and shared.cog_wheels(hero, t)
-	if not run.sample_at or t < run.sample_at or t - run.sample_at >= 0.095 or not alive then
-		run.sample_at = t
-		if not alive or globe or fight.brawl or not ui.pilot:Get() then
-			run.pilot, run.hp_sample = nil, nil
-		elseif not run.in_airlock and ui.fight:Get() then
-			local sample = run.hp_sample
-			local cap = Entity.GetMaxHealth(hero)
-			if not sample or sample.hero ~= hero or sample.cap ~= cap or t < sample.t or t - sample.t > 0.5 then
-				sample = {hero = hero, cap = cap, hist = {}}
-				run.hp_sample = sample
-			end
-			sample.t = t
-			local h = sample.hist
-			while #h > 0 and t - h[1].t > 0.65 do table.remove(h, 1) end
-			h[#h+1] = {t = t, h = Entity.GetHealth(hero)}
-		end
-	end
 	if (globe and true or false) ~= (run.globe_was == true) then
 		local gp = Entity.GetAbsOrigin(hero)
 		if globe then
@@ -41530,7 +41236,6 @@ local function selfplay_on_update_body()
 			log("globe", "dismount", string.format("%.1fs moved %.0f", t - (run.globe_at or t), run.globe_from and (gp - run.globe_from):Length2D() or 0))
 			run.globe_was, run.globe_from, run.globe_at = nil, nil, nil
 			run.path, run.progress, run.walk_detour = nil, nil, nil
-			if run.pilot then run.pilot.lock, run.pilot.esc_chk = nil, nil end
 		end
 	end
 	if alive and not globe and not combo_held() and ui.fight:Get() and (wheels or PILOT.yielding(t)) and ext.reason ~= "manual"
@@ -41559,7 +41264,7 @@ local function selfplay_on_update_body()
 			ro.items = ui.items:Get()
 			ro.allow_spell = spell_user_enabled
 			ro.in_airlock = run.in_airlock
-			ro.burst_guard = ui.pilot:Get() and not fight.brawl
+			ro.burst_guard = not fight.brawl
 			ro.ally_wind = ui.ally_wind:Get()
 			if fight.reactive_defense_tick(hero, TAG, ext.enabled(), ro) then
 				run.next_order = math.max(run.next_order or 0, t + 0.1)
@@ -41709,7 +41414,7 @@ local function selfplay_on_update_body()
 		if jr.alive and not jalive then
 			jr.deaths = jr.deaths + 1
 			log("j_death", run.encounter or "", "task", run.task, run.detail or "", "focus", run.j_focus_nm or "-",
-				"pilot", tostring(run.pilot and run.pilot.mode), string.format("room_dmg %.0f", jr.dmg),
+				string.format("room_dmg %.0f", jr.dmg),
 				string.format("hp_before %.2f", (hp_before or 0) / math.max(1, Entity.GetMaxHealth(hero) or 1)),
 				run.arrow_hide_at and t - run.arrow_hide_at <= 0.3 and "gate" or "")
 			if (run.encounter or ""):lower():find("tight_?rope") then run.rope_skip_until = now() + 20 end
@@ -41779,7 +41484,7 @@ local function selfplay_on_update_body()
 	end
 	if globe then
 		shared.goal = nil
-		run.last_move, run.mv, run.spot, run.kite_lock, run.swing = nil, nil, nil, nil, nil
+		run.last_move, run.mv, run.spot, run.flee_lock, run.swing = nil, nil, nil, nil, nil
 		run.wd, run.walk_osc = nil, nil
 		if side.globe then
 			if not side.globe.open then plates.clear_nav_cache() end
@@ -41792,7 +41497,7 @@ local function selfplay_on_update_body()
 	end
 	if wheels then
 		shared.goal = nil
-		run.last_move, run.mv, run.spot, run.kite_lock, run.swing = nil, nil, nil, nil, nil
+		run.last_move, run.mv, run.spot, run.flee_lock, run.swing = nil, nil, nil, nil, nil
 		if run.task ~= "dodge_ext" then set_task("dodge_ext") end
 		PILOT.cog_hit(hero, t)
 		return
@@ -41895,7 +41600,7 @@ local function selfplay_on_update_body()
 		and run.task ~= "hold" and run.task ~= "spotlight_in" and run.task ~= "dodge_manual" and run.task ~= "dodge_ext" then
 		local hpos = Entity.GetAbsOrigin(hero)
 		local moving = NPC.IsRunning(hero) or fight.busy(hero) or ext.busy_at_rest(hero, t)
-			or ((run.task == "fight" or run.task == "optional") and ((run.anim and t >= run.anim.t and t - run.anim.t < 1) or NPC.IsAttacking(hero)))
+			or ((run.task == "fight" or run.task == "optional" or run.task == "kite" or run.task == "evade" or run.task == "breakout" or run.task == "retreat") and ((run.anim and t >= run.anim.t and t - run.anim.t < 1) or NPC.IsAttacking(hero)))
 		local wd = run.wd
 		if moving or not wd or (hpos - wd.pos):Length2D() > 55 then
 			run.wd = {pos = hpos, since = t, nudged = 0}
@@ -42187,8 +41892,7 @@ local function draw_route(hero)
 	local start = Entity.GetAbsOrigin(hero)
 	local dest = cmd.pos
 	local path = run.path
-	local mode = run.pilot and run.pilot.at and t - run.pilot.at <= 0.6 and run.pilot.mode
-	local kite = mode == "escape" or mode == "strafe" or run.task == "kite" or run.task == "escape" or run.task == "strafe" or run.task == "evade"
+	local kite = run.task == "kite" or run.task == "evade" or run.task == "retreat" or run.task == "breakout"
 	local index = path and path.idx
 	local follow = not kite and index and path.points and path.points[index] and t < path.until_t
 		and (path.points[index] - dest):Length2D() < 100
@@ -42257,7 +41961,7 @@ function selfplay.OnGameEnd()
 	run._hero_idx, run._ui_en, run._ui_debug, run._ui_side_or_obj, run._ui_spot = nil, nil, nil, nil, nil
 	run._map_tree_chunks, run.tree_cache, run.gnav_fast, run.pickup_meta = nil, nil, nil, nil
 	run._unit_stat_c, run._obj_hud_next = nil, nil
-	run.pilot, run.ally_c, run.attacks = nil, nil, 0
+	run.ally_c, run.attacks = nil, 0
 	PILOT.stat, PILOT.stat_n = {}, 0
 	__reset_pchan()
 	run.on, run.armed = false, false
@@ -42272,6 +41976,7 @@ function selfplay.OnGameEnd()
 	run.escort_vip, run.escort_since, run.escort_rocks, run.escort_watch, run.escort_roam = nil, nil, nil, nil, nil
 	run.approach_watch, run.explore_pt, run.explore_next, run.last_al_pos, run.next_al_track = nil, nil, nil, nil, nil
 	run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until, run.cap_peel_until = nil, nil, nil, nil, nil, nil
+	run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
 	run.plate_unmet_since, run.shop_click_at = nil, nil
 	run.stage_chest_at, run.pickup_skip, run.spot_mv, run.len_path, run.roshan_steer, run.died_at = nil, nil, nil, nil, nil, nil
 	rope_pad_offset = nil
@@ -50307,6 +50012,11 @@ function B.dyn_bans()
 	end
 	if not hero or not B.item_rules_on() then return set end
 	local function started(name)
+		local direct = 0
+		for _, part in ipairs((ITEM_DATA[name] or {}).parts or {}) do
+			if not part:find("^item_recipe_") and B.count_owned(part) > 0 then direct = direct + 1 end
+		end
+		if direct >= 2 then return true end
 		for _, part in ipairs(B.all_parts(name)) do
 			local d = ITEM_DATA[part]
 			if d and d.parts and #d.parts > 0 and not d.boots and not B.SEMI_COMPONENTS[part] and B.count_owned(part) > 0 then return true end
@@ -51445,7 +51155,7 @@ function B.craft_option(entry, prof, v, init_state)
 	end
 	local sc = B.smart_step(v, item)
 	local is_banned = B.NEVER_BUY[item] == true or B.EARLY_JUNK[item] == true or B.dual_blocks_trident(item, v) or B.eats_reserved(item, v)
-		or (B.SUPPORT_AURA[item] and not B.path_step(v, item) and not B.plan_index(item) and not ACH.is_target_relic(item)
+		or (B.SUPPORT_AURA[item] and #consumed < 2 and not B.path_step(v, item) and not B.plan_index(item) and not ACH.is_target_relic(item)
 		and not B.core_part_of(item, v)
 		and not (sc and (sc.rank or 99) <= 3 and (sc.rate or 0) >= 0.16 and (sc.delta or 0) >= 0.07))
 	entry.worth = function(state)
@@ -55651,13 +55361,13 @@ function B.check_socket_moves(t)
 	elseif state == "missed" then
 		B.loose_miss = B.loose_miss or {}
 		B.loose_miss[move.idx] = (B.loose_miss[move.idx] or 0) + 1
-		if B.loose_miss[move.idx] >= 2 then B.prune_socket_queue(hero, move.idx, affix) end
+		if B.loose_miss[move.idx] >= 6 then B.prune_socket_queue(hero, move.idx, affix) end
 		B.loose_fail = B.loose_fail or {}
-		B.loose_fail[move.idx] = t + 20
+		B.loose_fail[move.idx] = t + math.min(90, 20 * B.loose_miss[move.idx])
 		B.sock_hide_until = t + 20
 		requeue(move.idx)
 		B.filled_socks = B.filled_socks or {}
-		B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = t + 20
+		B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = t + 180
 		Log.Write(string.format("[Build] Loose affix move unconfirmed (try %d), socket %d on %s", B.loose_miss[move.idx], move.index, Ability.GetName(move.item)))
 		if not move.job and not move.inv and selfplay_on() and not grid_open() then B.open_loose_ui("loose#" .. move.idx, t) end
 	elseif state == "lost" then
@@ -55937,7 +55647,7 @@ function B.try_auto_socket_loose(sync_only)
 				local short = nm:gsub("^item_dark_carnival_affix_", ""):gsub("_dc_", "_"):gsub("_dc$", "")
 				if (nm == want or (not want and (short == ab or short:sub(1, #ab + 1) == ab .. "_")))
 					and not (B.slotted_affixes and B.slotted_affixes[idx] == handles[idx])
-					and ((B.loose_miss or {})[idx] or 0) < 2 then
+					and ((B.loose_miss or {})[idx] or 0) < 6 then
 					if affix then affix = nil break end
 					affix = handles[idx]
 				end
@@ -56116,6 +55826,7 @@ function B.try_auto_socket_loose(sync_only)
 		if it_s then in_inv[Entity.GetIndex(it_s)] = true end
 	end
 	local hero_affs, generic_affs, hero_sock = {}, {}, {}
+	local gen_out = 0
 	for idx, nm in pairs(cur) do
 		if not B.block_auto_affix(nm)
 			and not nm:find("^item_dark_carnival_affix_relic_") then
@@ -56128,8 +55839,9 @@ function B.try_auto_socket_loose(sync_only)
 			local mine = hero_pref and nm:sub(1, #hero_pref) == hero_pref
 			if ent and (ow == nil or ow == hero) and not mgr_slotted[idx] and not in_inv[idx] and not mine then
 				B.slotted_affixes[idx] = handles[idx]
+				gen_out = gen_out + 1
 			elseif ent and (ow == nil or ow == hero) and not mgr_slotted[idx] then
-				if in_inv[idx] and ((B.loose_miss or {})[idx] or 0) < 2 then B.slotted_affixes[idx] = nil end
+				if in_inv[idx] and ((B.loose_miss or {})[idx] or 0) < 6 then B.slotted_affixes[idx] = nil end
 				if mine then
 					hero_affs[#hero_affs + 1] = {idx = idx, name = nm, queued = in_queue[idx] == true}
 				elseif (in_queue[idx] or (B.deferred_loose and B.deferred_loose[idx]) or allow_unqueued_gen)
@@ -56233,6 +55945,10 @@ function B.try_auto_socket_loose(sync_only)
 			B.place_socket(nil, hint, ent, best_sock.item, best_sock.sock, nil, t)
 		end
 		return
+	end
+	if gview and #available > 0 and gen_out > filled_generic and not grid_open() and t >= (B.tray_next or 0) then
+		B.tray_next = t + 20
+		if B.open_loose_ui("tray@" .. cur_sig, t) then return end
 	end
 	local loose_n = 0
 	for _, af in ipairs(hero_affs) do
@@ -60002,19 +59718,6 @@ local function fit(font, size, str, max_w)
 	return v
 end
 
-local function tween(key, target, speed)
-	local v = st.anim[key]
-	if v == nil then
-		st.anim[key] = target
-		return target
-	end
-	if v ~= target then
-		v = v + (target - v) * (1 - math.exp(-(speed or 14) * st.dt))
-		if math.abs(target - v) < 0.002 then v = target end
-		st.anim[key] = v
-	end
-	return v
-end
 local KEYNAMES
 local function key_name(code)
 	if not KEYNAMES then
@@ -60030,34 +59733,235 @@ local function key_name(code)
 	return n
 end
 
-local SEC = T(" с", " s")
 local function msw(g, w) local ok, x = pcall(PAGES.find, PAGES.main, g, w) return ok and x or nil end
 local W_ = {}
 local function wget(k, g, w) if not W_[k] then W_[k] = msw(g, w) or false end return W_[k] or nil end
-local MODE = {
-	off = {T("Спокойно", "Calm"), N.MUTED},
-	strafe = {T("Стрейф", "Strafing"), N.WARN},
-	panic = {T("Паника: все AoE", "Panic: every AoE"), N.LOSE},
-	escape = {T("Побег", "Escaping"), N.ACCENT},
-}
 local HUD = {since = nil}
-local function hud_task(run)
+local function tween(key, target, speed)
+	local v = st.anim[key]
+	if v == nil then
+		st.anim[key] = target
+		return target
+	end
+	if v ~= target then
+		v = v + (target - v) * (1 - math.exp(-(speed or 14) * st.dt))
+		if math.abs(target - v) < 0.002 then v = target end
+		st.anim[key] = v
+	end
+	return v
+end
+local DET = {
+	deadline = {"дедлайн", "deadline"}, pack = {"через пачку", "through pack"}, wave = {"волна", "wave"}, greedy = {"добивает", "greedy"},
+	door = {"дверь", "door"}, detour = {"в обход", "detour"}, holdout = {"удержание", "holdout"}, backstage = {"кулисы", "backstage"},
+	wait = {"ожидание", "wait"}, retry = {"повтор", "retry"}, player = {"игрок", "player"}, channel = {"каст", "channel"},
+	guard = {"охрана", "guard"}, peel = {"прикрытие", "peel"}, crystal = {"кристалл", "crystal"}, button = {"кнопка", "button"},
+	rescue = {"спасение", "rescue"}, outpost = {"аванпост", "outpost"}, outpost_clear = {"зачистка", "outpost clear"},
+	escort = {"сопровождение", "escort"}, defend = {"защита", "defend"}, capture = {"захват", "capture"},
+}
+local function det_text(d)
+	local e = DET[d]
+	if e then return T(e[1], e[2]) end
+	return (d:gsub("_", " "))
+end
+local function hud_task(run, note)
 	local names = shared.task_names
 	local s = names and names[run.task] or tostring(run.task)
-	if run.detail then
-		local ok, f = pcall(string.format, s, run.detail)
-		if ok and f then s = f end
+	local d = run.detail
+	local tail
+	if d ~= nil and d ~= "" then
+		local dd = type(d) == "string" and det_text(d) or d
+		if s:find("%%[sd]") then
+			local ok, f = pcall(string.format, s, dd)
+			if ok and f then s = f end
+		else
+			tail = tostring(dd)
+		end
 	end
+	if note then s = s .. " · " .. note end
+	if tail then s = s .. " · " .. tail end
 	return s
+end
+local function exit_locked(run, gt)
+	return run.to_exit_lock == true or (type(run.exit_commit_until) == "number" and gt ~= nil and gt < run.exit_commit_until)
+end
+local function move_note(run, gt)
+	local note
+	local lk = run.flee_lock
+	if type(lk) == "table" and type(lk.t) == "number" and gt and lk.t > gt then
+		if lk.tag == "breakout" then
+			note = T("прорыв", "breakout")
+		else
+			note = string.format(T("кайт %.1fс", "kite %.1fs"), lk.t - gt)
+		end
+	end
+	if exit_locked(run, gt) and run.task ~= "to_exit" and run.task ~= "backstage" then
+		local c = T("выход решён", "exit locked")
+		note = note and (note .. " · " .. c) or c
+	end
+	return note
+end
+local function room_name(enc)
+	local n = enc:gsub("^combat_%d+_", ""):gsub("^combat_", ""):gsub("^bonus_", ""):gsub("^sideshow_", ""):gsub("^minigame_", ""):gsub("_", " ")
+	n = n:gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end)
+	return n
+end
+local function room_goal(o, lo)
+	if o.DefeatBoss == false then return T("убить босса", "kill boss") end
+	if o.Survive == false then return T("выжить", "survive") end
+	if o.StandOnPressurePlate == false then return T("на плиту", "plates") end
+	if o.OpenEliteChest == false then return T("сундук", "chest") end
+	if o.GoShopping == false then return T("лавка", "shop") end
+	if lo:find("^sideshow_") or lo:find("^minigame_") or lo:find("player_battle", 1, true) or lo:find("tight_rope", 1, true) then return T("мини-игра", "minigame") end
+	if lo:find("^bonus_") then return T("бонус", "bonus") end
+	if o.GetBackstage == false then return T("за кулисы", "backstage") end
+	return nil
+end
+local function exit_open(run, o, lo, gt)
+	if run.backstage_event then return true end
+	if o.Survive == false or o.DefeatBoss == false then return false end
+	if o.GetBackstage == true or run.backstage_open or run.boss_killed or run.arrow or o.Survive == true or o.DefeatBoss == true then return true end
+	if o.StandOnPressurePlate == false then return false end
+	if lo:find("^bonus_") or lo:find("^sideshow_") or lo:find("^minigame_") then
+		return o.GetBackstage == false and gt ~= nil and type(run.stage_start_at) == "number" and gt - run.stage_start_at >= 4
+	end
+	if run.timed_stage then return false end
+	return o.GetBackstage == false
+end
+local function exit_state(run, o, lo, gt)
+	if run.task == "to_exit" or run.task == "backstage" or exit_locked(run, gt) then
+		return T("к выходу", "heading out"), N.ACCENT
+	end
+	if exit_open(run, o, lo, gt) then
+		return T("выход открыт", "exit open"), N.WIN
+	end
+	return T("выход закрыт", "exit closed"), N.DIM
+end
+local function hud_sample(run, on)
+	local info = {}
+	local okg, gt = pcall(GameRules.GetGameTime)
+	gt = okg and type(gt) == "number" and gt or nil
+	if on then info.note = move_note(run, gt) end
+	local o = type(run.objectives) == "table" and run.objectives or {}
+	local enc = type(run.encounter) == "string" and run.encounter or ""
+	if run.in_airlock then
+		info.room = T("Шлюз", "Airlock")
+	elseif enc ~= "" then
+		local lo = enc:lower()
+		info.room = room_name(lo)
+		info.boss = (lo:find("boss", 1, true) or lo:find("cogliacci", 1, true) or lo:find("aghanim", 1, true) or lo:find("ringmaster", 1, true)
+			or run.had_boss_obj or o.DefeatBoss ~= nil) and true or false
+		info.goal = room_goal(o, lo)
+		info.exit, info.exit_c = exit_state(run, o, lo, gt)
+	end
+	local hero = Heroes.GetLocal()
+	if not hero then return info end
+	local alive = Entity.IsAlive(hero)
+	if st.d_alive == true and not alive then
+		st.deaths = (st.deaths or 0) + 1
+		st.death_gt = gt
+	end
+	st.d_alive = alive
+	info.deaths = st.deaths or 0
+	local wl, wa = shared.wr_life, shared.wr_life_at
+	if type(wl) == "number" and type(wa) == "number" and gt and wa <= gt and wa ~= st.life_stale and not (st.death_gt and st.death_gt >= wa) then
+		info.lives = math.floor(wl)
+	end
+	local g = run.jr_gold and run.jr_gold()
+	if type(g) == "number" then info.gold = math.floor(g) end
+	if not alive then return info end
+	local mhp = Entity.GetMaxHealth(hero) or 0
+	info.hp = mhp > 0 and (Entity.GetHealth(hero) or 0) / mhp or nil
+	local okn, near = pcall(NPCs.InRadius, Entity.GetAbsOrigin(hero), 900, Entity.GetTeamNum(hero), Enum.TeamType.TEAM_ENEMY)
+	local n = 0
+	if okn and type(near) == "table" then
+		for _, u in ipairs(near) do
+			if Entity.IsAlive(u) then n = n + 1 end
+		end
+	end
+	info.near = n
+	if n == 0 then return info end
+	local tg = run.focus or (type(run.last_move) == "table" and run.last_move.attack_target) or nil
+	if tg and Entities.Contains(tg) and Entity.IsAlive(tg) then
+		local nm = tostring(NPC.GetUnitName(tg) or "")
+		nm = nm:gsub("^npc_dota_dark_carnival_", ""):gsub("^npc_dota_", ""):gsub("_", " ")
+		local tm = Entity.GetMaxHealth(tg) or 0
+		info.tgt = nm ~= "" and nm or "?"
+		info.tgt_hp = tm > 0 and (Entity.GetHealth(tg) or 0) / tm or nil
+	end
+	return info
+end
+local function pct(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end
+local function hud_room(info, y, W)
+	local right = W - 16
+	if info.exit then
+		local c = info.exit_c
+		local ew = measure(F.w600, 11, info.exit) + 14
+		rect(right - ew, y, ew, 18, Color(c.r, c.g, c.b, 30), 6)
+		text(F.w600, 11, info.exit, right - ew / 2, y + 2, c, "center")
+		right = right - ew - 6
+	end
+	local x = 16
+	if info.boss then
+		local bl = T("БОСС", "BOSS")
+		local bw = measure(F.w600, 10, bl) + 10
+		rect(x, y + 1, bw, 16, Color(N.LOSE.r, N.LOSE.g, N.LOSE.b, 40), 5)
+		text(F.w600, 10, bl, x + bw / 2, y + 3, N.LOSE, "center")
+		x = x + bw + 6
+	end
+	local room = fit(F.w600, 12, info.room, math.max(30, right - 6 - x))
+	text(F.w600, 12, room, x, y + 2, N.TEXT)
+	if info.goal then
+		local gx = x + measure(F.w600, 12, room) + 6
+		local gw = right - 6 - gx
+		if gw > 30 then text(F.w500, 12, fit(F.w500, 12, "· " .. info.goal, gw), gx, y + 2, N.MUTED) end
+	end
+end
+local function hud_tiles(info, y, W)
+	local hp, th = info.hp, info.tgt_hp
+	local cols = {
+		{"HP", hp and pct(hp) or "—", hp and (hp < 0.35 and N.LOSE or (hp < 0.6 and N.WARN or N.TEXT)) or N.MUTED},
+		{T("враги", "enemies"), tostring(info.near or 0), N.TEXT},
+		{info.tgt or T("цель", "target"), th and pct(th) or "—", info.tgt and N.ACCENT_HOT or N.MUTED},
+	}
+	local cw3 = (W - 26) / 3
+	for i, c in ipairs(cols) do
+		local cx = 16 + (i - 1) * cw3
+		rect(cx, y, cw3 - 6, 40, N.SLOT, 8)
+		text(F.w500, 11, fit(F.w500, 11, c[1], cw3 - 26), cx + 10, y + 5, N.MUTED)
+		text(F.d600, 15, c[2], cx + 10, y + 19, c[3])
+	end
+end
+local function hud_eco(info, y, W)
+	if info.gold then
+		local lb = T("Золото", "Gold")
+		text(F.w500, 12, lb, 16, y + 2, N.DIM)
+		text(F.d600, 13, tostring(info.gold), 20 + measure(F.w500, 12, lb), y + 1, N.WARN)
+	end
+	local x = W - 16
+	if info.deaths then
+		local v = tostring(info.deaths)
+		text(F.d600, 13, v, x, y + 1, info.deaths > 0 and N.LOSE or N.TEXT, "right")
+		x = x - 4 - measure(F.d600, 13, v)
+		text(F.w500, 12, T("Смерти", "Deaths"), x, y + 2, N.DIM, "right")
+		x = x - 12 - measure(F.w500, 12, T("Смерти", "Deaths"))
+	end
+	if info.lives then
+		local v = tostring(info.lives)
+		text(F.d600, 13, v, x, y + 1, info.lives <= 1 and N.LOSE or N.WIN, "right")
+		x = x - 4 - measure(F.d600, 13, v)
+		text(F.w500, 12, T("Жизни", "Lives"), x, y + 2, N.DIM, "right")
+	end
 end
 
 local function draw_hud()
-	local hw = wget("status", "Self-Play", "Show Status")
-	if not (hw and hw:Get()) then return end
 	if not Engine.IsInGame() or shared.level() ~= "camp" then
 		HUD.since = nil
+		st.deaths, st.d_alive, st.info, st.death_gt = 0, nil, nil, nil
+		st.life_stale = shared.wr_life_at
 		return
 	end
+	local hw = wget("status", "Self-Play", "Show Status")
+	if not (hw and hw:Get()) then return end
 	local run = shared.run
 	if not run then return end
 	local ew = wget("enable", "Self-Play", "Enable")
@@ -60065,12 +59969,19 @@ local function draw_hud()
 	local on = run.on and true or false
 	if on and not HUD.since then HUD.since = os.clock() end
 	if not on then HUD.since = nil end
-	local p = run.pilot
-	local fresh = on and p and os.clock() - (p.seen or 0) < 2
+	if os.clock() >= (st.info_next or 0) then
+		st.info_next = os.clock() + 0.25
+		local oki, inf = pcall(hud_sample, run, on)
+		st.info = oki and inf or nil
+	end
+	local info = st.info or {}
+	local show_room = info.room ~= nil
+	local show_fight = (info.near or 0) > 0
+	local show_eco = info.gold ~= nil or info.deaths ~= nil
 	local screen = Render.ScreenSize()
 	local s = math.max(0.6, screen.y / 1080) * 0.92
 	local W = 272
-	local h = tween("hud_h", fresh and 196 or 112, 12)
+	local h = math.floor(tween("hud_h", 112 + (show_room and 24 or 0) + (show_fight and 50 or 0) + (show_eco and 22 or 0), 12) + 0.5)
 	G.s, G.a = s, 1
 	G.ox = math.floor(screen.x - (W + 18) * s)
 	G.oy = math.floor(screen.y * 0.28)
@@ -60092,7 +60003,7 @@ local function draw_hud()
 	local sw_w = measure(F.w600, 12, state) + 18
 	rect(W - 14 - sw_w, 10, sw_w, 22, Color(col.r, col.g, col.b, 36), 7)
 	text(F.w600, 12, state, W - 14 - sw_w / 2, 14, col, "center")
-	local task = on and hud_task(run) or (enabled and T("Ждёт, пока можно будет действовать", "Waiting until it can act") or T("Включи бота: Dark Carnival → Главная", "Enable the bot: Dark Carnival → Autoplay"))
+	local task = on and hud_task(run, info.note) or (enabled and T("Ждёт, пока можно будет действовать", "Waiting until it can act") or T("Включи бота: Dark Carnival → Главная", "Enable the bot: Dark Carnival → Autoplay"))
 	local rt = st.rt
 	if os.clock() >= (st.rt_next or 0) then
 		st.rt_next = os.clock() + 0.2
@@ -60127,41 +60038,16 @@ local function draw_hud()
 	end
 	text(F.w500, 13, fit(F.w500, 13, task, math.max(40, W - 32 - rw)), 16, 42, N.MUTED)
 	rect(16, 66, W - 32, 1, N.LINE)
-	local y = 76
-	if fresh then
-		local m = MODE[p.mode] or MODE.off
-		if p.win and p.mode == "off" then m = {T("Пачка по силам", "Pack is beatable"), N.WIN} end
-		local cw = measure(F.w600, 12, m[1]) + 18
-		rect(16, y, cw, 22, Color(m[2].r, m[2].g, m[2].b, 38), 7)
-		text(F.w600, 12, m[1], 16 + cw / 2, y + 4, m[2], "center")
-		local strafe = p.strafe_t or 8
-		local panic = p.panic_t or 3
-		local cap = math.max(strafe * 1.5, 12)
-		local ttd = p.ttd or cap
-		local ttd_s = ttd < 99 and (string.format("%.1f", ttd) .. SEC) or T("нет угрозы", "no threat")
-		text(F.d600, 13, ttd_s, W - 16, y + 3, N.TEXT, "right")
-		y = y + 32
-		local bw = W - 32
-		local f = tween("hud_ttd", math.max(0, math.min(1, ttd / cap)), 10)
-		rect(16, y, bw, 6, N.TRACK, 3)
-		rect(16, y, math.max(6, bw * f), 6, ttd < panic and N.LOSE or (ttd < strafe and N.WARN or N.WIN), 3)
-		rect(16 + bw * math.min(1, strafe / cap) - 1, y - 3, 2, 12, N.WARN)
-		rect(16 + bw * math.min(1, panic / cap) - 1, y - 3, 2, 12, N.LOSE)
-		y = y + 16
-		local cols = {
-			{"HP", p.hp and string.format("%d%%", math.floor(p.hp * 100 + 0.5)) or "?"},
-			{T("мобы", "mobs"), tostring(p.n or 0) .. (((p.allies or 0) > 0) and ("+" .. p.allies) or "")},
-			{T("риск боя", "fight risk"), string.format("%d%%", math.floor(math.min(9.99, p.risk or 0) * 100 + 0.5))},
-		}
-		local cw3 = (bw + 6) / 3
-		for i, c in ipairs(cols) do
-			local cx = 16 + (i - 1) * cw3
-			rect(cx, y, cw3 - 6, 40, N.SLOT, 8)
-			text(F.w500, 11, c[1], cx + 10, y + 5, N.MUTED)
-			text(F.d600, 15, c[2], cx + 10, y + 19, N.TEXT)
-		end
+	local y, lim = 76, h - 30
+	if show_room then
+		if y + 18 <= lim then pcall(hud_room, info, y, W) end
+		y = y + 24
+	end
+	if show_fight then
+		if y + 40 <= lim then pcall(hud_tiles, info, y, W) end
 		y = y + 50
 	end
+	if show_eco and y + 16 <= lim then pcall(hud_eco, info, y, W) end
 	local fy = h - 26
 	if HUD.since then
 		local t = math.floor(os.clock() - HUD.since)
@@ -60473,11 +60359,17 @@ function history.OnEntityHurt(data)
 end
 
 local function snapshot(run, hero, t)
-	local p = run.pilot
-	if not p or not p.at or t < p.at or t - p.at > 0.8 then p = nil end
+	local nearby
+	local ok_n, near = pcall(NPCs.InRadius, Entity.GetAbsOrigin(hero), 900, Entity.GetTeamNum(hero), Enum.TeamType.TEAM_ENEMY)
+	if ok_n and type(near) == "table" then
+		nearby = 0
+		for _, u in ipairs(near) do
+			if Entity.IsAlive(u) then nearby = nearby + 1 end
+		end
+	end
 	return {
 		t = t, round = shared.round_num, room = run.encounter, task = run.task, hp = Entity.GetHealth(hero),
-		mode = p and p.mode, nearby = p and p.n, allies = p and p.allies, risk = p and p.risk, ttd = p and p.ttd,
+		nearby = nearby,
 		boss = run.objectives and run.objectives.DefeatBoss == false, exit = run.backstage_since ~= nil,
 		blocked = run.stuck_dirs and run.stuck_dirs[#run.stuck_dirs] and run.stuck_dirs[#run.stuck_dirs].until_t > t or false,
 	}

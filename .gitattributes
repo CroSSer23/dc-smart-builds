@@ -1,0 +1,5 @@
+pilot/carnival_pilot.lua text eol=crlf
+pilot/latest.txt text eol=lf
+src/pilot/** text eol=lf
+scripts/*.py text eol=lf
+tests/** text eol=lf
