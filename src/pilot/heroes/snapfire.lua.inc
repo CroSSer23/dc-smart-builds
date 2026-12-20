@@ -1,0 +1,132 @@
+function hb.sf_cone(ctx, hx, hy, units, range, narrow, wide, speed, near, delay)
+	local targets = {}
+	for _, u in ipairs(units) do
+		if u.visible ~= false and not (u.immune or u.attack_only or u.prio_destroy) and (u.hp or 1) > 0 then
+			local x, y = u.x - hx, u.y - hy
+			local t = delay + math.sqrt(x * x + y * y) / speed
+			x, y = x + (u.vx or 0) * t, y + (u.vy or 0) * t
+			local d = math.sqrt(x * x + y * y)
+			if d > 0 and d <= range then
+				local width = narrow + (wide - narrow) * d / range
+				local elite = hb.eliteu(u)
+				targets[#targets + 1] = {a = math.atan(y, x), half = math.atan(width / d), elite = elite,
+					weight = 1 + (elite and 2 or 0) + (d <= near and 0.6 or 0) + (ctx.focus and u.npc == ctx.focus.npc and 0.2 or 0)}
+			end
+		end
+	end
+	local best, n = hb.cone_aim(targets)
+	if best then return hx + math.cos(best) * (range - 1), hy + math.sin(best) * (range - 1), n end
+end
+function hb.sf_kisses(hero, units, ult)
+	local hx, hy = origin(hero)
+	local range = hb.ab_range(hero, ult, 2400)
+	local radius = special(ult, {"impact_radius", "radius"})
+	if radius <= 0 then radius = 300 end
+	local atk = math.max(1, attack_damage(hero))
+	local pack, boss = {}, nil
+	for _, u in ipairs(units) do
+		if u.npc and u.visible ~= false and not (u.immune or u.attack_only or u.prio_destroy) then
+			local hp = math.min(u.hp or math.huge, Entity.GetHealth(u.npc))
+			local d = dist(hx, hy, u.x, u.y)
+			local lead = math.min(1.05, 0.35 + d / 2600)
+			local x, y = u.x + (u.vx or 0) * lead, u.y + (u.vy or 0) * lead
+			local ahead = dist(hx, hy, x, y)
+			if hp > atk and d >= 620 and ahead >= 620 and ahead <= range then
+				local p = {x = x, y = y, vx = 0, vy = 0, hull = u.hull or 24, weight = u.weight or 1}
+				pack[#pack + 1] = p
+				if u.big and hp > atk * 4 and NPC.IsBoss and NPC.IsBoss(u.npc) then boss = p end
+			end
+		end
+	end
+	if #pack >= 5 then
+		local x, y, _, hits = fight.best_circle(hx, hy, pack, radius, range, 0)
+		if x and hits >= 5 and dist(hx, hy, x, y) >= 620 then return x, y end
+	end
+	if boss then return boss.x, boss.y end
+end
+function hb.snapfire(hero, ctx, allow_fn)
+	local hx, hy = origin(hero)
+	local units = ctx.units
+	local shred = hb.find_ab(hero, {"snapfire_lil_shredder", "snapfire_lil_shredder_dc"}, allow_fn)
+	if shred and hb.ready_ok(hero, shred, ctx) and not ctx.kiting then
+		local spread = hb.rlc(hero, "spread_shooter")
+		local reach = fighting_range(ctx) - (spread and 0 or 100)
+		local n = hb.future_hits(units, hx, hy, reach, 0.12)
+		local useful = not spread or n >= 2
+		if spread and n == 1 then
+			local atk = attack_damage(hero) * 2
+			for _, u in ipairs(units) do
+				if dist(u.x, u.y, hx, hy) <= reach and (hb.eliteu(u) or (u.hp or 0) > atk) then
+					useful = true
+					break
+				end
+			end
+		end
+		if n >= 1 and useful then return hb.cast_nt(shred, ctx) end
+	end
+	if (hb.has_mod(hero, "modifier_snapfire_lil_shredder_buff") or hb.has_mod(hero, "modifier_snapfire_lil_shredder_buff_dc"))
+		and not (ctx.hp < 0.58 and hb.rlc(hero, "sugarsnaps")) and not ctx.kiting
+		and hb.enemies_in(units, hx, hy, fighting_range(ctx)) >= 1 then
+		return false
+	end
+	local blast = hb.find_ab(hero, {"snapfire_scatterblast", "snapfire_scatterblast_dc"}, allow_fn)
+	if blast and hb.ready_ok(hero, blast, ctx) then
+		local function kv(name, def)
+			local v = special(blast, {name})
+			return v > 0 and v or def
+		end
+		local x, y, hits = hb.blast_cone(ctx, hx, hy, units, hb.ab_range(hero, blast, 800), kv("blast_width_initial", 100),
+			kv("blast_width_end", 300), kv("blast_speed", 3000), kv("point_blank_range", 450), fight.cast_delay(blast, 0.2))
+		if x then
+			local dragon = hb.rlc(hero, "dragon_shells")
+			local t = GameRules.GetGameTime()
+			local last = dragon and hb.shell
+			local hold = false
+			if last and last.hero == hero and t >= last.t and t - last.t < 1.10 and not ctx.kiting then
+				local sx, sy = x - hx, y - hy
+				hold = hits <= last.n and sx * last.dx + sy * last.dy > 0.86 * math.sqrt(sx * sx + sy * sy)
+					and hb.future_hits(units, hx, hy, 270, 0.12) == 0
+			end
+			if not hold then
+				local ok, cp, inst = hb.cast_pos(blast, x, y, ctx)
+				if ok and dragon then
+					local d = math.max(1, dist(x, y, hx, hy))
+					hb.shell = {hero = hero, t = t, n = hits, dx = (x - hx) / d, dy = (y - hy) / d}
+				end
+				return ok, cp, inst
+			end
+		end
+	end
+	local cook = hb.find_ab(hero, {"snapfire_firesnap_cookie", "snapfire_firesnap_cookie_dc"}, allow_fn)
+	if cook and hb.ready_ok(hero, cook, ctx) then
+		local rng = hb.ab_range(hero, cook, 700)
+		local sugar = hb.rlc(hero, "sugarsnaps")
+		local jump = special(cook, {"jump_horizontal_distance", "jump_distance"})
+		if jump <= 0 then jump = 420 end
+		if sugar and ctx.hp < 0.58 then
+			local fx, fy = hb.hero_forward(hero)
+			if fx and hb.enemies_in(units, hx + fx * jump, hy + fy * jump, 280) <= 1 and hb.dashok(ctx, hx + fx * jump, hy + fy * jump, true) and fight.safe_dash(ctx, hx + fx * jump, hy + fy * jump, true) then
+				return hb.cast_tgt(cook, hero, ctx)
+			end
+		end
+		local ally = hb.best_ally(hero, rng, sugar and "hurt" or "frontline", units)
+		if ally then
+			local ax, ay = origin(ally)
+			local fx, fy = hb.hero_forward(ally)
+			if fx then
+				local x, y = ax + fx * jump, ay + fy * jump
+				local n, score = hb.future_hits(units, x, y, 300, 0.5)
+				if Entity.GetHealth(ally) >= Entity.GetMaxHealth(ally) * 0.45 and (n >= 2 or score >= 2.8) and not hb.unsafe(ctx, x, y) then
+					return hb.cast_tgt(cook, ally, ctx)
+				end
+			end
+		end
+	end
+	local ult = hb.find_ab(hero, {"snapfire_mortimer_kisses", "snapfire_mortimer_kisses_dc"}, allow_fn)
+	if ult and hb.ready_ok(hero, ult, ctx) and not ctx.kiting and ctx.hp >= 0.48
+		and (precious_ok(ctx) or hb.rlc(hero, "autocannon")) and hb.chanok(ctx, 460) and hb.can_channel(ctx, 460) then
+		local x, y = hb.sf_kisses(hero, units, ult)
+		if x then return hb.cast_pos(ult, x, y, ctx) end
+	end
+	return false
+end

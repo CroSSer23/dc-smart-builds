@@ -1,0 +1,321 @@
+local function cast_vector(ability, sx, sy, ex, ey, ctx)
+	local player = ctx.player or Players.GetLocal()
+	if not player then return false end
+	local hz = Entity.GetAbsOrigin(ctx.hero).z
+	local sp, ep = Vector(sx, sy, hz), Vector(ex, ey, hz)
+	local push = ctx.push == true
+	local v_ord = (Enum and Enum.UnitOrder and Enum.UnitOrder.DOTA_UNIT_ORDER_VECTOR_TARGET_POSITION) or 30
+	local ok1, r1 = pcall(Player.PrepareUnitOrders, player, v_ord, nil, ep, ability,
+		Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, ctx.hero, false, false, push, true, ctx.tag)
+	if not ok1 or r1 == false then return false end
+	local ok2, r2 = pcall(Player.PrepareUnitOrders, player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_POSITION, nil, sp, ability,
+		Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, ctx.hero, false, false, push, true, ctx.tag)
+	if not ok2 or r2 == false then return false end
+	mark(ability)
+	return true
+end
+local hb = {
+	DISPATCH = {},
+	vac_x = nil, vac_y = nil, vac_t = -99,
+	acorn_x = nil, acorn_y = nil, acorn_t = -99,
+	ward_x = nil, ward_y = nil, ward_t = -99,
+	shrap_zones = {},
+	mine_x = nil, mine_y = nil, mine_t = -99,
+	stance_t = -99,
+	last_ac_t = -99,
+	last_cane_t = -99,
+	chan_stop_t = -99,
+	arctic_ff_t = -99,
+	clone_micro_t = -99,
+	clone_atk_t = -99,
+	summon_micro_t = -99,
+}
+function hb.reset()
+	hb.vac_x, hb.vac_y, hb.vac_t = nil, nil, -99
+	hb.acorn_x, hb.acorn_y, hb.acorn_t = nil, nil, -99
+	hb.ward_x, hb.ward_y, hb.ward_t = nil, nil, -99
+	hb.shrap_zones = {}
+	hb.mine_x, hb.mine_y, hb.mine_t = nil, nil, -99
+	hb.stance_t = -99
+	hb.last_ac_t = -99
+	hb.last_cane_t = -99
+	hb.chan_stop_t = -99
+	hb.arctic_ff_t = -99
+	hb.clone_micro_t = -99
+	fight.clone_micro_t = -99
+	hb.clone_atk_t = -99
+	hb.summon_micro_t = -99
+	hb.ship, hb.kk_pending, hb.marci_lift, hb.shell, hb.void_pull, hb.tmad, hb.tazer_buff = nil, nil, nil, nil, nil, nil, nil
+	hb.medic_windup_t, hb.leap_t, hb.zones, hb.gyro_mis, hb.gyro_flak, hb.oracle_edict = nil, nil, nil, nil, nil, nil
+	hb.sb_ward_check, hb.sb_ward_at, hb.axe_rotor, hb.axe_drum, hb.tide_hit = nil, nil, nil, nil, nil
+	hb.tc_next, hb.tc_esc, hb.aw_field, hb.aw_tick_t, hb.bul_t = nil, nil, nil, nil, nil
+end
+function hb.valid_ab(ab)
+	if not ab or not Entities.Contains(ab) then return false end
+	if Entity.IsAbility then
+		local ok, is_a = pcall(Entity.IsAbility, ab)
+		if not (ok and is_a) then return false end
+	end
+	return true
+end
+function hb.find_ab(hero, names, allow_fn)
+	local seen = false
+	for pass = 1, 2 do
+		for i = 1, #names do
+			local n = names[i]
+			if pass == 2 then
+				local base = fight.managed_spell(n) and n:gsub("_dc$", "") or nil
+				n = base and (base == n and n .. "_dc" or base)
+			end
+			local ab = n and NPC.GetAbility(hero, n)
+			if hb.valid_ab(ab) and not Ability.IsHidden(ab) then
+				seen = true
+				if (Ability.GetLevel(ab) or 0) > 0
+					and (i == #names or not Ability.IsActivated or Ability.IsActivated(ab) ~= false) then
+					if allow_fn and allow_fn(ab) == false then return nil end
+					return ab
+				end
+			end
+		end
+		if seen then return nil end
+	end
+	return nil
+end
+function hb.ready_ok(hero, ab, ctx)
+	if not ab or not ready(hero, ab) or fight.ward_lethal(ab, ctx) or fight.hold_damage(ab, ctx) then return false end
+	local blk = fight.ab_block and fight.ab_block[Entity.GetIndex(ab)]
+	local bleft = blk and (blk - GameRules.GetGameTime())
+	if bleft and bleft > 0 and bleft <= 3 then return false end
+	local cp = fight.cast_delay(ab, 0)
+	if ctx and ctx.max_cast_point and cp > ctx.max_cast_point then return false end
+	if ctx and ctx.boss_fight and not fight.boss_spell_ok(ctx, ab, cp) then return false end
+	return true, cp
+end
+function hb.ab_beh(ab)
+	return Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab) or 0
+end
+function hb.ab_range(hero, ab, fallback)
+	local base = Ability.GetCastRange(ab) or 0
+	if base <= 0 then base = fallback or 0 end
+	return base > 0 and (base + (NPC.GetCastRangeBonus(hero) or 0)) or 0
+end
+function hb.has_mod(hero, mod_name)
+	if NPC.HasModifier(hero, mod_name) then return true end
+	local key = type(mod_name) == "string" and mod_name:match("^modifier_item_dark_carnival_relic_(.+)$")
+	return key ~= nil and fight.has_relic ~= nil and fight.has_relic(hero, key)
+end
+function hb.enemies_in(units, px, py, r)
+	local n, score = 0, 0
+	local r2 = r * r
+	for i = 1, #units do
+		local u = units[i]
+		local dx, dy = u.x - px, u.y - py
+		if dx * dx + dy * dy <= r2 then
+			n = n + 1
+			score = score + (u.weight or 1)
+		end
+	end
+	return n, score
+end
+function hb.best_ally(hero, rng, mode, units, cap, fr)
+	local hx, hy = origin(hero)
+	local team = Entity.GetTeamNum(hero)
+	local all_h = fight.heroes()
+	local best, best_v = nil, -99999
+	for i = 1, #all_h do
+		local a = all_h[i]
+		if a ~= hero and Entities.Contains(a) and Entity.IsAlive(a) and not Entity.IsDormant(a) and not NPC.IsIllusion(a)
+			and Entity.GetTeamNum(a) == team then
+			local ax, ay = origin(a)
+			local d = dist(hx, hy, ax, ay)
+			if rng <= 0 or d <= rng + 40 then
+				local ahp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
+				if mode == "hurt" then
+					local sc = (1.0 - ahp) * 100 - d * 0.01
+					if sc > best_v and ahp < (cap or 2) then best_v, best = sc, a end
+				elseif mode == "mana" then
+					local mxm = NPC.GetMaxMana(a) or 0
+					if mxm > 0 then
+						local amp = (NPC.GetMana(a) or 0) / mxm
+						local sc = (1.0 - amp) * 100 - d * 0.01
+						if sc > best_v then best_v, best = sc, a end
+					end
+				elseif mode == "frontline" then
+					local near_n = units and hb.enemies_in(units, ax, ay, fr or 420) or 0
+					local sc = near_n * 10 + (1.0 - ahp) * 5 - d * 0.005
+					if sc > best_v then best_v, best = sc, a end
+				end
+			end
+		end
+	end
+	return best
+end
+function hb.hero_forward(hero)
+	local ok_r, rot = pcall(Entity.GetRotation, hero)
+	if not (ok_r and rot and rot.GetForward) then return nil, nil end
+	local ok_f, fwd = pcall(rot.GetForward, rot)
+	if not (ok_f and fwd) then return nil, nil end
+	local fl = math.sqrt(fwd.x * fwd.x + fwd.y * fwd.y)
+	if fl < 0.001 then return nil, nil end
+	return fwd.x / fl, fwd.y / fl
+end
+function hb.cast_nt(ab, ctx)
+	local cp = fight.cast_delay(ab, 0)
+	local flags = hb.ab_beh(ab)
+	if Ability.CastNoTarget(ab, false, ctx.push == true, true, ctx.tag) == false then return false end
+	mark(ab)
+	return true, cp, (cp <= 0.03 and has(flags, B_NO_TARGET))
+end
+function hb.cast_tgt(ab, tgt, ctx)
+	if not (tgt and Entities.Contains(tgt)) or not fight.target_ready(ctx, ab, tgt) then return false end
+	if ctx.hero and tgt ~= ctx.hero and Entity.GetTeamNum(tgt) ~= Entity.GetTeamNum(ctx.hero) then
+		if Entity.IsNPC(tgt) and (NPC.HasModifier(tgt, "modifier_dark_carnival_elite_shell_counterspell") or not fight.hittable(tgt)) then return false end
+		local r = hb.ab_range(ctx.hero, ab, 0)
+		if r > 0 then
+			local hx, hy = origin(ctx.hero)
+			local tx, ty = origin(tgt)
+			if dist(hx, hy, tx, ty) > math.max(r, 150) + 150 then return false end
+		end
+	end
+	local cp = fight.cast_delay(ab, 0)
+	if Ability.CastTarget(ab, tgt, false, ctx.push == true, true, ctx.tag) == false then return false end
+	mark(ab)
+	return true, cp, false
+end
+function hb.promised(a)
+	return hb.has_mod(a, "modifier_oracle_false_promise_timer_dc") or hb.has_mod(a, "modifier_oracle_false_promise_timer")
+		or hb.has_mod(a, "modifier_oracle_false_promise_dc") or hb.has_mod(a, "modifier_oracle_false_promise")
+end
+function hb.graved(a)
+	return hb.has_mod(a, "modifier_dazzle_shallow_grave") or hb.has_mod(a, "modifier_dazzle_shallow_grave_dc")
+end
+function hb.observe_support(hero, t, key)
+	local state = hb[key]
+	if not state or state.owner ~= hero or t < state.t then
+		state = {owner = hero, t = t, rows = {}}
+		hb[key] = state
+	elseif t - state.t < 0.09 then
+		return state.rows
+	end
+	local rows = state.rows
+	local team = Entity.GetTeamNum(hero)
+	state.t = t
+	local function observe(u)
+		if not Entities.Contains(u) or not Entity.IsAlive(u) or Entity.IsDormant(u) or Entity.GetTeamNum(u) ~= team or NPC.IsIllusion(u)
+			or NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME) then return end
+		local x, y = origin(u)
+		local hp, maxhp = Entity.GetHealth(u), math.max(1, Entity.GetMaxHealth(u))
+		local id = Entity.GetIndex(u)
+		local a = rows[id]
+		if not a or a.unit ~= u or t - a.t > 0.85 then
+			a = {unit = u, vx = 0, vy = 0}
+			rows[id] = a
+		elseif t > a.t then
+			local dt = t - a.t
+			local dx, dy = (x - a.x) / dt, (y - a.y) / dt
+			if dx * dx + dy * dy > 800 * 800 then dx, dy = 0, 0 end
+			a.vx, a.vy = dx * 0.68 + a.vx * 0.32, dy * 0.68 + a.vy * 0.32
+			local loss = a.hp / a.cap - hp / maxhp
+			if loss >= 0.008 and a.cap == maxhp then
+				a.damage = math.min(0.65, loss + ((a.hit and t - a.hit < 0.50) and a.damage * 0.75 or 0))
+				a.hit = t
+			end
+		end
+		a.x, a.y, a.t, a.hp, a.cap = x, y, t, hp, maxhp
+	end
+	observe(hero)
+	if not fight.brawl then
+		for _, u in ipairs(fight.heroes()) do
+			if u ~= hero then observe(u) end
+		end
+	end
+	for id, a in pairs(rows) do
+		if a.t ~= t then rows[id] = nil end
+	end
+	return rows
+end
+function hb.support_rows(hero, ctx)
+	if ctx.support_rows then return ctx.support_rows end
+	local t = GameRules.GetGameTime()
+	local hx, hy = origin(hero)
+	local rows = {}
+	for _, a in pairs(hb.observe_support(hero, t, "support_samples")) do
+		local u = a.unit
+		if Entities.Contains(u) and Entity.IsAlive(u) and not Entity.IsDormant(u) and not NPC.IsIllusion(u)
+			and not hb.has_mod(u, "modifier_arc_warden_tempest_double") and not hb.has_mod(u, "modifier_arc_warden_tempest_double_dc")
+			and Entity.GetTeamNum(u) == Entity.GetTeamNum(hero) then
+			local x, y = origin(u)
+			local hp, cap = Entity.GetHealth(u), math.max(1, Entity.GetMaxHealth(u))
+			local drop = a.hit and t - a.hit <= 0.48 and cap == a.cap and a.damage or 0
+			rows[#rows + 1] = {unit = u, x = x, y = y, d = dist(hx, hy, x, y), hp = hp / cap, missing = cap - hp, drop = drop,
+				near = hb.enemies_in(ctx.units, x, y, 480), id = Entity.GetIndex(u)}
+		end
+	end
+	ctx.support_rows = rows
+	return rows
+end
+function hb.urgent_lethal(hero, ctx, rng, cloak, spell)
+	local pick, best, deadline
+	for _, a in ipairs(hb.support_rows(hero, ctx)) do
+		if a.d <= rng and not hb.graved(a.unit) and not hb.promised(a.unit) then
+			local tti = spell and fight.lethal_eta(a.unit, ctx.diff)
+			if tti then
+				if not deadline then
+					local lag = 0.045
+					if NetChannel and NetChannel.GetAvgLatency then
+						local ok, v = pcall(NetChannel.GetAvgLatency, 0)
+						if ok and type(v) == "number" and v >= 0 and v < 1 then lag = v end
+					end
+					deadline = fight.cast_delay(spell, 0.30) + lag
+				end
+				if tti >= deadline and (not best or 4 - tti > best) then pick, best = a.unit, 4 - tti end
+			end
+			local stunned = NPC.IsStunned(a.unit)
+			local danger = a.near > 0 or a.drop >= 0.02 or (#ctx.units > 0 and stunned)
+			local risk = a.hp - math.min(0.19, a.drop * 0.70)
+			if (danger or (a.hp < 0.20 and #ctx.units > 0)) and (a.hp < 0.34 or risk < 0.27 or (cloak and a.near >= 3 and a.hp < 0.39)) then
+				local sc = 1 - risk + math.min(3, a.near) * 0.04 + (stunned and 0.1 or 0)
+				if not best or sc > best then pick, best = a.unit, sc end
+			end
+		end
+	end
+	return pick
+end
+function hb.future_hits(units, x, y, radius, delay)
+	local n, score = 0, 0
+	for _, u in ipairs(units) do
+		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
+			local dx, dy = u.x - x + (u.vx or 0) * delay, u.y - y + (u.vy or 0) * delay
+			if dx * dx + dy * dy <= radius * radius then
+				n, score = n + 1, score + (u.weight or 1)
+			end
+		end
+	end
+	return n, score
+end
+function hb.intercept(u, hx, hy, prep, speed, range)
+	if not speed or speed <= 0 or not range or range <= 0 then return nil end
+	return hb.icept(u, hx, hy, prep, speed, range)
+end
+function hb.magic_hit(hero, u, raw)
+	local mr = NPC.GetMagicalArmorValue and NPC.GetMagicalArmorValue(u.npc)
+	if type(mr) ~= "number" or mr > 1 or mr < -1 then mr = 0.25 end
+	local amp = NPC.GetBaseSpellAmp and NPC.GetBaseSpellAmp(hero) or 0
+	if math.abs(amp) > 1 then amp = amp / 100 end
+	return math.floor(raw * math.max(0, 1 + amp) * (1 - mr))
+end
+function hb.magic_finish(hero, u, raw, eta)
+	local hp = u and u.npc and Entity.GetHealth(u.npc)
+	if not hp or hp <= 0 or raw <= 0 or fight.expected_health(u, hp, GameRules.GetGameTime(), eta) <= 0 then return false end
+	local need = math.max(hp, u.hp or 0) + math.max(0, NPC.GetHealthRegen and NPC.GetHealthRegen(u.npc) or 0) * eta
+	local dealt = hb.magic_hit(hero, u, raw)
+	if need > dealt then return false end
+	if NPC.GetBarriers then
+		local ok, bar = pcall(NPC.GetBarriers, u.npc)
+		if not ok then return false end
+		if type(bar) == "table" then
+			need = need + (bar.magic and tonumber(bar.magic.current) or 0) + (bar.all and tonumber(bar.all.current) or 0)
+		end
+	end
+	return need <= dealt
+end
