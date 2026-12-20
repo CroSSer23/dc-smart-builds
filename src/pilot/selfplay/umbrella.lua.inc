@@ -203,7 +203,7 @@ function ext.chg_dodger(off)
 		local w = ext.umb_dodge
 		if not w then return end
 		local ok, v = pcall(w.Get, w)
-		if ok and ((v == true and pcall(w.Set, w, false)) or (v == false and ext.custom())) then
+		if ok and v == true and pcall(w.Set, w, false) then
 			ext.chg_off = true
 			pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 1)
 			log("charge: umbrella dodger paused")
@@ -221,6 +221,11 @@ function ext.chg_dodger(off)
 	elseif not ext.held_chk then
 		local ok, v = pcall(Config.ReadInt, "dc_pilot", "umb_dodge_held", 0)
 		if not ok or v ~= 1 then ext.held_chk = true return end
+		if ext.custom() then
+			ext.held_chk = true
+			pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 0)
+			return
+		end
 		ext.probe_umbrella()
 		local w = ext.umb_dodge
 		if w and pcall(w.Set, w, true) then

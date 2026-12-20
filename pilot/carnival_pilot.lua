@@ -9777,17 +9777,47 @@ function hb.aw_is_my_double(hero, npc)
 	if Entity.GetTeamNum(npc) ~= Entity.GetTeamNum(hero) then return false end
 	local un = (NPC.GetUnitName(npc) or ""):lower()
 	if not un:find("arc_warden", 1, true) then return false end
-	if NPC.HasModifier(npc, "modifier_arc_warden_tempest_double")
-		or NPC.HasModifier(npc, "modifier_item_dark_carnival_relic_riftshadow_crystal") then
-		local own = Entity.GetOwner(npc)
-		if own == hero then return true end
-		if Entity.OwnedBy and Entity.OwnedBy(npc, hero) then return true end
+	local is_mine = false
+	local own = Entity.GetOwner(npc)
+	if own == hero or (own and own == Entity.GetOwner(hero)) then
+		is_mine = true
+	elseif Entity.OwnedBy then
+		local ok_o, ob = pcall(Entity.OwnedBy, npc, hero)
+		if ok_o and ob then is_mine = true end
+	end
+	if not is_mine then
 		local lp = Players.GetLocal()
-		if lp and Entity.IsControllableByPlayer and pcall(Entity.IsControllableByPlayer, npc, Player.GetPlayerID(lp)) then
+		if lp and Entity.IsControllableByPlayer and Player.GetPlayerID then
 			local ok_c, ctrl = pcall(Entity.IsControllableByPlayer, npc, Player.GetPlayerID(lp))
-			if ok_c and ctrl then return true end
+			if ok_c and ctrl then is_mine = true end
 		end
-		return lp and NPC.IsControllableByPlayer(npc, Player.GetPlayerID(lp)) or false
+	end
+	if not is_mine then return false end
+	if NPC.IsTempestDouble then
+		local ok_td, is_td = pcall(NPC.IsTempestDouble, npc)
+		if ok_td and is_td then return true end
+	end
+	if NPC.HasModifier(npc, "modifier_arc_warden_tempest_double")
+		or NPC.HasModifier(npc, "modifier_arc_warden_tempest_double_dc")
+		or NPC.HasModifier(npc, "modifier_item_dark_carnival_relic_riftshadow_crystal") then
+		return true
+	end
+	if NPC.GetModifiers and Modifier and Modifier.GetName then
+		local ok_m, mods = pcall(NPC.GetModifiers, npc)
+		if ok_m and type(mods) == "table" then
+			for i = 1, #mods do
+				local ok_n, mn = pcall(Modifier.GetName, mods[i])
+				if ok_n and type(mn) == "string" then
+					local ml = mn:lower()
+					if ml:find("tempest_double", 1, true) or ml:find("riftshadow", 1, true) then
+						return true
+					end
+				end
+			end
+		end
+	end
+	if is_mine and not NPC.IsIllusion(npc) then
+		return true
 	end
 	return false
 end
@@ -9947,8 +9977,8 @@ function hb.arc_warden_micro_clone(hero, ctx)
 					local dbl = hb.has_mod(clone, "modifier_item_dark_carnival_relic_double_bubble")
 						or hb.has_mod(hero, "modifier_item_dark_carnival_relic_double_bubble")
 					local rng = hb.ab_range(clone, mf, 900)
-					local main_has = hb.has_mod(hero, "modifier_arc_warden_magnetic_field_attack_speed")
-					local clone_has = hb.has_mod(clone, "modifier_arc_warden_magnetic_field_attack_speed")
+					local main_has = hb.has_mod(hero, "modifier_arc_warden_magnetic_field_attack_speed") or hb.has_mod(hero, "modifier_arc_warden_magnetic_field_dc_attack_speed")
+					local clone_has = hb.has_mod(clone, "modifier_arc_warden_magnetic_field_attack_speed") or hb.has_mod(clone, "modifier_arc_warden_magnetic_field_dc_attack_speed")
 					if h_alive and (not main_has or dbl) and dist(cx, cy, hx, hy) <= rng then
 						acted = hb.aw_clone_order(player, clone, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_POSITION, nil, Vector(hx, hy, hz), mf, ctx)
 					elseif not clone_has or dbl then
@@ -10050,7 +10080,7 @@ function hb.arc_warden(hero, ctx, allow_fn)
 	end
 	local mf = hb.find_ab(hero, {"arc_warden_magnetic_field_dc", "arc_warden_magnetic_field"}, allow_fn)
 	if mf and hb.ready_ok(hero, mf, ctx) and near_d <= fighting_range(ctx) + 250 then
-		local has_bubble = hb.has_mod(hero, "modifier_arc_warden_magnetic_field_attack_speed")
+		local has_bubble = hb.has_mod(hero, "modifier_arc_warden_magnetic_field_attack_speed") or hb.has_mod(hero, "modifier_arc_warden_magnetic_field_dc_attack_speed")
 		local double_b = hb.has_mod(hero, "modifier_item_dark_carnival_relic_double_bubble")
 		if not has_bubble or (double_b and (ctx.big or #units >= 3)) then
 			local ok_mf, cp_mf, in_mf = hb.cast_pos(mf, hx, hy, ctx)
@@ -23698,7 +23728,7 @@ function ext.chg_dodger(off)
 		local w = ext.umb_dodge
 		if not w then return end
 		local ok, v = pcall(w.Get, w)
-		if ok and ((v == true and pcall(w.Set, w, false)) or (v == false and ext.custom())) then
+		if ok and v == true and pcall(w.Set, w, false) then
 			ext.chg_off = true
 			pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 1)
 			log("charge: umbrella dodger paused")
@@ -23716,6 +23746,11 @@ function ext.chg_dodger(off)
 	elseif not ext.held_chk then
 		local ok, v = pcall(Config.ReadInt, "dc_pilot", "umb_dodge_held", 0)
 		if not ok or v ~= 1 then ext.held_chk = true return end
+		if ext.custom() then
+			ext.held_chk = true
+			pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 0)
+			return
+		end
 		ext.probe_umbrella()
 		local w = ext.umb_dodge
 		if w and pcall(w.Set, w, true) then
