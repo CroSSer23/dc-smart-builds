@@ -1,3 +1,19 @@
+function rd.shukuchi_ready(hero, item, t)
+	if not item or not Entities.Contains(item) or not fight.is_ab(item) then return false end
+	if not fight.has_relic(hero, "shukuchi") or fight.has_relic(hero, "unicycle")
+		or NPC.HasModifier(hero, "modifier_weaver_shukuchi")
+		or NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_shukuchi_active") then return false end
+	local last = sent[Entity.GetIndex(item)]
+	if last and t >= last and t - last < 4 then return false end
+	local m = NPC.GetModifier and NPC.GetModifier(hero, "modifier_item_dark_carnival_relic_shukuchi")
+	local source = m and Modifier and Modifier.GetAbility and Modifier.GetAbility(m)
+	if not (source and Entities.Contains(source) and fight.is_ab(source)) and NPC.GetItem then
+		source = NPC.GetItem(hero, "item_dark_carnival_relic_shukuchi", true)
+	end
+	if source and Entities.Contains(source) and fight.is_ab(source) and (Ability.GetCooldown(source) or 0) > 0 then return false end
+	return true
+end
+
 function fight.reactive_defense_tick(hero, tag, push, opts)
 	if not hero or not Entities.Contains(hero) or not Entity.IsAlive(hero) or Entity.IsDormant(hero) then return false end
 	local t = GameRules.GetGameTime()
@@ -278,8 +294,7 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 			if rd.try_item_self(hero, inv, "item_mekansm", t, mana, tag, push, reason) then return true end
 			if rd.try_item_self(hero, inv, "item_caduceus", t, mana, tag, push, reason) then return true end
 			if self_hp < 0.34 or self_ttk < 1.2 or self_burst >= 0.22 then
-				if not self_only and NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_shukuchi")
-					and not NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_unicycle") then
+				if not self_only and rd.shukuchi_ready(hero, inv["item_dark_carnival_souvenir_activator"], t) then
 					if rd.try_item_self(hero, inv, "item_dark_carnival_souvenir_activator", t, mana, tag, push, reason .. " shukuchi") then return true end
 				end
 				if not self_only and rd.try_item_self(hero, inv, "item_dc_force_boots", t, mana, tag, push, reason) then return true end

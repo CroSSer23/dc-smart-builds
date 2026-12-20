@@ -4527,6 +4527,10 @@ function fight.cast_spell(ability, ctx)
 		and ctx.kiting == true and not ctx.dodge_only then return false end
 	local hero = ctx.hero
 	if not ready(hero, ability) or NPC.HasState(hero, SILENCED) or #ctx.units == 0 or fight.ward_lethal(ability, ctx) then return false end
+	if ctx.dodge_only then
+		local name = Ability.GetName(ability)
+		if name == "ursa_earthshock" or name == "ursa_earthshock_dc" then return false end
+	end
 	if ctx.tag == "dc_selfplay" and ((ctx._brain_declined and fight.managed_spell(Ability.GetName(ability) or "") and fight.opt_on("dc_brain_only_ui")) or fight.hold_damage(ability, ctx)) then return false end
 	if ctx.boss_fight and not fight.boss_spell_ok(ctx, ability, fight.cast_delay(ability, 0)) then return false end
 	local info = fight.spell_info(ability)
@@ -8707,6 +8711,22 @@ function fight.wind_ally(hero, t, tag, push)
 	return true
 end
 
+function rd.shukuchi_ready(hero, item, t)
+	if not item or not Entities.Contains(item) or not fight.is_ab(item) then return false end
+	if not fight.has_relic(hero, "shukuchi") or fight.has_relic(hero, "unicycle")
+		or NPC.HasModifier(hero, "modifier_weaver_shukuchi")
+		or NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_shukuchi_active") then return false end
+	local last = sent[Entity.GetIndex(item)]
+	if last and t >= last and t - last < 4 then return false end
+	local m = NPC.GetModifier and NPC.GetModifier(hero, "modifier_item_dark_carnival_relic_shukuchi")
+	local source = m and Modifier and Modifier.GetAbility and Modifier.GetAbility(m)
+	if not (source and Entities.Contains(source) and fight.is_ab(source)) and NPC.GetItem then
+		source = NPC.GetItem(hero, "item_dark_carnival_relic_shukuchi", true)
+	end
+	if source and Entities.Contains(source) and fight.is_ab(source) and (Ability.GetCooldown(source) or 0) > 0 then return false end
+	return true
+end
+
 function fight.reactive_defense_tick(hero, tag, push, opts)
 	if not hero or not Entities.Contains(hero) or not Entity.IsAlive(hero) or Entity.IsDormant(hero) then return false end
 	local t = GameRules.GetGameTime()
@@ -8987,8 +9007,7 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 			if rd.try_item_self(hero, inv, "item_mekansm", t, mana, tag, push, reason) then return true end
 			if rd.try_item_self(hero, inv, "item_caduceus", t, mana, tag, push, reason) then return true end
 			if self_hp < 0.34 or self_ttk < 1.2 or self_burst >= 0.22 then
-				if not self_only and NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_shukuchi")
-					and not NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_unicycle") then
+				if not self_only and rd.shukuchi_ready(hero, inv["item_dark_carnival_souvenir_activator"], t) then
 					if rd.try_item_self(hero, inv, "item_dark_carnival_souvenir_activator", t, mana, tag, push, reason .. " shukuchi") then return true end
 				end
 				if not self_only and rd.try_item_self(hero, inv, "item_dc_force_boots", t, mana, tag, push, reason) then return true end
@@ -10111,7 +10130,7 @@ function hb.cc_rank(a, strong)
 	if NPC.HasState(a, rd.DISARMED) then return 2 end
 	return 0
 end
-function hb.aid_target(hero, ctx, rng, limit, dispel, with_self)
+function hb.aid_target(hero, ctx, rng, limit, dispel, with_self, filter)
 	local hx, hy = origin(hero)
 	local team = Entity.GetTeamNum(hero)
 	local obs = hb.team_obs
@@ -10124,7 +10143,7 @@ function hb.aid_target(hero, ctx, rng, limit, dispel, with_self)
 			if a == hero or dist(hx, hy, ax, ay) <= rng + 40 then
 				local hp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
 				local cc = dispel ~= nil and hb.cc_rank(a, strong) or 0
-				if hp < limit or cc > 0 then
+				if (hp < limit or cc > 0) and (not filter or filter(a)) then
 					local o = obs and obs[Entity.GetIndex(a)]
 					local press = hb.enemies_in(ctx.units, ax, ay, 480) + (o and o.burst or 0) * 10
 					local s = (cc > 0 and 1 + cc * 0.1 or 0) + (hp < 0.25 and 1.5 or 0) + 1 - hp + math.min(press, 3) * 0.045
@@ -10198,7 +10217,7 @@ hb.SUPPORT = {
 		end
 		local sw = hb.find_ab(hero, {"dazzle_shadow_wave_dc", "dazzle_shadow_wave"}, allow_fn)
 		if sw and hb.ready_ok(hero, sw, ctx) then
-			local a = hb.aid_target(hero, ctx, hb.ab_range(hero, sw, 800), 0.80, nil, true)
+			local a = hb.aid_target(hero, ctx, hb.ab_range(hero, sw, 800), 0.80, nil, true, fight.can_heal)
 			if a then return hb.cast_tgt(sw, a, ctx) end
 		end
 		return false
@@ -10211,7 +10230,7 @@ hb.SUPPORT = {
 		end
 		local pf = hb.find_ab(hero, {"oracle_purifying_flames_dc", "oracle_purifying_flames"}, allow_fn)
 		if pf and hb.ready_ok(hero, pf, ctx) then
-			local a = hb.aid_target(hero, ctx, hb.ab_range(hero, pf, 850), 0.83, nil, true)
+			local a = hb.aid_target(hero, ctx, hb.ab_range(hero, pf, 850), 0.83, nil, true, fight.can_heal)
 			if a and (hb.protected(a) or hb.has_mod(a, "modifier_oracle_fates_edict") or hb.has_mod(a, "modifier_oracle_fates_edict_dc")) then
 				return hb.cast_tgt(pf, a, ctx)
 			end
@@ -11723,6 +11742,16 @@ hb.DISPATCH.mars             = hb.mars
 hb.DISPATCH.dawnbreaker      = hb.dawnbreaker
 hb.DISPATCH.spirit_breaker   = hb.spirit_breaker
 hb.DISPATCH.kunkka           = hb.kunkka
+function fight.can_heal(unit)
+	if not unit or not Entities.Contains(unit) then return false end
+	local prop = Enum.ModifierFunction and Enum.ModifierFunction.MODIFIER_PROPERTY_DISABLE_HEALING
+	if prop and NPC.GetModifierProperty then
+		local ok, blocked = pcall(NPC.GetModifierProperty, unit, prop)
+		if ok and type(blocked) == "number" and blocked > 0 then return false end
+	end
+	return true
+end
+
 function hb.oracle(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
@@ -11761,7 +11790,7 @@ function hb.oracle(hero, ctx, allow_fn)
 				or hb.has_mod(u, "modifier_oracle_false_promise_timer") or hb.has_mod(u, "modifier_oracle_false_promise_timer_dc")
 			local score = 1 - a.hp + math.min(0.18, a.drop * 0.65) + math.min(3, a.near) * 0.035
 			local recent = pend and pend.unit == u
-			if heal and a.d <= er + 40 and (covered or promised) and (a.hp < 0.83 or promised or a.drop > 0.04) then
+			if heal and a.d <= er + 40 and fight.can_heal(u) and (covered or promised) and (a.hp < 0.83 or promised or a.drop > 0.04) then
 				if not (flint and recent and a.hp > 0.54 and not promised and a.drop < 0.04) then
 					local sc = score + (promised and 0.8 or 0) + (a.hp < 0.27 and 0.45 or 0)
 					if not best or sc > best then ally, best = u, sc end
@@ -11770,7 +11799,7 @@ function hb.oracle(hero, ctx, allow_fn)
 				local n = reflect and hb.enemies_in(units, a.x, a.y, 900) or 0
 				local pressure = a.near > 0 or a.drop >= 0.02
 				local paired = heal and a.d <= er and (NPC.GetMana(hero) or 0) >= (Ability.GetManaCost(fe) or 0) + (Ability.GetManaCost(pf) or 0)
-				if (a.hp < 0.74 and (pressure or paired or flint)) or (reflect and pressure and (n >= 3 or ctx.big)) then
+				if (a.hp < 0.74 and (pressure or ((paired or flint) and fight.can_heal(u)))) or (reflect and pressure and (n >= 3 or ctx.big)) then
 					local sc = score + math.min(n, 5) * 0.042 + (a.hp < 0.38 and 0.7 or 0)
 					if not need or sc > need then shield, need = u, sc end
 				end
@@ -11794,12 +11823,12 @@ function hb.oracle(hero, ctx, allow_fn)
 		local rows = hb.trows(hero, ctx)
 		local bx, by, bs
 		for _, a in ipairs(rows) do
-			if a.hp < 0.55 and a.d <= rng + reach then
+			if a.hp < 0.55 and a.d <= rng + reach and fight.can_heal(a.unit) then
 				local f = math.min(1, rng / math.max(1, a.d))
 				local px, py = hx + (a.x - hx) * f, hy + (a.y - hy) * f
 				local score = 1 - a.hp
 				for _, b in ipairs(rows) do
-					if b.hp < 0.88 and dist(px, py, b.x, b.y) <= reach then score = score + 1 - b.hp + (b.drop > 0 and 0.25 or 0) end
+					if b.hp < 0.88 and fight.can_heal(b.unit) and dist(px, py, b.x, b.y) <= reach then score = score + 1 - b.hp + (b.drop > 0 and 0.25 or 0) end
 				end
 				if not bs or score > bs then bs, bx, by = score, px, py end
 			end
@@ -11869,11 +11898,11 @@ function hb.dazzle(hero, ctx, allow_fn)
 				local urgent = a.hp < 0.49 or hb.protected(a.unit) or (a.hp < 0.70 and a.drop > 0.075)
 				local hurt = a.missing >= amount * 0.78 and a.hp < 0.87
 				local shield = charm and a.near > 0 and (a.drop > 0 or a.near >= 2)
-				if urgent or hurt or shield then
+				if shield or ((urgent or hurt) and fight.can_heal(a.unit)) then
 					local sc = 1 - a.hp + math.min(0.20, a.drop) + (urgent and 2 or 0) + (shield and 0.25 or 0)
 						+ math.min(3, a.near) * 0.03 + (a.unit ~= hero and 0.15 or 0)
 					for _, b in ipairs(rows) do
-						if a ~= b and b.missing >= amount * 0.6 and dist(a.x, a.y, b.x, b.y) <= sbounce then sc = sc + 0.12 end
+						if a ~= b and b.missing >= amount * 0.6 and fight.can_heal(b.unit) and dist(a.x, a.y, b.x, b.y) <= sbounce then sc = sc + 0.12 end
 					end
 					if not rank or sc > rank then target, rank = a, sc end
 				end
@@ -13659,7 +13688,7 @@ function hb.ursa(hero, ctx, allow_fn)
 			return hb.cast_nt(op, ctx)
 		end
 	end
-	local es = hb.find_ab(hero, {"ursa_earthshock"}, allow_fn)
+	local es = hb.find_ab(hero, {"ursa_earthshock", "ursa_earthshock_dc"}, allow_fn)
 	if es and hb.ready_ok(hero, es, ctx) then
 		local fx, fy = hb.hero_forward(hero)
 		if fx then
@@ -13668,12 +13697,23 @@ function hb.ursa(hero, ctx, allow_fn)
 			local hop = special(es, {"hop_distance"})
 			if hop <= 0 then hop = 250 end
 			local lx, ly = hx + fx * hop, hy + fy * hop
-			local n_l, sc_l = hb.enemies_in(units, lx, ly, radius - 16)
-			if (n_l >= 2 or sc_l >= 2.0 or (n_l >= 1 and ctx.focus and dist(lx, ly, ctx.focus.x, ctx.focus.y) <= radius - 16)) and not hb.unsafe(ctx, lx, ly) then
-				return hb.cast_nt(es, ctx)
+			if ctx.no_dash or ctx.kiting or ctx.exit_rush or ctx.dodge_pending or rd.shared.dc_dodger_pending or ctx.dodge_only then return false end
+			local dt = special(es, {"hop_duration"})
+			if dt <= 0 then dt = 0.25 end
+			if hb.unsafe(ctx, lx, ly) or not fight.safe_dash(ctx, lx, ly, false, dt) then return false end
+			local pos = Entity.GetAbsOrigin(hero)
+			if not pos or not hb.mc_open(lx, ly, pos.z) then return false end
+			local dirty = fight.has_relic(hero, "dirty_claws")
+			local count, elite, primed = 0, false, false
+			for _, u in ipairs(units) do
+				if fight.volley_target(u) and dist(lx, ly, u.x + (u.vx or 0) * dt, u.y + (u.vy or 0) * dt) <= radius - 16 then
+					count = count + 1
+					elite = elite or fight.elite(u)
+					if dirty and (NPC.HasModifier(u.npc, "modifier_ursa_fury_swipes_damage_increase_dc")
+						or NPC.HasModifier(u.npc, "modifier_ursa_fury_swipes_damage_increase")) then primed = true end
+				end
 			end
-		elseif hb.enemies_in(units, hx, hy, 385) >= 1 then
-			return hb.cast_nt(es, ctx)
+			if elite or count >= 2 or (primed and (ctx.mana or 0) >= 0.48) then return hb.cast_nt(es, ctx) end
 		end
 	end
 	return false
@@ -14332,6 +14372,7 @@ hb.DISPATCH.snapfire = hb.snapfire
 hb.DISPATCH.techies  = hb.techies
 do
 	local owned = {
+		ursa = {"ursa_earthshock", "ursa_earthshock_dc"},
 		axe = {"axe_counter_helix", "axe_counter_helix_dc"},
 		gyrocopter = {"gyrocopter_flak_cannon", "gyrocopter_flak_cannon_dc", "gyrocopter_call_down", "gyrocopter_call_down_dc", "gyrocopter_homing_missile", "gyrocopter_homing_missile_dc", "gyrocopter_rocket_barrage", "gyrocopter_rocket_barrage_dc"},
 		kunkka = {"kunkka_torrent", "kunkka_torrent_dc", "kunkka_ghostship", "kunkka_ghostship_dc", "kunkka_tidal_wave", "kunkka_tidal_wave_dc", "kunkka_tidebringer", "kunkka_tidebringer_dc"},

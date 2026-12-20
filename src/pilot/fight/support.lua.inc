@@ -26,7 +26,7 @@ function hb.cc_rank(a, strong)
 	if NPC.HasState(a, rd.DISARMED) then return 2 end
 	return 0
 end
-function hb.aid_target(hero, ctx, rng, limit, dispel, with_self)
+function hb.aid_target(hero, ctx, rng, limit, dispel, with_self, filter)
 	local hx, hy = origin(hero)
 	local team = Entity.GetTeamNum(hero)
 	local obs = hb.team_obs
@@ -39,7 +39,7 @@ function hb.aid_target(hero, ctx, rng, limit, dispel, with_self)
 			if a == hero or dist(hx, hy, ax, ay) <= rng + 40 then
 				local hp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
 				local cc = dispel ~= nil and hb.cc_rank(a, strong) or 0
-				if hp < limit or cc > 0 then
+				if (hp < limit or cc > 0) and (not filter or filter(a)) then
 					local o = obs and obs[Entity.GetIndex(a)]
 					local press = hb.enemies_in(ctx.units, ax, ay, 480) + (o and o.burst or 0) * 10
 					local s = (cc > 0 and 1 + cc * 0.1 or 0) + (hp < 0.25 and 1.5 or 0) + 1 - hp + math.min(press, 3) * 0.045
@@ -113,7 +113,7 @@ hb.SUPPORT = {
 		end
 		local sw = hb.find_ab(hero, {"dazzle_shadow_wave_dc", "dazzle_shadow_wave"}, allow_fn)
 		if sw and hb.ready_ok(hero, sw, ctx) then
-			local a = hb.aid_target(hero, ctx, hb.ab_range(hero, sw, 800), 0.80, nil, true)
+			local a = hb.aid_target(hero, ctx, hb.ab_range(hero, sw, 800), 0.80, nil, true, fight.can_heal)
 			if a then return hb.cast_tgt(sw, a, ctx) end
 		end
 		return false
@@ -126,7 +126,7 @@ hb.SUPPORT = {
 		end
 		local pf = hb.find_ab(hero, {"oracle_purifying_flames_dc", "oracle_purifying_flames"}, allow_fn)
 		if pf and hb.ready_ok(hero, pf, ctx) then
-			local a = hb.aid_target(hero, ctx, hb.ab_range(hero, pf, 850), 0.83, nil, true)
+			local a = hb.aid_target(hero, ctx, hb.ab_range(hero, pf, 850), 0.83, nil, true, fight.can_heal)
 			if a and (hb.protected(a) or hb.has_mod(a, "modifier_oracle_fates_edict") or hb.has_mod(a, "modifier_oracle_fates_edict_dc")) then
 				return hb.cast_tgt(pf, a, ctx)
 			end

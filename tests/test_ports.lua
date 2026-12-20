@@ -101,3 +101,57 @@ do
 end
 
 print("craft receipts, component starts and amplifier locations OK")
+
+do
+	local env={fight={},Entities={Contains=function(u) return u~=0 end},Enum={},NPC={}}
+	run(cut("function fight.can_heal","function hb.oracle"),env)
+	assert(env.fight.can_heal(1) and not env.fight.can_heal(0))
+	env.Enum.ModifierFunction={MODIFIER_PROPERTY_DISABLE_HEALING=7}
+	env.NPC.GetModifierProperty=function(u,prop) assert(prop==7) return u==1 and 1 or 0 end
+	assert(not env.fight.can_heal(1) and env.fight.can_heal(2))
+	env.NPC.GetModifierProperty=error
+	assert(env.fight.can_heal(1))
+end
+
+do
+	local env={rd={},sent={[10]=1},Entity={GetIndex=function() return 10 end},Entities={Contains=yes},
+		NPC={HasModifier=no},fight={is_ab=yes,has_relic=function(_,name) return name=="shukuchi" end}}
+	run(cut("function rd.shukuchi_ready","function fight.reactive_defense_tick"),env)
+	local ready=env.rd.shukuchi_ready
+	assert(not ready(1,10,4.9) and ready(1,10,5))
+	env.NPC.HasModifier=yes
+	assert(not ready(1,10,6))
+	env.NPC.HasModifier,env.NPC.GetModifier=no,yes
+	env.Modifier={GetAbility=function() return 2 end}
+	env.Ability={GetCooldown=function() return 1 end}
+	assert(not ready(1,10,6))
+end
+
+do
+	local env={rd={shared={}},origin=function() return 0,0 end, special=function() return 0 end,
+		dist=function(x,y,a,b) return math.sqrt((x-a)^2+(y-b)^2) end,
+		Entity={GetAbsOrigin=function() return {z=0} end}, NPC={HasModifier=no},
+		hb={find_ab=function(_,names) if names[1]=="ursa_earthshock" then return 1 end end,
+			ready_ok=yes, hero_forward=function() return 1,0 end, unsafe=no, mc_open=yes, cast_nt=yes},
+		fight={safe_dash=yes,has_relic=no,volley_target=yes,elite=no}}
+	run(cut("function hb.ursa(","function hb.troll_warlord("),env)
+	local c={units={{x=250,y=0},{x=550,y=0}},mana=1}
+	local hop=env.hb.ursa
+	assert(hop(1,c))
+	env.rd.shared.dc_dodger_pending=true
+	assert(not hop(1,c))
+	env.rd.shared.dc_dodger_pending=false
+	c.units[2].vx=400
+	assert(not hop(1,c))
+	env.fight.elite=yes
+	assert(hop(1,c))
+	c.kiting=true
+	assert(not hop(1,c))
+	c.kiting=false
+	env.hb.mc_open=no
+	assert(not hop(1,c))
+	env.hb.mc_open,env.hb.hero_forward=yes,no
+	assert(not hop(1,c))
+end
+
+print("heal immunity, Shukuchi cooldown and Earthshock prediction OK")

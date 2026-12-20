@@ -22,7 +22,7 @@ function hb.ursa(hero, ctx, allow_fn)
 			return hb.cast_nt(op, ctx)
 		end
 	end
-	local es = hb.find_ab(hero, {"ursa_earthshock"}, allow_fn)
+	local es = hb.find_ab(hero, {"ursa_earthshock", "ursa_earthshock_dc"}, allow_fn)
 	if es and hb.ready_ok(hero, es, ctx) then
 		local fx, fy = hb.hero_forward(hero)
 		if fx then
@@ -31,12 +31,23 @@ function hb.ursa(hero, ctx, allow_fn)
 			local hop = special(es, {"hop_distance"})
 			if hop <= 0 then hop = 250 end
 			local lx, ly = hx + fx * hop, hy + fy * hop
-			local n_l, sc_l = hb.enemies_in(units, lx, ly, radius - 16)
-			if (n_l >= 2 or sc_l >= 2.0 or (n_l >= 1 and ctx.focus and dist(lx, ly, ctx.focus.x, ctx.focus.y) <= radius - 16)) and not hb.unsafe(ctx, lx, ly) then
-				return hb.cast_nt(es, ctx)
+			if ctx.no_dash or ctx.kiting or ctx.exit_rush or ctx.dodge_pending or rd.shared.dc_dodger_pending or ctx.dodge_only then return false end
+			local dt = special(es, {"hop_duration"})
+			if dt <= 0 then dt = 0.25 end
+			if hb.unsafe(ctx, lx, ly) or not fight.safe_dash(ctx, lx, ly, false, dt) then return false end
+			local pos = Entity.GetAbsOrigin(hero)
+			if not pos or not hb.mc_open(lx, ly, pos.z) then return false end
+			local dirty = fight.has_relic(hero, "dirty_claws")
+			local count, elite, primed = 0, false, false
+			for _, u in ipairs(units) do
+				if fight.volley_target(u) and dist(lx, ly, u.x + (u.vx or 0) * dt, u.y + (u.vy or 0) * dt) <= radius - 16 then
+					count = count + 1
+					elite = elite or fight.elite(u)
+					if dirty and (NPC.HasModifier(u.npc, "modifier_ursa_fury_swipes_damage_increase_dc")
+						or NPC.HasModifier(u.npc, "modifier_ursa_fury_swipes_damage_increase")) then primed = true end
+				end
 			end
-		elseif hb.enemies_in(units, hx, hy, 385) >= 1 then
-			return hb.cast_nt(es, ctx)
+			if elite or count >= 2 or (primed and (ctx.mana or 0) >= 0.48) then return hb.cast_nt(es, ctx) end
 		end
 	end
 	return false

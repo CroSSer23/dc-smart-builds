@@ -1,3 +1,13 @@
+function fight.can_heal(unit)
+	if not unit or not Entities.Contains(unit) then return false end
+	local prop = Enum.ModifierFunction and Enum.ModifierFunction.MODIFIER_PROPERTY_DISABLE_HEALING
+	if prop and NPC.GetModifierProperty then
+		local ok, blocked = pcall(NPC.GetModifierProperty, unit, prop)
+		if ok and type(blocked) == "number" and blocked > 0 then return false end
+	end
+	return true
+end
+
 function hb.oracle(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
@@ -36,7 +46,7 @@ function hb.oracle(hero, ctx, allow_fn)
 				or hb.has_mod(u, "modifier_oracle_false_promise_timer") or hb.has_mod(u, "modifier_oracle_false_promise_timer_dc")
 			local score = 1 - a.hp + math.min(0.18, a.drop * 0.65) + math.min(3, a.near) * 0.035
 			local recent = pend and pend.unit == u
-			if heal and a.d <= er + 40 and (covered or promised) and (a.hp < 0.83 or promised or a.drop > 0.04) then
+			if heal and a.d <= er + 40 and fight.can_heal(u) and (covered or promised) and (a.hp < 0.83 or promised or a.drop > 0.04) then
 				if not (flint and recent and a.hp > 0.54 and not promised and a.drop < 0.04) then
 					local sc = score + (promised and 0.8 or 0) + (a.hp < 0.27 and 0.45 or 0)
 					if not best or sc > best then ally, best = u, sc end
@@ -45,7 +55,7 @@ function hb.oracle(hero, ctx, allow_fn)
 				local n = reflect and hb.enemies_in(units, a.x, a.y, 900) or 0
 				local pressure = a.near > 0 or a.drop >= 0.02
 				local paired = heal and a.d <= er and (NPC.GetMana(hero) or 0) >= (Ability.GetManaCost(fe) or 0) + (Ability.GetManaCost(pf) or 0)
-				if (a.hp < 0.74 and (pressure or paired or flint)) or (reflect and pressure and (n >= 3 or ctx.big)) then
+				if (a.hp < 0.74 and (pressure or ((paired or flint) and fight.can_heal(u)))) or (reflect and pressure and (n >= 3 or ctx.big)) then
 					local sc = score + math.min(n, 5) * 0.042 + (a.hp < 0.38 and 0.7 or 0)
 					if not need or sc > need then shield, need = u, sc end
 				end
@@ -69,12 +79,12 @@ function hb.oracle(hero, ctx, allow_fn)
 		local rows = hb.trows(hero, ctx)
 		local bx, by, bs
 		for _, a in ipairs(rows) do
-			if a.hp < 0.55 and a.d <= rng + reach then
+			if a.hp < 0.55 and a.d <= rng + reach and fight.can_heal(a.unit) then
 				local f = math.min(1, rng / math.max(1, a.d))
 				local px, py = hx + (a.x - hx) * f, hy + (a.y - hy) * f
 				local score = 1 - a.hp
 				for _, b in ipairs(rows) do
-					if b.hp < 0.88 and dist(px, py, b.x, b.y) <= reach then score = score + 1 - b.hp + (b.drop > 0 and 0.25 or 0) end
+					if b.hp < 0.88 and fight.can_heal(b.unit) and dist(px, py, b.x, b.y) <= reach then score = score + 1 - b.hp + (b.drop > 0 and 0.25 or 0) end
 				end
 				if not bs or score > bs then bs, bx, by = score, px, py end
 			end

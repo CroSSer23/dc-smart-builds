@@ -56,6 +56,10 @@ function fight.cast_spell(ability, ctx)
 		and ctx.kiting == true and not ctx.dodge_only then return false end
 	local hero = ctx.hero
 	if not ready(hero, ability) or NPC.HasState(hero, SILENCED) or #ctx.units == 0 or fight.ward_lethal(ability, ctx) then return false end
+	if ctx.dodge_only then
+		local name = Ability.GetName(ability)
+		if name == "ursa_earthshock" or name == "ursa_earthshock_dc" then return false end
+	end
 	if ctx.tag == "dc_selfplay" and ((ctx._brain_declined and fight.managed_spell(Ability.GetName(ability) or "") and fight.opt_on("dc_brain_only_ui")) or fight.hold_damage(ability, ctx)) then return false end
 	if ctx.boss_fight and not fight.boss_spell_ok(ctx, ability, fight.cast_delay(ability, 0)) then return false end
 	local info = fight.spell_info(ability)

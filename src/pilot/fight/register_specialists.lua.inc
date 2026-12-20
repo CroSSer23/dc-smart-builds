@@ -5,6 +5,7 @@ hb.DISPATCH.snapfire = hb.snapfire
 hb.DISPATCH.techies  = hb.techies
 do
 	local owned = {
+		ursa = {"ursa_earthshock", "ursa_earthshock_dc"},
 		axe = {"axe_counter_helix", "axe_counter_helix_dc"},
 		gyrocopter = {"gyrocopter_flak_cannon", "gyrocopter_flak_cannon_dc", "gyrocopter_call_down", "gyrocopter_call_down_dc", "gyrocopter_homing_missile", "gyrocopter_homing_missile_dc", "gyrocopter_rocket_barrage", "gyrocopter_rocket_barrage_dc"},
 		kunkka = {"kunkka_torrent", "kunkka_torrent_dc", "kunkka_ghostship", "kunkka_ghostship_dc", "kunkka_tidal_wave", "kunkka_tidal_wave_dc", "kunkka_tidebringer", "kunkka_tidebringer_dc"},
