@@ -74,15 +74,13 @@ local function optional_step(hero)
 		for _, op in ipairs(outposts) do
 			if not outpost_done(op) then all_ops_done = false break end
 		end
-		if all_ops_done and run.channel_wait then
+		if all_ops_done then
 			run.channel_wait = nil
-			__reset_pchan(1.0)
-			log("outpost: all done -> drop channel wait")
+			__reset_pchan(4)
 		end
 		if not all_ops_done and __hero_channel_like(hero) then
-			local hp_ch_now = hp_frac(hero)
-			local foes_now = ui.fight:Get() and fight.enemies(hero, pos, 520) or {}
-			if hp_ch_now <= 0.32 or #foes_now >= 10 or (#foes_now >= 6 and hp_ch_now <= 0.62) then
+			local unsafe, hp_ch_now, foes_now = plates.interact.channel_unsafe(hero, pos)
+			if unsafe then
 				__reset_pchan()
 				run.channel_wait = nil
 				run.outpost_abort_at = now()
@@ -99,36 +97,16 @@ local function optional_step(hero)
 				move_to(away, false)
 				return true
 			end
-			if run.channel_wait then
-				run.channel_wait.was_chan = true
-				run.channel_wait.chan_start = run.channel_wait.chan_start or now()
-			end
 			set_task("optional", "channel")
 			return true
 		end
-		if run.channel_wait and run.channel_wait.was_chan and run.channel_wait.npc then
-			local cw_prev = run.channel_wait
-			local chan_dur = now() - (cw_prev.chan_start or now())
-			run.channel_wait = nil
-			if __reset_pchan then __reset_pchan() end
-			local cp_ok = Entities.Contains(cw_prev.npc)
-			if cp_ok then
-				log("outpost: channel end", string.format("idx=%d dur=%.1f done=%s mod=%s", Entity.GetIndex(cw_prev.npc), chan_dur,
-					tostring(outpost_done(cw_prev.npc)), tostring(NPC.HasModifier(cw_prev.npc, "modifier_dark_carnival_channel_outpost_complete"))))
-			end
-			if chan_dur >= 2.2 and not NPC.IsStunned(hero) then
-				run.obj_done = run.obj_done or {}
-				run.obj_done[cw_prev.npc] = true
-				if cp_ok then log("outpost: done via chan", string.format("idx=%d dur=%.1f", Entity.GetIndex(cw_prev.npc), chan_dur)) end
-			end
-		end
-		local spell = shared.hero_spell(hero, "ability_dark_carnival_channel_outpost")
-			or shared.hero_spell(hero, "ability_capture")
 		local op_done = outpost_done
 		local party_on = not ui.party_roles or ui.party_roles:Get()
 		local inc_ops = {}
 		for _, op in ipairs(outposts) do
-			if not op_done(op) then inc_ops[#inc_ops + 1] = op end
+			if not op_done(op) and not plates.interact.deferred(op)
+				and not (Enum.ModifierState.MODIFIER_STATE_UNSELECTABLE and NPC.HasState(op, Enum.ModifierState.MODIFIER_STATE_UNSELECTABLE))
+				and not NPC.HasState(op, Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME) then inc_ops[#inc_ops + 1] = op end
 		end
 		local free = nil
 		for _, op in ipairs(inc_ops) do
@@ -158,83 +136,11 @@ local function optional_step(hero)
 		if free then
 			run.op_target = free
 			local fpos = Entity.GetAbsOrigin(free)
-			local d = (fpos - pos):Length2D()
-			local t_now = now()
-			local hp_ch = hp_frac(hero)
-			local cw = run.channel_wait
-			if cw and cw.npc == free and cw.hp0 and not NPC.IsChannellingAbility(hero)
-				and Entity.GetHealth(hero) < math.min(cw.hp0 - 0.12 * cw.maxhp, 0.52 * cw.maxhp) then
-				run.channel_wait, cw = nil, nil
-				local foes_h = ui.fight:Get() and fight.enemies(hero, pos, 900) or {}
-				log("outpost: under fire, no channel", #foes_h)
-				if #foes_h > 0 then
-					combat_step(hero, foes_h, nil, 1.2, fpos)
-					set_task("optional", "outpost_clear")
-					return true
-				end
-			end
-			if cw and cw.npc == free and t_now < cw.until_t and d <= 480 and hp_ch >= 0.28 then
+			if (fpos - pos):Length2D() > 200 then
+				objective_walk(hero, fpos, 125, {smooth_walk = true})
 				set_task("optional", "channel")
 				return true
 			end
-			if d > 380 then
-				objective_walk(hero, fpos, 260, {smooth_walk = true})
-				set_task("optional", "channel")
-				return true
-			end
-			local near_mobs = ui.fight:Get() and fight.enemies(hero, fpos, 650) or {}
-			local oc = run.op_clear
-			if #near_mobs == 0 or not oc or oc.npc ~= free then
-				oc = {npc = free, t = t_now}
-				run.op_clear = oc
-			end
-			if #near_mobs > 0 and t_now - oc.t < 8 then
-				run.channel_wait = nil
-				combat_step(hero, near_mobs, nil, 1.2, fpos)
-				set_task("optional", "outpost_clear")
-				return true
-			end
-			local can_spell = spell ~= nil and Ability.IsCastable(spell, NPC.GetMana(hero))
-			if d > 165 and not (can_spell and d <= 220) and not stalled(pos, fpos, 1.8) then
-				move_to(fpos, false)
-				run.channel_wait = {npc = free, until_t = t_now + 0.45}
-				set_task("optional", "channel")
-				return true
-			end
-			run.op_tries = run.op_tries or {}
-			local tries = (run.op_tries[free] or 0) + 1
-			run.op_tries[free] = tries
-			local op_idx = Entity.GetIndex(free)
-			if tries >= 7 then
-				run.obj_done = run.obj_done or {}
-				run.obj_done[free] = true
-				run.channel_wait = nil
-				Log.Write(string.format("[SelfPlay] outpost: %d попыток без сигнала завершения — считаем захваченным, идём дальше", tries - 1))
-				log("outpost: done via tries", string.format("idx=%d", op_idx))
-				set_task("optional", "outpost")
-				return true
-			end
-			run.last_move = nil
-			local mode_lbl = "interact43"
-			if tries == 1 or tries == 5 then
-				if not order_interact(free) then
-					order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, free, nil, nil, true)
-					mode_lbl = "attack_fb"
-				end
-			elseif (tries == 2 or tries == 6) and can_spell then
-				Ability.CastTarget(spell, free, false, ext.enabled(), true, TAG)
-				mode_lbl = Ability.GetName(spell) or "cast_capture"
-			elseif tries == 2 or tries == 4 then
-				if tries == 4 and d > 105 then move_to(fpos, false) end
-				order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, free, nil, nil, true)
-				mode_lbl = "attack"
-			else
-				order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_TARGET, free, nil, nil, true)
-				mode_lbl = "move_target"
-			end
-			log("channel: outpost", mode_lbl, string.format("idx=%d d=%.0f try=%d", op_idx, d, tries))
-			run.channel_wait = {npc = free, until_t = t_now + 1.6, hp0 = Entity.GetHealth(hero), maxhp = math.max(1, Entity.GetMaxHealth(hero))}
-			set_task("optional", "channel")
-			return true
+			return plates.interact.begin(hero, free, "outpost")
 		end
 	end

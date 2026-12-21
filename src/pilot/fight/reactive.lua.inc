@@ -14,6 +14,15 @@ function rd.shukuchi_ready(hero, item, t)
 	return true
 end
 
+function fight.shukuchi(hero, tag, push)
+	if NPC.HasState(hero, MUTED) then return false end
+	local name = "item_dark_carnival_souvenir_activator"
+	local it = NPC.GetItemByIndex(hero, 16)
+	if not it or Ability.GetName(it) ~= name then it = NPC.GetItem(hero, name, false) end
+	local t = GameRules.GetGameTime()
+	return rd.shukuchi_ready(hero, it, t) and rd.try_item_self(hero, {[name] = it}, name, t, NPC.GetMana(hero) or 0, tag, push == true, "dodge shukuchi") or false
+end
+
 function fight.reactive_defense_tick(hero, tag, push, opts)
 	if not hero or not Entities.Contains(hero) or not Entity.IsAlive(hero) or Entity.IsDormant(hero) then return false end
 	local t = GameRules.GetGameTime()

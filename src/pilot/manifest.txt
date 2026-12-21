@@ -102,6 +102,7 @@ dodger/crowding.lua.inc
 dodger/escape_paths.lua.inc
 dodger/timing.lua.inc
 dodger/casting.lua.inc
+dodger/saves.lua.inc
 dodger/filter.lua.inc
 dodger/tick.lua.inc
 dodger/commit.lua.inc
@@ -143,6 +144,7 @@ combat/movement.lua.inc
 combat/commit.lua.inc
 combat/abilities.lua.inc
 objectives/targets.lua.inc
+objectives/interactions.lua.inc
 objectives/party.lua.inc
 objectives/optional.lua.inc
 objectives/crystals.lua.inc

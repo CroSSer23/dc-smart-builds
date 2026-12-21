@@ -151,6 +151,12 @@ function rd.guard_step(hero, inv, units, t, push, tag)
 	return false
 end
 
+function fight.guard_step(hero, t, tag, push)
+	if NPC.IsStunned(hero) or NPC.HasState(hero, MUTED) or NPC.HasState(hero, HEXED) or NPC.HasState(hero, INVULNERABLE)
+		or NPC.HasState(hero, OUT_OF_GAME) or fight.busy(hero) then return false end
+	return rd.guard_step(hero, rd.scan_inv(hero), fight.enemies(hero, Entity.GetAbsOrigin(hero), 1150), t, push == true, tag)
+end
+
 function rd.sample(idx, t, hp_frac, ignore_burst)
 	local b = rd.hist[idx]
 	if not b then

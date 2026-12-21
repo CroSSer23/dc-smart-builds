@@ -117,7 +117,7 @@ assert(plates.make_gap(hero, pt(0, 0), {}, 1, 150, true, false) == false and mg_
 local brain_calls = 0
 local bo_env = {
 	opts = {breakout = true}, hkl = "npc_dota_hero_axe", ctx = {}, spell_user_enabled = yes, log = function() end,
-	run = {}, now = function() return 3 end,
+	run = {}, now = function() return 3 end, ext = {pt_on_cast = function() end},
 	fight = {hero_brain_step = function() brain_calls = brain_calls + 1 return true, 0.2 end}
 }
 local function breakout_block()

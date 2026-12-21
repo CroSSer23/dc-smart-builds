@@ -65,6 +65,10 @@ function D.tick(hero, ctx)
 	end
 	def.manual_roshan = D.manual_roshan(ctx, hx, hy, def.gt)
 	if D.yield_manual(hero, ctx, def) then __require("assets.dc_grapple").cancel() return false end
+	if __require("assets.dc_grapple").busy(hero, def.gt) then
+		D.active, D.state = true, "escape"
+		return true
+	end
 	if def.manual_roshan and D.commit and not D.roshan_path(def, hx, hy, D.commit.x, D.commit.y) then
 		D.commit, last_move_x, last_move_y = nil, nil, nil
 	end
@@ -144,6 +148,12 @@ function D.tick(hero, ctx)
 	end
 
 	if ctx and ctx.mirana_enabled and can_walk and D.mirana_stop(hero, q, def) then return true end
+	if ctx and ctx.exit_shot and (q.outside_safe or q.spread or q.danger > 0)
+		and ctx.exit_shot(hero, def.gt, "dc_selfplay") then
+		D.commit, D.pending, last_move_x, last_move_y = nil, nil, nil, nil
+		D.state, D.last_reason, D.active = "escape", ctx.exit_reason or "release_sharpshooter", true
+		return true
+	end
 	local track = q.tracking_soon
 	if track then
 		local original = filter_fn
@@ -168,6 +178,14 @@ function D.tick(hero, ctx)
 	b_mult = nearby_barrage
 	local spot_sz, spot_d = nearest_spotlight(hx, hy)
 	D.light_source = spot_sz
+	if ctx and ctx.cookie_enabled and not rush_door then
+		if D.cookie_until and def.gt < D.cookie_until then
+			D.active, D.state = true, "escape"
+			return true
+		end
+		if not (track or spot_sz or q.outside_safe or ctx_reason == "pchan" or NPC.IsChannellingAbility(hero))
+			and #HAZ.active_list() > 0 and D.cookie_save(hero, hpos, def, q, ctx, live_lat) then return true end
+	end
 
 	local finishing_commit = false
 	if D.commit and q.danger <= 0 and not q.outside_safe then
@@ -243,6 +261,18 @@ function D.tick(hero, ctx)
 	end
 	D.recentering = spotlight_drift or q.outside_safe
 	D.moving_light = spot_sz ~= nil and (spot_sz.vx or 0)^2+(spot_sz.vy or 0)^2 > 45^2
+	if spot_sz and D.recentering and ctx and ctx.exit_shot and ctx.exit_shot(hero, def.gt, "dc_selfplay") then
+		D.commit, D.state, D.last_reason, D.active = nil, "escape", ctx.exit_reason or "release_sharpshooter", true
+		return true
+	end
+	if spot_sz and ctx then
+		D.light_until = def.gt + 0.40
+		if D.recentering and ctx.stop_kisses and ctx.stop_kisses(hero, def.gt) then
+			D.commit, last_move_x, last_move_y = nil, nil, nil
+			D.state, D.last_reason, D.active, D.issued_step = "escape", "spotlight_stop_kisses", true, true
+			return true
+		end
+	end
 
 	if q.danger <= 0 and not q.outside_safe and can_walk then
 		local flying_w, spawn_w, w_ax, w_ay = collect_wheels(def.gt)
@@ -314,6 +344,14 @@ function D.tick(hero, ctx)
 			q.spread = math.min(gap,def.ms*track.tti)
 			q.anti_clump, q.track_tti, q.allies = track.hz.anti_clump, track.tti, allies
 		end
+	end
+	if spot_sz and ctx and ctx.lifesteal and not (track or q.outside_safe or q.spread or (D.moving_light and D.recentering))
+		and D.light_attack_ok(hero, spot_sz, hx, hy)
+		and q.danger <= 0 and not (ctx_reason == "pchan" or NPC.IsChannellingAbility(hero))
+		and ctx.lifesteal(hero, hpos, def.gt, spot_sz) then
+		D.commit, last_move_x, last_move_y = nil, nil, nil
+		D.state, D.last_reason, D.active = "lifesteal", "spotlight_satanic", true
+		return true
 	end
 	if q.danger <= 0 and not q.outside_safe and not q.spread and not spotlight_drift then
 		if HAZ.gaze_at and not rush_door and not spot_sz and can_walk and ctx_reason == "ok"

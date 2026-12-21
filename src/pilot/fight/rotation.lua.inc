@@ -135,6 +135,9 @@ function rd.reset()
 	rd.next_cycle, rd.rearm, rd.guard_t = 0, nil, -99
 	rd.hist = {}
 	rd.spell_c = nil
+	rd.wind_owner, rd.wind_at, rd.wind_next = nil, nil, nil
+	if rd.shared then rd.shared.ally_cyclone_until = nil end
+	rd.box = {samples = {}}
 end
 
 function rd.ext_armlet_active(iname, t)

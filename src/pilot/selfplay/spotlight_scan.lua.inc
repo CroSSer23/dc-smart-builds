@@ -1,3 +1,56 @@
+function spot.cog_room()
+	return run.encounter == "combat_15_cogliacci" or run.encounter == "combat_16_cogliacci_transformed"
+		or (run.encounter or ""):find("ringmaster", 1, true) ~= nil
+end
+
+function spot.publish_boss(t)
+	local boss = spot.boss
+	shared.boss_active_at = os.clock()
+	if not (run.in_airlock or run.boss_killed or run.backstage_open) and boss
+		and Entity.IsEntity(boss) and Entities.Contains(boss) and Entity.IsAlive(boss) and not Entity.IsDormant(boss) then
+		local ok, name = pcall(NPC.GetUnitName, boss)
+		if ok and type(name) == "string" and name ~= "" and spot.is_stage_boss(boss, name) then
+			shared.stage_boss, shared.boss_active_name = boss, name
+			if spot.cog_room() and (name == "npc_dota_boss_cogliacci" or name == "npc_dota_practice_cogliacci") then
+				local id = run.cog_identity or {}
+				if id.room ~= run.encounter or id.npc ~= boss or t < id.at then id.light = nil end
+				id.room, id.name, id.at, id.npc = run.encounter, name, t, boss
+				local hp, cap = Entity.GetHealth(boss), Entity.GetMaxHealth(boss)
+				id.low = hp and cap and cap > 0 and hp > 0 and hp <= cap * 0.05
+				run.cog_identity = id
+			else run.cog_identity = nil end
+			return
+		end
+	end
+	shared.stage_boss = nil
+	local id = run.cog_identity
+	if id and id.room == run.encounter and t >= id.at and t - id.at <= 9
+		and not (run.in_airlock or run.boss_killed or run.backstage_open or run.final_transition) then
+		if spot.active or shared.dc_spotlight_active then
+			id.light = t
+			shared.boss_active_name = id.name
+			return
+		end
+		if id.light and t >= id.light and t - id.light <= 0.85 then
+			shared.boss_active_name = id.name
+			return
+		end
+	else run.cog_identity = nil end
+	shared.boss_active_name = nil
+end
+
+function spot.final_quiet(hero, t)
+	local id = run.cog_identity
+	if not id or not id.low or id.room ~= "combat_16_cogliacci_transformed" or id.room ~= run.encounter
+		or t < id.at or t - id.at > 9 or run.in_airlock or run.backstage_open or run.in_vestibule
+		or run.boss_killed or run.minigame or run.dialog or spot.active or shared.dc_spotlight_active
+		or shared.dc_dodger_pending or not ui.fight:Get() or backstage_open() then return false end
+	if id.npc and Entity.IsEntity(id.npc) and Entity.IsAlive(id.npc) and not Entity.IsDormant(id.npc) then return false end
+	local p = Entity.GetAbsOrigin(hero)
+	if not p or #fight.enemies(hero, p, 3400) > 0 or spot.find_any_boss(hero, p) then return false end
+	return true
+end
+
 function spot.scan(hero, t)
 	for k, h in pairs(spot.hooks) do
 		if t > h.ends then spot.hooks[k] = nil end

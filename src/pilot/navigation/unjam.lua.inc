@@ -112,6 +112,7 @@ function plates.bex_exit_cover(hero, units, goal, t, slack, hp)
 	ctx.max_cast_point, ctx.danger_fn = 0.36, shared.danger_at
 	local state, cp = fight.bex_cover(hero, ctx, goal)
 	if state ~= "cast" then return false end
+	ext.pt_on_cast(hero, cp or 0)
 	run.bex_cover_at, run.next_order, run.last_move = t, t + (cp or 0.30) + 0.085, nil
 	return true
 end
@@ -128,6 +129,7 @@ function plates.arc_cover(hero, units, t, slack, hp, boxed, step)
 	if boxed then cast, cp = fight.aw_overlap(hero, ctx, PILOT.spell_ok) end
 	if not cast then cast, cp = fight.aw_peel(hero, ctx, PILOT.spell_ok) end
 	if not cast then return false end
+	ext.pt_on_cast(hero, cp or 0)
 	run.next_order, run.last_move = t + (cp or 0) + 0.10, nil
 	return true
 end
@@ -147,6 +149,7 @@ function plates.sb_exit_cover(hero, pos, goal, t)
 	end
 	local cast, cp = fight.sb_exit(hero, ctx, goal, PILOT.spell_ok, route)
 	if not cast then return false end
+	ext.pt_on_cast(hero, cp or 0)
 	run.sb_exit_cast = t + (cp or 0) + 0.13
 	run.next_order, run.last_move, run.path = run.sb_exit_cast, nil, nil
 	return true
@@ -167,6 +170,7 @@ function plates.axe_exit_cover(hero, goal, t, slack, hp, units)
 	ctx.exit_rush, ctx.kiting, ctx.max_cast_point, ctx.danger_fn = true, true, 0.36, shared.danger_at
 	local sent, cp = fight.axe_escape(hero, ctx, goal, slack, PILOT.spell_ok)
 	if not sent then return false end
+	ext.pt_on_cast(hero, cp or 0)
 	local delay = (cp or 0) + 0.085
 	if fight.last_cast_nm == "axe_culling_blade_dc" then delay = math.max(delay, 0.33) end
 	run.axe_exit_until, run.next_order, run.last_move = t + delay, t + delay, nil
@@ -189,9 +193,11 @@ function plates.techies_depart(hero, goal, t, roshan)
 		return plates.cm_exit_guard(hero, pos, prep) and plates.cm_exit_safe(hero, pos, dest, eta)
 			and spot.landing_safe(hero, dest.x, dest.y, eta, false)
 	end
-	if not fight.techies_depart(hero, goal, t, "dc_selfplay", PILOT.spell_ok, safe) then return false end
+	local eta, _, cp = fight.techies_depart(hero, goal, t, "dc_selfplay", PILOT.spell_ok, safe)
+	if not eta then return false end
 	run.next_order, run.last_move, run.swing = t + 0.12, nil, nil
 	run.walk_direct, run.walk_detour, run.path, run.nav_stick = nil, nil, nil, nil
+	ext.pt_on_cast(hero, cp)
 	return true
 end
 
@@ -237,6 +243,7 @@ function plates.cm_depart(hero, goal, t, distance, slack, rush, cross, roshan, u
 	state.hold = t + delay + 0.055
 	run.next_order, run.next_think, run.last_move, run.swing = state.hold, state.hold, nil, nil
 	run.walk_direct, run.walk_detour, run.path, run.spot = nil, nil, nil, nil
+	ext.pt_on_cast(hero, delay)
 	log("cm_depart", why, string.format("d=%.0f", distance))
 	return true
 end

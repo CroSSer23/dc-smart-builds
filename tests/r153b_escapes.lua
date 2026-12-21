@@ -253,7 +253,7 @@ check("brain waits out a self cyclone order", function()
 end)
 
 check("no cast while stepping after a Mirana stop or during a push flight", function()
-	local env = {t = 100, dd = {last_reason = "stop_mirana"}}
+	local env = {t = 100, dd = {last_reason = "stop_mirana"}, shared = {}}
 	local gate = fragment("\t\t\t\t\tif dd.last_reason == \"stop_mirana\" or (dd.cm_until", "\t\t\t\t\tif ui.fight:Get() and t >= (run.next_dodge_cast", env, "return 'cast'\nend", HEAD)
 	assert(gate() == nil)
 	env.dd = {last_reason = "force_staff", cm_until = 100.3}

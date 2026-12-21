@@ -53,7 +53,7 @@ end)
 check("Wind Waker on an ally waits out a self cyclone", function()
 	local sh = {cyclone_until = 100.1}
 	local gate = fragment("\tlocal wn, cy = rd.wind_next or 0, sh.ally_cyclone_until or 0\n", "\tlocal item = NPC.GetItem(hero, \"item_wind_waker\"",
-		{rd = {shared = sh}, sh = sh}, "return 'cast'\nend", "return function(hero, t)\n")
+		{rd = {shared = sh}, sh = sh, Entity = {IsAlive = function() return true end}}, "return 'cast'\nend", "return function(hero, t)\n")
 	assert(gate("hero", 100) == false, "ally cyclone during self lift")
 	sh.cyclone_until = nil
 	assert(gate("hero", 100) == "cast")
@@ -89,26 +89,9 @@ check("push_log has no producer until a recent-log reader exists", function()
 	assert(shared.push_log == nil, "BossStats lines duplicated into the trace")
 end)
 
-check("a chest watch counts as an interaction only in its room and time", function()
-	local env = {t = 100, run = {encounter = "combat_3"}}
-	local function interaction() fragment("\trun.interaction = (run.channel_wait", "\tlocal hidx = Entity.GetIndex(hero)", env) return env.run.interaction end
-	local cw = {arrived = 99, started = 98, room = "combat_3"}
-	env.run.chest_watch = cw
-	assert(interaction() == cw, "live chest dropped")
-	env.run.encounter = "combat_4"
-	assert(interaction() == nil, "chest from another room")
-	env.run.encounter, cw.started = "combat_3", 80
-	assert(interaction() == nil, "stale chest watch")
-	env.run.chest_watch, env.run.channel_wait = nil, {hp0 = 1, until_t = 101}
-	assert(interaction() == env.run.channel_wait)
-	local mk = {run = {encounter = "combat_3"}, idx = 5, t = 100}
-	fragment("\t\tif not cw or cw.idx ~= idx then\n", "\t\tlocal is_elite = (cname ==", mk)
-	assert(mk.run.chest_watch.room == "combat_3", "chest watch without a room")
-end)
-
 check("game end clears the cyclone stamps", function()
 	local env = {run = {interaction = {}}, shared = {cyclone_until = 5, ally_cyclone_until = 6}}
-	fragment("\trun.cm_unpin_after, run.team_goal, run.last_combat_room, run.interaction = nil, nil, nil, nil\n", "\tif run.jr_room then", env)
+	fragment("\trun.cm_unpin_after, run.team_goal, run.last_combat_room, run.interaction, run.interact_retry = nil, nil, nil, nil, nil\n", "\tif run.jr_room then", env)
 	assert(env.run.interaction == nil)
 	assert(env.shared.cyclone_until == nil and env.shared.ally_cyclone_until == nil, "stamps survive the match")
 end)

@@ -2,21 +2,9 @@
 		local chest = pick_room_npc(function(name, n)
 			return is_backstage_chest(name, n, true)
 		end, 4200)
-		if chest and open_chest_npc(chest, true) then return true end
+		if chest and open_chest_npc(chest) then return true end
 	end
 	if run.in_airlock and (now() - (run.airlock_at or now())) < 70 then
-		if run.chest_watch then
-			local ok_ce, ce = false, nil
-			if Entity.Get then ok_ce, ce = pcall(Entity.Get, run.chest_watch.idx) end
-			if not (ok_ce and ce and Entities.Contains(ce) and Entity.IsAlive(ce)) then
-				run.opened_chests = run.opened_chests or {}
-				run.opened_chests[run.chest_watch.idx] = true
-				run.chest_watch = nil
-				run.chest_stick = nil
-				run.chest_loot_until = now() + 1.6
-				run.next_pickup_scan = 0
-			end
-		end
 		local _, r_al = plates.ally_info(hero)
 		local bc_range = (#r_al >= 2) and 900 or 2600
 		local t_bc = now()
@@ -38,7 +26,7 @@
 			end, bc_range)
 			if bonus_chest then run.chest_stick = {idx = Entity.GetIndex(bonus_chest), until_t = t_bc + 2.0} end
 		end
-		if bonus_chest and open_chest_npc(bonus_chest, false) then return true end
+		if bonus_chest and open_chest_npc(bonus_chest) then return true end
 		local loot_r = (t_bc < (run.chest_loot_until or 0)) and 1600 or 750
 		local early_drop, early_info = nearest_pickup(hero, loot_r, {fast = t_bc < (run.chest_loot_until or 0), check_path = true, include_physical = true})
 		if early_drop and early_info and plates.approach_pickup(hero, early_drop, early_info, 3.6) then

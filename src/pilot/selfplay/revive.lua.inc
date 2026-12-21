@@ -316,6 +316,7 @@ local function think(hero)
 		local mctx = fight.context(hero, fight.enemies(hero, Entity.GetAbsOrigin(hero), 1350), nil, TAG, ext.enabled())
 		local thrown, mcp = fight.marci_throw(hero, mctx, PILOT.spell_ok)
 		if thrown then
+			ext.pt_on_cast(hero, mcp or 0)
 			run.next_order, run.last_move = now() + (mcp or 0) + 0.1, nil
 			set_task("fight", "marci throw")
 			return
@@ -327,6 +328,7 @@ local function think(hero)
 		and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_SILENCED) and not NPC.IsStunned(hero) then
 		local saved, lcp = fight.legion_rescue(hero, fight.context(hero, {}, nil, TAG, ext.enabled()), PILOT.spell_ok)
 		if saved then
+			ext.pt_on_cast(hero, lcp or 0)
 			run.next_order, run.last_move = now() + (lcp or 0) + 0.1, nil
 			return
 		end
@@ -336,6 +338,11 @@ local function think(hero)
 		return
 	end
 	if handle_dialog(hero) then return end
+	if spot.final_quiet(hero, now()) then
+		run.cog_chase, run.boss_path = nil, nil
+		set_task("hold", "final result")
+		return
+	end
 	if Entity.IsAlive(hero) and not run.in_airlock and not run.in_vestibule and not backstage_open() and ui.fight:Get() and wants("DefeatBoss") and not run.survive_boss
 		and (now() - (run.last_order_t or 0)) > 4.0 and #fight.enemies(hero, Entity.GetAbsOrigin(hero), 3400) == 0 then
 		local pos_w = Entity.GetAbsOrigin(hero)

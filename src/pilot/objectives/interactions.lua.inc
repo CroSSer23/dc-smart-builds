@@ -1,0 +1,178 @@
+plates.interact = {}
+do
+local I = plates.interact
+local ELITE_CHEST = "npc_dota_dark_carnival_elite_chest"
+
+function I.deferred(target)
+	local retry = run.interact_retry and run.interact_retry[target]
+	return retry and retry.after > now()
+end
+
+local function chest_done(target, name)
+	if name == ELITE_CHEST and run.objectives and run.objectives.OpenEliteChest == true then return true end
+	if NPC.HasModifier(target, "modifier_dark_carnival_teleport_then_delete") then return true end
+	for _, m in ipairs(NPC.GetModifiers(target) or {}) do
+		local s = (Modifier.GetName(m) or ""):lower()
+		if s:find("_opened", 1, true) or s:find("_looted", 1, true) or s:find("_empty", 1, true)
+			or s:find("_claimed", 1, true) or s:find("_reward_given", 1, true) or s:find("_chest_used", 1, true)
+			or s:find("_complete", 1, true) or s:find("_chest_open$") then return true end
+	end
+	return false
+end
+
+function I.chest_available(target, name)
+	if not name or name:find("ringmaster_box", 1, true) or name:find("mystery_box", 1, true)
+		or name:find("thinker", 1, true) or name:find("shopkeeper", 1, true) then return false end
+	if not (name:find("chest", 1, true) or name:find("treasure", 1, true) or name:find("coffer", 1, true)
+		or name:find("strongbox", 1, true) or name == "npc_dota_crate" or name == "npc_dota_vase") then return false end
+	if I.deferred(target) or (run.opened_chests and run.opened_chests[Entity.GetIndex(target)]) then return false end
+	return not NPC.HasState(target, Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME) and not chest_done(target, name)
+end
+
+function I.cancel()
+	run.interaction, run.channel_wait, run.chest_watch = nil, nil, nil
+end
+
+local function capture_threat(hero)
+	if run.in_airlock or run.minigame or not ext.custom() then return nil end
+	local dd = run._dodger or __require("assets.dc_dodger")
+	return dd.objective_danger(hero, run._dctx and run._dctx.diff)
+end
+
+function I.channel_unsafe(hero, pos)
+	local hp = hp_frac(hero)
+	local foes = ui.fight:Get() and fight.enemies(hero, pos, 520) or {}
+	return hp <= 0.32 or #foes >= 10 or (#foes >= 6 and hp <= 0.62), hp, foes
+end
+
+function I.wait(hero, t)
+	local w = run.interaction
+	if not w then return false end
+	local chest = w.kind == "chest"
+	if hero ~= w.hero or not Entity.IsAlive(hero) or not ui.objectives:Get() or (not chest and not ui.optional:Get())
+		or t < w.start or (w.room and w.room ~= "" and run.encounter and run.encounter ~= "" and w.room ~= run.encounter)
+		or w.airlock ~= (run.in_airlock == true)
+		or (not chest and (run.backstage_open or spot.active)) then
+		I.cancel()
+		return false
+	end
+	local n = w.target
+	if not Entities.Contains(n) or not Entity.IsAlive(n) or (chest and chest_done(n, w.name))
+		or (not chest and outpost_done(n)) then
+		if chest then
+			run.opened_chests = run.opened_chests or {}
+			run.opened_chests[w.idx] = true
+			run.chest_stick, run.chest_loot_until, run.next_pickup_scan = nil, t + 2.6, 0
+		end
+		run.interact_retry[n] = nil
+		I.cancel()
+		return false
+	end
+	if (Entity.GetAbsOrigin(n) - Entity.GetAbsOrigin(hero)):Length2D() > 390 then I.cancel() return false end
+	local threat = capture_threat(hero)
+	if threat then
+		run.interact_retry[n].after = t + 2.6
+		log(chest and "chest: dodge" or "outpost: dodge", threat)
+		I.cancel()
+		__reset_pchan(0.85)
+		run.next_think, run.next_order = 0, 0
+		return false
+	end
+	if __hero_channel_like(hero) and I.channel_unsafe(hero, Entity.GetAbsOrigin(hero)) then
+		run.interact_retry[n].after = t + 3
+		log(chest and "chest: channel unsafe" or "outpost: channel unsafe", w.name)
+		I.cancel()
+		return false
+	end
+	if not chest and t - w.start >= 0.55 and not NPC.IsChannellingAbility(hero)
+		and Entity.GetHealth(hero) < math.min(w.hp - 0.12 * w.maxhp, 0.52 * w.maxhp) then
+		run.interact_retry[n].after = t + 3
+		log("outpost: under fire, no channel", w.name)
+		I.cancel()
+		return false
+	end
+	if __hero_channel_like(hero) then
+		w.seen, w.ended = true, nil
+	elseif w.seen then
+		w.ended = w.ended or t
+	end
+	if (w.ended and t - w.ended >= 0.4) or (t >= w.deadline and not NPC.IsChannellingAbility(hero)
+		and (not chest or not w.seen or t - w.start >= 6)) then
+		local retry = run.interact_retry[n]
+		if not chest then retry.after = t + 1.25 end
+		if retry.tries >= 3 then
+			retry.tries, retry.after = 0, t + 5
+			run.chest_stick = nil
+		end
+		log("interaction: retry, no completion", w.name)
+		I.cancel()
+		return false
+	end
+	if chest then set_task("chest") else set_task("optional", "channel") end
+	return true
+end
+
+function I.begin(hero, target, kind)
+	local t = now()
+	if run.interaction then return I.wait(hero, t) end
+	if I.deferred(target) or (kind == "outpost" and outpost_done(target)) then return false end
+	local chest = kind == "chest"
+	run.interact_retry = run.interact_retry or {}
+	local retry = run.interact_retry[target] or {tries = 0, after = 0}
+	run.interact_retry[target] = retry
+	if not chest and capture_threat(hero) then
+		retry.after = t + 1.25
+		return false
+	end
+	retry.tries = retry.tries + 1
+	local spell
+	if chest then
+		spell = shared.hero_spell(hero, "ability_dark_carnival_open_chest") or shared.hero_spell(hero, "ability_dark_carnival_channel_chest")
+	else
+		spell = shared.hero_spell(hero, "ability_dark_carnival_channel_outpost") or shared.hero_spell(hero, "ability_capture")
+	end
+	local sent = false
+	run.last_move, run.swing = nil, nil
+	if spell and (chest and retry.tries == 1 or not chest and retry.tries ~= 2) and Ability.IsCastable(spell, NPC.GetMana(hero)) then
+		sent = Ability.CastTarget(spell, target, false, ext.enabled(), true, TAG) ~= false
+	end
+	if not sent and chest and retry.tries ~= 2 then
+		sent = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_TARGET, target, Entity.GetAbsOrigin(target), nil, true)
+	end
+	if not sent then sent = order_interact(target) end
+	if not sent and chest and retry.tries == 2 then
+		sent = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_TARGET, target, Entity.GetAbsOrigin(target), nil, true)
+	end
+	if not sent then retry.after = t + 0.5 return false end
+	local w = {target = target, hero = hero, name = NPC.GetUnitName(target), idx = Entity.GetIndex(target), kind = kind,
+		hp = Entity.GetHealth(hero), maxhp = math.max(1, Entity.GetMaxHealth(hero)),
+		start = t, deadline = t + (chest and 1.15 or 6.6), room = run.encounter, airlock = run.in_airlock == true}
+	run.interaction = w
+	if chest then
+		run.chest_watch = w
+		set_task("chest")
+	else
+		run.channel_wait = w
+		set_task("optional", "channel")
+	end
+	return true
+end
+
+function I.chest(hero, target)
+	local name = NPC.GetUnitName(target)
+	if not I.chest_available(target, name) then return false end
+	local point = Entity.GetAbsOrigin(target)
+	set_task("chest")
+	if (point - Entity.GetAbsOrigin(hero)):Length2D() > 155 then
+		if not plates.watch_approach(hero, target, name) then return false end
+		walk_to(point, false)
+		return true
+	end
+	if (name == "npc_dota_crate" or name == "npc_dota_vase") and not Entity.IsSameTeam(hero, target)
+		and not NPC.HasState(target, Enum.ModifierState.MODIFIER_STATE_INVULNERABLE) then
+		attack(target)
+		return true
+	end
+	return I.begin(hero, target, "chest")
+end
+end

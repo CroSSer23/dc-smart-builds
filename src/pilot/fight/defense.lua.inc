@@ -134,8 +134,10 @@ end
 function fight.wind_ally(hero, t, tag, push)
 	local sh = rd.shared
 	local wn, cy = rd.wind_next or 0, sh.ally_cyclone_until or 0
-	if sh.in_airlock or sh.dc_spotlight_active or t < (sh.cyclone_until or 0) or (t < wn and wn - t < 1) or (t < cy and cy - t < 2) then return false end
-	rd.wind_next = t + 0.12
+	if sh.in_airlock or sh.dc_dodger_pending or sh.dc_spotlight_active or t < (sh.cyclone_until or 0) or (t < cy and cy - t < 2)
+		or not Entity.IsAlive(hero) then return false end
+	if rd.wind_owner == hero and t >= (rd.wind_at or 0) and t < wn then return false end
+	rd.wind_owner, rd.wind_at, rd.wind_next = hero, t, t + 0.12
 	local item = NPC.GetItem(hero, "item_wind_waker", false)
 	if not item then return false end
 	local slotted = false
@@ -143,6 +145,7 @@ function fight.wind_ally(hero, t, tag, push)
 		if NPC.GetItemByIndex(hero, i) == item then slotted = true break end
 	end
 	if not slotted then return false end
+	rd.wind_next = t + 0.03
 	local ok, beh = rd.item_ready(hero, item, t, NPC.GetMana(hero))
 	if not ok or not has(beh, B_UNIT) or NPC.IsStunned(hero) or NPC.HasState(hero, MUTED) or NPC.HasState(hero, HEXED)
 		or Entity.GetHealth(hero) < 0.35 * Entity.GetMaxHealth(hero) or fight.busy(hero) then return false end
@@ -158,8 +161,10 @@ function fight.wind_ally(hero, t, tag, push)
 		local q = H.query(x, y, t, function(hz, tti) return hz.wheel == true and hz.sh == "capsule" and tti <= horizon end, nil, unit, NPC.GetHullRadius(unit) or 24)
 		if q.count > 0 and q.primary and q.primary.wheel then return q.min_tti, q.primary end
 	end
+	local own, _, _, watch = fight.box_eta(hero, t)
+	if (own and own <= 1.1) or (not own and watch) then return false end
 	if wheel_q(p.x, p.y, hero, 0.85) then return false end
-	local best, score, hit, turn
+	local best, score, hit, turn, why
 	for _, a in ipairs(fight.heroes()) do
 		if a ~= hero and Entity.IsAlive(a) and not Entity.IsDormant(a) and Entity.GetTeamNum(a) == team and not NPC.IsIllusion(a)
 			and not NPC.HasState(a, INVULNERABLE) and not NPC.HasState(a, OUT_OF_GAME) and not NPC.IsChannellingAbility(a)
@@ -174,17 +179,17 @@ function fight.wind_ally(hero, t, tag, push)
 					if okf and type(ft) == "number" then face = math.max(0, math.min(0.36, ft)) end
 				end
 				local eta, lane = wheel_q(ap.x, ap.y, a, lead + face)
-				if eta and lane.ux and lane.uy then
-					local stuck = NPC.IsStunned(a) or NPC.HasState(a, rd.ROOTED)
-					local ms = stuck and 0 or (NPC.GetMoveSpeed(a) or 0)
-					local lateral = math.abs((ap.x - lane.x) * lane.uy - (ap.y - lane.y) * lane.ux)
-					local hull = NPC.GetHullRadius(a) or 24
-					if (stuck or lateral + ms * eta < (lane.w or 70) + hull) and eta > face + cp
-						and d + face * (NPC.IsRunning(a) and ms or 0) <= range then
-						local hp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
-						local value = 2 + (1 - hp) - eta
-						if not score or value > score then best, score, hit, turn = a, value, eta, face end
-					end
+				local stuck = NPC.IsStunned(a) or NPC.HasState(a, rd.ROOTED)
+				local ms = stuck and 0 or (NPC.GetMoveSpeed(a) or 0)
+				if eta and not (lane.ux and lane.uy and (stuck or math.abs((ap.x - lane.x) * lane.uy - (ap.y - lane.y) * lane.ux) + ms * eta
+					< (lane.w or 70) + (NPC.GetHullRadius(a) or 24))) then eta = nil end
+				local grab = fight.box_eta(a, t)
+				if not grab or grab <= 0 or grab > lead + face + 0.15 then grab = nil end
+				local when = eta or grab
+				if when and when > face + cp and d + face * (NPC.IsRunning(a) and ms or 0) <= range then
+					local hp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
+					local value = (eta and 2 or 1) + (1 - hp) - when
+					if not score or value > score then best, score, hit, turn, why = a, value, when, face, eta and "wheel" or "box" end
 				end
 			end
 		end
@@ -195,7 +200,153 @@ function fight.wind_ally(hero, t, tag, push)
 		return false
 	end
 	sh.ally_cyclone_until = t + turn + math.max(0.15, lead)
-	log("reactive", "wind_ally", "wheel", string.format("target=%d eta=%.3f", Entity.GetIndex(best), hit))
+	log("reactive", "wind_ally", why, string.format("target=%d eta=%.3f", Entity.GetIndex(best), hit))
+	return true
+end
+
+rd.box = {samples = {}}
+
+function rd.box_final()
+	local stage = rd.shared.run_stage
+	return stage == "combat_15_cogliacci" or stage == "combat_16_cogliacci_transformed"
+end
+
+function rd.box_airborne(hero)
+	if NPC.HasModifier(hero, "modifier_eul_cyclone") or NPC.HasModifier(hero, "modifier_wind_waker_cyclone") then return true end
+	if NPC.IsStunned(hero) or NPC.HasState(hero, INVULNERABLE) then
+		for _, mod in ipairs(NPC.GetModifiers(hero) or {}) do
+			if (Modifier.GetName(mod) or ""):find("cyclone", 1, true) then return true end
+		end
+	end
+	return false
+end
+
+function rd.box_lead()
+	local lag = 0
+	if NetChannel and NetChannel.GetAvgLatency then
+		for i = 0, 1 do
+			local ok, n = pcall(NetChannel.GetAvgLatency, i)
+			if ok and type(n) == "number" and n > 0 then lag = lag + n end
+		end
+	end
+	return 0.43 + math.min(lag, 0.22)
+end
+
+function fight.box_eta(unit, t)
+	if not rd.box_final() or not unit or not Entity.IsAlive(unit) then return end
+	local stage, id = rd.shared.run_stage, Entity.GetIndex(unit)
+	local s = rd.box.samples[id]
+	if not s or s.unit ~= unit or s.stage ~= stage or t < s.t then
+		s = {unit = unit, tracks = {}, stage = stage}
+		rd.box.samples[id] = s
+	elseif t - s.t < 0.03 then return s.eta, s.box, s.d, s.threat end
+	local h, team = Entity.GetAbsOrigin(unit), Entity.GetTeamNum(unit)
+	local tracks, eta, box, dist_b, threat = s.tracks, nil, nil, nil, false
+	for key, w in pairs(tracks) do
+		if t - w.seen > 4 then tracks[key] = nil end
+	end
+	for _, u in ipairs(NPCs.InRadius(h, 1050, team, Enum.TeamType.TEAM_ENEMY) or {}) do
+		if Entity.IsAlive(u) and not Entity.IsDormant(u) and NPC.GetUnitName(u) == "npc_dota_cogliacci_summon_box" then
+			local key = Entity.GetIndex(u)
+			if NPC.HasModifier(u, "modifier_dark_carnival_cogliacci_respawn_box") then
+				tracks[key] = nil
+			else
+				local p = Entity.GetAbsOrigin(u)
+				local d = (p - h):Length2D()
+				local w = tracks[key]
+				if not w or w.npc ~= u then
+					w = {npc = u, start = t, x = p.x, y = p.y, d = d, at = t, speed = 0, closing = 0}
+					tracks[key] = w
+				end
+				w.seen = t
+				local dt = t - w.at
+				if dt >= 0.035 then
+					local dx, dy = p.x - w.x, p.y - w.y
+					w.speed = math.sqrt(dx * dx + dy * dy) / dt
+					w.closing = (dx * (h.x - p.x) + dy * (h.y - p.y)) / math.max(1, d * dt)
+					w.relative, w.d = (w.d - d) / dt, d
+					w.x, w.y, w.at = p.x, p.y, t
+				end
+				if d <= 125 then w.hit = w.hit or t end
+				if (not w.hit or t - w.hit <= 0.55) and t - w.start < 3.6 and (t - w.start < 1.28 or w.speed > 60)
+					and (d <= 215 or w.closing >= -60) then
+					local mine = true
+					for _, ally in ipairs(Heroes.InRadius(p, d, team, Enum.TeamType.TEAM_FRIEND, true, true) or {}) do
+						if ally ~= unit and Entity.IsAlive(ally) and not NPC.IsIllusion(ally)
+							and (Entity.GetAbsOrigin(ally) - p):Length2D() + 40 < d then mine = false break end
+					end
+					if mine then
+						threat = true
+						local rate = w.relative or 0
+						local close = d <= 215 and not w.relative
+						if (close or (w.closing > 80 and w.closing > w.speed * 0.68 and rate > 40)) and (not w.hit or t - w.hit <= 0.10) then
+							local left = close and 0 or math.max(0, d - 100) / rate
+							if not eta or left < eta then eta, box, dist_b = left, u, d end
+						end
+					end
+				end
+			end
+		end
+	end
+	s.t, s.eta, s.box, s.d, s.threat = t, eta, box, dist_b, threat
+	return eta, box, dist_b, threat
+end
+
+function fight.box_clear()
+	local sh = rd.shared
+	if rd.box.pending and sh.cyclone_until == rd.box.pending then sh.cyclone_until = nil end
+	rd.box = {samples = {}}
+end
+
+function fight.box_self_save(hero, t, allowed, tag, push)
+	local b, sh, final = rd.box, rd.shared, rd.box_final()
+	if final and hero == b.hero and t >= b.at and t < (b.none_until or 0) and not rd.box_airborne(hero) then return false end
+	if not final or not allowed or not hero or not Entity.IsAlive(hero) then
+		if b.hero then fight.box_clear() end
+		return false
+	end
+	if hero ~= b.hero or t < (b.at or -1) then
+		fight.box_clear()
+		b = rd.box
+	end
+	b.hero, b.at = hero, t
+	if rd.box_airborne(hero) then
+		if b.pending then log("box", "cyclone confirmed") end
+		b.pending, b.failed = nil, nil
+		return true
+	end
+	if b.pending then
+		if t < b.pending then return true end
+		log("box", "cyclone not confirmed")
+		b.pending, b.failed = nil, t + 0.9
+		return false
+	end
+	local restricted = Enum.ModifierState.MODIFIER_STATE_COMMAND_RESTRICTED
+	if t < (b.failed or 0) or t < (sh.cyclone_until or 0) or t < (sh.ally_cyclone_until or 0)
+		or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) or NPC.HasModifier(hero, "modifier_dark_carnival_mystery_box_in_box")
+		or NPC.HasState(hero, MUTED) or NPC.HasState(hero, HEXED) or NPC.HasState(hero, INVULNERABLE) or NPC.HasState(hero, OUT_OF_GAME)
+		or (restricted and NPC.HasState(hero, restricted)) then return false end
+	local item, beh, found
+	for slot = 0, 5 do
+		local it = NPC.GetItemByIndex(hero, slot)
+		local name = it and Ability.GetName(it)
+		if name == "item_cyclone" or name == "item_wind_waker" then
+			found = true
+			local ok, bh = rd.item_ready(hero, it, t, NPC.GetMana(hero))
+			if ok and (name == "item_cyclone" or not item) then item, beh = it, bh end
+		end
+	end
+	if not found then b.none_until = t + 0.18 end
+	if not item then return false end
+	local eta, box, d, threat = fight.box_eta(hero, t)
+	if not threat or not eta or eta > rd.box_lead() then return false end
+	if not rd.cast_item(hero, item, beh, hero, tag, push) then
+		b.failed = t + 0.9
+		return false
+	end
+	b.pending = t + 0.15
+	sh.cyclone_until = b.pending
+	log("box", Ability.GetName(item), string.format("box=%d d=%.0f eta=%.2f", Entity.GetIndex(box), d, eta))
 	return true
 end
 

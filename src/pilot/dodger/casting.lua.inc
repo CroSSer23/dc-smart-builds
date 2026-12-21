@@ -162,13 +162,20 @@ local function humanizer_ready(t)
 	return true
 end
 
-local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn)
+local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn, forecast, ctx)
 	if def and def.manual_roshan and (hold or not D.roshan_path(def, hx, hy, pt.x, pt.y)) then
 		D.commit, D.last_preview = nil, nil
 		return false
 	end
+	if ctx and ctx.exit_shot and ctx.exit_shot(hero, def.gt, "dc_selfplay") then
+		last_move_x, last_move_y = nil, nil
+		return true
+	end
 	local player = Players and Players.GetLocal and Players.GetLocal() or nil
 	if not player then return false end
+	if not hold and D.try_shukuchi(hero, pt, hx, hy, def, forecast, ctx) then
+		last_move_x, last_move_y = nil, nil
+	end
 	local t = os.clock()
 	local dt = t - last_move_t
 
@@ -294,6 +301,18 @@ function D.breakout_clear(hero,dest,ctx)
 	local seg=order_segment(p.x,p.y,dest.x,dest.y,def,filter,face_time(hero,dest.x,dest.y,p.z))
 	return seg.end_danger==0 and not (seg.imminent_mid or seg.wheel_hits or seg.bounce
 		or seg.guarded or seg.outside_safe or seg.other_hit)
+end
+
+function D.objective_danger(hero, diff)
+	if not shared.dc_dodger_native_active or (#HAZ.active_list() == 0 and #HAZ.safe_zones() == 0) then return nil end
+	local p, def = Entity.GetAbsOrigin(hero), hero_defenses(hero)
+	local mult = count_nearby_barrage(p.x, p.y)
+	local q = HAZ.query(p.x, p.y, def.gt, function(hz, tti)
+		return should_dodge(hz, tti, def, diff or 3, false, mult)
+	end, 0)
+	if should_break_channel(q, def) then
+		return (q.primary and q.primary.label) or "unsafe"
+	end
 end
 
 function D.air_tick(hero, t)

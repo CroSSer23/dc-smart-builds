@@ -210,9 +210,10 @@ local function on_event(name, data)
 	elseif name == "ui_notification" and (data.notification_type == 16 or data.notification_type == 21 or data.notification_type == 22) then
 		if data.notification_type == 16 and tonumber(data.objective_type) == 5 then
 			run.outposts_cleared = (run.encounter or "") .. "@" .. tostring(run.stage_start_at)
+			if run.interaction and run.interaction.kind == "outpost" then run.interaction = nil end
 			run.channel_wait, run.op_target, run.op_hp = nil, nil, nil
 			__reset_pchan(1.0)
-			run.next_think = 0
+			run.next_think, run.next_order = 0, 0
 			log("outposts complete", run.encounter)
 		end
 		local kv = {}

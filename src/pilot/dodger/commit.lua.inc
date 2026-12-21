@@ -326,7 +326,7 @@
 			D.state = "step"
 			D.active = true
 			D.last_reason = spotlight_drift and "spotlight_track" or (q.primary and q.primary.label or "dodge")
-			D.active = issue_dodge_move(hero, best_pt, hx, hy, D.last_reason, false, def, filter_fn)
+			D.active = issue_dodge_move(hero, best_pt, hx, hy, D.last_reason, false, def, filter_fn, q, ctx)
 
 			if not D.issued_step and not same_commit then D.commit=previous end
 			if not D.active and q.danger > 0 and items_allowed and not D.cyclone_attempted and not NPC.IsRunning(hero)

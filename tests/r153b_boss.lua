@@ -59,19 +59,6 @@ check("own-dodger switch is published and gates the order filter only when switc
 	assert(gate(shared, "p") == "allow", "custom dodger hotkey off must not run our filter")
 end)
 
-check("live interact orders set run.interaction", function()
-	local function tick(run)
-		return fragment("\tlocal t = now()\n\tif run.route_grid and t >= run.route_until then run.route_grid = nil end\n",
-			"\tlocal hidx = Entity.GetIndex(hero)", {run = run, now = function() return 10 end}, "\nreturn run.interaction")
-	end
-	local cw = {npc = 1, until_t = 11.6, hp0 = 900, maxhp = 1000}
-	assert(tick({channel_wait = cw}) == cw, "outpost channel not an interaction")
-	local chest = {idx = 3, arrived = 9}
-	assert(tick({chest_watch = chest}) == chest, "chest open not an interaction")
-	assert(tick({channel_wait = {npc = 1, until_t = 10.45}}) == nil, "walking to the outpost is not an interaction")
-	assert(tick({channel_wait = {npc = 1, until_t = 9, hp0 = 900}, chest_watch = {idx = 3, started = 9}}) == nil, "stale state kept")
-end)
-
 check("flamethrower casts register a static widening lane", function()
 	local active = {}
 	local reg = fragment("local function cast_spec(anm, ab)", "function H.on_unit_animation(data)", {
@@ -177,7 +164,7 @@ check("Arc Warden cover peels and fires on a crowded exit approach", function()
 	local plates, run, used = {}, {}, {}
 	local name = "npc_dota_hero_arc_warden"
 	fragment("function plates.arc_cover(hero, units, t, slack, hp, boxed, step)", "function plates.sb_exit_cover(hero, pos, goal, t)", {
-		plates = plates, run = run, shared = {}, spot = {active = false}, hero_restricted = no, ext = {enabled = yes}, PILOT = {spell_ok = yes},
+		plates = plates, run = run, shared = {}, spot = {active = false}, hero_restricted = no, ext = {enabled = yes, pt_on_cast = no}, PILOT = {spell_ok = yes},
 		NPC = {GetUnitName = function() return name end, IsStunned = no, IsChannellingAbility = no},
 		fight = {busy = no, context = function() return {} end,
 			aw_overlap = function(_, ctx) used[#used + 1] = "overlap" return ctx.trapped and false end,

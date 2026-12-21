@@ -46,7 +46,7 @@ local function update_body(enable, mode, custom)
 	local calls = {}
 	local function rec(name) return function(...) calls[#calls + 1] = {name, ...} end end
 	local env = {
-		fight = {largo_results = noop}, run = {}, shared = {}, set_task = noop,
+		fight = {largo_results = noop}, run = {}, shared = {}, set_task = noop, plates = {interact = {cancel = noop}},
 		ui = {enable = toggle(enable), manual_dodge = toggle(mode)},
 		ext = {custom = function() return custom end, release_manual = rec("release_manual"), release_dodge = rec("release_dodge"),
 			chg_dodger = rec("chg_dodger"), manual_dodge = rec("manual_dodge")},
@@ -187,7 +187,7 @@ local function tick_wire(ctx, list, commit)
 	env.D.commit = commit
 	env.ctx, env.hero, env.hx, env.hy = ctx, "hero", 700, 0
 	env.def = {gt = 30, ms = 300, hull = 24}
-	env.__require = function(name) assert(name == "assets.dc_grapple") return {cancel = function() cancelled = cancelled + 1 end} end
+	env.__require = function(name) assert(name == "assets.dc_grapple") return {cancel = function() cancelled = cancelled + 1 end, busy = function() return false end} end
 	local r = run_code("return function()\n" .. between("\t\t\tc.obs_x,c.obs_y,c.obs_gt=hx,hy,def.gt\n\t\tend\n\tend\n", "\tlocal diff = (ctx and ctx.diff) or 3") .. "\nreturn 'go'\nend", env)()
 	return r, env, cancelled
 end
@@ -224,7 +224,7 @@ end)
 
 check("moves, waits and Lich steps respect Roshan in manual play", function()
 	local env = load_dodger()
-	local guard = "return function(hero, pt, hx, hy, why, hold, def)\n" .. between("local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn)\n",
+	local guard = "return function(hero, pt, hx, hy, why, hold, def)\n" .. between("local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn, forecast, ctx)\n",
 		"\tlocal player = Players and Players.GetLocal") .. "\nreturn 'sent'\nend"
 	local issue = run_code(guard, {D = env.D})
 	local def = {manual_roshan = {x = 0, y = 0, r = 540}, hull = 24, ms = 300}

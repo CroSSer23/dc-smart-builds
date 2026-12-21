@@ -5,6 +5,139 @@ function ext.in_main_slots(hero, item)
 	return false
 end
 
+function ext.control_locked(hero)
+	local ms = Enum.ModifierState
+	return NPC.IsStunned(hero) or (ms.MODIFIER_STATE_COMMAND_RESTRICTED and NPC.HasState(hero, ms.MODIFIER_STATE_COMMAND_RESTRICTED))
+		or (ms.MODIFIER_STATE_FEARED and NPC.HasState(hero, ms.MODIFIER_STATE_FEARED))
+		or (ms.MODIFIER_STATE_TAUNTED and NPC.HasState(hero, ms.MODIFIER_STATE_TAUNTED)) or false
+end
+
+function shared.box_items_allowed(t)
+	return (run.encounter == "combat_15_cogliacci" or run.encounter == "combat_16_cogliacci_transformed")
+		and run.encounter == shared.run_stage and run.on and ui.enable:Get() and ui.fight:Get() and ui.items:Get()
+		and not (run.in_airlock or run.in_vestibule or run.dialog or run.interaction or run.minigame
+			or run.backstage_since or run.backstage_open or run.boss_killed or run.final_transition)
+		and t >= (run.manual_until or 0) and not combo_held() and not backstage_open()
+end
+
+function ext.reactive_tick(hero, t, yld, ally_wind)
+	if yld or t < (shared.cog_until or 0) or t < (shared.dodge_until or 0) or not ui.fight:Get()
+		or (t < (run.next_order or 0) and (Entity.GetHealth(hero) or 0) >= 0.35 * math.max(1, Entity.GetMaxHealth(hero) or 1)) then return false end
+	local ro = run._rd_opts or {}
+	run._rd_opts = ro
+	ro.items = ui.items:Get() and not run.minigame
+	ro.allow_spell = spell_user_enabled
+	ro.in_airlock = run.in_airlock
+	ro.minigame = run.minigame
+	ro.burst_guard = not fight.brawl
+	ro.ally_wind = ally_wind
+	if not fight.reactive_defense_tick(hero, TAG, ext.enabled(), ro) then return false end
+	if t < (shared.ally_cyclone_until or 0) then
+		run.anim, run.swing, run.last_move, run.cog_chase = nil, nil, nil, nil
+		run.next_think, run.next_order = t, t
+		set_task("dodge", "wind_ally")
+		return true
+	end
+	run.next_order = math.max(run.next_order or 0, t + 0.1)
+	return true
+end
+
+function ext.pt_item(hero)
+	if not (ui.pt_abuse and ui.pt_abuse:Get()) then return end
+	local pt = NPC.GetItem(hero, "item_power_treads", true)
+	if not pt or not (PowerTreads and PowerTreads.GetStats) then return end
+	local ok, cur = pcall(PowerTreads.GetStats, pt)
+	local a = Enum.Attributes
+	if ok and (cur == a.DOTA_ATTRIBUTE_AGILITY or cur == a.DOTA_ATTRIBUTE_STRENGTH or cur == a.DOTA_ATTRIBUTE_INTELLECT) then return pt, cur end
+end
+
+function ext.pt_arc(hero)
+	local name = NPC.GetUnitName(hero)
+	return name == "npc_dota_hero_arc_warden" or name == "npc_dota_hero_arc_warden_dc"
+end
+
+function ext.pt_home(hero)
+	local a = Enum.Attributes
+	if ext.pt_arc(hero) then return a.DOTA_ATTRIBUTE_AGILITY end
+	local ok, p = pcall(Hero.GetPrimaryAttribute, hero)
+	if not ok then return end
+	if p == a.DOTA_ATTRIBUTE_AGILITY or p == a.DOTA_ATTRIBUTE_INTELLECT or p == a.DOTA_ATTRIBUTE_STRENGTH then return p end
+	if p ~= nil and p == a.DOTA_ATTRIBUTE_ALL then return a.DOTA_ATTRIBUTE_STRENGTH end
+end
+
+function ext.pt_clear()
+	run.pt_cycle, run.pt_press, run.pt_next, run.pt_guard = nil, nil, 0, nil
+end
+
+function ext.pt_press(pt, cur, hero, t, desired)
+	if t < (run.pt_next or 0) or not Ability.IsCastable(pt, NPC.GetMana(hero)) then return end
+	local prev = run.pt_press
+	if prev and prev.item == pt and t >= prev.at and cur == prev.from and t - prev.at < 0.44 then return end
+	local g = run.pt_guard
+	if not g or g.item ~= pt or t < g.start then
+		g = {item = pt, start = t, count = 0}
+		run.pt_guard = g
+	end
+	if g.pause and t < g.pause then return end
+	if run.pt_cycle or t - g.start >= 2.2 then
+		g.start, g.count, g.pause = t, 0, nil
+	elseif g.count >= 4 then
+		g.pause = t + 4
+		if run._ui_debug then log("treads repeated corrections, pause 4s") end
+		return
+	end
+	local sent = Ability.CastNoTarget(pt, false, true, true, TAG)
+	run.pt_next = t + (sent == false and 0.3 or 0.11)
+	if sent ~= false then
+		if not run.pt_cycle then g.count = g.count + 1 end
+		run.pt_press = {at = t, from = cur, item = pt}
+		if run._ui_debug then log("treads", cur, "->", desired, run.pt_cycle and "cast" or "primary") end
+	end
+end
+
+function ext.pt_on_cast(hero, cast_point)
+	if not cast_point or cast_point < 0.15 or not Entity.IsAlive(hero) or ext.pt_arc(hero) then return end
+	local pt, cur = ext.pt_item(hero)
+	if not pt then return end
+	local a = Enum.Attributes
+	local home = ext.pt_home(hero)
+	if not home or home == a.DOTA_ATTRIBUTE_INTELLECT or (cur == a.DOTA_ATTRIBUTE_AGILITY and cast_point < 0.26) then return end
+	local t = now()
+	run.pt_cycle = {item = pt, hero = hero, at = t, spend = t + cast_point, back_at = t + cast_point + 0.12}
+	run.pt_scan = 0
+	if cur ~= a.DOTA_ATTRIBUTE_INTELLECT then ext.pt_press(pt, cur, hero, t, a.DOTA_ATTRIBUTE_INTELLECT) end
+end
+
+function ext.pt_tick(hero)
+	local t = now()
+	if not (ui.pt_abuse and ui.pt_abuse:Get()) or not Entity.IsAlive(hero) then
+		ext.pt_clear()
+		run.pt_scan = nil
+		return
+	end
+	if t < (run.manual_until or 0) or shared.player_driving(hero, t) then return end
+	if run.pt_scan and t < run.pt_scan and run.pt_scan - t < 0.5 then return end
+	if run.pt_press and t < run.pt_press.at then ext.pt_clear() end
+	local pt, cur = ext.pt_item(hero)
+	if not pt then
+		ext.pt_clear()
+		run.pt_scan = t + 0.4
+		return
+	end
+	local c = run.pt_cycle
+	if c and (c.item ~= pt or c.hero ~= hero or t < c.at or t >= c.back_at) then
+		run.pt_cycle, c = nil, nil
+	end
+	local desired = c and Enum.Attributes.DOTA_ATTRIBUTE_INTELLECT or ext.pt_home(hero)
+	if run.pt_press and (cur ~= run.pt_press.from or pt ~= run.pt_press.item) then run.pt_press = nil end
+	run.pt_scan = t + (c and 0.025 or cur ~= desired and 0.06 or 0.32)
+	if not desired or cur == desired then return end
+	if c then
+		if t >= c.spend - 0.045 or NPC.IsStunned(hero) then return end
+	elseif hero_restricted(hero) or fight.busy(hero) then return end
+	ext.pt_press(pt, cur, hero, t, desired)
+end
+
 ext.DIFF_TABLE = {
 	{engage = 1, buffer = 1},
 	{engage = 1, buffer = 1},
@@ -196,6 +329,81 @@ function ext.satanic_step(hero, t, target)
 	if Ability.CastNoTarget(it, false, ext.enabled(), true, TAG) == false then return false end
 	ext.satanic_t = t
 	log("item", "item_satanic", "paired swing")
+	return true
+end
+
+function PILOT.combat_spell_ok(ab)
+	local name, dd, tn = Ability.GetName(ab) or "", run._dodger, now()
+	if run._is_snapfire and (name:find("snapfire_mortimer_kisses", 1, true) or name:find("snapfire_firesnap_cookie", 1, true)
+		or name:find("snapfire_scatterblast", 1, true)) then
+		local h = Heroes.GetLocal()
+		if h and (NPC.HasModifier(h, "modifier_item_satanic_unholy") or (ext.satanic_t and tn - ext.satanic_t < 0.45)) then return false end
+	end
+	if (spot.active or shared.dc_spotlight_active or (dd and dd.light_until and tn < dd.light_until))
+		and name:find("snapfire_mortimer_kisses", 1, true) then return false end
+	if dd and dd.running and dd.cookie_guard and tn < dd.cookie_guard and name:find("snapfire_firesnap_cookie", 1, true) then return false end
+	return PILOT.spell_ok(ab)
+end
+
+function ext.light_satanic(hero, pos, t, light)
+	local active = NPC.HasModifier(hero, "modifier_item_satanic_unholy") or NPC.HasModifier(hero, "modifier_item_satanic_active")
+		or (ext.satanic_t ~= nil and t >= ext.satanic_t and t - ext.satanic_t < 0.45)
+	if not active and (hp_frac(hero) >= 0.62 or not ui.items:Get()) then return false end
+	local ms = Enum.ModifierState
+	if not active then
+		local it = NPC.GetItem(hero, "item_satanic", false)
+		if not it or not ext.in_main_slots(hero, it) or not Ability.IsCastable(it, NPC.GetMana(hero))
+			or NPC.HasState(hero, ms.MODIFIER_STATE_MUTED) or fight.item_buff_active(hero, it) then return false end
+	end
+	if NPC.IsStunned(hero) or NPC.HasState(hero, ms.MODIFIER_STATE_DISARMED) or NPC.IsChannellingAbility(hero)
+		or fight.largo_active(hero) or fight.kk_ship_pending(hero, TAG) or shared.dc_dodger_pending
+		or spot.point_hazard(pos.x, pos.y) > 0.2 or ext.kisses_active(hero) or t < (ext.kisses_stop_until or 0) then return false end
+	local range = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0) - 8
+	local melee = not NPC.IsRanged(hero)
+	if melee then range = range + (NPC.GetHullRadius(hero) or 24) end
+	local best, score
+	for _, u in ipairs(fight.enemies(hero, pos, range + 90)) do
+		local d = fight.dist(pos.x, pos.y, u.x, u.y)
+		if u.npc and u.visible ~= false and not (u.decoy or u.attack_only or u.prio_destroy)
+			and (u.hp or 0) > 0 and d <= range + (melee and (u.hull or 24) or 0)
+			and Entity.IsAlive(u.npc) and not Entity.IsDormant(u.npc)
+			and not NPC.HasState(u.npc, ms.MODIFIER_STATE_INVULNERABLE)
+			and not (ms.MODIFIER_STATE_ATTACK_IMMUNE and NPC.HasState(u.npc, ms.MODIFIER_STATE_ATTACK_IMMUNE))
+			and clear_line(pos, Vector(u.x, u.y, u.z or pos.z)) then
+			local cost = d - (u.npc == run.focus and 160 or 0) - (u.big and 220 or 0)
+			if not score or cost < score then score, best = cost, u end
+		end
+	end
+	if not best then return false end
+	local point = attack_point(hero)
+	local dt = face_time(hero, best.npc) + point + 0.16
+	local limit = math.max(0, (light.r or 305) - (NPC.GetHullRadius(hero) or 24) - 55)
+	local x, y = pos.x - light.x, pos.y - light.y
+	if x * x + y * y > limit ^ 2 or (x - (light.vx or 0) * dt) ^ 2 + (y - (light.vy or 0) * dt) ^ 2 > limit ^ 2 then return false end
+	local anim, sw = run.anim, run.swing
+	local swinging = anim and t < anim.t + anim.point + 0.03
+	if not swinging and type(ZHelpers) == "table" and type(ZHelpers.get_attack_phase_left_time) == "function" then
+		local ok_zh, left = pcall(ZHelpers.get_attack_phase_left_time, hero)
+		swinging = ok_zh and type(left) == "number" and left > 0 and left < 1.5
+	end
+	if sw then
+		local st, held = sw.target, false
+		if (not anim or anim.t < sw.t) and t < (sw.release or 0) and (t < (sw.ack or (sw.release or 0) - point) or NPC.IsAttacking(hero))
+			and st and Entity.IsEntity(st) and Entity.IsAlive(st) and not Entity.IsDormant(st) then
+			local sp = Entity.GetAbsOrigin(st)
+			held = sp ~= nil and fight.dist(pos.x, pos.y, sp.x, sp.y) <= range + (NPC.GetHullRadius(st) or 24) + 95
+		end
+		if held then return active or false end
+		run.swing = nil
+	end
+	if swinging then return active or false end
+	if anim and t < anim.t + attack_interval(hero) - 0.05 then return false end
+	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, best.npc)
+	if issued ~= true or redirected then return false end
+	run.swing = {target = best.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, best.npc) + point + 0.05}
+	run.focus, run.spot, run.mv = best.npc, nil, nil
+	set_task("fight", "satanic")
+	if not active then ext.satanic_step(hero, t, best) end
 	return true
 end
 

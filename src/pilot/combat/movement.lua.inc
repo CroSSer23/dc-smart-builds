@@ -187,6 +187,7 @@
 			if issued == true and not redirected then
 				run.swing = {target = hit.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, hit.npc) + point + 0.05}
 				run.last_shot, run.spot, run.mv = t, nil, nil
+				ext.satanic_step(hero, t, hit)
 			end
 			return true
 		end

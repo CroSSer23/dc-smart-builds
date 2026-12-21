@@ -225,7 +225,7 @@ function selfplay.OnGameEnd()
 	TEAM.reset()
 	run.party_shape, run.party_t, run.door_boost_at = nil, nil, nil
 	run.guard_zone, run.frontline, run.manual_until, run.hand = nil, false, nil, nil
-	run.cm_unpin_after, run.team_goal, run.last_combat_room, run.interaction = nil, nil, nil, nil
+	run.cm_unpin_after, run.team_goal, run.last_combat_room, run.interaction, run.interact_retry = nil, nil, nil, nil, nil
 	shared.cyclone_until, shared.ally_cyclone_until = nil, nil
 	if run.jr_room then pcall(run.jr_room, run.encounter or "", "") end
 	if shared.dbg_ring then shared.dbg_ring.flush_at = 0 pcall(log, "trace flush: game end") end
@@ -256,6 +256,7 @@ function selfplay.OnGameEnd()
 	run.stage_chest_at, run.pickup_skip, run.spot_mv, run.len_path, run.roshan_steer, run.died_at = nil, nil, nil, nil, nil, nil
 	run.rune_watch, run.rune_busy_since, run.rune_fail, run.pickup_skip_temp = nil, nil, nil, nil
 	run.aw_scan_at, run.aw_runes, fight.aw_rune_spawn_t = nil, nil, nil
+	run.pt_cycle, run.pt_next, run.pt_press, run.pt_scan, run.cog_identity = nil, 0, nil, nil, nil
 	rope_pad_offset = nil
 	run.marci_throw_at, rope.block, rope.detour, rope.detour_after = nil, nil, nil, nil
 	run.explore_steps, run.plate_settled, run.plate_recheck, run.plate_ready_cnt = 0, nil, nil, 0

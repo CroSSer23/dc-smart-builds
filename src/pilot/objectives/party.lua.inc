@@ -206,12 +206,6 @@ local function outpost_chan_guard(hero)
 	local pos = Entity.GetAbsOrigin(hero)
 	local opos = Entity.GetAbsOrigin(op)
 	if (opos - pos):Length2D() > 450 then return false end
-	if run.channel_wait and run.channel_wait.npc == op and not optional_safe(hero) then
-		run.channel_wait, run.op_hp, run.op_target = nil, nil, nil
-		__reset_pchan()
-		order(ORDER.DOTA_UNIT_ORDER_STOP)
-		return true
-	end
 	if not ui.fight:Get() then return false end
 	local hp, t = hp_frac(hero), now()
 	local oh = run.op_hp

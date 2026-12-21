@@ -136,27 +136,9 @@
 	end
 	if ui.objectives:Get() and wants("OpenEliteChest") then
 		local chest = nearest_npc(hero, function(name, n)
-			return name == "npc_dota_dark_carnival_elite_chest"
-				and not NPC.HasModifier(n, "modifier_dark_carnival_teleport_then_delete")
+			return name == "npc_dota_dark_carnival_elite_chest" and plates.interact.chest_available(n, name)
 		end)
-		if chest then
-			set_task("chest")
-			if __hero_channel_like(hero) then return true end
-			local cd = (Entity.GetAbsOrigin(chest) - pos):Length2D()
-			local cs = NPC.GetAbility(hero, "ability_dark_carnival_open_chest")
-				or NPC.GetAbility(hero, "ability_dark_carnival_channel_chest")
-				or NPC.GetAbility(hero, "ability_dark_carnival_channel_outpost")
-				or NPC.GetAbility(hero, "ability_capture")
-			if cd <= 360 and cs and Ability.IsCastable(cs, NPC.GetMana(hero)) then
-				if now() >= (run.stage_chest_at or 0) then
-					run.stage_chest_at = now() + 0.8
-					Ability.CastTarget(cs, chest, false, ext.enabled(), true, TAG)
-				end
-			else
-				talk_to(chest)
-			end
-			return true
-		end
+		if chest and plates.interact.chest(hero, chest) then return true end
 	end
 	local quiet_no_enemies = #fight.enemies(hero, pos, 3200) == 0
 	local enc_low = (run.encounter or ""):lower()

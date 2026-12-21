@@ -150,12 +150,19 @@ do
 	ui.fight_style:ToolTip(__tipwrap(S.fight_style_tip))
 	if #ui.fight_style:List() < #S.fight_style_modes then ui.fight_style:Update(S.fight_style_modes, ui.fight_style:Get()) end
 	ui.items = switch(tasks, "Use Items", true, "\u{f290}", S.items, S.items_tip)
+	ui.pt_abuse = switch(tasks, "Power Treads Abuse", true, "\u{f362}", language_code == "ru" and "Переключать Power Treads" or "Switch Power Treads",
+		language_code == "ru" and "Держит основной атрибут героя и на время подготовки заклинания переключает на интеллект. Arc Warden остаётся на ловкости. Выключи для ручного управления ботинками."
+			or "Keeps the hero's primary attribute and switches to Intelligence for the cast point of each spell. Arc Warden stays on Agility. Turn off to manage the boots yourself.")
 	ui.level = switch(tasks, "Level Spells", true, "\u{f062}", S.level, S.level_tip)
 	ui.party_roles = switch(tasks, "Party Roles", true, "\u{f0c0}", S.party_roles, S.party_roles_tip)
 	ui.ally_wind = switch(tasks, "Wind Waker Ally Lift", false, "\u{f72e}",
 		language_code == "ru" and "Wind Waker: спасать союзника" or "Wind Waker: Lift Ally",
 		language_code == "ru" and "Бросает Wind Waker на союзника, который не успевает уйти с линии колеса Коляччи. Своего героя не поднимает: от своих угроз уклоняется доджер."
 			or "Casts Wind Waker on a teammate who cannot walk clear of a Cogliacci wheel lane. Never lifts your own hero: the dodger handles your own threats.")
+	ui.box_eul = switch(tasks, "Eul Before Box", true, "\u{f72e}",
+		language_code == "ru" and "Еул на себя перед ящиком" or "Self-cyclone before a box",
+		language_code == "ru" and "В автоигре с применением предметов используем Еул или Wind Waker на себя до кражи ящиком Коляччи."
+			or "During autoplay with items enabled, use Eul's or Wind Waker on yourself before a Cogliacci box steals an item.")
 	ui.meteor_auto = switch(tasks, "Meteor Hammer auto-use", false, "\u{f0e7}",
 		language_code == "ru" and "Meteor Hammer: автоприменение" or "Meteor Hammer auto-use",
 		language_code == "ru" and "Бот сам кастует Meteor Hammer по плотной группе врагов, стоя на месте, и не отдаёт приказы, пока идёт канал. Выключено: бот не использует предмет."

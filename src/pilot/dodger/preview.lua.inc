@@ -61,6 +61,7 @@ function D.reset()
 	D.cm_probe, D.field_walk = nil, nil
 	D.harp_at, D.intent = nil, nil
 	D.force_next, D.cm_until, D.mirana_stopped, D.last_mirana, D.cyclone_attempted = nil, nil, nil, nil, nil
+	D.cookie_guard, D.cookie_until, D.cookie_poll, D.light_until = nil, nil, nil, nil
 	if shared.cyclone_until == D.cyclone_until then shared.cyclone_until = nil end
 	D.cyclone_until = nil
 end

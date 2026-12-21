@@ -195,7 +195,7 @@ local brain_ok = true
 local uenv = chunk(section("function plates.techies_depart(hero, goal, t, roshan)", "function plates.exit_bend("), "unjam", {
   run = exit_run, plates = {clear_line_wide = yes}, shared = {}, spot = {active = false, landing_safe = yes},
   ui = {items = on, fight = on}, NPC = NPC, Entity = Entity, Enum = Enum, Ability = Ability, GridNav = {IsTraversable = yes},
-  World = false, hero_restricted = no, TAG = "dc_selfplay", hp_frac = function() return 1 end,
+  World = false, hero_restricted = no, TAG = "dc_selfplay", hp_frac = function() return 1 end, ext = {pt_on_cast = function() end},
   PILOT = {brain_item_ok = function() return brain_ok end, spell_ok = yes},
   fight = {spell_silenced = no, busy = no}, log = function(...) exit_log[#exit_log + 1] = {...} end,
   __require = function(name)

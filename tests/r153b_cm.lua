@@ -58,7 +58,7 @@ check("a dodge step drops an unconfirmed Freezing Field plan", function()
 end)
 
 check("no cast while stepping during the Clone hop or the field stop", function()
-	local env = {dd = {cm_until = 10.3, last_reason = "cm_clone_dodge"}, t = 10}
+	local env = {dd = {cm_until = 10.3, last_reason = "cm_clone_dodge"}, t = 10, shared = {}}
 	local gate = fragment("\t\t\t\t\tif dd.last_reason == \"stop_mirana\" or (dd.cm_until", "\t\t\t\t\tif ui.fight:Get() and t >= (run.next_dodge_cast", env, "return 'cast'\nend", "return function()\n")
 	assert(gate() == nil, "cast during Clone hop")
 	env.dd = {last_reason = "stop_freezing_field"}

@@ -174,6 +174,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			local cast, cp = fight.hero_brain_step(hero, ctx, spell_user_enabled)
 			if cast then
 				log("brain", "cm_unpin", fight.last_cast_nm or "cm")
+				ext.pt_on_cast(hero, cp or 0)
 				run.next_order = now() + math.max(0.06, (cp or 0) + 0.05)
 				run.last_move = nil
 				return true
@@ -224,13 +225,14 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		if ctx.spotlight and run._dodger and run._dodger.recentering then return false end
 		local bex_state, bex_cp = fight.bex_step(hero, ctx)
 		if bex_state == "cast" then
+			ext.pt_on_cast(hero, bex_cp or 0)
 			run.next_order = now() + math.max(0.10, (bex_cp or 0.2) + 0.08)
 			run.last_move = nil
 			return true
 		end
 	end
 	if not largo_in_song and not is_invoker and not is_bex then
-	local hb_fired, hb_cp, hb_inst = fight.hero_brain_step(hero, ctx, spell_user_enabled)
+	local hb_fired, hb_cp, hb_inst = fight.hero_brain_step(hero, ctx, PILOT.combat_spell_ok)
 	if not hb_fired and run._is_axe and ctx.axe_gather and not opts.kiting and not run.swing
 		and not ctx.dodge_pending and not ctx.exit_rush and not ctx.spotlight and not shared.dc_dodger_pending then
 		local p = Entity.GetAbsOrigin(hero)
@@ -242,6 +244,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	end
 	if hb_fired then
 		log("brain", hkl, fight.last_cast_nm or "-", "units", #units, opts.kiting and "(kite)" or "")
+		ext.pt_on_cast(hero, hb_cp or 0)
 		if hb_inst and (on_the_move or opts.kiting or opts.boss_uptime) then return false end
 		run.next_order = now() + math.max(0.04, hb_cp + (is_arc and 0.03 or (on_the_move and 0.06 or 0.10)))
 		run.last_move = nil
@@ -251,8 +254,9 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	end
 	for _, ab in ipairs(fight.combo_order(hero)) do
 		if ctx.snap_in_range then break end
-		if spell_user_enabled(ab) and not (fight.hb_owned and fight.hb_owned[Ability.GetName(ab) or ""]) and fight.cast_spell(ab, ctx) then
+		if PILOT.combat_spell_ok(ab) and not (fight.hb_owned and fight.hb_owned[Ability.GetName(ab) or ""]) and fight.cast_spell(ab, ctx) then
 			local cp = fight.cast_delay(ab, 0)
+			ext.pt_on_cast(hero, cp)
 			local flags = Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab, true) or 0
 			local instant_nt = cp <= 0.03 and has_flag(flags, NO_TARGET) and not has_flag(flags, 128)
 			log("cast", Ability.GetName(ab), "units", #units, opts.kiting and "(kite)" or "", "focus", run.j_focus_nm or "-")
@@ -312,7 +316,7 @@ function fight.defensive_pass(hero, ctx)
 	end
 
 	for _, ab in ipairs(fight.hero_spells(hero)) do
-		if not spell_user_enabled(ab) then goto continue end
+		if not PILOT.combat_spell_ok(ab) then goto continue end
 		local flags = Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab, true) or 0
 		if has_flag(flags, 128) then goto continue end
 		local info = fight.spell_info(ab)
@@ -442,7 +446,7 @@ local function dodge_cast(hero)
 			if adj <= (is_caster and 3.0 or 1.8) then
 				ctx.max_cast_point = is_caster and 0.30 or 0.20
 				for _, ab in ipairs(fight.hero_spells(hero)) do
-					if spell_user_enabled(ab) and not (fight.hb_owned and fight.hb_owned[Ability.GetName(ab) or ""]) and fight.cast_spell(ab, ctx) then
+					if PILOT.combat_spell_ok(ab) and not (fight.hb_owned and fight.hb_owned[Ability.GetName(ab) or ""]) and fight.cast_spell(ab, ctx) then
 						run.next_fast_dodge_cast = t + 0.55
 						log("cast", Ability.GetName(ab), "on the run")
 						return
@@ -477,6 +481,7 @@ function sustain(hero)
 		local ok_sup, cp_sup = fight.support_idle(hero, sctx, spell_user_enabled)
 		if ok_sup then
 			log("brain", "support_idle", fight.last_cast_nm or "")
+			ext.pt_on_cast(hero, cp_sup or 0)
 			run.next_order = t_sup + (cp_sup or 0.2) + 0.1
 			return true
 		end
