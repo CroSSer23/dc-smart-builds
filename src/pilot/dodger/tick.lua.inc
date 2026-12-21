@@ -64,6 +64,15 @@ function D.tick(hero, ctx)
 	end
 	local diff = (ctx and ctx.diff) or 3
 	local rush_door = ctx and ctx.rush_door == true
+	local intent = (#HAZ.safe_zones() > 0 or (not rush_door and HAZ.light_handoff(def.gt))) and "light"
+		or (ctx and ctx.exit_x and "exit" or "fight")
+	if D.intent and D.intent ~= intent then
+		D.commit = nil
+		last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
+		stall_streak.n, stall_streak.yield_until, stall_streak.yield_hazard = 0, 0, nil
+		stall_dirs, detour_side, detour_until = {}, 0, 0
+	end
+	D.intent = intent
 	local live_lat = auto_latency()
 	local margin_s = math.max(0.13, math.min(0.26, live_lat + 0.08))
 	WHEEL_ORDER.lag = math.max(WHEEL_DELAY, math.min(0.18, live_lat + 0.05))

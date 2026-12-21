@@ -19,53 +19,61 @@ local cfg_label = group:Find("Config Name") or group:Input("Config Name", "")
 cfg_label:ForceLocalization(ru and "Название конфига" or "Config name")
 cfg_label:ToolTip(__tipwrap(ru and "Необязательно. Сохраняется вместе с конфигом Umbrella и попадает в отчёты, чтобы было видно, с каким конфигом играли."
 	or "Optional. Saved with the Umbrella config and sent with reports, so results can be compared by config."))
-local cfg_cache, cfg_logged = nil, {}
+local cfg_logged, cfg_text, cfg_parts = {}, nil, {}
 local CFG_PRIVATE = {"Telegram", "Party", "Bug Report", "TG Key", "Server URL", "Config Name", "Token", "Note"}
 local function cfg_private(key, val)
-	if val:sub(1, 1) == '"' then return true end
+	if type(val) == "string" then return true end
 	for _, w in ipairs(CFG_PRIVATE) do
 		if key:find(w, 1, true) then return true end
 	end
 	return false
 end
 local function cfg_print()
-	if cfg_cache and os.clock() - cfg_cache.at < 60 then return cfg_cache.v end
 	local v = {id = "none", n = 0}
 	local ok_l, label = pcall(cfg_label.Get, cfg_label)
-	if ok_l and type(label) == "string" and label:match("%S") then v.name = label:gsub("^%s+", ""):gsub("%s+$", ""):sub(1, 40) end
+	if ok_l and type(label) == "string" and label:match("%S") then
+		label = label:gsub("^%s+", ""):gsub("%s+$", "")
+		if not utf8.len(label) then label = label:gsub("[\128-\255]", "") end
+		v.name = label:sub(1, (utf8.offset(label, 41) or #label + 1) - 1)
+	end
 	local ok_f, f = pcall(io.open, Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\gui.json", "rb")
-	if ok_f and f then
-		local text = f:read("a") or ""
-		f:close()
-		local h, parts, pos = 2166136261, {}, 1
-		while true do
-			local s, e, key = text:find('\n%s*"([^"\n]+)": ', pos)
-			if not s then break end
-			local nx = text:find('\n    "', e + 1, true) or text:find("\n}", e + 1, true) or #text + 1
-			if key:find("Miscellaneous/Other/Dark Carnival/", 1, true) == 1 or key == "General/Main/Dodger/Main/General/Enable" then
-				local val = text:sub(e + 1, nx - 1):gsub("%s+", ""):gsub(",$", "")
-				if not cfg_private(key, val) then
-					local item = key:gsub("^Miscellaneous/Other/Dark Carnival/", "") .. "=" .. val
-					parts[#parts + 1] = item
-					for i = 1, #item do h = ((h ~ item:byte(i)) * 16777619) & 0xffffffff end
+	if not ok_f or not f then return v end
+	local text = f:read("a") or ""
+	f:close()
+	if text ~= cfg_text then
+		local parts, ok_d, all = {}, pcall(json.decode, json, text)
+		local live = {}
+		for _, k in ipairs({"main", "fight", "shop", "pick", "service", "goals", "tricks"}) do
+			if menu[k] then live[menu[k]] = true end
+		end
+		if ok_d and type(all) == "table" then
+			for key, val in pairs(all) do
+				local page, tail
+				if type(key) == "string" then
+					page, tail = key:match("^Miscellaneous/Other/Dark Carnival/([^/]+)/(.+)$")
+					if key == "General/Main/Dodger/Main/General/Enable" then page, tail = true, key end
+				end
+				if tail and (page == true or live[page]) and not tail:find("^Shop Debug/") and not tail:find(" Key$")
+					and not cfg_private(key, val) then
+					parts[#parts + 1] = tail .. "=" .. json:encode(val)
 				end
 			end
-			pos = nx
+			table.sort(parts)
 		end
-		v.n = #parts
-		if v.n > 0 then v.id = string.format("%08x", h) end
-		if v.n > 0 and not cfg_logged[v.id] then
-			cfg_logged[v.id] = true
-			Log.Write(string.format("[CarnivalPilot] config %s %s (%d settings): %s", v.id, v.name or "-", v.n, table.concat(parts, "; "):sub(1, 6000)))
-		end
+		cfg_text, cfg_parts = text, parts
 	end
-	cfg_cache = {at = os.clock(), v = v}
+	v.n = #cfg_parts
+	if v.n > 0 then v.id = string.format("%08x", shared.hash32(table.concat(cfg_parts, "\n"))) end
+	if v.n > 0 and not cfg_logged[v.id] then
+		cfg_logged[v.id] = true
+		Log.Write(string.format("[CarnivalPilot] config %s %s (%d settings): %s", v.id, v.name or "-", v.n, table.concat(cfg_parts, "; "):sub(1, 6000)))
+	end
 	return v
 end
 local status = group:Find("Run summary") or group:Label("Run summary")
 local detail = group:Find("Last death") or group:Label("Last death")
-local current, was_alive, last_hit, sample, next_read, next_result, my_hero, resume, gr_proxy, post_seen
-local deadline, accept_at, loss_source
+local current, was_alive, last_hit, sample, next_read, next_result, my_hero, resume, gr_proxy
+local deadline, accept_at
 local file = Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\dc_pilot_runs.jsonl"
 local ckpt = file:gsub("%.jsonl$", "_current.json")
 local write_err = nil
@@ -127,7 +135,10 @@ end
 
 local function checkpoint()
 	if not current or write_err then return end
+	local was = current.result
+	if deadline and was == "active" then current.result = "unknown" end
 	local ok_e, line = pcall(json.encode, json, current)
+	current.result = was
 	if not ok_e or not line then return end
 	local f = io.open(ckpt, "wb")
 	if f then
@@ -156,8 +167,11 @@ local function recover()
 			resume = saved
 			return
 		end
-		if saved.result == "active" then saved.result = "crash" end
-		if saved.result == "unknown" and saved.final_kill then saved.result = "win" end
+		if saved.result == "active" then saved.result = saved.post_seen and "unknown" or "crash" end
+		if saved.result == "unknown" then
+			local result, why = history.outcome(saved)
+			if result then saved.result, saved.reason = result, why end
+		end
 		local ok_e, line = pcall(json.encode, json, saved)
 		local out = ok_e and line and io.open(file, "ab")
 		if out then
@@ -187,8 +201,8 @@ end
 
 local function finish(reason)
 	local record = current
-	current, was_alive, last_hit, sample, next_read, next_result, post_seen = nil, nil, nil, nil, nil, nil, nil
-	my_hero, gr_proxy, deadline, accept_at, loss_source = nil, nil, nil, nil, nil
+	current, was_alive, last_hit, sample, next_read, next_result = nil, nil, nil, nil, nil, nil
+	my_hero, gr_proxy, deadline, accept_at = nil, nil, nil, nil
 	if not record then return end
 	if not enabled:Get() then clear_checkpoint() shared.report_note("SKIP_HISTORY_OFF") return end
 	if record.result == "active" then record.result = reason end

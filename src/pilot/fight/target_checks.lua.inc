@@ -116,21 +116,6 @@ function hb.trows(hero, ctx)
 	hb.trows_c = {f = f, hero = hero, units = ctx.units, rows = rows}
 	return rows
 end
-function hb.aid(hero, ctx, range, limit, dispel)
-	local best, rank, best_hp, cc_best
-	for _, a in ipairs(hb.trows(hero, ctx)) do
-		if a.d <= range then
-			local u = a.unit
-			local cc = dispel and (NPC.IsStunned(u) or NPC.HasState(u, HEXED) or (rd.ROOTED and NPC.HasState(u, rd.ROOTED))
-				or NPC.HasState(u, SILENCED)) or false
-			if a.hp < limit or cc then
-				local score = (cc and 1 or 0) + (a.hp < 0.25 and 1.5 or 0) + 1 - a.hp + math.min(a.near, 3) * 0.045
-				if not rank or score > rank then best, rank, best_hp, cc_best = u, score, a.hp, cc end
-			end
-		end
-	end
-	return best, best_hp, cc_best
-end
 function hb.icept(u, hx, hy, prep, speed, range)
 	if speed <= 0 or range <= 0 then return nil end
 	local vx, vy = u.vx or 0, u.vy or 0

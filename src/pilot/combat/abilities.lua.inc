@@ -37,6 +37,19 @@ function PILOT.brain_item_ok(item)
 	return name and allowed_item(name, spec) and (not fight.brain_item_enabled or fight.brain_item_enabled(name))
 end
 
+function spot.boss_context(ctx, uptime, remaining)
+	ctx.landing_safe = spot.landing_safe
+	if fight.brawl or run.minigame or run.in_airlock or run.survive_boss or wants("Survive")
+		or run.backstage_event or ctx.exit_rush then return end
+	local room = run.encounter
+	if room == "" and (run.last_combat_room == "combat_15_cogliacci"
+		or run.last_combat_room == "combat_16_cogliacci_transformed") then room = run.last_combat_room end
+	fight.set_combo_boss(ctx, spot.boss, wants("DefeatBoss"), room)
+	if not ctx.boss_fight then return end
+	ctx.boss_uptime = uptime == true and not ctx.ward_response and ctx.boss_u ~= nil
+	ctx.next_attack_in = ctx.boss_uptime and (remaining or 0) or nil
+end
+
 function fight_step(hero, units, on_the_move, no_attack, opts)
 	if fight.nothl_recent(hero) and fight.nothl.logged ~= fight.nothl.at and GameRules.GetGameTime() - fight.nothl.at >= 1 then
 		fight.nothl.logged = fight.nothl.at
@@ -72,14 +85,15 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			if score > best then best, focus = score, u end
 		end
 	end
-	focus = focus or fight.nearest(hx, hy, units)
 	local ctx = fight.context(hero, valid, focus, TAG, ext.enabled(), units)
+	focus = focus or fight.nearest(hx, hy, units)
 	ctx.diff = STATS.read_difficulty()
 	ctx.caster = is_caster
 	ctx.kiting = opts.kiting == true or on_the_move == true
 	ctx.landing_safe = spot.landing_safe
 	ctx.spotlight = spot.active or shared.dc_spotlight_active
-	ctx.items_enabled = ui.items:Get() and not (run.in_airlock or run.in_vestibule)
+	ctx.items_enabled = ui.items:Get() and not (run.minigame or run.in_airlock or run.in_vestibule)
+	ctx.skip_solar = (opts.exit_rush or opts.breakout or opts.local_defense) and true or false
 	ctx.wave_age = run.stage_start_at and math.max(0, now() - run.stage_start_at)
 	ctx.strict_unit_range = true
 	ctx.max_cast_point = opts.max_cp
@@ -93,6 +107,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	ctx.trapped = opts.trapped == true
 	ctx.no_dash = opts.no_dash == true
 	ctx.exit_rush = opts.exit_rush == true
+	spot.boss_context(ctx, opts.boss_uptime, opts.next_attack_in)
 	ctx.dodge_pending = shared.dc_dodger_pending and true or false
 	ctx.chain_escape = opts.chain_escape == true and not ctx.no_dash and not ctx.dodge_pending
 	local hkl = hero_key(hero):lower()
@@ -126,7 +141,8 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		if survive_only then ctx.wave_left = phase_left() end
 	end
 	ctx.allow_spell, ctx.allow_item = spell_user_enabled, PILOT.brain_item_ok
-	fight.micro_summons(hero, ctx)
+	if not (opts.breakout or opts.local_defense) then fight.micro_summons(hero, ctx) end
+	ctx.breakout = opts.breakout == true or nil
 	local largo_state, largo_cp
 	if hkl:find("largo", 1, true) ~= nil and not fight.largo_between_rounds(run) then
 		largo_state, largo_cp = fight.largo_step(hero, ctx)
@@ -140,6 +156,18 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			run.next_order = now() + 0.06
 			return true
 		end
+	end
+	if opts.breakout then
+		if hkl:find("crystal_maiden", 1, true) and not ctx.dodge_pending then
+			local cast, cp = fight.hero_brain_step(hero, ctx, spell_user_enabled)
+			if cast then
+				log("brain", "cm_unpin", fight.last_cast_nm or "cm")
+				run.next_order = now() + math.max(0.06, (cp or 0) + 0.05)
+				run.last_move = nil
+				return true
+			end
+		end
+		return false
 	end
 	local largo_in_song = (largo_state == "songmode")
 	local is_invoker = hkl:find("invoker", 1, true) ~= nil
@@ -189,7 +217,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			return true
 		end
 	end
-	if not largo_in_song and not is_invoker and not is_bex and now() >= (shared.dodge_until or 0) + 0.3 then
+	if not largo_in_song and not is_invoker and not is_bex then
 	local hb_fired, hb_cp, hb_inst = fight.hero_brain_step(hero, ctx, spell_user_enabled)
 	if not hb_fired and run._is_axe and ctx.axe_gather and not opts.kiting and not run.swing
 		and not ctx.dodge_pending and not ctx.exit_rush and not ctx.spotlight and not shared.dc_dodger_pending then
@@ -202,8 +230,8 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	end
 	if hb_fired then
 		log("brain", hkl, fight.last_cast_nm or "-", "units", #units, opts.kiting and "(kite)" or "")
-		if hb_inst and (on_the_move or opts.kiting) then return false end
-		run.next_order = now() + ((on_the_move or opts.kiting) and (hb_cp + 0.25) or (hb_cp + 0.10))
+		if hb_inst and (on_the_move or opts.kiting or opts.boss_uptime) then return false end
+		run.next_order = now() + math.max(0.04, hb_cp + (is_arc and 0.03 or (on_the_move and 0.06 or 0.10)))
 		run.last_move = nil
 		run.mv = nil
 		run.last_cast_t = now()
@@ -214,9 +242,9 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		if spell_user_enabled(ab) and not (fight.hb_owned and fight.hb_owned[Ability.GetName(ab) or ""]) and fight.cast_spell(ab, ctx) then
 			local cp = fight.cast_delay(ab, 0)
 			local flags = Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab, true) or 0
-			local instant_nt = cp <= 0.03 and has_flag(flags, NO_TARGET)
+			local instant_nt = cp <= 0.03 and has_flag(flags, NO_TARGET) and not has_flag(flags, 128)
 			log("cast", Ability.GetName(ab), "units", #units, opts.kiting and "(kite)" or "", "focus", run.j_focus_nm or "-")
-			if instant_nt and (on_the_move or opts.kiting) then
+			if instant_nt and (on_the_move or opts.kiting or opts.boss_uptime) then
 				return false
 			end
 			run.next_order = now() + (on_the_move and math.max(0.05, cp + 0.06) or (cp + 0.12))
@@ -370,6 +398,7 @@ local function dodge_cast(hero)
 	ctx.kiting = true
 	ctx.strict_unit_range = true
 	ctx.dodge_only = true
+	spot.boss_context(ctx)
 	if hero_key(hero):lower():find("axe", 1, true) then
 		ctx.max_cast_point = 0.03
 		if fight.axe_spin(hero, ctx, spell_user_enabled, true) then return end

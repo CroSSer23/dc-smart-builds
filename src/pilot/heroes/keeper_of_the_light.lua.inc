@@ -7,10 +7,7 @@ end
 function hb.kotl_chakra(hero, ctx, allow_fn)
 	local ch = hb.find_ab(hero, {"keeper_of_the_light_chakra_magic", "keeper_of_the_light_chakra_magic_dc"}, allow_fn)
 	if not ch or not hb.ready_ok(hero, ch, ctx) then return false end
-	if not has(hb.ab_beh(ch), B_UNIT) then
-		if fight.cast_spell(ch, ctx) then return true, 0.25, false end
-		return false
-	end
+	if not has(hb.ab_beh(ch), B_UNIT) then return false end
 	local range = hb.ab_range(hero, ch, 900)
 	local amount = special(ch, {"mana_restore"})
 	if amount <= 0 then amount = 125 end

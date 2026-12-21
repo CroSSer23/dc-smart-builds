@@ -23,7 +23,7 @@ function hb.tech_tazer(hero, ctx, ab, t, risk, coil)
 	local close = danger >= 2 or (danger >= 1 and (elite or risk < 0.72 or ctx.kiting))
 	local target, urgent
 	if has(beh, B_UNIT) then
-		local ally = hb.aid_target(hero, ctx, range, 0.68, nil, true)
+		local ally = hb.aw_aid_target(hero, ctx, range, 0.68, false)
 		if ally and ally ~= hero then
 			local ax, ay = origin(ally)
 			if hb.future_hits(ctx.units, ax, ay, 430, 0.20) > 0 then
@@ -230,7 +230,7 @@ function hb.tech_blast(hero, ctx, ab, risk, mana, cap, t)
 	local x, y, _, n = fight.best_circle(hx, hy, ctx.units, radius - 24, range, lead, ctx.focus, true, lead)
 	local rescue = false
 	if medic then
-		local ally = hb.aid_target(hero, ctx, range, 0.52, nil, true)
+		local ally = hb.aw_aid_target(hero, ctx, range, 0.52, false)
 		if ally and ally ~= hero then
 			local ax, ay = origin(ally)
 			local around = hb.future_hits(ctx.units, ax, ay, radius - 40, lead)

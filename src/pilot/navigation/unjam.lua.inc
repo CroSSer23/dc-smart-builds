@@ -166,27 +166,62 @@ function plates.techies_depart(hero, goal, t, roshan)
 		or hero_restricted(hero) or fight.spell_silenced(hero) or fight.busy(hero)
 		or NPC.HasState(hero, ms.MODIFIER_STATE_ROOTED)
 		or (ms.MODIFIER_STATE_TETHERED and NPC.HasState(hero, ms.MODIFIER_STATE_TETHERED)) then return false end
-	local dd = run._dodger
-	local function guard(p, dest, delay)
-		return not (shared.dc_dodger_native_active and dd and dd.cm_exit_path) or dd.cm_exit_path(hero, p, dest, delay)
-	end
 	local function safe(pos, dest, eta, prep)
 		if roshan and ((pos - roshan):Length2D() < 950 or (dest - roshan):Length2D() < 900
 			or ((pos + dest) * 0.5 - roshan):Length2D() < 800) then return false end
 		if shared.danger_at and (shared.danger_at(pos.x, pos.y) or 0) > 0.05 then return false end
-		if not guard(pos, nil, prep) then return false end
-		if not plates.clear_line_wide(pos, dest, math.max(18, (NPC.GetHullRadius(hero) or 24) - 2))
-			or not GridNav.IsTraversable(dest) then return false end
-		if World and World.GetGroundZ then
-			local z = World.GetGroundZ(dest.x, dest.y)
-			if z and math.abs(z - pos.z) > 64 then return false end
-		end
-		if shared.danger_at and (shared.danger_at(dest.x, dest.y) or 0) > 0.05 then return false end
-		return guard(pos, dest, eta) and spot.landing_safe(hero, dest.x, dest.y, eta, false)
+		return plates.cm_exit_guard(hero, pos, prep) and plates.cm_exit_safe(hero, pos, dest, eta)
+			and spot.landing_safe(hero, dest.x, dest.y, eta, false)
 	end
 	if not fight.techies_depart(hero, goal, t, "dc_selfplay", PILOT.spell_ok, safe) then return false end
 	run.next_order, run.last_move, run.swing = t + 0.12, nil, nil
 	run.walk_direct, run.walk_detour, run.path, run.nav_stick = nil, nil, nil, nil
+	return true
+end
+
+function plates.cm_exit_guard(hero, p, delay)
+	local dd = run._dodger
+	return not (shared.dc_dodger_native_active and dd and dd.cm_exit_path) or dd.cm_exit_path(hero, p, nil, delay)
+end
+
+function plates.cm_exit_safe(hero, p, dest, delay)
+	if not plates.clear_line_wide(p, dest, math.max(18, (NPC.GetHullRadius(hero) or 24) - 2))
+		or not GridNav.IsTraversable(dest) then return false end
+	if World and World.GetGroundZ then
+		local z = World.GetGroundZ(dest.x, dest.y)
+		if z and math.abs(z - p.z) > 64 then return false end
+	end
+	if shared.danger_at and (shared.danger_at(dest.x, dest.y) or 0) > 0.05 then return false end
+	local dd = run._dodger
+	return not (shared.dc_dodger_native_active and dd and dd.cm_exit_path) or dd.cm_exit_path(hero, p, dest, delay)
+end
+
+function plates.cm_depart(hero, goal, t, distance, slack, rush, cross, roshan, units, wait_gate)
+	local ms = Enum.ModifierState
+	if not (run._is_cm and ui.fight:Get() and goal and Entity.IsAlive(hero)) or run.in_airlock
+		or run.minigame or run.guard_zone or run.dialog or run.interaction or fight.brawl
+		or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or t < (shared.dodge_until or 0) then return false end
+	local state = run.cm_depart
+	if not state or state.room ~= run.encounter or state.hero ~= hero or t < state.last or t - state.last > 3 then
+		state = {room = run.encounter, hero = hero}
+		run.cm_depart = state
+	end
+	state.last = t
+	if t < (state.hold or 0) then return true end
+	if distance < 85 or t < (run.next_order or 0) or t < (state.probe or 0)
+		or hero_restricted(hero) or fight.spell_silenced(hero) or fight.busy(hero)
+		or NPC.HasState(hero, ms.MODIFIER_STATE_ROOTED)
+		or (ms.MODIFIER_STATE_TETHERED and NPC.HasState(hero, ms.MODIFIER_STATE_TETHERED)) then return false end
+	state.probe = t + 0.12
+	local cfg = {state = state, tag = TAG, hp = hp_frac(hero), units = units, distance = distance,
+		wait_gate = wait_gate, rush = rush, cross = cross, roshan = roshan, slack = slack,
+		danger = shared.danger_at, guard = plates.cm_exit_guard}
+	local used, delay, why = fight.cm_exit_run(hero, goal, cfg, PILOT.spell_ok, plates.cm_exit_safe)
+	if not used then return false end
+	state.hold = t + delay + 0.055
+	run.next_order, run.next_think, run.last_move, run.swing = state.hold, state.hold, nil, nil
+	run.walk_direct, run.walk_detour, run.path, run.spot = nil, nil, nil, nil
+	log("cm_depart", why, string.format("d=%.0f", distance))
 	return true
 end
 

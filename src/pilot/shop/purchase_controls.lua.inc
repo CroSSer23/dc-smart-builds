@@ -293,44 +293,50 @@ function B.manage_pins(money, review)
 		end
 	end
 
-	for _, o in ipairs(shop.offers or {}) do
-		local m = meta[o]
-		if m and o.item and o.slot ~= nil then
-			local want_pin = want_map[o] == true
-			local bot_pin = B.bot_pins ~= nil and B.bot_pins[o.item] == true
-			local hard_invalid = m.already_have or m.is_banned
-			local unpin_why = nil
-			if o.pinned and not review and not (want_pin and m.premium) and (bot_pin or m.already_have) and not (m.is_save and not m.already_have) then
-				if m.already_have then unpin_why = "уже куплен"
-				elseif m.is_banned then unpin_why = (o.defer == "covered" and "уже выбран другой источник вампиризма") or ((o.defer ~= nil and o.defer ~= "user_ban") and "не подходит для этого этапа") or "в бане"
-				elseif m.is_curse_noncore then unpin_why = "проклятье"
-				elseif forced_unpin[o] == true then unpin_why = "лимит пинов"
-				elseif (not m.cap_ok) and not m.started_craft and not m.ach_keep then unpin_why = "лимит слотов"
-				elseif (not want_pin) and (o.mult or 0) < 0.82 and not m.started_craft and not m.ach_keep then unpin_why = "слабый предмет"
+	for pass = 1, 2 do
+		for _, o in ipairs(shop.offers or {}) do
+			local m = meta[o]
+			if m and o.item and o.slot ~= nil then
+				local want_pin = want_map[o] == true
+				local bot_pin = B.bot_pins ~= nil and B.bot_pins[o.item] == true
+				local group = B.pin_group(ctx, o.item)
+				local conflict = bot_pin and not want_pin and group ~= nil and reserved[group] == true and not m.started_craft and not m.ach_keep
+				local hard_invalid = m.already_have or m.is_banned or conflict
+				local unpin_why = nil
+				if o.pinned and not review and conflict then
+					unpin_why = "закреплён другой предмет группы " .. group
+				elseif o.pinned and not review and not (want_pin and m.premium) and (bot_pin or m.already_have) and not (m.is_save and not m.already_have) then
+					if m.already_have then unpin_why = "уже куплен"
+					elseif m.is_banned then unpin_why = (o.defer == "covered" and "уже выбран другой источник вампиризма") or ((o.defer ~= nil and o.defer ~= "user_ban") and "не подходит для этого этапа") or "в бане"
+					elseif m.is_curse_noncore then unpin_why = "проклятье"
+					elseif forced_unpin[o] == true then unpin_why = "лимит пинов"
+					elseif (not m.cap_ok) and not m.started_craft and not m.ach_keep then unpin_why = "лимит слотов"
+					elseif (not want_pin) and (o.mult or 0) < 0.82 and not m.started_craft and not m.ach_keep then unpin_why = "слабый предмет"
+					end
 				end
-			end
-			local want_unpin = unpin_why ~= nil
-			local pin_k = string.format("slot:%d:%s:1", math.floor(o.slot), o.item)
-			if want_unpin and (not hard_invalid) and (buyer.pin_tries[pin_k] or 0) > 0 then
-				want_unpin = false
-			end
-			local pk = string.format("slot:%d:%s:%s", math.floor(o.slot), o.item, want_pin and "1" or "0")
-			if (want_pin and not o.pinned) or want_unpin then
-				local tries = buyer.pin_tries[pk] or 0
-				if tries < 1 then
-					buyer.pin_tries[pk] = 1
-					local opp = string.format("slot:%d:%s:%s", math.floor(o.slot), o.item, want_pin and "0" or "1")
-					buyer.pin_tries[opp] = nil
-					if B.send_lock_item(o.slot, o.item, want_pin) then
-						if review then review[o.slot] = o.item end
-						o.pinned = want_pin
-						shop.next = 0
-						buyer.pin_next = t + 0.45
-						Log.Write(string.format("[Build] %s %s (слот %d, %s)",
-							want_pin and "Закрепили" or "Открепили",
-							(o.item or "?"):gsub("^item_", ""), math.floor(o.slot + 1),
-							want_pin and m.why_pin or tostring(unpin_why)))
-						return true
+				local want_unpin = unpin_why ~= nil
+				local pin_k = string.format("slot:%d:%s:1", math.floor(o.slot), o.item)
+				if want_unpin and (not hard_invalid) and (buyer.pin_tries[pin_k] or 0) > 0 then
+					want_unpin = false
+				end
+				local pk = string.format("slot:%d:%s:%s", math.floor(o.slot), o.item, want_pin and "1" or "0")
+				if (pass == 2 and want_pin and not o.pinned) or (pass == 1 and want_unpin) then
+					local tries = buyer.pin_tries[pk] or 0
+					if tries < 1 then
+						buyer.pin_tries[pk] = 1
+						local opp = string.format("slot:%d:%s:%s", math.floor(o.slot), o.item, want_pin and "0" or "1")
+						buyer.pin_tries[opp] = nil
+						if B.send_lock_item(o.slot, o.item, want_pin) then
+							if review then review[o.slot] = o.item end
+							o.pinned = want_pin
+							shop.next = 0
+							buyer.pin_next = t + 0.45
+							Log.Write(string.format("[Build] %s %s (слот %d, %s)",
+								want_pin and "Закрепили" or "Открепили",
+								(o.item or "?"):gsub("^item_", ""), math.floor(o.slot + 1),
+								want_pin and m.why_pin or tostring(unpin_why)))
+							return true
+						end
 					end
 				end
 			end

@@ -188,7 +188,7 @@ function B.plan_gain(o, g, rep, c, state)
 		o.plan_reason = row.reason
 	elseif p.open and p.open[id] and not c.spike and not c.hurt then
 		mult, o.plan_reason = 1.20, "opening"
-	elseif not o.is_upgrade and not o.pinned and not B.wanted(id) and not c.spike and not c.hurt and not c.dry
+	elseif not o.is_upgrade and not o.pinned and not o.signature_aug and not B.wanted(id) and not c.spike and not c.hurt and not c.dry
 		and p.visits > 0 and B.is_cap_item(id) and not c.plan[id] then
 		mult = 0.86
 		o.plan_reason = "alternative"

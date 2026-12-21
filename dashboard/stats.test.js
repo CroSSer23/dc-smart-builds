@@ -103,3 +103,14 @@ test('ingestion, dedup, restart, pruning',t=>{
   put(15,k);put(16,{...k,log:k.log.replace(String(run.started+5),String(run.started+6))});
   assert.equal(index(d).length,3);
 });
+test('config without a valid id stays as unknown and keeps its name',()=>{
+  const a=parse(doc([{...run,cfg:{id:'none',n:0,name:'Мой конфиг'}}]));
+  assert.equal(a.cfg,'none');
+  assert.equal(a.cfgn,'Мой конфиг');
+  assert.equal(parse(doc([{...run,cfg:{id:'BAD!'}}])).cfg,'none');
+  assert.equal(parse(doc([{...run,cfg:{id:'0c7d6e76'}}])).cfg,'0c7d6e76');
+  assert.equal(parse(doc()).cfg,undefined);
+  const e=parse(doc([{...run,cfg:{id:'0c7d6e76',name:'\u{1F600}'.repeat(45)}}])).cfgn;
+  assert.equal([...e].length,40);
+  assert.ok(!/[\uD800-\uDBFF]$/.test(e));
+});

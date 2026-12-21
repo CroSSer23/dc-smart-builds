@@ -300,7 +300,7 @@ function spot.resume_window(hero, t)
 		and t >= (run.next_order or 0) and t >= (run.hazard_hold or 0) and t >= (shared.dodge_until or 0)
 		and t >= (run.manual_until or 0)
 		and not (shared.dc_dodger_pending or run.in_airlock or run.dialog or run.minigame
-			or fight.lc_duel or spot.active or shared.dc_spotlight_active or fight.busy(hero))
+			or fight.lc_duel_live(hero, t) or spot.active or shared.dc_spotlight_active or fight.busy(hero))
 		and run.on and ui.fight:Get()
 end
 

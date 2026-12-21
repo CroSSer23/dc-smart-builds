@@ -351,4 +351,15 @@ function hb.legion(hero, ctx, allow_fn)
 	end
 	return false
 end
+function fight.lc_duel_live(hero, t)
+	local duel = fight.lc_duel
+	if not duel then return nil end
+	if duel.owner ~= hero or t < (duel.at or 0) or t >= (duel.until_t or 0) or not duel.npc or not Entity.IsEntity(duel.npc)
+		or not Entity.IsAlive(duel.npc) or (t > (duel.at or 0) + 0.65 and not NPC.HasModifier(hero, "modifier_legion_commander_duel")
+		and not NPC.HasModifier(duel.npc, "modifier_legion_commander_duel")) then
+		fight.lc_duel = nil
+		return nil
+	end
+	return duel
+end
 fight.legion_items, fight.legion_rescue = hb.legion_items, hb.legion_rescue

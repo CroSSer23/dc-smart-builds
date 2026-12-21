@@ -52,6 +52,21 @@ function ext.on_order(src, data)
 	else
 		ext.last_cmd = nil
 	end
+	local move = ord == ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION or ord == ORDER.DOTA_UNIT_ORDER_MOVE_TO_TARGET
+		or ord == ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE
+	local attack = ord == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET
+	if id == "" and data.queue ~= true and (src ~= "added" or Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE2))
+		and (move or (attack and ui.yield_manual:Get()) or ord == ORDER.DOTA_UNIT_ORDER_STOP or ord == ORDER.DOTA_UNIT_ORDER_HOLD_POSITION) then
+		local hold = (move or attack) and 0.55 or 1.0
+		if ui.yield_manual:Get() and (run.in_airlock or (run.dialog and run.dialog.npc == SHOPKEEPER)
+			or run.task == "plate_go" or run.task == "plate") then hold = 2.6 end
+		run.hand = {hero = hero, at = t, move = move, until_t = t + hold}
+		if run.on then
+			run.manual_until = run.hand.until_t
+			run.path, run.last_move, run.walk_direct, run.plate_arrive = nil, nil, nil, nil
+			run.recent_dispatch, run.swing, run.mv, run.spot, run.breakout = nil, nil, nil, nil, nil
+		end
+	end
 	if id == TAG and src == "added" then
 		ext.own_added_seen = true
 		ext.sent_confirmed = true

@@ -99,6 +99,7 @@
 	end
 	force_read_shop(t)
 	money = shop.money or gold()
+	if money > 0 and not buyer.visit_money then buyer.visit_money = money end
 	log_shop_plan(money)
 
 	local cur_sig = B.inv_signature()
@@ -189,12 +190,12 @@
 		local best_pin, best_pm
 		for _, o in ipairs(shop.offers or {}) do
 			local k = pick_key(o)
-			if o.item and o.parts and o.slot ~= nil and not buyer.skip[k] and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and B.count_owned(o.item) == 0 then
+			if not o.defer and o.item and o.parts and o.slot ~= nil and not buyer.skip[k] and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and B.count_owned(o.item) == 0 then
 				local owned_all, owned_real = B.card_part_counts(o)
 				local eff_owned = math.max(owned_all, B.effective_owned_parts(o, shop.counts))
 				local started = owned_real > 0 or (buyer.crafted_items and buyer.crafted_items[o.item] == true)
 				local curse_bad = (o.aug_fit == "curse") and not o.is_core
-				if (o.pinned or started) and not curse_bad and ((o.mult or 0) >= 0.80 or o.is_ach_relic or o.is_ach_relic_part) then
+				if (o.pinned or started) and not curse_bad and ((o.mult or 0) >= ((final_s and started) and 0.60 or 0.80) or o.is_ach_relic or o.is_ach_relic_part) then
 					local need_gold = math.max(o.cost or 0, o.parts_sum or 0)
 					local has_pair = B.owned_pair_upgrade(o.item, shop.counts or {}, shop.view) ~= nil
 					if need_gold > 0 and money >= need_gold

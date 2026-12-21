@@ -300,6 +300,22 @@ function ext.log_once(key, msg)
 	if Log and Log.Write then Log.Write("[SelfPlay] " .. msg) else print("[SelfPlay] " .. msg) end
 end
 
+function shared.player_driving(hero, t)
+	if not hero then return false end
+	if Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE2) then return true end
+	local hand = run.hand
+	if not hand then return false end
+	t = t or now()
+	if hand.hero ~= hero or t < hand.at or t - hand.at > 2.6 then
+		run.hand = nil
+		return false
+	end
+	if t < hand.until_t then return true end
+	if hand.move and t - hand.at < 2.5 and NPC.IsRunning(hero) then return true end
+	run.hand = nil
+	return false
+end
+
 local function hero_restricted(hero)
 	if NPC.IsStunned(hero) or __hero_channel_like(hero) or ext.charging(hero, now()) then return true end
 	for _, st in ipairs(ext.ctrl_states) do

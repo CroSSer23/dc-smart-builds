@@ -177,6 +177,9 @@
 		D.state, D.commit, D.last_preview = "clear", nil, nil
 		return false
 	end
+	if q.danger > 0 and not finishing_commit and not predictive_intercept and not (q.precaution_only and not q.outside_safe)
+		and items_allowed and can_walk and not rush_door and ctx_reason == "ok"
+		and D.harpoon_escape(hero, hpos, def, q, live_lat, best_pt, t_reach) then return true end
 	local t_escape = t_reach + margin_s
 
 	local incoming_ray = q.primary and q.primary.pugna_ray and q.min_tti<3.3

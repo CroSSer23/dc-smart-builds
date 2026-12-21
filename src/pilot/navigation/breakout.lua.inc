@@ -116,10 +116,10 @@ end
 
 function plates.make_gap(hero, pos, near, t, range, ready, swinging)
 	if shared.dc_dodger_pending or t < (shared.dodge_until or 0) or NPC.IsStunned(hero)
-		or spot.point_hazard(pos.x, pos.y) >= 0.8
+		or fight.largo_active(hero) or spot.point_hazard(pos.x, pos.y) >= 0.8
 		or (shared.danger_at and (shared.danger_at(pos.x, pos.y) or 0) >= 0.8) then return false end
 	if fight.busy(hero) or swinging then return true end
-	if fight_step(hero, near, true, true, {trapped = true, no_dash = true, max_cp = 0.35}) then
+	if fight_step(hero, near, true, true, {trapped = true, no_dash = true, local_defense = true, max_cp = 0.35}) then
 		run.breakout = nil
 		set_task("fight", "breakout_cast")
 		return true

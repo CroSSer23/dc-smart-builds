@@ -20,7 +20,7 @@ end
 
 local function order(kind, target, pos, ability, skip_clip)
 	local hero, player = hero_and_player()
-	if not hero or not player then return false end
+	if not hero or not player or (shared.player_driving and shared.player_driving(hero)) then return false end
 	local rune_class
 	if kind == ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE then
 		rune_class = ext.rune_class(target)

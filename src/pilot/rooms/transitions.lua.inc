@@ -168,8 +168,10 @@ local function read_hud()
 	for _, class in ipairs(game_hud and game_hud:GetClassList() or {}) do
 		if class:find("^combat_") or class:find("^bonus_") or class:find("^sideshow_") or class:find("^minigame_") then
 			run.encounter = class
+			if class == "combat_16_cogliacci_transformed" then break end
 		end
 	end
+	shared.run_stage = run.encounter
 	do
 		local lh_tp = Heroes.GetLocal()
 		if lh_tp and Entity.IsAlive(lh_tp) then
@@ -213,6 +215,7 @@ local function read_hud()
 	end
 	if run.encounter ~= prev_enc then
 		fight.void_phase = nil
+		if run.encounter ~= "" then run.last_combat_room = run.encounter end
 		run.jr_room(prev_enc, run.encounter)
 		run.j_focus, run.j_focus_nm = nil, nil
 		run.plate_avoid, run.plate_entered_at, run.plate_overlap_since, run.plate_lock_until = nil, nil, nil, nil

@@ -208,34 +208,7 @@ function adminPage(req, res, url) {
   res.end('<meta charset=utf-8><title>Bug reports</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}td{padding:6px 10px;border-bottom:1px solid #333;vertical-align:top}a{color:#8cf}</style><h2>Bug reports</h2><table>' + rows + '</table>');
 }
 
-function servePilot(req, res, url) {
-  const dir = path.join(__dirname, 'pilot');
-  let out;
-  try {
-    if (url === '/pilot/manifest.txt') {
-      const v = fs.readFileSync(path.join(dir, 'latest.txt'), 'utf8').trim();
-      out = Buffer.from(v + ' ' + fs.statSync(path.join(dir, 'carnival_pilot.lua')).size + '\n');
-    } else {
-      out = fs.readFileSync(path.join(__dirname, url.slice(1)));
-    }
-  } catch (e) { res.writeHead(404); return res.end(); }
-  const q = new URL(req.url, 'http://x').searchParams;
-  const part = url.endsWith('.lua') && q.has('from');
-  if (part) {
-    const from = Math.max(0, parseInt(q.get('from'), 10) || 0);
-    const len = Math.min(1 << 20, Math.max(4096, parseInt(q.get('len'), 10) || 262144));
-    let end = Math.min(out.length, from + len);
-    if (end < out.length) { const nl = out.lastIndexOf(10, end - 1); if (nl >= from) end = nl + 1; }
-    out = out.subarray(Math.min(from, out.length), end);
-  }
-  res.writeHead(200, { 'Content-Type': part ? 'application/octet-stream' : 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Length': out.length });
-  if (url.endsWith('.lua')) {
-    const t0 = Date.now();
-    res.on('close', () => console.log('pilot', res.writableFinished ? 'sent' : 'aborted', part ? 'part ' + q.get('from') : 'full', out.length, (Date.now() - t0) + 'ms', String(req.headers['accept-encoding'] || '-').slice(0, 30), String(req.headers['user-agent'] || '-').slice(0, 40)));
-  }
-  res.end(out);
-}
-
+const servePilot = require('./dashboard/pilot.js').mount(path.join(__dirname, 'pilot'));
 const serveBoard = require('./dashboard/board.js').mount(REPORTS);
 const serveStats = require('./dashboard/stats.js').mount(REPORTS);
 http.createServer((req, res) => {

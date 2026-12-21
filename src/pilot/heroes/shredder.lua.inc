@@ -174,7 +174,7 @@ function hb.timber(hero, ctx, allow_fn)
 	local tc = hb.find_ab(hero, {"shredder_timber_chain_dc", "shredder_timber_chain"}, allow_fn)
 	local can_chain = tc and not ctx.no_dash and hb.ready_ok(hero, tc, ctx)
 	if not can_chain and danger and ctx.chain_escape and not ctx.no_dash and tc then
-		can_chain = hb.ready_ok(hero, tc, {hero = hero, max_cast_point = 0.32})
+		can_chain = hb.ready_ok(hero, tc, setmetatable({max_cast_point = 0.32}, {__index = ctx}))
 	end
 	if danger and can_chain then
 		local ok, cp, inst = hb.sh_chain(hero, ctx, tc, true)

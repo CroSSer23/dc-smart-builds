@@ -52,6 +52,23 @@ function shared.hero_spell(hero, name, deep)
 	spell_memo[name] = {hero = hero, ab = found, until_t = t + 2}
 	return found
 end
+function shared.hash32(s)
+	local byte, h, n, i = string.byte, 2166136261, #s, 1
+	while i + 7 <= n do
+		local a, b, c, d, e, f, g, k = byte(s, i, i + 7)
+		h = ((h ~ a) * 16777619) & 0xffffffff
+		h = ((h ~ b) * 16777619) & 0xffffffff
+		h = ((h ~ c) * 16777619) & 0xffffffff
+		h = ((h ~ d) * 16777619) & 0xffffffff
+		h = ((h ~ e) * 16777619) & 0xffffffff
+		h = ((h ~ f) * 16777619) & 0xffffffff
+		h = ((h ~ g) * 16777619) & 0xffffffff
+		h = ((h ~ k) * 16777619) & 0xffffffff
+		i = i + 8
+	end
+	for j = i, n do h = ((h ~ byte(s, j)) * 16777619) & 0xffffffff end
+	return h
+end
 return shared
 end
 

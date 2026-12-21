@@ -13,7 +13,7 @@ local function norm_hero_name(hero_or_name)
 		s = ""
 	end
 	s = s:lower():gsub("^npc_dota_hero_", "")
-	return s
+	return s == "largo_dc" and "largo" or s
 end
 team.hero_key = norm_hero_name
 team.ROLE_AFFINITY = {
@@ -140,8 +140,14 @@ function team.roles(hero)
 		map[e.idx] = r
 		by_role[r] = e.npc
 	else
+		for _, e in ipairs(roster) do
+			if e.key == "largo" then
+				assigned[e.idx], map[e.idx], by_role.SUPPORT_HEAL = true, "SUPPORT_HEAL", e.npc
+				break
+			end
+		end
 		pick_best_for("TANK_AURA")
-		pick_best_for("SUPPORT_HEAL", team.SUPPORT_MIN)
+		if not by_role.SUPPORT_HEAL then pick_best_for("SUPPORT_HEAL", team.SUPPORT_MIN) end
 		pick_best_for("CARRY_AOE")
 		pick_best_for("CARRY_BOSS")
 		for i = 1, #roster do
@@ -156,6 +162,51 @@ function team.roles(hero)
 	_role_cache.map = map
 	_role_cache.by_role = by_role
 	return map[my_idx] or "CARRY_AOE", map, by_role
+end
+local rally
+function team.regroup(hero, pos, exit, left, stage, t)
+	if not hero or not Entity.IsAlive(hero) or not exit or not left or left <= 10 then
+		rally = nil
+		return
+	end
+	if rally and (rally.hero ~= hero or rally.stage ~= stage or t < rally.t or t - rally.t > 1.0) then rally = nil end
+	local allies = {}
+	local teamnum = Entity.GetTeamNum(hero)
+	local gate = dist2d(pos.x, pos.y, exit.x, exit.y)
+	local speed = math.max(190, NPC.GetMoveSpeed(hero) or 300)
+	for _, a in ipairs(all_heroes()) do
+		if a ~= hero and Entity.IsEntity(a) and Entity.IsAlive(a) and not Entity.IsDormant(a)
+			and Entity.GetTeamNum(a) == teamnum and not NPC.IsIllusion(a)
+			and not NPC.HasState(a, Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME) then
+			local p = Entity.GetAbsOrigin(a)
+			if p and math.abs((p.z or 0) - (pos.z or 0)) <= 350 then
+				local d = dist2d(pos.x, pos.y, p.x, p.y)
+				local de = dist2d(exit.x, exit.y, p.x, p.y)
+				if d <= 6800 and de <= gate + 750 and de <= 6500 then
+					allies[#allies + 1] = {npc = a, p = p, d = d, gate = de}
+				end
+			end
+		end
+	end
+	local best, rank
+	for _, a in ipairs(allies) do
+		local n = 0
+		for _, b in ipairs(allies) do
+			if (a.p.x - b.p.x) ^ 2 + (a.p.y - b.p.y) ^ 2 <= 1350 ^ 2 then n = n + 1 end
+		end
+		if n >= 2 then
+			local score = n * 9000 - a.d - 0.42 * a.gate + (rally and rally.ally == a.npc and 460 or 0)
+			if not rank or score > rank then best, rank = a, score end
+		end
+	end
+	if not best or best.d <= (rally and 790 or (NPC.IsRanged(hero) and 1440 or 1720))
+		or left < 5 + 1.23 * (math.max(0, best.d - 650) + best.gate) / speed then
+		rally = nil
+		return
+	end
+	if not rally then rally = {hero = hero, stage = stage} end
+	rally.t, rally.ally = t, best.npc
+	return best.p
 end
 function team.formation(hero, units)
 	if not hero or not Entity.IsAlive(hero) then return nil end
@@ -403,6 +454,7 @@ function team.optional_group_ok(hero, obj_pos)
 	return true
 end
 function team.reset()
+	rally = nil
 	_role_cache.f = -1
 	_role_cache.team_num = -1
 	_role_cache.map = nil

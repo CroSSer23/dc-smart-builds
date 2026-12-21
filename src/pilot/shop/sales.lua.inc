@@ -243,7 +243,7 @@ function B.search_before_purchase(p, money)
 	if not p or priority == 0 or not (sp and sp.reroll_ready and sp.reroll ~= nil and sp.reroll_panel and sp.reroll_panel:IsValid())
 		or not B.roll_enabled(sp.reroll, money) then return false end
 	local c = shop.strategy
-	if (c and c.spike) or shop.save_target or p.pinned or p.top_scroll or TOOL_GOLD[p.item] or not B.underbuilt(money) then return false end
+	if (c and c.spike) or shop.save_target or p.pinned or p.signature_aug or p.top_scroll or TOOL_GOLD[p.item] or not B.underbuilt(money) then return false end
 	if sp.reroll > 0 and (priority < 2 or money - sp.reroll < (p.price or p.cost or 0)) then return false end
 	if priority == 2 and p.kind == "scroll" then return not p.extra_charge and not sp.aug_pinned end
 	if not p.item or (p.kind ~= nil and p.kind ~= "offer") or (p.cost or 0) < money * 0.60 or not B.is_cap_item(p.item)

@@ -364,7 +364,7 @@ do
 	h.enemies_in=function() return 3 end
 	h.ab_range=function() return 850 end
 	h.cast_nt=function(a) assert(a==dis) casts=casts+1 return true end
-	env.fight.best_circle=function() return 300,0,3,3 end
+	env.fight.best_circle,env.fight.elite=function() return 300,0,3,3 end,no
 	local combo={tag="dc_selfplay",hp=1,units={}}
 	for i=1,3 do combo.units[i]={npc={},x=300,y=i} end
 	local function remnant(cd,charges,removed)

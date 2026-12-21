@@ -57,11 +57,21 @@ function B.sell_spare_part(t)
 				local empty = false
 				for _, cell in ipairs(view and view.cells or {}) do
 					if cell.slot == slot then
-						empty = true
+						empty = type(cell.sockets) == "table" and #cell.sockets > 0
 						for _, sock in ipairs(cell.sockets or {}) do
 							if not sock.empty then empty = false break end
 						end
 						break
+					end
+				end
+				if empty then
+					local ok_all, all = pcall(Abilities.GetAll)
+					empty = ok_all and type(all) == "table"
+					for _, ab in ipairs(empty and all or {}) do
+						if Entities.Contains(ab) and (Ability.GetName(ab) or ""):find("^item_dark_carnival_affix_") and Entity.GetOwner(ab) == row.item then
+							empty = false
+							break
+						end
 					end
 				end
 				if empty and NPC.GetItemByIndex(hero, slot) == row.item then
@@ -132,7 +142,7 @@ function B.pick_partial_craft(money)
 	local best_offer, best_part, best_score
 	for _, o in ipairs(shop.offers or {}) do
 		local k = (o.item or "?") .. ":" .. tostring(o.slot or 0)
-		if o.parts and #o.parts >= 2 and o.slot ~= nil and not buyer.skip[k] and not B.excluded(o.item) and B.count_owned(o.item) == 0 then
+		if not o.defer and o.parts and #o.parts >= 2 and o.slot ~= nil and not buyer.skip[k] and not B.excluded(o.item) and B.count_owned(o.item) == 0 then
 			local owned_n, owned_real, _, non_rec_miss = B.card_part_counts(o)
 			local is_curse_noncore = (o.aug_fit == "curse") and not o.is_core
 			local is_save_card = (st_item ~= nil and o.item == st_item) or (active_started ~= nil and o.item == active_started.item)

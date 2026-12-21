@@ -53,9 +53,9 @@
 		if shut then blocked = blocked + 1 end
 	end
 	local close_n, press = plates.pressure_ring(pos, units)
-	if not (goal or exit_rush or door_left or retreat_hint or run.guard_zone or run.minigame or fight.brawl or wants("DefeatBoss")
+	if not ((goal and not (run.team_goal and goal_final == run.team_goal)) or exit_rush or door_left or retreat_hint or run.guard_zone or run.minigame or fight.brawl or wants("DefeatBoss")
 		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or is_rooted or run.in_airlock or run.dialog
-		or run.survive_boss or fight.lc_duel or (run.encounter or ""):find("^bonus_") or NPC.IsStunned(hero))
+		or run.survive_boss or fight.lc_duel_live(hero, t) or (run.encounter or ""):find("^bonus_") or NPC.IsStunned(hero))
 		and t >= (run.hazard_hold or 0) and t - (run.revived or -99) >= 3 and spot.resume_window(hero, t)
 		and spot.point_hazard(hx, hy, t) < 0.25 and not (shared.danger_at and (shared.danger_at(hx, hy) or 0) > 0.25)
 		and spot.wave_recover(hero, units, pos, target, t, hp, press, run.pack_stand == t, swinging, ready) then return true end
@@ -115,9 +115,27 @@
 				end
 			end
 		end
+		if boxed and (NPC.GetUnitName(hero) or ""):find("crystal_maiden", 1, true)
+			and (t >= (run.cm_unpin_after or 0) or t < (run.cm_unpin_after or 0) - 1)
+			and t >= (shared.dodge_until or 0) and t >= (run.next_order or 0) and spot.point_hazard(hx, hy) < 0.8
+			and not (shared.dc_dodger_pending or spot.active or shared.dc_spotlight_active or fight.busy(hero)) then
+			run.cm_unpin_after = t + 0.18
+			if fight_step(hero, close_u, true, true, {breakout = true, trapped = true, kiting = true, max_cp = 0.36}) then
+				run.cm_unpin_after = t + 0.76
+				run.breakout, run.body_jam = nil, nil
+				return true
+			end
+		end
+		if boxed and (NPC.GetUnitName(hero) or ""):find("largo", 1, true) and not shared.dc_dodger_pending and not fight.busy(hero)
+			and not fight.largo_active(hero) and spot.point_hazard(hx, hy) < 0.8
+			and fight_step(hero, units, true, true, {breakout = true, trapped = true, no_dash = true, max_cp = 0.35}) then
+			run.breakout = nil
+			return true
+		end
 		local moving, pinned = plates.breakout_step(hero, pos, close_n, t, retreat_hint or goal or anchor or goal_final, press)
 		if moving then return true end
-		if pinned and plates.make_gap(hero, pos, close_n, t, range, ready, swinging) then return true end
+		if pinned and not (NPC.GetUnitName(hero) or ""):find("largo", 1, true)
+			and plates.make_gap(hero, pos, close_n, t, range, ready, swinging) then return true end
 	else
 		run.breakout, run.body_jam = nil, nil
 	end

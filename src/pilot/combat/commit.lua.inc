@@ -159,6 +159,15 @@
 		local d = fight.dist(hx, hy, nearest.x, nearest.y)
 		local margin = (nearest.name or ""):find("cogliacci", 1, true) and (ranged and 45 or 28) or 85
 		local stop = math.max(0, range + (nearest.hull or 24) - margin)
+		if ranged and boss_fight_mode and nearest.boss_prof and nearest.boss_prof.style == "melee" then
+			local st = nearest.boss_state
+			stop = range + (nearest.hull or 48) - 32
+			if nearest.rage_flank then stop = math.max(stop, 402) end
+			if st and st.enraged and not nearest.rage_flank and (st.extra_r or 0) > stop then
+				stop = st.extra_r + 15
+				if d <= stop + 30 and d >= st.extra_r then return spot.hold_in_range(hero, t) end
+			end
+		end
 		local nvec = Vector(nearest.x, nearest.y, nearest.z or pos.z)
 		if d > stop + 30 then
 			local f = (d - stop) / d

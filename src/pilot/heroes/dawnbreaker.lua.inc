@@ -1,6 +1,6 @@
 function fight.solar_guardian(hero, ab, ctx, rescue)
 	local chp = ctx.hp or 1
-	if not ab or chp <= 0.35 or ctx.dodge_only or ctx.dodge_pending or ctx.skip_solar or ctx.breakout or ctx.exit_rush or ctx.trapped
+	if not ab or chp <= 0.35 or ctx.dodge_only or ctx.dodge_pending or ctx.skip_solar or ctx.breakout or ctx.exit_rush
 		or NPC.IsChannellingAbility(hero) or not hb.ready_ok(hero, ab, ctx) then return false end
 	local hx, hy = origin(hero)
 	local radius = hb.kvr(ab, 500, {"radius"})
@@ -107,7 +107,7 @@ function hb.dawnbreaker(hero, ctx, allow_fn)
 	local chx, chy
 	if gleam then
 		chx, chy = hb.db_pulse(hero, ctx, ch, learned)
-		if chx and (ctx.hp <= 0.48 or hb.aid_target(hero, ctx, hb.ab_range(hero, ch, 1100), 0.42, nil, true)) then
+		if chx and (ctx.hp <= 0.48 or hb.aw_aid_target(hero, ctx, hb.ab_range(hero, ch, 1100), 0.42, false)) then
 			return hb.cast_pos(ch, chx, chy, ctx)
 		end
 	end

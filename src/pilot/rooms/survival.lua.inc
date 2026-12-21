@@ -70,6 +70,15 @@
 					return true
 				end
 			end
+			if run._is_cm and not free_wave and eff_d > 460 and not run.survive_boss and not carrying_crystal(hero)
+				and (flood or left <= travel + buf + 1) and not run.swing then
+				local via = bend or waypoint(pos, hold) or hold
+				if plates.cm_depart(hero, via, t_fl, eff_d, left - travel, left <= travel + 1.35, false, nil, units, true) then
+					shared.goal = {x = via.x, y = via.y, until_t = t_fl + 0.65}
+					set_task("to_exit")
+					return true
+				end
+			end
 			if run._is_axe and eff_d > 410 and not run.survive_boss and not carrying_crystal(hero)
 				and ((not free_wave and (flood or left <= travel + buf + 4)) or retreat_hint or (hp_now < 0.44 and cw >= 2)) then
 				local via = bend or waypoint(pos, hold) or hold

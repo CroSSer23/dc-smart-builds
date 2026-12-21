@@ -75,10 +75,9 @@ function fight.set_combo_boss(ctx, cached, objective, room)
 		end
 	end
 	ctx.boss_fight, ctx.final_boss = stage == true, in_final
-	ctx.boss_uptime = ctx.boss_fight and ctx.boss_u ~= nil and #ctx.units == 1
 end
 
-function fight.boss_direct_damage(hero, ab, name, cp)
+function fight.boss_direct_damage(hero, ab, name, cp, boss)
 	if name == "lina_dragon_slave" then
 		if fight.has_relic(hero, "dancing_dragon") or fight.has_relic(hero, "smoldering_soul") then return nil end
 		local soul = NPC.GetAbility(hero, "lina_fiery_soul_dc") or NPC.GetAbility(hero, "lina_fiery_soul")
@@ -93,6 +92,15 @@ function fight.boss_direct_damage(hero, ab, name, cp)
 	elseif name == "mirana_starfall" then
 		if has(Ability.GetBehavior(ab, false) or 0, B_POINT) or fight.has_relic(hero, "starcallers_sight") then return nil end
 		return 2 * special(ab, {"damage", "starfall_damage"})
+	elseif name == "arc_warden_spark_wraith" then
+		local state = boss and boss.boss_state or {}
+		if not boss or Ability.GetName(ab) ~= "arc_warden_spark_wraith_dc" or boss.closing or boss.on_me or state.enraged
+			or (state.cast_r or 0) > 0 or state.cast_name or (boss.vx or 0) ^ 2 + (boss.vy or 0) ^ 2 > 40 ^ 2
+			or NPC.IsRunning(boss.npc) or NPC.IsChannellingAbility(boss.npc)
+			or fight.has_relic(hero, "blastfire_wraith") or not has(Ability.GetBehavior(ab, false) or 0, B_POINT) then return nil end
+		local second = special(ab, {"second_wraith_damage_pct"})
+		if fight.has_scepter(hero) then second = math.max(second, 100) end
+		return special(ab, {"spark_damage_base"}) * (1 + second / 100)
 	end
 	return nil
 end
@@ -112,7 +120,7 @@ function fight.attack_preferred(ctx, ab, name, cp)
 	if not interval or interval <= 0 then return false end
 	local ok, armor = pcall(NPC.GetArmorDamageMultiplier, boss.npc)
 	if not ok or type(armor) ~= "number" or armor <= 0 then return false end
-	local damage = fight.boss_direct_damage(hero, ab, name, cp)
+	local damage = fight.boss_direct_damage(hero, ab, name, cp, boss)
 	if not damage or damage <= 0 then return false end
 	local amp = NPC.GetBaseSpellAmp and NPC.GetBaseSpellAmp(hero) or 0
 	if amp > 1 then amp = amp / 100 end

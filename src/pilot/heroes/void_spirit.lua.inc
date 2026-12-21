@@ -11,7 +11,7 @@ function hb.vs_pulled(hero, ctx, t, phase, radius)
 			local along = dx * pull.nx + dy * pull.ny
 			if along >= -40 and along <= 450 and math.abs(dx * pull.ny - dy * pull.nx) < 135 then
 				count = count + 1
-				if count >= 2 or hb.eliteu(u) then return true end
+				if count >= 2 or fight.elite(u) then return true end
 			end
 		end
 	end

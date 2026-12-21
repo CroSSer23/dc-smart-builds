@@ -202,10 +202,10 @@ do
 			end
 		end
 		for _, u in ipairs(ctx.units or {}) do
-			local on_me, closing, engaged = true, false, false
+			local on_me, closing, engaged, fdot_me = true, false, false, nil
 			u.chase_x, u.chase_y = nil, nil
 			if u.decoy or u.prio_destroy then
-				on_me = false
+				on_me, fdot_me = false, 0
 			elseif u.npc and u.x and u.y and not u.caster_boss then
 				local dxm, dym = hx - u.x, hy - u.y
 				local dm = math.sqrt(dxm * dxm + dym * dym)
@@ -224,6 +224,7 @@ do
 							if fl > 0.001 then
 								fx, fy = fwd.x / fl, fwd.y / fl
 								fdot = dm > 1 and (dxm * fx + dym * fy) / dm or 1
+								fdot_me = fdot
 							end
 						end
 					end
@@ -270,7 +271,7 @@ do
 					on_me = fx == nil or fdot >= 0.38 or dm < 340
 				end
 			end
-			u.on_me, u.closing, u.ally_engaged = on_me, closing, engaged
+			u.on_me, u.closing, u.ally_engaged, u.fdot_me = on_me, closing, engaged, fdot_me
 		end
 		return ctx
 	end

@@ -204,7 +204,7 @@ function hb.marci(hero, ctx, allow_fn)
 		brng = hb.ab_range(hero, bg, 600)
 		buff = hb.ab_beh(bg)
 		if has(buff, B_UNIT) then
-			local save = hb.aid(hero, ctx, brng, 0.38, special(bg, {"strong_dispel"}) > 0)
+			local save = hb.aw_aid_target(hero, ctx, brng, 0.38, special(bg, {"strong_dispel"}) > 0)
 			if save and not hb.has_mod(save, "modifier_marci_bodyguard_dc_escort") then
 				return hb.cast_tgt(bg, save, ctx)
 			end

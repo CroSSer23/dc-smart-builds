@@ -51,9 +51,9 @@ local function post_result(late)
 		if ok then pcall(visit, panel, 0, false) end
 	end
 	if mismatch or win == loss then return end
-	if late and not exact and (os.clock() < accept_at or not dc or not post_seen) then return end
+	if late and not exact and (os.clock() < accept_at or not dc or not current.post_seen) then return end
 	if win then return "win" end
-	if exact or (dc and post_seen) then return "loss" end
+	if exact or (dc and current.post_seen) then return "loss" end
 end
 
 local function engine_outcome()
@@ -185,7 +185,7 @@ local function record_death(t)
 end
 
 local function resolve(result, src)
-	current.result = result
+	current.result, current.reason = result, src
 	if shared and shared.finish_build then pcall(shared.finish_build, result) end
 	Log.Write("[CarnivalPilot] run result " .. result .. " (" .. src .. ")")
 	if deadline then
@@ -196,15 +196,24 @@ local function resolve(result, src)
 	end
 end
 
+function history.outcome(r)
+	if r.final_boss then return "win", "final boss" end
+	if r.loss_source then return "loss", r.loss_source end
+	if r.final_kill then return "win", "final boss kill" end
+	if r.post_seen and r.post_dead then return "loss", "post_game dead" end
+end
+
+local function note_post_dead()
+	if current.post_dead ~= nil then return end
+	local hp = Heroes.GetLocal()
+	if hp and Entities.Contains(hp) then current.post_dead = not Entity.IsAlive(hp) end
+end
+
 local function conclude()
-	if current.final_boss then resolve("win", "final boss")
-	elseif loss_source then resolve("loss", loss_source)
-	elseif current.final_kill then resolve("win", "final boss kill")
-	elseif post_seen and current.post_dead then resolve("loss", "post_game dead")
-	else
-		Log.Write("[CarnivalPilot] run result unknown (post_game " .. tostring(post_seen) .. ", post_dead " .. tostring(current.post_dead) .. ", round " .. tostring(current.round) .. ")")
-		finish("unknown")
-	end
+	local result, why = history.outcome(current)
+	if result then return resolve(result, why) end
+	Log.Write("[CarnivalPilot] run result unknown (post_game " .. tostring(current.post_seen) .. ", post_dead " .. tostring(current.post_dead) .. ", round " .. tostring(current.round) .. ")")
+	finish("unknown")
 end
 
 function history.OnFrame()
@@ -214,16 +223,17 @@ function history.OnFrame()
 		if now >= deadline then conclude() return end
 		if now < next_result then return end
 		next_result = now + 0.85
-		if not post_seen and Engine.IsInGame() and GameRules.GetGameState() == Enum.GameState.DOTA_GAMERULES_STATE_POST_GAME then
-			post_seen = true
-			if current.post_dead == nil then
-				local hp = Heroes.GetLocal()
-				current.post_dead = not (hp and Entities.Contains(hp) and Entity.IsAlive(hp))
-			end
+		if not current.post_seen and Engine.IsInGame() and GameRules.GetGameState() == Enum.GameState.DOTA_GAMERULES_STATE_POST_GAME then
+			current.post_seen = true
+			note_post_dead()
+			checkpoint()
 		end
 		local ok, result = pcall(post_result, true)
 		if ok and result == "win" then resolve(result, "late panel")
-		elseif ok and result == "loss" then loss_source = "late panel" end
+		elseif ok and result == "loss" and current.loss_source ~= "late panel" then
+			current.loss_source = "late panel"
+			checkpoint()
+		end
 		return
 	end
 	if now < (next_result or 0) then return end
@@ -236,16 +246,15 @@ function history.OnFrame()
 		local ok, ended = pcall(GameRules.GetGameEndTime)
 		if not ok or type(ended) ~= "number" or ended <= 1 then return end
 	end
-	if current.post_dead == nil and state == Enum.GameState.DOTA_GAMERULES_STATE_POST_GAME then
-		local hp = Heroes.GetLocal()
-		current.post_dead = not (hp and Entities.Contains(hp) and Entity.IsAlive(hp))
-	end
-	post_seen, next_result = true, now + 0.6
+	if state == Enum.GameState.DOTA_GAMERULES_STATE_POST_GAME then note_post_dead() end
+	local seen, lost = current.post_seen, current.loss_source
+	current.post_seen, next_result = true, now + 0.6
 	local ok, result, src = pcall(engine_outcome)
 	if ok and result == "win" then resolve(result, src) return end
-	if ok and result == "loss" then loss_source = src end
+	if ok and result == "loss" then current.loss_source = src end
 	ok, result = pcall(post_result, false)
-	if ok and result == "win" and not loss_source then resolve(result, "panel")
-	elseif ok and result == "loss" then loss_source = "panel" end
+	if ok and result == "win" and not current.loss_source then return resolve(result, "panel") end
+	if ok and result == "loss" then current.loss_source = "panel" end
+	if not seen or lost ~= current.loss_source then checkpoint() end
 end
 

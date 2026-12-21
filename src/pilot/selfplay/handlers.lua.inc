@@ -224,7 +224,8 @@ function selfplay.OnGameEnd()
 	fight.largo_results(true)
 	TEAM.reset()
 	run.party_shape, run.party_t, run.door_boost_at = nil, nil, nil
-	run.guard_zone, run.frontline, run.manual_until = nil, false, nil
+	run.guard_zone, run.frontline, run.manual_until, run.hand = nil, false, nil, nil
+	run.cm_unpin_after, run.team_goal, run.last_combat_room = nil, nil, nil
 	if run.jr_room then pcall(run.jr_room, run.encounter or "", "") end
 	if shared.dbg_ring then shared.dbg_ring.flush_at = 0 pcall(log, "trace flush: game end") end
 	run._in_mode_t, run._is_largo_idx, run._is_largo, run._is_invoker, run._is_bex, run._draw_c = nil, nil, nil, nil, nil, nil

@@ -184,9 +184,11 @@ local function card_option(offer, prof, v, init_state)
 	local aug_pos, aug_neg, has_great_aug, best_fit = 0, 0, false, nil
 	local fit_rank = {curse = 4, great = 3, good = 2, weak = 1, bad = 0}
 	offer.orb = nil
+	offer.signature_aug = nil
 	for _, aug in ipairs(offer.augments) do
-		local aw, _, is_great = augment_worth(aug, offer.item, prof, v, init_state)
+		local aw, main, is_great = augment_worth(aug, offer.item, prof, v, init_state)
 		if aug.orb then offer.orb = true end
+		if aw > 0 and (main or (aug.rarity or 0) >= 4) then offer.signature_aug = true end
 		aug.worth = aw
 		if aw >= 0 then
 			aug_pos = aug_pos + aw

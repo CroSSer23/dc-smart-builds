@@ -58,6 +58,7 @@ function D.reset()
 	def_cache = setmetatable({}, {__mode = "k"})
 	D.light_source = nil
 	D.air, D.lift, D.moving_light = nil, nil, false
+	D.harp_at, D.intent = nil, nil
 end
 
 function D.set_preview(on)
@@ -226,6 +227,37 @@ function D.grapple_exit(hero, pos, goal, t, rosh, harpoon, claw, tag)
 		goal = goal, distance = distance, harpoon = harpoon, claw = claw, enemies = enemies,
 		rosh = D.manual_roshan({manual_play = true}, pos.x, pos.y, t) or (rosh and {x = rosh.x, y = rosh.y, r = 540})
 	})
+end
+
+function D.harpoon_escape(hero, pos, def, q, lat, walk, walk_time)
+	local h = q.primary
+	if not h or q.precaution_only or h.sh == "tracking" or h.self_host or h.infest or h.break_tether
+		or q.tracking_soon or def.tethered or (h.t < TIER_HEAVY and not h.cc)
+		or NPC.IsChannellingAbility(hero) then return false end
+	local t, clock = def.gt, os.clock()
+	if (D.harp_at and t >= D.harp_at and t - D.harp_at < 0.12) or (last_escape_t > 0 and clock - last_escape_t < 0.20) then return false end
+	local ab = NPC.GetItem(hero, "item_harpoon", false)
+	if not ab or not can_cast_ab(ab, NPC.GetMana(hero), clock) then return false end
+	local eta = q.min_tti or 0
+	if h.landing and h.eta and q.count == 1 then eta = math.max(eta, h.eta - t) end
+	local field = h.sh == "zone" or h.acid_pool or h.burn or h.ability_name == "dark_carnival_flamethrower"
+	if not field and (eta < lat + 0.12 or eta > 1.8) then return false end
+	local stuck = stall_streak.n > 0 and clock - stall_streak.last_t < 0.45
+	if not stuck and walk and walk.safe and (walk_time or 99) + lat + 0.08 <= (eta > 0 and eta or 0.62) then return false end
+	D.harp_at = t
+	local enemies = collect_enemies(hero, pos, false, t, tick_scan)
+	local b = __require("assets.dc_grapple").try(hero, pos, t, {
+		driver = D, tag = DODGER_TAG, ms = def.ms, hull = def.hull, lat = lat, face = face_time,
+		harpoon = ab, impact = eta > 0 and eta or nil, enemies = enemies,
+		rosh = def.manual_roshan or D.manual_roshan({manual_play = true}, pos.x, pos.y, t)
+	})
+	if not b then return false end
+	mark_sent(ab, clock)
+	D.commit, D.pending, D.active, D.issued_step, D.state = nil, nil, true, true, "escape"
+	D.last_reason = "harpoon"
+	D.last_preview = {hx = pos.x, hy = pos.y, hz = pos.z, gx = b.x, gy = b.y, gz = pos.z, tag = D.last_reason, col = COL_ESC, t = clock}
+	last_move_x, last_move_y = nil, nil
+	return true
 end
 
 return D

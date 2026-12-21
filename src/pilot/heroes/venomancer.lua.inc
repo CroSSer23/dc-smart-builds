@@ -138,7 +138,7 @@ function hb.venomancer(hero, ctx, allow_fn)
 	local kiss = skill("venomancer_snakekiss")
 	if kiss then
 		local rng = hb.ab_range(hero, kiss, 600)
-		local target, hp, cleanse = hb.aid(hero, ctx, rng, 0.80, special(kiss, {"strong_dispel"}) > 0)
+		local target, hp, cleanse = hb.aw_aid_target(hero, ctx, rng, 0.80, special(kiss, {"strong_dispel"}) > 0)
 		local why = cleanse and "dispel" or "heal"
 		local dps
 		if not cleanse and (not hp or hp >= 0.60) then

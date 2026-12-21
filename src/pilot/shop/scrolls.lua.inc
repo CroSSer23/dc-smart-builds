@@ -139,9 +139,11 @@ local function lto_option(entry, prof, v, is_bot)
 	else
 		local aug_pos, aug_neg, has_great_aug = 0, 0, false
 		entry.orb = nil
+		entry.signature_aug = nil
 		for _, aug in ipairs(entry.augments or {}) do
-			local aw, _, is_great = augment_worth(aug, item, prof, v, nil)
+			local aw, main, is_great = augment_worth(aug, item, prof, v, nil)
 			if aug.orb then entry.orb = true end
+			if aw > 0 and (main or (aug.rarity or 0) >= 4) then entry.signature_aug = true end
 			if aug.fit == "curse" then entry.aug_fit = "curse" end
 			aug.worth = aw
 			if aw >= 0 then

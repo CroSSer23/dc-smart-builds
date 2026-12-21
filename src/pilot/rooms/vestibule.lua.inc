@@ -51,11 +51,16 @@
 			and t_now >= (run.exit_push_ban or 0)
 			and plates.door_boost(hero, pos, exit_goal, dist_exit, t_now) then return true end
 		if open and not at_door and not run.in_vestibule and not roshan_close and not carrying_crystal(hero) then
-			local bend = plates.exit_bend(run, pos, exit_goal, t_now)
+			local bend, remaining = plates.exit_bend(run, pos, exit_goal, t_now)
+			local cm_rush = finale_phase == 3 or (roshan_live and roshan_dist < 1550) or rush_s > 5.5
+				or run.boss_killed or run.objectives.DefeatBoss == true or run.had_boss_obj
 			if bend then
 				if sustain(hero) then return true end
 				if (run._is_techies and plates.techies_depart(hero, bend, t_now, roshan_pos))
 					or plates.grapple_exit(hero, pos, bend, t_now, roshan_pos)
+					or (run._is_cm and plates.cm_depart(hero, bend, t_now, dist_exit,
+						(fleft and fleft > 0 and fleft or 18) - math.max(dist_exit, remaining or 0) / math.max(200, NPC.GetMoveSpeed(hero)),
+						cm_rush, false, roshan_pos))
 					or (run._is_axe and dist_exit > 480 and plates.axe_exit_cover(hero, bend, t_now, 0, hp)) then
 					set_task("backstage")
 					return true
@@ -64,6 +69,9 @@
 			end
 			if (run._is_techies and plates.techies_depart(hero, exit_wp, t_now, roshan_pos))
 				or plates.grapple_exit(hero, pos, exit_wp, t_now, roshan_pos)
+				or (run._is_cm and plates.cm_depart(hero, exit_wp, t_now, dist_exit,
+					(fleft and fleft > 0 and fleft or 18) - math.max(dist_exit, eff_exit) / math.max(200, NPC.GetMoveSpeed(hero)),
+					cm_rush, false, roshan_pos))
 				or (run._is_axe and dist_exit > 480 and plates.axe_exit_cover(hero, exit_wp, t_now, 0, hp)) then
 				set_task("backstage")
 				return true
@@ -151,7 +159,10 @@
 			if dist_exit > 110 and not run.in_vestibule then
 				set_task("backstage")
 				if dist_exit <= 1500 and not NPC.IsStunned(hero) and plates.try_exit_push(pos, exit_goal, dist_exit, t_now) then return true end
-				walk_to(dist_exit <= 300 and plates.door_through_pt(hero, exit_goal, 0) or exit_goal, false)
+				local through = dist_exit <= 300 and plates.door_through_pt(hero, exit_goal, 0)
+				if through and run._is_cm and not carrying_crystal(hero) and plates.clear_line_wide(pos, through, 22)
+					and plates.cm_depart(hero, through, t_now, dist_exit, 0, true, true, roshan_pos) then return true end
+				walk_to(through or exit_goal, false)
 				return true
 			end
 			if not plate_done and stand_on_plate(hero, exit_goal, 480) then return true end

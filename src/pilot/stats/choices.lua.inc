@@ -86,7 +86,7 @@ function history.OnUpdate()
 		if current then clear_checkpoint() end
 		if not shared.history_off then shared.history_off = true shared.report_note("SKIP_HISTORY_OFF") end
 		current, sample, was_alive, last_hit = nil, nil, nil, nil
-		my_hero, gr_proxy, post_seen, loss_source = nil, nil, nil, nil
+		my_hero, gr_proxy = nil, nil
 		return
 	end
 	shared.history_off = nil
@@ -169,16 +169,14 @@ function history.OnGameEnd()
 	if not current then return end
 	if current.result ~= "active" then finish("unknown") return end
 	if current.final_boss or shared.final_boss_killed then
-		current.result = "win"
+		current.result, current.reason = "win", "final boss"
 		finish("unknown")
 		return
 	end
 	my_hero, gr_proxy, current.reloaded = nil, nil, nil
 	local now = os.clock()
 	deadline, accept_at, next_result = now + 30, now + 2.2, now + 0.65
-	current.result = "unknown"
 	checkpoint()
-	current.result = "active"
 end
 
 function history.OnPreReload()

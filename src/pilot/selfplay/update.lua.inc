@@ -102,6 +102,7 @@ local function selfplay_on_update_body()
 		run._is_sb = hkl:find("spirit_breaker", 1, true) ~= nil
 		run._is_techies = hkl:find("techies", 1, true) ~= nil
 		run._is_troll = hkl:find("troll_warlord", 1, true) ~= nil
+		run._is_cm = hkl:gsub("_dc$", "") == "crystal_maiden"
 	end
 	if combo_held() or (ext.reason == "manual" and t < (shared.dodge_until or 0)) then __require("assets.dc_grapple").cancel()
 	elseif __require("assets.dc_grapple").busy(hero, t) then return end

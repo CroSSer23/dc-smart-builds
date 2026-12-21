@@ -351,5 +351,6 @@ local function size_up(units, hero)
 		end
 		if u.caster_boss then run.jl("j_caster_boss", 10, (lname:gsub("^npc_dota_", "")), string.format("threat %.1f reach %.0f", w, u.reach)) end
 	end
+	if hero then fight.i3_unit_intent({hero = hero, units = units}) end
 end
 

@@ -45,10 +45,52 @@
 	if ui.fight:Get() then
 		local radius = (is_boss_stage or is_brawl) and 3400 or 1400
 		local raw_units = fight.enemies(hero, pos, radius)
+		if is_boss_stage and not is_brawl and #raw_units > 0 then
+			local fresh_bs = now() - (run.stage_start_at or 0) < 12.0
+			local prev_bs, exit_bs, team_bs = nil, nil, nil
+			if fresh_bs then
+				prev_bs, exit_bs = run.prev_room_pos, exit_spot(hero)
+				team_bs = select(3, plates.ally_info(hero))
+			end
+			local my_ex_d = exit_bs and fight.dist(pos.x, pos.y, exit_bs.x, exit_bs.y) or nil
+			local my_pr_d = prev_bs and fight.dist(pos.x, pos.y, prev_bs.x, prev_bs.y) or nil
+			local my_tm_d = team_bs and fight.dist(pos.x, pos.y, team_bs.x, team_bs.y) or nil
+			local filtered = {}
+			for _, u in ipairs(raw_units) do
+				local is_b = u.big or (u.prio_destroy ~= nil) or spot.is_boss_unit(u.name, u.npc)
+				local du = fight.dist(pos.x, pos.y, u.x, u.y)
+				local keep = is_b or (du <= 1400)
+				if keep and not is_b and fresh_bs and du > 550 then
+					if prev_bs and my_pr_d and fight.dist(u.x, u.y, prev_bs.x, prev_bs.y) + 450 < my_pr_d then
+						keep = false
+					elseif exit_bs and my_ex_d and fight.dist(u.x, u.y, exit_bs.x, exit_bs.y) > my_ex_d + 650 then
+						keep = false
+					elseif team_bs and my_tm_d and my_tm_d > 750 and fight.dist(u.x, u.y, team_bs.x, team_bs.y) > my_tm_d + 650 then
+						keep = false
+					end
+				end
+				if keep then filtered[#filtered + 1] = u end
+			end
+			raw_units = filtered
+		end
 		if is_boss_stage and live_boss and not is_brawl and not run.survive_boss
 			and ui.exp_tactics:Get() and spot.follow_cog(hero, live_boss, live_boss_inv, raw_units, pos, now()) then return true end
 		local units, has_reach = spot.filter_reachable(pos, raw_units, now(), hero)
 		if (ui.ported_extra == nil or ui.ported_extra:Get()) then units = spot.phase_targets(units, now()) end
+		run.team_goal = nil
+		if free_wave and not (push_goal or is_boss_stage or is_brawl or open or run.minigame
+			or run.in_airlock or run.guard_zone or run.survive_boss or fight.lc_duel_live(hero, now()) or carrying_crystal(hero))
+			and hold_exit and wants("Survive") then
+			run.team_goal = TEAM.regroup(hero, pos, hold_exit, phase_left(), run.encounter, now())
+			if run.team_goal then
+				set_task("regroup")
+				if #units == 0 then
+					walk_to(run.team_goal, false)
+					return true
+				end
+				if combat_step(hero, units, waypoint(pos, run.team_goal), 2.15, nil, run.team_goal) then return true end
+			end
+		end
 		if run.axe_boxes and free_wave and not (push_goal or retreat_hint or is_boss_stage or open
 			or is_brawl or carrying_crystal(hero)) then
 			local left = hold_left or phase_left()
@@ -62,7 +104,10 @@
 				and #fight.enemies(hero, pos, 450) == 0 and plates.loot_low(hero, 420, 330) then
 				return true
 			end
-			if push_goal and (push_goal - pos):Length2D() > 280 then
+			if is_boss_stage and not run.survive_boss and not is_brawl
+				and (wants("DefeatBoss") or (live_boss and spot.is_stage_boss(live_boss))) then
+				if combat_step(hero, units) then return true end
+			elseif push_goal and (push_goal - pos):Length2D() > 280 then
 				local p_pull = corridor_goal and 1.15 or 1.45
 				if combat_step(hero, units, waypoint(pos, push_goal), p_pull, nil, push_goal, false) then return true end
 			else

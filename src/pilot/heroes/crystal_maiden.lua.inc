@@ -370,7 +370,7 @@ do
 		if not cd and moved < 125 and t - job.at < 0.16 then return end
 		hb.cm_observe = nil
 		if not cd and moved < 125 then hb.cm_clone = nil end
-		log("cm: clone", job.defensive and "dodge" or "combo", string.format("t=%.2f cooldown=%d moved=%.0f offset=%.0f", t, cd and 1 or 0, moved, err))
+		log("cm: clone", job.exit and "exit" or job.defensive and "dodge" or "combo", string.format("t=%.2f cooldown=%d moved=%.0f offset=%.0f", t, cd and 1 or 0, moved, err))
 	end
 
 	function fight.cm_reserve_shard(ctx, shard)
@@ -419,6 +419,152 @@ do
 			hb.cm_clone = {x = p.x, y = p.y, at = t + flight, expires = t + math.min(1.6, value(shard, {"clone_duration"}, 5)), radius = radius}
 		end
 		return fired, cp, inst
+	end
+
+	local function exit_clone(hero, ctx, goal, cfg, ab, safe)
+		local p = Entity.GetAbsOrigin(hero)
+		local hop = value(ab, {"hop_distance"}, 275)
+		local flight = value(ab, {"hop_duration"}, 0.30)
+		local delay = math.max(0, Ability.GetCastPoint(ab, false) or 0) + flight
+		local speed = math.max(100, NPC.GetMoveSpeed(hero))
+		local dx, dy = goal.x - p.x, goal.y - p.y
+		local d = math.sqrt(dx * dx + dy * dy)
+		if d < hop - 15 or speed * (delay + 0.04) >= hop - 28 then return end
+		local a = math.atan(dy, dx)
+		local best, score
+		local hull = NPC.GetHullRadius(hero) or 24
+		local r = cfg.roshan
+		local old = r and dist(p.x, p.y, r.x, r.y)
+		for _, off in ipairs({0, 0.27, -0.27, 0.50, -0.50}) do
+			if cfg.cross and off ~= 0 then break end
+			local x, y = p.x + hop * math.cos(a + off), p.y + hop * math.sin(a + off)
+			local gain = d - dist(x, y, goal.x, goal.y)
+			local valid = gain > math.max(speed * delay + 16, hop * 0.68)
+			if r and dist(x, y, r.x, r.y) < math.min(680, old + 24) then valid = false end
+			local weight = 0
+			if valid then
+				for _, u in ipairs(ctx.units) do
+					if u.visible ~= false and not u.decoy and (u.hp or 1) > 0 then
+						local gap = math.min(dist(x, y, u.x, u.y), dist(x, y, u.x + (u.vx or 0) * delay, u.y + (u.vy or 0) * delay))
+						if gap < hull + (u.hull or 24) + 36 then valid = false break end
+						if not u.ranged then weight = weight + math.max(0, 235 - gap) end
+					end
+				end
+			end
+			local rank = gain - weight * 0.65
+			if valid and rank > 80 and (not best or rank > score) then
+				local dest = Vector(x, y, p.z)
+				if safe(hero, p, dest, delay) then best, score = dest, rank end
+			end
+		end
+		if not best then return end
+		if not hb.cast_pos(ab, best.x, best.y, ctx) then return end
+		watch_clone(hero, ab, p, best, delay, false)
+		hb.cm_observe.exit = true
+		local t = GameRules.GetGameTime()
+		cfg.state.clone = {x = p.x, y = p.y, at = t + delay, expires = t + delay + 1.25, ab = ab,
+			radius = value(ab, {"frostbite_radius"}, 425), length = hop}
+		return true, delay, string.format("Clone (%.0f,%.0f) -> (%.0f,%.0f)", p.x, p.y, best.x, best.y)
+	end
+
+	local function exit_nova(hero, ctx, goal, cfg, q)
+		local t = GameRules.GetGameTime()
+		local p = Entity.GetAbsOrigin(hero)
+		local d = dist(goal.x, goal.y, p.x, p.y)
+		local cp = math.max(0, Ability.GetCastPoint(q, false) or 0.3)
+		local delay = cp + 0.17
+		if d < 90 or cfg.slack < delay + 0.76 or ctx.hp < 0.52 or cfg.cross or cfg.rush then return end
+		local range = hb.ab_range(hero, q, 700)
+		if fight.has_relic(hero, "frosty_locket") then range = math.max(range, 1050) end
+		local radius = value(q, {"nova_radius", "radius", "aoe"}, 425)
+		local raw = value(q, {"nova_damage", "damage"}, 60 + 50 * math.min(4, Ability.GetLevel(q) or 1))
+		local dx, dy = (goal.x - p.x) / d, (goal.y - p.y) / d
+		local pack = {}
+		for _, u in ipairs(ctx.units) do
+			if u.npc and u.visible ~= false and not (u.decoy or u.immune or u.attack_only or u.prio_destroy)
+				and (u.hp or 0) > 0 and Entity.IsAlive(u.npc) and not Entity.IsDormant(u.npc)
+				and not NPC.HasState(u.npc, MAGIC_IMMUNE) then
+				local x, y = u.x - p.x, u.y - p.y
+				if x * x + y * y <= (range + radius - 25) ^ 2 and x * dx + y * dy <= 40 then
+					pack[#pack + 1] = u
+				end
+			end
+		end
+		if #pack == 0 then return end
+		local clone = cfg.state.clone
+		if clone and t < clone.at then return end
+		if clone and (t > clone.expires or dist(p.x, p.y, clone.x, clone.y) < clone.length * 0.46
+			or not Entity.IsAbility(clone.ab) or (Ability.GetCooldown(clone.ab) or 0) <= 0) then
+			cfg.state.clone = nil
+			clone = nil
+		end
+		local x, y = fight.best_circle(p.x, p.y, pack, radius - 18, range - 12, delay, nil, true)
+		local best, score
+		local function consider(cx, cy)
+			if not cx or dist(cx, cy, p.x, p.y) > range - 6 or (cx - p.x) * dx + (cy - p.y) * dy > 32 then return end
+			local pop = clone and dist(cx, cy, clone.x, clone.y) <= radius - 32
+			local hits, kills, roots = 0, 0, 0
+			for _, u in ipairs(pack) do
+				local fx, fy = u.x + (u.vx or 0) * delay, u.y + (u.vy or 0) * delay
+				if dist(cx, cy, fx, fy) <= radius - 12 then
+					hits = hits + 1
+					if u.hp <= hb.magic_hit(hero, u, raw) then kills = kills + 1 end
+				end
+				if pop and dist(fx, fy, clone.x, clone.y) <= clone.radius - 24 then roots = roots + 1 end
+			end
+			if hits == 0 or (hits < 2 and kills == 0 and roots < 2) then return end
+			local rank = hits * 3 + kills * 5 + roots * 2
+			if not score or score < rank then
+				score, best = rank, {x = cx, y = cy, hits = hits, kills = kills, roots = roots}
+			end
+		end
+		consider(x, y)
+		if clone then consider(clone.x, clone.y) end
+		if not best then return end
+		if not hb.cast_pos(q, best.x, best.y, ctx) then return end
+		cfg.state.clone = nil
+		return true, delay, string.format("Nova back hits=%d lethal=%d clone=%d", best.hits, best.kills, best.roots)
+	end
+
+	function fight.cm_exit_run(hero, goal, cfg, allow_fn, safe)
+		local t = GameRules.GetGameTime()
+		if fight.cm_field_locks(hero) or fight.cm_field_pending(t)
+			or fight.cm_clone_pending(t) or fight.cm_riding(hero) then return false end
+		local shard = hb.find_ab(hero, CLONE, allow_fn)
+		local q = not cfg.cross and not cfg.rush and hb.find_ab(hero, NOVA, allow_fn)
+		local p = Entity.GetAbsOrigin(hero)
+		local state = cfg.state
+		local jump = shard and ready(hero, shard) and t >= (state.hop_after or 0)
+			and (not cfg.wait_gate or cfg.distance > 820 or cfg.hp < 0.44)
+		local farm = q and ready(hero, q) and t >= (state.farm_after or 0) and cfg.hp >= 0.52
+			and cfg.slack >= 1.15 and cfg.distance > 400
+		if not (jump or farm) then return false end
+		local pack = cfg.units or fight.enemies(hero, p, 1100)
+		local ctx = fight.context(hero, pack, nil, cfg.tag, false)
+		ctx.kiting, ctx.exit_rush = true, true
+		if jump and hb.ready_ok(hero, shard, ctx) then
+			local fired, delay, why = exit_clone(hero, ctx, goal, cfg, shard, safe)
+			if fired then
+				state.hop_after = t + 1.15
+				return true, delay, why
+			end
+		end
+		if farm and #pack > 0 and hb.ready_ok(hero, q, ctx) then
+			local melee = 0
+			for _, u in ipairs(pack) do
+				if u.visible ~= false and not (u.ranged or u.decoy) and (u.hp or 0) > 0
+					and dist(p.x, p.y, u.x, u.y) < 220 then melee = melee + 1 end
+			end
+			if melee >= 3 or (melee > 0 and cfg.hp < 0.69) then return false end
+			if cfg.danger and (cfg.danger(p.x, p.y) or 0) > 0.05 then return false end
+			if cfg.guard and not cfg.guard(hero, p, 0.64) then return false end
+			local fired, delay, why = exit_nova(hero, ctx, goal, cfg, q)
+			if fired then
+				state.farm_after = t + 2.6
+				return true, delay, why
+			end
+		end
+		return false
 	end
 
 	function fight.cm_follow(hero, ctx, allow_fn)

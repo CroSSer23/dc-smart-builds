@@ -36,6 +36,13 @@ function groups(rows,key){
   }
   return [...m].map(([id,items])=>({id,...totals(items)}));
 }
+function cfgRows(data){
+  const name=id=>[...new Set(data.filter(x=>x.cfg===id&&x.cfgn).map(x=>x.cfgn))].join(', ');
+  return groups(data.filter(r=>r.cfg),'cfg').sort((a,b)=>(a.id==='none')-(b.id==='none')||b.n-a.n).map(x=>{
+    const nm=name(x.id);
+    return {...x,cell:x.id==='none'?'Конфиг не определён'+(nm?'<small>'+esc(nm)+'</small>':''):nm?esc(nm)+'<small>'+esc(x.id)+'</small>':esc(x.id)};
+  });
+}
 function options(key,label){
   const s=$(key),v=s.value;
   const vals=[...new Set(all.map(r=>r[key]))].sort((a,b)=>key==='hero'?heroName(a).localeCompare(heroName(b)):a-b);
@@ -74,9 +81,8 @@ function render(){
   const numeric=x=>'<td>'+x.n+'</td><td class="'+(x.w?'win':'')+'">'+x.w+'</td><td class="'+(x.l?'lose':'')+'">'+x.l+'</td><td>'+pct(x.w,x.n)+'</td>';
   const pick=(k,x,text)=>'<button data-pick="'+k+'" data-key="'+x+'" aria-pressed="'+($(k).value===String(x))+'">'+text+'</button>';
   $('levels').innerHTML=n?table(['Уровень','Игр','Поб.','Пор.','Винрейт'],groups(data,'level').sort((a,b)=>a.id-b.id).map(x=>'<tr><td>'+pick('level',x.id,difficulty(x.id))+'</td>'+numeric(x)+'</tr>').join('')):blank('Нет данных по сложности');
-  const cfgs=groups(data.filter(r=>r.cfg),'cfg').sort((a,b)=>b.n-a.n);
-  const cfgName=id=>{const r=data.find(x=>x.cfg===id&&x.cfgn);return r?r.cfgn:''};
-  $('configs').innerHTML=cfgs.length?table(['Конфиг','Игр','Поб.','Пор.','Винрейт'],cap('configs',cfgs).map(x=>'<tr><td>'+(cfgName(x.id)?esc(cfgName(x.id))+'<small>'+esc(x.id)+'</small>':esc(x.id))+'</td>'+numeric(x)+'</tr>').join(''))+toggle('configs',cfgs):blank('Отчёты с конфигом появятся с версии 1.5.3');
+  const cfgs=cfgRows(data);
+  $('configs').innerHTML=cfgs.length?table(['Конфиг','Игр','Поб.','Пор.','Винрейт'],cap('configs',cfgs).map(x=>'<tr><td>'+x.cell+'</td>'+numeric(x)+'</tr>').join(''))+toggle('configs',cfgs):blank('Отчёты с конфигом появятся с версии 1.5.3');
   const order=$('sort').value;
   const sorted=groups(data,'hero').sort((a,b)=>b[order]-a[order]||b.n-a.n||b.w-a.w||a.id.localeCompare(b.id));
   $('heroes').innerHTML=n?table(['Герой','Игр','Поб.','Пор.','Винрейт',''],cap('heroes',sorted).map((x,i)=>{

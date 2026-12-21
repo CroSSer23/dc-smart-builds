@@ -207,7 +207,7 @@ do
 	clock, state = 0.15, 6
 	env.history.OnFrame()
 	ok(looked == 1 and env.current.result == "win", "history: first post_game frame within 0.15s looks up result")
-	ok(env.post_seen == true, "history: post_game noted")
+	ok(env.current.post_seen == true, "history: post_game noted")
 	local commits = 0
 	env.finish = function(reason)
 		commits = commits + 1
@@ -215,7 +215,7 @@ do
 		env.current, env.deadline, env.next_result, env.post_seen, env.loss_source = nil, nil, nil, nil, nil
 	end
 	env.current, env.deadline, env.next_result = {result="active"}, 12, 1
-	env.loss_source = "panel"
+	env.current.loss_source = "panel"
 	env.post_result = function(late) if late then return "win" end end
 	clock = 3
 	env.history.OnFrame()
@@ -226,7 +226,7 @@ do
 	env.history.OnFrame()
 	ok(env.saved == "unknown", "death alone cannot decide outcome")
     env.deadline, env.next_result = 12, 1
-    env.post_seen, env.current = true, {result="active",post_dead=true}
+    env.current = {result="active",post_dead=true,post_seen=true}
     env.history.OnFrame()
     ok(env.saved == "loss", "death and postgame confirm loss")
 end

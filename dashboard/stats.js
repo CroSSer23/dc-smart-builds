@@ -93,8 +93,9 @@ function parse(doc) {
   const out = {id,at:new Date(at).toISOString().slice(0,16)+'Z',day:new Date(at).toISOString().slice(0,10),hero,level,round,room,result,deaths:real.length,ver,items,dd,it:timeline(run,items),dur:Math.round(Number(run.last))||0};
   if (run.cfg && typeof run.cfg === 'object') {
     const cid = word(run.cfg.id,/^[0-9a-f]{8}$/,8);
-    const cname = String(run.cfg.name || '').replace(/[\u0000-\u001f]/g,'').trim().slice(0,40);
-    if (cid) { out.cfg = cid; if (cname) out.cfgn = cname; }
+    const cname = [...String(run.cfg.name || '').replace(/[\u0000-\u001f]/g,'').trim()].slice(0,40).join('');
+    out.cfg = cid || 'none';
+    if (cname) out.cfgn = cname;
   }
   if (j?.rd) { out.rd = j.rd; out.hurt = j.hurt; }
   if (j?.shop.length) out.shop = j.shop;
@@ -106,7 +107,7 @@ const better = (a,b) => !b || decisive(a)>decisive(b) || (decisive(a)===decisive
 
 function index(folder) {
   const data = path.join(folder,'.stats');
-  const file = path.join(data,'runs-v4.json');
+  const file = path.join(data,'runs-v5.json');
   fs.mkdirSync(data,{recursive:true});
   const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {seen:[],entries:[]};
   const seen = new Set(saved.seen);

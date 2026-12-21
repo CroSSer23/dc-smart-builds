@@ -531,13 +531,16 @@ function hb.aw_clone_use_items(player, clone, hero, hero_alive, units, focus, ct
 		fired = fired + 1
 		cmana = math.max(0, cmana - math.max(0, Ability.GetManaCost(it) or 0))
 	end
-	local mj = inv.item_mjollnir or inv.item_dc_mjollnir
-	if mj and #units > 0 and ready(clone, mj) and Ability.IsCastable(mj, cmana) then
-		local tgt = (hero_alive and not NPC.HasModifier(hero, "modifier_item_mjollnir_static")) and hero or clone
-		if not NPC.HasModifier(tgt, "modifier_item_mjollnir_static")
-			and hb.aw_clone_order(player, clone, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET, tgt, nil, mj, ctx) then
-			note(mj)
-		end
+	local shield = inv.item_mjollnir or inv.item_dc_mjollnir
+	local boots = inv.item_slippers_of_the_abyss or inv.item_dc_slippers_of_the_abyss
+	if shield or boots then
+		local item_ctx = {hero = clone, units = units, tag = ctx.tag, push = ctx.push,
+			double_order = function(it, tgt)
+				local ord = tgt and Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET or Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_NO_TARGET
+				return hb.aw_clone_order(player, clone, ord, tgt, nil, it, ctx)
+			end}
+		if shield and #units > 0 and fight.use_item(shield, item_ctx) then note(shield) end
+		if boots and Ability.IsCastable(boots, cmana) and fight.use_item(boots, item_ctx) then note(boots) end
 	end
 	if #units == 0 then return fired, cmana end
 	for i = 1, #hb.AW_CLONE_TOGGLE_ITEMS do
@@ -1230,7 +1233,7 @@ function hb.aw_aid_target(hero, ctx, range, limit, dispel)
 		if dist(hx, hy, x, y) > range then return end
 		local hp = Entity.GetHealth(unit) / math.max(1, Entity.GetMaxHealth(unit))
 		local cc = dispel and (NPC.IsStunned(unit) or NPC.HasState(unit, HEXED)
-			or NPC.HasState(unit, rd.ROOTED) or NPC.HasState(unit, SILENCED))
+			or (rd.ROOTED and NPC.HasState(unit, rd.ROOTED)) or NPC.HasState(unit, SILENCED))
 		if hp >= limit and not cc then return end
 		local pressure = hb.enemies_in(ctx.units, x, y, 420)
 		local score = (cc and 1 or 0) + (hp < 0.25 and 1.5 or 0) + 1 - hp + math.min(pressure, 3) * 0.045
