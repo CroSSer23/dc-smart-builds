@@ -93,7 +93,7 @@ function parse(doc) {
   if (run.cfg && typeof run.cfg === 'object') {
     const cid = word(run.cfg.id,/^[0-9a-f]{8}$/,8);
     const cname = String(run.cfg.name || '').replace(/[\u0000-\u001f]/g,'').trim().slice(0,40);
-    if (cid || cname) out.cfg = cname ? cname + (cid ? ' · ' + cid.slice(0,4) : '') : cid;
+    if (cid) { out.cfg = cid; if (cname) out.cfgn = cname; }
   }
   if (j?.rd) { out.rd = j.rd; out.hurt = j.hurt; }
   if (j?.shop.length) out.shop = j.shop;

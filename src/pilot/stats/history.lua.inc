@@ -20,6 +20,14 @@ cfg_label:ForceLocalization(ru and "Название конфига" or "Config 
 cfg_label:ToolTip(__tipwrap(ru and "Необязательно. Сохраняется вместе с конфигом Umbrella и попадает в отчёты, чтобы было видно, с каким конфигом играли."
 	or "Optional. Saved with the Umbrella config and sent with reports, so results can be compared by config."))
 local cfg_cache, cfg_logged = nil, {}
+local CFG_PRIVATE = {"Telegram", "Party", "Bug Report", "TG Key", "Server URL", "Config Name", "Token", "Note"}
+local function cfg_private(key, val)
+	if val:sub(1, 1) == '"' then return true end
+	for _, w in ipairs(CFG_PRIVATE) do
+		if key:find(w, 1, true) then return true end
+	end
+	return false
+end
 local function cfg_print()
 	if cfg_cache and os.clock() - cfg_cache.at < 60 then return cfg_cache.v end
 	local v = {id = "none", n = 0}
@@ -36,9 +44,11 @@ local function cfg_print()
 			local nx = text:find('\n    "', e + 1, true) or text:find("\n}", e + 1, true) or #text + 1
 			if key:find("Miscellaneous/Other/Dark Carnival/", 1, true) == 1 or key == "General/Main/Dodger/Main/General/Enable" then
 				local val = text:sub(e + 1, nx - 1):gsub("%s+", ""):gsub(",$", "")
-				local item = key:gsub("^Miscellaneous/Other/Dark Carnival/", "") .. "=" .. val
-				parts[#parts + 1] = item
-				for i = 1, #item do h = ((h ~ item:byte(i)) * 16777619) & 0xffffffff end
+				if not cfg_private(key, val) then
+					local item = key:gsub("^Miscellaneous/Other/Dark Carnival/", "") .. "=" .. val
+					parts[#parts + 1] = item
+					for i = 1, #item do h = ((h ~ item:byte(i)) * 16777619) & 0xffffffff end
+				end
 			end
 			pos = nx
 		end

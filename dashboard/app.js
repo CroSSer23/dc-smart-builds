@@ -75,7 +75,8 @@ function render(){
   const pick=(k,x,text)=>'<button data-pick="'+k+'" data-key="'+x+'" aria-pressed="'+($(k).value===String(x))+'">'+text+'</button>';
   $('levels').innerHTML=n?table(['Уровень','Игр','Поб.','Пор.','Винрейт'],groups(data,'level').sort((a,b)=>a.id-b.id).map(x=>'<tr><td>'+pick('level',x.id,difficulty(x.id))+'</td>'+numeric(x)+'</tr>').join('')):blank('Нет данных по сложности');
   const cfgs=groups(data.filter(r=>r.cfg),'cfg').sort((a,b)=>b.n-a.n);
-  $('configs').innerHTML=cfgs.length?table(['Конфиг','Игр','Поб.','Пор.','Винрейт'],cap('configs',cfgs).map(x=>'<tr><td>'+esc(x.id)+'</td>'+numeric(x)+'</tr>').join(''))+toggle('configs',cfgs):blank('Отчёты с конфигом появятся с версии 1.5.3');
+  const cfgName=id=>{const r=data.find(x=>x.cfg===id&&x.cfgn);return r?r.cfgn:''};
+  $('configs').innerHTML=cfgs.length?table(['Конфиг','Игр','Поб.','Пор.','Винрейт'],cap('configs',cfgs).map(x=>'<tr><td>'+(cfgName(x.id)?esc(cfgName(x.id))+'<small>'+esc(x.id)+'</small>':esc(x.id))+'</td>'+numeric(x)+'</tr>').join(''))+toggle('configs',cfgs):blank('Отчёты с конфигом появятся с версии 1.5.3');
   const order=$('sort').value;
   const sorted=groups(data,'hero').sort((a,b)=>b[order]-a[order]||b.n-a.n||b.w-a.w||a.id.localeCompare(b.id));
   $('heroes').innerHTML=n?table(['Герой','Игр','Поб.','Пор.','Винрейт',''],cap('heroes',sorted).map((x,i)=>{

@@ -114,10 +114,11 @@ local function get(file, done, timeout)
 	end
 end
 
-local function verdict(body, want)
+local function verdict(body, want, size)
 	if not body then return "err_net" end
 	local v = body:match('^%s*local DC_VERSION = "([%d%.]+)"')
 	if v and num(v) < num(want) then return "stale" end
+	if size and #body ~= size then return "err_file" end
 	if #body >= MIN_SIZE and v == want and body:match("return suite%s*$") then return nil end
 	return "err_file"
 end
@@ -196,13 +197,13 @@ local function by_parts(want, path, total)
 	local function step()
 		if from >= total then
 			local body = table.concat(buf)
-			local why = verdict(body, want)
+			local why = verdict(body, want, total)
 			if why then return fail(want, why, "parts " .. #body .. "/" .. total) end
 			return write(want, path, body)
 		end
 		st.since, st.pct = os.clock(), math.floor(from * 100 / total)
 		get(NAME .. "?from=" .. from .. "&len=" .. PART, function(body)
-			if body and #body > 0 and #body <= PART then
+			if body and #body > 0 and #body <= PART and from + #body <= total then
 				buf[#buf + 1] = body
 				from, fails = from + #body, 0
 				return step()
@@ -225,21 +226,22 @@ install = function()
 	end
 	st.job = (st.job or 0) + 1
 	st.st, st.err, st.since, st.pct, st.limit = "loading", nil, os.clock(), nil, 130
-	get(NAME, function(body)
-		local why = verdict(body, want)
-		if not why then return write(want, path, body) end
-		if why == "stale" then return fail(want, why) end
-		Log.Write(string.format("[CarnivalPilot] update full download %s (%s bytes), trying parts", why, tostring(body and #body)))
-		st.since, st.limit = os.clock(), 75
-		get("manifest.txt", function(m)
-			local v, size = (m or ""):match("^%s*(%d+%.%d+%.%d+)%s+(%d+)")
-			size = tonumber(size)
-			if v ~= want or not size or size < MIN_SIZE then
-				return fail(want, v and num(v) < num(want) and "stale" or why, "manifest " .. tostring(m and m:sub(1, 40)))
-			end
+	get("manifest.txt", function(m)
+		local v, size = (m or ""):match("^%s*(%d+%.%d+%.%d+)%s+(%d+)")
+		size = tonumber(size)
+		if v and num(v) < num(want) then return fail(want, "stale", "manifest " .. v) end
+		if v ~= want or not size or size < MIN_SIZE then size = nil end
+		st.since = os.clock()
+		get(NAME, function(body)
+			local why = verdict(body, want, size)
+			if not why then return write(want, path, body) end
+			if why == "stale" then return fail(want, why) end
+			if not size then return fail(want, why, "no manifest, " .. tostring(body and #body) .. " bytes") end
+			Log.Write(string.format("[CarnivalPilot] update full download %s (%s of %d bytes), trying parts", why, tostring(body and #body), size))
+			st.since, st.limit = os.clock(), 75
 			by_parts(want, path, size)
-		end)
-	end, 120)
+		end, 120)
+	end)
 end
 
 local g = PAGES.group(PAGES.service, "Pilot Updates")
