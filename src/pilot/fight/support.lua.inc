@@ -58,18 +58,6 @@ function hb.urgent_save(hero, ctx, rng)
 	if o and not hb.protected(a) and GameRules.GetGameTime() - o.hit_t <= 0.48 then return a end
 	return nil
 end
-function hb.tree_near(x, y, z, r)
-	local p = Vector(x, y, z)
-	if TempTrees and TempTrees.InRadius then
-		local ok, list = pcall(TempTrees.InRadius, p, r)
-		if ok and type(list) == "table" and next(list) ~= nil then return true end
-	end
-	if Trees and Trees.InRadius then
-		local ok, list = pcall(Trees.InRadius, p, r, true)
-		return ok and type(list) == "table" and next(list) ~= nil
-	end
-	return false
-end
 function hb.tazer_note(tz, tgt, t, ok, cp, inst)
 	if ok then
 		local lvl = math.min(4, math.max(1, Ability.GetLevel(tz) or 1))

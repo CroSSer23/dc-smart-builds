@@ -10,6 +10,7 @@ local function plan_shop(options, money, inventory, prof)
 	local ctx = B.shop_context(B.current_round())
 	local final_s, late_s = ctx.round >= 13, ctx.round >= 10
 	pcall(B.strategy_prepare, ctx, state, options, money, prof or {})
+	shop.strategy = ctx
 	local have = B.shop_coverage(ctx, state)
 	for name, count in pairs(state.counts or {}) do
 		local key = name:match("^item_dark_carnival_relic_(.+)$")
@@ -101,12 +102,14 @@ local function plan_shop(options, money, inventory, prof)
 	local part_slots_free = ((state and state.free) or 0) + ((state and state.bp_free) or 0)
 	for _, o in ipairs(options) do
 		if o.kind == nil and o.parts and o.slot ~= nil and (o.cost or 0) > money and part_slots_free > 0 then
-			local want = o.pinned or o.is_core
+			local boots_step = not final_s and B.boot_step(ctx, o, state.counts)
+			local want = o.pinned or o.is_core or boots_step
 				or (o.is_upgrade and (o.mult or 0) >= 0.85)
 				or (o.mult or 0) >= 0.90
 				or (final_s and (o.mult or 0) >= 0.78 and (o.gain or 0) > 0)
 			if want and o.gain > 0 and o.aug_fit ~= "curse" and not B.NEVER_BUY[o.item] and B.allow_partial_aura(o, money) then
 				local part = B.next_unowned_part and B.next_unowned_part(o, nil, money) or nil
+				if boots_step and part and B.part_priority(part) < 0 then part = nil end
 				local _, owned = B.card_part_counts(o)
 				if part and not part.recipe and not B.NEVER_BUY[part.item] and (part.price or 0) > 0 and part.price <= money
 					and B.can_start_part(o, part, owned, B.owned_cap_count(state), B.max_items_cap(), part_slots_free,
@@ -122,6 +125,9 @@ local function plan_shop(options, money, inventory, prof)
 					if six and six.open and six.open[part.item] and six.core[o.item] and not ctx.spike
 						and part.price <= B.item_cost(part.item, 0) * 1.12 then
 						pw = math.max(pw, part.price + 150)
+					end
+					if boots_step and part.price <= B.item_cost(part.item, 0) * 1.65 then
+						pw = math.max(pw, part.price + 300)
 					end
 					local pin = part.item or ("row:" .. tostring(part.index))
 					local ptag = string.format("шаг->%s:%s",

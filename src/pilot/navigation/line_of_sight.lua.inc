@@ -11,6 +11,7 @@ local function clear_line(a, b)
 	end
 	return true
 end
+fight.clear_line = clear_line
 
 function plates.clear_line_wide(a, b, half_w)
 	local dx, dy, dz = b.x - a.x, b.y - a.y, (b.z or a.z) - a.z

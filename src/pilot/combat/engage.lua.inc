@@ -14,6 +14,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		end
 	end
 	units = valid or units
+	run.guard_zone = nil
 	if #units == 0 then return false end
 	local pos = Entity.GetAbsOrigin(hero)
 	local enc_b = (run.encounter or ""):lower()
@@ -64,6 +65,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local ranged = NPC.IsRanged(hero)
 	local careful = DC_COMBAT.careful() == true
 	run.standoff = ranged
+	run.snap_physical = ranged and not fight.brawl and hero_key(hero):gsub("_dc$", "") == "snapfire"
 	local range = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0) + (NPC.GetHullRadius(hero) or 24)
 	size_up(units, hero)
 	local ally = ally_anchor(hero, hx, hy)
@@ -123,8 +125,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		run.mv = nil
 	end
 
-	local target = (not (goal or exit_rush or fight.brawl or wants("DefeatBoss") or spot.active) and ui.ported_extra:Get() and ext.elite_finish(hero, units, pos, range))
-		or target_in_range(hero, units, hx, hy, range, pos.z, goal or exit_rush)
+	local finish = not (goal or exit_rush or fight.brawl or wants("DefeatBoss") or spot.active) and ui.ported_extra:Get() and ext.elite_finish(hero, units, pos, range)
+	local target = finish or target_in_range(hero, units, hx, hy, range, pos.z, goal or exit_rush)
 	local boss_tgt, boss_chase, target_ir = nil, nil, target
 	for _, u in ipairs(units) do
 		if u.big and PILOT.visible(u) and spot.is_boss_unit(u.name, u.npc) then boss_tgt = u; break end
@@ -216,6 +218,20 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		focus = pf
 		if fight.dist(hx, hy, pf.x, pf.y) <= range + (pf.hull or 24) + 20 then target = pf elseif not target then nearest = pf end
 	end
+	local enc_t = run.encounter or ""
+	local cog_t = enc_t == "combat_15_cogliacci" or enc_t == "combat_16_cogliacci_transformed" or enc_t:find("ringmaster", 1, true) ~= nil
+	if run._is_troll and not (goal or exit_rush or door_left or run.guard_zone or run.minigame or fight.brawl or boss_chase
+		or finish or (pf and not cog_t) or (target and target.prio_destroy)) then
+		local sticky = fight.troll_focus(hero, units, run.focus, cog_t)
+		if sticky then
+			if fight.can_strike(hero, sticky, 0.10) and clear_line(pos, Vector(sticky.x, sticky.y, pos.z)) then
+				target = sticky
+			elseif cog_t then
+				target, boss_chase = nil, sticky
+			end
+			focus = target or sticky
+		end
+	end
 	run.focus = focus and focus.npc
 	if focus and focus.npc ~= run.j_focus then
 		run.j_focus = focus.npc
@@ -238,7 +254,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local kiting_now = exit_rush or (hp < (careful and 0.72 or 0.64) and close_melee > 0) or close_melee > engage_limit(hero, hp) * (careful and 0.65 or 0.78) or t < (shared.kiting_until or 0)
 	if kiting_now and not exit_rush and hp >= 0.35 and fight.aw_hold and fight.aw_hold(hero, units) and not (shared.danger_at and (shared.danger_at(hx, hy) or 0) > 0) then kiting_now = false end
 	local cast_max_cp = exit_rush and 0.22 or ((kiting_now and close_melee >= 2.5 and hp < 0.50) and 0.28 or nil)
-	local snap_physical = NPC.IsRanged(hero) and not fight.brawl and (NPC.GetUnitName(hero) or ""):find("snapfire", 1, true) ~= nil
+	local snap_physical = run.snap_physical
 	local function attack_cast(cap)
 		local mv = kiting_now or cap ~= nil
 		local mcp = cap and math.min(cap, cast_max_cp or cap) or cast_max_cp
@@ -272,12 +288,23 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		or (NPC.GetItem(hero, "item_vladmir", true) ~= nil)
 		or (NPC.GetItem(hero, "item_eternal_shroud", true) ~= nil)
 		or (NPC.GetItem(hero, "item_crimson_guard", true) ~= nil)
-	local boss_fight_mode = (wants("DefeatBoss") or spot.boss ~= nil or boss_tgt ~= nil) and not run.survive_boss and not exit_rush
+	local boss_fight_mode = (wants("DefeatBoss") or (not wants("Survive") and ((spot.boss ~= nil and spot.is_stage_boss(spot.boss))
+		or (boss_tgt ~= nil and spot.is_stage_boss(boss_tgt.npc, boss_tgt.name))))) and not run.survive_boss and not exit_rush
 	if boss_fight_mode then run.party_shape = nil end
 	if boss_fight_mode and boss_tgt and not steer_goal then
 		shared.goal = {x = boss_tgt.x, y = boss_tgt.y, until_t = t + 1.5}
 	end
 	local corridor_push = (not boss_fight_mode) and (left == nil) and (goal ~= nil) and hp >= (careful and 0.62 or 0)
+	for _, u in ipairs(units) do
+		local ud = fight.dist(hx, hy, u.x, u.y)
+		if ud <= 165 then
+			u.los_me = true
+		elseif ud <= 1150 then
+			u.los_me = clear_line(pos, Vector(u.x, u.y, pos.z))
+		else
+			u.los_me = false
+		end
+	end
 	local melee_near, htk_sum, htk_n, close_big, creep_n = 0, 0, 0, 0, 0
 	for _, u in ipairs(units) do
 		local ud = fight.dist(hx, hy, u.x, u.y)
@@ -344,7 +371,9 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		and not is_rooted and not run.in_airlock and not run.dialog and not NPC.IsStunned(hero)
 		and not (run.encounter or ""):find("^bonus_") and t >= (run.hazard_hold or 0)
 		and t - (run.revived or -99) >= 3 and spot.point_hazard(hx, hy) < 0.25
-		and not (door_left or wants("DefeatBoss") or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending)
+		and not (door_left or run.guard_zone or run.minigame or wants("DefeatBoss") or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending)
+		and not (fight.lc_duel and t < (fight.lc_duel.until_t or 0))
+		and t >= (shared.dodge_until or 0) and t >= (run.manual_until or 0)
 		and (not shared.danger_at or (shared.danger_at(hx, hy) or 0) <= 0.25)
 		and PILOT.pack_contact(hero, units, pos, target, t, hp) then
 		evade, pinched, buffer, kiting_now = false, false, nil, false
@@ -362,15 +391,35 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	elseif corridor_push and buffer and hp >= 0.58 then
 		buffer = buffer * 0.65
 	end
-	local threatened = 0
+	local threatened, add_threat = 0, 0
 	if buffer then
+		if boss_fight_mode then fight.i3_unit_intent({hero = hero, units = units}) end
 		for _, u in ipairs(units) do
 			local d = fight.dist(hx, hy, u.x, u.y)
-			local big_pad = (u.big and (boss_fight_mode and hp >= 0.40 and 20 or 80) or 0)
-			if not u.ranged and d < u.reach + buffer + big_pad then
-				threatened = threatened + u.threat
-			elseif ranged and (u.caster or u.threat >= 2) and d < u.reach then
+			if not u.ranged then
+				local eff_lim
+				local st = u.boss_state
+				if u.big and boss_fight_mode and not u.on_me and not u.closing and not (st and st.enraged) then
+					eff_lim = math.max(u.aoe_r or 0, (u.hull or 48) + 220) + math.min(buffer, 140)
+				else
+					eff_lim = u.reach + buffer + (u.big and (boss_fight_mode and hp >= 0.40 and 20 or 80) or 0)
+				end
+				if ranged and boss_fight_mode and u.boss_prof and u.boss_prof.style == "melee"
+					and st and (st.cast_r or 0) == 0 and (st.aura_r or 0) == 0 then
+					if st.enraged and not u.rage_flank then
+						if (st.extra_r or 0) > 0 then eff_lim = math.min(eff_lim, st.extra_r) end
+					elseif not u.closing and hp >= 0.30 then
+						eff_lim = math.min(eff_lim, range + (u.hull or 48) - 15)
+					end
+				end
+				if d < eff_lim then
+					local mw = (u.los_me or d <= 185) and 1.0 or 0.15
+					threatened = threatened + u.threat * mw
+					if not u.big then add_threat = add_threat + u.threat * mw end
+				end
+			elseif ranged and (u.caster or u.threat >= 2) and u.los_me and d < math.min(u.reach, 740) then
 				threatened = threatened + u.threat * 0.5
+				if not u.big then add_threat = add_threat + u.threat * 0.5 end
 			end
 		end
 	end

@@ -101,7 +101,10 @@ local function selfplay_on_update_body()
 		run._is_axe = hkl:find("axe", 1, true) ~= nil
 		run._is_sb = hkl:find("spirit_breaker", 1, true) ~= nil
 		run._is_techies = hkl:find("techies", 1, true) ~= nil
+		run._is_troll = hkl:find("troll_warlord", 1, true) ~= nil
 	end
+	if combo_held() or (ext.reason == "manual" and t < (shared.dodge_until or 0)) then __require("assets.dc_grapple").cancel()
+	elseif __require("assets.dc_grapple").busy(hero, t) then return end
 	local alive = Entity.IsAlive(hero)
 	local globe = alive and shared.globe_active(hero)
 	local wheels = alive and not globe and shared.cog_wheels(hero, t)
@@ -134,6 +137,19 @@ local function selfplay_on_update_body()
 	ext.custom_live = ext.custom() and alive and not globe and not combo_held() and not run.in_airlock and not ext.charging(hero, t)
 		and not (ext.reason == "manual" and t < (shared.dodge_until or 0)) and (t >= (ext.dc_mg_until or 0) or ext.dc_mg_until - t > 1)
 	if not ext.custom_live then ext.release_dodge() end
+	if ext.custom_live and not run.minigame and not GameRules.IsPaused() then
+		local dd = run._dodger or __require("assets.dc_dodger")
+		run._dodger = dd
+		if dd.lift or dd.air or NPC.HasModifier(hero, "modifier_eul_cyclone") or NPC.HasModifier(hero, "modifier_wind_waker_cyclone") then
+			local lifted, why = dd.air_tick(hero, t)
+			if lifted then
+				run.anim, run.swing, run.last_move, run.cog_chase = nil, nil, nil, nil
+				run.next_think, run.next_order = t, t
+				set_task("dodge", why)
+				return
+			end
+		end
+	end
 	if alive and not globe and not wheels and not combo_held() then
 		local yld = PILOT.yielding(t)
 		if run._is_axe then fight.axe_observe(hero, t) end
@@ -143,9 +159,10 @@ local function selfplay_on_update_body()
 			and (t >= (run.next_order or 0) or (Entity.GetHealth(hero) or 0) < 0.35 * math.max(1, Entity.GetMaxHealth(hero) or 1)) then
 			local ro = run._rd_opts or {}
 			run._rd_opts = ro
-			ro.items = ui.items:Get()
+			ro.items = ui.items:Get() and not run.minigame
 			ro.allow_spell = spell_user_enabled
 			ro.in_airlock = run.in_airlock
+			ro.minigame = run.minigame
 			ro.burst_guard = not fight.brawl
 			ro.ally_wind = ui.ally_wind:Get()
 			if fight.reactive_defense_tick(hero, TAG, ext.enabled(), ro) then
@@ -338,6 +355,8 @@ local function selfplay_on_update_body()
 	ext.check_hopeless_solo(hero, t, spot.boss)
 	if ext.check_auto_leave(hero, t) then return end
 	read_hud()
+	run.minigame = not run.in_airlock and ui.sideshows:Get()
+		and ((run.encounter or ""):find("^bonus_") ~= nil or side.detect_kind(hero) ~= nil)
 	survey_optional(hero)
 	if (ui.ported_extra == nil or ui.ported_extra:Get()) and ext.supernova_wait(hero, t) then return end
 	if side.uni_unstick(hero, t) then return end
@@ -346,7 +365,7 @@ local function selfplay_on_update_body()
 		local bn, b = nil, spot.boss
 		if not run.in_airlock and b and Entity.IsEntity(b) and Entities.Contains(b) and Entity.IsAlive(b) then
 			local ok_bn, nm = pcall(NPC.GetUnitName, b)
-			if ok_bn and type(nm) == "string" and nm ~= "" and spot.is_boss_unit(nm, b) then bn = nm end
+			if ok_bn and type(nm) == "string" and nm ~= "" and spot.is_stage_boss(b, nm) then bn = nm end
 		end
 		shared.boss_active_name, shared.boss_active_at, shared.stage_boss = bn, os.clock(), bn and b or nil
 	end

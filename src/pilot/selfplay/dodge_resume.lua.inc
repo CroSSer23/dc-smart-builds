@@ -104,7 +104,15 @@ function ext.on_order(src, data)
 		ext.cb_hits = ext.cb_hits + 1
 	end
 	local dur = ext.yield_s()
-	if is_manual then dur = math.max(0.55, dur) end
+	if is_manual then
+		dur = math.max(0.55, dur)
+		if run.in_airlock or (run.dialog and run.dialog.npc == SHOPKEEPER) or run.task == "plate_go" or run.task == "plate" then
+			run.manual_until = t + 2.6
+			run.path, run.last_move, run.walk_direct, run.plate_arrive = nil, nil, nil, nil
+		else
+			run.manual_until = math.max(run.manual_until or 0, t + 0.55)
+		end
+	end
 	ext.trigger(src, t, ord, tpos, dur, is_manual, id, hero)
 end
 

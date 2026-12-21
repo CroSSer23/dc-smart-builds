@@ -141,7 +141,7 @@ function plates.cm_cycle(hero, t)
 			local dx, dy = u.x - p.x + (u.vx or 0) * 0.32, u.y - p.y + (u.vy or 0) * 0.32
 			local d2 = dx * dx + dy * dy
 			if d2 < 1550 * 1550 then
-				local w = (u.big or u.hero) and 4 or 1
+				local w = (u.big or u.hero) and 4 or (u.elite and 2.2 or 1)
 				bodies[#bodies + 1] = {dx = dx, dy = dy, w = w}
 				if not nearest or d2 / w < nearest then nearest, best_a = d2 / w, math.atan(dy, dx) end
 				if #bodies >= 36 then break end

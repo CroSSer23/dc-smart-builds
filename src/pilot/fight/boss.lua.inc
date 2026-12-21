@@ -194,6 +194,7 @@ function fight.safe_dash(ctx, x, y, escape, eta)
 end
 
 function fight.hold_damage(ab, ctx)
+	if fight.ward_hold(ab, ctx) then return true end
 	if not (ab and ctx and ctx.last_hit) or ctx.kiting or ctx.trapped or ctx.dodge_only then return false end
 	return fight.HOLD_DAMAGE[(Ability.GetName(ab) or ""):gsub("_dc$", "")] == true
 end
@@ -291,25 +292,42 @@ function fight.engagement(ctx)
 	end
 end
 
-function fight.context(hero, units, focus, tag, push)
+function fight.context(hero, units, focus, tag, push, attack_units)
 	local big, heroes = false, 0
 	for _, u in ipairs(units) do
 		if u.big then big = true end
 		if u.hero then heroes = heroes + 1 end
 	end
 	if #units >= 4 then big = true end
-	local wn, hp0 = 0, Entity.GetAbsOrigin(hero)
-	local pool = (_wc.enemy_hero == hero and _wc.enemy_f == cur_frame() and _wc.enemy_all) or units
-	for i = 1, #pool do
-		local u = pool[i]
-		if u.name == "npc_dota_pugna_nether_ward" and (u.x - hp0.x) ^ 2 + (u.y - hp0.y) ^ 2 <= 1960000 then wn = wn + 1 end
+	local wards, closest = 0, math.huge
+	if tag == "dc_selfplay" then
+		local hp0 = Entity.GetAbsOrigin(hero)
+		local wr = fight.ward_radius()
+		local pool = (_wc.enemy_hero == hero and _wc.enemy_f == cur_frame() and _wc.enemy_all) or attack_units or units
+		for i = 1, #pool do
+			local u = pool[i]
+			if u.name == "npc_dota_pugna_nether_ward" and u.visible ~= false and not u.decoy and (u.hp or 1) > 0
+				and u.npc and Entity.IsAlive(u.npc) then
+				local d = dist(hp0.x, hp0.y, u.x, u.y)
+				if d <= wr then wards, closest = wards + 1, math.min(closest, d) end
+			end
+		end
 	end
 	local ctx = {
-		hero = hero, player = Players.GetLocal(), units = units, focus = focus, big = big, heroes = heroes, ward_n = wn > 0 and wn or nil,
+		hero = hero, player = Players.GetLocal(), units = units, focus = focus, big = big, heroes = heroes,
 		hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero)),
 		mana = NPC.GetMana(hero) / math.max(1, NPC.GetMaxMana(hero)),
-		tag = tag, push = push == true, min_hits = 2,
+		tag = tag, push = push == true, min_hits = 2, attack_units = attack_units,
 	}
+	if wards > 0 then
+		local mr = NPC.GetMagicalArmorValue and NPC.GetMagicalArmorValue(hero)
+		if type(mr) ~= "number" or mr > 1 or mr < -1 then mr = 0.25 end
+		local attack_range = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0)
+		local state = Enum.ModifierState.MODIFIER_STATE_DISARMED
+		ctx.ward_response = math.min(wards, 2) * (1 - mr)
+		ctx.ward_in_range = closest <= attack_range + 20 and not (state and NPC.HasState(hero, state))
+		ctx.ward_hp, ctx.ward_max = Entity.GetHealth(hero), Entity.GetMaxHealth(hero)
+	end
 	if tag == "dc_selfplay" then
 		fight.engagement(ctx)
 		fight.set_combo_boss(ctx, nil, nil, __require("assets.dc_shared").run_stage)

@@ -18,6 +18,7 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 	end
 
 	local inside = HAZ.query(hx, hy, def.gt, filter_fn)
+	if not rush_door and kind ~= ORDER_MOVE and HAZ.light_handoff(def.gt) then return "block", nil end
 
 	local dest_x, dest_y, dest_z = nil, nil, hz_z
 	if kind == ORDER_ATK and target and Entity.IsEntity(target) then
@@ -52,7 +53,7 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 	if light then
 
 		if kind==ORDER_ATK or kind==ORDER_AMOVE then D.why = "light_atk" return "block",nil end
-		local radius = light_core(light)
+		local radius = light_core(light, hero)
 		local dt = math.min(0.55,math.sqrt((dest_x-hx)^2+(dest_y-hy)^2)/def.ms+0.12)
 		local rx,ry = dest_x-light.x,dest_y-light.y
 		if rx*rx+ry*ry>radius^2 or (rx-(light.vx or 0)*dt)^2+(ry-(light.vy or 0)*dt)^2>radius^2 then

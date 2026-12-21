@@ -239,8 +239,6 @@ local DANGER_W = {
 	{"automaton", 1.5},
 }
 
-local CASTER_BOSS_KEYS = {"lich_automaton", "pugna_automaton", "morphling_automaton", "boss_cogliacci", "practice_cogliacci", "boss_aghanim"}
-
 local function size_up(units, hero)
 	local hmax = (hero and Entity.GetMaxHealth(hero)) or 700
 	local hlvl = (hero and NPC.GetCurrentLevel(hero)) or 1
@@ -266,12 +264,6 @@ local function size_up(units, hero)
 				if lname:find(k, 1, true) then u.decoy = true break end
 			end
 		end
-		u.caster_boss = false
-		if u.big and not u.hero then
-			for _, k in ipairs(CASTER_BOSS_KEYS) do
-				if lname:find(k, 1, true) then u.caster_boss = true break end
-			end
-		end
 		local idx = Entity.GetIndex(npc)
 		local st = sc[idx]
 		local dmg, ranged, atk_rng
@@ -284,7 +276,6 @@ local function size_up(units, hero)
 			if not st then sc.n = sc.n + 1 end
 			sc[idx] = {npc = npc, dmg = dmg, ranged = ranged, atk_rng = atk_rng, until_t = t_now + 0.75}
 		end
-		if u.caster_boss then ranged = true end
 		local base_w = u.hero and 4 or u.big and 2.8 or 1
 		local big_push = u.big and big_push_base or 1.0
 		local w = math.max(base_w, math.min(u.big and 9.0 or 5.5, dmg / dmg_div)) * big_push
@@ -308,6 +299,50 @@ local function size_up(units, hero)
 		if cast then
 			u.reach = math.max(u.reach, cast)
 			w = math.max(w, 2.5)
+		end
+		u.aoe_r, u.boss_prof, u.boss_state, u.boss_style, u.caster_boss = 0, nil, nil, nil, false
+		if u.big and not u.hero then
+			local bprof = spot.boss_profile(name)
+			local bst = spot.boss_live_state(npc, name, t_now)
+			u.boss_prof, u.boss_state = bprof, bst
+			local hero_rng = hero and ((NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0) + (NPC.GetHullRadius(hero) or 24)) or 150
+			local hero_ranged = hero and NPC.IsRanged(hero)
+			if bprof and bprof.style == "caster" then
+				u.boss_style = "caster"
+				u.caster_boss = true
+				ranged = true
+				u.reach = bst.aura_r > 0 and bst.aura_r or 0
+				u.aoe_r = math.max(bst.aura_r or 0, bst.cast_r or 0)
+				w = bst.aura_r > 0 and 2.8 or 1.1
+			elseif bprof and bprof.style == "hybrid" then
+				u.boss_style = "hybrid"
+				ranged = true
+				u.aoe_r = math.max(bprof.aoe_r or 0, bst.cast_r or 0)
+				u.reach = hero_ranged and math.min(bprof.ranged_min or 470, math.max(360, hero_rng - 20)) or (bst.cast_r or 0)
+				w = math.min(w, 2.4)
+			else
+				u.boss_style = (bprof and bprof.style) or (not ranged and "melee" or nil)
+				local ar = math.max(spot.boss_aoe_radius(npc, name), bst.aura_r or 0, bst.cast_r or 0)
+				u.aoe_r = ar
+				if hero_ranged and not ranged then
+					local min_r = (bprof and bprof.ranged_min) or 0
+					if bst.enraged and (bst.extra_r or 0) > min_r then min_r = bst.extra_r end
+					if ar > 0 then
+						min_r = math.max(min_r, ar + (u.hull or 48) + 45)
+					end
+					if min_r > 0 then
+						local cap_r = bst.enraged and math.max(min_r, hero_rng) or math.max(hero_rng - 15, 380)
+						u.reach = math.max(u.reach, math.min(min_r, cap_r))
+					end
+				elseif not hero_ranged and bst.enraged and bprof and bprof.flank_heavy then
+					u.reach = math.max(u.reach, 560)
+				elseif not hero_ranged and bprof and bprof.cull_hp and hfrac_big < bprof.cull_hp then
+					u.reach = math.max(u.reach, bprof.cull_r or 450)
+				elseif not hero_ranged and bst.aura_r > 0 then
+					u.reach = math.max(u.reach, bst.aura_r)
+				end
+				if bst.enraged then w = math.min(10.5, w * 1.35) end
+			end
 		end
 		u.threat, u.ranged, u.caster = w, ranged, cast ~= nil
 		if u.prio_destroy then

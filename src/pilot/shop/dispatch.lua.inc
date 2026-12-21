@@ -119,6 +119,7 @@ function B.wr_dispatch(pick, way, forced_part)
 		return true, nil
 	elseif pick.kind == "offer" and pick.index ~= nil then
 		if TOOL_GOLD[pick.item] and not B.prepare_tool(pick) then return false, nil end
+		buyer.before_offer = B.direct_parts(Heroes.GetLocal(), pick.item)
 		if click_panel() then return true, nil end
 		net.send("dark_carnival_purchase_limited_time_offer", {{"purchase_index", pick.index}})
 		return true, nil
@@ -158,6 +159,10 @@ end
 
 local function finish_shopping(reason)
 	buyer.done = true
+	buyer.review_seen = {}
+	for _, o in ipairs(shop.offers or {}) do
+		if o.pinned and o.slot ~= nil then buyer.review_seen[o.slot] = o.item end
+	end
 	buyer.active = nil
 	B.shop_done_at = os.clock()
 	B.shop_finish_why = reason

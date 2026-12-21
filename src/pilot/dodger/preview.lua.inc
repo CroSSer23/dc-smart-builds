@@ -57,6 +57,7 @@ function D.reset()
 	stall_streak = {n = 0, x = 0, y = 0, last_t = 0, yield_until = 0}
 	def_cache = setmetatable({}, {__mode = "k"})
 	D.light_source = nil
+	D.air, D.lift, D.moving_light = nil, nil, false
 end
 
 function D.set_preview(on)
@@ -94,7 +95,7 @@ function D.light_attack_ok(hero,sz,hx,hy)
 	local r=math.max(45,(sz.r or 305)-math.max(60,(NPC.GetHullRadius(hero) or 24)+36))
 	if dx*dx+dy*dy>r*r then return false end
 	if vx*vx+vy*vy<=45^2 then return true end
-	local limit=math.min(r,light_core(sz)+48)
+	local limit=math.min(r,light_core(sz,hero)+48)
 	return (dx-vx*0.36)^2+(dy-vy*0.36)^2<=limit*limit
 end
 
@@ -146,7 +147,7 @@ function D.spotlight_action(hero, tx, ty, target)
 	if dist <= range-8 then return "attack" end
 	local moving = (sz.vx or 0)^2+(sz.vy or 0)^2>45^2
 	if def.hp_frac<0.42 or D.recentering and moving then return "wait" end
-	local radius = math.max(24,light_core(sz)-20)
+	local radius = math.max(24,light_core(sz,hero)-20)
 	if not melee and math.sqrt((tx-sz.x)^2+(ty-sz.y)^2)>radius+range-8 then return "wait" end
 	local step = math.min(dist,math.max(28,dist-range+24),def.ms*0.52)
 	local best, gain = nil, 12
@@ -176,6 +177,55 @@ function D.spotlight_action(hero, tx, ty, target)
 	end
 	if best then return "move",best end
 	return "wait"
+end
+
+function D.manual_roshan(ctx, hx, hy, t)
+	if not (ctx and ctx.manual_play) then return end
+	local nearest, limit = nil, 1250 ^ 2
+	for _, h in ipairs(HAZ.active_list()) do
+		if h.roshan and h.x and h.y and (not h.t_exp or t < h.t_exp) then
+			local d = (hx - h.x) ^ 2 + (hy - h.y) ^ 2
+			if d < limit then nearest, limit = h, d end
+		end
+	end
+	return nearest
+end
+
+function D.roshan_path(def, hx, hy, x, y)
+	local h = def and def.manual_roshan
+	if not h then return true, 0 end
+	local dx, dy = x - hx, y - hy
+	local len = math.sqrt(dx * dx + dy * dy)
+	if len < 1 then return false, 0 end
+	local rx, ry = hx - h.x, hy - h.y
+	local gap = math.sqrt(rx * rx + ry * ry)
+	local radius = (h.r or 540) + (def.hull or 24) + 36
+	local function closest(ux, uy)
+		local f = math.max(0, math.min(1, -(rx * ux + ry * uy) / math.max(1, ux * ux + uy * uy)))
+		return math.sqrt((rx + ux * f) ^ 2 + (ry + uy * f) ^ 2)
+	end
+	local floor = math.min(radius, gap)
+	if closest(dx, dy) + 0.01 < floor then return false, 0 end
+	local dt = math.min(h.lead or 0.45, len / math.max(1, def.ms))
+	local walked = math.min(len, dt * def.ms) / len
+	local vx, vy = (h.vx or 0) * dt, (h.vy or 0) * dt
+	local mx, my = dx * walked - vx, dy * walked - vy
+	if closest(mx, my) + 0.01 < math.min(floor, closest(-vx, -vy)) then return false, 0 end
+	local gain = math.sqrt((rx + dx) ^ 2 + (ry + dy) ^ 2) - gap
+	if gap <= radius and gain < math.min(16, len * 0.25) then return false, 0 end
+	return true, math.min(350, gain) * 2
+end
+
+function D.grapple_exit(hero, pos, goal, t, rosh, harpoon, claw, tag)
+	local ms = math.max(1, NPC.GetMoveSpeed(hero))
+	local distance = (goal - pos):Length2D()
+	if distance < 300 or ms < 100 then return false end
+	local enemies = collect_enemies(hero, pos, false, t, tick_scan)
+	return __require("assets.dc_grapple").try(hero, pos, t, {
+		driver = D, tag = tag, ms = ms, hull = NPC.GetHullRadius(hero) or 24, lat = auto_latency(), face = face_time,
+		goal = goal, distance = distance, harpoon = harpoon, claw = claw, enemies = enemies,
+		rosh = D.manual_roshan({manual_play = true}, pos.x, pos.y, t) or (rosh and {x = rosh.x, y = rosh.y, r = 540})
+	})
 end
 
 return D

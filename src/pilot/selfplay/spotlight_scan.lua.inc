@@ -11,13 +11,13 @@ function spot.scan(hero, t)
 	end
 
 	local boss = spot.boss
-	if not (boss and Entity.IsEntity(boss) and Entity.IsAlive(boss)) then
+	if not (boss and Entity.IsEntity(boss) and Entity.IsAlive(boss) and fight.room_boss(NPC.GetUnitName(boss), run.encounter)) then
 		spot.boss = nil
 		if t >= spot.boss_next then
 			spot.boss_next = t + 0.8
 			for _, npc in ipairs(fight.world()) do
 				if Entity.IsAlive(npc) and not Entity.IsDormant(npc) and not Entity.IsSameTeam(hero, npc)
-					and spot.is_boss_unit(NPC.GetUnitName(npc), npc) then
+					and fight.room_boss(NPC.GetUnitName(npc), run.encounter) and spot.is_boss_unit(NPC.GetUnitName(npc), npc) then
 					spot.boss = npc
 					local ab = NPC.GetAbility(npc, "dark_carnival_cogliacci_spotlight")
 					local rv = ab and Ability.GetLevelSpecialValueFor(ab, "radius") or 0

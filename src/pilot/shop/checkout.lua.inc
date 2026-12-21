@@ -1,3 +1,7 @@
+	if buyer.direct_parts and B.sell_spare_part(t) then
+		buyer.next = t + 0.25
+		return
+	end
 	if buyer.active then
 		local act = buyer.active
 		local function pin_partial(offer)
@@ -311,9 +315,10 @@
 		end
 		local sig_before = B.shop_signature()
 		if B.wr_reroll(1) then
-			Log.Write(string.format("[Build] Бесплатный поиск: откладываем %s (%dg), обновляем лавку",
-				(tostring(pick.item):gsub("^item_", "")), math.floor(pick.cost or 0)))
-			buyer.reroll_wait = {sig = sig_before, gold = money, cost = 0, way = 1, until_t = t + 1.15}
+			local rcost = shop.specials and shop.specials.reroll or 0
+			Log.Write(string.format("[Build] Поиск до покупки: откладываем %s (%dg), обновляем лавку за %d",
+				(tostring(pick.item or pick.kind):gsub("^item_", "")), math.floor(pick.cost or pick.price or 0), math.floor(rcost)))
+			buyer.reroll_wait = {sig = sig_before, gold = money, cost = rcost, way = 1, until_t = t + 1.15}
 			buyer.next = t + 0.70
 			return
 		end

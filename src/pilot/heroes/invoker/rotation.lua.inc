@@ -224,10 +224,6 @@ function fight.invoker_step(hero, ctx, allow_fn)
 		end
 	end
 
-	if not ctx.dodge_only then
-		inv_micro_forges(hero, ctx, t)
-	end
-
 	local _, lv = inv_orb_info(hero)
 	local invoke_ab = inv_get_invoke(hero)
 	local mana = NPC.GetMana(hero) or 0

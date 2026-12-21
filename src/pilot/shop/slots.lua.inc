@@ -325,6 +325,14 @@ function B.strategy_score(o, g, rep, c, state, prof)
 			if c.mode_req == "collection" and (o.is_ach_relic or o.is_ach_relic_part or o.tag == "ach_souvenir") then g = g * 1.35 end
 		end
 	end
+	if g > -5000 and not o.defer and id == o.item and (o.kind == nil or o.kind == "offer") then
+		local price = o.cost or 0
+		local step = B.boot_step(c, o, state.counts) and "boots" or B.prism_step(c, o, state.counts) and "cooldown"
+		if step and price > 0 and price <= (state.money or 0) and (state.free or 0) >= 1 and price <= B.item_cost(id, price) * 1.25 then
+			local floor = price + math.max(180, 500 + math.min(0, o.aug_total or 0))
+			if g < floor then g, o.strategy = floor, step end
+		end
+	end
 	if g > 0 and id and not c.spike and (B.wanted(id) or (o.part_item and B.wanted(o.part_item))) then
 		g = g + math.max(g * 0.45, 700)
 		o.strategy = "priority"

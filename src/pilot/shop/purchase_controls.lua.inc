@@ -77,7 +77,83 @@ function B.send_lock_item(slot_idx, item_name, want_lock)
 	return true
 end
 
-function B.manage_pins(money)
+function B.pin_affixes_ok(o)
+	if o.aug_fit ~= "curse" then return true end
+	local loss, bonus, hk = 0, 0, strip_dc(hero_key())
+	for _, a in ipairs(o.augments or {}) do
+		if a.fit == "curse" then
+			loss = loss + math.max(0, -(a.worth or 0))
+		elseif type(a.ability) == "string" and (a.fit == "great" or a.fit == "good" or (hk ~= "" and a.ability:find(hk, 1, true))) then
+			bonus = bonus + math.max(0, a.worth or 0)
+		end
+	end
+	return loss > 0 and loss <= 400 and bonus > 0 and loss - bonus <= 240
+end
+
+function B.route_boot(c)
+	local p = c and c.six
+	if not (p and p.core and B.adaptive_on()) then return nil end
+	for id, rank in pairs(p.core) do
+		if rank == 0 then return id end
+	end
+end
+
+function B.boot_step(c, o, counts)
+	local id = o and o.item
+	local boot = B.route_boot(c)
+	if not (id and boot and id ~= boot and B.is_part_of(id, boot)) or B.is_raw_component(id) then return false end
+	counts = counts or shop.counts or {}
+	local branch = B.owned_boot_branch(counts)
+	if B.same_count(counts, boot) > 0 or B.same_count(counts, id) > 0 or branch == "t3_done"
+		or B.has_finished_parent_of(id, counts) or B.is_wrong_boot_sibling(id, branch, counts)
+		or B.NEVER_BUY[id] or B.excluded(id) or B.excluded(boot) then return false end
+	return B.pin_affixes_ok(o)
+end
+
+function B.prism_step(c, o, counts)
+	local id = o and o.item
+	if id ~= "item_pers" and id ~= "item_dc_quickening_charm" then return false end
+	local p = c and c.six
+	if not (p and p.core and p.core.item_dc_spell_prism and B.adaptive_on() and B.is_part_of(id, "item_dc_spell_prism")) then return false end
+	counts = counts or shop.counts or {}
+	if B.same_count(counts, "item_dc_spell_prism") > 0 or B.same_count(counts, "item_dc_quickening_charm") > 0
+		or B.same_count(counts, id) > 0 or B.excluded("item_dc_spell_prism") or B.excluded("item_dc_quickening_charm")
+		or B.excluded(id) then return false end
+	return B.pin_affixes_ok(o)
+end
+
+function B.priority_part(c, o, counts)
+	local p = c and c.six
+	local id = o and o.item
+	if not (id and p and p.core and p.path and B.adaptive_on()) or B.is_raw_component(id) then return nil end
+	if B.boot_step(c, o, counts) then return B.route_boot(c) end
+	if p.core[id] or o.aug_fit == "curse" or B.NEVER_BUY[id] or B.excluded(id) then return nil end
+	counts = counts or shop.counts or {}
+	if B.same_count(counts, id) > 0 or B.has_finished_parent_of(id, counts) or B.sustain_conflict(p, id, counts) then return nil end
+	local row = p.path[id]
+	local parent = row and not row.done and p.core[row.id] and row.id
+	if not parent or B.same_count(counts, parent) > 0 or B.excluded(parent) or B.sustain_conflict(p, parent, counts) then return nil end
+	if id == "item_sange" and parent == "item_kaya_and_sange" and B.same_count(counts, "item_kaya") == 0 and p.core[parent] > 3 then return nil end
+	return parent
+end
+
+function B.pin_group(c, id)
+	local p = c and c.six
+	if not (p and id) then return nil end
+	if p.sustain_pair and (id == "item_satanic" or id == "item_vladmir" or id == "item_ristuls_devotion" or id == "item_wraith_pact") then return "lifesteal" end
+	if B.REPEAT_CRAFT[id] and p.core and p.core.item_dc_vambrace then return "vambrace" end
+end
+
+function B.review_shop_pins()
+	if not (ui.auto_pin and ui.auto_pin:Get()) or B.is_final_shop() or not shop.strategy or not shop.money or shop.money < 0 then return end
+	local t = os.clock()
+	if t < (buyer.review_next or 0) then return end
+	buyer.review_next = t + 0.5
+	buyer.review_seen = buyer.review_seen or {}
+	B.manage_pins(shop.money, buyer.review_seen)
+end
+
+function B.manage_pins(money, review)
 	if not (ui.auto_pin and ui.auto_pin:Get()) then return false end
 	local t = os.clock()
 	if t < (buyer.pin_next or 0) then return false end
@@ -87,8 +163,11 @@ function B.manage_pins(money)
 	local counts = shop.counts or {}
 	local v = shop.view
 	local st = shop.state
+	local ctx = shop.strategy
+	local six = ctx and ctx.six
+	local final_s = B.is_final_shop()
 
-	local want_map, cands, meta = {}, {}, {}
+	local want_map, cands, meta, reserved = {}, {}, {}, {}
 	for _, o in ipairs(shop.offers or {}) do
 		if o.item and o.slot ~= nil then
 			local owned_all, owned_real, missing_n = B.card_part_counts(o)
@@ -112,13 +191,26 @@ function B.manage_pins(money)
 				ach_rp_sib_pin = ach_rp_sib_pin or 0
 			end
 			local is_ach_part = ach_rp_pin ~= nil
+			local prism = B.prism_step(ctx, o, counts)
+			local primary_part = not prism and B.priority_part(ctx, o, counts)
+			local boot_part = primary_part and ITEM_DATA[primary_part] and ITEM_DATA[primary_part].boots
+			local finish = started_craft and six and six.core and six.core[o.item] ~= nil and B.pin_affixes_ok(o)
+			local premium = not final_s and not already_have and (prism or primary_part) and cap_ok
+				and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and (o.defer == nil or o.defer == "branch" or o.defer == "timing")
+				and (o.aug_fit ~= "curse" or prism or boot_part) and (o.pinned or started_craft or (o.cost or 0) > money)
+				and (o.cost or 0) <= money + math.min(primary_part and 2 or 3, six and six.visits or 0) * (ctx and ctx.income or 1800)
 			meta[o] = {
 				already_have = already_have, is_banned = is_banned, is_curse_noncore = is_curse_noncore,
-				started_craft = started_craft, cap_ok = cap_ok, is_save = is_save,
+				started_craft = started_craft, cap_ok = cap_ok, is_save = is_save, premium = premium,
 				ach_keep = (not already_have) and o.aug_fit ~= "curse" and (is_ach_relic or is_ach_part),
 				why_pin = (started_craft and "начатый крафт") or (is_save and "копим") or (o.is_core and "кор") or "билд",
 			}
-			if (not already_have) and (not is_banned) and (not is_curse_noncore) and (missing_n > 0 or is_save)
+			if review and (o.pinned or review[o.slot] == o.item or (o.cost or 0) <= money or not (finish or prism or primary_part)) then
+				meta[o].reviewed = true
+			elseif premium then
+				meta[o].why_pin = prism and "компонент Spell Prism" or ("компонент " .. (tostring(primary_part):gsub("^item_", "")))
+				cands[#cands + 1] = {o = o, pri = (started_craft and 5000 or 0) + (prism and 3200 or boot_part and 3550 or (six.by[primary_part] and 3300) or 2200), premium = true}
+			elseif (not already_have) and (not is_banned) and (not is_curse_noncore) and (missing_n > 0 or is_save)
 				and (started_craft or cap_ok or is_save or is_ach_relic or is_ach_part) and ((o.cost or 0) > money or o.pinned) then
 				local gain_ok = started_craft or (o.gain == nil) or (o.gain > 0)
 				local is_good_part = c_parent ~= nil and c_depth == 1 and (o.mult or 0) >= 0.90 and not B.is_raw_component(o.item)
@@ -163,20 +255,27 @@ function B.manage_pins(money)
 	local kept_pins, kept_relic_pins = 0, 0
 	local user_pin = {}
 	for _, o in ipairs(shop.offers or {}) do
-		if o.pinned and o.item and not (B.bot_pins and B.bot_pins[o.item]) and B.count_owned(o.item) == 0 then
+		if o.pinned and o.item and (review or not (B.bot_pins and B.bot_pins[o.item])) and B.count_owned(o.item) == 0 then
 			user_pin[o] = true
 			kept_pins = kept_pins + 1
+			if review and o.slot ~= nil then review[o.slot] = o.item end
+			local group = B.pin_group(ctx, o.item)
+			if group then reserved[group] = true end
 		end
 	end
 	for _, c in ipairs(cands) do
+		local group = B.pin_group(ctx, c.o.item)
 		if user_pin[c.o] then
 			want_map[c.o] = true
-		elseif kept_pins < max_pins and (not c.offbuild_relic or kept_relic_pins < 1) then
+		elseif (kept_pins < max_pins or (kept_pins < 3 and (c.force or c.premium))) and not (group and reserved[group])
+			and (not c.offbuild_relic or kept_relic_pins < 1) then
 			want_map[c.o] = true
+			if group then reserved[group] = true end
 			kept_pins = kept_pins + 1
 			if c.offbuild_relic then kept_relic_pins = kept_relic_pins + 1 end
 		end
 	end
+	max_pins = math.max(max_pins, kept_pins)
 	local pinned_list = {}
 	for _, o in ipairs(shop.offers or {}) do
 		if o.pinned then
@@ -201,7 +300,7 @@ function B.manage_pins(money)
 			local bot_pin = B.bot_pins ~= nil and B.bot_pins[o.item] == true
 			local hard_invalid = m.already_have or m.is_banned
 			local unpin_why = nil
-			if o.pinned and (bot_pin or m.already_have) and not (m.is_save and not m.already_have) then
+			if o.pinned and not review and not (want_pin and m.premium) and (bot_pin or m.already_have) and not (m.is_save and not m.already_have) then
 				if m.already_have then unpin_why = "уже куплен"
 				elseif m.is_banned then unpin_why = (o.defer == "covered" and "уже выбран другой источник вампиризма") or ((o.defer ~= nil and o.defer ~= "user_ban") and "не подходит для этого этапа") or "в бане"
 				elseif m.is_curse_noncore then unpin_why = "проклятье"
@@ -223,6 +322,7 @@ function B.manage_pins(money)
 					local opp = string.format("slot:%d:%s:%s", math.floor(o.slot), o.item, want_pin and "0" or "1")
 					buyer.pin_tries[opp] = nil
 					if B.send_lock_item(o.slot, o.item, want_pin) then
+						if review then review[o.slot] = o.item end
 						o.pinned = want_pin
 						shop.next = 0
 						buyer.pin_next = t + 0.45
@@ -236,6 +336,7 @@ function B.manage_pins(money)
 			end
 		end
 	end
+	if review then return false end
 	local sp = shop.specials
 	if sp and sp.aug_pin_panel then
 		local emp = st and (st.empty_sockets or 0) or 1

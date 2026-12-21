@@ -322,6 +322,7 @@ local function target_in_range(hero, units, hx, hy, range, z, no_box)
 			local dps, reach, support = PILOT.pressure(tm, u, d, t)
 			local score = PILOT.rank(tm, u, d, dps, reach, support, t, boss_on)
 			if preferred == u then score = score + 0.18 end
+			if run.snap_physical and run.snap_target == u.npc and not u.decoy and run.last_shot and t - run.last_shot >= 0 and t - run.last_shot < 0.85 then score = score + 0.9 end
 			if box_ok and u == box then score = 1e9 end
 			if u.name == "npc_dota_creature_bonus_chicken" and ui.chicken and ui.chicken:Get() and not (fight.brawl or boss_on or run.survive_boss)
 				and Entity.GetHealth(hero) >= 0.55 * Entity.GetMaxHealth(hero) then score = 1e8 end

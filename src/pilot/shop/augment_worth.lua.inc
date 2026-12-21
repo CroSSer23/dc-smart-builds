@@ -36,6 +36,7 @@ B.CAP_EXEMPT = {
 	item_dark_carnival_socket_tool_upgrade = true,
 	item_dark_carnival_socket_tool_duplicate = true,
 	item_dark_carnival_socket_tool_extract = true,
+	item_dark_carnival_socket_tool_cleanse = true,
 	item_dark_carnival_aghanims_tome = true,
 	item_dark_carnival_tome_of_aghanim = true,
 	item_aghanims_shard = true,

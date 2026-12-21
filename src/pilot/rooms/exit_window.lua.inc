@@ -67,7 +67,7 @@ function plates.pressure_ring(pos, units)
 		local d2 = (u.x - pos.x) ^ 2 + (u.y - pos.y) ^ 2
 		if d2 < (350 + (u.hull or 24)) ^ 2 and u.visible ~= false and not u.decoy then
 			close[#close + 1] = u
-			if not u.prio_destroy and not u.caster_boss and not (u.big and spot.is_boss_unit(u.name, u.npc))
+			if not u.prio_destroy and not u.caster_boss and not (u.big and spot.is_stage_boss(u.npc, u.name))
 				and d2 < (185 + (u.hull or 24)) ^ 2 and clear_line(pos, Vector(u.x, u.y, pos.z)) then
 				press = press + 1
 			end

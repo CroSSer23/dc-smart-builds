@@ -25,8 +25,13 @@ function B.settle_swap(t)
 		job.absent = t
 	elseif t - job.absent >= 0.09 and (job.event or t - job.started >= 0.35) then
 		buyer.sale = nil
-		buyer.swaps = (buyer.swaps or 0) + 1
-		buyer.next_swap_t = t + 3.0
+		if job.spare then
+			if buyer.direct_parts then buyer.direct_parts[job.idx] = nil end
+			buyer.skip = {["life:0"] = buyer.skip["life:0"]}
+		else
+			buyer.swaps = (buyer.swaps or 0) + 1
+			buyer.next_swap_t = t + 3.0
+		end
 		buyer.skip[job.card] = nil
 		buyer.plan_logged = false
 		shop.next = 0
@@ -43,6 +48,7 @@ end
 
 function B.try_swap_weak_slot(money, final_s, t)
 	if buyer.sale or buyer.sale_blocked or buyer.tool_job or buyer.socket then return false end
+	if ui.sell_weak and not ui.sell_weak:Get() then return false end
 	if (buyer.swaps or 0) >= 2 or t < (buyer.next_swap_t or 0) then return false end
 	local st = shop.state
 	local cap = B.max_items_cap()
@@ -179,17 +185,44 @@ end
 
 function B.underbuilt(money)
 	local st = shop.state
-	return money >= 3500 and st ~= nil and (st.free or 0) >= 2 and B.owned_cap_count(st) < B.max_items_cap()
+	local slots = ui.roll_priority and ui.roll_priority:Get() == 2 and 1 or 2
+	return money >= 3500 and st ~= nil and (st.free or 0) >= slots and B.owned_cap_count(st) < B.max_items_cap()
 end
 
-function B.free_search_ok(sp, st, can_socket)
+function B.reroll_visit(round, hero, t)
+	local prev = buyer.reroll_round
+	if not prev or prev.hero ~= hero or round <= 0 or prev.round ~= round or t < prev.t then
+		buyer.rerolls, buyer.free_rerolls, buyer.reroll_spent, buyer.visit_money = 0, 0, 0, nil
+		buyer.cleanse_paid = {}
+	end
+	buyer.reroll_round = {round = round, hero = hero, t = t}
+	B.shop_rerolls_done = buyer.rerolls or 0
+end
+
+function B.roll_enabled(cost, money)
+	if not (ui.auto_reroll and ui.auto_reroll:Get()) or buyer.reroll_blocked then return false, "off" end
+	if type(cost) ~= "number" or cost < 0 or cost > money then return false, "price" end
+	if math.max(1, B.current_round()) < ui.roll_round:Get() then return false, "round" end
+	if money < ui.roll_gold:Get() then return false, "balance" end
+	if cost == 0 then return (buyer.free_rerolls or 0) < 6, "free limit" end
+	local mode = ui.roll_payment:Get()
+	local final = B.is_final_shop()
+	if mode ~= 2 and not (mode == 1 and final) then return false, "paid off" end
+	if money - cost < ui.roll_reserve:Get() then return false, "reserve" end
+	local start = buyer.visit_money or money
+	local budget = final and math.min(2400, math.floor(start * 0.25)) or math.max(500, start * 0.14)
+	if (buyer.reroll_spent or 0) + cost > budget or (final and (buyer.rerolls or 0) >= 6) then return false, "budget" end
+	return true
+end
+
+function B.free_search_ok(sp, st, can_socket, search_build)
 	local open = false
 	for _, o in ipairs(shop.offers or {}) do
 		if not o.item then return false end
 		if not o.pinned then
 			open = true
 			if not B.NEVER_BUY[o.item] and B.count_owned(o.item) == 0 and o.aug_fit ~= "curse"
-				and (o.is_core or o.is_ach_relic or o.is_ach_relic_part or (o.mult or 0) >= 1
+				and (o.is_core or o.is_ach_relic or o.is_ach_relic_part or (not search_build and (o.mult or 0) >= 1)
 				or (buyer.crafted_items and buyer.crafted_items[o.item])
 				or B.path_step(shop.view, o.item) or B.plan_index(o.item)) then
 				return false
@@ -205,16 +238,23 @@ function B.free_search_ok(sp, st, can_socket)
 end
 
 function B.search_before_purchase(p, money)
-	if not (p and ui.free_search and ui.free_search:Get() and ui.auto_reroll and ui.auto_reroll:Get()) then return false end
+	local priority = ui.roll_priority and ui.roll_priority:Get() or 0
 	local sp = shop.specials
-	if not (sp and sp.reroll_ready and sp.reroll == 0 and sp.reroll_panel and sp.reroll_panel:IsValid()) then return false end
-	if buyer.reroll_blocked or shop.save_target or (buyer.free_rerolls or 0) >= 6 or B.is_final_shop() or not B.underbuilt(money) then return false end
+	if not p or priority == 0 or not (sp and sp.reroll_ready and sp.reroll ~= nil and sp.reroll_panel and sp.reroll_panel:IsValid())
+		or not B.roll_enabled(sp.reroll, money) then return false end
+	local c = shop.strategy
+	if (c and c.spike) or shop.save_target or p.pinned or p.top_scroll or TOOL_GOLD[p.item] or not B.underbuilt(money) then return false end
+	if sp.reroll > 0 and (priority < 2 or money - sp.reroll < (p.price or p.cost or 0)) then return false end
+	if priority == 2 and p.kind == "scroll" then return not p.extra_charge and not sp.aug_pinned end
 	if not p.item or (p.kind ~= nil and p.kind ~= "offer") or (p.cost or 0) < money * 0.60 or not B.is_cap_item(p.item)
-		or p.pinned or p.is_core or p.is_upgrade or p.is_ach_relic or p.is_ach_relic_part or TOOL_GOLD[p.item]
+		or p.is_core or p.is_upgrade or p.is_boots_upgrade or p.is_ach_relic or p.is_ach_relic_part
+		or p.item == "item_cyclone" or p.item == "item_wind_waker" or B.wanted(p.item) or (c and p.item == c.finish)
 		or (ITEM_DATA[p.item] or {}).boots or B.path_step(shop.view, p.item) or B.plan_index(p.item)
 		or (buyer.crafted_items and buyer.crafted_items[p.item]) then return false end
+	local six = c and c.six
+	if six and (six.by[p.item] or six.path[p.item] or (six.core and six.core[p.item])) then return false end
 	for _, o in ipairs(shop.picked or {}) do
-		if o.item and (o.is_core or B.path_step(shop.view, o.item) or B.plan_index(o.item)) then return false end
+		if o.item and (o.is_core or B.path_step(shop.view, o.item) or B.plan_index(o.item) or (six and six.by[o.item])) then return false end
 	end
 	return true
 end
@@ -247,9 +287,8 @@ function B.can_reroll(money, life, want_max_life)
 		return false, nil
 	end
 	local cost = sp.reroll
-	if cost ~= 0 and ((ui.no_paid_reroll and ui.no_paid_reroll:Get()) or (ui.free_search and ui.free_search:Get())) then return false, nil end
 	if cost > 0 and B.current_round() <= 0 then return false, nil end
-	if cost < 0 or cost > money then return false, nil end
+	if not B.roll_enabled(cost, money) then return false, nil end
 	local st = shop.state
 	local cap_n = B.owned_cap_count(st)
 	local phase = B.build_phase(st, shop.view)
@@ -264,11 +303,13 @@ function B.can_reroll(money, life, want_max_life)
 	local aug_pinned = sp.aug_pinned == true
 	if cost == 0 then
 		if (buyer.free_rerolls or 0) >= 6 then return false, nil end
-		if ui.free_search and ui.free_search:Get() then
-			if B.free_search_ok(sp, st, has_open_sockets) then return true, 0 end
+		local search_build = not final_s and B.underbuilt(money)
+		if not final_s and (ui.roll_payment:Get() == 0 or search_build) then
+			if B.free_search_ok(sp, st, has_open_sockets, search_build) then return true, 0 end
 			return false, nil
 		end
 		if unpinned_offers == 0 and (aug_pinned or not has_open_sockets) then return false, nil end
+		if final_s then return true, 0 end
 		local any_buyable_now = false
 		for _, o in ipairs(shop.offers or {}) do
 			if o.item and not o.pinned then
@@ -292,8 +333,14 @@ function B.can_reroll(money, life, want_max_life)
 			return true, cost
 		end
 	end
+	buyer.visit_money = buyer.visit_money or money
+	local reserve = 0
+	if want_max_life and life and life.price and B.life_urgent(life) then reserve = life.price end
+	local six = not final_s and shop.strategy and shop.strategy.six
+	if six then reserve = reserve + (six.reserve or 0) end
+	if money - cost < reserve then return false, nil end
 	if (not final_s and (money < 1200 or (money - cost) < 750))
-		or (final_s and (money < 1000 or (money - cost) < 600)) then
+		or (final_s and (money < 650 or (money - cost) < 400)) then
 		return false, nil
 	end
 	if unpinned_offers == 0 then
@@ -323,9 +370,7 @@ function B.can_reroll(money, life, want_max_life)
 		end
 	end
 	if final_s then
-		local max_f = money >= 6000 and 12 or 6
-		local max_fc = money >= 6000 and 2000 or 1200
-		if money >= 1200 and paid < max_f and cost <= math.min(max_fc, money * 0.24) and (money - cost) >= 700 then
+		if money >= 650 and cost <= money * 0.45 and money - cost >= 400 then
 			return true, cost
 		end
 		return false, nil
@@ -349,6 +394,7 @@ function B.can_reroll(money, life, want_max_life)
 			break
 		end
 	end
+	if money < 11000 and not all_weak then return false, nil end
 	if money >= 18000 then
 		if paid < 12 and cost <= math.min(2400, money * 0.12) and (money - cost) >= 6500 then return true, cost end
 	elseif money >= 11000 then

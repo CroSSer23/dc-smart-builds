@@ -53,6 +53,12 @@
 		if shut then blocked = blocked + 1 end
 	end
 	local close_n, press = plates.pressure_ring(pos, units)
+	if not (goal or exit_rush or door_left or retreat_hint or run.guard_zone or run.minigame or fight.brawl or wants("DefeatBoss")
+		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or is_rooted or run.in_airlock or run.dialog
+		or run.survive_boss or fight.lc_duel or (run.encounter or ""):find("^bonus_") or NPC.IsStunned(hero))
+		and t >= (run.hazard_hold or 0) and t - (run.revived or -99) >= 3 and spot.resume_window(hero, t)
+		and spot.point_hazard(hx, hy, t) < 0.25 and not (shared.danger_at and (shared.danger_at(hx, hy) or 0) > 0.25)
+		and spot.wave_recover(hero, units, pos, target, t, hp, press, run.pack_stand == t, swinging, ready) then return true end
 	local boxed = press >= 2 and (stuck_bodies or (ring_walls >= 3 and blocked >= 6)
 		or (press >= 3 and blocked >= 8 and (ranged or hp < 0.75 or press >= 4)))
 	trapped = is_rooted or (run.pack_stand ~= t and not exit_rush and not fight.brawl and boxed)
@@ -65,6 +71,7 @@
 		if issued ~= true or redirected then return true end
 		run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
 		run.last_shot = t
+		if run.snap_physical then run.snap_target = target.npc end
 		run.spot = nil
 		run.mv = nil
 		ext.satanic_step(hero, t, target)
@@ -114,9 +121,20 @@
 	else
 		run.breakout, run.body_jam = nil, nil
 	end
-	if not (trapped or is_rooted or exit_rush) and hp > 0.42 and fight.aw_rune_spawn_t and t >= fight.aw_rune_spawn_t and t - fight.aw_rune_spawn_t < 7
+	if ready and spot.resume_boss(hero, units, pos, target, t, hp, ranged, kiting_now, point,
+		exit_rush or goal or trapped or run.guard_zone or fight.brawl or door_left or retreat_hint or run.survive_boss) then return true end
+	local shield = not (exit_rush or goal or fight.brawl or door_left or run.guard_zone or trapped or run.survive_boss
+		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending
+		or (run.flee_lock and t < run.flee_lock.t) or (target and (target.prio_destroy or 0) > 1380))
+		and hp >= 0.40 and t >= (shared.dodge_until or 0) and (wants("DefeatBoss") or run.encounter == "combat_4_pugna_automaton")
+		and spot.point_hazard(hx, hy) < 0.25 and spot.ward_in_reach(hero, units, pos, range, t)
+	if shield then
+		target, run.focus = shield, shield.npc
+		if not (evade or pinched) and spot.ward_shot(hero, units, pos, range, t, ready, point) then return true end
+	end
+	if not (trapped or is_rooted or exit_rush or shield) and hp > 0.42 and fight.aw_rune_spawn_t and t >= fight.aw_rune_spawn_t and t - fight.aw_rune_spawn_t < 7
 		and plates.grab_nearby_rune(hero, kiting_now and 240 or 560, {in_spot = spot.active, avoid_mobs = true}) then return true end
-	if attack_cast() or pending_attack then return true end
+	if (not shield and attack_cast()) or pending_attack then return true end
 	if shared.dc_dodger_native_active and shared.dc_spotlight_active and run._dodger then
 		local dd = run._dodger
 		local focus_sp = (not (target and target.prio_destroy) and boss_tgt and fight.volley_target(boss_tgt, true) and boss_tgt) or target or boss_tgt or nearest
@@ -154,8 +172,7 @@
 			set_task("dc_dodge", "spotlight_entry")
 			return true
 		end
-		local sz = dd.light_source
-		if sz and (sz.vx or 0) ^ 2 + (sz.vy or 0) ^ 2 <= 45 * 45 and NPC.IsRunning(hero) and t >= (run.light_stop_at or 0) then
+		if not dd.moving_light and NPC.IsRunning(hero) and t >= (run.light_stop_at or 0) then
 			run.light_stop_at = t + 0.20
 			order(ORDER.DOTA_UNIT_ORDER_HOLD_POSITION)
 			run.last_move = nil
@@ -164,13 +181,24 @@
 		return true
 	end
 	if boss_fight_mode and boss_tgt and target == boss_tgt and not evade and not pinched
+		and spot.point_hazard(hx, hy) < 0.8 and add_threat <= limit * 0.75
+		and ext.boss_attack_safe(hero, target, pos, hp, ranged) then
+		if ready then
+			set_task("boss")
+			run.spot, run.mv, run.flee_lock = nil, nil, nil
+			spot.boss_swing(hero, target, t, point)
+			return true
+		end
+		return spot.hold_in_range(hero, t)
+	end
+	if boss_fight_mode and boss_tgt and target == boss_tgt and not evade and not pinched
 		and hp >= 0.25 and blocked < 9 and allowance > 0 and not goal
 		and threatened <= allowance * 1.35 + (boss_tgt.threat or 0) then
 		local ox, oy, hold = spot.boss_orbit_spot(boss_tgt, hx, hy, pos.z, units, buffer, range, ranged, t, ready)
 		if ox then return move(ox, oy, "boss") end
 		if hold then return true end
 	end
-	if pump and pump_target and not evade and not pinched and not boss_near and (not ui.ported_extra:Get() or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) and not fight.largo_active(hero) then
+	if pump and pump_target and not evade and not pinched and not boss_near and (not ui.ported_extra:Get() or not (pump_target.big and spot.is_stage_boss(pump_target.npc, pump_target.name)) or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) and not fight.largo_active(hero) then
 		set_task(fight.brawl and "arena" or "boss")
 		local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, pump_target.npc)
 		if issued ~= true or redirected then return true end
@@ -209,6 +237,17 @@
 		and spot.point_hazard(hx, hy, t) < 0.25 then
 		if ready then return shoot() end
 		if not NPC.IsRunning(hero) and run.last_shot and t >= run.last_shot and t - run.last_shot <= spa + 0.18 then
+			set_task("fight")
+			run.mv, run.spot = nil, nil
+			return true
+		end
+	end
+	if run.snap_physical and target and hp >= 0.58 and adjacent == 0 and threatened <= allowance and here_haz < 0.7
+		and not (goal or door_left or run.guard_zone or evade or pinched or trapped or run.minigame or exit_rush or kiting_now
+			or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or run.survive_boss)
+		and t >= (shared.dodge_until or 0) and spot.point_hazard(hx, hy, t) < 0.7 then
+		if ready then return shoot() end
+		if run.snap_target == target.npc and not NPC.IsRunning(hero) and not run.flee_lock then
 			set_task("fight")
 			run.mv, run.spot = nil, nil
 			return true

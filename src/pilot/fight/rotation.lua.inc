@@ -109,8 +109,6 @@ local rd = {
 	last_t = -99,
 	airlock_t = -99,
 	armlet_toggle_t = -99,
-	ext_armlet_next = 0,
-	ext_armlet_cb = false,
 	hist = {},
 	spell_c = nil,
 }
@@ -134,8 +132,6 @@ function rd.reset()
 	rd.airlock_t = -99
 	rd.cast_hero, rd.cast_at, rd.cast_until = nil, nil, 0
 	rd.armlet_toggle_t = -99
-	rd.ext_armlet_next = 0
-	rd.ext_armlet_cb = false
 	rd.next_cycle, rd.rearm, rd.guard_t = 0, nil, -99
 	rd.hist = {}
 	rd.spell_c = nil
@@ -143,30 +139,8 @@ end
 
 function rd.ext_armlet_active(iname, t)
 	local sh = rd.shared
-	if sh and sh.ext_toggle_at and sh.ext_toggle_at[iname] then return true end
-	if iname ~= "item_armlet" then return false end
-	if t >= rd.ext_armlet_next then
-		rd.ext_armlet_next = t + 3.0
-		local found = false
-		local cm = CallbacksManager
-		if type(cm) == "table" and type(cm.callbacks_identifiers) == "table" then
-			local ok, res = pcall(function()
-				for _, slot in pairs(cm.callbacks_identifiers) do
-					if type(slot) == "table" then
-						for k in pairs(slot) do
-							if type(k) == "string" and k:lower():find("armlet", 1, true) then
-								return true
-							end
-						end
-					end
-				end
-				return false
-			end)
-			if ok and res == true then found = true end
-		end
-		rd.ext_armlet_cb = found
-	end
-	return rd.ext_armlet_cb
+	local last = sh and sh.ext_toggle_at and sh.ext_toggle_at[iname]
+	return last ~= nil and t >= last and t - last < 1.5
 end
 
 function fight.ext_armlet_active(iname)

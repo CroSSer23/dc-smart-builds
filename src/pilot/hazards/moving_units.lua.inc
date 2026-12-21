@@ -367,8 +367,15 @@ end
 function H.active_list() return active_list end
 function H.safe_zones() return safe_zones end
 
+function H.light_handoff(t)
+	local ctrl = H.pending_light
+	return not not (ctrl and #safe_zones == 0 and active[ctrl.id] == ctrl
+		and t >= ctrl.handoff_t and t < ctrl.handoff_until and t < ctrl.t_exp)
+end
+
 function H.reset()
 	H.gaze_until, H.gaze_at, H.gaze_source = nil, nil, nil
+	H.pending_light = nil
 	H.wheel_anchors = {}
 	carriers = setmetatable({}, {__mode = "k"})
 	seen_hits = {}

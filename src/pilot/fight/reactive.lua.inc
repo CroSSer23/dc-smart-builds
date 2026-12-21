@@ -41,9 +41,7 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 			if arm_al and Ability.GetToggleState(arm_al) and not rd.ext_armlet_active(Ability.GetName(arm_al), t) then
 				local hp_al = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
 				if hp_al < 0.90 then
-					Ability.Toggle(arm_al, false, push, true, tag)
-					rd.armlet_toggle_t = t
-					return true
+					return rd.armlet_toggle(arm_al, t, push, tag)
 				end
 			end
 		end

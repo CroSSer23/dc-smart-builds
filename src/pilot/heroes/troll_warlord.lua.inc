@@ -3,13 +3,25 @@ function fight.troll_trance(hero)
 		or NPC.HasModifier(hero, "modifier_troll_warlord_battle_trance_dc")
 		or NPC.HasModifier(hero, "modifier_troll_warlord_battle_trance_buff")
 end
+function fight.troll_focus(hero, units, current, final)
+	local sticky, boss
+	for _, u in ipairs(units) do
+		if u.prio_destroy and u.visible ~= false and (u.hp or 0) > 0 then return end
+		if final and (u.name == "npc_dota_boss_cogliacci" or u.name == "npc_dota_practice_cogliacci")
+			and fight.boss_available(u) and fight.volley_target(u, true) then
+			boss = u
+		elseif current and u.npc == current and fight.can_strike(hero, u, 0.12) then sticky = u end
+	end
+	if boss then return boss end
+	if not final then return sticky end
+end
 function fight.troll_cast(bt, hero, ctx)
 	local flags = hb.ab_beh(bt)
 	if has(flags, B_UNIT) and not has(flags, B_NO_TARGET) then return hb.cast_tgt(bt, hero, ctx) end
 	return hb.cast_nt(bt, ctx)
 end
 function fight.troll_commit(hero, ctx, allow)
-	if ctx.ward_n or ctx.exit_rush or ctx.dodge_pending or ctx.dodge_only or ctx.free_window or rd.shared.dc_spotlight_active
+	if ctx.ward_response or ctx.exit_rush or ctx.dodge_pending or ctx.dodge_only or ctx.free_window or rd.shared.dc_spotlight_active
 		or fight.troll_trance(hero) or (ctx.focus and ctx.focus.prio_destroy) then return false end
 	local bt = hb.find_ab(hero, {"troll_warlord_battle_trance_dc", "troll_warlord_battle_trance"}, allow)
 	if not bt or not hb.ready_ok(hero, bt, ctx) then return false end

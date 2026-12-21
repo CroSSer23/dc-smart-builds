@@ -1,3 +1,88 @@
+function B.direct_parts(hero, parent)
+	local d = parent and ITEM_DATA[parent]
+	if not hero or not (ui.sell_weak and ui.sell_weak:Get()) or not (d and d.parts) or B.same_count(shop.counts or {}, parent) > 0 then return nil end
+	local rows = {}
+	for slot = 0, 8 do
+		local item = NPC.GetItemByIndex(hero, slot)
+		local name = item and Entity.IsEntity(item) and Ability.GetName(item)
+		if name and B.is_raw_component(name) and B.is_cap_item(name, item) and not name:find("^item_recipe_")
+			and B.is_part_of(name, parent) and not B.wanted(name) then
+			local idx = Entity.GetIndex(item)
+			if idx and idx > 0 then rows[#rows + 1] = {hero = hero, item = item, idx = idx, name = name, parent = parent} end
+		end
+	end
+	return rows
+end
+
+function B.spare_part(row, c, counts, offers)
+	local p = c and c.six
+	local name = row.name
+	if not (p and counts) or B.same_count(counts, row.parent) < 1 or B.same_count(counts, name) < 1 or B.wanted(name)
+		or ACH.is_target_relic(name) or B.target_relic_part(name, counts) then return false end
+	for _, r in ipairs(p.slots or {}) do
+		if not r.done and (B.same_item(name, r.id) or B.is_part_of(name, r.id, nil, counts)) then return false end
+	end
+	for _, id in ipairs(plan().items or {}) do
+		if B.same_count(counts, id) == 0 and (B.same_item(name, id) or B.is_part_of(name, id, nil, counts)) then return false end
+	end
+	for _, o in ipairs(offers or {}) do
+		if o.item and o.pinned and (B.same_item(name, o.item) or B.is_part_of(name, o.item)) then return false end
+	end
+	for _, o in ipairs(shop.picked or {}) do
+		if o.item and (B.same_item(name, o.item) or B.is_part_of(name, o.item)) then return false end
+	end
+	return true
+end
+
+function B.sell_spare_part(t)
+	local rows = buyer.direct_parts
+	if not rows or not next(rows) or not (ui.sell_weak and ui.sell_weak:Get()) or buyer.sale_blocked or buyer.sale or buyer.active
+		or buyer.socket or buyer.tool_job or buyer.pending_tool or B.socket_move then return false end
+	local hero = Heroes.GetLocal()
+	local player = Players and Players.GetLocal and Players.GetLocal() or nil
+	if not (hero and player and Entity.IsEntity(hero) and Entity.IsAlive(hero)) then return false end
+	local view
+	for idx, row in pairs(rows) do
+		if hero ~= row.hero or row.visit ~= buyer.visit or not Entity.IsEntity(row.item) then
+			rows[idx] = nil
+		elseif B.spare_part(row, shop.strategy, shop.counts, shop.offers) then
+			local slot, parent
+			for i = 0, 8 do
+				local item = NPC.GetItemByIndex(hero, i)
+				if item and B.same_item(Ability.GetName(item), row.parent) then parent = true end
+				if item == row.item and Entity.GetIndex(item) == idx and Ability.GetName(item) == row.name then slot = i end
+			end
+			if slot and parent then
+				if view == nil then view = B.read_grid and B.read_grid(true) or false end
+				local empty = false
+				for _, cell in ipairs(view and view.cells or {}) do
+					if cell.slot == slot then
+						empty = true
+						for _, sock in ipairs(cell.sockets or {}) do
+							if not sock.empty then empty = false break end
+						end
+						break
+					end
+				end
+				if empty and NPC.GetItemByIndex(hero, slot) == row.item then
+					local sell_ord = Enum.UnitOrder and Enum.UnitOrder.DOTA_UNIT_ORDER_SELL_ITEM or 17
+					local issuer = Enum.PlayerOrderIssuer and Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY or 3
+					buyer.sale = {item = row.item, idx = idx, hero = hero, visit = buyer.visit, started = t, poll = t + 0.10,
+						card = row.parent, nm = row.name, spare = true}
+					local ok, accepted = pcall(Player.PrepareUnitOrders, player, sell_ord, nil, Vector(0, 0, 0), row.item, issuer, hero, false, false, false, true, "dc_build")
+					if ok and accepted ~= false then
+						Log.Write("[Build] Продаю лишнюю часть " .. row.name .. " после покупки " .. row.parent)
+						return true
+					end
+					buyer.sale, buyer.sale_blocked = nil, true
+					return false
+				end
+			end
+		end
+	end
+	return false
+end
+
 function B.can_start_part(o, part, owned, used, cap, free, money, cost, target, final)
 	if owned > 0 or o.is_boots_upgrade or o.is_ach_relic or o.is_ach_relic_part then return true end
 	if part.price < 1200 and (used >= cap - 1 or (not final and money < cost * 0.36)) then return false end

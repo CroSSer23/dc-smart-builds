@@ -35,11 +35,23 @@ function B.check_socket_moves(t)
 		move.elsewhere = filled and move.seen_empty == t and t or nil
 	end
 	local state
+	local live = move.idx and move.affix and Entity.Get and Entity.Get(move.idx)
+	local owner = affix and Entity.GetOwner(affix)
+	local host = false
+	if owner and owner ~= move.item and hero and not in_inv then
+		for slot = 0, 8 do
+			if NPC.GetItemByIndex(hero, slot) == owner then host = true break end
+		end
+	end
 	if not item_ok then
 		state = "lost"
 	elseif move.idx then
-		if affix and Entity.GetOwner(affix) == move.item then
+		if owner and owner == move.item then
 			state = "landed"
+		elseif live and live ~= move.affix then
+			state = "recycled"
+		elseif host then
+			state = "elsewhere"
 		elseif hero and not in_inv then
 			if filled then state = "landed" elseif expired then state = move.inv and "left" or "missed" end
 		end
@@ -81,6 +93,14 @@ function B.check_socket_moves(t)
 		B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = t + 180
 		Log.Write(string.format("[Build] Loose affix move unconfirmed (try %d), socket %d on %s", B.loose_miss[move.idx], move.index, Ability.GetName(move.item)))
 		if not move.job and not move.inv and selfplay_on() and not grid_open() then B.open_loose_ui("loose#" .. move.idx, t) end
+	elseif state == "elsewhere" then
+		B.prune_socket_queue(hero, move.idx, affix)
+		Log.Write(string.format("[Build] Scroll went into another item, socket %d on %s stays free", move.index, Ability.GetName(move.item)))
+	elseif state == "recycled" then
+		for i = #(B.loose_queue or {}), 1, -1 do
+			if B.loose_queue[i] == move.idx then table.remove(B.loose_queue, i) end
+		end
+		Log.Write("[Build] Scroll placement dropped: scroll index reused")
 	elseif state == "lost" then
 		Log.Write("[Build] Scroll placement dropped: destination item lost")
 	else

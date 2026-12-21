@@ -55,7 +55,7 @@ function fight.cast_spell(ability, ctx)
 	if ctx._kite_miss and ctx._kite_miss[ability] and ctx.tag == "dc_selfplay"
 		and ctx.kiting == true and not ctx.dodge_only then return false end
 	local hero = ctx.hero
-	if not ready(hero, ability) or NPC.HasState(hero, SILENCED) or #ctx.units == 0 or fight.ward_lethal(ability, ctx) then return false end
+	if not ready(hero, ability) or NPC.HasState(hero, SILENCED) or #ctx.units == 0 then return false end
 	local blk = ctx.tag == "dc_selfplay" and fight.ab_block and fight.ab_block[Entity.GetIndex(ability)]
 	if blk and blk > GameRules.GetGameTime() and blk - GameRules.GetGameTime() <= 3 then return false end
 	if ctx.dodge_only then

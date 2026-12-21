@@ -199,6 +199,39 @@ local function wheel_path(x,y,vx,vy,dx,dy,r,life,turn,walk,finish)
 	return best,hit
 end
 
+function H.wheel_impact(x,y,t,hull,vx,vy,horizon,delay,run,overlap)
+	local earliest,blade
+	horizon=horizon or H.WHEEL_LOOK
+	hull=hull or 24
+	vx,vy=vx or 0,vy or 0
+	delay,run=delay or 0,run or horizon
+	for i=1,#active_list do
+		local h=active_list[i]
+		if h.wheel and h.sh=="capsule" and not (h.predicted or h.static_beam or h.precaution)
+			and h.x and h.y and h.t0 and t>=h.t0 and h.vx and h.vy and h.dist and (h.spd or 0)>100 then
+			local age=t-h.t0
+			local life=math.min(earliest or horizon,h.dist/h.spd-age)
+			if h.t_exp then life=math.min(life,h.t_exp-t) end
+			if life>0 then
+				local rx,ry=x-h.x-h.vx*age,y-h.y-h.vy*age
+				local r=(h.w or 70)+hull
+				if overlap and rx*rx+ry*ry<=r*r then return 0,h end
+				if rx*rx+ry*ry>r*r then
+					local hit
+					if delay<=0 and run>=life then
+						hit=contact(rx,ry,vx-h.vx,vy-h.vy,r,life)
+					else
+						local _,eta=wheel_path(rx,ry,h.vx,h.vy,vx*run,vy*run,r,life,delay,run,life)
+						hit=eta
+					end
+					if hit and (not earliest or hit<earliest) then earliest,blade=hit,h end
+				end
+			end
+		end
+	end
+	return earliest,blade
+end
+
 function H.pugna_step_gap(x,y,dx,dy,t,turn,walk,hull,lag)
 	local best=1000
 	for _,h in ipairs(active_list) do

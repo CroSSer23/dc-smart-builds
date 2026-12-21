@@ -55,6 +55,7 @@
 			if bend then
 				if sustain(hero) then return true end
 				if (run._is_techies and plates.techies_depart(hero, bend, t_now, roshan_pos))
+					or plates.grapple_exit(hero, pos, bend, t_now, roshan_pos)
 					or (run._is_axe and dist_exit > 480 and plates.axe_exit_cover(hero, bend, t_now, 0, hp)) then
 					set_task("backstage")
 					return true
@@ -62,6 +63,7 @@
 				return plates.follow_exit_bend(bend, "backstage", t_now)
 			end
 			if (run._is_techies and plates.techies_depart(hero, exit_wp, t_now, roshan_pos))
+				or plates.grapple_exit(hero, pos, exit_wp, t_now, roshan_pos)
 				or (run._is_axe and dist_exit > 480 and plates.axe_exit_cover(hero, exit_wp, t_now, 0, hp)) then
 				set_task("backstage")
 				return true

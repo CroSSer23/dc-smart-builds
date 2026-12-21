@@ -65,36 +65,12 @@ function hb.find_chain_tree(hx, hy, units, rng, escape_mode, dir_a, danger)
 end
 fight.sh_saws = {}
 function hb.sh_trees(hero, hx, hy, rng)
-	local nearby, seen = {}, {}
-	local pos = Entity.GetAbsOrigin(hero)
-	local function collect(list)
-		if type(list) ~= "table" then return end
-		for _, tree in ipairs(list) do
-			if not seen[tree] and Entity.IsEntity(tree) then
-				seen[tree] = true
-				local active = true
-				if Tree and Tree.IsActive then
-					local valid, flag = pcall(Tree.IsActive, tree)
-					active = valid and flag
-				end
-				local p = active and Entity.GetAbsOrigin(tree)
-				if p then
-					local dx, dy = p.x - hx, p.y - hy
-					local d2 = dx * dx + dy * dy
-					if d2 <= rng * rng then nearby[#nearby + 1] = {dx = dx, dy = dy, d = math.sqrt(d2)} end
-				end
-			end
-		end
+	local trees = __require("assets.dc_nav").nearby_trees(Entity.GetAbsOrigin(hero), rng, true)
+	for _, tree in ipairs(trees) do
+		tree.dx, tree.dy = tree.pos.x - hx, tree.pos.y - hy
+		tree.d = math.sqrt(tree.dx * tree.dx + tree.dy * tree.dy)
 	end
-	local ok, list
-	if Trees and Trees.InRadius then ok, list = pcall(Trees.InRadius, pos, rng, true) end
-	if not ok and Trees and Trees.GetAll then ok, list = pcall(Trees.GetAll) end
-	if ok then collect(list) end
-	if TempTrees and TempTrees.InRadius then
-		ok, list = pcall(TempTrees.InRadius, pos, rng)
-		if ok then collect(list) end
-	end
-	return nearby
+	return trees
 end
 function hb.sh_clear_chain(trees, nx, ny, length, radius)
 	for _, tree in ipairs(trees) do
@@ -198,7 +174,7 @@ function hb.timber(hero, ctx, allow_fn)
 	local tc = hb.find_ab(hero, {"shredder_timber_chain_dc", "shredder_timber_chain"}, allow_fn)
 	local can_chain = tc and not ctx.no_dash and hb.ready_ok(hero, tc, ctx)
 	if not can_chain and danger and ctx.chain_escape and not ctx.no_dash and tc then
-		can_chain = hb.ready_ok(hero, tc, {hero = hero, max_cast_point = 0.32, ward_n = ctx.ward_n})
+		can_chain = hb.ready_ok(hero, tc, {hero = hero, max_cast_point = 0.32})
 	end
 	if danger and can_chain then
 		local ok, cp, inst = hb.sh_chain(hero, ctx, tc, true)

@@ -131,8 +131,8 @@ navigation/detours.lua.inc
 navigation/exit_redirect.lua.inc
 navigation/exit_spots.lua.inc
 rooms/pressure_plates.lua.inc
-rooms/dialog.lua.inc
 selfplay/spotlight.lua.inc
+rooms/dialog.lua.inc
 selfplay/spotlight_scan.lua.inc
 combat/positions.lua.inc
 combat/targeting.lua.inc

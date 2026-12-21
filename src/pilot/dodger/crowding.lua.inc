@@ -146,7 +146,14 @@ local function nearest_spotlight(hx, hy)
 	return best, best_d
 end
 
-local function light_core(sz)
+local function light_core(sz,hero)
+	local hp=hero_defenses(hero).hp_frac
+	if hp<0.42 then return math.max(45,math.min(65,(sz.r or 305)*0.27)) end
+	if not NPC.IsRanged(hero) then
+		if (sz.vx or 0)^2+(sz.vy or 0)^2>45^2 then return math.max(45,math.min(128,(sz.r or 305)*0.43)) end
+		return math.max(45,(sz.r or 305)-math.max(64,(NPC.GetHullRadius(hero) or 24)+42))
+	end
+	if hp>=0.58 and (sz.vx or 0)^2+(sz.vy or 0)^2<=45^2 then return math.max(45,(sz.r or 305)-math.max(92,(NPC.GetHullRadius(hero) or 24)+68)) end
 	return math.max(45,math.min(100,(sz.r or 305)*0.32))
 end
 

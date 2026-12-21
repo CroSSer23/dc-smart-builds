@@ -50,7 +50,8 @@ function plates.door_boost(hero, pos, goal, dist, t)
 	if ui.fight:Get() and dist > 550 and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_SILENCED) then
 		for _, nm in ipairs({"weaver_shukuchi", "windrunner_windrun", "dark_seer_surge"}) do
 			local ab = NPC.GetAbility(hero, nm)
-			if ab and Entities.Contains(ab) and not Ability.IsHidden(ab) and spell_user_enabled(ab) and Ability.IsCastable(ab, mana) then
+			if ab and Entities.Contains(ab) and not Ability.IsHidden(ab) and spell_user_enabled(ab) and Ability.IsCastable(ab, mana)
+				and not fight.nether_ward(hero, hero, ab) then
 				if nm == "dark_seer_surge" then Ability.CastTarget(ab, hero, false, ext.enabled(), true, TAG)
 				else Ability.CastNoTarget(ab, false, ext.enabled(), true, TAG) end
 				return used(ab)

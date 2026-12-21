@@ -190,6 +190,29 @@ function plates.techies_depart(hero, goal, t, roshan)
 	return true
 end
 
+function plates.grapple_exit(hero, pos, goal, t, rosh)
+	if not goal or run.in_airlock or run.minigame or run.dialog or run.interaction or spot.active
+		or shared.dc_dodger_pending or shared.dc_spotlight_active or t < (shared.dodge_until or 0)
+		or t < (run.hazard_hold or 0) or (run.grapple_next and t < run.grapple_next and t > run.grapple_next - 1.6)
+		or (goal - pos):Length2D() < 300 or hero_restricted(hero) then return false end
+	local harp = ui.items:Get() and NPC.GetItem(hero, "item_harpoon", false)
+	if harp and not PILOT.brain_item_ok(harp) then harp = nil end
+	local claw
+	if ui.fight:Get() and (NPC.GetUnitName(hero) or ""):find("hero_kez", 1, true) then
+		claw = NPC.GetAbility(hero, "kez_grappling_claw") or NPC.GetAbility(hero, "kez_grappling_claw_dc")
+		if claw and not PILOT.spell_ok(claw) then claw = nil end
+	end
+	if not (harp or claw) then return false end
+	run.grapple_next = t + 0.23
+	local b = __require("assets.dc_dodger").grapple_exit(hero, pos, goal, t, rosh, harp or nil, claw, TAG)
+	if not b then return false end
+	run.grapple_next = t + math.max(1.05, b.eta + 0.32)
+	run.path, run.nav_stick, run.last_move, run.walk_direct, run.exit_push = nil, nil, nil, nil, nil
+	run.next_order = t
+	log("grapple_exit", Ability.GetName(b.ab), string.format("%.2f", b.gain))
+	return true
+end
+
 function plates.exit_bend(owner, pos, goal, t)
 	if not owner or run.in_airlock or fight.brawl or spot.active or shared.dc_spotlight_active
 		or (run.encounter or ""):find("^bonus_") or not ui.ported_extra:Get() then return end

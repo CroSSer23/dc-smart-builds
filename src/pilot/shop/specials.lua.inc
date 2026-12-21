@@ -157,7 +157,7 @@ local LEVEL_GOLD = {[1] = 260, [2] = 500, [3] = 820, [4] = 1180, [5] = 1600, [6]
 local TIER_GOLD = {S = 3000, A = 2200, B = 1500, C = 900, D = 400}
 local TOOL_GOLD = {
 	item_dark_carnival_socket_tool_upgrade = 700, item_dark_carnival_socket_tool_duplicate = 900,
-	item_dark_carnival_socket_tool_extract = 150,
+	item_dark_carnival_socket_tool_extract = 150, item_dark_carnival_socket_tool_cleanse = 1000,
 }
 
 local LINE_KINDS = {

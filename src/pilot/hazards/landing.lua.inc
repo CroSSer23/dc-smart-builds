@@ -168,9 +168,17 @@ local function update_spotlight_slot(hz, cp, p, t)
 		end
 	end
 	if not near_ok then
-		active[sid] = nil
+		if active[sid] then
+			local hold = 0.18
+			for _, zone in ipairs(safe_zones) do
+				if zone == active[sid] then hold = 0.60 break end
+			end
+			hz.handoff_t, hz.handoff_until, H.pending_light = t, t + hold, hz
+			active[sid] = nil
+		end
 		return
 	end
+	H.pending_light = nil
 	local cur = active[sid]
 	if cur then
 		light_motion(cur,p,t)

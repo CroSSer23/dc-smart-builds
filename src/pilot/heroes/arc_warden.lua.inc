@@ -358,7 +358,7 @@ function hb.aw_clone_order(player, clone, ord, target, pos, ab, ctx)
 	local spell = ab and (Ability.GetName(ab) or ""):find("^arc_warden_")
 	if spell then
 		if ctx.allow_spell and ctx.allow_spell(ab) == false then return false end
-		if fight.ward_lethal(ab, {ward_n = ctx.ward_n, hero = clone}) then return false end
+		if fight.nether_ward(ctx.hero or Heroes.GetLocal(), clone, ab) then return false end
 	end
 	if ord == Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET and not fight.live_target(clone, target) then return false end
 	local push = ctx.push == true
@@ -732,12 +732,67 @@ function fight.aw_heal(hero, ctx, allow)
 	end
 	return ok, cp, inst
 end
-function hb.aw_dodge_double(clone, cid, t)
+function hb.aw_double_escape(clone, p, anchor, t)
+	if rd.shared.auto_dodge_v4 and not rd.shared.auto_dodge_v4:Get() then return end
+	local H = __require("assets.dc_hazard")
+	if not (H and H.query and H.eval_segment and H.active_list and H.safe_zones) then return end
+	if #H.active_list() == 0 and #H.safe_zones() == 0 then return end
+	local ms = math.max(100, NPC.GetMoveSpeed(clone) or 340)
+	local hull = math.max(16, NPC.GetHullRadius(clone) or 30)
+	local function physical(h) return h.sh ~= "tracking" and not h.precaution end
+	local q = H.query(p.x, p.y, t, physical, 0, clone, hull)
+	if not (q.outside_safe or (q.danger > 0 and q.min_tti <= math.max(0.82, (q.max_dout or 0) / ms + 0.28))) then return end
+	local h, center = q.primary, q.safe_zone
+	local reach = math.min(530, math.max(122, (q.max_dout or 0) + 52))
+	local tx, ty = anchor.x - p.x, anchor.y - p.y
+	local best, value
+	local function consider(x, y)
+		local d = dist(x, y, p.x, p.y)
+		if d < 25 then return end
+		if fight.clear_line then
+			if not fight.clear_line(p, Vector(x, y, p.z)) then return end
+		else
+			for k = 1, 3 do
+				if not hb.aw_safe_pt(p.x + (x - p.x) * k / 3, p.y + (y - p.y) * k / 3, p.z) then return end
+			end
+		end
+		local seg = H.eval_segment(p.x, p.y, x, y, t, ms, physical, 0.06, {lag = 0.045, hull = hull})
+		local score = seg.end_danger * 8000 + (seg.imminent_mid and 4000 or 0) + seg.exposure * 1200
+			+ d * 0.65 + dist(x, y, anchor.x, anchor.y) * 0.43
+		if center and q.outside_safe then score = score + dist(x, y, center.x, center.y) * 3 end
+		if seg.outside_safe then score = score + 9000 end
+		if not value or score < value then value, best = score, Vector(x, y, p.z) end
+	end
+	if center and q.outside_safe then
+		local dx, dy = center.x - p.x, center.y - p.y
+		local k = math.min(1, 490 / math.max(1, math.sqrt(dx * dx + dy * dy)))
+		consider(p.x + dx * k, p.y + dy * k)
+	end
+	if h and h.ux and h.uy then
+		consider(p.x - h.uy * reach, p.y + h.ux * reach)
+		consider(p.x + h.uy * reach, p.y - h.ux * reach)
+	end
+	if h and h.x and h.y and h.sh ~= "capsule" then tx, ty = p.x - h.x, p.y - h.y end
+	local angle = math.atan(ty, tx)
+	for i = 0, 11 do
+		local a = angle + i * math.pi / 6
+		consider(p.x + math.cos(a) * reach, p.y + math.sin(a) * reach)
+	end
+	return best, q.min_tti
+end
+function hb.aw_dodge_double(player, clone, cid, hero, alive, ctx, t)
 	local last = hb.aw_escape[cid]
 	if last and t >= last.t and t - last.t < 0.14 then return true end
-	if fight.minion_evade and fight.minion_evade(clone, Entity.GetAbsOrigin(clone), os.clock()) then
-		hb.aw_escape[cid] = {t = t}
-		hb.clone_busy_until[cid], hb.clone_target[cid] = nil, nil
+	local p = Entity.GetAbsOrigin(clone)
+	local dest, eta = hb.aw_double_escape(clone, p, alive and Entity.GetAbsOrigin(hero) or p, t)
+	if dest then
+		local left = (hb.clone_busy_until[cid] or 0) - t
+		if left > 0 and eta and eta > left + dist(p.x, p.y, dest.x, dest.y) / math.max(100, NPC.GetMoveSpeed(clone) or 340) + 0.10 then return true end
+		if last and last.x and t >= last.t and t - last.t < 0.24 and dist(dest.x, dest.y, last.x, last.y) < 65 then return true end
+		if hb.aw_clone_order(player, clone, Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest, nil, ctx) then
+			hb.aw_escape[cid] = {x = dest.x, y = dest.y, t = t}
+			hb.clone_busy_until[cid], hb.clone_target[cid] = nil, nil
+		end
 		return true
 	end
 	return last ~= nil and t >= last.t and t - last.t < 0.28
@@ -953,7 +1008,7 @@ function hb.arc_warden_micro_clone(hero, ctx)
 		local clone = clones[ci]
 		local cid = Entity.GetIndex(clone)
 		if not NPC.IsStunned(clone) and not NPC.HasState(clone, HEXED) and not __hero_channel_like(clone)
-			and not hb.aw_dodge_double(clone, cid, t)
+			and not hb.aw_dodge_double(player, clone, cid, hero, hero_alive, ctx, t)
 			and not hb.aw_clone_in_cast_phase(clone, cid, t) then
 			hb.aw_clone_step(player, clone, cid, hero, hero_alive, hp3, ctx, t)
 		end

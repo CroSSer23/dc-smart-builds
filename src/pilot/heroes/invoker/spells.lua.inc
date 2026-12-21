@@ -2,7 +2,7 @@ local invoker_mem = {
 	hero = 0, want = nil, presses = nil, idx = 1, next_at = 0, invoked_at = nil,
 	orbs_done_at = nil, retries = 0, pending_since = 0, last_seen = 0,
 	meteor_at = -99, tornado_at = -99, last_invoke_ok = -99, last_orb_at = -99,
-	wex_burst_until = 0, wall_turn_until = 0, forge_micro_at = 0, dumped = false,
+	wex_burst_until = 0, wall_turn_until = 0, dumped = false,
 	cast_at = {}, cd_until = {}, fail_until = {}, cast_broken = {}, ab_cache = nil, ab_cache_t = 0, ab_cache_h = 0,
 	scepter_done = false, scepter_tries = 0, scepter_next_t = 0, shard_done = false, shard_tries = 0, shard_next_t = 0,
 }
@@ -76,7 +76,7 @@ local function inv_reset_mem(hidx)
 	invoker_mem.retries, invoker_mem.pending_since = 0, 0
 	invoker_mem.meteor_at, invoker_mem.tornado_at = -99, -99
 	invoker_mem.last_invoke_ok, invoker_mem.last_orb_at = -99, -99
-	invoker_mem.wex_burst_until, invoker_mem.wall_turn_until, invoker_mem.forge_micro_at = 0, 0, 0
+	invoker_mem.wex_burst_until, invoker_mem.wall_turn_until = 0, 0
 	invoker_mem.cast_at = {}
 	invoker_mem.cd_until = {}
 	invoker_mem.fail_until = {}

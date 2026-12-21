@@ -8,7 +8,7 @@ end
 function rd.restore(hero, t, push, tag)
 	local p = rd.rearm
 	if not p then return false end
-	if p.hero ~= hero or t < p.start or t - p.start > 1 or NPC.GetItem(hero, p.name, true) ~= p.item then
+	if p.hero ~= hero or t < p.start or t - p.start > 1 or rd.ext_armlet_active(p.name, t) or NPC.GetItem(hero, p.name, true) ~= p.item then
 		rd.rearm = nil
 		return false
 	end
@@ -29,13 +29,8 @@ end
 
 function rd.armlet(hero, arm, t, hp, near, melee, burst, invuln, nunits, push, tag)
 	local name = Ability.GetName(arm) or ""
-	if rd.rearm or invuln or t - rd.armlet_toggle_t < 0.6 or (Ability.GetCooldown(arm) or 0) > 0 then return false end
+	if rd.rearm or invuln or rd.ext_armlet_active(name, t) or t - rd.armlet_toggle_t < 0.6 or (Ability.GetCooldown(arm) or 0) > 0 then return false end
 	local on = Ability.GetToggleState(arm)
-	if rd.ext_armlet_active(name, t) then
-		local last_ext = (rd.shared and rd.shared.ext_toggle_at and rd.shared.ext_toggle_at[name]) or -99
-		if on and nunits == 0 and hp < 0.85 and t - last_ext >= 2.5 then return rd.armlet_toggle(arm, t, push, tag) end
-		return false
-	end
 	if __hero_channel_like(hero) then return false end
 	if not on then
 		if near > 0 and (hp < 0.30 or melee > 0 or name == "item_berserkers_sabatons")

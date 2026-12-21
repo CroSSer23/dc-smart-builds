@@ -177,12 +177,13 @@ function D.tick(hero, ctx)
 	end
 
 	local spotlight_drift = false
-	shared.dc_spotlight_active = (spot_sz ~= nil)
+	shared.dc_spotlight_active = spot_sz ~= nil or (not rush_door and HAZ.light_handoff(def.gt))
 	if spot_sz then
 		local lx,ly = spotlight_lead(spot_sz)
-		local core = light_core(spot_sz)
+		local core = light_core(spot_sz,hero)
 		local moving = (spot_sz.vx or 0)^2+(spot_sz.vy or 0)^2 > 45^2
 		local threshold = D.recentering and 32 or (moving and math.min(60,core) or core)
+		if not moving then threshold = core - (D.recentering and 14 or 0) end
 		local lead_d = math.sqrt((hx-lx)^2+(hy-ly)^2)
 		if q.outside_safe or lead_d > threshold or (spot_d > core and lead_d > 25) then
 			spotlight_drift = not q.outside_safe
@@ -207,6 +208,7 @@ function D.tick(hero, ctx)
 			and (dx-(spot_sz.vx or 0)*dt)^2+(dy-(spot_sz.vy or 0)*dt)^2<r*r then spotlight_drift=false end
 	end
 	D.recentering = spotlight_drift or q.outside_safe
+	D.moving_light = spot_sz ~= nil and (spot_sz.vx or 0)^2+(spot_sz.vy or 0)^2 > 45^2
 
 	if q.danger <= 0 and not q.outside_safe and can_walk then
 		local flying_w, spawn_w, w_ax, w_ay = collect_wheels(def.gt)

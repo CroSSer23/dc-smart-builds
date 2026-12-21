@@ -191,14 +191,57 @@ function fight.spell_on(nm)
 	return v
 end
 
-function fight.ward_lethal(ab, ctx)
-	local n = ctx and ctx.ward_n
-	if not n or not ab then return false end
-	local cost = Ability.GetManaCost(ab) or 0
-	if cost <= 0 or (Ability.GetName(ab) or ""):find("^item_") then return false end
-	local mr = NPC.GetMagicalArmorValue and select(2, pcall(NPC.GetMagicalArmorValue, ctx.hero))
+function fight.ward_radius()
+	local kv = __require("assets.dc_hazard").KV_ABILITIES.dark_carnival_pugna_automaton_summon_wards
+	return kv and kv.r or 1400
+end
+
+function fight.nether_ward(hero, caster, ab)
+	caster = caster or hero
+	if not caster or not Entity.IsEntity(caster) or not Entity.IsAlive(caster) then return false end
+	local cost
+	if ab then
+		cost = Ability.GetManaCost(ab) or 0
+		if cost <= 0 or (Ability.GetName(ab) or ""):find("^item_") then return false end
+	end
+	local f = cur_frame()
+	local wards = _wc.wards
+	if not f or _wc.ward_f ~= f or _wc.ward_hero ~= hero then
+		wards = nil
+		local team = Entity.GetTeamNum(hero)
+		for _, n in ipairs(fight.world()) do
+			if n ~= hero and Entity.IsEntity(n) and Entity.IsAlive(n) and not Entity.IsDormant(n)
+				and NPC.GetUnitName(n) == "npc_dota_pugna_nether_ward" and Entity.GetTeamNum(n) ~= team then
+				wards = wards or {}
+				wards[#wards + 1] = n
+			end
+		end
+		_wc.wards, _wc.ward_f, _wc.ward_hero = wards, f, hero
+	end
+	if not wards then return false end
+	local p = Entity.GetAbsOrigin(caster)
+	if not p then return false end
+	local r = fight.ward_radius()
+	local count, near, best = 0, nil, math.huge
+	for _, n in ipairs(wards) do
+		if Entity.IsEntity(n) and Entity.IsAlive(n) and not Entity.IsDormant(n) and (Entity.GetHealth(n) or 0) > 0
+			and not NPC.IsWaitingToSpawn(n) and not NPC.HasState(n, OUT_OF_GAME) then
+			local q = Entity.GetAbsOrigin(n)
+			if q then
+				local ds = (p.x - q.x) ^ 2 + (p.y - q.y) ^ 2
+				if ds <= r * r then
+					count = count + 1
+					if ds < best then near, best = n, ds end
+				end
+			end
+		end
+	end
+	if not near then return false end
+	if not ab then return true, near, count end
+	local mr = NPC.GetMagicalArmorValue and NPC.GetMagicalArmorValue(caster)
 	if type(mr) ~= "number" or mr > 1 or mr < -1 then mr = 0.25 end
-	return math.min(2, n) * (123 + cost) * (1 - mr) >= (Entity.GetHealth(ctx.hero) or 0)
+	local response = math.min(2, count) * (123 + cost) * (1 - mr)
+	return response >= (Entity.GetHealth(caster) or 0), near, count
 end
 
 fight.IGNORE_UNITS = {

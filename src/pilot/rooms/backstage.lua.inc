@@ -262,9 +262,30 @@ end
 
 function selfplay.OnEntityHurt(data)
 	local jr = run.jr
-	if not (run._ui_debug or jr) or not data or not data.target or not data.damage then return end
+	if not data or not data.target or type(data.damage) ~= "number" then return end
 	local hidx = run._hero_idx
-	if not hidx or Entity.GetIndex(data.target) ~= hidx then return end
+	if not hidx or not Entity.IsEntity(data.target) or Entity.GetIndex(data.target) ~= hidx then return end
+	if data.damage > 0 and data.source and Entity.IsEntity(data.source) and Entity.IsNPC(data.source)
+		and Entity.GetIndex(data.source) ~= hidx then
+		local t = now()
+		run.hit_at = t
+		local p = run.pressure
+		if not p or t < p.start or t - p.start >= 1.2 or p.room ~= run.encounter then
+			p = {room = run.encounter, start = t, first = t, last = 0, now = 0}
+			run.pressure = p
+		elseif t - p.start >= 0.60 then
+			p.last, p.now, p.start = p.now, 0, p.start + 0.60
+			p.hits, p.current_hits = p.current_hits or 0, 0
+		end
+		p.now = p.now + data.damage
+		p.hits, p.current_hits = (p.hits or 0) + 1, (p.current_hits or 0) + 1
+		local cap = math.max(1, Entity.GetMaxHealth(data.target))
+		if p.now + p.last >= cap * 0.15 then p.until_t = t + 0.85
+		elseif Entity.GetHealth(data.target) < cap * 0.42 and run.pressure_time(data.target, p, t) < 1.65 then
+			p.until_t = math.max(p.until_t or 0, t + 0.55)
+		end
+	end
+	if not (run._ui_debug or jr) then return end
 	local src = data.source and Entities.Contains(data.source) and Entity.IsNPC(data.source) and NPC.GetUnitName(data.source) or "?"
 	src = src:gsub("^npc_dota_", ""):gsub("^dark_carnival_", "")
 	local key = data.ability and Entities.Contains(data.ability) and (src .. "/" .. Ability.GetName(data.ability):gsub("^dark_carnival_", "")) or src

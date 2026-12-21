@@ -72,6 +72,7 @@ local function auto_buy()
 				Log.Write(string.format("[Build] Бесплатный реролл лавки #%d (осталось %d)", buyer.free_rerolls, math.floor(money)))
 			else
 				buyer.rerolls = (buyer.rerolls or 0) + 1
+				buyer.reroll_spent = (buyer.reroll_spent or 0) + spent
 			B.shop_rerolls_done = buyer.rerolls
 				Log.Write(string.format("[Build] Реролл лавки #%d за %d (осталось %d)", buyer.rerolls, math.floor(spent), math.floor(money)))
 			end
@@ -184,12 +185,24 @@ local function auto_buy()
 				if spent == job.price then
 					job.ready, job.deadline = t + 0.35, t + 5
 					buyer.tool_job = job
+					if job.cleanse then
+						buyer.cleanse_paid = buyer.cleanse_paid or {}
+						buyer.cleanse_paid[job.key] = true
+					end
 				elseif grid_open() then
 					B.schedule_close_grid(t, 0.1)
 				end
 			end
 			B.wr_end("spent", true, spent)
 			if not buyer.active and buyer.key and buyer.last_kind == "offer" then buyer.skip[buyer.key] = true end
+			if buyer.before_offer and not buyer.active and buyer.last_kind == "offer" and math.abs(spent - (buyer.expect_price or -1)) <= 2 then
+				buyer.direct_parts = buyer.direct_parts or {}
+				for _, row in ipairs(buyer.before_offer) do
+					row.visit = buyer.visit
+					buyer.direct_parts[row.idx] = row
+				end
+			end
+			buyer.before_offer = nil
 			if not buyer.active and buyer.key and buyer.last_kind == "scroll" then
 				buyer.scroll_buys = buyer.scroll_buys or {}
 				local sb = buyer.scroll_buys[buyer.key] or {n = 0}

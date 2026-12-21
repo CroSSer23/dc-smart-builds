@@ -130,10 +130,10 @@ local function lto_option(entry, prof, v, is_bot)
 	elseif TOOL_GOLD[item] then
 		entry.tag = "tool"
 		entry.worth = function(state)
-			local value, target = B.socket_value(item, prof, v, state)
+			local value, target = B.socket_value(item, prof, v, state, entry.price)
 			entry.tool_target = target
 			if target then return value end
-			return is_bot and 0 or TOOL_GOLD[item]
+			return (is_bot or item == "item_dark_carnival_socket_tool_cleanse") and 0 or TOOL_GOLD[item]
 		end
 		entry.apply = function() end
 	else

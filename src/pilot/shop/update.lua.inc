@@ -51,6 +51,12 @@ function build.OnUpdate()
 	if not ui.enable:Get() or not in_mode() then B.wr_end("unverified") B.cancel_tool() return end
 	local t_upd = os.clock()
 	pcall(B.observe_combat, t_upd)
+	local frame_gap = t_upd - (B._frame_t or t_upd)
+	B._frame_t = t_upd
+	if frame_gap >= 0.25 and dialog and dialog.npc == SHOPKEEPER and dialog.opened then
+		local sh_gap = __require("assets.dc_shared")
+		sh_gap.slow_shop_frame = math.max(sh_gap.slow_shop_frame or 0, frame_gap)
+	end
 	local active_b = buyer.tool_job ~= nil or dialog ~= nil or buyer.socket ~= nil or B.close_grid_plan ~= nil
 	if t_upd < (B._upd_next or 0) then return end
 	B._upd_next = t_upd + (B.orb_probe and 0 or active_b and 0.08 or 0.14)
@@ -101,13 +107,15 @@ function build.OnUpdate()
 			buyer.card_fail, buyer.scroll_buys, buyer.sale, buyer.sale_blocked = nil, nil, nil, nil
 			for k in pairs(B.craft_fail or {}) do if tostring(k):find("^item_dc_craft_") then B.craft_fail[k] = nil end end
 		buyer.swaps, buyer.next_swap_t = 0, 0
-			buyer.rerolls, buyer.free_rerolls, buyer.reroll_wait, buyer.reroll_blocked = 0, 0, nil, false buyer.acc_rerolls = 0
-			B.shop_rerolls_done = 0
+			buyer.reroll_wait, buyer.reroll_blocked, buyer.acc_rerolls = nil, false, 0
+			B.reroll_visit(B.current_round(), Heroes.GetLocal(), GameRules.GetGameTime())
+			buyer.direct_parts, buyer.before_offer, buyer.review_seen = nil, nil, nil
 			buyer.pin_tries, buyer.pin_next, buyer.last_mode = {}, 0, nil
 			buyer.next = os.clock() + 0.65
 			Config.WriteString("dc_shared", "shop_done", "")
 		end
 		auto_buy()
+		if buyer.done then B.review_shop_pins() end
 		B.try_auto_socket_loose(true)
 	elseif selfplay_on() and not buyer.socket then
 		B.try_auto_socket_loose(false)
@@ -319,6 +327,8 @@ function build.OnGameEnd()
 	dialog, shop.offers, shop.picked, shop.save_target, shop.state, shop.view = nil, {}, nil, nil, nil, nil
 	buyer.active, buyer.socket, buyer.done, buyer.gold, buyer.plan_logged = nil, nil, false, nil, false
 	buyer.rerolls, buyer.free_rerolls, buyer.reroll_wait, buyer.reroll_blocked = 0, 0, nil, false buyer.acc_rerolls = 0
+	buyer.reroll_round, buyer.reroll_spent, buyer.visit_money, buyer.cleanse_paid = nil, 0, nil, nil
+	buyer.direct_parts, buyer.before_offer, buyer.review_seen = nil, nil, nil
 	B.shop_rerolls_done = 0
 	B.swap_tried, B.swap_disabled, B.swap_fails, B.pending_swap, B.sockets_full_sig = {}, false, 0, nil, nil
 	B.deferred_loose, B.last_inv_sig, B.inv_sig_changed_at = {}, nil, nil

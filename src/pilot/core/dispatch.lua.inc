@@ -5,7 +5,7 @@ for _, m in ipairs(__modules) do
 		if type(value) == "function" and key:sub(1, 2) == "On" then __names[key] = true end
 	end
 end
-local __err_at, __err_msg, __err_n = {}, {}, {}
+local __err_at, __err_msg = {}, {}
 local __rt = {shared = __require("assets.dc_shared"), slow_at = {}, busy_at = {}, busy = {}, calls = {}, from = os.clock()}
 function __rt.wait_dash(t)
 	local sh = __rt.shared
@@ -68,27 +68,34 @@ for name in pairs(__names) do
 			end
 			if t0 - __rt.from >= 5 then
 				local span = t0 - __rt.from
+				local shop_gap = __rt.shared.slow_shop_frame
+				local elapsed, slowest, peak = 0, "-", 0
 				for k, total in pairs(busy) do
+					if shop_gap then
+						elapsed = elapsed + total
+						if total > peak then peak, slowest = total, k end
+					end
 					if total > span * 0.1 and t0 >= (__rt.busy_at[k] or 0) then
 						__rt.busy_at[k] = t0 + 60
 						Log.Write(string.format("[CarnivalPilot] busy: %s %.0f ms over %.0f s (%d calls)", k, total * 1000, span, __rt.calls[k] or 0))
 					end
 				end
+				if shop_gap then
+					Log.Write(string.format("[Build Helper Perf] max gap %.0f ms, handlers %.0f ms / %.1f s, top %s %.0f ms, build updates %d, draws %d",
+						shop_gap * 1000, elapsed * 1000, span, slowest, peak * 1000, __rt.calls["build.OnUpdate"] or 0, __rt.calls["build.OnDraw"] or 0))
+					__rt.shared.slow_shop_frame = nil
+				end
 				__rt.busy, __rt.calls, __rt.from = {}, {}, t0
 			end
 			if not ok then
-				local t = os.clock()
 				local msg = tostring(r)
-				local last = __err_at[key]
-				if not last or t - last >= 60 or (msg ~= __err_msg[key] and t - last >= 1) then
-					local skipped = __err_n[key] or 0
-					__err_at[key], __err_msg[key], __err_n[key] = t, msg, 0
-					Log.Write("[CarnivalPilot " .. DC_VERSION .. "] Error in " .. key .. ": " .. msg .. (skipped > 0 and (" (+" .. skipped .. " suppressed)") or ""))
-				else
-					__err_n[key] = (__err_n[key] or 0) + 1
+				if msg ~= __err_msg[key] and t0 >= (__err_at[key] or 0) then
+					__err_msg[key], __err_at[key] = msg, t0 + 5
+					Log.Write("[CarnivalPilot " .. DC_VERSION .. "] Error in " .. key .. ": " .. msg)
 				end
-			elseif r == false then
-				result = false
+			else
+				if __err_msg[key] then __err_msg[key], __err_at[key] = nil, nil end
+				if r == false then result = false end
 			end
 		end
 		return result

@@ -13,6 +13,207 @@ function spot.reset()
 	run.cog_owner, run.boss_orbit, shared.cog_until = nil, nil, 0
 end
 
+spot.BOSS_DANGER_CASTS = {
+	dark_carnival_smashy_crush = {r = 700},
+	dark_carnival_bashy_crush = {r = 265},
+	dark_carnival_axe_automaton_berserkers_call = {r = 460},
+	dark_carnival_tidehunter_automaton_anchor_smash = {r = 450, channel = true},
+	dark_carnival_sven_automaton_cleaving_strike = {r = 510, cone = true},
+	dark_carnival_life_stealer_automaton_swipe = {r = 500, cone = true},
+	dark_carnival_primal_beast_pulverize = {r = 610, channel = true},
+	dark_carnival_aghanim_summon_portals = {r = 430, channel = true},
+	dark_carnival_gaoler_shock = {r = 470, channel = true},
+	dark_carnival_gaoler_melee_smash = {r = 370},
+	sandstinger_tail_slam = {r = 460},
+	sandstinger_stinger = {r = 360},
+	sandstinger_burrow = {r = 360},
+	giga_clown_melee_smash = {r = 490},
+	giga_clown_jump_smash = {r = 450},
+	giga_frog_melee_smash = {r = 420},
+	dark_carnival_undead_ogre_seal_flop = {r = 430},
+	dark_carnival_undying_clown_zombie_bite = {r = 290},
+	dark_carnival_morphling_automaton_str_adaptive_strike = {r = 460},
+	dark_carnival_morphling_automaton_largo_bullbelly_blitz = {r = 610},
+	dark_carnival_morphling_automaton_tidal_wave = {r = 610, channel = true},
+	dark_carnival_morphling_automaton_kez_raptor_dance = {r = 760},
+	dark_carnival_morphling_automaton_crystal_maiden_freezing_field = {r = 980, channel = true},
+	dark_carnival_morphling_automaton_techies_suicide = {r = 490},
+	dark_carnival_morphling_automaton_ursa_earthshock = {r = 460},
+	dark_carnival_morphling_automaton_axe_culling_blade = {r = 420},
+}
+
+spot.BOSS_PROFILES = {
+	{key = "lich_automaton", style = "caster", pref_r = 540, frost_aura = 420, no_front_pen = true},
+	{key = "pugna_automaton", style = "caster", pref_r = 620, no_front_pen = true},
+	{key = "morphling_automaton", style = "caster", pref_r = 540, no_front_pen = true},
+	{key = "boss_cogliacci", style = "caster", pref_r = 520, no_front_pen = true},
+	{key = "practice_cogliacci", style = "caster", pref_r = 520, no_front_pen = true},
+	{key = "boss_aghanim", style = "caster", pref_r = 540, no_front_pen = true},
+	{key = "sandstinger", style = "hybrid", ranged_min = 475, aoe_r = 350},
+	{key = "dark_carnival_gaoler", style = "hybrid", ranged_min = 470, aoe_r = 350},
+	{key = "axe_automaton", style = "melee", ranged_min = 445, aoe_r = 360, cull_hp = 0.32, cull_r = 450},
+	{key = "sven_automaton", style = "melee", ranged_min = 490, aoe_r = 460, enrage_mod = "gods_strength", enrage_r = 670, flank_heavy = true},
+	{key = "tidehunter_automaton", style = "melee", ranged_min = 475, aoe_r = 440},
+	{key = "life_stealer_automaton", style = "melee", ranged_min = 475, aoe_r = 500, life_stealer = true, enrage_r = 650, flank_heavy = true},
+	{key = "dark_carnival_smashy", style = "melee", ranged_min = 500, aoe_r = 450, enrage_mod = "enrag", enrage_r = 580},
+	{key = "dark_carnival_bashy", style = "melee", ranged_min = 455, aoe_r = 280, enrage_mod = "enrag", enrage_r = 580},
+	{key = "primal_beast", style = "melee", ranged_min = 465, aoe_r = 360, trample_mod = "trample", trample_r = 395},
+	{key = "undying_clown", style = "melee", ranged_min = 430, aoe_r = 280},
+	{key = "broodmother", style = "melee", ranged_min = 455, aoe_r = 280},
+	{key = "giga_melee_clown", style = "melee", ranged_min = 475, aoe_r = 420},
+	{key = "giga_melee_frog", style = "melee", ranged_min = 455, aoe_r = 390},
+	{key = "undead_ogre_seal", style = "melee", ranged_min = 470, aoe_r = 360},
+	{key = "faceless_void", style = "melee", ranged_min = 425, aoe_r = 240},
+}
+
+spot.BOSS_AOE_KEYS = {"crush_radius", "splash_radius", "radius", "impact_radius", "aoe_radius", "damage_radius", "slam_radius", "area_of_effect", "explosion_radius"}
+
+do
+	local kv = __require("assets.dc_hazard").KV_ABILITIES
+	local smashes = {
+		giga_melee_clown = "giga_clown_melee_smash",
+		giga_melee_frog = "giga_frog_melee_smash",
+		dark_carnival_gaoler = "dark_carnival_gaoler_melee_smash",
+	}
+	for _, profile in ipairs(spot.BOSS_PROFILES) do
+		local name = smashes[profile.key]
+		local spell = name and kv[name]
+		if spell and spell.cast_range and spell.r then
+			profile.smash_reach = spell.cast_range + spell.r
+			spot.BOSS_DANGER_CASTS[name].r = profile.smash_reach
+		end
+	end
+end
+
+function spot.boss_profile(name)
+	if not name or name == "" then return nil end
+	local ln = name:lower()
+	local profs = spot.BOSS_PROFILES
+	for i = 1, #profs do
+		if ln:find(profs[i].key, 1, true) then return profs[i] end
+	end
+	return nil
+end
+
+function spot.boss_live_state(npc, name, t_now)
+	local cache = run._boss_st
+	if not cache or cache._n > 80 then cache = {_n = 0}; run._boss_st = cache end
+	local idx = Entity.GetIndex(npc)
+	local c = cache[idx]
+	local t = t_now or now()
+	if c and c.npc == npc and t < c.until_t then return c.st end
+	local prof = spot.boss_profile(name)
+	local hazards = __require("assets.dc_hazard")
+	local st = {enraged = false, aura_r = 0, extra_r = 0, cast_r = 0, cast_cone = false, cast_name = nil}
+	local ok_m, mods = pcall(NPC.GetModifiers, npc)
+	if ok_m and mods then
+		for i = 1, #mods do
+			local ok_mn, mn = pcall(Modifier.GetName, mods[i])
+			if ok_mn and mn and mn ~= "" then
+				local lmn = mn:lower()
+				if prof and prof.frost_aura and (lmn:find("frost_shield", 1, true) or lmn:find("frost_armor", 1, true)) then
+					st.aura_r = math.max(st.aura_r, prof.frost_aura)
+				end
+				if prof and prof.trample_mod and lmn:find(prof.trample_mod, 1, true) then
+					st.aura_r = math.max(st.aura_r, prof.trample_r or 395)
+					st.enraged = true
+				end
+				if prof and ((prof.life_stealer and hazards.ls_rage(lmn, mods[i]))
+					or (prof.enrage_mod and lmn:find(prof.enrage_mod, 1, true))) then
+					st.enraged = true
+					st.extra_r = math.max(st.extra_r, prof.enrage_r or 560)
+				end
+			end
+		end
+	end
+	local dc = spot.BOSS_DANGER_CASTS
+	for i = 0, hazards.EXTRA_SLOTS[name or NPC.GetUnitName(npc)] or 9 do
+		local ok_a, ab = pcall(NPC.GetAbilityByIndex, npc, i)
+		if ok_a and ab and Entity.IsAbility(ab) and not Ability.IsPassive(ab) then
+			local active = false
+			local ok_p, ip = pcall(Ability.IsInAbilityPhase, ab)
+			if ok_p and ip then active = true end
+			local ok_ch, ich = pcall(Ability.IsChannelling, ab)
+			if not active and ok_ch and ich then active = true end
+			if active then
+				local ok_nm, anm = pcall(Ability.GetName, ab)
+				local spec = ok_nm and anm and dc[anm] or nil
+				if spec and (not ich or spec.channel or ip) then
+					if spec.r > st.cast_r then
+						st.cast_r = spec.r
+						st.cast_cone = spec.cone == true
+						st.cast_name = anm
+					end
+				end
+			end
+		end
+	end
+	if not c then cache._n = cache._n + 1 end
+	cache[idx] = {npc = npc, st = st, until_t = t + 0.10}
+	return st
+end
+
+function spot.boss_aoe_radius(npc, name)
+	local prof = spot.boss_profile(name)
+	if prof then
+		return prof.aoe_r or 0
+	end
+	local cache = run._boss_aoe
+	if not cache or cache._n > 120 then cache = {_n = 0}; run._boss_aoe = cache end
+	local idx = Entity.GetIndex(npc)
+	local c = cache[idx]
+	if c and c.npc == npc then return c.r end
+	local best = 0
+	for i = 0, 7 do
+		local ok, ab = pcall(NPC.GetAbilityByIndex, npc, i)
+		if ok and ab and Entity.IsAbility(ab) and not Ability.IsPassive(ab) and not Ability.IsHidden(ab) then
+			local okb, b = pcall(Ability.GetBehavior, ab)
+			if okb and type(b) == "number" and math.floor(b / 4) % 2 == 1 then
+				for _, k in ipairs(spot.BOSS_AOE_KEYS) do
+					local okv, v = pcall(Ability.GetLevelSpecialValueFor, ab, k)
+					if okv and type(v) == "number" and v > 60 and v < 900 then
+						if v > best then best = v end
+						break
+					end
+				end
+				if best == 0 then
+					local oka, ar = pcall(Ability.GetAOERadius, ab)
+					if oka and type(ar) == "number" and ar > 60 and ar < 900 and ar > best then best = ar end
+				end
+			end
+		end
+	end
+	if best == 0 and name then
+		local ln = name:lower()
+		if ln:find("centaur", 1, true) or ln:find("earthshaker", 1, true) then
+			best = 375
+		end
+	end
+	if not c then cache._n = cache._n + 1 end
+	cache[idx] = {npc = npc, r = best}
+	return best
+end
+
+function spot.boss_front_dot(boss_npc, px, py)
+	if not boss_npc or not Entity.IsEntity(boss_npc) then return 0 end
+	local ok_r, rot = pcall(Entity.GetRotation, boss_npc)
+	if not (ok_r and rot and rot.GetForward) then return 0 end
+	local ok_f, fwd = pcall(rot.GetForward, rot)
+	if not (ok_f and fwd) then return 0 end
+	local fl = math.sqrt(fwd.x * fwd.x + fwd.y * fwd.y)
+	if fl < 0.001 then return 0 end
+	local bp = Entity.GetAbsOrigin(boss_npc)
+	local vx, vy = px - bp.x, py - bp.y
+	local vl = math.sqrt(vx * vx + vy * vy)
+	if vl < 1 then return 0 end
+	return (vx * fwd.x + vy * fwd.y) / (vl * fl)
+end
+
+function spot.is_stage_boss(npc, name)
+	if (not name or name == "") and npc and Entity.IsEntity(npc) then name = NPC.GetUnitName(npc) end
+	return fight.stage_name(name)
+end
+
 function spot.is_boss_unit(name, npc)
 	if name and name ~= "" then
 		local ln = name:lower()
@@ -32,7 +233,8 @@ function spot.is_boss_unit(name, npc)
 			or ln:find("^npc_dota_boss_")
 			or ln:find("dark_carnival_boss", 1, true)
 			or ln:find("puppet_king", 1, true)
-			or ln:find("showstopper", 1, true) then
+			or ln:find("showstopper", 1, true)
+			or spot.boss_profile(ln) ~= nil then
 			return true
 		end
 	end
@@ -68,10 +270,12 @@ function spot.find_any_boss(hero, pos)
 		if npc ~= hero and Entities.Contains(npc) and Entity.IsAlive(npc) and not Entity.IsDormant(npc)
 			and not NPC.IsHero(npc) and Entity.GetTeamNum(npc) ~= my_team then
 			local un = NPC.GetUnitName(npc) or ""
-			local is_b = spot.is_boss_unit(un, npc)
-			if not is_b and want_boss then
+			local allowed = fight.room_boss(un, run.encounter)
+			local is_b = allowed and spot.is_boss_unit(un, npc)
+			if allowed and not is_b and want_boss then
 				local mh = Entity.GetMaxHealth(npc) or 0
-				if mh >= 18000 and un ~= "npc_dota_thinker" and not un:find("rescue_prison", 1, true) then
+				if mh >= 18000 and un ~= "npc_dota_thinker" and not un:find("rescue_prison", 1, true)
+					and not un:find("cogliacci_", 1, true) and not un:find("summon_box", 1, true) then
 					is_b = true
 				end
 			end

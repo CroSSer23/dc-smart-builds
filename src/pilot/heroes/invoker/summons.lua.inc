@@ -1,20 +1,3 @@
-local function inv_micro_forges(hero, ctx, t)
-	if not ctx.focus or t < (invoker_mem.forge_micro_at or 0) then return end
-	if fight.minions_enabled and not fight.minions_enabled() then return end
-	invoker_mem.forge_micro_at = t + 0.55
-	local forges = inv_count_forged(hero)
-	if #forges == 0 then return end
-	local player = ctx.player or Players.GetLocal()
-	if not player then return end
-	local tgt = ctx.focus.npc
-	for i = 1, #forges do
-		local f = forges[i]
-		if not NPC.IsAttacking(f) then
-			pcall(Player.AttackTarget, player, f, tgt, false, false, true, ctx.tag)
-		end
-	end
-end
-
 local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 	local t = GameRules.GetGameTime()
 	local hx, hy = origin(hero)

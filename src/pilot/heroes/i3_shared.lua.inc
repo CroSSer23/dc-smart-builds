@@ -85,7 +85,6 @@ do
 
 	function fight.ward_hold(ab, ctx)
 		if not ctx or not ab or ctx.dodge_only then return false end
-		if fight.ward_lethal(ab, ctx) then return true end
 		if not ctx.ward_response or ctx.ward_response <= 0 then return false end
 		local cost = Ability.GetManaCost(ab) or 0
 		if cost <= 0 then return false end

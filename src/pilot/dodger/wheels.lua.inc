@@ -330,7 +330,7 @@ local function collect_enemies(hero, hpos, want_anchor, gt, memo)
 				end
 				n = n + 1
 				out[n] = {
-					x = p.x, y = p.y, px = pred_x, py = pred_y, vx = vx, vy = vy,
+					npc = e, x = p.x, y = p.y, px = pred_x, py = pred_y, vx = vx, vy = vy,
 					elite_range = HAZ.elite_threat and HAZ.elite_threat(e),
 					r = hu, ranged = is_r, reach = reach, is_anchor = is_anchor,
 					heavy = is_heavy, channeling = is_ch, enraged = is_enr, ls_rage=ls_rage,

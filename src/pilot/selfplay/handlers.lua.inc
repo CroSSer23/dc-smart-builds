@@ -6,11 +6,6 @@ function selfplay.OnUpdate()
 	end
 	local key = tostring(err)
 	if ext.chg_off then pcall(ext.chg_dodger, false) end
-	run.err_seen = run.err_seen or {}
-	if not run.err_seen[key] then
-		run.err_seen[key] = true
-		log("OnUpdate error (suppressed after first):", key)
-	end
 	local rt = os.clock()
 	run.err_last = rt
 	run.err_since = run.err_since or rt
@@ -26,6 +21,7 @@ function selfplay.OnUpdate()
 			run.next_order = 0
 		end)
 	end
+	error(err, 0)
 end
 
 function selfplay.OnPrepareUnitOrders(data)
@@ -49,6 +45,15 @@ function selfplay.OnPrepareUnitOrders(data)
 			and not Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE1) and not Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE2) then
 			ext.sent_pending = false
 			return false
+		end
+	end
+	if data and data.order == ORDER.DOTA_UNIT_ORDER_CAST_TOGGLE and data.ability and data.npc == Heroes.GetLocal()
+		and data.identifier ~= TAG and data.identifier ~= "dc_dodger" and data.identifier ~= "dc_combo"
+		and not (data.player and data.player ~= Players.GetLocal()) then
+		local ok_t, tn = pcall(Ability.GetName, data.ability)
+		if ok_t and (tn == "item_armlet" or tn == "item_berserkers_sabatons") then
+			shared.ext_toggle_at = shared.ext_toggle_at or {}
+			shared.ext_toggle_at[tn], shared.ext_armlet_t = now(), now()
 		end
 	end
 	ext.on_order("prep", data)
@@ -219,10 +224,13 @@ function selfplay.OnGameEnd()
 	fight.largo_results(true)
 	TEAM.reset()
 	run.party_shape, run.party_t, run.door_boost_at = nil, nil, nil
+	run.guard_zone, run.frontline, run.manual_until = nil, false, nil
 	if run.jr_room then pcall(run.jr_room, run.encounter or "", "") end
 	if shared.dbg_ring then shared.dbg_ring.flush_at = 0 pcall(log, "trace flush: game end") end
 	run._in_mode_t, run._is_largo_idx, run._is_largo, run._is_invoker, run._is_bex, run._draw_c = nil, nil, nil, nil, nil, nil
 	fight.last_blink, run.last_hero_pos = nil, nil
+	__require("assets.dc_grapple").cancel()
+	run.grapple_next, run.minigame = nil, false
 	run._hero_idx, run._ui_en, run._ui_debug, run._ui_side_or_obj, run._ui_spot = nil, nil, nil, nil, nil
 	run._map_tree_chunks, run.tree_cache, run.gnav_fast, run.pickup_meta = nil, nil, nil, nil
 	run._unit_stat_c, run._obj_hud_next = nil, nil
@@ -268,7 +276,7 @@ function selfplay.OnGameEnd()
 	run.support_next, run.cm_cycle, run.lane_watch, run.exit_side, run.peel, run.revive_target = nil, nil, nil, nil, nil, nil
 	run.shop_premature, run.shop_retry_used, run.chest_detour, run.chest_loot_until, side.uni_watch = nil, nil, nil, nil, nil
 	ext.abyss_until, ext.abyss_probe, ext.kisses_stop_until, ext.kisses_next, ext.kisses_aim = nil, nil, nil, nil, nil
-	shared.dodge_until, shared.kiting_until, shared.goal, shared.cog_until = 0, 0, nil, 0
+	shared.dodge_until, shared.kiting_until, shared.goal, shared.cog_until, shared.ext_armlet_t, shared.ext_toggle_at = 0, 0, nil, 0, nil, nil
 	Config.WriteString("dc_shared", "shop_done", "")
 	run.wall_cells, run.walls, run.path, run.progress, run.hold_override, run.goal_stuck, run.safe, run.hold = nil, nil, nil, nil, nil, nil, nil, nil
 	run.exit_cache, run.exit_last, run.wall_reset_at, run.bad_targets, run.wd = nil, nil, nil, nil, nil

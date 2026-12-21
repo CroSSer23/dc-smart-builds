@@ -71,6 +71,7 @@ function H.on_particle_destroy(data)
 		active[lid] = hz
 	end
 	if hz and hz.sh == "spotlight_arena" then
+		if H.pending_light == hz then H.pending_light = nil end
 		local pref = "sp:" .. idx_s .. ":"
 		for k = 1, 6 do active[pref .. k] = nil end
 	end

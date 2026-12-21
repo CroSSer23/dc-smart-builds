@@ -64,7 +64,7 @@
 			if flood_raw and not free_wave and eff_d > 400
 				and not (run.dialog or run.in_airlock or run.guard_zone or run.minigame or run.interaction or fight.brawl or run.survive_boss or carrying_crystal(hero)) then
 				local via = bend or waypoint(pos, hold) or hold
-				if run._is_techies and plates.techies_depart(hero, via, t_fl, roshan_pos) then
+				if (run._is_techies and plates.techies_depart(hero, via, t_fl, roshan_pos)) or plates.grapple_exit(hero, pos, via, t_fl, roshan_pos) then
 					shared.goal = {x = via.x, y = via.y, until_t = t_fl + 0.65}
 					set_task("to_exit")
 					return true

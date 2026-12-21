@@ -55,12 +55,13 @@ function ext.axe_wave_box(hero, pos, units, t)
 	end
 	if not next(boxes) then run.axe_boxes = nil end
 	if not best or not run.on or not run._is_axe or not ui.fight:Get() or not wants("Survive")
-		or wants("DefeatBoss") or run.in_airlock or run.dialog or fight.brawl or spot.active
+		or wants("DefeatBoss") or run.in_airlock or run.minigame or run.dialog or run.team_goal
+		or run.guard_zone or run.survive_boss or run.interaction or fight.brawl or spot.active
 		or (run.swing and t < (run.swing.release or 0)) or t < (shared.kiting_until or 0)
-		or shared.dc_spotlight_active or shared.dc_dodger_pending or PILOT.yielding(t)
+		or shared.dc_spotlight_active or shared.dc_dodger_pending or PILOT.yielding(t) or t < (shared.dodge_until or 0)
 		or t < (run.manual_until or 0) or t < (run.hazard_hold or 0)
 		or t < (run.next_order or 0) or fight.busy(hero) or NPC.IsStunned(hero)
-		or hp_frac(hero) < 0.65 or spot.point_hazard(pos.x, pos.y) >= 0.25 then return false end
+		or hp_frac(hero) < 0.65 or (run.pressure and t < (run.pressure.until_t or 0)) or spot.point_hazard(pos.x, pos.y) >= 0.25 then return false end
 	for _, u in ipairs(units) do
 		if u.prio_destroy or u.big or fight.elite(u) or u.hero or u.caster_boss
 			or fight.dist(pos.x, pos.y, u.x, u.y) <= math.max(440, (u.reach or 0) + 120)

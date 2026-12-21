@@ -12,7 +12,7 @@ spot.boss_blocked_spells = {
 function spot.block_boss_spell(name)
 	return spot.boss_blocked_spells[(name:gsub("_dc$", ""))] == true and not fight.brawl and not run.in_airlock
 		and (wants("DefeatBoss") or (spot.boss ~= nil and Entity.IsEntity(spot.boss) and Entity.IsAlive(spot.boss)
-			and spot.is_boss_unit(NPC.GetUnitName(spot.boss) or "", nil)))
+			and spot.is_stage_boss(spot.boss)))
 end
 
 local function spell_user_enabled(ab)
@@ -62,9 +62,10 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	opts = opts or {}
 	local intended = run.focus or (run.last_move and run.last_move.attack_target)
 	local reach = fight.engage_radius[(NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")] or 700
-	local focus, best = nil, -math.huge
+	local focus, best, valid = nil, -math.huge, {}
 	for _, u in ipairs(units) do
 		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
+			valid[#valid + 1] = u
 			local d = fight.dist(hx, hy, u.x, u.y)
 			local close = d <= reach and fight.dist(hx, hy, u.x + (u.vx or 0) * 0.25, u.y + (u.vy or 0) * 0.25) <= reach + 60
 			local score = (u.weight or 1) + (u.hero and 2 or 0) + (close and 3 or 0) + (intended and u.npc == intended and 0.65 or 0) - d / reach
@@ -72,7 +73,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		end
 	end
 	focus = focus or fight.nearest(hx, hy, units)
-	local ctx = fight.context(hero, units, focus, TAG, ext.enabled())
+	local ctx = fight.context(hero, valid, focus, TAG, ext.enabled(), units)
 	ctx.diff = STATS.read_difficulty()
 	ctx.caster = is_caster
 	ctx.kiting = opts.kiting == true or on_the_move == true
@@ -179,6 +180,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		end
 	end
 	if is_bex and fight.bex_step then
+		ctx.pressure = run.pressure and run.pressure.room == run.encounter and now() < (run.pressure.until_t or 0)
 		if ctx.spotlight and run._dodger and run._dodger.recentering then return false end
 		local bex_state, bex_cp = fight.bex_step(hero, ctx)
 		if bex_state == "cast" then

@@ -18,7 +18,7 @@ local TEXT = {
 		auto_reroll = "Auto-Reroll",
 		auto_reroll_tip = "Rerolls the shop when spare gold allows and offers are weak.",
 		auto_pin = "Auto-Pin",
-		auto_pin_tip = "Pins wanted or half-crafted items so rerolls keep them.",
+		auto_pin_tip = "Saves cards needed for your build. When you reopen the shop, it only adds pins for unfinished items and key components. It never spends gold or removes pins during review.",
 		pinned_badge = "PINNED",
 		save_for = "Save for", life = "Life", advice = "Build Helper", nothing = "Nothing here beats what you have",
 		why_copy = "copy: unique effect won't stack", why_cant = "can't afford", why_have_shard = "shard already owned",
@@ -51,7 +51,7 @@ local TEXT = {
 		auto_reroll = "Авто-реролл",
 		auto_reroll_tip = "Обновляет лавку при хорошем запасе золота и слабых слотах.",
 		auto_pin = "Авто-закреп",
-		auto_pin_tip = "Закрепляет нужные и начатые предметы перед рероллом.",
+		auto_pin_tip = "Закрепляет нужные карточки сборки. При повторном открытии лавки только добавляет закрепы начатых предметов и важных компонентов. Золото не тратит, закрепы не снимает.",
 		pinned_badge = "ЗАКРЕП",
 		save_for = "Копить на", life = "Жизнь", advice = "Помощник сборки", nothing = "Ничего лучше ваших предметов",
 		why_copy = "копия: эффект не складывается", why_cant = "не хватает", why_have_shard = "шард уже есть",
@@ -160,7 +160,7 @@ do
 	ui.auto_pin:ToolTip(__tipwrap(S.auto_pin_tip))
 	ui.auto_reroll = ab_menu:Find("Auto-Reroll Shop") or ab_menu:Switch("Auto-Reroll Shop", true, "\u{f021}")
 	ui.auto_reroll:ForceLocalization(S.auto_reroll)
-	ui.auto_reroll:ToolTip(__tipwrap(S.auto_reroll_tip))
+	ui.auto_reroll:ToolTip(__tipwrap(S.auto_reroll_tip .. (language_code == "ru" and " Откройте шестерёнку, чтобы задать способ, приоритет и бюджет." or " Open the gear to set payment, priority and budget.")))
 	ui.free_search = ab_menu:Find("Free Rolls Only") or ab_menu:Switch("Free Rolls Only", false, "\u{f002}")
 	ui.free_search:ForceLocalization(language_code == "ru" and "Искать только за 0 золота" or "Free rolls only")
 	ui.free_search:ToolTip(__tipwrap(language_code == "ru"
@@ -169,6 +169,43 @@ do
 	ui.no_paid_reroll = ab_menu:Find("No Paid Rerolls") or ab_menu:Switch("No Paid Rerolls", false, "\u{f05e}")
 	ui.no_paid_reroll:ForceLocalization(language_code == "ru" and "Без платных рероллов" or "No paid rerolls")
 	ui.no_paid_reroll:ToolTip(__tipwrap(language_code == "ru" and "Запрещает рероллы лавки за золото. Бесплатные обновления остаются." or "Forbids rerolling the shop for gold. Free rolls still happen."))
+	ui.free_search:Visible(false)
+	ui.no_paid_reroll:Visible(false)
+	do
+		local ru = language_code == "ru"
+		local rolls = ui.auto_reroll:Gear("Reroll Settings")
+		ui.roll_payment = rolls:Find("Roll payment") or rolls:Combo("Roll payment", ru and {"Только бесплатно", "Платно только в финале", "Бесплатно и за золото"}
+			or {"Free only", "Paid only in final shop", "Free and paid"}, (ui.free_search:Get() or ui.no_paid_reroll:Get()) and 0 or 2)
+		ui.roll_payment:ForceLocalization(ru and "Способ обновления" or "Roll payment")
+		ui.roll_payment:ToolTip(__tipwrap(ru and "Бесплатные замены доступны во всех режимах. До 6 за раунд. В финале платные замены ограничены 25% начального баланса и 2 400 золота."
+			or "All modes allow up to six free rolls each round. Final paid rolls are capped at 25% of opening gold and 2,400 gold."))
+		ui.roll_priority = rolls:Find("Roll priority") or rolls:Combo("Roll priority", ru and {"После всех покупок", "Сначала предметы сборки", "Сначала поиск основы"}
+			or {"After all purchases", "Build items first", "Search for core first"}, 1)
+		ui.roll_priority:ForceLocalization(ru and "Когда начинать поиск" or "When to start rolling")
+		ui.roll_priority:ToolTip(__tipwrap(ru and "Средний режим откладывает второстепенные покупки, последний ещё и обычные примочки. Жизни, ручные закрепы, очиститель и доступные улучшения сохраняют приоритет."
+			or "Build first defers secondary purchases. Core first also defers ordinary scrolls. Keep lives, manual pins, cleansers and affordable upgrades."))
+		ui.roll_round = rolls:Find("First roll round") or rolls:Slider("First roll round", 1, 13, 1, "%d")
+		ui.roll_round:ForceLocalization(ru and "С какого этапа" or "First round")
+		ui.roll_gold = rolls:Find("Minimum roll balance") or rolls:Slider("Minimum roll balance", 0, 12000, 0, "%d")
+		ui.roll_gold:ForceLocalization(ru and "Минимум золота для старта" or "Minimum balance to start")
+		ui.roll_reserve = rolls:Find("Gold after paid roll") or rolls:Slider("Gold after paid roll", 0, 8000, 1000, "%d")
+		ui.roll_reserve:ForceLocalization(ru and "Оставлять на закупку" or "Keep for purchases")
+		local function refresh_rolls()
+			local payment = ui.roll_payment:Get()
+			ui.roll_reserve:Visible(payment ~= 0)
+			if (payment == 0) ~= ui.free_search:Get() then ui.free_search:Set(payment == 0) end
+		end
+		ui.roll_payment:SetCallback(refresh_rolls)
+		refresh_rolls()
+	end
+	ui.cleanse = ab_menu:Find("Cleanse cursed augments") or ab_menu:Switch("Cleanse cursed augments", true, "\u{f0d0}")
+	ui.cleanse:ForceLocalization(language_code == "ru" and "Снимать проклятия примочек" or "Cleanse cursed augments")
+	ui.cleanse:ToolTip(__tipwrap(language_code == "ru" and "Покупает очиститель для подтверждённой жуткой примочки в основных слотах. Перед применением перепроверяет предмет и гнездо."
+		or "Buy a cleanser for a confirmed curse in equipped gear. Recheck the item and socket before use."))
+	ui.sell_weak = ab_menu:Find("Sell a Weak Item for a Strong One") or ab_menu:Switch("Sell a Weak Item for a Strong One", true, "\u{f155}")
+	ui.sell_weak:ForceLocalization(language_code == "ru" and "Продавать слабые предметы" or "Sell a weak item for a strong one")
+	ui.sell_weak:ToolTip(__tipwrap(language_code == "ru" and "Освобождает место для более сильной покупки. После покупки готовой вещи продаёт лишние базовые части без примочек, если они не нужны в других рецептах или закрепах."
+		or "Make room for a stronger purchase. After a direct purchase sell unused, unsocketed raw parts only if no other recipe or pin needs them."))
 	ui.build_history = ab_menu:Find("Local Build History") or ab_menu:Switch("Local Build History", false, "\u{f1da}")
 	ui.build_history:ForceLocalization(language_code == "ru" and "Своя история сборок" or "Local build history")
 	ui.build_history:ToolTip(__tipwrap(language_code == "ru"

@@ -116,17 +116,26 @@ function ext.abyss_step(hero, t, moving)
 end
 
 function ext.boss_attack_safe(hero, u, pos, hp, ranged)
-	if not u or not u.big or fight.brawl or not u.npc or not Entity.IsAlive(u.npc) then return true end
-	if hp < 0.30 then return false end
+	if not u or not u.big or u.visible == false or u.decoy or u.prio_destroy or fight.brawl
+		or not u.npc or not Entity.IsAlive(u.npc)
+		or not spot.is_stage_boss(u.npc, u.name) or run.survive_boss then return false end
+	local st, prof = u.boss_state or {}, u.boss_prof or {}
 	local d = fight.dist(pos.x, pos.y, u.x, u.y)
 	local hull = NPC.GetHullRadius(hero) or 24
+	local on_me = u.on_me
+	if on_me == nil then
+		local f = Entity.GetRotation(u.npc):GetForward()
+		on_me = (d < 5 or (pos.x - u.x) * f.x + (pos.y - u.y) * f.y >= 0.30 * d) and NPC.IsAttacking(u.npc)
+	end
+	if not ranged and not u.caster_boss and on_me and hp < 0.55 then return false end
+	if (st.enraged and not u.rage_flank) or hp < 0.30 or (prof.cull_hp and hp < prof.cull_hp and d < (prof.cull_r or 450)) then return false end
+	if (st.aura_r or 0) > 0 and d < st.aura_r + hull + 35 then return false end
+	if (st.cast_r or 0) > 0 and d < st.cast_r + hull + 45
+		and (not st.cast_cone or spot.boss_front_dot(u.npc, pos.x, pos.y) > 0.30) then return false end
 	if d < (u.hull or 48) + hull + 18 then return false end
-	local f = Entity.GetRotation(u.npc):GetForward()
-	local facing = d < 5 or (pos.x - u.x) * f.x + (pos.y - u.y) * f.y >= 0.30 * d
-	if facing and d < 450 + hull and NPC.IsChannellingAbility(u.npc) then return false end
-	if ranged and not u.ranged then
+	if ranged and not u.caster_boss and not u.ranged then
 		local reach = (NPC.GetAttackRange(u.npc) or 150) + (u.hull or 48) + hull
-		if facing and NPC.IsAttacking(u.npc) and d < reach + 45 then return false end
+		if (on_me and d < reach + 45) or (u.closing and d < reach + 135) then return false end
 	end
 	return true
 end
@@ -242,11 +251,17 @@ function ext.lc_arena(hero, t)
 end
 
 function ext.formation_focus(hero, units, pos, hp, t, rush, range)
-	run.frontline = false
-	if not (ui.arena_tactics and ui.arena_tactics:Get()) or rush or hp < 0.40 or fight.brawl or spot.active or run.in_airlock
+	run.frontline, run.guard_zone = false, nil
+	local own = fight.lc_arena
+	if own and (own.owner ~= hero or t >= (own.until_t or 0) or (own.started and t < own.started)) then own = nil end
+	if not (ui.arena_tactics and ui.arena_tactics:Get()) or rush or hp < (own and 0.30 or 0.40) or fight.brawl or spot.active or run.in_airlock
 		or backstage_open() or (run.encounter or ""):find("^bonus_") then return nil end
-	run.frontline = ext.FRONTLINE[(hero_key(hero):gsub("_dc$", ""))] == true
+	local left = phase_left()
+	if left and left > 0 and left < (own and 3 or 8) then return nil end
+	if own and fight.dist(pos.x, pos.y, own.x, own.y) <= own.r + 620 then run.guard_zone, run.frontline = own, true end
+	run.frontline = run.frontline or ext.FRONTLINE[(hero_key(hero):gsub("_dc$", ""))] == true
 	local arena = ext.lc_arena(hero, t)
+	if arena and run.frontline and not run.guard_zone and fight.dist(pos.x, pos.y, arena.x, arena.y) <= arena.r + 320 then run.guard_zone = arena end
 	if arena and fight.dist(pos.x, pos.y, arena.x, arena.y) <= arena.r + 320 then
 		local best, cost
 		for _, u in ipairs(units) do

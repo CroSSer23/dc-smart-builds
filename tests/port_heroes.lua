@@ -152,7 +152,8 @@ do
 
 	local clone, marks, busy, orders, accepted = {}, 0, 0, 0, false
 	ctx.player = {}
-	fight.ward_lethal, fight.live_target = no, yes
+	fight.nether_ward, fight.live_target = no, yes
+	env.Heroes = {GetLocal = function() return {} end}
 	env.Enum = {PlayerOrderIssuer={DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY=1}, UnitOrder={DOTA_UNIT_ORDER_CAST_TARGET=6}}
 	env.Vector = function() return {} end
 	env.Player = {PrepareUnitOrders=function(_, _, target, _, ab)

@@ -6,6 +6,12 @@ local function can_cast_ab(ab, mana, t)
 	return ok_c and can == true
 end
 
+function D.ward_fatal(hero, ab)
+	if (Ability.GetName(ab) or ""):find("^item_") then return false end
+	local fight = __require("assets.dc_fight")
+	return fight and fight.nether_ward and fight.nether_ward(hero, nil, ab)
+end
+
 local function mark_sent(ab, t)
 	local idx = Entity.GetIndex(ab)
 	escape_sent[idx] = t + 0.45
@@ -60,7 +66,7 @@ local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
 	if pri and pri.landing and pri.eta then tti = math.max(tti, pri.eta - def.gt) end
 
 	local function cast(ab, fn, target)
-		if not can_cast_ab(ab,mana,t) then return false end
+		if not can_cast_ab(ab,mana,t) or D.ward_fatal(hero,ab) then return false end
 		local ok, result
 		if target then
 			ok, result = pcall(fn,ab,target,false,false,true,DODGER_TAG)
@@ -102,7 +108,7 @@ local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
 				local name,key = table.unpack(forward_escapes[i])
 				local ab
 				if i <= 2 then if items_allowed then ab = NPC.GetItem(hero,name,false) end else ab = NPC.GetAbility(hero,name) end
-				if can_cast_ab(ab,mana,t) then
+				if can_cast_ab(ab,mana,t) and not D.ward_fatal(hero,ab) then
 					local ok,d = pcall(Ability.GetLevelSpecialValueFor,ab,key)
 					if ok and type(d) == "number" and d > 0 then
 						local lx,ly = hpos.x+fx*d,hpos.y+fy*d
@@ -123,7 +129,13 @@ local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
 			if cast(NPC.GetAbility(hero,name),Ability.CastNoTarget) then return true,name end
 		end
 		if items_allowed and cast(NPC.GetItem(hero,"item_book_of_shadows",false),Ability.CastTarget,hero) then return true,"BookShadows" end
-		if items_allowed and cast(NPC.GetItem(hero,"item_wind_waker",false),Ability.CastTarget,hero) then return true,"WindWaker" end
+		if items_allowed then
+			local ww = NPC.GetItem(hero,"item_wind_waker",false)
+			if cast(ww,Ability.CastTarget,hero) then
+				D.lift = {at = def.gt, hero = hero, item = ww}
+				return true,"WindWaker"
+			end
+		end
 		if pri and pri.dt == "magic" and not pri.bkb and (q.max_tier >= TIER_LETHAL or q.has_cc or def.hp_frac < 0.55)
 			and items_allowed and cast(NPC.GetItem(hero,"item_black_king_bar",false),Ability.CastNoTarget) then return true,"BKB" end
 		if pri and pri.dt == "phys" and not pri.cc and (q.max_tier >= TIER_LETHAL or def.hp_frac < 0.50)
@@ -277,6 +289,104 @@ function D.breakout_clear(hero,dest,ctx)
 	local seg=order_segment(p.x,p.y,dest.x,dest.y,def,filter,face_time(hero,dest.x,dest.y,p.z))
 	return seg.end_danger==0 and not (seg.imminent_mid or seg.wheel_hits or seg.bounce
 		or seg.guarded or seg.outside_safe or seg.other_hit)
+end
+
+function D.air_tick(hero, t)
+	local wind = NPC.HasModifier(hero, "modifier_wind_waker_cyclone")
+	local eul = NPC.HasModifier(hero, "modifier_eul_cyclone")
+	local cast = D.lift
+	if cast and (hero ~= cast.hero or t < cast.at or t - cast.at > 3.1) then cast, D.lift = nil, nil end
+	local mod
+	if wind or eul then
+		mod = NPC.GetModifier and NPC.GetModifier(hero, wind and "modifier_wind_waker_cyclone" or "modifier_eul_cyclone")
+	elseif cast and (cast.wrapped or t - cast.at < 0.65) then
+		for _, candidate in ipairs(NPC.GetModifiers(hero) or {}) do
+			if (Modifier.GetName(candidate) or ""):find("cyclone", 1, true) then
+				local ok, source = pcall(Modifier.GetAbility, candidate)
+				if ok and source == cast.item then mod, cast.wrapped = candidate, true break end
+			end
+		end
+	end
+	if not wind and not eul and not mod then
+		D.air = nil
+		return false
+	end
+	if not wind then
+		local ok, source = pcall(Modifier.GetAbility, mod)
+		wind = ok and source and source == NPC.GetItem(hero, "item_wind_waker", false)
+		if (not ok or not source) and cast and NPC.GetItem(hero, "item_wind_waker", false) == cast.item and (Ability.GetCooldown(cast.item) or 0) > 0 then wind = true end
+	end
+	D.commit = nil
+	last_move_x, last_move_y = nil, nil
+	if not wind then D.air = nil return true, "Eul" end
+	local a = D.air
+	if not a or a.hero ~= hero or t < a.at or t - a.at > 3.2 or t - (a.last or t) > 0.42 then
+		a = {at = t, hero = hero}
+		D.air = a
+	end
+	a.last = t
+	if t < (a.next or 0) then return true, "WindWaker" end
+	a.next = t + 0.085
+	local ok, die = pcall(Modifier.GetDieTime, mod)
+	local land = ok and type(die) == "number" and die >= t and die <= t + 3 and die or a.at + 2.5
+	local p = Entity.GetAbsOrigin(hero)
+	local z = p.z or 0
+	if World and World.GetGroundZ then
+		local valid, floor = pcall(World.GetGroundZ, p.x, p.y)
+		if valid and type(floor) == "number" then z = floor end
+	end
+	local hull = NPC.GetHullRadius(hero) or 24
+	local reach = math.min(570, math.max(0, land - t - auto_latency() - 0.05) * math.min(300, NPC.GetMoveSpeed(hero) or 300))
+	local function other(h, tti)
+		if h.landing and h.eta and h.eta < land - 0.18 then return false end
+		if h.t_exp and h.t_exp < land - 0.14 and not h.landing then return false end
+		return not (h.wheel and h.sh == "capsule") and tti <= 0.48
+	end
+	local function risk(x, y)
+		local at = math.max(t, land - 0.14)
+		local score = HAZ.query(x, y, at, other, 18, hero, hull).danger * 90
+		if HAZ.wheel_impact(x, y, at, hull + 28, 0, 0, 0.68, nil, nil, true) then score = score + 1500 end
+		for _, h in ipairs(HAZ.active_list()) do
+			if h.bounce and h.eta and h.eta >= at and h.eta <= land + 0.5
+				and (x - h.x) ^ 2 + (y - h.y) ^ 2 < ((h.r or 232) + hull + 32) ^ 2 then score = score + 900 end
+		end
+		return score
+	end
+	local here = risk(p.x, p.y)
+	local x, y, score = p.x, p.y, here
+	if a.x and (a.x - p.x) ^ 2 + (a.y - p.y) ^ 2 <= (reach + 24) ^ 2 and risk(a.x, a.y) == 0 then
+		if (a.x - p.x) ^ 2 + (a.y - p.y) ^ 2 < 24 ^ 2 and here == 0 then
+			if not NPC.IsRunning(hero) then return true, "WindWaker" end
+		elseif NPC.IsRunning(hero) then return true, "WindWaker"
+		else x, y, score = a.x, a.y, 0 end
+	elseif here > 0 then
+		for k = 1, 3 do
+			local r = math.min(reach, k * 185)
+			if r < 32 then break end
+			for i = 0, 15 do
+				local theta = i * math.pi / 8
+				local cx, cy = p.x + r * math.cos(theta), p.y + r * math.sin(theta)
+				local cost = risk(cx, cy)
+				if cost < score then
+					local valid, clear = check_walkable(p.x, p.y, cx, cy, z)
+					if valid and clear then x, y, score = cx, cy, cost end
+				end
+			end
+			if score == 0 or r == reach then break end
+		end
+	end
+	local hold = x == p.x and y == p.y
+	if hold and not a.x and not NPC.IsRunning(hero) then return true, "WindWaker" end
+	local player = Players.GetLocal()
+	if player and t >= (a.sent or 0) and humanizer_ready(os.clock()) then
+		local accepted, result = pcall(Player.PrepareUnitOrders, player, hold and Enum.UnitOrder.DOTA_UNIT_ORDER_HOLD_POSITION or ORDER_MOVE,
+			nil, Vector(x, y, z), nil, ISSUER, hero, false, false, false, true, DODGER_TAG)
+		if accepted and result ~= false then
+			a.sent = t + 0.145
+			if hold then a.x, a.y = nil, nil else a.x, a.y = x, y end
+		end
+	end
+	return true, "WindWaker"
 end
 
 function D.lich_step(hero, p, def, ctx, filter)

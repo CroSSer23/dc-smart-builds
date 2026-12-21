@@ -68,7 +68,7 @@ function rd.save_sent(hero, ab)
 end
 
 function rd.cast_spell_on(hero, ab, target, max_dist, cur_dist, tag, push, dispel)
-	if not ready(hero, ab) then return false end
+	if not ready(hero, ab) or fight.nether_ward(hero, nil, ab) then return false end
 	local pname = Ability.GetName(ab)
 	if (pname == "legion_commander_press_the_attack_dc" or pname == "legion_commander_press_the_attack") and fight.press_target then
 		local cc = fight.press_target(ab, target)

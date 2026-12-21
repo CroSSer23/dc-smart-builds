@@ -1,4 +1,46 @@
-function B.socket_value(name, prof, v, state)
+B.CLEANSE_RANK = {{5, "GOLD", "олот"}, {4, "MOVE", "ередвиж"}, {3, "HEALTH", "доров"}, {2, "ATTRIBUTE", "трибут"}}
+
+function B.cleanse_target(state)
+	if not (ui.cleanse and ui.cleanse:Get()) then return end
+	local hero = Heroes.GetLocal()
+	local view = state and state._grid_view
+	if view == nil then
+		view = hero and read_grid(true) or false
+		if state then state._grid_view = view end
+	end
+	if not hero or not view or view.placing then return end
+	local best
+	for _, cell in ipairs(view.cells) do
+		local host = cell.slot >= 0 and cell.slot < 6 and NPC.GetItemByIndex(hero, cell.slot)
+		if host and Entities.Contains(host) then
+			local id = Entity.GetIndex(host)
+			for _, sock in ipairs(cell.sockets) do
+				local key = id .. ":" .. sock.index
+				if not sock.empty and sock.rarity and sock.rarity < 0 and not (buyer.cleanse_paid and buyer.cleanse_paid[key]) then
+					local text = ((sock.title or "") .. " " .. table.concat(sock.lines or {}, " ")):upper()
+					local priority = 1
+					for _, rank in ipairs(B.CLEANSE_RANK) do
+						if priority < rank[1] and (text:find(rank[2], 1, true) or text:find(rank[3], 1, true)) then priority = rank[1] end
+					end
+					if not best or priority > best.priority then
+						best = {hero = hero, host = host, id = id, item = Ability.GetName(host), slot = cell.slot, index = sock.index,
+							aug = {ability = sock.ability, rarity = sock.rarity, title = sock.title, lines = sock.lines or {}},
+							priority = priority, key = key, cleanse = true, revision = B.tool_revision,
+							name = "item_dark_carnival_socket_tool_cleanse"}
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+function B.socket_value(name, prof, v, state, price)
+	if name == "item_dark_carnival_socket_tool_cleanse" then
+		local job = price and price > 0 and B.cleanse_target(state)
+		if not job then return 0 end
+		return (B.is_final_shop() and price + 1350 or 1050) + job.priority * 100, job
+	end
 	local copy = name == "item_dark_carnival_socket_tool_duplicate"
 	if not copy and name ~= "item_dark_carnival_socket_tool_upgrade" then return 0 end
 	local hero = Heroes.GetLocal()

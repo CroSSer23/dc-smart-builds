@@ -63,7 +63,7 @@ local function pick_revive(hero)
 	for _, kw in ipairs({"boss", "cogliacci", "automaton", "puppet", "finale", "ringmaster", "king"}) do
 		if enc_r:find(kw, 1, true) then enc_boss = true break end
 	end
-	local live_b = spot.boss and Entity.IsEntity(spot.boss) and Entity.IsAlive(spot.boss) and spot.is_boss_unit(NPC.GetUnitName(spot.boss), nil)
+	local live_b = spot.boss and Entity.IsEntity(spot.boss) and Entity.IsAlive(spot.boss) and spot.is_stage_boss(spot.boss)
 	local boss_mode = (wants("DefeatBoss") or enc_boss or live_b) and not gate_open and not (wants("Survive") and not wants("DefeatBoss"))
 	local boss_mid = boss_mode and spot.arena_center(hero, fell) or nil
 	if boss_mid then

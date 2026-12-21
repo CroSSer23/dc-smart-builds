@@ -182,9 +182,12 @@ function PILOT.pack_contact(hero, units, pos, target, t, hp)
 	local key = hero_key(hero):gsub("_dc$", "")
 	if (key ~= "axe" and key ~= "legion_commander") or not fight.can_strike(hero, target, 0.12) then return false end
 	if not clear_line(pos, Vector(target.x, target.y, pos.z)) then return false end
+	local p = run.pressure
+	if hp <= 0.82 and p and p.room == run.encounter and p.until_t and t >= p.start and t < p.until_t
+		and (hp < 0.58 or (p.hits or 0) < 2 or run.pressure_time(hero, p, t) < 2.6) then return false end
 	local hits = 0
 	for _, u in ipairs(units) do
-		if u.prio_destroy or u.hero or u.caster_boss or (u.big and spot.is_boss_unit(u.name, u.npc)) then return false end
+		if u.prio_destroy or u.hero or u.caster_boss or (u.big and spot.is_stage_boss(u.npc, u.name)) then return false end
 		if u.visible ~= false and not u.decoy and (u.hp or 0) > 0 and (u.x - pos.x) ^ 2 + (u.y - pos.y) ^ 2 <= 360 ^ 2 then
 			if fight.elite(u) or u.caster then return false end
 			if not u.ranged then hits = hits + 1 end
@@ -288,5 +291,121 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 	end
 	if ox then run.boss_orbit = {npc = b.npc, dir = side, t = t} end
 	return ox, oy
+end
+
+function spot.resume_window(hero, t)
+	local at = shared.dodge_resume_at
+	return at and t >= at and t - at <= 2 and t - at <= attack_interval(hero) + 0.20
+		and (not shared.last_attack_t or shared.last_attack_t < at)
+		and t >= (run.next_order or 0) and t >= (run.hazard_hold or 0) and t >= (shared.dodge_until or 0)
+		and t >= (run.manual_until or 0)
+		and not (shared.dc_dodger_pending or run.in_airlock or run.dialog or run.minigame
+			or fight.lc_duel or spot.active or shared.dc_spotlight_active or fight.busy(hero))
+		and run.on and ui.fight:Get()
+end
+
+function spot.hold_in_range(hero, t, frontline)
+	if frontline then set_task("fight", "frontline") else set_task("boss") end
+	run.spot, run.mv, run.flee_lock = nil, nil, nil
+	if NPC.IsRunning(hero) and not NPC.IsAttacking(hero) and t >= (run.boss_stop_at or 0) then
+		run.boss_stop_at = t + 0.20
+		order(ORDER.DOTA_UNIT_ORDER_HOLD_POSITION)
+		run.last_move = nil
+	end
+	return true
+end
+
+function spot.boss_swing(hero, u, t, point)
+	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, u.npc)
+	if issued ~= true or redirected then return false end
+	run.swing = {target = u.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, u.npc) + point + 0.05}
+	run.last_shot, run.spot, run.mv = t, nil, nil
+	return true
+end
+
+function spot.resume_boss(hero, units, pos, target, t, hp, ranged, kiting_now, point, blocked)
+	if blocked or hp < 0.40 or (target and target.prio_destroy) or not spot.resume_window(hero, t)
+		or spot.point_hazard(pos.x, pos.y) >= 0.25 or (shared.danger_at and (shared.danger_at(pos.x, pos.y) or 0) > 0.25) then return false end
+	local solo = #units == 1 and ext.boss_attack_safe(hero, target, pos, hp, ranged)
+	local hit
+	for _, u in ipairs(units) do
+		if u.prio_destroy then return false end
+		if u.big and (solo or (not ranged and spot.cog_first(u)) or (not kiting_now and (ranged or hp >= 0.55)))
+			and (u.hp or 0) > 1 and fight.boss_available(u) and ext.boss_attack_safe(hero, u, pos, hp, ranged)
+			and fight.can_strike(hero, u, 0.12) and clear_line(pos, Vector(u.x, u.y, pos.z))
+			and (not hit or u == target or spot.cog_first(u)) then hit = u end
+	end
+	if not hit or not spot.boss_swing(hero, hit, t, point) then return false end
+	set_task("boss")
+	run.focus = hit.npc
+	return true
+end
+
+function spot.ward_in_reach(hero, units, pos, range, t)
+	local best, score
+	local prev = run.last_move
+	for _, u in ipairs(units) do
+		if u.name == "npc_dota_pugna_nether_ward" and u.attack_only and u.visible ~= false
+			and not (u.decoy or u.no_basic_attack) and (u.hp or 0) > 0 and u.npc and Entity.IsEntity(u.npc)
+			and Entity.IsAlive(u.npc) and not Entity.IsDormant(u.npc) and (Entity.GetHealth(u.npc) or 0) > 0
+			and not Entity.IsSameTeam(hero, u.npc) and (not NPC.IsVisible or NPC.IsVisible(u.npc))
+			and not NPC.HasState(u.npc, Enum.ModifierState.MODIFIER_STATE_INVULNERABLE)
+			and not (Enum.ModifierState.MODIFIER_STATE_ATTACK_IMMUNE and NPC.HasState(u.npc, Enum.ModifierState.MODIFIER_STATE_ATTACK_IMMUNE)) then
+			local q = Entity.GetAbsOrigin(u.npc)
+			local d = q and fight.dist(pos.x, pos.y, q.x, q.y) or math.huge
+			if d <= math.min(fight.ward_radius(), range + (u.hull or 24) - 8) and (d <= 165 or clear_line(pos, q)) then
+				local keep = prev and prev.issued_attack and prev.attack_target == u.npc and t < (prev.until_t or 0)
+				local cost = d + 55 * math.min(8, u.hp) - (keep and 160 or 0)
+				if not best or cost < score then best, score = u, cost end
+			end
+		end
+	end
+	return best
+end
+
+function spot.ward_shot(hero, units, pos, range, t, ready, point)
+	if spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or t < (shared.dodge_until or 0)
+		or spot.point_hazard(pos.x, pos.y) >= 0.25 then return false end
+	local ward = spot.ward_in_reach(hero, units, pos, range, t)
+	if not ward then return false end
+	set_task("boss")
+	run.focus = ward.npc
+	if ready then spot.boss_swing(hero, ward, t, point) end
+	return true
+end
+
+function run.pressure_time(hero, p, t)
+	if not p.first or t - p.first < 0.24 or (p.hits or 0) < 2 then return math.huge end
+	local age = math.max(0.6, math.min(1.2, t - p.first))
+	local damage = (p.now + p.last) / age
+	local regen = NPC.GetHealthRegen and NPC.GetHealthRegen(hero) or 0
+	if damage <= regen then return math.huge end
+	local hp = Entity.GetHealth(hero)
+	if NPC.GetBarriers then
+		local ok, b = pcall(NPC.GetBarriers, hero)
+		if ok and type(b) == "table" and type(b.all) == "table" then hp = hp + math.max(0, tonumber(b.all.current) or 0) end
+	end
+	return hp / (damage - regen)
+end
+
+function spot.wave_recover(hero, units, pos, target, t, hp, press, standing, swinging, ready)
+	if not shared.dodge_resume_at then return false end
+	local p = run.pressure
+	local burst = hp <= 0.82 and p and p.room == run.encounter and p.until_t and t >= p.start and t < p.until_t
+	if not standing and (hp < 0.45 or burst or press >= 3 or (press > 0 and (NPC.IsRanged(hero) or hp < 0.58))) then return false end
+	if swinging then return true end
+	if not ready or fight.busy(hero) then return false end
+	local hit
+	for _, u in ipairs(units) do
+		if u.prio_destroy or u.caster_boss or (u.big and spot.is_stage_boss(u.npc, u.name)) then return false end
+		if (not hit or u == target) and fight.can_strike(hero, u, 0.12) and clear_line(pos, Vector(u.x, u.y, pos.z)) then hit = u end
+	end
+	if not hit then return false end
+	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, hit.npc)
+	if issued ~= true or redirected then return false end
+	run.swing = {target = hit.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, hit.npc) + attack_point(hero) + 0.05}
+	run.last_shot, run.spot, run.mv, run.focus = t, nil, nil, hit.npc
+	set_task("fight", "resume")
+	return true
 end
 

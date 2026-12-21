@@ -86,7 +86,7 @@ function hb.find_ab(hero, names, allow_fn)
 	return nil
 end
 function hb.ready_ok(hero, ab, ctx)
-	if not ab or not ready(hero, ab) or fight.ward_lethal(ab, ctx) or fight.hold_damage(ab, ctx) then return false end
+	if not ab or not ready(hero, ab) or fight.hold_damage(ab, ctx) then return false end
 	local blk = fight.ab_block and fight.ab_block[Entity.GetIndex(ab)]
 	local bleft = blk and (blk - GameRules.GetGameTime())
 	if bleft and bleft > 0 and bleft <= 3 then return false end
