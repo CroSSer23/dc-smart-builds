@@ -15,6 +15,7 @@
 		local at_door = (run.in_vestibule and dist_exit <= 1250)
 			or (not roshan_close and dist_exit <= (door_hyst and 330 or 240) and (door_hyst or eff_exit <= 380 or clear_line(pos, exit_goal)))
 			or (roshan_close and (dist_exit <= 145 or (dist_exit <= 380 and roshan_dist > dist_exit and clear_line(pos, exit_goal))))
+		if PILOT.yielding(t_now) then return true end
 		if not at_door and roshan_live and roshan_dist < 760 then
 			local esc_pt = plates.roshan_escape_pt(pos, exit_wp, roshan_pos)
 			if esc_pt then
@@ -24,7 +25,6 @@
 				return true
 			end
 		end
-		if PILOT.yielding(t_now) then return true end
 		if ui.items:Get() and not at_door and dist_exit > 140 and t_now >= (run.door_boost_at or 0) then
 			local mana_now = NPC.GetMana(hero) or 0
 			for _, spd_name in ipairs({"item_phase_boots", "item_dc_boots_of_bearing", "item_boots_of_bearing", "item_ancient_janggo", "item_dc_mistwoods_striders", "item_spider_legs"}) do

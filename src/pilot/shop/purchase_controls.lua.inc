@@ -94,7 +94,10 @@ function B.manage_pins(money)
 			local owned_all, owned_real, missing_n = B.card_part_counts(o)
 			local eff_owned = math.max(owned_all, B.effective_owned_parts(o, counts))
 			local already_have = B.count_owned(o.item) > 0
-			local is_banned = B.NEVER_BUY[o.item] == true or B.excluded(o.item) or not B.allow_partial_aura(o, money)
+			local boot_br, od = B.owned_boot_branch(counts), ITEM_DATA[o.item]
+			local is_banned = B.NEVER_BUY[o.item] == true or B.excluded(o.item) or o.defer ~= nil
+				or (boot_br ~= nil and ((od and od.boots and not o.is_boots_upgrade) or B.is_wrong_boot_sibling(o.item, boot_br, counts)))
+				or not B.allow_partial_aura(o, money)
 			local is_curse_noncore = (o.aug_fit == "curse") and not o.is_core
 			local c_parent, _, c_depth, c_boot_p = B.core_part_of(o.item, v, counts)
 			local c_pair = B.owned_pair_upgrade(o.item, counts, v)
@@ -200,7 +203,7 @@ function B.manage_pins(money)
 			local unpin_why = nil
 			if o.pinned and (bot_pin or m.already_have) and not (m.is_save and not m.already_have) then
 				if m.already_have then unpin_why = "уже куплен"
-				elseif m.is_banned then unpin_why = "в бане"
+				elseif m.is_banned then unpin_why = (o.defer == "covered" and "уже выбран другой источник вампиризма") or ((o.defer ~= nil and o.defer ~= "user_ban") and "не подходит для этого этапа") or "в бане"
 				elseif m.is_curse_noncore then unpin_why = "проклятье"
 				elseif forced_unpin[o] == true then unpin_why = "лимит пинов"
 				elseif (not m.cap_ok) and not m.started_craft and not m.ach_keep then unpin_why = "лимит слотов"

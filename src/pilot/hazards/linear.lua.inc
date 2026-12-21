@@ -78,9 +78,16 @@ local function on_track_proj(data)
 		if not (Entity.IsHero(tgt) and is_ally_npc(tgt)) then return end
 	end
 	local spd = tonumber(data.moveSpeed) or 0
-	if spd < 50 then return end
 	local fn = tostring(data.fullName or data.name or "track")
 	local rule = match_rule(TRACK_RULES, fn:lower())
+	local brood = safe_uname(data.source) == "npc_dota_dark_carnival_broodmother"
+	local named, ab = false, nil
+	if brood and data.ability then named, ab = pcall(Ability.GetName, data.ability) end
+	if not named then ab = nil end
+	if spd < 50 and brood and (ab == "dark_carnival_broodmother_kidnap" or (not ab and rule and rule.pat == "broodmother_kidnap")) then
+		spd = KV_ABILITIES.dark_carnival_broodmother_kidnap.spd
+	end
+	if not spd or spd < 50 or spd ~= spd then return end
 	local sx, sy, sz
 	if data.sourceLoc then
 		sx, sy, sz = data.sourceLoc.x or 0, data.sourceLoc.y or 0, data.sourceLoc.z or 0
@@ -89,6 +96,13 @@ local function on_track_proj(data)
 		if ok_p and p then sx, sy, sz = p.x, p.y, p.z end
 	end
 	if not sx or not sy then return end
+	if not rule and brood then
+		local pos = Entity.GetAbsOrigin(tgt)
+		if ab == "dark_carnival_broodmother_kidnap" or (not ab and math.abs(spd - 1200) < 15 and pos and (pos.x - sx) ^ 2 + (pos.y - sy) ^ 2 <= 315 ^ 2) then
+			rule = match_rule(TRACK_RULES, "broodmother_kidnap")
+			fn = "broodmother_kidnap"
+		end
+	end
 	local t = gt_now()
 	local id = "trk:" .. tostring(data.handle or (math.floor(t * 1000) .. "_" .. math.floor(sx)))
 	active[id] = {

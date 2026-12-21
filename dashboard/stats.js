@@ -85,11 +85,12 @@ function parse(doc) {
   const j = journal(doc.log, round);
   const room = roomOf(Number(last.round ?? round) === round ? last.room : '') || j?.room || '';
   const items = (Array.isArray(run.items) ? run.items : []).map(x=>word(x,/^item_[a-z0-9_]+$/)).filter(Boolean).slice(0,9);
-  const dd = run.deaths.slice(-40).map(d=>[roomOf(d?.room),unit(d?.source),unit(d?.ability),word(d?.task,/^[a-z][a-z_]*$/,32),Number(d?.round)||0,Math.round(Number(d?.time))||0]);
+  const real = run.deaths.filter(d=>!(d?.minigame===true || d?.context==='minigame' || /^(bonus|sideshow|minigame)_/.test(String(d?.room||''))));
+  const dd = real.slice(-40).map(d=>[roomOf(d?.room),unit(d?.source),unit(d?.ability),word(d?.task,/^[a-z][a-z_]*$/,32),Number(d?.round)||0,Math.round(Number(d?.time))||0]);
   const key = word(run.key,/^[\w.:-]+$/,80);
   const id = createHash('sha256').update(JSON.stringify(key ? ['k',key] : [hero,run.started])).digest('hex');
   const ver = word(run.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20) || word(doc.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20);
-  const out = {id,at:new Date(at).toISOString().slice(0,16)+'Z',day:new Date(at).toISOString().slice(0,10),hero,level,round,room,result,deaths:run.deaths.length,ver,items,dd,it:timeline(run,items),dur:Math.round(Number(run.last))||0};
+  const out = {id,at:new Date(at).toISOString().slice(0,16)+'Z',day:new Date(at).toISOString().slice(0,10),hero,level,round,room,result,deaths:real.length,ver,items,dd,it:timeline(run,items),dur:Math.round(Number(run.last))||0};
   if (run.cfg && typeof run.cfg === 'object') {
     const cid = word(run.cfg.id,/^[0-9a-f]{8}$/,8);
     const cname = String(run.cfg.name || '').replace(/[\u0000-\u001f]/g,'').trim().slice(0,40);

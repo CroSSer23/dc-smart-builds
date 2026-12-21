@@ -84,7 +84,7 @@ local PARTICLE_RULES = {
 	{pat = "icicle_bomb_projectile",                       sh = "circle",    t = TIER_LETHAL, dt = "magic", r = 540, dly = 0.0, ttl = 2.1, linger = 0.25, dmax = 1350, cp_pos = 5, merge_calldown = true, ability = "dark_carnival_lich_automaton_icicle_bomb"},
 	{pat = "hoodwink_sharpshooter_range_finder",           sh = "capsule",   t = TIER_LETHAL, dt = "magic", w = 135, d = 3000, dly = 1.20, ttl = 4.0, dmax = 2520, cp_end = 1, static_beam = true, enemy_only = true, ally_hero = "hoodwink"},
 
-	{pat = "life_stealer_automaton/melee_swipe",           sh = "cone",      t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 500, ang = 0.70, dly = 0.35, ttl = 0.8, dmax = 460, ability = "dark_carnival_life_stealer_automaton_swipe"},
+	{pat = "life_stealer_automaton/melee_swipe",           sh = "cone",      t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 500, ang = 0.70, dly = 0.62, ttl = 0.8, dmax = 460, ability = "dark_carnival_life_stealer_automaton_swipe"},
 	{pat = "life_stealer_automaton/melee_bash",            sh = "circle",    t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 340, dly = 0.55, ttl = 1.0, dmax = 750},
 
 	{pat = "pugna_netherblast_pre",                        nether_pre = true, sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 250, dly = 1.50, dmax = 475, cp_rad = 1, enemy_only = true, ally_hero = "pugna", ability = "dark_carnival_pugna_automaton_nether_blast"},
@@ -200,7 +200,7 @@ local TRACK_RULES = {
 	{pat = "poison_touch", t = TIER_HEAVY, dt = "magic", dmax = 1400, ability = "dark_carnival_morphling_automaton_dazzle_poison_touch"},
 	{pat = "spark_wraith", t = TIER_LETHAL, dt = "magic", cc = true, dmax = 910, ability = "dark_carnival_morphling_automaton_arc_warden_spark_wraith"},
 	{pat = "dead_in_the_water", t = TIER_HEAVY, dt = "magic", cc = true, ability = "dark_carnival_tidehunter_automaton_dead_in_the_water"},
-	{pat = "broodmother_kidnap", t = TIER_HEAVY, dt = "magic", cc = true, ability = "dark_carnival_broodmother_kidnap"},
+	{pat = "broodmother_kidnap", t = TIER_HEAVY, dt = "phys", bkb = true, cc = true, ability = "dark_carnival_broodmother_kidnap"},
 	{pat = "chain_frost",         t = TIER_LETHAL, dt = "magic", anti_clump = 520, dmax = 1550, ability = "dark_carnival_lich_automaton_chain_frost_linear"},
 	{pat = "storm_bolt",          t = TIER_LETHAL, dt = "magic", cc = true, anti_clump = 300, dmax = 1100, ability = "dark_carnival_sven_automaton_storm_hammer"},
 	{pat = "storm_hammer",        t = TIER_LETHAL, dt = "magic", cc = true, anti_clump = 300, dmax = 1100, ability = "dark_carnival_sven_automaton_storm_hammer"},

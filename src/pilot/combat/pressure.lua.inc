@@ -164,6 +164,19 @@ function PILOT.yielding(t)
 	return t < (shared.dodge_until or 0) or t < (shared.cog_until or 0)
 end
 
+function PILOT.clown_swarm(units, x, y, hp)
+	if hp >= 0.6 then return false end
+	local n = 0
+	for _, u in ipairs(units) do
+		if u.name == "npc_dota_cogliacci_box_clown" and u.visible ~= false and not u.decoy and (u.hp or 1) > 0
+			and fight.dist(x, y, u.x + (u.vx or 0) * 0.18, u.y + (u.vy or 0) * 0.18) < 450 then
+			n = n + 1
+			if n >= 4 or (hp < 0.45 and n >= 3) then return true end
+		end
+	end
+	return false
+end
+
 function PILOT.pack_contact(hero, units, pos, target, t, hp)
 	if hp < 0.44 or not target or target.prio_destroy then return false end
 	local key = hero_key(hero):gsub("_dc$", "")

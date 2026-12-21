@@ -133,7 +133,11 @@ function history.OnUpdate()
 	if type(shared.round_num) == "number" and shared.round_num > 0 then
 		current.max_round = math.max(current.max_round or 0, shared.round_num)
 	end
-	if alive and was_alive == false and #current.deaths > 0 then current.deaths[#current.deaths].revived = true end
+	if alive and was_alive == false and #current.deaths > 0 then
+		local d = current.deaths[#current.deaths]
+		local ok_l, lives = pcall(hud_lives)
+		d.revived, d.lives_after = true, ok_l and lives or nil
+	end
 	current.difficulty = stats.difficulty or current.difficulty
 	if current.round ~= shared.round_num then
 		current.round = shared.round_num
@@ -171,7 +175,7 @@ function history.OnGameEnd()
 	end
 	my_hero, gr_proxy, current.reloaded = nil, nil, nil
 	local now = os.clock()
-	deadline, accept_at, next_result = now + 12, now + 2.2, now + 0.65
+	deadline, accept_at, next_result = now + 30, now + 2.2, now + 0.65
 	current.result = "unknown"
 	checkpoint()
 	current.result = "active"

@@ -112,7 +112,7 @@ function hb.tech_sticky(hero, ctx, ab, risk, mana, cap, t)
 	local jump = hb.tech_flight(hero, t)
 	if jump and jump.exit then return end
 	local eta = jump and math.max(0, jump.land - t) or 0
-	local delay = hb.kv(ab, "countdown", 1.5) + fight.cast_delay(ab, 0)
+	local delay = hb.kv(ab, "countdown", 1.5) + (Ability.GetCastPoint(ab, false) or 0)
 	local valid, focus = {}, nil
 	for _, u in ipairs(ctx.units) do
 		if hb.tech_viable(u, t, delay) and not (jump and dist(jump.x, jump.y, u.x + (u.vx or 0) * eta, u.y + (u.vy or 0) * eta)
@@ -188,7 +188,7 @@ function fight.techies_depart(hero, goal, t, tag, allow_fn, check)
 	local range = hb.ab_range(hero, ab, 1000)
 	local medic = fight.has_relic(hero, "medic_spring")
 	if medic then range = math.max(range, 1400 + (NPC.GetCastRangeBonus(hero) or 0)) end
-	local cp = fight.cast_delay(ab, 1)
+	local cp = Ability.GetCastPoint(ab, false) or 1
 	local lead = (medic and math.min(cp, 0.35) or cp) + hb.kv(ab, "duration", 0.75)
 	local speed = math.max(1, NPC.GetMoveSpeed(hero) or 300)
 	local turn = 0.16
@@ -225,7 +225,7 @@ function hb.tech_blast(hero, ctx, ab, risk, mana, cap, t)
 	local medic = fight.has_relic(hero, "medic_spring")
 	local range = hb.ab_range(hero, ab, 1000)
 	if medic then range = math.max(range, 1400 + (NPC.GetCastRangeBonus(hero) or 0)) end
-	local prep = fight.cast_delay(ab, 1)
+	local prep = math.max(0, Ability.GetCastPoint(ab, false) or 1)
 	local lead = hb.kv(ab, "duration", 0.75) + (medic and math.min(prep, 0.35) or prep)
 	local x, y, _, n = fight.best_circle(hx, hy, ctx.units, radius - 24, range, lead, ctx.focus, true, lead)
 	local rescue = false
@@ -275,7 +275,7 @@ end
 function hb.tech_mad(hero, ctx, ab, risk, mana, cap, t)
 	if ctx.dodge_pending or ctx.dodge_only or ctx.exit_rush or ctx.kiting or ctx.trapped
 		or risk < 0.56 or not has(hb.ab_beh(ab), B_POINT) or not hb.ready_ok(hero, ab, ctx) then return end
-	local cp = math.max(0.7, fight.cast_delay(ab, 1))
+	local cp = math.max(0.7, Ability.GetCastPoint(ab, false) or 1)
 	local p = hb.tmad
 	if (ctx.max_cast_point and cp > ctx.max_cast_point) or (p and p.hero == hero and t >= p.at and t < p.at + p.cp + 0.35) then return end
 	local hx, hy = origin(hero)

@@ -147,7 +147,7 @@ function B.try_auto_socket_loose(sync_only)
 		repeat
 			B.loose_pick.n = B.loose_pick.n + 1
 			mode = ({"net", "gear", "cell"})[B.loose_pick.n]
-		until not mode or (mode == "net" and affix) or (mode ~= "net" and sock.panel)
+		until not mode or (mode == "net" and affix and ((B.loose_miss or {})[Entity.GetIndex(affix)] or 0) == 0) or (mode ~= "net" and sock.panel)
 		if not mode then
 			Log.Write("[Build] Loose affix prompt unanswered, closing socket grid")
 			B.loose_grid_since = nil

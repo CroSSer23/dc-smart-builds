@@ -25,7 +25,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		end
 	end
 	local hx, hy = pos.x, pos.y
-	if not exit_rush and spot.active and spot.best and ui.spotlight and ui.spotlight:Get()
+	if not exit_rush and not (shared.dc_dodger_native_active and shared.dc_spotlight_active)
+		and spot.active and spot.best and ui.spotlight and ui.spotlight:Get()
 		and not spot.point_inside(hx, hy, 40) then
 		local sl = spot.best
 		local sm = run.spot_mv
@@ -331,6 +332,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local overwhelm = melee_near > limit * ((boss_fight_mode and (careful and 5.2 or 6.8)) or (careful and 3.6 or 4.6)) * bold
 		and (hp < (careful and 0.78 or 0.72) or adjacent >= limit * 0.85)
 	local evade = (runs and (overwhelm or late_crowd)) or run.survive_boss
+		or (not (exit_rush or is_rooted or fight.brawl) and PILOT.clown_swarm(units, hx, hy, hp))
 	if evade then buffer = math.max(buffer or 0, 180 + 150 * (1 - hp)) end
 	local pinched = (adjacent >= (careful and 1.4 or 1.6) and hp < (careful and 0.58 or 0.52)) or (adjacent >= (careful and 2.1 or 2.3) and hp < (careful and 0.78 or 0.72)) or (close_melee > limit * 1.05 and hp < 0.30)
 	if pinched then
@@ -342,6 +344,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		and not is_rooted and not run.in_airlock and not run.dialog and not NPC.IsStunned(hero)
 		and not (run.encounter or ""):find("^bonus_") and t >= (run.hazard_hold or 0)
 		and t - (run.revived or -99) >= 3 and spot.point_hazard(hx, hy) < 0.25
+		and not (door_left or wants("DefeatBoss") or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending)
+		and (not shared.danger_at or (shared.danger_at(hx, hy) or 0) <= 0.25)
 		and PILOT.pack_contact(hero, units, pos, target, t, hp) then
 		evade, pinched, buffer, kiting_now = false, false, nil, false
 		shared.kiting_until = t
@@ -371,7 +375,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		end
 	end
 	local pump = (fight.brawl and hp >= 0.55)
-		or (boss_fight_mode and hp >= (careful and 0.45 or 0.28)
+		or (boss_fight_mode and hp >= 0.45
 			and (Entity.GetHealth(hero) or 0) > 1.6 * ((t - (run.burst_t or -99) < 10) and (run.burst_v or 0) or 0))
 	local pump_target = target
 	if pump_target and pump_target.decoy and boss_tgt and pump_target ~= run.coffin_tgt then pump_target = boss_tgt end

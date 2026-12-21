@@ -137,6 +137,8 @@ local function auto_buy()
 			if ce and ce.item and not ce.unknown then
 				B.craft_ok = B.craft_ok or {}
 				B.craft_ok[ce.item] = true
+				B.craft_way = B.craft_way or {}
+				B.craft_way[ce.item] = buyer.way
 				if B.craft_fail then B.craft_fail[ce.item] = nil end
 			end
 			local rr_c = shop.specials and shop.specials.reroll
@@ -247,7 +249,7 @@ local function auto_buy()
 					buyer.card_fail[fk] = true
 				end
 				if buyer.key == "life:0" then buyer.misses = math.max(0, buyer.misses - 2) end
-				if cf_item then B.craft_fail = B.craft_fail or {} B.craft_fail[cf_item] = (B.craft_fail[cf_item] or 0) + 1 end
+				if cf_item then B.craft_fail = B.craft_fail or {} B.craft_fail[cf_item] = (B.craft_fail[cf_item] or 0) + 1 if B.craft_way then B.craft_way[cf_item] = nil end end
 				buyer.way = 1
 				buyer.active = nil
 			elseif buyer.active then

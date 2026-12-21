@@ -322,7 +322,7 @@
 	if sh_act then sh_act.shop_active_at = t end
 
 	local key = pick_key(pick)
-	if key ~= buyer.key then buyer.way = 1 end
+	if key ~= buyer.key then buyer.way = (pick.kind == "craft" and B.craft_way and B.craft_way[pick.item]) or 1 end
 	buyer.key = key
 	if pick.parts and pick.slot ~= nil then
 		local is_part_step = (pick.kind == "part")

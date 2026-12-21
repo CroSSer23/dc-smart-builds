@@ -91,6 +91,7 @@
 		walk_to(exit_goal, false)
 		return true
 	elseif roshan_live and roshan_dist < 760 then
+		if PILOT.yielding(now()) then return true end
 		local esc_pt = plates.roshan_escape_pt(pos, nil, roshan_pos)
 		if esc_pt then
 			set_task("backstage")

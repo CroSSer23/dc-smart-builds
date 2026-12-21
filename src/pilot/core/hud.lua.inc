@@ -131,7 +131,9 @@ local function draw_hud()
 	end
 	if show_eco and y + 16 <= lim then pcall(hud_eco, info, y, W) end
 	local fy = h - 26
-	if HUD.since then
+	if st.dc_twin then
+		text(F.w500, 12, fit(F.w500, 12, T("Загружен dark_carnival.lua", "dark_carnival.lua loaded"), W - 130), 16, fy, N.WARN)
+	elseif HUD.since then
 		local t = math.floor(os.clock() - HUD.since)
 		text(F.w500, 12, T("В работе ", "Running ") .. string.format("%02d:%02d", math.floor(t / 60), t % 60), 16, fy, N.DIM)
 	end
@@ -170,6 +172,16 @@ function window.OnFrame()
 	if os.clock() >= (st.lbl_next or 0) then
 		st.lbl_next = os.clock() + 0.5
 		pcall(dodger_label)
+		if not st.dc_twin and os.clock() >= (st.dc_twin_at or 0) then
+			st.dc_twin_at = os.clock() + 5
+			for _, page in ipairs({"Autoplay", "Бот"}) do
+				local okf, w = pcall(Menu.Find, "Miscellaneous", "Other", "Dark Carnival", page, "Compatibility", "Yield to Manual Clicks")
+				if okf and w and not st.dc_twin then
+					st.dc_twin = true
+					Log.Write("[CarnivalPilot] warning: dark_carnival.lua is loaded together with Carnival Pilot, both scripts can send orders")
+				end
+			end
+		end
 		if PAGES.sync_folds then pcall(PAGES.sync_folds) end
 	end
 	local okh, errh = pcall(draw_hud)

@@ -11,7 +11,7 @@ local SPEED_KEYS = {"speed", "projectile_speed", "arrow_speed", "wave_speed", "d
 local SKIP = {"_stop$", "_release$", "_end$", "_cancel$", "^kunkka_return", "return_chakram", "return_twisted_chakram", "^invoker_quas", "^invoker_wex",
 	"^invoker_exort", "^invoker_invoke", "ghost_walk", "^mirana_invis", "switch_weapons", "timber_chain", "minefield_sign",
 	"companion_run", "crystal_clone", "^hoodwink_sharpshooter", "switch_stance", "^mirana_leap", "^dark_carnival_respawn$",
-	"keeper_of_the_light_recall", "largo_song", "amphibian_rhapsody", "bullbelly", "hotfeet", "island_elixir", "good_vibrations", "kez_shodo_sai", "mars_bulwark"}
+	"keeper_of_the_light_recall", "largo_song", "amphibian_rhapsody", "bullbelly", "hotfeet", "island_elixir", "good_vibrations", "kez_shodo_sai", "mars_bulwark", "dawnbreaker_converge"}
 local SAVES = {
 	shallow_grave = true, false_promise = true, frost_shield = true, press_the_attack = true, dark_seer_surge = true,
 	marci_bodyguard = true, shadow_wave = true, cold_embrace = true, solar_guardian = true, time_lapse = true,
@@ -158,6 +158,9 @@ function fight.spell_info(ability)
 		info.kind = "line"
 		info.width = math.max(info.width, 300)
 		info.length = math.max(info.length, info.range, 600)
+		return remember(info)
+	elseif ability_name:find("sniper_take_aim", 1, true) then
+		info.kind = "take_aim"
 		return remember(info)
 	elseif ability_name:find("focusfire", 1, true) and not ability_name:find("cancel", 1, true) then
 		info.kind = "focusfire"

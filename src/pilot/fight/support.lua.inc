@@ -97,13 +97,6 @@ function hb.mana_pick(hero, rng, self_cap, ally_cap, amount)
 	end
 	return best
 end
-function hb.cm_mana(hero, ctx, allow_fn)
-	local aura = hb.find_ab(hero, {"crystal_maiden_brilliance_aura_dc"}, allow_fn)
-	if not (aura and hb.ready_ok(hero, aura, ctx) and has(hb.ab_beh(aura), B_UNIT)) then return false end
-	local a = hb.mana_pick(hero, hb.ab_range(hero, aura, 800), 0.72, 0.55, special(aura, {"mana_restore", "bonus_mana", "mana"}))
-	if a then return hb.cast_tgt(aura, a, ctx) end
-	return false
-end
 hb.SUPPORT = {
 	dazzle = function(hero, ctx, allow_fn)
 		local sg = hb.find_ab(hero, {"dazzle_shallow_grave_dc", "dazzle_shallow_grave"}, allow_fn)

@@ -4,7 +4,7 @@ local function has_flag(flags, bit) return math.floor(flags / bit) % 2 == 1 end
 spot.boss_blocked_spells = {
 	crystal_maiden_freezing_field = true, keeper_of_the_light_illuminate = true,
 	keeper_of_the_light_spirit_form_illuminate = true,
-	sniper_take_aim = true, snapfire_mortimer_kisses = true, spirit_breaker_nether_strike = true,
+	snapfire_mortimer_kisses = true,
 	oracle_fortunes_end = true,
 	kunkka_x_marks_the_spot = true, mars_arena_of_blood = true, hoodwink_sharpshooter = true,
 }
@@ -23,8 +23,9 @@ local function spell_user_enabled(ab)
 	if not sc or tc >= sc[1] then sc = {tc + 1} PILOT.spell_cfg = sc end
 	local v = sc[name]
 	if v == nil then
-		local ok, r = pcall(Config.ReadInt, "dc_combo", "spell:" .. name, 1)
-		v = not ok or r ~= 0
+		local key, default = fight.spell_setting(name)
+		local ok, r = pcall(Config.ReadInt, "dc_combo", key, default)
+		if ok and r ~= nil then v = r ~= 0 else v = default == 1 end
 		sc[name] = v
 	end
 	return v
@@ -59,13 +60,15 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	local plan_entry = HERO_PLAN[hero_key(hero)]
 	local is_caster = not (plan_entry and plan_entry.attacker)
 	opts = opts or {}
-	local focus
+	local intended = run.focus or (run.last_move and run.last_move.attack_target)
+	local reach = fight.engage_radius[(NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")] or 700
+	local focus, best = nil, -math.huge
 	for _, u in ipairs(units) do
-		if u.hero and (not focus or fight.dist(hx, hy, u.x, u.y) < fight.dist(hx, hy, focus.x, focus.y)) then focus = u end
-	end
-	if not focus and run.last_move and run.last_move.attack_target then
-		for _, u in ipairs(units) do
-			if u.npc == run.last_move.attack_target then focus = u end
+		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
+			local d = fight.dist(hx, hy, u.x, u.y)
+			local close = d <= reach and fight.dist(hx, hy, u.x + (u.vx or 0) * 0.25, u.y + (u.vy or 0) * 0.25) <= reach + 60
+			local score = (u.weight or 1) + (u.hero and 2 or 0) + (close and 3 or 0) + (intended and u.npc == intended and 0.65 or 0) - d / reach
+			if score > best then best, focus = score, u end
 		end
 	end
 	focus = focus or fight.nearest(hx, hy, units)
@@ -79,6 +82,12 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	ctx.wave_age = run.stage_start_at and math.max(0, now() - run.stage_start_at)
 	ctx.strict_unit_range = true
 	ctx.max_cast_point = opts.max_cp
+	local dpend = shared.dc_dodger_pending
+	if dpend then
+		ctx.free_window = type(dpend) == "table" and dpend.free_window or 0
+		local lim = math.max(0, ctx.free_window - 0.06)
+		ctx.max_cast_point = ctx.max_cast_point and math.min(ctx.max_cast_point, lim) or lim
+	end
 	ctx.snap_in_range, ctx.snap_shot, ctx.snap_volley = opts.snap_in_range, opts.snap_shot, opts.snap_volley
 	ctx.trapped = opts.trapped == true
 	ctx.no_dash = opts.no_dash == true
@@ -107,6 +116,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			or (wants("Survive") and (phase_left() or 90) <= 7)
 	end
 	if hkl:find("gyrocopter", 1, true) or hkl:find("sniper", 1, true) then
+		if ctx.spotlight and run._dodger and run._dodger.recentering then return false end
 		ctx.stage_test = function(npc, name)
 			local nm = name
 			if (not nm or nm == "") and npc and Entity.IsEntity(npc) then nm = NPC.GetUnitName(npc) end
@@ -169,6 +179,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		end
 	end
 	if is_bex and fight.bex_step then
+		if ctx.spotlight and run._dodger and run._dodger.recentering then return false end
 		local bex_state, bex_cp = fight.bex_step(hero, ctx)
 		if bex_state == "cast" then
 			run.next_order = now() + math.max(0.10, (bex_cp or 0.2) + 0.08)
@@ -179,7 +190,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	if not largo_in_song and not is_invoker and not is_bex and now() >= (shared.dodge_until or 0) + 0.3 then
 	local hb_fired, hb_cp, hb_inst = fight.hero_brain_step(hero, ctx, spell_user_enabled)
 	if not hb_fired and run._is_axe and ctx.axe_gather and not opts.kiting and not run.swing
-		and not ctx.dodge_pending and not ctx.exit_rush and not shared.dc_spotlight_active and not shared.dc_dodger_pending then
+		and not ctx.dodge_pending and not ctx.exit_rush and not ctx.spotlight and not shared.dc_dodger_pending then
 		local p = Entity.GetAbsOrigin(hero)
 		local dest = Vector(ctx.axe_gather.x, ctx.axe_gather.y, p.z)
 		if clear_line(p, dest) and plates.clear_line_wide(p, dest, 20) and move_to(dest, false) ~= false then
@@ -261,8 +272,9 @@ function fight.defensive_pass(hero, ctx)
 	for _, ab in ipairs(fight.hero_spells(hero)) do
 		if not spell_user_enabled(ab) then goto continue end
 		local flags = Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab, true) or 0
+		if has_flag(flags, 128) then goto continue end
 		local info = fight.spell_info(ab)
-		local cp = fight.cast_delay(ab, 0)
+		local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 		local no_turn = has_flag(flags, NO_TARGET) and (has_flag(flags, IMMEDIATE) or cp <= 0.05)
 		local self_quick = info and (info.kind == "save" or info.kind == "self") and cp <= 0.22
 		if info and ((no_turn and (info.kind == "around" or info.kind == "buff" or info.kind == "toggle")) or self_quick) then
@@ -283,8 +295,11 @@ function PILOT.cog_hit(hero, t)
 	local pos = Entity.GetAbsOrigin(hero)
 	if not pos or (shared.danger_at and (shared.danger_at(pos.x, pos.y) or 0) > 0) then return false end
 	local ar = (NPC.GetAttackRange(hero) or 150) + (NPC.GetHullRadius(hero) or 24)
+	local foes = fight.enemies(hero, pos, 3400)
+	local hp = hp_frac(hero)
+	if hp < 0.5 or PILOT.clown_swarm(foes, pos.x, pos.y, hp) then return false end
 	local clown, cd, boss = nil, math.huge, nil
-	for _, u in ipairs(fight.enemies(hero, pos, 3400)) do
+	for _, u in ipairs(foes) do
 		local nm = u.name or ""
 		local d = fight.dist(pos.x, pos.y, u.x, u.y)
 		if nm:find("box_clown", 1, true) then
@@ -357,6 +372,10 @@ local function dodge_cast(hero)
 		ctx.max_cast_point = 0.03
 		if fight.axe_spin(hero, ctx, spell_user_enabled, true) then return end
 	end
+	if hero_key(hero):gsub("_dc$", "") == "dark_seer" then
+		ctx.max_cast_point = 0.03
+		if fight.hero_brain_step(hero, ctx, spell_user_enabled) then return end
+	end
 
 	if hero_key(hero):lower():find("largo", 1, true) ~= nil and fight.largo_step and not fight.largo_between_rounds(run) then
 		ctx.enabled, ctx.max_cast_point = spell_user_enabled, 0.03
@@ -380,7 +399,7 @@ local function dodge_cast(hero)
 			if adj <= (is_caster and 3.0 or 1.8) then
 				ctx.max_cast_point = is_caster and 0.30 or 0.20
 				for _, ab in ipairs(fight.hero_spells(hero)) do
-					if spell_user_enabled(ab) and fight.cast_spell(ab, ctx) then
+					if spell_user_enabled(ab) and not (fight.hb_owned and fight.hb_owned[Ability.GetName(ab) or ""]) and fight.cast_spell(ab, ctx) then
 						run.next_fast_dodge_cast = t + 0.55
 						log("cast", Ability.GetName(ab), "on the run")
 						return

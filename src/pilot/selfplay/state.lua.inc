@@ -147,6 +147,22 @@ function run.jr_room(prev, cur)
 	run.jr = nil
 	if cur ~= "" and shared.journal ~= false then
 		run.jr = {t0 = t, task_at = t, tt = {}, src = {}, dmg = 0, idle = 0, deaths = 0, g0 = run.jr_gold()}
+		pcall(function()
+			local hero = Heroes.GetLocal()
+			if not (hero and Entities.Contains(hero)) then return end
+			local cds = {}
+			for i = 0, 23 do
+				local ab = NPC.GetAbilityByIndex(hero, i)
+				if ab and Ability.GetLevel(ab) > 0 and Ability.GetCooldown(ab) > 0 then cds[#cds + 1] = string.format("%s %.0f", Ability.GetName(ab), Ability.GetCooldown(ab)) end
+			end
+			for i = 0, 5 do
+				local it = NPC.GetItemByIndex(hero, i)
+				if it and Ability.GetCooldown(it) > 0 then cds[#cds + 1] = string.format("%s %.0f", Ability.GetName(it), Ability.GetCooldown(it)) end
+			end
+			log("j_enter", cur, "round", tostring(shared.round_num or "?"),
+				string.format("hp %.2f mana %.2f", Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero)), NPC.GetMana(hero) / math.max(1, NPC.GetMaxMana(hero))),
+				"| cd:", table.concat(cds, ", "))
+		end)
 	end
 end
 

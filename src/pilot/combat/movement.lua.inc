@@ -21,7 +21,7 @@
 	end
 
 	local allow_mul = easy_pack and (careful and 1.25 or 1.55)
-		or (boss_fight_mode and (careful and 2.0 or 3.0))
+		or (boss_fight_mode and hp >= 0.45 and (careful and 2.0 or 3.0))
 		or (hp >= (careful and 0.82 or 0.78) and (careful and 1.15 or 1.30))
 		or (hp >= 0.45 and (careful and 0.92 or 1.04))
 		or (careful and 0.78 or 0.92)
@@ -117,6 +117,52 @@
 	if not (trapped or is_rooted or exit_rush) and hp > 0.42 and fight.aw_rune_spawn_t and t >= fight.aw_rune_spawn_t and t - fight.aw_rune_spawn_t < 7
 		and plates.grab_nearby_rune(hero, kiting_now and 240 or 560, {in_spot = spot.active, avoid_mobs = true}) then return true end
 	if attack_cast() or pending_attack then return true end
+	if shared.dc_dodger_native_active and shared.dc_spotlight_active and run._dodger then
+		local dd = run._dodger
+		local focus_sp = (not (target and target.prio_destroy) and boss_tgt and fight.volley_target(boss_tgt, true) and boss_tgt) or target or boss_tgt or nearest
+		local hit
+		if focus_sp and focus_sp.visible ~= false and focus_sp.npc then
+			local action, dest = dd.spotlight_action(hero, focus_sp.x, focus_sp.y, focus_sp.npc)
+			if action == "move" and dest and not is_rooted then return move(dest.x, dest.y, "approach") end
+			if action == "attack" then
+				if not ready then
+					set_task("fight")
+					return true
+				end
+				hit = focus_sp
+			end
+		end
+		if not hit and ready then
+			for _, u in ipairs(units) do
+				if u ~= focus_sp and fight.volley_target(u, true) and fight.dist(hx, hy, u.x, u.y) <= range + (u.hull or 24) - 8
+					and dd.spotlight_action(hero, u.x, u.y, u.npc) == "attack" then
+					hit = u
+					break
+				end
+			end
+		end
+		if hit then
+			set_task("fight")
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, hit.npc)
+			if issued == true and not redirected then
+				run.swing = {target = hit.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, hit.npc) + point + 0.05}
+				run.last_shot, run.spot, run.mv = t, nil, nil
+			end
+			return true
+		end
+		if dd.recentering then
+			set_task("dc_dodge", "spotlight_entry")
+			return true
+		end
+		local sz = dd.light_source
+		if sz and (sz.vx or 0) ^ 2 + (sz.vy or 0) ^ 2 <= 45 * 45 and NPC.IsRunning(hero) and t >= (run.light_stop_at or 0) then
+			run.light_stop_at = t + 0.20
+			order(ORDER.DOTA_UNIT_ORDER_HOLD_POSITION)
+			run.last_move = nil
+		end
+		set_task("spotlight_in")
+		return true
+	end
 	if boss_fight_mode and boss_tgt and target == boss_tgt and not evade and not pinched
 		and hp >= 0.25 and blocked < 9 and allowance > 0 and not goal
 		and threatened <= allowance * 1.35 + (boss_tgt.threat or 0) then
@@ -151,6 +197,23 @@
 	end
 
 	local here_haz = (shared.dc_dodger_native_active == true) and 0 or spot.point_hazard(hx, hy, t)
+	if target and ranged and hp >= 0.48 and adjacent == 0 and threatened <= allowance
+		and not (goal or door_left or run.guard_zone or evade or pinched or trapped
+			or run.minigame or run.flee_lock or boss_tgt or spot.active
+			or shared.dc_dodger_pending or shared.dc_spotlight_active or target.closing)
+		and (NPC.HasModifier(hero, "modifier_gyrocopter_flak_cannon")
+			or NPC.HasModifier(hero, "modifier_gyrocopter_flak_cannon_dc")
+			or fight.has_relic(hero, "gatling_core"))
+		and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED)
+		and fight.dist(hx, hy, target.x + (target.vx or 0) * 0.28, target.y + (target.vy or 0) * 0.28) <= range + (target.hull or 0)
+		and spot.point_hazard(hx, hy, t) < 0.25 then
+		if ready then return shoot() end
+		if not NPC.IsRunning(hero) and run.last_shot and t >= run.last_shot and t - run.last_shot <= spa + 0.18 then
+			set_task("fight")
+			run.mv, run.spot = nil, nil
+			return true
+		end
+	end
 	if trapped then run.flee_lock = nil end
 	local lk = run.flee_lock
 	if lk then

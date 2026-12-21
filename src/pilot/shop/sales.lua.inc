@@ -43,21 +43,30 @@ end
 
 function B.try_swap_weak_slot(money, final_s, t)
 	if buyer.sale or buyer.sale_blocked or buyer.tool_job or buyer.socket then return false end
-	local min_gold = final_s and 4500 or 6500
-	if (money or 0) < min_gold then return false end
 	if (buyer.swaps or 0) >= 2 or t < (buyer.next_swap_t or 0) then return false end
 	local st = shop.state
 	local cap = B.max_items_cap()
 	if not st or B.owned_cap_count(st) < cap then return false end
-	for _, cr in ipairs((shop.specials and shop.specials.crafts) or {}) do
-		local ck = (cr.item or cr.kind or "?") .. ":" .. tostring(cr.slot or cr.index or 0)
-			if not buyer.skip[ck] and cr.cost and cr.cost >= 0 and money >= cr.cost and not buyer.craft_disabled then
-			return false
-		end
-	end
 	local hero = Heroes.GetLocal()
 	local player = Players and Players.GetLocal and Players.GetLocal() or nil
 	if not (hero and player and Entity.IsEntity(hero) and Entity.IsAlive(hero)) then return false end
+	local rich = (money or 0) >= (final_s and 4500 or 6500)
+	local junk = false
+	for slot = 0, 8 do
+		local it = NPC.GetItemByIndex(hero, slot)
+		local nm = it and Entity.IsEntity(it) and Ability.GetName(it)
+		if nm and B.EARLY_JUNK[nm] and B.is_cap_item(nm, it) then junk = true break end
+	end
+	if not (rich or (junk and (money or 0) >= 2500)) then return false end
+	local craft_used = {}
+	if not buyer.craft_disabled then
+		for _, cr in ipairs((shop.specials and shop.specials.crafts) or {}) do
+			local ck = (cr.item or cr.kind or "?") .. ":" .. tostring(cr.slot or cr.index or 0)
+			if not buyer.skip[ck] and cr.cost and cr.cost >= 0 and money >= cr.cost then
+				for _, cn in ipairs(cr.consumed or {}) do craft_used[cn] = true end
+			end
+		end
+	end
 
 	local best_card, best_cs = nil, -math.huge
 	local free_now = B.free_total_slots()
@@ -73,7 +82,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 			local full_c = B.item_cost(o.item, need_g)
 			local mult = o.mult or 0
 			local curse_bad = (o.aug_fit == "curse") and not o.is_core
-			if (not is_dup_boot) and (not curse_bad) and full_c >= 3800 and need_g > 0 and money >= need_g
+			if (not is_dup_boot) and (not curse_bad) and not o.defer and (full_c >= 3800 or junk) and need_g > 0 and money >= need_g
 				and mult >= 1.05 and B.all_parts_buyable(o) then
 				local _, _, _, non_rec_miss = B.card_part_counts(o)
 				local req_slots = math.max(1, non_rec_miss or 1)
@@ -115,15 +124,15 @@ function B.try_swap_weak_slot(money, final_s, t)
 				local oc = B.item_cost(nm, (ok_c and tonumber(ic)) or 1500)
 				local used_by_card = B.is_part_of and B.is_part_of(nm, best_card.item, 1)
 				local filled = filled_by_slot[slot] or 0
-				if (not is_boot) and (not used_by_card) and oc < 2400 and filled <= 1 then
+				if (not is_boot) and (not used_by_card) and not craft_used[nm] and oc < 2400 and filled <= 1 then
 					local wrong_boot = B.is_wrong_boot_sibling(nm, boot_br, shop.counts)
 					local dup_base = B.has_finished_parent_of(nm, shop.counts) ~= nil
 					local is_raw = B.is_raw_component(nm)
 					local is_junk = B.EARLY_JUNK[nm] == true
 					local pri = nil
-					if (wrong_boot or dup_base) and new_c >= 3800 then
+					if rich and (wrong_boot or dup_base) and new_c >= 3800 then
 						pri = 5000 - filled * 800 - oc
-					elseif (is_raw or is_junk) and oc <= 1500 and filled == 0 then
+					elseif (is_junk or (rich and is_raw and new_c >= 3800)) and oc <= 1500 and filled == 0 then
 						pri = 4200 - oc
 					elseif (is_raw or is_junk) and oc <= 1400 and filled == 1 and money >= 9000 and new_c >= oc + 3000 then
 						pri = 3000 - oc

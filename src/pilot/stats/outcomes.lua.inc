@@ -94,6 +94,13 @@ function history.OnEntityHurt(data)
 	last_hit = hit
 end
 
+function history.OnEntityKilled(data)
+	if not current or not data or not data.target or not Entities.Contains(data.target) or not Entity.IsNPC(data.target) then return end
+	if NPC.GetUnitName(data.target) == "npc_dota_boss_cogliacci" and (shared.run.encounter or ""):find("cogliacci_transformed", 1, true) then
+		current.final_kill = true
+	end
+end
+
 local function snapshot(run, hero, t)
 	local nearby
 	local ok_n, near = pcall(NPCs.InRadius, Entity.GetAbsOrigin(hero), 900, Entity.GetTeamNum(hero), Enum.TeamType.TEAM_ENEMY)
@@ -111,6 +118,34 @@ local function snapshot(run, hero, t)
 	}
 end
 
+local function hud_lives()
+	local hud = Panorama.GetPanelByName("DotaHud", false)
+	local root = hud and hud:FindChildTraverse("PlayerPortraits")
+	if not root then return end
+	for i = 0, root:GetChildCount() - 1 do
+		local p = root:GetChild(i)
+		if p and p:IsValid() and p:HasClass("LocalPlayer") then
+			local filled, total = 0, 0
+			local function walk(q, depth)
+				for j = 0, q:GetChildCount() - 1 do
+					local c = q:GetChild(j)
+					if c and c:IsValid() then
+						if c:HasClass("LifeHeart") then
+							total = total + 1
+							if not (c:HasClass("Missing") or c:HasClass("Empty") or c:HasClass("Lost") or c:HasClass("Broken")) then filled = filled + 1 end
+						elseif depth < 14 then
+							walk(c, depth + 1)
+						end
+					end
+				end
+			end
+			walk(p, 0)
+			if total == 0 then return end
+			return p:HasClass("OutOfLives") and 0 or filled
+		end
+	end
+end
+
 local function record_death(t)
 	local death = {}
 	if sample and t >= sample.t and t - sample.t <= 1 then
@@ -122,6 +157,17 @@ local function record_death(t)
 	end
 	death.context = death.blocked and "blocked" or death.exit and "exit" or death.boss and "boss"
 		or (death.nearby or 0) >= 6 and "crowd" or (death.nearby or 0) > 0 and "combat" or "unknown"
+	local room = tostring(death.room or shared.run.encounter or "")
+	if room:find("^bonus_") or room:find("^sideshow_") or room:find("^minigame_") then death.minigame, death.context = true, "minigame" end
+	local team, party, up = Entity.GetTeamNum(my_hero), 1, 0
+	for _, a in ipairs(Heroes.GetAll() or {}) do
+		if a ~= my_hero and Entities.Contains(a) and Entity.GetTeamNum(a) == team and not NPC.IsIllusion(a) then
+			party = party + 1
+			if Entity.IsAlive(a) then up = up + 1 end
+		end
+	end
+	local ok_l, lives = pcall(hud_lives)
+	death.party, death.allies, death.lives = party, up, ok_l and lives or nil
 	local ring = shared.dbg_ring
 	if ring and ring.n > 0 then
 		local recent = {}
@@ -153,8 +199,12 @@ end
 local function conclude()
 	if current.final_boss then resolve("win", "final boss")
 	elseif loss_source then resolve("loss", loss_source)
+	elseif current.final_kill then resolve("win", "final boss kill")
 	elseif post_seen and current.post_dead then resolve("loss", "post_game dead")
-	else finish("unknown") end
+	else
+		Log.Write("[CarnivalPilot] run result unknown (post_game " .. tostring(post_seen) .. ", post_dead " .. tostring(current.post_dead) .. ", round " .. tostring(current.round) .. ")")
+		finish("unknown")
+	end
 end
 
 function history.OnFrame()
@@ -164,6 +214,13 @@ function history.OnFrame()
 		if now >= deadline then conclude() return end
 		if now < next_result then return end
 		next_result = now + 0.85
+		if not post_seen and Engine.IsInGame() and GameRules.GetGameState() == Enum.GameState.DOTA_GAMERULES_STATE_POST_GAME then
+			post_seen = true
+			if current.post_dead == nil then
+				local hp = Heroes.GetLocal()
+				current.post_dead = not (hp and Entities.Contains(hp) and Entity.IsAlive(hp))
+			end
+		end
 		local ok, result = pcall(post_result, true)
 		if ok and result == "win" then resolve(result, "late panel")
 		elseif ok and result == "loss" then loss_source = "late panel" end

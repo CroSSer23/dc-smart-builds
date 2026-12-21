@@ -106,7 +106,7 @@ plates.exit_late = function() error("deadline took over the turn") end
 assert(load(section("function plates.exit_window(", "function plates.exit_pressure("), "window", "t", env))()
 local prepare = assert(load(section("local hold, hold_exit, hold_left, hunt_reach,", "if ui.optional:Get() and (carrying_crystal(hero) or plates.escort_live(hero))")
 	.. "end end", "prepare", "t", env))
-local rush = assert(load(section("if not run.backstage_since and open then", "elseif roshan_live and roshan_dist < 760 then\n\t\tlocal esc_pt = plates.roshan_escape_pt(pos, nil, roshan_pos)"), "rush", "t", env))
+local rush = assert(load(section("if not run.backstage_since and open then", "elseif roshan_live and roshan_dist < 760 then\n\t\tif PILOT.yielding(now()) then return true end"), "rush", "t", env))
 route, clock, run.backstage_since, run.encounter = original, 308.5, nil, "combat_2_cosmic_siphon"
 run.hold, run.objectives, run.jl, run.jgate = {}, {}, idle, {}
 assert(prepare() and moved == turn and task == "to_exit")

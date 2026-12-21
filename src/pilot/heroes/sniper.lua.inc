@@ -166,7 +166,7 @@ do
 			local d = dist(hx, hy, u.x, u.y)
 			if d <= max_d and (not ctx.wave_left or ctx.wave_left > cp + d / speed + 0.35) and can_shoot(u) then
 				local name = u.name or ""
-				local boss = not ctx.captains_only and (ctx.stage_test and ctx.stage_test(u.npc, name) or (not ctx.stage_test and fight.stage_name(name)))
+				local boss = not ctx.captains_only and ctx.stage_test and ctx.stage_test(u.npc, name)
 				local captain = name:find("captain", 1, true) or (not u.hero and not u.big and not NPC.IsHero(u.npc)
 					and NPC.IsConsideredHero and NPC.IsConsideredHero(u.npc) and not name:find("boss", 1, true)
 					and not name:find("automaton", 1, true) and not name:find("roshan", 1, true))

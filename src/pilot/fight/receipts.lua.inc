@@ -274,11 +274,11 @@ function fight.use_item(item, ctx)
 		local iname = Ability.GetName(item) or ""
 		if iname == "item_armlet" or iname == "item_berserkers_sabatons" then
 			if (fight.ext_armlet_active and fight.ext_armlet_active(iname)) or (ctx.hp or 1) < 0.22 then return false end
-			if #fight.enemies(hero, Entity.GetAbsOrigin(hero), 1150) == 0 then return false end
+			if not target or dist(hx, hy, target.x, target.y) > math.max(fighting_range(ctx), 750) then return false end
 		elseif iname == "item_revenants_brooch" and (ctx.mana or 1) < 0.22 then
 			return false
 		end
-		Ability.Toggle(item, false, ctx.push == true, true, ctx.tag)
+		if Ability.Toggle(item, false, ctx.push == true, true, ctx.tag) == false then return false end
 		mark(item)
 		return true
 	elseif spec.when == "necronomicon" then

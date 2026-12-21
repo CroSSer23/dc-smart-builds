@@ -53,7 +53,7 @@ function B.wr_dispatch(pick, way, forced_part)
 		end
 		if is_free_craft then
 			if way == 1 and (rid or item_id) then
-				local nid = item_id or rid
+				local nid = rid or item_id
 				buy_by_id(nid)
 				Log.Write(string.format("[Build] Бесплатный крафт 0g (net %s#%d): %s (way=1)",
 					nid == rid and "recipe " or "", math.floor(nid), tostring(pick.item):gsub("^item_", "")))
@@ -73,8 +73,8 @@ function B.wr_dispatch(pick, way, forced_part)
 				end
 				if not no_click and not rid then return false, nil end
 			end
-			local fid = (way >= 4 and rid) or item_id or rid
-			if pick.synthetic then fid = (way == 2 and item_id and rid and rid ~= item_id) and rid or nil end
+			local fid = (way >= 4 and item_id) or rid or item_id
+			if pick.synthetic then fid = (way == 2 and item_id and rid and rid ~= item_id) and item_id or nil end
 			if fid then
 				buy_by_id(fid)
 				Log.Write(string.format("[Build] Бесплатный крафт 0g (net %s#%d): %s (way=%d)",

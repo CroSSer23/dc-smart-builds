@@ -19,11 +19,15 @@ function spot.is_boss_unit(name, npc)
 		if ln:find("dagger", 1, true) or ln:find("bounce_ball", 1, true) or ln:find("thinker", 1, true)
 			or ln:find("box_clown", 1, true) or ln:find("summon_box", 1, true)
 			or ln:find("crate", 1, true) or ln:find("vase", 1, true) or ln:find("chest", 1, true)
-			or ln:find("crowd", 1, true) or ln:find("minion", 1, true) then
+			or ln:find("crowd", 1, true) or ln:find("minion", 1, true)
+			or ln:find("tonic_vessel", 1, true) or ln:find("howling_mass", 1, true)
+			or ln:find("ice_spire", 1, true) or ln:find("nether_ward", 1, true) or ln:find("plague_ward", 1, true)
+			or ln:find("homing_missile", 1, true) or ln:find("tombstone", 1, true) or ln:find("crystal", 1, true)
+			or ln:find("spear", 1, true) or ln:find("egg", 1, true) or ln:find("shield", 1, true)
+			or ln:find("anchor", 1, true) then
 			return false
 		end
 		if ln == "npc_dota_boss_cogliacci" or ln == "npc_dota_practice_cogliacci"
-			or ln:find("cogliacci", 1, true)
 			or ln:find("_automaton$")
 			or ln:find("^npc_dota_boss_")
 			or ln:find("dark_carnival_boss", 1, true)

@@ -56,9 +56,12 @@ function fight.cast_spell(ability, ctx)
 		and ctx.kiting == true and not ctx.dodge_only then return false end
 	local hero = ctx.hero
 	if not ready(hero, ability) or NPC.HasState(hero, SILENCED) or #ctx.units == 0 or fight.ward_lethal(ability, ctx) then return false end
+	local blk = ctx.tag == "dc_selfplay" and fight.ab_block and fight.ab_block[Entity.GetIndex(ability)]
+	if blk and blk > GameRules.GetGameTime() and blk - GameRules.GetGameTime() <= 3 then return false end
 	if ctx.dodge_only then
-		local name = Ability.GetName(ability)
+		local name = Ability.GetName(ability) or ""
 		if name == "ursa_earthshock" or name == "ursa_earthshock_dc" then return false end
+		if ctx.tag == "dc_selfplay" and fight.opt_on("dc_brain_only_ui") and (fight.managed_spell(name) or (fight.hb_owned ~= nil and fight.hb_owned[name] == true)) then return false end
 	end
 	if ctx.tag == "dc_selfplay" and (Ability.GetName(ability) or ""):find("^largo_") then return false end
 	if (Ability.GetName(ability) or ""):find("^kunkka_") and (fight.managed_spell(Ability.GetName(ability)) or (fight.kk_ship_pending and fight.kk_ship_pending(hero, ctx.tag))

@@ -238,6 +238,7 @@
 		local ent = B.live_affix(target_aff.idx, handles[target_aff.idx], target_aff.name)
 		local ent_ow = ent and Entity.GetOwner(ent)
 		if ent and (ent_ow == nil or ent_ow == hero) then
+			if ((B.loose_miss or {})[target_aff.idx] or 0) > 0 and selfplay_on() and not grid_open() and B.open_loose_ui("loose#" .. target_aff.idx, t) then return end
 			B.place_socket(nil, hint, ent, best_sock.item, best_sock.sock, nil, t)
 		end
 		return

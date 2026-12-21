@@ -26,8 +26,10 @@ local function inventory_state(prof, v)
 	if gview and gview.cells then
 		for _, cell in ipairs(gview.cells) do
 			if (cell.slot or 9) <= 5 then
+				local it_c = NPC.GetItemByIndex(hero, cell.slot)
+				local host = it_c and B.socket_host(Ability.GetName(it_c))
 				for _, sock in ipairs(cell.sockets or {}) do
-					if sock.empty then state.empty_sockets = state.empty_sockets + 1
+					if sock.empty then state.empty_sockets = state.empty_sockets + (host and 1 or 0)
 					elseif B.orb_on() and B.orb_affix(sock) then
 						state.orb_slots = state.orb_slots or {}
 						state.orb_slots[cell.slot] = true

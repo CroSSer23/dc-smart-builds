@@ -48,7 +48,13 @@ local function order(kind, target, pos, ability, skip_clip)
 		and (kind == ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION or kind == ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or (kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET and target)) then
 		local act, np = run._dodger.filter_order(hero, kind, target, pos, run._dctx and run._dctx.diff or 3, run._dctx)
 		if act == "block" then
-			if NPC.IsRunning(hero) and t >= (run.hazard_hold or 0) then
+			local hold = NPC.IsRunning(hero) and t >= (run.hazard_hold or 0)
+			local why = run._dodger.why or "danger"
+			if shared.journal ~= false and (why ~= run.fb_why or t >= (run.fb_at or 0)) then
+				run.fb_why, run.fb_at = why, t + 1
+				log("filter_block", why, run.task or "", hold and "hold" or "-")
+			end
+			if hold then
 				run.hazard_hold = t + 0.15
 				pcall(Player.PrepareUnitOrders, player, ORDER.DOTA_UNIT_ORDER_HOLD_POSITION, nil, Vector(0, 0, 0), nil, ISSUER, hero, false, false, cb, true, TAG)
 			end

@@ -306,7 +306,7 @@ function D.lich_step(hero, p, def, ctx, filter)
 end
 
 function D.filter_order(hero, kind, target, pos, diff, context)
-	D.prec_hit = false
+	D.prec_hit, D.why = false, nil
 	local act, np = D.filter_order_core(hero, kind, target, pos, diff, context)
 	if kind == ORDER_ATK then
 		local now = gt_now()

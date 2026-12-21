@@ -27,8 +27,10 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 			+ (NPC.GetAttackRangeBonus and NPC.GetAttackRangeBonus(hero) or 0)
 
 		local dx, dy = tp.x - hx, tp.y - hy
-
-		if dx * dx + dy * dy <= math.max(1, atk_r - 8) ^ 2 then
+		local hulls = 0
+		if not NPC.IsRanged(hero) and Entity.IsNPC(target) then hulls = (NPC.GetHullRadius(hero) or 24) + (NPC.GetHullRadius(target) or 24) end
+		if dx * dx + dy * dy <= math.max(1, atk_r + hulls - 8) ^ 2 then
+			if not D.light_attack_ok(hero, nearest_spotlight(hx, hy), hx, hy) then D.why = "light_atk" return "block", nil end
 			return "allow", pos
 		end
 		local dl = math.sqrt(dx * dx + dy * dy)
@@ -44,22 +46,23 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 
 	local cog=tostring((context and context.encounter) or shared.run_stage):find("cogliacci",1,true)
 	if inside.danger<=0 and not rush_door and not (context and (context.exit_x or (context.kiting and kind~=ORDER_ATK))) then
-		if (cog or (context and context.is_boss)) and wheel_barrage(hx,hy,def.gt) then return "block",nil end
+		if (cog or (context and context.is_boss)) and wheel_barrage(hx,hy,def.gt) then D.why = "wheel" return "block",nil end
 	end
 	local light = nearest_spotlight(hx,hy)
 	if light then
 
-		if kind==ORDER_ATK or kind==ORDER_AMOVE then return "block",nil end
+		if kind==ORDER_ATK or kind==ORDER_AMOVE then D.why = "light_atk" return "block",nil end
 		local radius = light_core(light)
 		local dt = math.min(0.55,math.sqrt((dest_x-hx)^2+(dest_y-hy)^2)/def.ms+0.12)
 		local rx,ry = dest_x-light.x,dest_y-light.y
 		if rx*rx+ry*ry>radius^2 or (rx-(light.vx or 0)*dt)^2+(ry-(light.vy or 0)*dt)^2>radius^2 then
+			D.why = "light"
 			return "block",nil
 		end
 	end
 	if inside.danger > 0 then
 
-		if kind == ORDER_ATK then return "block", nil end
+		if kind == ORDER_ATK then D.why = "atk" return "block", nil end
 		if not inside.live_area and not (inside.primary and (inside.primary.nether_pre or inside.primary.guarded or inside.primary.pie_size or inside.primary.whoopie)) then return "allow", pos end
 	end
 	local dx, dy = dest_x - hx, dest_y - hy

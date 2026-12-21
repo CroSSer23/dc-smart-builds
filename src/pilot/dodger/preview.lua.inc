@@ -87,21 +87,70 @@ function D.can_cast_at(hero, ab, pt)
 	return ok and clear
 end
 
-function D.spotlight_action(hero, tx, ty)
+function D.light_attack_ok(hero,sz,hx,hy)
+	if not sz then return true end
+	local dx,dy=hx-sz.x,hy-sz.y
+	local vx,vy=sz.vx or 0,sz.vy or 0
+	local r=math.max(45,(sz.r or 305)-math.max(60,(NPC.GetHullRadius(hero) or 24)+36))
+	if dx*dx+dy*dy>r*r then return false end
+	if vx*vx+vy*vy<=45^2 then return true end
+	local limit=math.min(r,light_core(sz)+48)
+	return (dx-vx*0.36)^2+(dy-vy*0.36)^2<=limit*limit
+end
+
+function D.melee_pressure(x,y,enemies,hp)
+	local cost=0
+	for _,e in ipairs(enemies or {}) do
+		if not e.is_anchor and not e.ranged then
+			local r=math.min(375,(e.reach or 175)+80)
+			local d2=math.min((x-e.x)^2+(y-e.y)^2,(x-(e.px or e.x))^2+(y-(e.py or e.y))^2)
+			if d2<r*r then cost=cost+80+200*(1-d2/(r*r)) end
+		end
+	end
+	return -math.min(950,cost*((hp or 1)<0.6 and 1.5 or 1))
+end
+
+function D.cm_exit_path(hero,p,land,delay)
+	if D.active or D.pending or #HAZ.safe_zones()>0 then return false end
+	local t=gt_now()
+	if not land then
+		local here=HAZ.query(p.x,p.y,t,nil,30)
+		return here.danger<=0 and not here.outside_safe and HAZ.query(p.x,p.y,t+delay,nil,30).danger<=0
+	end
+	local ok,line=check_walkable(p.x,p.y,land.x,land.y,p.z)
+	if not (ok and line) then return false end
+	local length=math.sqrt((p.x-land.x)^2+(p.y-land.y)^2)
+	local turn=face_time(hero,land.x,land.y,p.z)+WHEEL_ORDER.lag
+	local function avoid(hz) return hz.sh~="tracking" end
+	local seg=HAZ.eval_segment(p.x,p.y,land.x,land.y,t,length/math.max(0.06,delay),avoid,turn)
+	if seg.imminent_mid or seg.end_danger>0 or seg.guarded or seg.outside_safe or seg.other_hit then return false end
+	local arrival=t+delay+turn
+	for _,at in ipairs({arrival,arrival+0.22}) do
+		local c=HAZ.query(land.x,land.y,at,avoid,24)
+		if c.danger>0 or c.outside_safe then return false end
+	end
+	return true
+end
+
+function D.spotlight_action(hero, tx, ty, target)
 	local p = Entity.GetAbsOrigin(hero)
 	local sz = nearest_spotlight(p.x,p.y)
 	if not sz or not tx or not ty then return "wait" end
 	local def = hero_defenses(hero)
 	local dx,dy = tx-p.x,ty-p.y
 	local dist = math.sqrt(dx*dx+dy*dy)
+	local melee = not NPC.IsRanged(hero)
 	local range = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus and NPC.GetAttackRangeBonus(hero) or 0)
+	if melee and target and Entity.IsNPC(target) then range = range + (NPC.GetHullRadius(hero) or 24) + (NPC.GetHullRadius(target) or 24) end
+	if not D.light_attack_ok(hero,sz,p.x,p.y) then return "wait" end
 	if dist <= range-8 then return "attack" end
-	local radius = light_core(sz)-10
-
-	if math.sqrt((tx-sz.x)^2+(ty-sz.y)^2)>radius+range-8 then return "wait" end
+	local moving = (sz.vx or 0)^2+(sz.vy or 0)^2>45^2
+	if def.hp_frac<0.42 or D.recentering and moving then return "wait" end
+	local radius = math.max(24,light_core(sz)-20)
+	if not melee and math.sqrt((tx-sz.x)^2+(ty-sz.y)^2)>radius+range-8 then return "wait" end
 	local step = math.min(dist,math.max(28,dist-range+24),def.ms*0.52)
 	local best, gain = nil, 12
-	local _,blockers = collect_enemies(hero,p,false,def.gt)
+	local enemies,blockers = collect_enemies(hero,p,false,def.gt)
 	local bearing = math.atan(dy,dx)
 	for _,angle in ipairs({0,0.42,-0.42,0.85,-0.85,1.25,-1.25}) do
 		local x,y = p.x+step*math.cos(bearing+angle),p.y+step*math.sin(bearing+angle)
@@ -109,7 +158,9 @@ function D.spotlight_action(hero, tx, ty)
 		local r = math.sqrt(rx*rx+ry*ry)
 		if r > radius then x,y = sz.x+radius*rx/r,sz.y+radius*ry/r end
 		local progress = dist-math.sqrt((tx-x)^2+(ty-y)^2)
-		if progress > gain and dist-progress<=range-8 then
+		local score = progress
+		if enemies and #enemies>=3 then score = score+D.melee_pressure(x,y,enemies,def.hp_frac)*0.16 end
+		if score > gain and (melee or dist-progress<=range-8 or (not moving and progress>24)) then
 			local ok,clear = check_walkable(p.x,p.y,x,y,p.z)
 			if ok and clear and not segment_bodyblocked(p.x,p.y,x,y,def.hull,blockers) then
 				local turn = face_time(hero,x,y,p.z)
@@ -118,7 +169,7 @@ function D.spotlight_action(hero, tx, ty)
 				local seg = HAZ.eval_segment(p.x,p.y,x,y,def.gt,def.ms,nil,turn,WHEEL_ORDER)
 				if fx*fx+fy*fy <= radius*radius and not seg.outside_safe and not seg.imminent_mid
 					and seg.max_danger == 0 and seg.exposure == 0 then
-					best,gain = Vector(x,y,p.z),progress
+					best,gain = Vector(x,y,p.z),score
 				end
 			end
 		end

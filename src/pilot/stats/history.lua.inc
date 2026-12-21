@@ -71,8 +71,8 @@ local ckpt = file:gsub("%.jsonl$", "_current.json")
 local write_err = nil
 local outcomes = ru and {win="Победа", loss="Поражение", unknown="Итог неизвестен", active="В игре", reload="Перезагрузка", crash="Прервано"}
 	or {win="Won", loss="Lost", unknown="Unconfirmed", active="Playing", reload="Reloaded", crash="Interrupted"}
-local reasons = ru and {blocked="Застревание", crowd="В окружении", boss="Босс", exit="У выхода", combat="Бой", unknown="Мало данных"}
-	or {blocked="Stalled", crowd="Surrounded", boss="Boss", exit="At exit", combat="Combat", unknown="Unknown"}
+local reasons = ru and {blocked="Застревание", crowd="В окружении", boss="Босс", exit="У выхода", combat="Бой", minigame="Мини-игра", unknown="Мало данных"}
+	or {blocked="Stalled", crowd="Surrounded", boss="Boss", exit="At exit", combat="Combat", minigame="Minigame", unknown="Unknown"}
 
 local function refresh(record)
 	if not record and write_err then
@@ -85,8 +85,12 @@ local function refresh(record)
 		detail:ForceLocalization(ru and "Смертей пока нет" or "No deaths yet")
 		return
 	end
+	local n = 0
+	for _, d in ipairs(record.deaths) do
+		if not d.minigame then n = n + 1 end
+	end
 	status:ForceLocalization(string.format(ru and "%s · раунд %s · смертей %d" or "%s · round %s · %d deaths",
-		outcomes[record.result] or outcomes.unknown, record.round or "?", #record.deaths))
+		outcomes[record.result] or outcomes.unknown, record.round or "?", n))
 	local last = record.deaths[#record.deaths]
 	if last then
 		detail:ForceLocalization((reasons[last.context] or reasons.unknown) .. " · " .. (last.source or last.task or "?"))
@@ -153,6 +157,7 @@ local function recover()
 			return
 		end
 		if saved.result == "active" then saved.result = "crash" end
+		if saved.result == "unknown" and saved.final_kill then saved.result = "win" end
 		local ok_e, line = pcall(json.encode, json, saved)
 		local out = ok_e and line and io.open(file, "ab")
 		if out then

@@ -125,7 +125,7 @@ end
 
 function B.socket_host(name)
 	return name ~= nil and name ~= "" and name ~= "item_moon_shard" and name ~= "item_ultimate_scepter_roshan"
-		and name ~= "item_dark_carnival_fragile_egg" and name ~= "item_dark_carnival_souvenir_activator"
+		and name ~= "item_dark_carnival_fragile_egg" and name ~= "item_dark_carnival_souvenir_activator" and name ~= "item_boots"
 		and B.is_cap_item(name)
 end
 

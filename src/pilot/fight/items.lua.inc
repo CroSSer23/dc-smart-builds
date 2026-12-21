@@ -169,6 +169,11 @@ function fight.cast_delay(ab, fallback)
 	return fallback
 end
 
+function fight.spell_setting(name)
+	if name == "sniper_take_aim_dc" or name == "sniper_take_aim" then return "opt_in:sniper_take_aim", 0 end
+	return "spell:" .. name, 1
+end
+
 function fight.spell_on(nm)
 	local now = os.clock()
 	local c = fight._spell_on_c
@@ -178,8 +183,9 @@ function fight.spell_on(nm)
 	end
 	local v = c[nm]
 	if v == nil then
-		local ok, r = pcall(Config.ReadInt, "dc_combo", "spell:" .. nm, 1)
-		v = not (ok and r == 0)
+		local key, default = fight.spell_setting(nm)
+		local ok, r = pcall(Config.ReadInt, "dc_combo", key, default)
+		if ok and r ~= nil then v = r ~= 0 else v = default == 1 end
 		c[nm] = v
 	end
 	return v
