@@ -55,7 +55,7 @@
 	local close_n, press = plates.pressure_ring(pos, units)
 	local boxed = press >= 2 and (stuck_bodies or (ring_walls >= 3 and blocked >= 6)
 		or (press >= 3 and blocked >= 8 and (ranged or hp < 0.75 or press >= 4)))
-	trapped = is_rooted or (not exit_rush and not fight.brawl and boxed)
+	trapped = is_rooted or (run.pack_stand ~= t and not exit_rush and not fight.brawl and boxed)
 	if trapped then kiting_now, cast_max_cp = false, nil end
 	run.dbg = (run.dbg or "") .. string.format(" allow %.1f shut %d%s%s", allowance, blocked, evade and " EVADE" or "", trapped and " TRAP" or "")
 
@@ -77,8 +77,37 @@
 		local tight = trapped or evade or pinched or (run.flee_lock and t < run.flee_lock.t)
 		if plates.grab_nearby_rune(hero, tight and 95 or 185, {regen = true, near = close_u}) then return true end
 	end
-	if not (exit_rush or is_rooted or fight.brawl or NPC.IsStunned(hero))
+	if not (exit_rush or is_rooted or fight.brawl or NPC.IsStunned(hero)) and run.pack_stand ~= t
 		and (boxed or (run.breakout and run.breakout.dest and t < run.breakout.until_t and press > 0)) then
+		if boxed and (NPC.GetUnitName(hero) or ""):find("gyrocopter", 1, true) and not (shared.dc_dodger_pending
+			or spot.active or shared.dc_spotlight_active or fight.busy(hero)) and t >= (shared.dodge_until or 0)
+			and spot.point_hazard(hx, hy) < 0.8 then
+			if swinging then return true end
+			local victim
+			if ready and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) then
+				for _, u in ipairs(close_u) do
+					if not u.prio_destroy and not u.attack_only and u.npc and Entity.IsAlive(u.npc)
+						and fight.dist(hx, hy, u.x, u.y) <= range - 12 and clear_line(pos, Vector(u.x, u.y, pos.z))
+						and (not victim or u.hp < victim.hp) then victim = u end
+				end
+			end
+			local gcast = fight.gyro_breakout(hero, close_u, TAG, PILOT.spell_ok, victim ~= nil)
+			if gcast then
+				log("gyro breakout", gcast, "near", press)
+				run.next_order = t + 0.05
+				return true
+			end
+			if victim and (NPC.HasModifier(hero, "modifier_gyrocopter_flak_cannon") or blocked >= 10 or stuck_bodies or hp < 0.44) then
+				local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, victim.npc)
+				if issued == true and not redirected then
+					run.swing = {target = victim.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, victim.npc) + point + 0.05}
+					run.last_shot = t
+					run.breakout = nil
+					set_task("fight")
+					return true
+				end
+			end
+		end
 		local moving, pinned = plates.breakout_step(hero, pos, close_n, t, retreat_hint or goal or anchor or goal_final, press)
 		if moving then return true end
 		if pinned and plates.make_gap(hero, pos, close_n, t, range, ready, swinging) then return true end

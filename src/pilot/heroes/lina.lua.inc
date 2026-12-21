@@ -81,36 +81,37 @@ function hb.lina(hero, ctx, allow_fn)
 		if radius < 50 then radius = hb.radius(lsa, 250) end
 		local delay = special(lsa, {"light_strike_array_delay_time"})
 		local leta = fight.cast_delay(lsa, 0.45) + (delay > 0 and delay or 0.5)
-		local balls = hb.rlc(hero, "brightest_core")
+		local balls = fight.has_relic(hero, "brightest_core")
 		local x, y, sc, hits = fight.best_circle(hx, hy, units, radius, rng, leta, ctx.focus, balls)
 		if x and hb.future_hits(units, x, y, radius, leta) > 0 then
 			local f = ctx.focus
 			local proc = balls and f and not (f.attack_only or f.immune or f.decoy) and f.visible ~= false and (f.hp or 1) > 0
 				and ((f.hp or 0) > dmg * 2 or fight.elite(f)) and dist(f.x, f.y, x, y) <= radius + 110
-			if (hits >= 2 or sc >= 2.0 or proc or ctx.kiting or ctx.trapped) and leaves_ult_mana(hero, lsa, ctx) then
+			if hits >= 2 or sc >= 2.0 or proc or ctx.kiting or ctx.trapped then
+				ctx.aim_log = string.format(" LSA eta=%.2f hits=%d%s", leta, hits, balls and " orbs" or "")
 				return hb.cast_pos(lsa, x, y, ctx)
 			end
 		end
 	end
 	local ds = hb.find_ab(hero, {"lina_dragon_slave_dc", "lina_dragon_slave"}, allow_fn)
 	if ds and hb.ready_ok(hero, ds, ctx) then
-		local dance = hb.rlc(hero, "dancing_dragon")
+		local dance = fight.has_relic(hero, "dancing_dragon")
 		local alt = dance and Ability.GetAutoCastState and Ability.GetAutoCastState(ds)
 		local rng = hb.ab_range(hero, ds, 1075)
 		if dance then rng = math.max(rng, 1175) end
 		local x, y, score, hits, pillars, first = hb.lina_line(ds, ctx, hx, hy, rng, dance)
 		if x and first and not alt then
 			local single = hits == 1 and not fight.elite(first)
-			local easy = single and (first.hp or 0) <= dmg * (hb.rlc(hero, "smoldering_soul") and 2 or 1)
+			local easy = single and (first.hp or 0) <= dmg * (fight.has_relic(hero, "smoldering_soul") and 2 or 1)
 				and dist(hx, hy, first.x, first.y) <= reach
-			if not easy and (hits >= 2 or score >= 1.8 or (not single and pillars > 0) or ctx.mana >= 0.30)
-				and leaves_ult_mana(hero, ds, ctx) then
+			if not easy and (hits >= 2 or score >= 1.8 or (not single and pillars > 0) or ctx.mana >= 0.30) then
+				ctx.aim_log = string.format(" Dragon hits=%d pillars=%d", hits, pillars)
 				return hb.cast_pos(ds, x, y, ctx)
 			end
 		end
 	end
 	if lag_ok then
-		local split = hb.rlc(hero, "splintered_bolt")
+		local split = fight.has_relic(hero, "splintered_bolt")
 		if precious_ok(ctx) or split then
 			local lrng = hb.ab_range(hero, lag, 750)
 			local best, top
@@ -137,12 +138,12 @@ function hb.lina(hero, ctx, allow_fn)
 							end
 							useful = useful or (extra >= 2 and hp > dmg)
 						end
-						if useful and (not top or s > top) and fight.boss_target(ctx, u) and fight.volley_target(u)
+						if useful and (not top or s > top) and fight.boss_target(ctx, u) and fight.volley_target(u) and not Entity.IsDormant(u.npc)
 							and fight.expected_health(u, Entity.GetHealth(u.npc), GameRules.GetGameTime(), eta) > 0 then best, top = u, s end
 					end
 				end
 			end
-			if best and fight.volley_target(best) and not (#units == 1 and (best.hp or 0) <= dmg and dist(hx, hy, best.x, best.y) <= reach) then
+			if fight.volley_target(best) and not (#units == 1 and best.hp and best.hp <= dmg and dist(hx, hy, best.x, best.y) <= reach) then
 				return hb.cast_tgt(lag, best.npc, ctx)
 			end
 		end

@@ -56,9 +56,19 @@ function hb.axe_observe(hero, t)
 	end
 	return r
 end
+function hb.axe_spinning(r, t)
+	return r and t >= r.start and (r.frenzy or (r.until_t and t < r.until_t)
+		or (not r.single and t - r.start < r.window and (r.pending ~= nil or r.count > 0)))
+end
+function fight.save_axe_call(hero, bm, ctx)
+	local call = hb.find_ab(hero, {"axe_berserkers_call_dc", "axe_berserkers_call"}, ctx.allow_spell)
+	return call and hb.ready_ok(hero, call, ctx)
+		and fight.order_mana(hero, ctx) < (Ability.GetManaCost(bm) or 0) + (Ability.GetManaCost(call) or 0)
+end
 function hb.axe_call(hero, call, ctx, drum)
 	local bm = NPC.GetItem(hero, "item_blade_mail", true)
-	if bm and ctx.allow_item and ctx.allow_item(bm) and ready(hero, bm) and not NPC.HasState(hero, MUTED)
+	if ctx.items_enabled ~= false and bm and (not ctx.allow_item or ctx.allow_item(bm)) and ready(hero, bm, ctx) and not NPC.HasState(hero, MUTED)
+		and fight.order_mana(hero, ctx) >= (Ability.GetManaCost(bm) or 0) + (Ability.GetManaCost(call) or 0)
 		and not hb.has_mod(hero, "modifier_item_blade_mail_reflect")
 		and Ability.CastNoTarget(bm, false, ctx.push == true, true, ctx.tag) ~= false then
 		mark(bm)
@@ -71,6 +81,24 @@ function hb.axe_call(hero, call, ctx, drum)
 			expires = t + (cp or 0.3) + hb.kv(hb.relic_item(hero, "red_mist_war_drum"), "active_duration", 7)}
 	end
 	return ok, cp, inst
+end
+function hb.axe_helix_heal(hero, ctx, hunger)
+	local e = hb.find_ab(hero, {"axe_counter_helix_dc", "axe_counter_helix"})
+	if not e then return 0 end
+	local x, y = origin(hero)
+	local radius = hb.radius(e, 275)
+	local delay = Ability.GetCastPoint(hunger, false) or 0.3
+	local t = GameRules.GetGameTime()
+	local damage = hb.kv(e, "damage", 100)
+	local n, total = 0, 0
+	for _, u in ipairs(ctx.units) do
+		if dist(x, y, u.x + (u.vx or 0) * delay, u.y + (u.vy or 0) * delay) <= radius and fight.volley_target(u, false) then
+			local hp = fight.expected_health(u, Entity.GetHealth(u.npc), t, delay)
+			if hp > 0 then n, total = n + 1, total + math.min(hp, damage) end
+		end
+	end
+	if n < 3 then return 0 end
+	return total * hb.kv(hunger, "lifesteal_percent", 13) * 0.01
 end
 function hb.axe_hunger_target(hero, ctx, ab, stew)
 	local hx, hy = origin(hero)
@@ -103,11 +131,15 @@ function hb.axe_hunger_target(hero, ctx, ab, stew)
 	end
 	local best, rank, covered
 	for _, a in ipairs(cands) do
-		if a.d <= rng and not NPC.HasModifier(a.a, "modifier_axe_battle_hunger_dc") then
+		if a.d <= rng and not NPC.HasModifier(a.a, "modifier_axe_battle_hunger_dc") and fight.can_heal(a.a) then
 			local near = hb.enemies_in(ctx.units, a.x, a.y, 590)
 			local front = near > 0 and ((NPC.IsAttacking and NPC.IsAttacking(a.a)) or (a.a == hero and
 				(near >= 2 or NPC.HasModifier(hero, hb.AXE_RAGE_MOD) or NPC.HasModifier(hero, hb.AXE_DRUM_MOD))))
+			local heal = a.a == hero and near >= 3 and hb.axe_helix_heal(hero, ctx, ab) or 0
+			local sustain = heal > 0 and (a.hp < 0.96 or NPC.HasModifier(hero, "modifier_axe_berserkers_call_armor")
+				or NPC.HasModifier(hero, hb.AXE_DRUM_MOD) or NPC.HasModifier(hero, hb.AXE_RAGE_MOD))
 			local score = gain(a, 1) + math.min(3, near) * 0.043
+			if sustain then score = score + math.min(0.55, heal / base) end
 			if a.hp < 0.33 then score = score + 4 end
 			if a.a == hero and a.hp < 0.75 and (ctx.kiting or ctx.trapped or ctx.exit_rush) and near >= 2 then score = score + 0.54 end
 			local shared, n = 0, 0
@@ -120,8 +152,8 @@ function hb.axe_hunger_target(hero, ctx, ab, stew)
 				end
 				score = score + shared + (front and 0.1 or 0)
 			end
-			if (a.hp < 0.65 or (stew and shared >= 0.26 and (near > 0 or a.loss > 0 or shared >= 1))
-				or (a.a == hero and near > 0 and (a.hp < 0.88 or ctx.big or (a.hp < 0.96 and near >= 3))))
+			if (sustain or a.hp < 0.65 or (stew and shared >= 0.26 and (near > 0 or a.loss > 0 or shared >= 1))
+				or (a.a == hero and near > 0 and (a.hp < 0.88 or (a.hp < 0.96 and near >= 3))))
 				and (not rank or score > rank) then best, rank, covered = a.a, score, n end
 		end
 	end
@@ -140,22 +172,24 @@ function hb.axe_reserve(hero, allow_fn, ctx)
 	end
 	return reserve + soon("axe_culling_blade_dc", 50)
 end
-function hb.axe_spin(hero, ctx, allow_fn, continuation)
+function hb.axe_spin(hero, ctx, allow_fn, continuation, before_cost)
 	local t = GameRules.GetGameTime()
 	local r = hb.axe_observe(hero, t)
 	if r and (r.frenzy or r.until_t or r.pending) then return false end
-	local started = r ~= nil and r.count > 0
+	if r and r.single and t - r.start < 0.65 then return false end
+	local started = r and not r.single and r.count > 0
 	if not started and (continuation or ctx.dodge_pending or ctx.dodge_only or ctx.exit_rush) then return false end
 	if not fight.has_relic(hero, "raging_rotor") then return false end
 	local e = hb.find_ab(hero, {"axe_counter_helix_dc", "axe_counter_helix"}, allow_fn)
-	if not e or Ability.GetLevel(e) <= 0 or Ability.IsHidden(e) or not hb.ready_ok(hero, e, ctx) then return false end
-	local flags = hb.ab_beh(e)
-	if not has(flags, B_NO_TARGET) or has(flags, B_PASSIVE) or has(flags, 128) or fight.cast_delay(e, 0) > 0.03 then return false end
+	if not e then return false end
 	local reach = hb.radius(e, 275) - 18
 	local n, major = hb.contact(ctx, reach, 0.06)
-	local trapped = ctx.trapped == true or (ctx.kiting == true and n >= 3)
-	if not started and ctx.kiting and not trapped then return false end
-	if n == 0 or (not started and not (major or n >= 4 or (trapped and n >= 3))) then return false end
+	if n == 0 or (not started and not (major or n >= 3 or (ctx.trapped and n >= 2))) then return false end
+	if not started and ctx.kiting and not ctx.trapped and ctx.hp >= 0.5 and n < 3 then return false end
+	local flags = hb.ab_beh(e)
+	local cp = Ability.GetCastPoint(e, false) or Ability.GetCastPoint(e, true) or 0
+	if not has(flags, B_NO_TARGET) or has(flags, 128) or cp > 0.03 then return false end
+	if not hb.ready_ok(hero, e, ctx) then return false end
 	local mp = NPC.GetMana(hero)
 	if not started then
 		local src = hb.relic_item(hero, "raging_rotor")
@@ -164,15 +198,26 @@ function hb.axe_spin(hero, ctx, allow_fn, continuation)
 		r.cost = Ability.GetManaCost(e) or 0
 		if r.cost <= 0 then r.cost = hb.kv(src, "mana_cost", 60) end
 	end
-	if mp < (r.goal - r.count) * r.cost + r.reserve or t - r.start >= r.window then return false end
+	if t - r.start >= r.window or mp < r.cost then return false end
+	local remaining = (r.goal - r.count) * r.cost
+	if not started and n >= 3 and not major and ctx.hp >= 0.85 and not ctx.boss_fight and not ctx.trapped
+		and not fight.has_relic(hero, "bloody_stew") and mp >= remaining then r.reserve = 0 end
+	if before_cost and (major or n < 3 or mp < remaining + r.reserve or mp >= remaining + r.reserve + before_cost) then return false end
+	if mp < remaining + r.reserve then
+		if started or n < 3 or mp < r.cost + r.reserve or (NPC.GetMaxMana(hero) >= r.goal * r.cost + r.reserve
+			and not ctx.trapped and ctx.hp >= 0.45) then return false end
+		local call = hb.find_ab(hero, {"axe_berserkers_call_dc", "axe_berserkers_call"}, allow_fn)
+		if call and (Ability.GetCooldown(call) or 0) <= 0.55 and mp < r.cost + (Ability.GetManaCost(call) or 0) + r.reserve then return false end
+		r.single = true
+	end
 	local m = NPC.GetModifier and NPC.GetModifier(hero, "modifier_item_dark_carnival_relic_raging_rotor")
 	local stacks = m and Modifier and Modifier.GetStackCount and Modifier.GetStackCount(m)
-	local sent, cp, inst = hb.cast_nt(e, ctx)
+	local sent, cast_point, inst = hb.cast_nt(e, ctx)
 	if sent then
 		r.pending, r.mana, r.prev_stacks, r.reach = t, mp, stacks, reach
 		hb.axe_rotor = r
-		ctx.aim_log = string.format(" rotor=%d/%d reserve=%d", r.count + 1, r.goal, math.floor(r.reserve))
-		return true, cp, inst
+		ctx.aim_log = string.format(" rotor=%s targets=%d reserve=%d", r.single and "single" or ((r.count + 1) .. "/" .. r.goal), n, math.floor(r.reserve))
+		return true, cast_point, inst
 	end
 	return false
 end
@@ -203,7 +248,7 @@ do
 	end
 	local function leap_ok(ctx, x, y, eta, escape)
 		return (not GridNav or not GridNav.IsTraversable or GridNav.IsTraversable(Vector(x, y, Entity.GetAbsOrigin(ctx.hero).z)))
-			and not hb.unsafe(ctx, x, y) and fight.safe_dash(ctx, x, y, escape, eta)
+			and fight.safe_dash(ctx, x, y, escape, eta)
 	end
 	function fight.axe_escape(hero, ctx, goal, slack, allow_fn)
 		if not goal or ctx.no_dash or ctx.dodge_pending or ctx.dodge_only or fight.brawl then return false end
@@ -257,6 +302,64 @@ do
 			end
 		end
 		return false
+	end
+	local function call_plan(hero, ctx, call, drum, t)
+		local x, y = origin(hero)
+		local radius = math.max(100, hb.radius(call, 315) - 18)
+		local lead = math.min(0.55, (Ability.GetCastPoint(call, false) or 0) + 0.06)
+		local list = {}
+		for _, u in ipairs(ctx.units) do
+			if dist(x, y, u.x, u.y) <= radius + 640 and fight.volley_target(u, false) then
+				if fight.expected_health(u, Entity.GetHealth(u.npc), t, lead) > 0 then
+					list[#list + 1] = {u = u, major = u.elite or u.hero or u.big or boss_unit(u) or (u.name or ""):find("captain", 1, true)}
+				end
+			end
+		end
+		local function hits(cx, cy, delay)
+			local n, major = 0, false
+			for _, entry in ipairs(list) do
+				local u = entry.u
+				local dx, dy = u.x + (u.vx or 0) * delay - cx, u.y + (u.vy or 0) * delay - cy
+				if dx * dx + dy * dy <= radius * radius then
+					n = n + 1
+					if entry.major then major = true end
+				end
+			end
+			return n, major
+		end
+		local n, big = hits(x, y, lead)
+		if big or (n >= 2 and (ctx.hp < 0.45 or ctx.trapped)) then return true, n end
+		if drum then
+			local soon, priority = hits(x, y, lead + 0.25)
+			return n >= 2 or (not ctx.kiting and (soon >= 2 or priority)), math.max(n, soon)
+		end
+		if #list < 3 or ctx.kiting or ctx.exit_rush or ctx.spotlight or ctx.boss_fight or ctx.hp < 0.55 then
+			return n >= 3, n
+		end
+		local state = hb.axe_gather
+		if not state or state.hero ~= hero or t < state.start or t - state.start > 1.8 then
+			state = {hero = hero, start = t}
+			hb.axe_gather = state
+		end
+		if t - state.start >= 0.48 then return n >= 3, n end
+		local best = math.max(n, hits(x, y, lead + 0.26) or 0)
+		local goal
+		local step = math.min(155, (NPC.GetMoveSpeed(hero) or 300) * 0.32)
+		if ctx.tag == "dc_selfplay" and ctx.landing_safe and not ctx.no_dash and not ctx.free_window and not fight.brawl then
+			for k = 0, 11 do
+				local a = k * math.pi / 6
+				local cx, cy = x + math.cos(a) * step, y + math.sin(a) * step
+				local count = hits(cx, cy, lead + 0.32)
+				if count >= 3 and count > best and leap_ok(ctx, cx, cy, 0.32, false) then
+					best, goal = count, {x = cx, y = cy, hits = count}
+				end
+			end
+		end
+		if best >= 3 and best > n then
+			ctx.axe_gather = goal
+			return false, n
+		end
+		return n >= 3, n
 	end
 	local function cull_execute(hero, ctx, ab, rng, radius, t)
 		local hx, hy = origin(hero)
@@ -319,13 +422,9 @@ do
 		local hx, hy = origin(hero)
 		local units = ctx.units
 		local t = GameRules.GetGameTime()
-		if ctx.exit_rush and ctx.exit_goal then
-			local ok, cp, inst = fight.axe_escape(hero, ctx, ctx.exit_goal, ctx.wave_left or 1, allow_fn)
-			if ok then return ok, cp, inst end
-		end
 		local cull = hb.find_ab(hero, {"axe_culling_blade_dc", "axe_culling_blade"}, allow_fn)
 		local flags, rng, radius, active, speed
-		if cull and not ctx.final_boss and fight.combat_health(hero, ctx.hp) >= 0.38 and not ctx.kiting
+		if cull and not ctx.final_boss and ctx.hp >= 0.38 and not ctx.kiting
 			and not ctx.dodge_pending and not ctx.dodge_only and hb.ready_ok(hero, cull, ctx) then
 			flags, rng, radius = hb.ab_beh(cull), hb.ab_range(hero, cull, 500), hb.radius(cull, 250)
 			if has(flags, B_POINT) then
@@ -340,45 +439,40 @@ do
 			cull = nil
 		end
 		local rotor = hb.axe_observe(hero, t)
-		if rotor and not rotor.frenzy and not rotor.until_t and t >= rotor.start and (rotor.pending or rotor.count > 0) and t - rotor.start < rotor.window then
+		if hb.axe_spinning(rotor, t) and not rotor.frenzy and not rotor.until_t then
 			local sent, cp, inst = hb.axe_spin(hero, ctx, allow_fn, true)
 			if sent then return true, cp, inst end
-			if rotor.pending or hb.contact(ctx, rotor.reach or 257, 0.10) > 0 then return false end
+			if rotor.pending or (NPC.GetMana(hero) >= (rotor.goal - rotor.count) * rotor.cost + rotor.reserve
+				and hb.contact(ctx, rotor.reach or 257, 0.10) > 0) then return false end
 		end
 		if ctx.dodge_only then return false end
 		local call = hb.find_ab(hero, {"axe_berserkers_call_dc", "axe_berserkers_call"}, allow_fn)
-		local boss_room = false
-		for i = 1, #units do
-			if units[i].npc and NPC.IsBoss(units[i].npc) then
-				boss_room = true
-				break
-			end
-		end
-		local drum = call ~= nil and fight.has_relic(hero, "red_mist_war_drum")
-		local call_pack = false
-		if call and (ctx.hp > 0.5 or not boss_room) and not (drum and hb.axe_drum_running(hero, call, t)) and hb.ready_ok(hero, call, ctx) then
-			local rad = hb.radius(call, 315)
-			local n_call, sc_call, hits = fight.contact_targets(call, units, hx, hy, rad)
-			local major = false
-			for _, u in ipairs(hits) do
-				if fight.elite(u) then
-					major = true
-					break
+		local drum = call and fight.has_relic(hero, "red_mist_war_drum")
+		local running = drum and hb.axe_drum_running(hero, call, t)
+		if call and not running and not ctx.dodge_pending and hb.ready_ok(hero, call, ctx) then
+			local cast, hits = call_plan(hero, ctx, call, drum, t)
+			if cast then
+				if hits >= 3 and not drum and not ctx.trapped and not ctx.boss_fight and ctx.hp >= 0.85
+					and fight.has_relic(hero, "raging_rotor") and not fight.has_relic(hero, "bloody_stew") then
+					local sent, cp, inst = hb.axe_spin(hero, ctx, allow_fn, false, Ability.GetManaCost(call) or 0)
+					if sent then return true, cp, inst end
 				end
+				ctx.aim_log = " call_targets=" .. hits
+				hb.axe_gather = nil
+				return hb.axe_call(hero, call, ctx, drum)
 			end
-			if drum and not ctx.kiting and not ctx.dodge_pending then
-				local approaching, big = hb.contact(ctx, rad - 20, 0.58)
-				if approaching >= 2 or big then major = true end
-			end
-			if major or (n_call >= 2 and ctx.hp < 0.45) then return hb.axe_call(hero, call, ctx, drum) end
-			call_pack = n_call >= 3 or sc_call >= 3 or (n_call >= 1 and ctx.hp < 0.60)
+			if ctx.axe_gather then return false end
 		end
-		if call_pack and drum then return hb.axe_call(hero, call, ctx, true) end
 		local hunger = hb.find_ab(hero, {"axe_battle_hunger_dc"}, allow_fn)
-		if hunger and hb.ready_ok(hero, hunger, ctx) then
+		if hunger and not ctx.dodge_pending and hb.ready_ok(hero, hunger, ctx) then
 			local stew = fight.has_relic(hero, "bloody_stew")
 			local target, covered = hb.axe_hunger_target(hero, ctx, hunger, stew)
 			if target then
+				if target == hero and ctx.hp >= 0.85 and not stew and not ctx.trapped and not ctx.boss_fight
+					and fight.has_relic(hero, "raging_rotor") then
+					local sent, cp, inst = hb.axe_spin(hero, ctx, allow_fn, false, Ability.GetManaCost(hunger) or 0)
+					if sent then return true, cp, inst end
+				end
 				ctx.aim_log = " hunger=" .. (NPC.GetUnitName(target) or "?") .. (stew and " shared=" .. tostring(covered) or "")
 				return hb.cast_tgt(hunger, target, ctx)
 			end
@@ -387,20 +481,15 @@ do
 			local sent, cp, inst = hb.axe_spin(hero, ctx, allow_fn, false)
 			if sent then return true, cp, inst end
 		else
-			local helix = hb.find_ab(hero, {"axe_counter_helix_dc", "axe_counter_helix"}, allow_fn)
-			if helix and Ability.GetLevel(helix) > 0 and not Ability.IsHidden(helix) and hb.ready_ok(hero, helix, ctx) then
-				local beh = hb.ab_beh(helix)
-				if has(beh, B_NO_TARGET) and not has(beh, B_PASSIVE) then
-					local n, major = hb.contact(ctx, hb.radius(helix, 275) - 18, 0.06)
-					local trapped = ctx.trapped == true or (ctx.kiting == true and n >= 3)
-					if (ctx.mana or 0) >= ((trapped or ctx.hp < 0.45) and 0.16 or 0.30)
-						and (n >= 5 or (major and ctx.mana >= 0.35) or (trapped and n >= 3) or (ctx.hp < 0.5 and n >= 4)) then
-						return hb.cast_nt(helix, ctx)
-					end
-				end
+			local e = hb.find_ab(hero, {"axe_counter_helix_dc", "axe_counter_helix"}, allow_fn)
+			if e and Ability.GetLevel(e) > 0 and not Ability.IsHidden(e) and has(hb.ab_beh(e), B_NO_TARGET)
+				and not has(hb.ab_beh(e), B_PASSIVE) and hb.ready_ok(hero, e, ctx)
+				and (ctx.mana or 0) >= ((ctx.trapped or ctx.hp < 0.45) and 0.16 or 0.30) then
+				local n, major = hb.contact(ctx, hb.radius(e, 275) - 18, 0.06)
+				if n >= 5 or (major and ctx.mana >= 0.35) or (ctx.trapped and n >= 3)
+					or (ctx.hp < 0.5 and n >= 4) then return hb.cast_nt(e, ctx) end
 			end
 		end
-		if call_pack then return hb.axe_call(hero, call, ctx, drum) end
 		if not cull then return false end
 		local stationary = has(flags, B_NO_TARGET) and not has(flags, B_UNIT) and not has(flags, B_POINT)
 		if not has(flags, B_POINT) then

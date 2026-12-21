@@ -123,6 +123,12 @@ function B.is_cap_item(name, item_ent)
 	return true
 end
 
+function B.socket_host(name)
+	return name ~= nil and name ~= "" and name ~= "item_moon_shard" and name ~= "item_ultimate_scepter_roshan"
+		and name ~= "item_dark_carnival_fragile_egg" and name ~= "item_dark_carnival_souvenir_activator"
+		and B.is_cap_item(name)
+end
+
 function B.owned_cap_count(state)
 	if state and state.cap_items ~= nil then return state.cap_items end
 	local hero = Heroes.GetLocal()

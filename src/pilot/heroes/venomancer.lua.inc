@@ -1,6 +1,6 @@
 function hb.vn_striker(hero, ctx, rng, locket)
 	local hx, hy = origin(hero)
-	local best, rank
+	local best, rank, dps
 	local function consider(a)
 		if not hb.allyok(hero, a) or NPC.IsStunned(a) or NPC.HasState(a, HEXED) or NPC.HasState(a, rd.DISARMED)
 			or hb.has_mod(a, "modifier_venomancer_snakekiss") or hb.has_mod(a, "modifier_venomancer_snakekiss_buff") then return end
@@ -25,13 +25,13 @@ function hb.vn_striker(hero, ctx, rng, locket)
 		local output = attack_damage(a) * (NPC.GetAttacksPerSecond(a, false) or 0)
 		if output <= 0 then return end
 		local score = output * value * (attacking and 1.35 or 1) * (a == hero and 0.72 or 1)
-		if not rank or score > rank then best, rank = a, score end
+		if not rank or score > rank then best, rank, dps = a, score, output end
 	end
 	if not fight.brawl then
 		for _, a in ipairs(fight.heroes()) do if a ~= hero then consider(a) end end
 	end
 	if not best and (ctx.big or locket) then consider(hero) end
-	return best
+	return best, dps
 end
 function hb.vn_ward(hero, ctx, ward, rng, t)
 	local hx, hy = origin(hero)
@@ -39,7 +39,7 @@ function hb.vn_ward(hero, ctx, ward, rng, t)
 	local radius = special(ward, {"ward_attack_range", "attack_range"})
 	if radius < 200 or radius > 1600 then radius = 650 end
 	local range = math.max(0, rng - 32)
-	local best, bx, by
+	local best, bx, by, hits, stack
 	local function test(x, y, nest)
 		local dx, dy = x - hx, y - hy
 		local d = math.sqrt(dx * dx + dy * dy)
@@ -65,7 +65,7 @@ function hb.vn_ward(hero, ctx, ward, rng, t)
 		end
 		if best and score <= best then return end
 		if GridNav and GridNav.IsTraversable and not GridNav.IsTraversable(Vector(x, y, z)) then return end
-		best, bx, by = score, x, y
+		best, bx, by, hits, stack = score, x, y, n, nest == true
 	end
 	if hb.rlc(hero, "nesting_urn") then
 		local checked = 0
@@ -102,32 +102,34 @@ function hb.vn_ward(hero, ctx, ward, rng, t)
 		test(ax + ny * 200, ay - nx * 200)
 	end
 	test(hx, hy)
-	return bx, by
+	return bx, by, hits, stack
 end
 function hb.vn_plague(hero, ctx, ult, units)
 	local hx, hy = origin(hero)
 	local rng = hb.ab_range(hero, ult, 850)
 	local radius = special(ult, {"spread_radius", "contagion_radius"})
 	if radius < 150 or radius > 1200 then radius = 450 end
-	local best, score
+	local best, score, hits
 	for _, u in ipairs(units) do
 		local boss = ctx.boss_fight or u.big or u.hero
 		local elite = boss or fight.elite(u)
-		if fight.boss_target(ctx, u) and dist(hx, hy, u.x, u.y) <= rng and not hb.has_mod(u.npc, "modifier_venomancer_noxious_plague_primary") then
+		if (elite or not ctx.formation) and fight.boss_target(ctx, u) and dist(hx, hy, u.x, u.y) <= rng
+			and not hb.has_mod(u.npc, "modifier_venomancer_noxious_plague_primary") then
 			local n = hb.future_hits(units, u.x + (u.vx or 0) * 0.45, u.y + (u.vy or 0) * 0.45, radius, 0.45)
-			if boss or (elite and n >= 3) or n >= 4 then
+			if boss or (elite and n >= 3) or (not ctx.formation and n >= 4) then
 				local s = (boss and 40 or elite and 8 or 0) + math.min(n, 20) + (u == ctx.focus and 1 or 0)
-				if not score or s > score then best, score = u, s end
+				if not score or s > score then best, score, hits = u, s, n end
 			end
 		end
 	end
-	return best
+	return best, hits
 end
 function hb.venomancer(hero, ctx, allow_fn)
 	if not Engine.IsInGame() or Engine.GetLevelNameShort() ~= "camp" then return false end
 	if not (hero and Entities.Contains(hero) and Entity.IsAlive(hero)) or ctx.hero ~= hero then return false end
 	local hx, hy = origin(hero)
 	local t = GameRules.GetGameTime()
+	if ctx.wheels or t < (rd.shared and rd.shared.cog_until or 0) then return false end
 	local rush = ctx.exit_rush or ctx.dodge_only or ctx.dodge_pending
 	local function skill(name)
 		local ab = hb.find_ab(hero, {name, name .. "_dc"}, allow_fn)
@@ -137,12 +139,18 @@ function hb.venomancer(hero, ctx, allow_fn)
 	if kiss then
 		local rng = hb.ab_range(hero, kiss, 600)
 		local target, hp, cleanse = hb.aid(hero, ctx, rng, 0.80, special(kiss, {"strong_dispel"}) > 0)
+		local why = cleanse and "dispel" or "heal"
+		local dps
 		if not cleanse and (not hp or hp >= 0.60) then
 			if rush then return false end
-			local ally = hb.vn_striker(hero, ctx, rng, hb.rlc(hero, "serpent_locket"))
-			if ally then target = ally end
+			local ally, output = hb.vn_striker(hero, ctx, rng, hb.rlc(hero, "serpent_locket"))
+			if ally then target, why, dps = ally, "attack", output end
 		end
-		if target then return hb.cast_tgt(kiss, target, ctx) end
+		if target then
+			ctx.aim_log = string.format(" target=%s reason=%s hp_target=%.0f%% phys_dps=%.0f", NPC.GetUnitName(target) or "?", why,
+				100 * Entity.GetHealth(target) / math.max(1, Entity.GetMaxHealth(target)), dps or 0)
+			return hb.cast_tgt(kiss, target, ctx)
+		end
 	end
 	if rush or ctx.last_hit then return false end
 	local units = {}
@@ -154,8 +162,11 @@ function hb.venomancer(hero, ctx, allow_fn)
 	end
 	local ult = skill("venomancer_noxious_plague")
 	if ult and precious_ok(ctx) then
-		local u = hb.vn_plague(hero, ctx, ult, units)
-		if u then return hb.cast_tgt(ult, u.npc, ctx) end
+		local u, n = hb.vn_plague(hero, ctx, ult, units)
+		if u then
+			ctx.aim_log = string.format(" target=%s predicted=%d", NPC.GetUnitName(u.npc) or "?", n or 0)
+			return hb.cast_tgt(ult, u.npc, ctx)
+		end
 	end
 	local gale = skill("venomancer_venomous_gale")
 	if gale then
@@ -167,13 +178,15 @@ function hb.venomancer(hero, ctx, allow_fn)
 		local f = ctx.focus
 		local elite = f and not f.immune and fight.elite(f) and dist(hx, hy, f.x, f.y) <= rng
 		if x and (hits >= 2 or (hits == 1 and (elite or ctx.trapped))) then
+			ctx.aim_log = string.format(" aim=(%.0f,%.0f) predicted=%d", x, y, hits)
 			return hb.cast_pos(gale, x, y, ctx)
 		end
 	end
 	local ward = skill("venomancer_plague_ward")
-	if ward and ctx.mana >= 0.15 and #units > 0 then
-		local x, y = hb.vn_ward(hero, ctx, ward, hb.ab_range(hero, ward, 850), t)
+	if ward and ctx.mana >= 0.15 then
+		local x, y, n, nest = hb.vn_ward(hero, ctx, ward, hb.ab_range(hero, ward, 850), t)
 		if x then
+			ctx.aim_log = string.format(" ward=(%.0f,%.0f) predicted=%d nest=%s", x, y, n, tostring(nest))
 			return hb.place("ward", ward, x, y, ctx)
 		end
 	end

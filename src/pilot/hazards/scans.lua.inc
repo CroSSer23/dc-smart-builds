@@ -28,7 +28,10 @@ local function scan_casts_and_units(hero, t)
 						local ok_ch, in_ch = pcall(Ability.IsChannelling, ab)
 						if (ok_ph and in_ph) or (ok_ch and in_ch) then
 							local ok_an, anm = pcall(Ability.GetName, ab)
-							if ok_an and anm == "dark_carnival_lich_automaton_impending_gaze" and not (H.gaze_until and t < H.gaze_until) then H.gaze_until = t + 6.3 end
+							if ok_an and anm == "dark_carnival_lich_automaton_impending_gaze" then
+								if not (H.gaze_until and t < H.gaze_until) then H.gaze_until = t + 6.3 end
+								if not H.gaze_at or t < H.gaze_at - 4.4 or t > H.gaze_at + 2.1 then H.gaze_at, H.gaze_source = t + 4.3, npc end
+							end
 							local kv = ok_an and cast_spec(anm, ab)
 							if kv and register_cast_hazard(npc, idx, np, anm, kv, ok_ch and in_ch, t) then
 								cast_hit = true
@@ -94,9 +97,9 @@ local function scan_casts_and_units(hero, t)
 						t0 = prev and prev.t0 or t, t_hit = (prev and prev.t0 or t) + 1.25, t_exp = t + 0.35,
 						label = "mars_soldier_spear", ability_name="dark_carnival_morphling_automaton_mars_soldier_spear", source_idx=idx,
 					}
-				elseif un_s == "npc_dota_lich_automaton" then
+				elseif un_s == "npc_dota_lich_automaton" or NPC.HasModifier(npc, "modifier_lich_frost_shield") or NPC.HasModifier(npc, "modifier_dark_carnival_lich_automaton_lich_frost_shield") then
 
-					if NPC.HasModifier(npc, "modifier_lich_frost_shield") then
+					if NPC.HasModifier(npc, "modifier_lich_frost_shield") or NPC.HasModifier(npc, "modifier_dark_carnival_lich_automaton_lich_frost_shield") then
 						local id = "aura:" .. tostring(idx)
 						active[id] = {
 							id = id, layer = "cast", sh = "zone",
@@ -209,6 +212,14 @@ local function scan_casts_and_units(hero, t)
 				local ok_mn, mn = pcall(Modifier.GetName, m)
 				if ok_mn and type(mn) == "string" then
 					local lmn = mn:lower()
+					if lmn:find("impending_gaze",1,true) and not lmn:find("cooldown",1,true) and not lmn:find("pull",1,true) then
+						local ok_gc, gcaster = pcall(Modifier.GetCaster, m)
+						local timed, expiry = pcall(Modifier.GetDieTime, m)
+						if ok_gc and safe_uname(gcaster) == "npc_dota_lich_automaton" and timed and type(expiry) == "number"
+							and expiry > t and expiry <= t + 4.1 and (not H.gaze_at or t > H.gaze_at + 2.1 or math.abs(expiry - H.gaze_at) < 0.42) then
+							H.gaze_at, H.gaze_source = expiry, gcaster
+						end
+					end
 					local siphon = lmn:find("spirit_siphon",1,true) and not lmn:find("cooldown",1,true)
 					if not siphon and Modifier.GetAbility and not lmn:find("cooldown",1,true)
 						and (lmn:find("siphon",1,true) or lmn:find("death_prophet",1,true)) then

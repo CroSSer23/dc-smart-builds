@@ -39,7 +39,9 @@ function fight.item_sprint(item, beh, ctx)
 		or fight.item_active_on(hero, item) or fight.busy(hero) then return false end
 	local duration = special(item, {"sprint_duration", "duration", "active_duration"})
 	local row = fight.item_receipt(item, hero, duration > 0 and duration or 4)
-	if Ability.CastNoTarget(item, false, ctx.push == true, true, ctx.tag) == false then return false end
+	if ctx.double_order then
+		if not ctx.double_order(item) then return false end
+	elseif Ability.CastNoTarget(item, false, ctx.push == true, true, ctx.tag) == false then return false end
 	fight._receipts[fight.item_receipt_id(item, hero)] = row
 	mark(item)
 	return true
@@ -124,7 +126,9 @@ function fight.static_charge(item, beh, ctx)
 	if not pick then return false end
 	local duration = special(item, {"static_duration", "static_charge_duration", "duration"})
 	local row = fight.item_receipt(item, pick, duration > 0 and duration or 12)
-	if Ability.CastTarget(item, pick, false, ctx.push == true, true, ctx.tag) == false then return false end
+	if ctx.double_order then
+		if not ctx.double_order(item, pick) then return false end
+	elseif Ability.CastTarget(item, pick, false, ctx.push == true, true, ctx.tag) == false then return false end
 	fight._receipts[fight.item_receipt_id(item, pick)] = row
 	mark(item)
 	return true
@@ -202,6 +206,7 @@ function fight.meteor_cast(item, ctx, range)
 		if q and (q.outside_safe or (q.danger > 0 and q.min_tti <= channel + 0.25)) then return false end
 		if haz and haz.finale_channel_unsafe and haz.finale_channel_unsafe(hero, t) then return false end
 		if haz and haz.lich_channel_unsafe and haz.lich_channel_unsafe(hero, t) then return false end
+		if haz and haz.wheel_unresolved and haz.wheel_unresolved(hero, t) then return false end
 		if not fight.brawl and __require("assets.dc_shared").dc_spotlight_active then return false end
 	end
 	if not cast_point(item, x, y, ctx) then return false end
@@ -217,6 +222,7 @@ function fight.use_item(item, ctx)
 	if spec.guard and ctx.tag == "dc_selfplay" then return false end
 	local active, beh = item_is_active(item)
 	if not active or (ctx.dodge_only and not fight.safe_moving_item(item, name, spec, beh)) then return false end
+	if name == "item_blade_mail" and fight.save_axe_call and fight.save_axe_call(hero, item, ctx) then return false end
 	if (name == "item_mask_of_madness" or name == "item_dc_mask_of_madness") and not fight.can_berserk(hero, ctx) then return false end
 	local idx = Entity.GetIndex(item)
 	local last = sent[idx]

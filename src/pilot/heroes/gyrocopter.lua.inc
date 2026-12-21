@@ -35,14 +35,10 @@ function hb.gyro_calldown_dir(hx, hy, sx, sy, units, focus)
 	end
 	return sx + best_dx * 650, sy + best_dy * 650
 end
-function hb.gyro_cast_cd(cd, sx, sy, ex, ey, ctx)
-	if has(hb.ab_beh(cd), B_VECTOR) then return hb.cast_vec(cd, sx, sy, ex, ey, ctx) end
-	return hb.cast_pos(cd, sx, sy, ctx)
-end
 function hb.gyro_flak_ready(hero, ctx, allow, hx, hy)
-	local trapped = hb.h1_trapped(ctx, hx, hy)
+	local trapped = ctx.trapped
 	if (ctx.exit_rush or ctx.kiting) and not trapped then return nil end
-	local ab = hb.find_ab(hero, {"gyrocopter_flak_cannon_dc", "gyrocopter_flak_cannon"}, allow)
+	local ab = hb.find_ab(hero, {"gyrocopter_flak_cannon", "gyrocopter_flak_cannon_dc"}, allow)
 	if not ab or not hb.ready_ok(hero, ab, ctx) or hb.has_mod(hero, "modifier_gyrocopter_flak_cannon")
 		or hb.has_mod(hero, "modifier_gyrocopter_flak_cannon_dc") then return nil end
 	local dis = Enum.ModifierState.MODIFIER_STATE_DISARMED
@@ -61,7 +57,7 @@ function hb.gyro_flak_ready(hero, ctx, allow, hx, hy)
 			local major = fight.elite(u)
 			n = n + 1
 			if (u.hp or 1) > damage or major then durable = durable + 1 end
-			if u.big then boss = true end
+			if u.big or u.boss_prof or u.boss_state then boss = true end
 			if d2 <= reach * reach and (dx + (u.vx or 0) * 0.28) ^ 2 + (dy + (u.vy or 0) * 0.28) ^ 2 <= (reach + 8) ^ 2 then
 				in_range = true
 				if major and (u.hp or 0) > damage then front = true end
@@ -88,13 +84,6 @@ function hb.gyro_flak_ready(hero, ctx, allow, hx, hy)
 	return ab
 end
 function hb.gyro_prime_flak(hero, ab, ctx)
-	if ctx.tag ~= "dc_selfplay" and ctx.hp < 0.72 and not NPC.HasState(hero, MUTED) then
-		local sat = NPC.GetItem(hero, "item_satanic", true)
-		if sat and ctx.allow_item and ctx.allow_item(sat) and ready(hero, sat) and not hb.has_mod(hero, "modifier_item_satanic_unholy") then
-			Ability.CastNoTarget(sat, false, ctx.push == true, true, ctx.tag)
-			mark(sat)
-		end
-	end
 	local ok, cp, inst = hb.cast_nt(ab, ctx)
 	if ok then hb.gyro_flak = {ab = ab, t = GameRules.GetGameTime()} end
 	return ok, cp, inst
@@ -113,7 +102,7 @@ function hb.gyro_barrage(hero, ctx, allow, hx, hy, boxed)
 	if not (has(flags, B_POINT) or has(flags, B_UNIT) or fight.has_relic(hero, "rocket_rig")) then
 		local n = hb.future_hits(units, hx, hy, area, 0.3)
 		if n < (boxed and 2 or 1) then return false end
-		if n == 1 and not hb.h1_trapped(ctx, hx, hy) and not ctx.kiting then
+		if n == 1 and not (ctx.kiting or ctx.trapped) then
 			local worth = false
 			local dmg = attack_damage(hero)
 			for _, u in ipairs(units) do
@@ -196,6 +185,31 @@ function hb.gyro_missile(hero, ctx, allow, hx, hy)
 	end
 	return ok, cp, inst
 end
+function fight.gyro_breakout(hero, units, tag, allow, can_hit)
+	if NPC.HasState(hero, SILENCED) then return end
+	local key = (NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")
+	local reach = fight.engage_radius[key] or 700
+	local hx, hy = origin(hero)
+	local valid, focus, best = {}, nil, -math.huge
+	for _, u in ipairs(units) do
+		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
+			valid[#valid + 1] = u
+			local dx, dy = u.x - hx, u.y - hy
+			local d = math.sqrt(dx * dx + dy * dy)
+			local px, py = dx + (u.vx or 0) * 0.25, dy + (u.vy or 0) * 0.25
+			local close = d <= reach and px * px + py * py <= (reach + 60) ^ 2
+			local score = (u.weight or 1) + (u.hero and 2 or 0) + (close and 3 or 0) - d / reach
+			if score > best then best, focus = score, u end
+		end
+	end
+	local ctx = fight.context(hero, valid, focus, tag, false)
+	ctx.trapped, ctx.kiting, ctx.max_cast_point = true, true, 0.12
+	ctx.dodge_pending = rd.shared.dc_dodger_pending and true or false
+	if ctx.dodge_pending then return end
+	if hb.gyro_barrage(hero, ctx, allow, hx, hy, true) then return fight.last_cast_nm or "gyrocopter_rocket_barrage" end
+	local flak = can_hit and hb.gyro_flak_ready(hero, ctx, allow, hx, hy)
+	if flak and hb.gyro_prime_flak(hero, flak, ctx) then return fight.last_cast_nm or "gyrocopter_flak_cannon" end
+end
 function hb.gyro_strike(hero, ctx, allow, hx, hy, boss)
 	local cd = hb.find_ab(hero, {"gyrocopter_call_down_dc", "gyrocopter_call_down"}, allow)
 	if not cd or not hb.ready_ok(hero, cd, ctx) or ctx.exit_rush or (ctx.wave_left and ctx.wave_left <= 1.5) then return false end
@@ -211,7 +225,7 @@ function hb.gyro_strike(hero, ctx, allow, hx, hy, boss)
 	if #targets == 0 or not (wing or precious_ok({units = targets})) then return false end
 	local rng, area = hb.ab_range(hero, cd, 1000), hb.radius(cd, 425)
 	local first = special(cd, {"strike_delay"})
-	local delay = (first > 0 and first or 1) + fight.cast_delay(cd, 0)
+	local delay = (first > 0 and first or 1) + (Ability.GetCastPoint(cd, false) or 0)
 	if boss and (boss.hp or 0) > damage * 2 and fight.volley_target(boss) then
 		local vx, vy = boss.vx or 0, boss.vy or 0
 		local px, py = boss.x + vx * delay, boss.y + vy * delay
@@ -227,7 +241,7 @@ function hb.gyro_strike(hero, ctx, allow, hx, hy, boss)
 		if sd > rng then sx, sy = hx + (sx - hx) * rng / sd, hy + (sy - hy) * rng / sd end
 		if (sx - px) ^ 2 + (sy - py) ^ 2 <= (area - 35) ^ 2 then
 			ctx.aim_log = string.format("boss lead=%.2f offset=%.0f", delay, offset)
-			return hb.gyro_cast_cd(cd, sx, sy, sx + ux * 650, sy + uy * 650, ctx)
+			return hb.cast_vec(cd, sx, sy, sx + ux * 650, sy + uy * 650, ctx)
 		end
 	end
 	if ctx.boss_fight then return false end
@@ -235,7 +249,7 @@ function hb.gyro_strike(hero, ctx, allow, hx, hy, boss)
 	if sx and (hits >= 3 or sc >= 3 or (wing and hits >= 2)) then
 		local ex, ey = hb.gyro_calldown_dir(hx, hy, sx, sy, targets, focus)
 		ctx.aim_log = "strike hits=" .. hits
-		return hb.gyro_cast_cd(cd, sx, sy, ex, ey, ctx)
+		return hb.cast_vec(cd, sx, sy, ex, ey, ctx)
 	end
 	return false
 end
@@ -245,7 +259,7 @@ function hb.gyro(hero, ctx, allow_fn)
 	local allow = allow_fn
 	local boss, nearest
 	for _, u in ipairs(ctx.units) do
-		if (ctx.boss_fight or u.big) and fight.boss_target(ctx, u) and fight.volley_target(u) then
+		if (ctx.boss_fight or u.big or u.boss_prof or u.boss_state) and fight.boss_target(ctx, u) and fight.volley_target(u) then
 			local d2 = (u.x - hx) ^ 2 + (u.y - hy) ^ 2
 			if not nearest or d2 < nearest then boss, nearest = u, d2 end
 		end
@@ -255,7 +269,7 @@ function hb.gyro(hero, ctx, allow_fn)
 		if ok then return ok, cp, inst end
 		local ult = hb.find_ab(hero, {"gyrocopter_call_down_dc", "gyrocopter_call_down"}, allow)
 		local ucd = ult and Ability.GetCooldown(ult) or 0
-		local reserve = (ult and Ability.GetLevel(ult) > 0 and ucd > 0 and ucd <= 3 and not hb.h1_trapped(ctx, hx, hy)) and (Ability.GetManaCost(ult) or 0) or 0
+		local reserve = (ult and Ability.GetLevel(ult) > 0 and ucd > 0 and ucd <= 3 and not ctx.trapped) and (Ability.GetManaCost(ult) or 0) or 0
 		if reserve > 0 then
 			allow = function(a)
 				return NPC.GetMana(hero) - (Ability.GetManaCost(a) or 0) >= reserve and (not allow_fn or allow_fn(a) ~= false)
@@ -269,7 +283,14 @@ function hb.gyro(hero, ctx, allow_fn)
 		if ok then return ok, cp, inst end
 	end
 	local flak = hb.gyro_flak_ready(hero, ctx, allow, hx, hy)
-	if flak then return hb.gyro_prime_flak(hero, flak, ctx) end
+	if flak then
+		if ctx.tag ~= "dc_selfplay" and ctx.hp < 0.72 and not NPC.HasState(hero, MUTED) then
+			local sat = NPC.GetItem(hero, "item_satanic", true)
+			if sat and (not ctx.allow_item or ctx.allow_item(sat)) and ready(hero, sat) and not hb.has_mod(hero, "modifier_item_satanic_unholy")
+				and Ability.CastNoTarget(sat, false, ctx.push == true, true, ctx.tag) ~= false then mark(sat) end
+		end
+		return hb.gyro_prime_flak(hero, flak, ctx)
+	end
 	if boss then return false end
 	local ok, cp, inst = hb.gyro_missile(hero, ctx, allow, hx, hy)
 	if ok then return ok, cp, inst end

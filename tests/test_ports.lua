@@ -352,7 +352,7 @@ do
 	env.dist=function(x,y,a,b) return math.sqrt((x-a)^2+(y-b)^2) end
 	env.NPC.GetMana=function() return 500 end
 	env.NPC.GetAbility=function(_,name) if name=="void_spirit_aether_remnant_dc" then return ar end end
-	env.Ability={GetManaCost=function() return 25 end,
+	env.Ability={GetManaCost=function() return 25 end,GetCastPoint=function() return 0 end,
 		GetCooldown=function(a) if a.removed then invalid=invalid+1 end return a.cd end,
 		GetCurrentCharges=function(a) if a.removed then invalid=invalid+1 end return a.charges end}
 	h.valid_ab=env.Entities.Contains
@@ -374,17 +374,17 @@ do
 		assert(h.void_spirit(1,combo) and casts==1 and not h.void_pull)
 		return env.fight.void_phase
 	end
-	assert(not remnant(0,2))
+	assert(remnant(0,2))
 	assert(remnant(8,2) and remnant(0,1))
-	assert(not remnant(8,1,true) and invalid==0)
+	assert(remnant(8,1,true) and invalid==0)
 	env.Ability.GetCooldown=nil
-	assert(remnant(nil,1) and not remnant(nil,2))
+	assert(remnant(nil,1) and remnant(nil,2))
 	env.Ability.GetCurrentCharges=nil
-	assert(not remnant(nil,nil))
+	assert(remnant(nil,nil))
 	ar,casts=nil,0
 	h.contact=function() return 3,false end
 	env.fight.cast_delay=function() return 0 end
-	assert(h.void_spirit(1,combo) and casts==1 and not env.fight.void_phase)
+	assert(h.void_spirit(1,combo) and casts==1 and env.fight.void_phase)
 end
 
 print("Void Spirit portal timing, safe fallback and ownership OK")

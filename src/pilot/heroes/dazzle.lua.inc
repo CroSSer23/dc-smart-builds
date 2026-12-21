@@ -1,30 +1,31 @@
 function hb.dazzle_aid(hero, ctx, allow_fn)
-	local sg = hb.find_ab(hero, {"dazzle_shallow_grave_dc", "dazzle_shallow_grave"}, allow_fn)
+	local sg = hb.find_ab(hero, {"dazzle_shallow_grave", "dazzle_shallow_grave_dc"}, allow_fn)
 	if sg and hb.ready_ok(hero, sg, ctx) then
-		local rng = hb.ab_range(hero, sg, 900)
-		local doomed = hb.lethal_ally(hero, rng, ctx, true, sg) or hb.urgent_lethal(hero, ctx, rng, fight.has_relic(hero, "gravediggers_cloak"), sg)
+		local doomed = hb.urgent_lethal(hero, ctx, hb.ab_range(hero, sg, 900), fight.has_relic(hero, "gravediggers_cloak"), sg)
 		if doomed then return hb.cast_tgt(sg, doomed, ctx) end
 	end
 	local sw = hb.find_ab(hero, {"dazzle_shadow_wave_dc", "dazzle_shadow_wave"}, allow_fn)
 	if not sw or not hb.ready_ok(hero, sw, ctx) then return false end
 	local swr = hb.ab_range(hero, sw, 800)
-	local srad = hb.kvr(sw, 185, {"damage_radius"})
-	local sbounce = hb.kvr(sw, 475, {"bounce_radius"})
+	local srad = special(sw, {"damage_radius"})
+	if srad <= 0 then srad = 185 end
+	local sbounce = special(sw, {"bounce_radius"})
+	if sbounce <= 0 then sbounce = 475 end
 	local amount = special(sw, {"damage"})
 	if amount <= 0 then amount = 100 end
 	local charm = fight.has_relic(hero, "dezun_charm")
 	local rows = hb.support_rows(hero, ctx)
 	local target, rank
 	for _, a in ipairs(rows) do
-		if a.d <= swr + 40 then
-			local urgent = a.hp < 0.49 or hb.protected(a.unit) or (a.hp < 0.70 and a.drop > 0.075)
+		if a.d <= swr then
+			local urgent = a.hp < 0.49 or hb.graved(a.unit) or hb.promised(a.unit) or (a.hp < 0.70 and a.drop > 0.075)
 			local hurt = a.missing >= amount * 0.78 and a.hp < 0.87
 			local shield = charm and a.near > 0 and (a.drop > 0 or a.near >= 2)
 			if shield or ((urgent or hurt) and fight.can_heal(a.unit)) then
 				local sc = 1 - a.hp + math.min(0.20, a.drop) + (urgent and 2 or 0) + (shield and 0.25 or 0)
 					+ math.min(3, a.near) * 0.03 + (a.unit ~= hero and 0.15 or 0)
 				for _, b in ipairs(rows) do
-					if a ~= b and b.missing >= amount * 0.6 and fight.can_heal(b.unit) and dist(a.x, a.y, b.x, b.y) <= sbounce then sc = sc + 0.12 end
+					if a ~= b and b.missing >= amount * 0.6 and dist(a.x, a.y, b.x, b.y) <= sbounce and fight.can_heal(b.unit) then sc = sc + 0.12 end
 				end
 				if not rank or sc > rank then target, rank = a, sc end
 			end
@@ -51,7 +52,7 @@ function hb.dazzle(hero, ctx, allow_fn)
 			for _, u in ipairs(units) do
 				if dist(hx, hy, u.x, u.y) <= swr and fight.volley_target(u, true)
 					and (not target or target.unit == hero or dist(target.x, target.y, u.x, u.y) <= srad - 20) then
-					local n = hb.fhits(units, u.x, u.y, sbounce, 0.3)
+					local n = hb.future_hits(units, u.x, u.y, sbounce, 0.3)
 					local poison = orchid and (hb.has_mod(u.npc, "modifier_dazzle_poison_touch") or hb.has_mod(u.npc, "modifier_dazzle_poison_touch_debuff"))
 					local sc = math.min(n, 6) + (fight.elite(u) and 3 or 0) + (poison and 2 or 0)
 					if (sc >= 2 or target) and (not rank or sc > rank) then first, rank = u.npc, sc end
@@ -61,7 +62,7 @@ function hb.dazzle(hero, ctx, allow_fn)
 		if first or target then return hb.cast_tgt(sw, first or target.unit, ctx) end
 		for _, a in ipairs(rows) do
 			if a.d <= swr then
-				local n, sc = hb.fhits(units, a.x, a.y, srad, 0.3)
+				local n, sc = hb.future_hits(units, a.x, a.y, srad, 0.3)
 				if (n >= 2 or sc >= 2.2) and (not rank or sc > rank) then first, rank = a.unit, sc end
 			end
 		end

@@ -100,6 +100,17 @@ function D.tick(hero, ctx)
 	end
 
 	local q = HAZ.query(hx, hy, def.gt, filter_fn, 0, hero, nil, samples, true)
+	if q.danger <= 0 and not q.outside_safe and can_walk and not rush_door then
+		local list = HAZ.active_list()
+		for i = 1, #list do
+			local h = list[i]
+			if HAZ.is_meteor(h) and h.r and (h.x - hx)^2 + (h.y - hy)^2 < (h.r + def.hull + HAZ.METEOR_PAD)^2 then
+				local padded = HAZ.query(hx, hy, def.gt, filter_fn, HAZ.METEOR_PAD, hero)
+				if HAZ.is_meteor(padded.primary) then q = padded end
+				break
+			end
+		end
+	end
 
 	local track = q.tracking_soon
 	if track then
@@ -269,6 +280,8 @@ function D.tick(hero, ctx)
 		end
 	end
 	if q.danger <= 0 and not q.outside_safe and not q.spread and not spotlight_drift then
+		if HAZ.gaze_at and not rush_door and not spot_sz and can_walk and ctx_reason == "ok"
+			and D.lich_step(hero, hpos, def, ctx, filter_fn) then return true end
 		D.commit = nil
 		last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
 		stall_streak.yield_until, stall_streak.yield_hazard = 0, nil

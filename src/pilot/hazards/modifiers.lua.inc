@@ -4,6 +4,10 @@ end
 
 function H.on_modifier_destroy(npc, mod)
 	if not (npc and mod) then return end
+	if H.wheel_anchors[npc] then
+		local ok_w, wname = pcall(Modifier.GetName, mod)
+		if ok_w and wname == H.wheel_marker then H.wheel_anchors[npc] = nil return end
+	end
 	local f = carriers[npc]
 	if f then
 		local ok, name = pcall(Modifier.GetName, mod)

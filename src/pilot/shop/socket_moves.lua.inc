@@ -205,7 +205,7 @@ local function socket_step()
 	local best, best_keep
 	for _, cell in ipairs(view.cells) do
 		local item = cell.slot <= 5 and NPC.GetItemByIndex(hero, cell.slot)
-		if item and item ~= affix then
+		if item and item ~= affix and B.socket_host(Ability.GetName(item)) then
 			for _, sock in ipairs(cell.sockets) do
 				if sock.empty then
 					local keep = B.keep_score(Ability.GetName(item), prof, v, job.aug)

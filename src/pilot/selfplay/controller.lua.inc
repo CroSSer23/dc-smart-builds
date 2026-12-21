@@ -196,8 +196,8 @@ do
 	ui.boss_coins = switch(objg, "Loot Boss Coins", true, "\u{f51e}", S.boss_coins, S.boss_coins_tip)
 	ui.save_coffins = switch(objg, "Cogliacci: Save Ally Coffins", true, "\u{f21e}",
 		language_code == "ru" and "Коляччи: спасать союзника из гроба" or "Cogliacci: Save Ally Coffins",
-		language_code == "ru" and "Гроб с умершим союзником: если у Коляччи больше 50% HP и гроб ломается быстро, бот бьёт гроб, чтобы воскресить союзника. Выключи, чтобы всегда бить босса"
-			or "Coffin holding a dead ally: if Cogliacci is above 50% HP and the coffin breaks quickly, the bot hits the coffin to revive the ally. Turn off to always hit the boss")
+		language_code == "ru" and "Гроб с умершим союзником: бот выбирает гроб, который команда откроет быстрее всех, с учётом пути и урона союзников, и продолжает бить Коляччи, если босс умрёт раньше. Выключи, чтобы всегда бить босса"
+			or "Coffin holding a dead ally: the bot picks the coffin the team frees fastest, counting travel time and allied damage, and keeps hitting Cogliacci when the boss would die sooner. Turn off to always hit the boss")
 	DC_COMBAT.careful = function() return ui.fight_style == nil or ui.fight_style:Get() == 0 end
 
 	local leave_g = PAGES.group(PAGES.service, "Auto-Leave")

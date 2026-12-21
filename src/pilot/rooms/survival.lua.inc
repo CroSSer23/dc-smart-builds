@@ -61,6 +61,31 @@
 				run.exit_commit_until = nil
 			end
 			local flood = flood_raw or run.exit_commit_until ~= nil
+			if flood_raw and not free_wave and eff_d > 400
+				and not (run.dialog or run.in_airlock or fight.brawl or run.survive_boss or carrying_crystal(hero)) then
+				local via = bend or waypoint(pos, hold) or hold
+				if run._is_techies and plates.techies_depart(hero, via, t_fl, roshan_pos) then
+					shared.goal = {x = via.x, y = via.y, until_t = t_fl + 0.65}
+					set_task("to_exit")
+					return true
+				end
+			end
+			if run._is_axe and eff_d > 410 and not run.survive_boss and not carrying_crystal(hero)
+				and ((not free_wave and (flood or left <= travel + buf + 4)) or retreat_hint or (hp_now < 0.44 and cw >= 2)) then
+				local via = bend or waypoint(pos, hold) or hold
+				if plates.axe_exit_cover(hero, via, t_fl, left - travel, hp_now, units) then
+					shared.goal = {x = via.x, y = via.y, until_t = t_fl + 0.65}
+					set_task("to_exit", "axe")
+					return true
+				end
+			end
+			if run._is_sb and ui.fight:Get() and eff_d > 600 and not carrying_crystal(hero)
+				and ((not free_wave and (flood or left <= travel + buf + 4)) or (in_danger and (hp_now < 0.38 or overwhelmed)))
+				and (cw >= 3 or (cw > 0 and hp_now < 0.48))
+				and plates.sb_exit_cover(hero, pos, bend or hold, t_fl) then
+				set_task("to_exit")
+				return true
+			end
 			local follow_bend = bend and not free_wave and eff_d > 600 and left <= travel + buf + 4
 			if bend and not follow_bend then run.hold.bend = nil end
 			if ui.fight:Get() and cw >= 4 and eff_d > 600
@@ -68,7 +93,7 @@
 				and not (run.in_airlock or fight.brawl or run.survive_boss or carrying_crystal(hero) or run.swing)
 				and t_fl >= (run.next_order or 0) then
 				local via = bend or waypoint(pos, hold) or hold
-				if plates.exit_lane_step(hero, pos, units, via, t_fl, hp_now, left - travel) then
+				if plates.bex_exit_cover(hero, units, via, t_fl, left - travel, hp_now) or plates.exit_lane_step(hero, pos, units, via, t_fl, hp_now, left - travel) then
 					shared.goal = {x = via.x, y = via.y, until_t = t_fl + 0.65}
 					set_task("to_exit", "pack")
 					return true

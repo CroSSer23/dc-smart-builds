@@ -18,10 +18,10 @@ function hb.kotl_chakra(hero, ctx, allow_fn)
 	if reduction <= 0 then reduction = 2.5 end
 	local beads = hb.rlc(hero, "prayer_beads")
 	local best, rank, targets = nil, nil, 0
-	for _, a in ipairs(hb.trows(hero, ctx)) do
+	for _, a in ipairs(hb.support_rows(hero, ctx)) do
 		local u = a.unit
 		local mana, cap = NPC.GetMana(u) or 0, NPC.GetMaxMana(u) or 0
-		if a.d <= range + 40 and cap > 0 then
+		if a.d <= range and cap > 0 then
 			local restored = math.max(0, math.min(1, (cap - mana) / amount))
 			local missing = 1 - mana / cap
 			local cdr = 0
@@ -78,16 +78,16 @@ function hb.kotl(hero, ctx, allow_fn)
 	local bl = hb.find_ab(hero, {"keeper_of_the_light_blinding_light"}, allow_fn)
 	if bl and hb.ready_ok(hero, bl, ctx) then
 		local rng = hb.ab_range(hero, bl, 600)
-		local brad = hb.kvr(bl, 550, {"radius"})
+		local brad = hb.radius(bl, 550)
 		if hb.rlc(hero, "sanctified_shroud") then
 			local pick, top
 			for _, a in ipairs(hb.trows(hero, ctx)) do
 				if a.d <= rng and a.hp < 0.65 then
-					local s = 1 - a.hp + (a.hp < 0.25 and 1.5 or 0) + math.min(a.near, 3) * 0.045
+					local s = 1 - a.hp + (a.hp < 0.25 and 1.5 or 0) + math.min(hb.enemies_in(units, a.x, a.y, 420), 3) * 0.045
 					if not top or s > top then pick, top = a, s end
 				end
 			end
-			if pick and hb.fhits(units, pick.x, pick.y, brad, 0.2) >= 1 then
+			if pick and hb.future_hits(units, pick.x, pick.y, brad, 0.2) >= 1 then
 				return hb.cast_pos(bl, pick.x, pick.y, ctx)
 			end
 		end

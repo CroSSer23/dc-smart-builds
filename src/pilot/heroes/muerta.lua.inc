@@ -53,12 +53,16 @@ function hb.mu_rico(ds, ctx, hx, hy, rng, spirits)
 	end
 	return best, bx, by, hits
 end
-function hb.mu_shot(ds, u, bx, by, ctx)
+function hb.mu_shot(ds, u, bx, by, n, spirits, ctx)
 	if not Entities.Contains(u.npc) or not Entity.IsAlive(u.npc) then return false end
 	local beh = hb.ab_beh(ds)
 	if has(beh, B_VECTOR) then
 		if dist(u.x, u.y, bx, by) < 2 then bx = u.x + 200 end
-		if has(beh, B_UNIT) then return hb.castvt(ds, u.npc, bx, by, ctx) end
+		ctx.aim_log = " ricochet=" .. n .. (spirits and " restless" or "")
+		if has(beh, B_UNIT) then
+			if not fight.live_target(ctx.hero, u.npc) or not fight.cast_route_ok(ctx.tag, ds, Entity.GetAbsOrigin(u.npc)) then return false end
+			return hb.cast_vec_tgt(ds, u.npc, bx, by, ctx)
+		end
 		return hb.cast_vec(ds, u.x, u.y, bx, by, ctx)
 	elseif has(beh, B_POINT) then
 		return hb.cast_pos(ds, u.x, u.y, ctx)
@@ -69,11 +73,22 @@ function hb.mu_shot(ds, u, bx, by, ctx)
 end
 local failed_shot_hero, failed_shot_at
 function hb.muerta(hero, ctx, allow_fn)
+	fight.i3_ctx(ctx)
+	fight.i3_unit_intent(ctx)
 	local hx, hy = origin(hero)
 	local units = ctx.units
 	local now = GameRules.GetGameTime()
 	local tried = failed_shot_hero == hero and failed_shot_at == now
-	local one = #units == 1 and units[1]
+	local one
+	for _, u in ipairs(units) do
+		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
+			if one then
+				one = false
+				break
+			end
+			one = u
+		end
+	end
 	if one and (not one.npc or not Entities.Contains(one.npc) or not Entity.IsAlive(one.npc)) then return false end
 	if not tried and one and ctx.hp >= 0.60 and (one.hits_to_kill or 3) > 1.05
 		and not (one.on_me or ctx.peel or ctx.dodge_only or ctx.kiting or ctx.boss_fight or ctx.dodge_pending)
@@ -84,7 +99,7 @@ function hb.muerta(hero, ctx, allow_fn)
 			local speed = special(shot, {"speed"})
 			local eta = fight.cast_delay(shot, 0.15) + d / (speed > 100 and speed or 2000)
 			if hb.magic_finish(hero, one, special(shot, {"damage"}) * 0.95, eta) then
-				local ok, cp, instant = hb.mu_shot(shot, one, one.x * 2 - hx, one.y * 2 - hy, ctx)
+				local ok, cp, instant = hb.mu_shot(shot, one, one.x * 2 - hx, one.y * 2 - hy, 0, false, ctx)
 				if ok then return ok, cp, instant end
 				failed_shot_hero, failed_shot_at, tried = hero, now, true
 			end
@@ -98,13 +113,8 @@ function hb.muerta(hero, ctx, allow_fn)
 		for _, u in ipairs(units) do
 			if u.npc and Entities.Contains(u.npc) and u.visible ~= false and not (u.attack_only or u.immune or u.decoy) and (u.hp or 1) > 0 and Entity.IsAlive(u.npc) then
 				local d = dist(hx, hy, u.x, u.y)
-				local on_me = false
-				if NPC.GetAttackTarget then
-					local okt, tg = pcall(NPC.GetAttackTarget, u.npc)
-					on_me = okt and tg == hero
-				end
-				if d < 360 or (on_me and d <= fr - 130) then pressure = true end
-				if on_me and not u.caster and NPC.IsAttacking(u.npc)
+				if d < 360 or (u.on_me and d <= fr - 130) then pressure = true end
+				if u.on_me and not u.ally_engaged and not u.caster and NPC.IsAttacking(u.npc)
 					and d <= (NPC.GetAttackRange(u.npc) or 0) + (NPC.GetAttackRangeBonus(u.npc) or 0) + (u.hull or 24)
 					and fight.volley_target(u, true) then
 					incoming = true
@@ -117,7 +127,7 @@ function hb.muerta(hero, ctx, allow_fn)
 				end
 			end
 		end
-		local save = (incoming and ctx.hp < 0.8) or (pressure and (ctx.hp < 0.42 or (flight and ctx.kiting and ctx.hp < 0.55)))
+		local save = incoming or (pressure and (ctx.hp < 0.42 or (flight and ctx.kiting and ctx.hp < 0.55)))
 		local sweep = flight and ((finish and alive >= 2) or (alive >= 4 and heavy >= 1))
 		if save or (not ctx.kiting and ((ctx.boss_fight and alive > 0) or sweep or (heavy > 0 and precious_ok(ctx) and (heavy >= 2 or ctx.big or alive >= 3)))) then
 			return hb.cast_nt(ult, ctx)
@@ -159,7 +169,7 @@ function hb.muerta(hero, ctx, allow_fn)
 			if not el and (u.hits_to_kill or 3) <= 1.05 and n == 0 then return false end
 			if hb.rlc(hero, "deadeye_flintlocks") and not spirits and not ctx.big and not ctx.kiting and n < 2 and not el
 				and (u.hits_to_kill or 3) <= 2 and dist(hx, hy, u.x, u.y) <= fighting_range(ctx) - 250 then return false end
-			local ok, cp, instant = hb.mu_shot(ds, u, bx, by, ctx)
+			local ok, cp, instant = hb.mu_shot(ds, u, bx, by, n, spirits, ctx)
 			if not ok then failed_shot_hero, failed_shot_at = hero, now end
 			return ok, cp, instant
 		end

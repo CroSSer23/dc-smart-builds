@@ -1,4 +1,5 @@
 function ext.dodge_step(t, issued)
+	shared.dodge_resume_at = nil
 	if issued and run.anim and t < run.anim.t + run.anim.point then run.anim = nil end
 	run.last_move, run.swing = nil, nil
 	run.next_order = t + 0.06
@@ -6,6 +7,7 @@ function ext.dodge_step(t, issued)
 end
 
 function ext.resume_after_dodge(t)
+	shared.dodge_resume_at = not run.in_airlock and t or nil
 	run._was_dc_dodge = false
 	run.next_order, run.next_think = 0, 0
 	run.spot, run.mv, run.flee_lock, run.wd, run.path, run.progress, run.walk_detour, run.walk_direct = nil, nil, nil, nil, nil, nil, nil, nil

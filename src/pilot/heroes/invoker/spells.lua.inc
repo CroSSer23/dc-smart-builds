@@ -86,7 +86,6 @@ local function inv_reset_mem(hidx)
 	invoker_mem.scepter_done, invoker_mem.scepter_tries, invoker_mem.scepter_next_t = false, 0, 0
 	invoker_mem.shard_done, invoker_mem.shard_tries, invoker_mem.shard_next_t = false, 0, 0
 	invoker_mem.shard_item, invoker_mem.shard_casts, invoker_mem.shard_retry = nil, 0, 0
-	invoker_mem.plan, invoker_mem.plan_t = nil, -99
 end
 
 local function inv_touch(hidx, t)
@@ -122,8 +121,9 @@ local function inv_safe_cast_pos(hero, ab, pos, push, tag)
 	return ok2 and acc2 ~= false
 end
 
-local function inv_safe_cast_target(hero, ab, target, push, tag)
-	if fight.reflecting(hero, target) then return false end
+local function inv_safe_cast_target(hero, ab, target, push, ctx)
+	if not fight.target_ready(ctx, ab, target) then return false end
+	local tag = ctx.tag
 	if not fight.cast_route_ok(tag, ab, Entity.GetAbsOrigin(target)) then return false end
 	local ok, acc = pcall(Ability.CastTarget, ab, target, false, push, true, tag)
 	if ok then return acc ~= false end

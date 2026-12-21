@@ -49,6 +49,12 @@
 			and ui.exp_tactics:Get() and spot.follow_cog(hero, live_boss, live_boss_inv, raw_units, pos, now()) then return true end
 		local units, has_reach = spot.filter_reachable(pos, raw_units, now(), hero)
 		if (ui.ported_extra == nil or ui.ported_extra:Get()) then units = spot.phase_targets(units, now()) end
+		if run.axe_boxes and free_wave and not (push_goal or retreat_hint or is_boss_stage or open
+			or is_brawl or carrying_crystal(hero)) then
+			local left = hold_left or phase_left()
+			if ((left and left > 8) or (not left and run.stage_start_at and now() - run.stage_start_at < 4))
+				and ext.axe_wave_box(hero, pos, raw_units, now()) then return true end
+		end
 		if #units > 0 and (has_reach or not is_boss_stage) then
 			run.combat_since = run.combat_since or now()
 			if not is_boss_stage and not is_brawl and not exit_priority and not spot.active

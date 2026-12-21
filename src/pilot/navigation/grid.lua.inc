@@ -111,7 +111,12 @@ function plates.get_tree_cache()
 	if TempTrees and TempTrees.GetAll and ((not TempTrees.Count) or TempTrees.Count() > 0) then
 		local hx, hy = hpos and hpos.x or 0, hpos and hpos.y or 0
 		for _, tr in ipairs(TempTrees.GetAll()) do
-			if tr and Entity.IsEntity(tr) then
+			local live = tr and Entity.IsEntity(tr)
+			if live and Tree and Tree.IsActive then
+				local ok_a, act = pcall(Tree.IsActive, tr)
+				live = ok_a and act
+			end
+			if live then
 				local o = Entity.GetAbsOrigin(tr)
 				if o and ((not hpos) or ((o.x - hx) ^ 2 + (o.y - hy) ^ 2 <= 2600 * 2600)) then
 					stamp_xy(o.x, o.y)

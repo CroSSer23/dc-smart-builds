@@ -28,6 +28,10 @@ end
 fight.nearest = function(_,_,units) return units[1] end
 fight.volley_target = function(u) return valid(u.npc) and not u.immune end
 hb.ready_ok, hb.has_mod, hb.unsafe = yes, no, no
+fight.i3_ctx = function(c) return c end
+fight.i3_unit_intent = function(c) return c end
+fight.live_target, fight.cast_route_ok = yes, yes
+hb.cast_vec_tgt = function(ab, target, x, y, c) return hb.castvt(ab, target, x, y, c) end
 hb.ab_range = function(_,_,fallback) return fallback end
 local eval = assert(load(
 	cut("function fight.best_circle(", "function fight.best_line(") ..
@@ -130,14 +134,14 @@ do
 	env.Ability.GetName = function() return "arc_warden_flux_dc" end
 	hb.cast_tgt = function(_,target) return target end
 	fight.kite_unit = function() return u end
-	hb.aid_target = function() return nil end
+	hb.aw_aid_target = function() return nil end
 	local function cast() return hb.aw_cast_flux(hero, flux, 0, 0, u, 300, false, ctx, 10) end
 	assert(not cast())
 	for _, mask in ipairs({0, 2, 3}) do
 		team = mask
 		assert(cast() == u.npc)
 	end
-	hb.aid_target = function() return hero end
+	hb.aw_aid_target = function() return hero end
 	hb.aw_needs_flux = yes
 	for _, mask in ipairs({0, 1, 3}) do
 		team = mask

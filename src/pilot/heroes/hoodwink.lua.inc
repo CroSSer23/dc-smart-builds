@@ -18,6 +18,26 @@ end
 function hw_fn.projected(u, delay)
 	return u.x + (u.vx or 0) * delay, u.y + (u.vy or 0) * delay
 end
+function hw_fn.tree(x, y, z, r)
+	local p = Vector(x, y, z)
+	local function any(ok, list)
+		if not ok or type(list) ~= "table" then return false end
+		for _, tr in ipairs(list) do
+			if Entity.IsEntity(tr) then
+				local live = true
+				if Tree and Tree.IsActive then
+					local ok_a, active = pcall(Tree.IsActive, tr)
+					live = ok_a and active
+				end
+				local o = live and Entity.GetAbsOrigin(tr)
+				if o and (o.x - x) ^ 2 + (o.y - y) ^ 2 <= r * r then return true end
+			end
+		end
+		return false
+	end
+	if Trees and Trees.InRadius and any(pcall(Trees.InRadius, p, r, true)) then return true end
+	return TempTrees ~= nil and TempTrees.InRadius ~= nil and any(pcall(TempTrees.InRadius, p, r))
+end
 function hw_fn.doomed(s, u, t)
 	local w = s and s.net
 	if not w or t > w.finish or not w.kills[u.npc] then return false end
@@ -198,7 +218,7 @@ function hb.hoodwink(hero, ctx, allow_fn)
 	if w_ready then
 		local z = Entity.GetAbsOrigin(hero).z
 		if a and t >= a.at and dist(hx, hy, a.x, a.y) <= wr
-			and (net or hb.tree_near(a.x, a.y, z, radius) or (not (TempTrees and TempTrees.InRadius) and t >= a.at + 0.08)) then
+			and (net or hw_fn.tree(a.x, a.y, z, radius) or (not (TempTrees and TempTrees.InRadius) and t >= a.at + 0.08)) then
 			local ok, cp, inst = hw_fn.trap(hero, ctx, s, w, a.x, a.y, radius, speed, t, true)
 			if ok then return ok, cp, inst end
 		end
@@ -206,13 +226,13 @@ function hb.hoodwink(hero, ctx, allow_fn)
 			local delay = hw_fn.impact(w, math.min(wr, 550), speed)
 			local x, y, _, n = fight.best_circle(hx, hy, units, radius, wr, delay, ctx.focus, true)
 			if x and n >= 1 then
-				local anchor = net or hb.tree_near(x, y, z, radius)
+				local anchor = net or hw_fn.tree(x, y, z, radius)
 				if not anchor and n >= 2 then
 					for i = 1, math.min(6, #units) do
 						local px, py = hw_fn.projected(units[i], delay)
 						local gap = dist(x, y, px, py)
 						if gap > 30 and gap <= radius and dist(hx, hy, px, py) <= wr
-							and hb.future_hits(units, px, py, radius, delay) >= n and hb.tree_near(px, py, z, radius) then
+							and hb.future_hits(units, px, py, radius, delay) >= n and hw_fn.tree(px, py, z, radius) then
 							x, y, anchor = px, py, true
 							break
 						end
@@ -453,15 +473,23 @@ function fight.hw_charge(hero, t, tag, allow_fn, danger)
 		return true
 	end
 	if shot.full - t < 0.45 then return true end
-	local close, focus = {}, nil
+	local close, valid, focus, best = 0, {}, nil, -math.huge
+	local reach = fight.engage_radius.hoodwink or 700
 	for _, u in ipairs(units) do
-		if dist(pos.x, pos.y, u.x, u.y) <= 1350 then
-			close[#close + 1] = u
-			if u.npc == shot.target then focus = u end
+		local d = dist(pos.x, pos.y, u.x, u.y)
+		if d <= 1350 then
+			close = close + 1
+			if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
+				valid[#valid + 1] = u
+				local px, py = u.x - pos.x + (u.vx or 0) * 0.25, u.y - pos.y + (u.vy or 0) * 0.25
+				local near = d <= reach and px * px + py * py <= (reach + 60) ^ 2
+				local score = (u.weight or 1) + (u.hero and 2 or 0) + (near and 3 or 0) + (u.npc == shot.target and 0.65 or 0) - d / reach
+				if score > best then best, focus = score, u end
+			end
 		end
 	end
-	if #close > 0 then
-		local ctx = fight.context(hero, close, focus, tag, shot.push)
+	if close > 0 then
+		local ctx = fight.context(hero, valid, focus, tag, false)
 		ctx.charging, ctx.push, ctx.max_cast_point = true, shot.push, shot.full - t - 0.2
 		local ok, cp = hb.hoodwink(hero, ctx, allow_fn)
 		if ok then

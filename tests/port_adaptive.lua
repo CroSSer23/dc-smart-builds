@@ -37,6 +37,7 @@ run(cut("B.BP_ALIASES = {","function B.owned_affixes") ..
 	cut("function B.pick_meta(","function B.build_bias(") ..
 	cut("function B.bp_plan()","function B.bp_souv(") ..
 	cut("function B.owned_boot_branch(","function B.has_finished_parent_of(") ..
+	cut("function B.sustain_conflict(","function B.bp_slots(") ..
 	cut("function B.bp_slots(","function B.strict_allows(") ..
 	cut("function B.strat_can_drain(","function B.strat_unsupported(") ..
 	cut("function B.strategy_veto(","function B.strategy_bonus("),env)
@@ -154,7 +155,7 @@ do
 	assert(restricted == 11)
 	local shop = {NEVER_BUY={}, EARLY_JUNK={}, SUPPORT_AURA={}, STANDALONE_NO_PARTS={},
 		STRAT={flex={}}, wanted_list=function() return {} end, excluded=no, clamp=B.clamp,
-		stats_view=no, eats_reserved=no, dual_blocks_trident=no, is_cap_item=yes}
+		stats_view=no, eats_reserved=no, dual_blocks_trident=no, is_cap_item=yes, sustain_conflict=no}
 	local match, predict = run(cut("B.RECIPE_VARIANTS = {", "B.REPEAT_CRAFT =") ..
 		cut("function B.item_cost(", "function B.alias_lookup(") ..
 		cut("B.REMOVED_742 = {", "function B.owned_pair_upgrade(") ..

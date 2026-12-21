@@ -520,7 +520,7 @@ do
 		local line, point
 		if fb and hb.ready_ok(hero, fb, ctx) then
 			if fight.has_relic(hero, "miniature_igloo") and has(hb.ab_beh(fb), B_UNIT) then
-				local save = hb.aid_target(hero, ctx, hb.ab_range(hero, fb, 600), 0.58, nil, true)
+				local save = hb.aw_aid_target(hero, ctx, hb.ab_range(hero, fb, 600), 0.58, false)
 				if save then
 					ctx.aim_log = " igloo=" .. ((NPC.GetUnitName(save) or "?"):gsub("^npc_dota_hero_", ""))
 					return hb.cast_tgt(fb, save, ctx)
@@ -545,11 +545,6 @@ do
 						important = true
 						break
 					end
-				end
-				local f = ctx.focus
-				if not important and f and not f.immune
-					and dist(nx, ny, f.x + (f.vx or 0) * lead, f.y + (f.vy or 0) * lead) <= radius - 30 then
-					important = hb.magic_finish(hero, f, special(nova, {"nova_damage", "damage"}), lead)
 				end
 				if not important then nx = nil end
 			end

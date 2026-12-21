@@ -3,7 +3,7 @@ function fight.invoker_pick_aghanim(hero, tag)
 	if not (NPC.GetUnitName(hero) or ""):lower():find("invoker", 1, true) then return false end
 	local t = GameRules.GetGameTime()
 	local hidx = Entity.GetIndex(hero)
-	if invoker_mem.hero ~= hidx then inv_reset_mem(hidx) end
+	inv_touch(hidx, t)
 
 	local function send_choice(is_scepter, want_id, attempt)
 		local s_bool = is_scepter and "true" or "false"
@@ -15,7 +15,7 @@ function fight.invoker_pick_aghanim(hero, tag)
 				log("invoker: sent ChooseAghanimUpgrade", kind, "id=" .. tostring(want_id))
 				return true
 			end
-		elseif attempt % 3 == 2 and NetChannel and NetChannel.SendNetMessage then
+		elseif attempt % 3 == 0 and NetChannel and NetChannel.SendNetMessage then
 			local payload = string.format('{"aghanim_id":%d,"scepter":%s}', want_id, s_bool)
 			local ok_s, sent_s = pcall(NetChannel.SendNetMessage, "CDOTAClientMsg_ChooseAghanimUpgrade", payload)
 			if ok_s and sent_s ~= false then
@@ -159,7 +159,6 @@ function fight.invoker_pick_aghanim(hero, tag)
 				m.shard_next_t = m.shard_retry
 				return false
 			end
-			if kind then return false end
 		end
 		if not known and m.shard_tries >= 6 then return false end
 		m.shard_tries = m.shard_tries + 1

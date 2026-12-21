@@ -35,6 +35,7 @@ function hb.kk_ship_pending(hero, tag, window)
 	return t >= p.start and t <= p.deadline and (not window or t + window >= p.due)
 end
 fight.kk_ship_pending = hb.kk_ship_pending
+fight.kk_wave_blocked = hb.kk_wave_blocked
 function hb.kk_forecast(u, hx, hy, dt, gap, now)
 	local n, s = u.npc, u.track
 	if not n or not Entity.IsAlive(n) or Entity.IsDormant(n) then return nil end
@@ -118,7 +119,7 @@ function hb.kk_turn(hero, x, y)
 	return 0
 end
 function hb.kk_torrent_delay(q)
-	return fight.cast_delay(q, 0.4) + hb.kv(q, "delay", 1.6)
+	return (Ability.GetCastPoint(q, false) or 0.4) + hb.kv(q, "delay", 1.6)
 end
 function hb.kk_aim_torrent(hero, ctx, tor, hx, hy, plan)
 	local lead = hb.kk_torrent_delay(tor)
@@ -182,7 +183,7 @@ function hb.kk_combo(hero, ctx, allow_fn, hx, hy, tor)
 	if not ship or not tor or ctx.kiting or ctx.exit_rush or ctx.dodge_only or ctx.dodge_pending
 		or not hb.ready_ok(hero, ship, ctx) or not hb.ready_ok(hero, tor, ctx)
 		or fight.order_mana(hero) < (Ability.GetManaCost(ship) or 0) + (Ability.GetManaCost(tor) or 0) then return nil end
-	local launch = fight.cast_delay(ship, 0.3)
+	local launch = Ability.GetCastPoint(ship, false) or 0.3
 	local impact = launch + hb.kv(ship, "ghostship_distance", 2000) / hb.kv(ship, "ghostship_speed", 650)
 	local base = impact
 	local stun = hb.kv(tor, "stun_duration", 1.4)
@@ -255,14 +256,14 @@ function hb.kk_cleave_score(cone, units, target, hx, hy)
 			local along = dx * rx + dy * ry
 			if along > 0 and along <= cone.range and math.abs(dx * ry - dy * rx) <= cone.first + (cone.last - cone.first) * along / cone.range then
 				count = count + 1
-				if fight.elite(u) then major = major + 1 end
+				if u.hero or u.big or fight.elite(u) then major = major + 1 end
 			end
 		end
 	end
 	return count * 7 + major * 8
 end
-function hb.kk_tide(hero, ctx, allow_fn, hx, hy)
-	if ctx.kiting or hb.kk_ship_pending(hero, ctx.tag) or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) then return false end
+function hb.kk_tide(hero, ctx, allow_fn, hx, hy, urgent)
+	if ctx.kiting or ctx.dodge_pending or hb.kk_ship_pending(hero, ctx.tag) or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) then return false end
 	local dis = Enum.ModifierState.MODIFIER_STATE_DISARMED
 	if (dis and NPC.HasState(hero, dis)) or NPC.HasState(hero, HEXED) or NPC.HasState(hero, SILENCED) then return false end
 	local ab = hb.find_ab(hero, {"kunkka_tidebringer_dc", "kunkka_tidebringer"}, allow_fn)
@@ -279,7 +280,7 @@ function hb.kk_tide(hero, ctx, allow_fn, hx, hy)
 		local reach = base + (u.hull or 24)
 		if u.npc and fight.volley_target(u, true) and (u.x - hx) ^ 2 + (u.y - hy) ^ 2 <= reach * reach then
 			local s = hb.kk_cleave_score(cone, ctx.units, u, hx, hy)
-			if cone.charges >= 2 or u.big or u.hero or fight.elite(u) or s >= 7 then
+			if not urgent or cone.charges >= 2 or u.big or u.hero or fight.elite(u) or s >= 7 then
 				s = s + ((ctx.focus and ctx.focus.npc == u.npc) and 1 or 0)
 				if s > best then pick, best = u, s end
 			end
@@ -295,23 +296,12 @@ function hb.kunkka(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
 	local tor = hb.find_ab(hero, {"kunkka_torrent_dc", "kunkka_torrent"}, allow_fn)
-	local fired, fcp, finst = hb.kk_combo(hero, ctx, allow_fn, hx, hy, tor)
-	if fired ~= nil then return fired, fcp, finst end
-	if not tor and not ctx.dodge_pending then
-		local ship = hb.find_ab(hero, {"kunkka_ghostship_dc", "kunkka_ghostship"}, allow_fn)
-		if ship and hb.ready_ok(hero, ship, ctx) and precious_ok(ctx) then
-			local x, y, sc, hits = fight.best_line(hx, hy, units, 425, 1300, 650, 0.5, ctx.focus)
-			if x and (hits >= 3 or sc >= 3.2) then
-				local ok, cp, inst = hb.cast_pos(ship, x, y, ctx)
-				if ok then hb.kk_note(hero, ship, fight.cast_delay(ship, 0.3) + 2000 / 650) end
-				return ok, cp, inst
-			end
-		end
-	end
 	if ctx.hp >= 0.40 then
-		local tok, tcp, tinst = hb.kk_tide(hero, ctx, allow_fn, hx, hy)
+		local tok, tcp, tinst = hb.kk_tide(hero, ctx, allow_fn, hx, hy, true)
 		if tok then return tok, tcp, tinst end
 	end
+	local fired, fcp, finst = hb.kk_combo(hero, ctx, allow_fn, hx, hy, tor)
+	if fired ~= nil then return fired, fcp, finst end
 	local ts = hb.find_ab(hero, {"kunkka_torrent_storm"}, allow_fn)
 	if ts and not ctx.dodge_pending and (not ctx.wave_left or ctx.wave_left > 2) and hb.ready_ok(hero, ts, ctx) and precious_ok(ctx) then
 		local x, y, sc, hits = fight.best_circle(hx, hy, units, 750, 1100, 0.5, ctx.focus)
@@ -328,12 +318,6 @@ function hb.kunkka(hero, ctx, allow_fn)
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 550, 1100, 700, 0.2, ctx.focus)
 		if x and (hits >= 2 or sc >= 2.4) then
 			return hb.cast_pos(tw, x, y, ctx)
-		end
-	end
-	local xm = hb.find_ab(hero, {"kunkka_x_marks_the_spot_dc"}, allow_fn)
-	if xm and hb.ready_ok(hero, xm, ctx) and fight.has_relic(hero, "sea_legs") then
-		if hb.enemies_in(units, hx, hy, 700) >= 2 then
-			return hb.cast_nt(xm, ctx)
 		end
 	end
 	if ctx.hp < 0.40 then return hb.kk_tide(hero, ctx, allow_fn, hx, hy) end

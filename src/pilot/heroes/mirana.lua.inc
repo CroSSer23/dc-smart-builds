@@ -1,5 +1,5 @@
 function hb.mr_leap(hero, ctx, allow, hx, hy)
-	if ctx.dodge_pending or ctx.no_dash or ctx.dodge_only or rd.shared.dc_spotlight_active
+	if ctx.dodge_pending or ctx.no_dash or ctx.free_window or ctx.dodge_only or ctx.spotlight or rd.shared.dc_spotlight_active
 		or ctx.exit_rush or ctx.kiting or ctx.trapped or ctx.leap_hold or ctx.hp < 0.60
 		or NPC.IsChannellingAbility(hero) or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_ROOTED) then return false end
 	local leap = hb.find_ab(hero, {"mirana_leap_dc", "mirana_leap"}, allow)
@@ -14,7 +14,7 @@ function hb.mr_leap(hero, ctx, allow, hx, hy)
 	local len = special(leap, {"leap_distance", "distance"})
 	if len <= 0 then len = 650 end
 	local speed = special(leap, {"leap_speed"})
-	local eta = fight.cast_delay(leap, 0) + len / (speed > 0 and speed or 1300)
+	local eta = (Ability.GetCastPoint(leap, false) or 0) + len / (speed > 0 and speed or 1300)
 	local reach = (NPC.GetAttackRange(hero) or 0) + (NPC.GetAttackRangeBonus(hero) or 0)
 	if reach <= 0 then reach = 600 end
 	local saddle = fight.has_relic(hero, "moonstrider_saddle")
@@ -56,7 +56,12 @@ function hb.mr_leap(hero, ctx, allow, hx, hy)
 				end
 			end
 		end
-		if score <= best or not fight.safe_dash(ctx, lx, ly, false, eta) then return end
+		if score <= best then return end
+		if saddle and ctx.landing_safe then
+			if not ctx.landing_safe(hero, lx, ly, eta, false, true) then return end
+			if ctx.danger_fn and (ctx.danger_fn(lx, ly) or 0) > 0.25 then return end
+		elseif not fight.safe_dash(ctx, lx, ly, false, eta) then return end
+		if ctx.landing_safe and not ctx.landing_safe(hero, lx, ly, eta + 0.38, false, true) then return end
 		best, x, y = score, lx, ly
 	end
 	consider(fx, fy)
@@ -86,7 +91,7 @@ function hb.mirana(hero, ctx, allow_fn)
 	local H = __require("assets.dc_hazard")
 	if H and H.finale_channel_unsafe and H.finale_channel_unsafe(hero, GameRules.GetGameTime()) then return false end
 	local dmg = attack_damage(hero)
-	local flare = hb.find_ab(hero, {"mirana_solar_flare", "mirana_solar_flare_dc", "mirana_invis", "mirana_invis_dc"}, allow_fn)
+	local flare = hb.find_ab(hero, {"mirana_solar_flare_dc", "mirana_solar_flare"}, allow_fn)
 	local sunb = fight.has_relic(hero, "sunburst_quiver")
 	if flare and not hb.has_mod(hero, "modifier_mirana_solar_flare") and not hb.has_mod(hero, "modifier_mirana_solar_flare_buff")
 		and hb.ready_ok(hero, flare, ctx) and (precious_ok(ctx) or sunb) then
@@ -124,7 +129,7 @@ function hb.mirana(hero, ctx, allow_fn)
 		if length <= 0 then length = 3000 end
 		local radius = special(arr, {"arrow_width"})
 		if radius <= 0 then radius = 115 end
-		local prep = fight.cast_delay(arr, 0.5)
+		local prep = Ability.GetCastPoint(arr, false) or 0.50
 		local tipped = fight.has_relic(hero, "moonlit_fletching")
 		local candidates, finish, best = {}, nil, nil
 		local raw = special(arr, {"damage", "AbilityDamage"})
@@ -180,7 +185,7 @@ function hb.mirana(hero, ctx, allow_fn)
 				end
 			end
 		else
-			local n_s, sc_s = hb.future_hits(units, hx, hy, math.max(hb.radius(star, 620), special(star, {"starfall_radius"})), fight.cast_delay(star, 0))
+			local n_s, sc_s = hb.future_hits(units, hx, hy, math.max(hb.radius(star, 620), special(star, {"starfall_radius"})), Ability.GetCastPoint(star, false) or 0)
 			if n_s >= 2 or sc_s >= 2.4 or (n_s >= 1 and ctx.mana >= 0.35 and units[1].hp > dmg) then
 				return hb.cast_nt(star, ctx)
 			end

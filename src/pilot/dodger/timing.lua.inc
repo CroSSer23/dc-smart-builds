@@ -111,6 +111,8 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 	local hx, hy, hz_z = hpos.x, hpos.y, hpos.z or 0
 	local t = def.gt
 	local ms = def.ms
+	local pull, pull_in = HAZ.lich_pull(t)
+	if ctx and (ctx.exit_x or ctx.rush_door) then pull = nil end
 	local w_lag = math.max(WHEEL_DELAY, math.min(0.18, auto_latency() + 0.05))
 	local wheels = {lag=w_lag,look=volley_window(q)}
 	local flying_w, spawn_w, w_ax, w_ay = collect_wheels(t)
@@ -202,6 +204,20 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 			local rank = strictly_safe and 3 or (seg.outside_safe and 0 or (seg.end_danger > 0 and 1 or 2))
 			local reach_w = pugna and 750 or (spot_sz and q.danger <= 0) and 150 or (is_tether_break and 320 or ((is_wheel or has_wheels) and 520 or (multi_whip and 950 or 1850)))
 			local sc = bonus - t_reach*reach_w - seg.exposure*2000
+			if strictly_safe and pull and dist > 10 and def.bkb_rem < pull_in + 0.14 then
+				local f = math.min(1, math.max(0, pull_in - ft - w_lag) * ms / dist)
+				local ox, oy = hx - pull.x, hy - pull.y
+				local gain = math.sqrt((ox + dx * f)^2 + (oy + dy * f)^2) - math.sqrt(ox^2 + oy^2)
+				sc = sc + math.min(180, gain) * 5
+			end
+			if HAZ.is_meteor(q.primary) then
+				local h = q.primary
+				local margin = math.sqrt((cx - h.x)^2 + (cy - h.y)^2) - (h.r or 275) - def.hull
+				if margin < HAZ.METEOR_PAD then
+					rank, strictly_safe = math.min(rank, 1), false
+					sc = sc - 5000 + margin * 15
+				end
+			end
 			if seg.blast_slack then
 
 				sc=sc+math.min(0.28,seg.blast_slack)*3600
@@ -383,6 +399,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 
 	local pri = q.primary
 	if best_rank < 3 and pri and (pri.sh == "circle" or pri.sh == "zone")
+		and (not HAZ.is_meteor(pri) or not best or (best.x-pri.x)^2+(best.y-pri.y)^2 < ((pri.r or 275)+def.hull+HAZ.METEOR_PAD)^2)
 		and not has_wheels and not spot_sz and not def.tethered and not q.spread
 		and pri.x and pri.y and q.count == 1 and (hx-pri.x)^2+(hy-pri.y)^2 < ((pri.r or 200)+def.hull)^2 then
 		local shortest = math.huge

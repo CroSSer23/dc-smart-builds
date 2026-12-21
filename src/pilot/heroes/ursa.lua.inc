@@ -12,8 +12,7 @@ function hb.ursa(hero, ctx, allow_fn)
 	end
 	if ctx.kiting or ctx.dodge_only or ctx.dodge_pending or ctx.exit_rush then return false end
 	local fs = hb.find_ab(hero, {"ursa_fury_swipes_dc", "ursa_fury_swipes"}, allow_fn)
-	if fs and fight.has_relic(hero, "bear_scouts_sash") and hb.ready_ok(hero, fs, ctx) and has(hb.ab_beh(fs), B_NO_TARGET)
-		and not has(hb.ab_beh(fs), B_PASSIVE) and (NPC.GetMana(hero) or 0) >= 50 then
+	if fs and fight.has_relic(hero, "bear_scouts_sash") and hb.ready_ok(hero, fs, ctx) and (has(hb.ab_beh(fs), B_NO_TARGET) or has(hb.ab_beh(fs), B_PASSIVE)) and (NPC.GetMana(hero) or 0) >= 50 then
 		local n_fs, big = hb.contact(ctx, 820, 0.42)
 		if n_fs >= 2 or big then return hb.cast_nt(fs, ctx) end
 	end
@@ -55,6 +54,9 @@ function hb.ursa_shock(hero, ctx, es, hx, hy)
 				or NPC.HasModifier(u.npc, "modifier_ursa_fury_swipes_damage_increase")) then primed = true end
 		end
 	end
-	if elite or count >= 2 or (primed and (ctx.mana or 0) >= 0.48) then return hb.cast_nt(es, ctx) end
+	if elite or count >= 2 or (primed and (ctx.mana or 0) >= 0.48) then
+		ctx.aim_log = " hop=" .. math.floor(hop) .. " targets=" .. count
+		return hb.cast_nt(es, ctx)
+	end
 	return false
 end

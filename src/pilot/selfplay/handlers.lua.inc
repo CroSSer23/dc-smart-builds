@@ -62,9 +62,18 @@ end
 
 function selfplay.OnParticleCreate(data)
 	if not run._ui_en or not run._in_mode_v then return end
+	if run.axe_boxes then ext.axe_box_release(data) end
 	if run._is_largo and fight.largo_on_particle then fight.largo_on_particle(data) end
 	local raw_nm = data and (data.fullName or data.name)
 	if not raw_nm or raw_nm == "" then return end
+	if run.on and run._is_axe and data.index and (raw_nm == "particles/gameplay/summoning_box_target.vpcf"
+		or raw_nm == "summoning_box_target" or raw_nm == "summoning_box_target.vpcf")
+		and not (run.in_airlock or run.survive_boss or fight.brawl)
+		and (run.encounter or ""):find("^combat_") and not run.encounter:find("cogliacci", 1, true) then
+		local t = now()
+		run.axe_boxes = run.axe_boxes or {}
+		run.axe_boxes[data.index] = {room = run.encounter, stage = run.stage_start_at, at = t, expires = t + 2}
+	end
 	if run._ui_side_or_obj then
 		local enc = run.encounter or ""
 		if run.in_airlock or enc:find("^bonus_") or raw_nm:find("globe", 1, true) or raw_nm:find("Globe", 1, true) then
@@ -81,6 +90,7 @@ end
 
 function selfplay.OnParticleUpdate(data)
 	if not run._ui_en or not run._in_mode_v then return end
+	if run.axe_boxes then ext.axe_box_update(data) end
 	if next(side.hazards) or next(side.rewards) or next(side.pads)
 		or (side.globe and side.globe.fx_spots and next(side.globe.fx_spots)) then
 		side.on_particle_update(data)
@@ -94,6 +104,7 @@ selfplay.OnParticleUpdateFallback = selfplay.OnParticleUpdate
 
 function selfplay.OnParticleUpdateEntity(data)
 	if not run._ui_en or not run._in_mode_v then return end
+	if run.axe_boxes then ext.axe_box_update(data) end
 	if next(side.rewards) or next(side.hazards)
 		or (side.globe and side.globe.fx_spots and next(side.globe.fx_spots)) then
 		side.on_particle_update_ent(data)
@@ -114,6 +125,7 @@ end
 
 function selfplay.OnParticleDestroy(data)
 	if not run._ui_en or not run._in_mode_v then return end
+	if run.axe_boxes then ext.axe_box_release(data) end
 	if next(side.hazards) or next(side.rewards) or next(side.pads)
 		or (side.globe and side.globe.fx_spots and next(side.globe.fx_spots)) then
 		side.on_particle_destroy(data)
@@ -245,7 +257,7 @@ function selfplay.OnGameEnd()
 	run.next_gm_scan, run.gamemode, run.roshan_cache, run.hazard_hold, run.hazard_slide, run.chest_stick = nil, nil, nil, nil, nil, nil
 	run.last_train, run.train_fails, run.train_blocked, run.walk, run.nav_stick, run.pickup_watch, run.boss_samples, run.boss_hopeless = nil, nil, {}, nil, nil, nil, nil, nil
 	run.survive_boss, run.rope_skip_until, run.boss_block_until, run.no_shoot_until = nil, nil, nil, nil
-	run.boss_appr, run.coffin_hp, run.coffin_tgt = nil, nil, nil
+	run.boss_appr, run.rescue_samples, run.coffin_tgt, run.boss_dps_t = nil, nil, nil, nil
 	run.cog_hit_next, run.cog_hit_log, run.cog_since, run.cog_pos, run.cog_release_until = nil, nil, nil, nil, nil
 	run.crystal_click_t, run.crystal_yield_until, run.had_crystal_at = nil, nil, nil
 	run.channel_wait, run.nav_far_log, run.skirt, run.exit_min_dist, run.finale_commit_until = nil, nil, nil, nil, nil

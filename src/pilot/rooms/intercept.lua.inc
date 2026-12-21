@@ -29,6 +29,67 @@ function plates.door_intercept(hero, pos, anchor, units, left, t)
 	return true
 end
 
+function ext.axe_box_release(data)
+	if not data or not run.axe_boxes[data.index] then return end
+	run.axe_boxes[data.index] = nil
+	if not next(run.axe_boxes) then run.axe_boxes = nil end
+end
+
+function ext.axe_box_update(data)
+	local b = data and run.axe_boxes[data.index]
+	local p = data and data.position
+	if b and data.controlPoint == 0 and p and (p.x ~= 0 or p.y ~= 0) then b.x, b.y = p.x, p.y end
+end
+
+function ext.axe_wave_box(hero, pos, units, t)
+	local boxes = run.axe_boxes
+	if not boxes then return false end
+	local best, d
+	for index, b in pairs(boxes) do
+		if b.room ~= run.encounter or b.stage ~= run.stage_start_at or t < b.at or t >= b.expires then
+			boxes[index] = nil
+		elseif b.x then
+			local gap = fight.dist(pos.x, pos.y, b.x, b.y)
+			if gap <= 560 and (not best or gap < d) then best, d = b, gap end
+		end
+	end
+	if not next(boxes) then run.axe_boxes = nil end
+	if not best or not run.on or not run._is_axe or not ui.fight:Get() or not wants("Survive")
+		or wants("DefeatBoss") or run.in_airlock or run.dialog or fight.brawl or spot.active
+		or (run.swing and t < (run.swing.release or 0)) or t < (shared.kiting_until or 0)
+		or shared.dc_spotlight_active or shared.dc_dodger_pending or PILOT.yielding(t)
+		or t < (run.manual_until or 0) or t < (run.hazard_hold or 0)
+		or t < (run.next_order or 0) or fight.busy(hero) or NPC.IsStunned(hero)
+		or hp_frac(hero) < 0.65 or spot.point_hazard(pos.x, pos.y) >= 0.25 then return false end
+	for _, u in ipairs(units) do
+		if u.prio_destroy or u.big or fight.elite(u) or u.hero or u.caster_boss
+			or fight.dist(pos.x, pos.y, u.x, u.y) <= math.max(440, (u.reach or 0) + 120)
+			or fight.dist(best.x, best.y, u.x, u.y) <= 300 then return false end
+	end
+	if spot.point_hazard(best.x, best.y) >= 0.25 then return false end
+	if d > 245 then
+		local k = (d - 205) / d
+		local x, y = pos.x + (best.x - pos.x) * k, pos.y + (best.y - pos.y) * k
+		if not walkable(x, y, pos.z, pos.x, pos.y, t) then return false end
+		for i = 1, 4 do
+			if spot.point_hazard(pos.x + (x - pos.x) * i / 4, pos.y + (y - pos.y) * i / 4) >= 0.25 then return false end
+		end
+		set_task("approach", "axe wave")
+		move_to(Vector(x, y, pos.z), false)
+	else
+		set_task("hold", "axe wave")
+		if NPC.IsRunning(hero) and not best.stopped then
+			best.stopped = order(ORDER.DOTA_UNIT_ORDER_HOLD_POSITION) == true
+			if best.stopped then run.last_move = nil end
+		end
+	end
+	if not best.logged then
+		best.logged = true
+		log("axe wave box", math.floor(best.x), math.floor(best.y), "gap", math.floor(d))
+	end
+	return true
+end
+
 function plates.wave_search(hero, pos, exit)
 	local start = run.stage_start_pos or run.safe
 	local dest
@@ -148,7 +209,7 @@ function spot.follow_cog(hero, boss, inv, units, pos, t)
 			local nm = u.name or ""
 			local d2 = (u.x - pos.x) ^ 2 + (u.y - pos.y) ^ 2
 			if u.prio_destroy or (nm == "npc_dota_cogliacci_box_clown" and NPC.IsRanged(hero) and d2 <= 520 ^ 2)
-				or (nm == "npc_dota_cogliacci_summon_box" and d2 <= 1200 ^ 2 and u.npc and Entities.Contains(u.npc)
+				or (ui.save_coffins:Get() and nm == "npc_dota_cogliacci_summon_box" and d2 <= 1200 ^ 2 and u.npc and Entities.Contains(u.npc)
 					and NPC.HasModifier(u.npc, "modifier_dark_carnival_cogliacci_respawn_box")) then
 				run.cog_chase = nil
 				return false

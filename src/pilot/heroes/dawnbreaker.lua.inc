@@ -1,6 +1,6 @@
 function fight.solar_guardian(hero, ab, ctx, rescue)
 	local chp = ctx.hp or 1
-	if not ab or chp <= 0.35 or ctx.dodge_only or ctx.dodge_pending or ctx.exit_rush or ctx.trapped
+	if not ab or chp <= 0.35 or ctx.dodge_only or ctx.dodge_pending or ctx.skip_solar or ctx.breakout or ctx.exit_rush or ctx.trapped
 		or NPC.IsChannellingAbility(hero) or not hb.ready_ok(hero, ab, ctx) then return false end
 	local hx, hy = origin(hero)
 	local radius = hb.kvr(ab, 500, {"radius"})
@@ -44,7 +44,7 @@ function fight.solar_guardian(hero, ab, ctx, rescue)
 			if not save and (hits < 6 or lasting < 5 or (ctx.wave_left and ctx.wave_left <= 2)) then return end
 			local value = (save and 1000 + (1 - hp + burst) * 150 or 0) + lasting * 3 + hits - dist(ax, ay, x, y) / 100
 			if pulsar and not save then value = value + hb.fhits(units, x, y, radius * 0.57, 0.85) * 1.6 end
-			if not rank or value > rank then rank, best = value, {x = x, y = y} end
+			if not rank or value > rank then rank, best = value, {x = x, y = y, hits = hits, stay = lasting, hp = hp, save = save} end
 		end
 		score(ax, ay)
 		if n >= 6 and not save then
@@ -62,14 +62,18 @@ function fight.solar_guardian(hero, ab, ctx, rescue)
 		for _, ally in ipairs(fight.heroes()) do consider(ally) end
 	end
 	if not best then return false end
-	return hb.cast_pos(ab, best.x, best.y, ctx)
+	local ok, cp, inst = hb.cast_pos(ab, best.x, best.y, ctx)
+	if ok and Log and Log.Write then
+		Log.Write(string.format("[DC-DB] Solar Guardian %s hp=%.0f%% targets=%d forecast=%d", best.save and "save" or "wave", best.hp * 100, best.hits, best.stay))
+	end
+	return ok, cp, inst
 end
 function hb.db_pulse(hero, ctx, ch, sg)
 	local hx, hy = origin(hero)
 	local range = hb.ab_range(hero, ch, 1100)
 	local radius = hb.kvr(sg, 500, {"radius"}) * 0.5
 	local speed = special(ch, {"projectile_speed"})
-	local cp = fight.cast_delay(ch, 0.25)
+	local cp = Ability.GetCastPoint(ch, false) or 0.25
 	local group = {}
 	for _, u in ipairs(ctx.units) do
 		if not (u.decoy or u.attack_only or u.prio_destroy or u.immune) and u.visible ~= false and (u.hp or 0) > 0 then
@@ -79,7 +83,7 @@ function hb.db_pulse(hero, ctx, ch, sg)
 		end
 	end
 	for _, r in ipairs(hb.trows(hero, ctx)) do
-		if r.hp <= 0.76 and (r.hp <= 0.48 or r.near > 0) and not fight.is_double(r.unit) then
+		if r.hp <= 0.76 and (r.hp <= 0.48 or hb.enemies_in(ctx.units, r.x, r.y, 460) > 0) and not fight.is_double(r.unit) then
 			group[#group + 1] = {x = r.x, y = r.y, vx = 0, vy = 0, hull = 0, weight = r.hp <= 0.4 and 8 or 2.4}
 		end
 	end
@@ -120,7 +124,7 @@ function hb.dawnbreaker(hero, ctx, allow_fn)
 	local sb = hb.find_ab(hero, {"dawnbreaker_fire_wreath"}, allow_fn)
 	if sb and hb.ready_ok(hero, sb, ctx) and ctx.hp >= 0.35 and not ctx.kiting and not ctx.no_dash then
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 300, 380, 0, 0.24, ctx.focus)
-		if x and hits > 0 and (hits >= 2 or sc >= 2.0 or ctx.big) then
+		if x and (hits >= 2 or sc >= 2.0) then
 			local k = math.min(1, 240 / math.max(1, dist(hx, hy, x, y)))
 			if hb.dashok(ctx, hx + (x - hx) * k, hy + (y - hy) * k) and fight.safe_dash(ctx, hx + (x - hx) * k, hy + (y - hy) * k) then
 				return hb.cast_pos(sb, x, y, ctx)

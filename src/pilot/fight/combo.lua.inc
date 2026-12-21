@@ -42,9 +42,15 @@ ui.enable:ToolTip(__tipwrap(S.enable_tip))
 ui.key = menu:Find("Combo Key") or menu:Bind("Combo Key", Enum.ButtonCode.KEY_SPACE, "\u{f11c}")
 ui.key:ForceLocalization(S.key)
 ui.key:ToolTip(__tipwrap(S.key_tip))
+local combo_blocked = false
 function shared.combo_down()
 	local k1, k2 = ui.key:Buttons()
-	return ui.key:IsDown() and (k1 or 0) > 0 and Input.IsKeyDown(k1) and ((k2 or 0) <= 0 or Input.IsKeyDown(k2))
+	if not (ui.key:IsDown() and (k1 or 0) > 0 and Input.IsKeyDown(k1) and ((k2 or 0) <= 0 or Input.IsKeyDown(k2))) then
+		combo_blocked = false
+		return false
+	end
+	if (Input.IsInputCaptured and Input.IsInputCaptured()) or (Input.IsPopupOpen and Input.IsPopupOpen()) then combo_blocked = true end
+	return not combo_blocked
 end
 ui.beats = menu:Find("Largo Beat Assist") or menu:Switch("Largo Beat Assist", false)
 ui.beats:ForceLocalization(S.beats)
@@ -128,6 +134,16 @@ local function try_items(ctx, early)
 end
 
 local function try_spells(ctx)
+	local name = NPC.GetUnitName(ctx.hero)
+	local squirrel = name == "npc_dota_hero_hoodwink" or name == "npc_dota_hero_hoodwink_dc"
+	local sniper = name == "npc_dota_hero_sniper" or name == "npc_dota_hero_sniper_dc"
+	if sniper or squirrel or name == "npc_dota_hero_kunkka" or name == "npc_dota_hero_kunkka_dc" then
+		local fired, cp = fight.hero_brain_step(ctx.hero, ctx, function(ab)
+			return ui.abilities:Get(Ability.GetName(ab))
+		end)
+		if fired then return cp end
+		if sniper or squirrel or fight.kk_ship_pending(ctx.hero, TAG) then return nil end
+	end
 	for _, ab in ipairs(fight.combo_order(ctx.hero)) do
 		if ui.abilities:Get(Ability.GetName(ab)) and fight.cast_spell(ab, ctx) then
 			return fight.cast_delay(ab, 0)
@@ -263,6 +279,7 @@ function combo.OnUpdate()
 end
 
 function combo.OnGameEnd()
+	combo_blocked = false
 	shown = ""
 	state.next_action, state.next_attack, state.attack_target, state.next_list = 0, 0, nil, 0
 	fight.forget()

@@ -222,6 +222,7 @@ function H.on_modifier_create(npc, mod, updating)
 	end
 	if un~="npc_dota_thinker" then return end
 	if not (ok_m and type(mn) == "string" and mn ~= "") then return end
+	if mn == H.wheel_marker then H.note_anchor(npc, gt_now()) return end
 	local rule = thinker_rule(mod,mn)
 	if not rule then return end
 

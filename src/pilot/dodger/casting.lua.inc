@@ -279,6 +279,32 @@ function D.breakout_clear(hero,dest,ctx)
 		or seg.guarded or seg.outside_safe or seg.other_hit)
 end
 
+function D.lich_step(hero, p, def, ctx, filter)
+	local src, left = HAZ.lich_pull(def.gt)
+	if not src or def.tethered or def.bkb_rem > left + 0.14 or (ctx and (ctx.exit_x or ctx.rush_door)) then return false end
+	local dx, dy = p.x - src.x, p.y - src.y
+	local dist = math.sqrt(dx * dx + dy * dy)
+	if dist < 1 or dist > 1700 then return false end
+	local _, blockers = collect_enemies(hero, p, false, def.gt, tick_scan)
+	local step = math.min(355, math.max(110, def.ms * (left + 0.12)))
+	local ux, uy = dx / dist, dy / dist
+	for _, a in ipairs({0, 0.64, -0.64, 1.14, -1.14}) do
+		local c, s = math.cos(a), math.sin(a)
+		local x, y = p.x + step * (ux * c - uy * s), p.y + step * (uy * c + ux * s)
+		local ok, clear = check_walkable(p.x, p.y, x, y, p.z)
+		if ok and clear and not segment_bodyblocked(p.x, p.y, x, y, def.hull, blockers) then
+			local seg = HAZ.eval_segment(p.x, p.y, x, y, def.gt, def.ms, filter, face_time(hero, x, y, p.z), WHEEL_ORDER)
+			if seg.end_danger == 0 and not (seg.guarded or seg.imminent_mid or seg.other_hit or seg.wheel_hits
+				or seg.bounce or seg.blast_hit or seg.landing or seg.outside_safe) then
+				D.commit, D.state, D.last_reason = nil, "step", "lich_impending_gaze"
+				D.active = issue_dodge_move(hero, {x = x, y = y, z = p.z, safe = true}, p.x, p.y, D.last_reason, false, def, filter)
+				return D.active
+			end
+		end
+	end
+	return false
+end
+
 function D.filter_order(hero, kind, target, pos, diff, context)
 	D.prec_hit = false
 	local act, np = D.filter_order_core(hero, kind, target, pos, diff, context)

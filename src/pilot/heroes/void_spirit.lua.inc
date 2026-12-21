@@ -18,7 +18,8 @@ function hb.vs_pulled(hero, ctx, t, phase, radius)
 	return false
 end
 function hb.vs_retreat(hero, ctx, step, hx, hy)
-	if not step or ctx.no_dash or ctx.exit_rush or ctx.boss_fight or ctx.dodge_pending or rd.shared.dc_spotlight_active or not hb.ready_ok(hero, step, ctx) then return false end
+	if not step or ctx.no_dash or ctx.exit_rush or ctx.spotlight or ctx.boss_fight or ctx.dodge_pending
+		or not ctx.landing_safe or not hb.ready_ok(hero, step, ctx) then return false end
 	local cap = special(step, {"max_travel_distance"})
 	local d = math.min(580, hb.ab_range(hero, step, cap > 0 and cap or 900) - 35, cap > 0 and cap - 35 or 900)
 	if d < 300 then return false end
@@ -30,7 +31,7 @@ function hb.vs_retreat(hero, ctx, step, hx, hy)
 			local dx, dy = u.x + (u.vx or 0) * 0.35 - x, u.y + (u.vy or 0) * 0.35 - y
 			clear = math.min(clear, math.sqrt(dx * dx + dy * dy))
 		end
-		if clear > 360 and (not best or clear > best) and hb.dashok(ctx, x, y, true) and fight.safe_dash(ctx, x, y, true, 0.35) then best, bx, by = clear, x, y end
+		if clear > 360 and (not best or clear > best) and fight.safe_dash(ctx, x, y, true, 0.35) then best, bx, by = clear, x, y end
 	end
 	if bx then return hb.cast_pos(step, bx, by, ctx) end
 	return false
@@ -50,7 +51,8 @@ function hb.void_exit_plan(hero, ctx, dis, t, phase, radius)
 	if not pos then return end
 	local mobs = {}
 	for _, u in ipairs(ctx.units) do
-		if fight.volley_target(u) and (pos.x - u.x)^2 + (pos.y - u.y)^2 <= (ring + radius + 650)^2 then
+		if u.npc and u.visible ~= false and not (u.decoy or u.immune or u.attack_only) and (u.hp or 1) > 0
+			and (pos.x - u.x)^2 + (pos.y - u.y)^2 <= (ring + radius + 650)^2 then
 			if #mobs == 24 then return end
 			mobs[#mobs + 1] = {npc = u.npc}
 		end
@@ -105,21 +107,6 @@ function fight.void_portal(plan, t, safe, waiting)
 	return bx, by
 end
 
-local function remnant_state(hero, ab)
-	if not hb.valid_ab(ab) or (NPC.GetAbility(hero, "void_spirit_aether_remnant_dc") ~= ab
-		and NPC.GetAbility(hero, "void_spirit_aether_remnant") ~= ab) then return end
-	local cd
-	if Ability.GetCooldown then
-		local ok, value = pcall(Ability.GetCooldown, ab)
-		if ok and type(value) == "number" then cd = value end
-	end
-	if Ability.GetCurrentCharges then
-		local ok, charges = pcall(Ability.GetCurrentCharges, ab)
-		if ok and type(charges) == "number" then return cd, charges end
-	end
-	return cd
-end
-
 function hb.void_spirit(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
@@ -138,20 +125,13 @@ function hb.void_spirit(hero, ctx, allow_fn)
 		if ok then return ok, cp, inst end
 	end
 	if dis and not ctx.dodge_pending and (risk or hb.vs_pulled(hero, ctx, now, phase, radius)) and hb.ready_ok(hero, dis, ctx) then
-		local pull, plan = hb.void_pull
-		hb.void_pull = nil
-		if not risk and ctx.tag == "dc_selfplay" and pull.ab then
-			local cd, charges = remnant_state(hero, pull.ab)
-			if (cd and pull.cd and cd > pull.cd) or (charges and pull.charges and charges < pull.charges) then
-				plan = hb.void_exit_plan(hero, ctx, dis, now, phase, radius)
-			end
-		end
+		hb.void_pull, fight.void_phase = nil, nil
 		local ok, cp, inst = hb.cast_nt(dis, ctx)
-		fight.void_phase = ok and plan or nil
+		if ok and not risk then fight.void_phase = hb.void_exit_plan(hero, ctx, dis, now, phase, radius) end
 		return ok, cp, inst
 	end
 	local rp = hb.find_ab(hero, {"void_spirit_resonant_pulse_dc", "void_spirit_resonant_pulse"}, allow_fn)
-	if rp and hb.ready_ok(hero, rp, ctx) and hb.future_hits(units, hx, hy, hb.radius(rp, 500), fight.cast_delay(rp, 0)) >= 1 then
+	if rp and hb.ready_ok(hero, rp, ctx) and hb.future_hits(units, hx, hy, hb.radius(rp, 500), Ability.GetCastPoint(rp, false) or 0) >= 1 then
 		return hb.cast_nt(rp, ctx)
 	end
 	local ar = hb.find_ab(hero, {"void_spirit_aether_remnant_dc", "void_spirit_aether_remnant"}, allow_fn)
@@ -169,18 +149,15 @@ function hb.void_spirit(hero, ctx, allow_fn)
 					offset = dl - 96
 				end
 				local px, py = x - nx * offset, y - ny * offset
-				local cd, charges
-				if ctx.tag == "dc_selfplay" then cd, charges = remnant_state(hero, ar) end
 				local ok, cp, inst = hb.cast_vec(ar, px, py, x + nx * 350, y + ny * 350, ctx)
-				if ok then hb.void_pull = {hero = hero, t = now, x = px, y = py, nx = nx, ny = ny,
-					ab = ar, cd = cd, charges = charges} end
+				if ok then hb.void_pull = {hero = hero, t = now, x = px, y = py, nx = nx, ny = ny} end
 				return ok, cp, inst
 			end
 		end
 	end
 	if dis and not ctx.dodge_pending and hb.ready_ok(hero, dis, ctx) then
 		local n_d = hb.enemies_in(units, hx, hy, 450)
-		local count, elite = hb.contact(ctx, radius, fight.cast_delay(dis, 0.3) + phase)
+		local count, elite = hb.contact(ctx, radius, (Ability.GetCastPoint(dis, false) or 0.3) + phase)
 		if (ctx.hp < 0.48 and n_d >= 1) or count >= 3 or elite then
 			return hb.cast_nt(dis, ctx)
 		end
@@ -200,17 +177,9 @@ function hb.void_spirit(hero, ctx, allow_fn)
 			if x and (hits >= 2 or sc >= 2.2 or (eager and hits >= 1 and (ctx.big or sc >= 1.5))) then
 				local dx, dy = x - hx, y - hy
 				local dl = math.max(1, math.sqrt(dx * dx + dy * dy))
-				local far = dl
-				for i = 1, #units do
-					local u = units[i]
-					local ux, uy = u.x - hx, u.y - hy
-					local along = (ux * dx + uy * dy) / dl
-					local side = math.abs(ux * dy - uy * dx) / dl
-					if along > far and along <= rng and side <= 100 + (u.hull or 24) * 0.5 then far = along end
-				end
-				local step_d = math.min(rng - 40, math.max(300, far + 140))
+				local step_d = math.min(rng - 40, math.max(300, dl + 140))
 				local lx, ly = hx + dx / dl * step_d, hy + dy / dl * step_d
-				if hb.enemies_in(units, lx, ly, 260) <= 3 and hb.dashok(ctx, lx, ly) and fight.safe_dash(ctx, lx, ly) then
+				if hb.enemies_in(units, lx, ly, 260) <= 3 and fight.safe_dash(ctx, lx, ly) then
 					return hb.cast_pos(step, lx, ly, ctx)
 				end
 			end

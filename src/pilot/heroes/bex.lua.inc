@@ -662,5 +662,57 @@ do
 		return false
 	end
 
+	function fight.bex_cover(hero, ctx, goal, allow)
+		if not goal or ctx.dodge_pending or ctx.spotlight or bex_in_mass(hero)
+			or NPC.HasState(hero, SILENCED) or NPC.HasState(hero, HEXED)
+			or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) then return false end
+		local ab = can_use(hero, ctx, "bex_cosmic_horrors", allow)
+		if not ab then return false end
+		local t = GameRules.GetGameTime()
+		if bex_mem.hero ~= hero or t < (bex_mem.last_seen or 0) then wipe(hero) end
+		if bex_mem.impact and t < bex_mem.impact.at + 0.12 then return false end
+		bex_mem.last_seen = t
+		local x, y = origin(hero)
+		local dx, dy = goal.x - x, goal.y - y
+		local d = math.sqrt(dx * dx + dy * dy)
+		if d < 90 then return false end
+		local ux, uy = dx / d, dy / d
+		local radius = value(ab, "impact_radius", 275)
+		local flight = value(ab, "projectile_travel_time", 0.75) + (Ability.GetCastPoint(ab, false) or 0.3)
+		local reach_d = reach(ab, NPC.GetCastRangeBonus(hero) or 0, 900)
+		local min_d = value(ab, "min_range", 200)
+		if min_d > reach_d then return false end
+		local ahead = math.min(reach_d, d + 130, math.max(min_d, NPC.GetMoveSpeed(hero) * flight + 120))
+		local predicted = {}
+		for _, u in ipairs(ctx.units) do
+			if real(u) and not u.prio_destroy and not disabled(u.npc) and not bex_is_mad(u.npc) then
+				local px, py = forecast(u, flight)
+				local rx, ry = px - x, py - y
+				local along = rx * ux + ry * uy
+				if along >= -radius * 0.55 and along <= ahead + radius and math.abs(rx * uy - ry * ux) <= radius + 92 then
+					predicted[#predicted + 1] = {x = rx, y = ry, w = (u.weight or 1) + (u.on_me and 1 or 0)}
+				end
+			end
+		end
+		if #predicted < 2 then return false end
+		local best, hits, cx, cy
+		for _, off in ipairs({0, 0.42, -0.42}) do
+			local fx, fy = ux * math.cos(off) - uy * math.sin(off), uy * math.cos(off) + ux * math.sin(off)
+			for _, step in ipairs({min_d, math.max(min_d, ahead * 0.70), ahead}) do
+				local sx, sy = fx * step, fy * step
+				local n, weight = 0, 0
+				for _, q in ipairs(predicted) do
+					if (sx - q.x) ^ 2 + (sy - q.y) ^ 2 <= radius * radius then n, weight = n + 1, weight + q.w end
+				end
+				if n >= 2 and (not best or weight > best) then best, hits, cx, cy = weight, n, x + sx, y + sy end
+			end
+		end
+		if not best then return false end
+		local point = Vector(cx, cy, Entity.GetAbsOrigin(hero).z)
+		if not fight.cast_route_ok(ctx.tag, ab, point) or Ability.CastPosition(ab, point, false, ctx.push == true, true, ctx.tag) == false then return false end
+		bex_mem.impact = {x = cx, y = cy, at = t + flight, r = radius}
+		return issued(ctx, ab, " exit-root hits=" .. hits)
+	end
+
 	fight.bex_is_mad = bex_is_mad
 end

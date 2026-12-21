@@ -12,8 +12,7 @@ function hb.oracle_aid(hero, ctx, allow_fn)
 	local units = ctx.units
 	local fp = hb.find_ab(hero, {"oracle_false_promise_dc", "oracle_false_promise"}, allow_fn)
 	if fp and hb.ready_ok(hero, fp, ctx) then
-		local rng = hb.ab_range(hero, fp, 800)
-		local doomed = hb.lethal_ally(hero, rng, ctx, true, fp) or hb.urgent_lethal(hero, ctx, rng, false, fp)
+		local doomed = hb.urgent_lethal(hero, ctx, hb.ab_range(hero, fp, 800), false, fp)
 		if doomed then return hb.cast_tgt(fp, doomed, ctx) end
 		if fight.has_relic(hero, "false_prophets_manuscripts") and ctx.hp < 0.49 and ctx.big and not hb.graved(hero) and not hb.promised(hero) then
 			for _, a in ipairs(hb.support_rows(hero, ctx)) do
@@ -42,12 +41,12 @@ function hb.oracle_aid(hero, ctx, allow_fn)
 		local promised = hb.promised(u)
 		local score = 1 - a.hp + math.min(0.18, a.drop * 0.65) + math.min(3, a.near) * 0.035
 		local recent = pend and pend.unit == u
-		if heal and a.d <= er + 40 and fight.can_heal(u) and (covered or promised) and (a.hp < 0.83 or promised or a.drop > 0.04) then
+		if heal and a.d <= er and fight.can_heal(u) and (covered or promised) and (a.hp < 0.83 or promised or a.drop > 0.04) then
 			if not (flint and recent and a.hp > 0.54 and not promised and a.drop < 0.04) then
 				local sc = score + (promised and 0.8 or 0) + (a.hp < 0.27 and 0.45 or 0)
 				if not best or sc > best then ally, best = u, sc end
 			end
-		elseif protect and not covered and not recent and not promised and a.d <= wr + 40 then
+		elseif protect and not covered and not recent and not promised and a.d <= wr then
 			local n = reflect and hb.enemies_in(units, a.x, a.y, 900) or 0
 			local pressure = a.near > 0 or a.drop >= 0.02
 			local paired = heal and a.d <= er and (NPC.GetMana(hero) or 0) >= (Ability.GetManaCost(fe) or 0) + (Ability.GetManaCost(pf) or 0)
@@ -112,7 +111,7 @@ function hb.oracle(hero, ctx, allow_fn)
 	if heal and not pend then
 		local rng = hb.ab_range(hero, pf, 850)
 		local damage = special(pf, {"damage"})
-		local eta = fight.cast_delay(pf, 0.1)
+		local eta = Ability.GetCastPoint(pf, false) or 0.1
 		local fid = ctx.focus and ctx.focus.npc
 		local pick, top
 		for _, u in ipairs(units) do

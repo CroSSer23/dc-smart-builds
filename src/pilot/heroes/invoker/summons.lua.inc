@@ -1,5 +1,6 @@
 local function inv_micro_forges(hero, ctx, t)
 	if not ctx.focus or t < (invoker_mem.forge_micro_at or 0) then return end
+	if fight.minions_enabled and not fight.minions_enabled() then return end
 	invoker_mem.forge_micro_at = t + 0.55
 	local forges = inv_count_forged(hero)
 	if #forges == 0 then return end
@@ -128,29 +129,25 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 		if radius <= 0 then radius = 675 end
 		local targets, focus = {}, nil
 		for _, u in ipairs(units) do
-			if fight.volley_target(u) then
+			if u.visible ~= false and not (u.immune or u.decoy or u.attack_only or u.prio_destroy) and (u.hp or 1) > 0 then
 				targets[#targets + 1] = u
 				if u == ctx.focus then focus = u end
 			end
 		end
 		local x, y, score, hits = fight.best_circle(hx, hy, targets, radius, range - 20, 1.2, focus)
-		if not x or hits <= 0 then return false, 0 end
-		if #targets >= 3 and hits < #targets then
-			local wave = {}
-			for i, u in ipairs(targets) do
-				wave[i] = {x=u.x, y=u.y, vx=u.vx, vy=u.vy, hull=u.hull, weight=1}
-			end
-			local wx, wy, _, count = fight.best_circle(hx, hy, wave, radius, range - 20, 1.2, nil)
-			if count > hits then x, y, hits = wx, wy, count end
+		if hits > 0 and hits < #targets and #targets >= 3 then
+			local ax, ay, sc, n = fight.best_circle(hx, hy, targets, radius, range - 20, 1.2, focus, true)
+			if n > hits then x, y, score, hits = ax, ay, sc, n end
 		end
+		if not x or hits <= 0 then return false, 0 end
 		local torn = invoker_mem.tornado_at
 		local post_torn = torn and t >= torn and t - torn <= 2.2
-		if hits == 1 and score < 2.2 and not post_torn and not ctx.big then
+		if not post_torn and hits < 2 and score < 2.2 and not ctx.big then
 			if (ctx.mana or 1) > 0.72 then return false, 0 end
 			local drain = false
 			for _, u in ipairs(targets) do
-				if dist(x, y, u.x + u.vx * 1.2, u.y + u.vy * 1.2) <= radius + u.hull * 0.5
-					and Entities.Contains(u.npc) and (NPC.GetMana(u.npc) or 0) > 0 then
+				if u.npc and Entities.Contains(u.npc) and dist(x, y, u.x + (u.vx or 0) * 1.2, u.y + (u.vy or 0) * 1.2) <= radius
+					and (NPC.GetMana(u.npc) or 0) > 0 then
 					drain = true
 					break
 				end
@@ -232,7 +229,7 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 					or NPC.HasModifier(u.npc, "modifier_invoker_ice_wall_slow_debuff_dc")
 				if controlled then
 					lead_t = 0
-				elseif not NPC.IsRanged(u.npc) then
+				elseif u.on_me and not u.ranged then
 					local dx, dy = hx - u.x, hy - u.y
 					local speed = math.sqrt(vx * vx + vy * vy)
 					local distance = math.sqrt(dx * dx + dy * dy)
@@ -245,7 +242,7 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 					weight = precision + (ctx.big and ((u.weight or 1) + (u.big and 3 or 0)) or (1 + math.min(0.05, (u.weight or 1) * 0.01))) }
 			end
 		end
-		local x, y, score, hits = fight.best_circle(hx, hy, projected, ss_rad, 2000, 0, nil)
+		local x, y, score, hits = fight.best_circle(hx, hy, projected, ss_rad, 2000, 0, nil, false)
 		if not x or hits <= 0 then return false, 0 end
 		local danger = ctx.danger_fn or sh.danger_at
 		if has_mirror and danger and (danger(x, y) or 0) > 0.25 then return false, 0 end
@@ -254,6 +251,7 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 			if inv_safe_cast_pos(hero, ab, Vector(x, y, hz), push, ctx.tag) then
 				pcall(mark, ab)
 				inv_record_cast(canon, ab, t)
+				ctx.aim_log = string.format("Sun Strike (%.0f,%.0f), целей %d, прогноз %.2f с", x, y, hits, dt)
 				return true, 0.05
 			end
 			invoker_mem.fail_until[canon] = t + 0.15
@@ -326,7 +324,7 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 		if not u or u.immune or NPC.HasModifier(u.npc, "modifier_invoker_cold_snap") or NPC.HasModifier(u.npc, "modifier_invoker_cold_snap_dc")
 			or (not u.big and not u.hero and u.hp < attack_damage(hero) * 1.2) or not fight.target_ready(ctx, ab, u.npc) then return false, 0 end
 		if do_cast and ab then
-			if inv_safe_cast_target(hero, ab, u.npc, push, ctx.tag) then
+			if inv_safe_cast_target(hero, ab, u.npc, push, ctx) then
 				pcall(mark, ab)
 				inv_record_cast(canon, ab, t)
 				return true, 0.05

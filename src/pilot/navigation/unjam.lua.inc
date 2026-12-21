@@ -100,6 +100,96 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 	return true
 end
 
+function plates.bex_exit_cover(hero, units, goal, t, slack, hp)
+	if not run._is_bex or not fight.bex_cover or slack < 0.88 or hp < 0.33 or t < (run.next_order or 0)
+		or shared.dc_dodger_pending or spot.active or shared.dc_spotlight_active or t < (shared.dodge_until or 0)
+		or hero_restricted(hero) or fight.busy(hero) or fight.bex_mass_active(hero)
+		or (run.bex_cover_at and t >= run.bex_cover_at and t - run.bex_cover_at < 0.92) then return false end
+	local p = Entity.GetAbsOrigin(hero)
+	if shared.danger_at and (shared.danger_at(p.x, p.y) or 0) > 0.25 then return false end
+	local ctx = fight.context(hero, units, nil, "dc_selfplay", ext.enabled())
+	ctx.caster, ctx.no_dash, ctx.kiting, ctx.exit_rush = true, true, true, true
+	ctx.max_cast_point, ctx.danger_fn = 0.36, shared.danger_at
+	local state, cp = fight.bex_cover(hero, ctx, goal)
+	if state ~= "cast" then return false end
+	run.bex_cover_at, run.next_order, run.last_move = t, t + (cp or 0.30) + 0.085, nil
+	return true
+end
+
+function plates.sb_exit_cover(hero, pos, goal, t)
+	if fight.spell_silenced(hero) then return false end
+	if shared.dc_dodger_pending or shared.dc_spotlight_active or hero_restricted(hero)
+		or fight.busy(hero) or t < (run.next_order or 0) or (run.sb_check and t >= run.sb_check and t - run.sb_check < 0.14)
+		or (run.sb_exit_cast and t < run.sb_exit_cast and t >= run.sb_exit_cast - 0.5) then return false end
+	run.sb_check = t
+	local units = fight.enemies(hero, pos, 2380)
+	local ctx = fight.context(hero, units, nil, "dc_selfplay", ext.enabled())
+	ctx.danger_fn, ctx.exit_rush, ctx.kiting, ctx.max_cast_point = shared.danger_at, true, true, 0.15
+	local function route(x, y)
+		local p = Vector(x, y, pos.z)
+		return clear_line(pos, p) and plates.clear_line_wide(pos, p, 20)
+	end
+	local cast, cp = fight.sb_exit(hero, ctx, goal, PILOT.spell_ok, route)
+	if not cast then return false end
+	run.sb_exit_cast = t + (cp or 0) + 0.13
+	run.next_order, run.last_move, run.path = run.sb_exit_cast, nil, nil
+	return true
+end
+
+function plates.axe_exit_cover(hero, goal, t, slack, hp, units)
+	if not run._is_axe or not ui.fight:Get() or not goal or hp >= 0.76 or fight.brawl
+		or run.in_airlock or run.minigame or run.guard_zone or run.dialog or run.interaction or run.swing
+		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending
+		or hero_restricted(hero) or NPC.IsStunned(hero) or fight.spell_silenced(hero)
+		or t < (shared.dodge_until or 0) then return false end
+	if run.axe_exit_until and t < run.axe_exit_until and t >= run.axe_exit_until - 0.8 then return true end
+	if t < (run.next_order or 0) or fight.busy(hero) or NPC.IsChannellingAbility(hero) then return false end
+	local pos = Entity.GetAbsOrigin(hero)
+	if (goal - pos):Length2D() < 245 then return false end
+	units = units or fight.enemies(hero, pos, 1100)
+	local ctx = fight.context(hero, units, nil, "dc_selfplay", ext.enabled())
+	ctx.exit_rush, ctx.kiting, ctx.max_cast_point, ctx.danger_fn = true, true, 0.36, shared.danger_at
+	local sent, cp = fight.axe_escape(hero, ctx, goal, slack, PILOT.spell_ok)
+	if not sent then return false end
+	local delay = (cp or 0) + 0.085
+	if fight.last_cast_nm == "axe_culling_blade_dc" then delay = math.max(delay, 0.33) end
+	run.axe_exit_until, run.next_order, run.last_move = t + delay, t + delay, nil
+	return true
+end
+
+function plates.techies_depart(hero, goal, t, roshan)
+	local ms = Enum.ModifierState
+	if not run._is_techies or not ui.fight:Get() or not goal or not Entity.IsAlive(hero)
+		or run.in_airlock or run.minigame or run.guard_zone or run.dialog or run.interaction or fight.brawl
+		or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or t < (shared.dodge_until or 0)
+		or t < (run.manual_until or 0) or t < (run.hazard_hold or 0) or t < (run.next_order or 0)
+		or hero_restricted(hero) or fight.spell_silenced(hero) or fight.busy(hero)
+		or NPC.HasState(hero, ms.MODIFIER_STATE_ROOTED)
+		or (ms.MODIFIER_STATE_TETHERED and NPC.HasState(hero, ms.MODIFIER_STATE_TETHERED)) then return false end
+	local dd = run._dodger
+	local function guard(p, dest, delay)
+		return not (shared.dc_dodger_native_active and dd and dd.cm_exit_path) or dd.cm_exit_path(hero, p, dest, delay)
+	end
+	local function safe(pos, dest, eta, prep)
+		if roshan and ((pos - roshan):Length2D() < 950 or (dest - roshan):Length2D() < 900
+			or ((pos + dest) * 0.5 - roshan):Length2D() < 800) then return false end
+		if shared.danger_at and (shared.danger_at(pos.x, pos.y) or 0) > 0.05 then return false end
+		if not guard(pos, nil, prep) then return false end
+		if not plates.clear_line_wide(pos, dest, math.max(18, (NPC.GetHullRadius(hero) or 24) - 2))
+			or not GridNav.IsTraversable(dest) then return false end
+		if World and World.GetGroundZ then
+			local z = World.GetGroundZ(dest.x, dest.y)
+			if z and math.abs(z - pos.z) > 64 then return false end
+		end
+		if shared.danger_at and (shared.danger_at(dest.x, dest.y) or 0) > 0.05 then return false end
+		return guard(pos, dest, eta) and spot.landing_safe(hero, dest.x, dest.y, eta, false)
+	end
+	if not fight.techies_depart(hero, goal, t, "dc_selfplay", PILOT.spell_ok, safe) then return false end
+	run.next_order, run.last_move, run.swing = t + 0.12, nil, nil
+	run.walk_direct, run.walk_detour, run.path, run.nav_stick = nil, nil, nil, nil
+	return true
+end
+
 function plates.exit_bend(owner, pos, goal, t)
 	if not owner or run.in_airlock or fight.brawl or spot.active or shared.dc_spotlight_active
 		or (run.encounter or ""):find("^bonus_") or not ui.ported_extra:Get() then return end

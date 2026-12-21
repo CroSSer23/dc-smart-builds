@@ -54,7 +54,17 @@
 			local bend = plates.exit_bend(run, pos, exit_goal, t_now)
 			if bend then
 				if sustain(hero) then return true end
+				if (run._is_techies and plates.techies_depart(hero, bend, t_now, roshan_pos))
+					or (run._is_axe and dist_exit > 480 and plates.axe_exit_cover(hero, bend, t_now, 0, hp)) then
+					set_task("backstage")
+					return true
+				end
 				return plates.follow_exit_bend(bend, "backstage", t_now)
+			end
+			if (run._is_techies and plates.techies_depart(hero, exit_wp, t_now, roshan_pos))
+				or (run._is_axe and dist_exit > 480 and plates.axe_exit_cover(hero, exit_wp, t_now, 0, hp)) then
+				set_task("backstage")
+				return true
 			end
 		end
 		local direct_safe = not at_door and t_now >= (run.exit_push_ban or 0) and dist_exit <= 1100

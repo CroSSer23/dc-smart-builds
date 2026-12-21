@@ -251,8 +251,12 @@ function selfplay.OnUnitAnimation(data)
 	local seq = string.lower(data.sequenceName or "")
 	if seq:find("attack", 1, true) then
 		local rate = (data.playbackRate and data.playbackRate > 0) and data.playbackRate or 1
-		run.anim = {t = now(), point = (data.castpoint or 0.3) / rate}
+		local gt = now()
+		run.anim = {t = gt, point = (data.castpoint or 0.3) / rate}
 		run.attacks = (run.attacks or 0) + 1
+		shared.last_attack_t = gt
+	elseif seq:find("cast", 1, true) or seq:find("channel", 1, true) then
+		shared.last_cast_t = now()
 	end
 end
 

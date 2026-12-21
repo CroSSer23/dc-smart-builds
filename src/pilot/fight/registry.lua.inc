@@ -3,6 +3,7 @@ local function cast_vector(ability, sx, sy, ex, ey, ctx)
 	if not player then return false end
 	local hz = Entity.GetAbsOrigin(ctx.hero).z
 	local sp, ep = Vector(sx, sy, hz), Vector(ex, ey, hz)
+	if not fight.cast_route_ok(ctx.tag, ability, sp) then return false end
 	local push = ctx.push == true
 	local v_ord = (Enum and Enum.UnitOrder and Enum.UnitOrder.DOTA_UNIT_ORDER_VECTOR_TARGET_POSITION) or 30
 	local ok1, r1 = pcall(Player.PrepareUnitOrders, player, v_ord, nil, ep, ability,
@@ -48,6 +49,7 @@ function hb.reset()
 	hb.ship, hb.kk_pending, hb.marci_lift, hb.shell, hb.void_pull, hb.tmad, hb.tazer_buff = nil, nil, nil, nil, nil, nil, nil
 	hb.medic_windup_t, hb.leap_t, hb.zones, hb.gyro_mis, hb.gyro_flak, hb.oracle_edict = nil, nil, nil, nil, nil, nil
 	hb.sb_ward_check, hb.sb_ward_at, hb.axe_rotor, hb.axe_drum, hb.tide_hit = nil, nil, nil, nil, nil
+	hb.axe_gather = nil
 	hb.tc_next, hb.tc_esc, hb.aw_field, hb.aw_tick_t, hb.bul_t = nil, nil, nil, nil, nil
 	hb.cm_field, hb.cm_clone, hb.cm_observe, hb.cm_team = nil, nil, nil, nil
 	hb.hw, hb.sniper_aim, hb.sniper_retry, hb.tide_charged, hb.techies_flight = nil, nil, nil, nil, nil
@@ -88,8 +90,9 @@ function hb.ready_ok(hero, ab, ctx)
 	local blk = fight.ab_block and fight.ab_block[Entity.GetIndex(ab)]
 	local bleft = blk and (blk - GameRules.GetGameTime())
 	if bleft and bleft > 0 and bleft <= 3 then return false end
-	local cp = fight.cast_delay(ab, 0)
+	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	if ctx and ctx.max_cast_point and cp > ctx.max_cast_point then return false end
+	if ctx and ctx.free_window and not fight.fits_before_dodge(hero, ab, ctx.free_window) then return false end
 	if ctx and ctx.boss_fight and not fight.boss_spell_ok(ctx, ab, cp) then return false end
 	return true, cp
 end
@@ -162,14 +165,16 @@ function hb.hero_forward(hero)
 	return fwd.x / fl, fwd.y / fl
 end
 function hb.cast_nt(ab, ctx)
-	local cp = fight.cast_delay(ab, 0)
+	if ctx.free_window and not fight.fits_before_dodge(ctx.hero, ab, ctx.free_window) then return false end
+	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	local flags = hb.ab_beh(ab)
 	if Ability.CastNoTarget(ab, false, ctx.push == true, true, ctx.tag) == false then return false end
 	mark(ab)
-	return true, cp, (cp <= 0.03 and has(flags, B_NO_TARGET))
+	return true, cp, (cp <= 0.03 and has(flags, B_NO_TARGET) and not has(flags, 128))
 end
 function hb.cast_tgt(ab, tgt, ctx)
-	if not (tgt and Entities.Contains(tgt)) or not fight.target_ready(ctx, ab, tgt) then return false end
+	if not (tgt and Entities.Contains(tgt)) or not fight.target_ready(ctx, ab, tgt)
+		or not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt)) then return false end
 	if ctx.hero and tgt ~= ctx.hero and Entity.GetTeamNum(tgt) ~= Entity.GetTeamNum(ctx.hero) then
 		if Entity.IsNPC(tgt) and (NPC.HasModifier(tgt, "modifier_dark_carnival_elite_shell_counterspell") or not fight.hittable(tgt)) then return false end
 		local r = hb.ab_range(ctx.hero, ab, 0)
@@ -179,7 +184,7 @@ function hb.cast_tgt(ab, tgt, ctx)
 			if dist(hx, hy, tx, ty) > math.max(r, 150) + 150 then return false end
 		end
 	end
-	local cp = fight.cast_delay(ab, 0)
+	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	if Ability.CastTarget(ab, tgt, false, ctx.push == true, true, ctx.tag) == false then return false end
 	mark(ab)
 	return true, cp, false

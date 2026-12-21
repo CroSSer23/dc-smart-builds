@@ -6,25 +6,7 @@ function hb.sb_bulldozing(hero)
 end
 function hb.sb_valid(u)
 	return u.npc ~= nil and Entity.IsAlive(u.npc) and u.visible ~= false and (u.hp or 1) > 0
-		and not (u.immune or u.attack_only or u.decoy or u.prio_destroy) and not NPC.IsIllusion(u.npc)
-end
-function hb.mh_circle(hx, hy, units, radius, range, delay, focus, most_hits, lead_cap)
-	local t = math.min(delay or 0, lead_cap or 1.2)
-	local list, f = {}, nil
-	for _, u in ipairs(units) do
-		if u.visible ~= false and not u.decoy and not u.attack_only then
-			local w = u.weight or 1
-			if most_hits then w = 1000 + w + (u == focus and 0.5 or 0) end
-			local v = {x = u.x + (u.vx or 0) * t, y = u.y + (u.vy or 0) * t, vx = 0, vy = 0, hull = u.hull or 0,
-				weight = w, hero = u.hero, big = u.big}
-			list[#list + 1] = v
-			if u == focus then f = v end
-		end
-	end
-	local x, y, sc, hits = fight.best_circle(hx, hy, list, radius, range, 0, not most_hits and f or nil)
-	if not x or hits == 0 then return nil, nil, -1, 0 end
-	if most_hits then sc = sc - 1000 * hits end
-	return x, y, sc, hits
+		and not (u.immune or u.attack_only or u.decoy or u.prio_destroy)
 end
 function hb.sb_landing(units, x, y, lead, except, cap)
 	local n = 0
@@ -39,6 +21,57 @@ function hb.sb_landing(units, x, y, lead, except, cap)
 		end
 	end
 	return n
+end
+function fight.sb_exit(hero, ctx, goal, allow_fn, route)
+	if not goal or ctx.dodge_pending or ctx.no_dash or hb.sb_charging(hero) then return false end
+	local hx, hy = origin(hero)
+	local gx, gy = goal.x - hx, goal.y - hy
+	local len = math.sqrt(gx * gx + gy * gy)
+	if len < 360 then return false end
+	route = route or function(x, y)
+		if not GridNav or not GridNav.IsTraversable then return true end
+		local z = Entity.GetAbsOrigin(hero).z
+		local steps = math.max(1, math.ceil(dist(hx, hy, x, y) / 48))
+		for i = 1, steps do
+			local f = i / steps
+			if not GridNav.IsTraversable(Vector(hx + (x - hx) * f, hy + (y - hy) * f, z)) then return false end
+		end
+		return true
+	end
+	local chg = hb.find_ab(hero, {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}, allow_fn)
+	local best, score
+	if chg and len >= 570 and not fight.has_relic(hero, "frenzied_whistle") and hb.ready_ok(hero, chg, ctx) then
+		local speed = math.max(500, (NPC.GetMoveSpeed(hero) or 300) + special(chg, {"movement_speed"}))
+		local cap = ctx.hp < 0.33 and 1 or (ctx.hp < 0.62 and 2 or 4)
+		for _, u in ipairs(ctx.units) do
+			local d = dist(hx, hy, u.x, u.y)
+			if d >= 485 and d <= math.min(1900, len + 85) and hb.sb_valid(u) and not (u.big or u.hero or u.elite) then
+				local lead = math.min(1.45, 0.10 + d / speed)
+				local x, y = u.x + (u.vx or 0) * lead, u.y + (u.vy or 0) * lead
+				local progress = len - dist(x, y, goal.x, goal.y)
+				local side = math.abs((x - hx) * gy - (y - hy) * gx) / len
+				if progress >= 385 and progress >= d * 0.68 and side <= math.min(395, d * 0.38)
+					and len - dist(u.x, u.y, goal.x, goal.y) > d * 0.65 then
+					local pack = hb.sb_landing(ctx.units, x, y, lead, u, cap)
+					local sc = progress - side * 0.85 - pack * 175
+					if pack <= cap and (not score or sc > score) and route(u.x, u.y) and route(x, y)
+						and fight.safe_dash(ctx, u.x, u.y, true) and fight.safe_dash(ctx, x, y, true) then
+						best, score = u, sc
+					end
+				end
+			end
+		end
+	end
+	local w = hb.find_ab(hero, {"spirit_breaker_bulldoze_dc", "spirit_breaker_bulldoze"}, allow_fn)
+	if w and not hb.sb_bulldozing(hero) and hb.ready_ok(hero, w, ctx)
+		and (not best or NPC.GetMana(hero) >= (Ability.GetManaCost(chg) or 0) + (Ability.GetManaCost(w) or 0)) then
+		return hb.cast_nt(w, ctx)
+	end
+	if best then
+		ctx.aim_log = string.format(" +%d", math.floor(len - dist(best.x, best.y, goal.x, goal.y)))
+		return hb.cast_tgt(chg, best.npc, ctx)
+	end
+	return false
 end
 function hb.sb_can_return(ctx, hx, hy, x, y, delay)
 	local left = ctx.wave_left
@@ -81,7 +114,7 @@ function hb.sb_ward_center(hero, ctx, ns, hx, hy, rng, lead, radius)
 		end
 	end
 	if #list < 2 then return nil end
-	local x, y, _, hits = hb.mh_circle(hx, hy, list, radius, rng, lead, ctx.focus, true)
+	local x, y, _, hits = fight.best_circle(hx, hy, list, radius, rng, lead, ctx.focus, true)
 	if not x or hits < 2 then return nil end
 	local n, priority = 0, false
 	for i, u in ipairs(list) do
@@ -139,12 +172,12 @@ function hb.sb_bonus(ctx, beam, trail, hx, hy, x, y, speed)
 	return bonus + math.min(count, 5) * 0.18 + math.min(heal, 1.45)
 end
 function hb.spirit_breaker(hero, ctx, allow_fn)
+	fight.i3_ctx(ctx)
 	local t = GameRules.GetGameTime()
 	if hb.sb_ward_check then hb.sb_watch_ward(hero, t) end
 	if hb.sb_charging(hero) or ctx.dodge_only then return false end
 	local hx, hy = origin(hero)
 	local units = ctx.units
-	local risk = fight.combat_health(hero, ctx.hp)
 	local regalia = fight.has_relic(hero, "imperators_regalia")
 	local bull = hb.find_ab(hero, {"spirit_breaker_bulldoze_dc", "spirit_breaker_bulldoze"}, allow_fn)
 	if bull and not hb.sb_bulldozing(hero) and hb.ready_ok(hero, bull, ctx) then
@@ -162,14 +195,14 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 	local ns = hb.find_ab(hero, {"spirit_breaker_nether_strike_dc", "spirit_breaker_nether_strike"}, allow_fn)
 	local pshift = fight.has_relic(hero, "planeshifting_gauntlets")
 	local swarmed = hb.enemies_in(units, hx, hy, 420) >= 5
-	local low = ctx.kiting or ctx.trapped or risk < 0.56
-	if ns and wave_ok and risk >= (pshift and 0.25 or 0.36) and not ctx.dodge_pending and not ctx.exit_rush
+	local low = ctx.kiting or ctx.trapped or ctx.hp < 0.56
+	if ns and wave_ok and ctx.hp >= (pshift and 0.25 or 0.36) and not ctx.dodge_pending and not ctx.exit_rush
 		and not (low and swarmed and not pshift) and hb.ready_ok(hero, ns, ctx) then
 		local ordinary = precious_ok(ctx) or pshift
 		local beh = hb.ab_beh(ns)
 		local rng = hb.ab_range(hero, ns, 750)
 		if has(beh, B_POINT) then
-			local lead = fight.cast_delay(ns, 1.0)
+			local lead = Ability.GetCastPoint(ns, false) or 1.0
 			local radius = hb.radius(ns, 400)
 			local ward = hb.sb_has_ward(hero, t)
 			local x, y, n
@@ -209,7 +242,7 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 		end
 	end
 	local chg = hb.find_ab(hero, {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}, allow_fn)
-	if chg and wave_ok and not ctx.exit_rush and not ctx.kiting and not ctx.dodge_pending and risk >= 0.46 and hb.ready_ok(hero, chg, ctx) then
+	if chg and wave_ok and not ctx.exit_rush and not ctx.kiting and not ctx.dodge_pending and hb.ready_ok(hero, chg, ctx) and ctx.hp >= 0.46 then
 		local whistle = fight.has_relic(hero, "frenzied_whistle")
 		local dice = fight.has_relic(hero, "heavy_dice")
 		local repeated = false

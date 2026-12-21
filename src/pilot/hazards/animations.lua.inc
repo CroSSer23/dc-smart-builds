@@ -137,6 +137,35 @@ function H.kidnap_reach(hero, npc, idx, p, hpos, t, npcs)
 	h.r, h.x, h.y, h.z, h.t0, h.t_exp = melee and 348 or 288, p.x, p.y, p.z or 0, t, t + 0.17
 end
 
+function H.boss_drop(h, p, t)
+	local key = "cog_drop:" .. h.source_idx
+	local prev = h.drop_sample
+	if not h.bounce_until or t > h.bounce_until or not p.z then
+		active[key], h.drop_sample = nil, nil
+		return
+	end
+	local dt = prev and t - prev.t or 0
+	if prev and dt >= 0 and dt < 0.035 then return end
+	local sample = {x = p.x, y = p.y, z = p.z, t = t}
+	h.drop_sample = sample
+	if not prev or dt <= 0 or dt > 0.25 then active[key] = nil return end
+	local floor = h.floor or 0
+	local height = p.z - floor
+	if height < 32 or height > 2800 then active[key] = nil return end
+	sample.vz, sample.dt = (p.z - prev.z) / dt, dt
+	local vx, vy = (p.x - prev.x) / dt, (p.y - prev.y) / dt
+	if not prev.vz or vx * vx + vy * vy > 1800 ^ 2 then active[key] = nil return end
+	local g = 2 * (prev.vz - sample.vz) / (dt + prev.dt)
+	if g < 500 or g > 9000 then return end
+	local vz = sample.vz - g * dt * 0.5
+	local left = (vz + math.sqrt(vz * vz + 2 * g * height)) / g
+	if left <= 0 or left > 1.45 then return end
+	active[key] = {id = key, label = "cog_bounce_landing", layer = "unit", sh = "circle", r = 232,
+		x = p.x + vx * left, y = p.y + vy * left, z = floor, t0 = t, t_hit = t + left, eta = t + left, t_exp = t + math.min(0.23, left + 0.1),
+		src_ent = h.src_ent, source_idx = h.source_idx, bounce = true, landing = "marker", guarded = true,
+		t = TIER_LETHAL, dt = "magic", dmax = 2500, cc = true, ability_name = "dark_carnival_cogliacci_bounce_attack"}
+end
+
 function H.finale_clearance(hero, npc, idx, p, t)
 	local key = "cog_center:" .. idx
 	local h = active[key]
@@ -165,6 +194,21 @@ function H.finale_clearance(hero, npc, idx, p, t)
 	end
 	if volley then h.t_exp = math.max(h.t_exp or 0, t + 0.26) end
 	h.r = NPC.IsRanged(hero) and math.min(390, math.max(235, (NPC.GetAttackRange(hero) or 400) - 125)) or 196
+	if ball and (Ability.IsInAbilityPhase(ball) or Ability.IsChannelling(ball)) then
+		if not h.bounce_until or t >= h.bounce_until then
+			h.floor = p.z or 0
+			if World and World.GetGroundZ then
+				local ok_z, z = pcall(World.GetGroundZ, p.x, p.y)
+				if ok_z and type(z) == "number" then h.floor = z end
+			end
+		end
+		h.bounce_until = t + 0.9
+	end
+	H.boss_drop(h, p, t)
+	if t < (h.bounce_until or 0) then
+		h.r = math.max(h.r, 410)
+		h.t_exp = math.max(h.t_exp or 0, h.bounce_until)
+	end
 	h.x, h.y, h.z = p.x, p.y, p.z or 0
 end
 

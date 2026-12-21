@@ -130,18 +130,23 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	end
 	local cog_add
 	run.coffin_tgt = nil
-	for _, u in ipairs(units) do
-		if u.decoy and (u.name or ""):find("summon_box", 1, true) and PILOT.visible(u) and t >= (run.boss_block_until or 0) and not spot.is_bad_target(u.npc, t) then
-			local touch = false
-			for _, m in ipairs(units) do
-				if not m.decoy and not m.ranged and fight.dist(hx, hy, m.x, m.y) < (m.reach or 150) + 95 then touch = true break end
+	if not goal and not exit_rush and not run.survive_boss and hp >= 0.45 and not fight.brawl and not PILOT.yielding(t) then
+		local touch, rescue_score = false, nil
+		for _, m in ipairs(units) do
+			if not m.decoy and not m.ranged and fight.dist(hx, hy, m.x, m.y) < (m.reach or 150) + 95 then touch = true break end
+		end
+		if not touch then
+			for _, u in ipairs(units) do
+				if u.decoy and (u.name or ""):find("summon_box", 1, true) and PILOT.visible(u) and t >= (run.boss_block_until or 0) and not spot.is_bad_target(u.npc, t) then
+					local ok, score = PILOT.coffin_ok(hero, hx, hy, u, units, t)
+					if ok and (not rescue_score or score < rescue_score) then run.coffin_tgt, rescue_score = u, score end
+				end
 			end
-			if not goal and not exit_rush and not run.survive_boss and hp >= 0.45 and not touch and not fight.brawl and not PILOT.yielding(t) and PILOT.coffin_ok(hero, hx, hy, u, units, t) then
-				run.coffin_tgt = u
-				if fight.dist(hx, hy, u.x, u.y) <= range + (u.hull or 24) then target, target_ir = u, u
-				else target, boss_chase = nil, u end
-				break
-			end
+		end
+		local box = run.coffin_tgt
+		if box then
+			if fight.dist(hx, hy, box.x, box.y) <= range + (box.hull or 24) then target, target_ir = box, box
+			else target, boss_chase = nil, box end
 		end
 	end
 	local cog = boss_tgt and (boss_tgt.name or ""):find("cogliacci", 1, true)
@@ -232,9 +237,14 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local kiting_now = exit_rush or (hp < (careful and 0.72 or 0.64) and close_melee > 0) or close_melee > engage_limit(hero, hp) * (careful and 0.65 or 0.78) or t < (shared.kiting_until or 0)
 	if kiting_now and not exit_rush and hp >= 0.35 and fight.aw_hold and fight.aw_hold(hero, units) and not (shared.danger_at and (shared.danger_at(hx, hy) or 0) > 0) then kiting_now = false end
 	local cast_max_cp = exit_rush and 0.22 or ((kiting_now and close_melee >= 2.5 and hp < 0.50) and 0.28 or nil)
+	local snap_physical = NPC.IsRanged(hero) and not fight.brawl and (NPC.GetUnitName(hero) or ""):find("snapfire", 1, true) ~= nil
 	local function attack_cast(cap)
 		local mv = kiting_now or cap ~= nil
-		return fight_step(hero, units, mv, true, {kiting = mv, max_cp = cap and math.min(cap, cast_max_cp or cap) or cast_max_cp, exit_rush = exit_rush, trapped = trapped, no_dash = trapped, chain_escape = mv and not spot.active})
+		local mcp = cap and math.min(cap, cast_max_cp or cap) or cast_max_cp
+		local snap = snap_physical and target ~= nil and hp >= 0.58 and not (exit_rush or kiting_now or shared.dc_dodger_pending
+			or shared.dc_spotlight_active or spot.active or run.survive_boss) and now() >= (shared.dodge_until or 0) and spot.point_hazard(hx, hy) < 0.7
+		return fight_step(hero, units, mv, true, {kiting = mv, max_cp = mcp, exit_rush = exit_rush, trapped = trapped, no_dash = trapped, chain_escape = mv and not spot.active,
+			snap_in_range = snap or nil, snap_shot = (snap and (mcp or 2) < 0.10) or nil})
 	end
 
 	local spa, point = attack_interval(hero), attack_point(hero)
@@ -326,6 +336,16 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	if pinched then
 		buffer = math.max(buffer or 0, 235 + 165 * (1 - hp))
 		shared.kiting_until = t + 0.5
+	end
+	run.pack_stand = nil
+	if not ranged and not goal and not exit_rush and not retreat_hint and not fight.brawl and not run.survive_boss
+		and not is_rooted and not run.in_airlock and not run.dialog and not NPC.IsStunned(hero)
+		and not (run.encounter or ""):find("^bonus_") and t >= (run.hazard_hold or 0)
+		and t - (run.revived or -99) >= 3 and spot.point_hazard(hx, hy) < 0.25
+		and PILOT.pack_contact(hero, units, pos, target, t, hp) then
+		evade, pinched, buffer, kiting_now = false, false, nil, false
+		shared.kiting_until = t
+		run.breakout, run.body_jam, run.pack_stand = nil, nil, t
 	end
 	if exit_rush and buffer then
 		if hp < 0.30 then

@@ -9,7 +9,7 @@ function fight.troll_cast(bt, hero, ctx)
 	return hb.cast_nt(bt, ctx)
 end
 function fight.troll_commit(hero, ctx, allow)
-	if ctx.ward_n or ctx.exit_rush or ctx.dodge_pending or ctx.dodge_only or rd.shared.dc_spotlight_active
+	if ctx.ward_n or ctx.exit_rush or ctx.dodge_pending or ctx.dodge_only or ctx.free_window or rd.shared.dc_spotlight_active
 		or fight.troll_trance(hero) or (ctx.focus and ctx.focus.prio_destroy) then return false end
 	local bt = hb.find_ab(hero, {"troll_warlord_battle_trance_dc", "troll_warlord_battle_trance"}, allow)
 	if not bt or not hb.ready_ok(hero, bt, ctx) then return false end

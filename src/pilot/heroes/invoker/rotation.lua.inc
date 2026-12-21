@@ -23,13 +23,14 @@ function fight.invoker_auto_orbs(hero, tag, push, allow_fn, plan)
 			local ok_cd, icd = pcall(Ability.GetCooldown, invoke_ab)
 			local ok_ca, ica = pcall(Ability.IsCastable, invoke_ab, NPC.GetMana(hero) or 0)
 			if ok_cd and (icd or 0) <= 0.05 and ok_ca and ica and not Ability.IsHidden(invoke_ab) then
-				local PRE_ORDER = plan or (t >= (invoker_mem.plan_t or -99) and t - (invoker_mem.plan_t or -99) < 1.5 and invoker_mem.plan) or { "invoker_chaos_meteor", "invoker_deafening_blast", "invoker_alacrity", "invoker_forge_spirit", "invoker_ice_wall", "invoker_cold_snap", "invoker_tornado", "invoker_emp", "invoker_sun_strike" }
+				local PRE_ORDER = plan or { "invoker_chaos_meteor", "invoker_deafening_blast", "invoker_alacrity", "invoker_forge_spirit", "invoker_ice_wall", "invoker_cold_snap", "invoker_tornado", "invoker_emp", "invoker_sun_strike" }
 				local mana = NPC.GetMana(hero) or 0
 				for i = 1, #PRE_ORDER do
 					local cand = PRE_ORDER[i]
 					local cand_ab = inv_find_ability(hero, cand, d_c, f_c, d_ab, f_ab)
 					if cand ~= "invoker_ghost_walk" and cand ~= d_c and cand ~= f_c
 						and (cand_ab or cand == "invoker_sun_strike") and not invoker_mem.cast_broken[cand]
+						and (not allow_fn or allow_fn(cand_ab and Ability.GetName(cand_ab) or cand .. "_dc") ~= false)
 						and inv_can_prepare(invoke_ab, cand_ab, mana, cand)
 						and inv_spell_cd(cand, cand_ab, t) <= 0.15
 						and t >= (invoker_mem.fail_until[cand] or 0)
@@ -100,7 +101,7 @@ function fight.invoker_fast_tick(hero, tag, push)
 		if want ~= "invoker_sun_strike" and reason == "slot_timeout" and ok_cd and (icd or 0) > 0.5 and d_c == nil then
 			invoker_mem.cast_broken[want] = true
 		end
-		invoker_mem.fail_until[want] = t + ((reason == "deadline" and not invoker_mem.invoked_at) and 0.35 or 6.0)
+		invoker_mem.fail_until[want] = t + 6.0
 		invoker_mem.want, invoker_mem.presses, invoker_mem.idx, invoker_mem.invoked_at, invoker_mem.orbs_done_at = nil, nil, 1, nil, nil
 		invoker_mem.retries = 0
 		return false
@@ -195,20 +196,21 @@ function fight.invoker_step(hero, ctx, allow_fn)
 	if NPC.HasState(hero, SILENCED) or NPC.IsStunned(hero) or NPC.HasState(hero, HEXED) then return false end
 	local t = GameRules.GetGameTime()
 	inv_touch(Entity.GetIndex(hero), t)
-	if ctx.tag == "dc_selfplay" then fight.i3_ctx(ctx) end
+	if ctx.tag == "dc_selfplay" then
+		fight.i3_ctx(ctx)
+		fight.i3_unit_intent(ctx)
+	end
 
 	local candidates = ctx.tag == "dc_selfplay" and fight.invoker_plan(ctx) or fight.INVOKER_ALL_SPELLS
-	invoker_mem.plan, invoker_mem.plan_t = candidates, t
 	local escape = candidates == fight.INVOKER_ESCAPE_PLAN
 	local quick = candidates == fight.INVOKER_PACK_PLAN and #(ctx.units or {}) < 6
 	local want = invoker_mem.want
 	if want then
 		local keep = false
 		for _, canon in ipairs(candidates) do
-			if canon == want then
-				if inv_spell_allowed(canon, allow_fn) then
-					keep = inv_find_ability(hero, canon) ~= nil or canon == "invoker_sun_strike"
-				end
+			if canon == want and inv_spell_allowed(canon, allow_fn) then
+				local ab = inv_find_ability(hero, canon)
+				keep = (ab ~= nil or canon == "invoker_sun_strike") and (not allow_fn or allow_fn(ab and Ability.GetName(ab) or canon .. "_dc") ~= false)
 				break
 			end
 		end
@@ -260,7 +262,8 @@ function fight.invoker_step(hero, ctx, allow_fn)
 				elseif inv_ready then
 					can_use = inv_spell_cd(canon, ab, t) <= 0.15 and inv_can_prepare(invoke_ab, ab, mana, canon)
 				end
-				if can_use and (not ab or fight.cast_window(ab, ctx)) then
+				if can_use and (not allow_fn or allow_fn(ab and Ability.GetName(ab) or canon .. "_dc") ~= false)
+					and (not ab or fight.cast_window(ab, ctx)) then
 					local ok_eval, sc = inv_eval_cast(hero, canon, ab, canon == "invoker_ghost_walk" and ctx or eval_ctx, false)
 					if ok_eval and sc > 0 then
 						local total = sc + (in_slot and 38 or 0)
@@ -293,6 +296,7 @@ function fight.invoker_step(hero, ctx, allow_fn)
 		return false
 	end
 
+	ctx.invoke_spell = best_canon
 	local presses = inv_begin_invoke(hero, best_canon, t)
 	log("invoker invoke:", best_canon:gsub("^invoker_", ""), "orbs=" .. tostring(#presses))
 	fight.invoker_fast_tick(hero, ctx.tag, ctx.push)

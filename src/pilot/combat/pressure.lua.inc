@@ -66,40 +66,137 @@ function PILOT.rank(tm, u, d, dps, reach, support, t, boss_on)
 	return priority + value / (1 + value), ttk
 end
 
+function PILOT.rescue_time(hero, u, d, hit, t)
+	local n = u.npc
+	local hp = Entity.GetHealth(n)
+	if not hp or hp <= 0 then return end
+	local cap = math.max(1, Entity.GetMaxHealth(n) or hp)
+	local cache = run.rescue_samples
+	if not cache or cache.room ~= run.encounter or cache.owner ~= hero or t < cache.t or t - cache.t > 2 then
+		cache = {room = run.encounter, owner = hero}
+		run.rescue_samples = cache
+	end
+	cache.t = t
+	local id = Entity.GetIndex(n)
+	local row = cache[id]
+	if not row or row.npc ~= n or row.cap ~= cap or t - row.seen > 1.2 or hp > row.last then
+		row = {npc = n, cap = cap, hp = hp, at = t, rate = 0}
+		cache[id] = row
+	elseif t - row.at >= 0.5 then
+		row.rate = math.max(0, row.hp - hp) / (t - row.at)
+		row.at, row.hp = t, hp
+	end
+	row.seen, row.last = t, hp
+	local range = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0)
+		+ (NPC.GetHullRadius(hero) or 24) + (u.hull or 24) - 8
+	local walk = math.max(0, d - range) / math.max(100, NPC.GetMoveSpeed(hero) or 300)
+	local spa = NPC.GetSecondsPerAttack(hero, false) or 0.65
+	if spa < 0.15 or spa > 3 then spa = 0.65 end
+	local damage = cap <= 30 and 1 or hit * math.max(0.1, NPC.GetArmorDamageMultiplier(n) or 1) * 0.85
+	local rate = math.max(row.rate, damage / spa)
+	if row.rate > 0 and hp <= row.rate * walk then return end
+	return walk + math.max(0, hp - row.rate * walk) / rate, walk
+end
+
+function PILOT.boss_race(hero, units, t)
+	local b
+	for _, u in ipairs(units or {}) do
+		if u.big and u.npc and not u.decoy and u.visible ~= false and (u.hp or 0) > 0
+			and (u.name or ""):find("cogliacci", 1, true) and spot.is_boss_unit(u.name, u.npc)
+			and Entities.Contains(u.npc) and Entity.IsAlive(u.npc) and not Entity.IsDormant(u.npc)
+			and not NPC.HasState(u.npc, Enum.ModifierState.MODIFIER_STATE_INVULNERABLE)
+			and not fight.transforming(u.npc, u.name, u.hp) then b = u break end
+	end
+	if not b then return false, math.huge end
+	local allies, team = 0, Entity.GetTeamNum(hero)
+	for _, a in ipairs(fight.heroes()) do
+		if a ~= hero and Entity.IsEntity(a) and Entity.IsAlive(a) and not Entity.IsDormant(a)
+			and Entity.GetTeamNum(a) == team and not NPC.IsIllusion(a) and not fight.is_double(a) then allies = allies + 1 end
+	end
+	local b_hp = b.hp
+	local b_max = math.max(1, Entity.GetMaxHealth(b.npc) or b_hp)
+	local spa = NPC.GetSecondsPerAttack(hero, false) or 0.65
+	if spa < 0.15 or spa > 3 then spa = 0.65 end
+	local plan = HERO_PLAN[hero_key(hero)]
+	local hit = math.max(45, (NPC.GetMinDamage(hero) or 0) + (NPC.GetBonusDamage(hero) or 0))
+	local self_dps = hit / spa * ((plan and plan.attacker) and 1.15 or 1.6)
+	local bt = run.boss_dps_t
+	if not bt or bt.npc ~= b.npc or bt.room ~= run.encounter or t < bt.seen or t - bt.seen > 3
+		or b_max ~= bt.cap or b_hp - bt.last_hp > b_max * 0.25 then
+		bt = {npc = b.npc, room = run.encounter, cap = b_max, last_hp = b_hp, last_t = t,
+			dps = math.max(350, self_dps * (1 + allies * 0.75))}
+		run.boss_dps_t = bt
+	else
+		local dt = t - bt.last_t
+		if dt >= 1.2 then
+			local keep = 0.55 ^ (dt / 1.2)
+			bt.dps = bt.dps * keep + math.max(0, bt.last_hp - b_hp) / dt * (1 - keep)
+			bt.last_hp, bt.last_t = b_hp, t
+		end
+		if allies == 0 and bt.dps > self_dps * 2.2 then bt.dps = self_dps * 1.4 end
+	end
+	bt.seen = t
+	local ttk = b_hp / math.max(1, bt.dps)
+	return (b_hp / b_max <= 0.14 and ttk <= 6.5) or (b_hp <= 12000 and ttk <= 5), ttk, b
+end
+
 function PILOT.coffin_ok(hero, hx, hy, box, units, t)
 	if not box or not ui.save_coffins or not ui.save_coffins:Get() then return false end
-	if not box.npc or not Entities.Contains(box.npc) or not Entity.IsAlive(box.npc) then return false end
+	local n = box.npc
+	if not n or not Entities.Contains(n) or not Entity.IsAlive(n) or Entity.IsDormant(n)
+		or (box.name or NPC.GetUnitName(n) or ""):lower() ~= "npc_dota_cogliacci_summon_box"
+		or not NPC.HasModifier(n, "modifier_dark_carnival_cogliacci_respawn_box")
+		or NPC.HasState(n, Enum.ModifierState.MODIFIER_STATE_INVULNERABLE) then return false end
 	local d = fight.dist(hx, hy, box.x, box.y)
 	if d > 1200 then return false end
-	local bn = spot.boss
-	for _, u in ipairs(units or {}) do
-		if u.big and u.npc and spot.is_boss_unit(u.name, u.npc) then bn = u.npc break end
-	end
-	local bf = 1
-	if bn and Entities.Contains(bn) and Entity.IsAlive(bn) then
-		bf = (Entity.GetHealth(bn) or 0) / math.max(1, Entity.GetMaxHealth(bn) or 1)
-		if bf <= 0.5 then return false end
-	end
-	local hp = Entity.GetHealth(box.npc) or box.hp or 0
-	local me = PILOT.unit_stat(hero, t)
-	local rate = me.dmg * me.aps * math.max(0.1, NPC.GetArmorDamageMultiplier(box.npc) or 1) * 0.85
-	local ch = run.coffin_hp
-	if not ch or ch.npc ~= box.npc or t - ch.t > 4 or t < ch.t then
-		run.coffin_hp = {npc = box.npc, hp = hp, t = t}
-	elseif t - ch.t >= 0.5 then
-		ch.rate = ch.hp > hp and (ch.hp - hp) / (t - ch.t) or nil
-		ch.hp, ch.t = hp, t
-	end
-	if run.coffin_hp.rate then rate = math.max(rate, run.coffin_hp.rate) end
-	local walk = math.max(0, d - 250) / math.max(150, NPC.GetMoveSpeed(hero) or 300)
-	local secs = hp / math.max(1, rate) + walk
-	local ok = secs <= 8
-	run.jl("j_coffin", 2, string.format("hp %.0f d %.0f boss %.2f rate %.0f t %.1f ok %s", hp, d, bf, rate, secs, tostring(ok)))
-	return ok
+	local race, ttk, b = PILOT.boss_race(hero, units, t)
+	if race then return false end
+	local hit = math.max(45, (NPC.GetMinDamage(hero) or 0) + (NPC.GetBonusDamage(hero) or 0))
+	local eta, walk = PILOT.rescue_time(hero, box, d, hit, t)
+	local fallback = walk == 0 and (not b or (ttk > 12 and fight.dist(hx, hy, b.x, b.y)
+		> (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0) + 120))
+	local ok = eta ~= nil and ((eta <= 8 and eta < ttk) or fallback)
+	run.jl("j_coffin", 2, string.format("hp %.0f d %.0f eta %.1f ttk %.1f ok %s", Entity.GetHealth(n) or 0, d, eta or -1, math.min(ttk, 999), tostring(ok)))
+	return ok, ok and eta - (run.focus == n and 0.45 or 0) or nil
 end
 
 function PILOT.yielding(t)
 	return t < (shared.dodge_until or 0) or t < (shared.cog_until or 0)
+end
+
+function PILOT.pack_contact(hero, units, pos, target, t, hp)
+	if hp < 0.44 or not target or target.prio_destroy then return false end
+	local key = hero_key(hero):gsub("_dc$", "")
+	if (key ~= "axe" and key ~= "legion_commander") or not fight.can_strike(hero, target, 0.12) then return false end
+	if not clear_line(pos, Vector(target.x, target.y, pos.z)) then return false end
+	local hits = 0
+	for _, u in ipairs(units) do
+		if u.prio_destroy or u.hero or u.caster_boss or (u.big and spot.is_boss_unit(u.name, u.npc)) then return false end
+		if u.visible ~= false and not u.decoy and (u.hp or 0) > 0 and (u.x - pos.x) ^ 2 + (u.y - pos.y) ^ 2 <= 360 ^ 2 then
+			if fight.elite(u) or u.caster then return false end
+			if not u.ranged then hits = hits + 1 end
+		end
+	end
+	if hits < 1 then return false end
+	local function has(name)
+		local a = NPC.GetAbility(hero, name)
+		return a ~= nil and (Ability.GetLevel(a) or 0) > 0
+	end
+	local passive, protected
+	if key == "axe" then
+		passive = has("axe_counter_helix_dc") or has("axe_counter_helix")
+		protected = NPC.HasModifier(hero, "modifier_axe_berserkers_call_armor")
+			or NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_red_mist_war_drum_call")
+			or NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_raging_rotor_frenzy")
+			or NPC.HasModifier(hero, "modifier_axe_battle_hunger_dc")
+	else
+		passive = has("legion_commander_moment_of_courage_dc") or has("legion_commander_moment_of_courage")
+		protected = NPC.HasModifier(hero, "modifier_legion_commander_press_the_attack")
+			or NPC.HasModifier(hero, "modifier_legion_commander_press_the_attack_dc")
+	end
+	if protected then return hits <= 10 or (hits <= 14 and hp >= 0.70) end
+	if passive then return hp >= 0.54 and (hits <= 6 or (hits <= 9 and hp >= 0.72)) end
+	return hp >= 0.72 and hits <= 4
 end
 
 function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, ready)

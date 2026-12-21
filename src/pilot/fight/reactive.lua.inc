@@ -217,7 +217,7 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 				if not self_sil and not channeling then
 					for i = 1, #rd.DISPEL_SPELLS do
 						local ab = rd.find_spell(spells, rd.DISPEL_SPELLS[i])
-						if ab and rd.cast_spell_on(hero, ab, a.npc, nil, a.d, tag, push) then
+						if ab and rd.cast_spell_on(hero, ab, a.npc, nil, a.d, tag, push, true) then
 							log("reactive", "ally_dispel_spell", Ability.GetName(ab), string.format("d=%.0f", a.d))
 							return true
 						end
@@ -348,7 +348,7 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 										end
 									end
 								elseif kw == "solar_guardian" then
-									if not channeling and self_hp > 0.35 and fight.solar_guardian(hero, ab, {hero = hero, tag = tag, push = push, units = units, hp = self_hp}, a) then
+									if not channeling and self_hp > 0.35 and not (rd.shared and (rd.shared.dc_dodger_pending or rd.shared.in_airlock)) and not (opts and opts.minigame) and (not opts or not opts.enabled or opts.enabled(ab)) and fight.solar_guardian(hero, ab, {hero = hero, tag = tag, push = push, units = units, hp = self_hp, danger_fn = rd.shared and rd.shared.danger_at}, a) then
 										log("reactive", treason, Ability.GetName(ab))
 										return true
 									end

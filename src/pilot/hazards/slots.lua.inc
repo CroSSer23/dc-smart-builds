@@ -104,7 +104,7 @@ local PARTICLE_RULES = {
 	{pat = "calldown_burning",                             sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 340, ttl = 4.5, dmax = 400, cp_rad = 1},
 
 	{pat = "giga_clown_earth_shock",                       sh = "circle",    t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 225, dly = 0.0, ttl = 1.3, dmax = 1750, ability = "giga_clown_earth_shock"},
-	{pat = "elite_meteoric_target",                        sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 275, dly = 2.20, exact_tti = true, ttl = 2.8, dmax = 1400, cp_rad = 1},
+	{pat = "elite_meteoric_target",                        sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 275, dly = 2.20, exact_tti = true, ttl = 3.15, dmax = 1400, cp_rad = 1},
 	{pat = "elite_wavefront",                              sh = "donut",     t = TIER_HEAVY,  dt = "magic", cc = true, r = 1100, spd = 700, band = 210, ttl = 2.0, dmax = 1100},
 	{pat = "ancient_apparition_ice_blast_explode_dc",      sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 320, dly = 0.0, ttl = 0.9, dmax = 900},
 	{pat = "clinkz_tar_bomb_thinker",                      sh = "zone",      t = TIER_CHIP,   dt = "magic", r = 330, ttl = 1.8, dmax = 220, enemy_only = true, ally_hero = "clinkz"},

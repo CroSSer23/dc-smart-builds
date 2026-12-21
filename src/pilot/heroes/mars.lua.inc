@@ -2,7 +2,6 @@ function hb.mars_bulwark(hero, ctx, allow_fn)
 	local bul = hb.find_ab(hero, {"mars_bulwark_dc", "mars_bulwark"}, allow_fn)
 	if not bul or not ready(hero, bul) then return false end
 	local beh = hb.ab_beh(bul)
-	if not (has(beh, B_TOGGLE) or has(beh, B_POINT) or has(beh, B_NO_TARGET)) then return false end
 	local hx, hy = origin(hero)
 	local is_on = (Ability.GetToggleState and Ability.GetToggleState(bul)) or hb.has_mod(hero, "modifier_mars_bulwark_active")
 		or hb.has_mod(hero, "modifier_mars_bulwark_active_dc")
@@ -29,6 +28,7 @@ function hb.mars_bulwark(hero, ctx, allow_fn)
 	return ok, cp, inst
 end
 function hb.mars(hero, ctx, allow_fn)
+	fight.i3_ctx(ctx)
 	local hx, hy = origin(hero)
 	local units = ctx.units
 	local okb, cpb, instb = hb.mars_bulwark(hero, ctx, allow_fn)
@@ -44,10 +44,9 @@ function hb.mars(hero, ctx, allow_fn)
 	end
 	local spear = hb.find_ab(hero, {"mars_spear_dc", "mars_spear"}, allow_fn)
 	if spear and hb.ready_ok(hero, spear, ctx) then
-		local reach, width = special(spear, {"spear_range"}), special(spear, {"spear_width"})
-		local rng = hb.ab_range(hero, spear, reach > 0 and reach or 1100)
-		local x, y, sc, hits = fight.best_line(hx, hy, units, width > 0 and 2 * width or 180, rng, 1400, fight.cast_delay(spear, 0.25), ctx.focus)
-		if x and hits > 0 and (hits >= 2 or sc >= 2.2 or ctx.big) then
+		local rng = hb.ab_range(hero, spear, 1100)
+		local x, y, sc, hits = fight.best_line(hx, hy, units, 180, rng, 1400, 0.25, ctx.focus)
+		if x and (hits >= 2 or sc >= 2.2 or ctx.big) then
 			return hb.cast_pos(spear, x, y, ctx)
 		end
 	end
@@ -55,10 +54,9 @@ function hb.mars(hero, ctx, allow_fn)
 	if reb and hb.ready_ok(hero, reb, ctx) then
 		local total_r = hb.rlc(hero, "total_rebuke")
 		if not total_r or ctx.hp >= 0.42 then
-			local rng = hb.ab_range(hero, reb, 500)
+			local count, _, near = fight.contact_targets(reb, units, hx, hy, 500)
 			local ang = special(reb, {"angle"})
 			local edge = math.cos(math.rad((ang > 0 and ang <= 360 and ang or 140) * 0.5))
-			local _, _, near = fight.contact_targets(reb, units, hx, hy, rng)
 			local aim, best, hits
 			for _, u in ipairs(near) do
 				local dx, dy = u.x - hx, u.y - hy
@@ -71,7 +69,7 @@ function hb.mars(hero, ctx, allow_fn)
 				end
 				if (not best or sc > best) and (not total_r or (hb.dashok(ctx, u.x, u.y) and fight.safe_dash(ctx, u.x, u.y))) then best, hits, aim = sc, n, u end
 			end
-			if aim and (hits >= 2 or best >= 2.0 or ctx.mana >= 0.25) then
+			if count > 0 and aim and (hits >= 2 or best >= 2.0 or ctx.mana >= 0.25) then
 				return hb.cast_pos(reb, aim.x, aim.y, ctx)
 			end
 		end

@@ -130,6 +130,30 @@ function spot.point_inside(x, y, pad)
 	return false
 end
 
+function spot.landing_imminent(h, tti)
+	return h.sh ~= "tracking" and tti <= 0.60
+end
+
+function spot.landing_safe(hero, x, y, eta, escape, blink)
+	local t, pos = now(), Entity.GetAbsOrigin(hero)
+	if not pos or not x or not y or not plates.grid_ok(x, y, pos.z)
+		or (shared.blocked_at and shared.blocked_at(x, y, t)) then return false end
+	if not escape and (shared.dc_dodger_pending or shared.dc_spotlight_active
+		or t < (shared.dodge_until or 0) or t < (run.hazard_hold or 0)
+		or (run.flee_lock and t < run.flee_lock.t)) then return false end
+	if spot.active and not spot.point_inside(x, y, 65) then return false end
+	local haz = __require("assets.dc_hazard")
+	eta = math.max(0, eta or 0.30)
+	if not haz.landing_in_light(x, y, eta) then return false end
+	if #haz.active_list() == 0 then return not shared.danger_at or (shared.danger_at(x, y) or 0) <= 0.25 end
+	local function safe(px, py, dt)
+		local q = haz.query(px, py, t + dt, spot.landing_imminent, 36)
+		return not q.outside_safe and q.danger <= 0
+	end
+	if not (blink or escape) and not safe((x + pos.x) / 2, (y + pos.y) / 2, eta * 0.5) then return false end
+	return safe(x, y, eta) and safe(x, y, eta + math.max(0.10, eta * 0.4))
+end
+
 function spot.draw(hero)
 	if not (spot.active and #spot.lights > 0 and hero and Entity.IsAlive(hero)) then return end
 	local col = Color(90, 225, 255, 220)

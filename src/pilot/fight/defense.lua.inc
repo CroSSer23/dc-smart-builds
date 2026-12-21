@@ -67,8 +67,13 @@ function rd.save_sent(hero, ab)
 	end
 end
 
-function rd.cast_spell_on(hero, ab, target, max_dist, cur_dist, tag, push)
+function rd.cast_spell_on(hero, ab, target, max_dist, cur_dist, tag, push, dispel)
 	if not ready(hero, ab) then return false end
+	local pname = Ability.GetName(ab)
+	if (pname == "legion_commander_press_the_attack_dc" or pname == "legion_commander_press_the_attack") and fight.press_target then
+		local cc = fight.press_target(ab, target)
+		if not cc or (dispel and cc == 0) or (target ~= hero and fight.is_double(target)) then return false end
+	end
 	local beh = Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab) or 0
 	if has(beh, B_TOGGLE) then return false end
 	local at_unit = has(beh, B_UNIT)

@@ -92,6 +92,7 @@ local function scan_spotlight_thinkers(hero, t)
 	for i = 1, #all_npcs do
 		local npc = all_npcs[i]
 		if npc and Entity.IsEntity(npc) and not Entity.IsDormant(npc) and safe_uname(npc) == "npc_dota_thinker" then
+			if NPC.HasModifier and NPC.HasModifier(npc, H.wheel_marker) then H.note_anchor(npc, t) end
 			local is_sp = NPC.HasModifier and NPC.HasModifier(npc, "modifier_dark_carnival_cogliacci_spotlight_thinker")
 			if not is_sp and NPC.GetModifiers then
 				local ok_ms, mods = pcall(NPC.GetModifiers, npc)
@@ -150,6 +151,12 @@ function H.tick(hero)
 
 	local t = gt_now()
 	refresh_ally_heroes(t)
+	for npc, row in pairs(H.wheel_anchors) do
+		if shared.in_airlock or t < row.seen or t - row.seen > 0.16 or not Entity.IsEntity(npc)
+			or Entity.IsDormant(npc) or not NPC.HasModifier(npc, H.wheel_marker) then
+			H.wheel_anchors[npc] = nil
+		end
+	end
 
 	if shared.in_airlock then
 		recent_adaptive=nil
@@ -223,6 +230,56 @@ function H.finale_channel_unsafe(hero, t)
 			if h.sh ~= "capsule" then
 				local reach = h.finale_center and 1740 or (h.bounce and 780 or 950)
 				if dx * dx + dy * dy < reach * reach then return true end
+			end
+		end
+	end
+	return false
+end
+
+H.METEOR_PAD = 72
+function H.is_meteor(h)
+	return h and (h.label == "elite_meteoric_target" or h.label == "elite_meteoric") and h.x ~= nil and h.y ~= nil
+end
+
+function H.lich_pull(t)
+	local left = H.gaze_at and H.gaze_at - t
+	local src = H.gaze_source
+	if left and left >= -0.12 and left <= 0.72 and src and not shared.in_airlock
+		and Entity.IsEntity(src) and Entity.IsAlive(src) and not Entity.IsDormant(src) then
+		return Entity.GetAbsOrigin(src), math.max(0, left)
+	end
+end
+
+H.wheel_marker = "modifier_dark_carnival_cogliacci_wheel_of_wonder_thinker"
+H.wheel_anchors = {}
+function H.note_anchor(npc, t)
+	local row = H.wheel_anchors[npc]
+	if not row or t < row.seen or t - row.seen > 0.16 then
+		row = {start = t}
+		H.wheel_anchors[npc] = row
+	end
+	row.seen = t
+end
+
+function H.wheel_unresolved(hero, t)
+	if shared.in_airlock or not hero or not next(H.wheel_anchors) or not in_cogliacci() then return false end
+	local ok, p = pcall(Entity.GetAbsOrigin, hero)
+	if not (ok and p) then return false end
+	for npc, row in pairs(H.wheel_anchors) do
+		if t >= row.seen and t - row.seen <= 0.16 and t - row.start < 0.7
+			and Entity.IsEntity(npc) and not Entity.IsDormant(npc) then
+			local a = Entity.GetAbsOrigin(npc)
+			if a and (a.x - p.x)^2 + (a.y - p.y)^2 < 700^2 then
+				local resolved = false
+				for i = 1, #active_list do
+					local h = active_list[i]
+					if h.wheel and h.sh == "capsule" and h.x and h.y and (not h.t_exp or t < h.t_exp)
+						and ((h.x - a.x)^2 + (h.y - a.y)^2 <= 72^2 or (h.ox and h.oy and (h.ox - a.x)^2 + (h.oy - a.y)^2 <= 72^2)) then
+						resolved = true
+						break
+					end
+				end
+				if not resolved then return true end
 			end
 		end
 	end
@@ -311,7 +368,8 @@ function H.active_list() return active_list end
 function H.safe_zones() return safe_zones end
 
 function H.reset()
-	H.gaze_until = nil
+	H.gaze_until, H.gaze_at, H.gaze_source = nil, nil, nil
+	H.wheel_anchors = {}
 	carriers = setmetatable({}, {__mode = "k"})
 	seen_hits = {}
 	wheel_until = nil

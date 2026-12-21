@@ -314,6 +314,10 @@ local function build_candidates(hx, hy, hull, q, ctx, spot_sz, t, tether_anchor,
 			local a = ((i - 1) / 16) * math.pi * 2
 			add(pri.x + math.cos(a) * r_exit, pri.y + math.sin(a) * r_exit, 140)
 		end
+		if HAZ.is_meteor(pri) then
+			local edge = (pri.r or 275) + hull + HAZ.METEOR_PAD + 36
+			for i = 1, RAY_N do add(pri.x + RAY_COS[i] * edge, pri.y + RAY_SIN[i] * edge, 540) end
+		end
 
 		if pri.sh == "wheel_proj" then
 			for i = 1, RAY_N do

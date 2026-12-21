@@ -3,8 +3,7 @@ local function has_flag(flags, bit) return math.floor(flags / bit) % 2 == 1 end
 
 spot.boss_blocked_spells = {
 	crystal_maiden_freezing_field = true, keeper_of_the_light_illuminate = true,
-	keeper_of_the_light_spirit_form_illuminate = true, sniper_assassinate = true,
-	windrunner_powershot = true, windranger_powershot = true,
+	keeper_of_the_light_spirit_form_illuminate = true,
 	sniper_take_aim = true, snapfire_mortimer_kisses = true, spirit_breaker_nether_strike = true,
 	oracle_fortunes_end = true,
 	kunkka_x_marks_the_spot = true, mars_arena_of_blood = true, hoodwink_sharpshooter = true,
@@ -74,21 +73,46 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	ctx.diff = STATS.read_difficulty()
 	ctx.caster = is_caster
 	ctx.kiting = opts.kiting == true or on_the_move == true
-	ctx.wave_left, ctx.exit_goal = phase_left(), run.arrow
-	if ctx.wave_left and ctx.wave_left <= 0 then ctx.wave_left = nil end
+	ctx.landing_safe = spot.landing_safe
+	ctx.spotlight = spot.active or shared.dc_spotlight_active
+	ctx.items_enabled = ui.items:Get() and not (run.in_airlock or run.in_vestibule)
+	ctx.wave_age = run.stage_start_at and math.max(0, now() - run.stage_start_at)
 	ctx.strict_unit_range = true
 	ctx.max_cast_point = opts.max_cp
+	ctx.snap_in_range, ctx.snap_shot, ctx.snap_volley = opts.snap_in_range, opts.snap_shot, opts.snap_volley
 	ctx.trapped = opts.trapped == true
 	ctx.no_dash = opts.no_dash == true
 	ctx.exit_rush = opts.exit_rush == true
 	ctx.dodge_pending = shared.dc_dodger_pending and true or false
 	ctx.chain_escape = opts.chain_escape == true and not ctx.no_dash and not ctx.dodge_pending
 	local hkl = hero_key(hero):lower()
+	ctx.formation = ui.arena_tactics ~= nil and ui.arena_tactics:Get() and not fight.brawl
+	local survive_only = wants("Survive") and not wants("DefeatBoss")
+	if survive_only and (hkl:find("arc_warden", 1, true) or hkl:find("kunkka", 1, true) or hkl:find("legion_commander", 1, true)) then
+		ctx.wave_left = phase_left()
+	end
+	if survive_only and hkl:find("spirit_breaker", 1, true) then
+		ctx.wave_left = phase_left()
+		if ctx.wave_left and ctx.wave_left <= 55 then ctx.exit_goal = exit_spot(hero) end
+	end
+	if hkl:find("techies", 1, true) then
+		ctx.exit_rush = ctx.exit_rush or run.task == "to_exit" or run.task == "backstage"
+		ctx.reserve_jump = wants("Survive") and (phase_left() or 90) <= 7
+	end
 	ctx.auto_cycle = hkl:find("crystal_maiden", 1, true) ~= nil and ui.items:Get() and ui.exp_tactics:Get() and not fight.has_relic(hero, "arctic_coat") and not ctx.exit_rush and not ctx.dodge_pending
 	if hkl:find("mirana", 1, true) then
 		local tm = now()
-		ctx.leap_hold = run.task == "to_exit" or run.task == "backstage" or run.task == "evade" or run.task == "regroup" or run.task == "breakout"
+		ctx.leap_hold = opts.breakout or opts.local_defense or run.team_goal or run.task == "to_exit" or run.task == "backstage" or run.task == "evade" or run.task == "regroup" or run.task == "breakout"
 			or tm < (shared.dodge_until or 0) + 0.4 or (shared.dodge_resume_at ~= nil and tm - shared.dodge_resume_at < 0.65)
+			or (wants("Survive") and (phase_left() or 90) <= 7)
+	end
+	if hkl:find("gyrocopter", 1, true) or hkl:find("sniper", 1, true) then
+		ctx.stage_test = function(npc, name)
+			local nm = name
+			if (not nm or nm == "") and npc and Entity.IsEntity(npc) then nm = NPC.GetUnitName(npc) end
+			return fight.stage_name(nm) and spot.is_boss_unit(name, npc)
+		end
+		if survive_only then ctx.wave_left = phase_left() end
 	end
 	ctx.allow_spell, ctx.allow_item = spell_user_enabled, PILOT.brain_item_ok
 	fight.micro_summons(hero, ctx)
@@ -120,13 +144,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		end
 	end
 	if ui.items:Get() and hkl:find("legion_commander", 1, true) then
-		local _, harp_cp = fight.legion_items(hero, ctx, spell_user_enabled)
-		if harp_cp then
-			run.next_order = now() + harp_cp + 0.10
-			run.last_move = nil
-			run.mv = nil
-			return true
-		end
+		fight.legion_items(hero, ctx, spell_user_enabled)
 	end
 	if is_arc and ui.items:Get() then
 		fight.i3_ctx(ctx)
@@ -160,6 +178,15 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	end
 	if not largo_in_song and not is_invoker and not is_bex and now() >= (shared.dodge_until or 0) + 0.3 then
 	local hb_fired, hb_cp, hb_inst = fight.hero_brain_step(hero, ctx, spell_user_enabled)
+	if not hb_fired and run._is_axe and ctx.axe_gather and not opts.kiting and not run.swing
+		and not ctx.dodge_pending and not ctx.exit_rush and not shared.dc_spotlight_active and not shared.dc_dodger_pending then
+		local p = Entity.GetAbsOrigin(hero)
+		local dest = Vector(ctx.axe_gather.x, ctx.axe_gather.y, p.z)
+		if clear_line(p, dest) and plates.clear_line_wide(p, dest, 20) and move_to(dest, false) ~= false then
+			run.next_order = now() + 0.12
+			return true
+		end
+	end
 	if hb_fired then
 		log("brain", hkl, fight.last_cast_nm or "-", "units", #units, opts.kiting and "(kite)" or "")
 		if hb_inst and (on_the_move or opts.kiting) then return false end
@@ -170,6 +197,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		return true
 	end
 	for _, ab in ipairs(fight.combo_order(hero)) do
+		if ctx.snap_in_range then break end
 		if spell_user_enabled(ab) and not (fight.hb_owned and fight.hb_owned[Ability.GetName(ab) or ""]) and fight.cast_spell(ab, ctx) then
 			local cp = fight.cast_delay(ab, 0)
 			local flags = Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab, true) or 0
@@ -383,6 +411,7 @@ function sustain(hero)
 		local sctx = fight.context(hero, {}, nil, TAG, ext.enabled())
 		sctx.diff = STATS.read_difficulty()
 		sctx.allow_spell, sctx.allow_item = spell_user_enabled, PILOT.brain_item_ok
+		sctx.dodge_pending = shared.dc_dodger_pending and true or false
 		local ok_sup, cp_sup = fight.support_idle(hero, sctx, spell_user_enabled)
 		if ok_sup then
 			log("brain", "support_idle", fight.last_cast_nm or "")

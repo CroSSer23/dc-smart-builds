@@ -139,8 +139,9 @@ hb.SUPPORT = {
 	crystal_maiden = function(hero, ctx, allow_fn) return hb.cm_mana(hero, ctx, allow_fn) end,
 }
 function fight.support_idle(hero, ctx, allow_fn)
-	if #ctx.units > 0 or fight.brawl or not Entity.IsAlive(hero) or NPC.HasState(hero, SILENCED) or NPC.IsStunned(hero)
+	if #ctx.units > 0 or ctx.dodge_pending or ctx.dodge_only or ctx.exit_rush or fight.brawl or not Entity.IsAlive(hero) or NPC.HasState(hero, SILENCED) or NPC.IsStunned(hero)
 		or NPC.IsChannellingAbility(hero) then return false end
+	ctx.idle_support = true
 	local key = (NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")
 	local fn = hb.SUPPORT[key]
 	if not fn or #fight.enemies(hero, Entity.GetAbsOrigin(hero), 1300) > 0 then return false end

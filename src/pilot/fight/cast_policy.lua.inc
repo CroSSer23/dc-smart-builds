@@ -67,7 +67,7 @@ function fight.channel_unsafe(hero)
 	if not fight.brawl and fight.opt_on("dc_channel_guard_ui") then
 		local H = __require("assets.dc_hazard")
 		local t = GameRules.GetGameTime()
-		v = H ~= nil and H.finale_channel_unsafe ~= nil and (H.finale_channel_unsafe(hero, t) or H.lich_channel_unsafe(hero, t)) or false
+		v = H ~= nil and H.finale_channel_unsafe ~= nil and (H.finale_channel_unsafe(hero, t) or H.lich_channel_unsafe(hero, t) or H.wheel_unresolved(hero, t)) or false
 	end
 	c.f, c.h, c.v = f, hero, v
 	return v
@@ -102,7 +102,9 @@ function fight.note_blink(hero, x, y)
 end
 
 local function cast_point(ability, x, y, ctx)
-	if Ability.CastPosition(ability, Vector(x, y, Entity.GetAbsOrigin(ctx.hero).z), false, ctx.push == true, true, ctx.tag) == false then return false end
+	local pos = Vector(x, y, Entity.GetAbsOrigin(ctx.hero).z)
+	if not fight.cast_route_ok(ctx.tag, ability, pos) then return false end
+	if Ability.CastPosition(ability, pos, false, ctx.push == true, true, ctx.tag) == false then return false end
 	mark(ability)
 	local name = Ability.GetName(ability)
 	if name:find("^shredder_chakram") or name == "shredder_twisted_chakram" then

@@ -9,6 +9,11 @@ local function in_light(x,y,dt)
 	return false
 end
 
+function H.landing_in_light(x,y,dt)
+	return #safe_zones==0 or (in_light(x,y,math.min(0.65,dt))
+		and in_light(x,y,math.min(0.75,dt+0.18)))
+end
+
 function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 	turn = turn or 0
 	local dx, dy = x1-x0, y1-y0

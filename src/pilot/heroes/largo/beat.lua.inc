@@ -7,8 +7,12 @@ function fight.largo_step(hero, ctx)
 	largo_mem.rest = nil
 	ctx.enabled = ctx.enabled or ctx.allow_spell
 	if ctx.physical_only == nil then
+		local spell_units = 0
 		for _, u in ipairs(ctx.units) do
-			if (u.prio_destroy or u.attack_only) and ctx.focus and u.npc == ctx.focus.npc then ctx.physical_only = true; break end
+			if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then spell_units = spell_units + 1 end
+		end
+		for _, u in ipairs(ctx.units) do
+			if (u.prio_destroy or u.attack_only) and ((ctx.focus and u.npc == ctx.focus.npc) or spell_units == 0) then ctx.physical_only = true; break end
 		end
 	end
 	if ctx.wheels == nil then
@@ -76,7 +80,7 @@ function fight.largo_step(hero, ctx)
 		local rng = spell_range(ab, fallback_r)
 		local best_u, best_w = nil, -1
 		for _, u in ipairs(ctx.units) do
-			if not u.immune and not u.decoy and not u.attack_only and not u.prio_destroy and u.visible ~= false then
+			if not u.immune and not u.decoy and not u.attack_only and u.visible ~= false then
 				local d = dist(hx, hy, u.x, u.y)
 				if d <= rng + (u.hull or 24) + 25 then
 					local w = (u.weight or 1) + (u.hero and 20 or u.big and 10 or 0) - d * 0.001

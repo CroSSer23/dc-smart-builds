@@ -59,6 +59,9 @@ function hb.mc_grapple(hero, ctx, ab)
 	end
 	if not best then return false end
 	local ok, cp2, inst = hb.cast_tgt(ab, best.npc, ctx)
+	if ok then
+		ctx.aim_log = " dispose=" .. caught
+	end
 	if ok and pack then
 		hb.marci_lift = {hero = hero, t = GameRules.GetGameTime(), range = range + 600, dx = best.x - hx, dy = best.y - hy, count = caught}
 	end
@@ -126,11 +129,14 @@ function fight.marci_throw(hero, ctx, allow_fn)
 	end
 	if not x then return false end
 	local ok, cp, inst = hb.cast_pos(ab, x, y, ctx)
-	if ok and lift then lift.sent = t end
+	if ok then
+		if lift then lift.sent = t end
+		ctx.aim_log = string.format(" throw=%d at=(%.0f,%.0f) nearby=%d", lift and lift.count or 0, x, y, hits or 0)
+	end
 	return ok, cp, inst
 end
 function hb.mc_rebound(hero, ctx, ab, spring, sash)
-	if ctx.hp < 0.46 or ctx.kiting or ctx.trapped or ctx.no_dash then return false end
+	if ctx.hp < 0.46 or ctx.kiting or ctx.trapped or ctx.no_dash or ctx.formation then return false end
 	if Ability.GetAutoCastState and Ability.GetAutoCastState(ab) then return false end
 	local hx, hy = origin(hero)
 	local z = Entity.GetAbsOrigin(hero).z
@@ -151,7 +157,7 @@ function hb.mc_rebound(hero, ctx, ab, spring, sash)
 		if gap > rng or not hb.dashok(ctx, ax, ay) or not fight.safe_dash(ctx, ax, ay, false, 0.25 + gap / 1700) then return end
 		local delay = 0.25 + gap / 1700
 		local x, y, _, n = fight.best_circle(ax, ay, targets, radius, leap, delay, ctx.focus, true)
-		if not x or n == 0 or dist(x, y, ax, ay) > leap + 1 or not hb.mc_open(x, y, z) or hb.unsafe(ctx, x, y) then return end
+		if not x or n == 0 or dist(x, y, ax, ay) > leap + 1 or not hb.mc_open(x, y, z) or not fight.safe_dash(ctx, x, y) or hb.unsafe(ctx, x, y) then return end
 		local steps = math.ceil(dist(ax, ay, x, y) / 100)
 		for i = 1, steps - 1 do
 			if hb.unsafe(ctx, ax + (x - ax) * i / steps, ay + (y - ay) * i / steps) then return end
@@ -170,7 +176,7 @@ function hb.mc_rebound(hero, ctx, ab, spring, sash)
 				if (p.x - x) ^ 2 + (p.y - y) ^ 2 <= 160000 then score = score + 0.65 + 0.4 * (1 - p.hp) end
 			end
 		end
-		if not best or score > best.score then best = {score = score, anchor = a, x = x, y = y} end
+		if not best or score > best.score then best = {score = score, anchor = a, x = x, y = y, n = hits} end
 	end
 	if team == 0 or has(team, TEAM_FRIENDLY_BIT) then
 		for _, p in ipairs(allies) do test(p.npc, p.x, p.y) end
@@ -180,6 +186,7 @@ function hb.mc_rebound(hero, ctx, ab, spring, sash)
 		test(f.npc, f.x, f.y)
 	end
 	if not best then return false end
+	ctx.aim_log = string.format(" rebound=%d at=(%.0f,%.0f)", best.n, best.x, best.y)
 	return hb.castvt(ab, best.anchor, best.x, best.y, ctx)
 end
 function hb.marci(hero, ctx, allow_fn)

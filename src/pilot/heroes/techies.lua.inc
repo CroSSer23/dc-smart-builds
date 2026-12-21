@@ -35,7 +35,7 @@ function hb.tech_tazer(hero, ctx, ab, t, risk, coil)
 		end
 	end
 	if not urgent and (has(beh, B_POINT) or coil) then
-		local x, y, _, n = hb.mh_circle(hx, hy, ctx.units, radius - 45, range, 0.70, ctx.focus, true)
+		local x, y, _, n = fight.best_circle(hx, hy, ctx.units, radius - 45, range, 0.70, ctx.focus, true)
 		if x and (n >= 2 or (ctx.focus and fight.elite(ctx.focus) and dist(x, y, ctx.focus.x, ctx.focus.y) < radius)) then
 			local ok, cp, inst = hb.cast_pos(ab, x, y, ctx)
 			if ok then hb.tazer_buff = {hero = hero, at = t, ground = true} end
@@ -122,7 +122,7 @@ function hb.tech_sticky(hero, ctx, ab, risk, mana, cap, t)
 		end
 	end
 	if #valid == 0 then return end
-	local x, y, _, n = hb.mh_circle(hx, hy, valid, hb.radius(ab, 300), range, 0.38, focus, bonus)
+	local x, y, _, n = fight.best_circle(hx, hy, valid, hb.radius(ab, 300), range, 0.38, focus, bonus)
 	if not x then return end
 	local future = hb.future_hits(valid, x, y, splash, 0.90)
 	local major = focus and fight.elite(focus) and dist(focus.x, focus.y, x, y) <= splash
@@ -176,8 +176,50 @@ function hb.tech_launch(hero, ctx, ab, t)
 	end
 	return ok, cp, inst
 end
+function fight.techies_depart(hero, goal, t, tag, allow_fn, check)
+	local ab = hb.find_ab(hero, {"techies_suicide_dc", "techies_suicide"}, allow_fn)
+	if not ab or hb.tech_flight(hero, t) then return end
+	local ctx = fight.context(hero, {}, nil, tag, false)
+	if not hb.ready_ok(hero, ab, ctx) then return end
+	local risk, mana, cap = fight.combat_health(hero, ctx.hp)
+	if risk < 0.44 or not hb.tech_afford(mana, cap, ab, risk, true) then return end
+	local pos = Entity.GetAbsOrigin(hero)
+	local len = (goal - pos):Length2D()
+	local range = hb.ab_range(hero, ab, 1000)
+	local medic = fight.has_relic(hero, "medic_spring")
+	if medic then range = math.max(range, 1400 + (NPC.GetCastRangeBonus(hero) or 0)) end
+	local cp = fight.cast_delay(ab, 1)
+	local lead = (medic and math.min(cp, 0.35) or cp) + hb.kv(ab, "duration", 0.75)
+	local speed = math.max(1, NPC.GetMoveSpeed(hero) or 300)
+	local turn = 0.16
+	if NPC.GetTimeToFacePosition then
+		local ok, a = pcall(NPC.GetTimeToFacePosition, hero, goal)
+		if ok and type(a) == "number" and a >= 0 then turn = a end
+	end
+	local max = math.min(range - 24, len)
+	for i = 0, 3 do
+		local distance = max - 100 * i
+		local gain = distance / speed - lead - turn
+		if distance < 400 or gain < 0.20 then break end
+		local x, y = pos.x + (goal.x - pos.x) * distance / len, pos.y + (goal.y - pos.y) * distance / len
+		if check(pos, Vector(x, y, pos.z), turn + lead, turn + cp) then
+			if hb.tech_jump(hero, ctx, ab, x, y, t, lead + turn, true) then return lead + turn, gain, cp end
+			return
+		end
+	end
+end
+function fight.techies_traveling(hero, t, tag, allow_fn)
+	local p = hb.tech_flight(hero, t)
+	if not p or not p.exit or t >= p.land then return false end
+	if not p.launched and t >= p.at + 0.35 then
+		local launch = hb.find_ab(hero, {"techies_suicide_launch_dc", "techies_suicide_launch"}, allow_fn)
+		local ctx = fight.context(hero, {}, nil, tag, false)
+		if launch and hb.ready_ok(hero, launch, ctx) then hb.tech_launch(hero, ctx, launch, t) end
+	end
+	return true
+end
 function hb.tech_blast(hero, ctx, ab, risk, mana, cap, t)
-	if ctx.exit_rush or ctx.no_dash or ctx.dodge_pending or ctx.dodge_only or risk < 0.46 then return end
+	if ctx.exit_rush or ctx.reserve_jump or ctx.no_dash or ctx.dodge_pending or ctx.dodge_only or risk < 0.46 then return end
 	local hx, hy = origin(hero)
 	local radius = hb.radius(ab, 400)
 	local medic = fight.has_relic(hero, "medic_spring")
@@ -185,10 +227,10 @@ function hb.tech_blast(hero, ctx, ab, risk, mana, cap, t)
 	if medic then range = math.max(range, 1400 + (NPC.GetCastRangeBonus(hero) or 0)) end
 	local prep = fight.cast_delay(ab, 1)
 	local lead = hb.kv(ab, "duration", 0.75) + (medic and math.min(prep, 0.35) or prep)
-	local x, y, _, n = hb.mh_circle(hx, hy, ctx.units, radius - 24, range, lead, ctx.focus, true, lead)
+	local x, y, _, n = fight.best_circle(hx, hy, ctx.units, radius - 24, range, lead, ctx.focus, true, lead)
 	local rescue = false
 	if medic then
-		local ally = hb.aid_target(hero, ctx, range, 0.52)
+		local ally = hb.aid_target(hero, ctx, range, 0.52, nil, true)
 		if ally and ally ~= hero then
 			local ax, ay = origin(ally)
 			local around = hb.future_hits(ctx.units, ax, ay, radius - 40, lead)
@@ -250,7 +292,7 @@ function hb.tech_mad(hero, ctx, ab, risk, mana, cap, t)
 			if u == ctx.focus then focus = u end
 		end
 	end
-	local x, y = hb.mh_circle(hx, hy, valid, r, range, lead, focus, false, lead)
+	local x, y = fight.best_circle(hx, hy, valid, r, range, lead, focus, false, lead)
 	if not x or dist(hx, hy, x, y) > range then return end
 	local raw = hb.kv(ab, "current_damage", hb.kv(ab, "base_damage", 50)
 		+ (NPC.GetMaxMana(hero) or 0) * hb.kv(ab, "max_mana_pct_as_damage", 40) / 100)

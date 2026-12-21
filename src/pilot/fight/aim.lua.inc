@@ -24,6 +24,7 @@ end
 function fight.best_circle(hx, hy, units, radius, range, delay, focus, most_hits, lead_cap, allowed)
 	local n_all = #units
 	if n_all == 0 then return nil, nil, -1, 0 end
+	focus = (focus and focus.visible ~= false and not focus.decoy and not focus.attack_only) and focus or nil
 	local t_lead = math.min(delay or 0, lead_cap or 1.2)
 	local reach_lim = range + radius + 64
 	local reach_lim2 = reach_lim * reach_lim
@@ -34,7 +35,7 @@ function fight.best_circle(hx, hy, units, radius, range, delay, focus, most_hits
 		local px = u.x + u.vx * t_lead
 		local py = u.y + u.vy * t_lead
 		local dx, dy = px - hx, py - hy
-		if not u.attack_only and dx * dx + dy * dy <= reach_lim2 then
+		if u.visible ~= false and not u.decoy and not u.attack_only and dx * dx + dy * dy <= reach_lim2 then
 			m = m + 1
 			pxs[m], pys[m], ws[m] = px, py, u.weight
 			local lim = radius + u.hull * 0.5
@@ -142,7 +143,7 @@ function fight.best_circle(hx, hy, units, radius, range, delay, focus, most_hits
 		score = score - d * 0.0001
 		if ((most_hits and hits > bhits) or ((not most_hits or hits == bhits) and score > best)) and (not allowed or allowed(cx, cy, hits)) then best, bx, by, bhits = score, cx, cy, hits end
 	end
-	if most_hits and bhits == 0 then return nil, nil, -1, 0 end
+	if bhits == 0 then return nil, nil, -1, 0 end
 	return bx, by, best, bhits
 end
 
@@ -318,6 +319,10 @@ end
 
 function fight.kite_unit(ctx, ab, hx, hy, range, radius)
 	local strict = ctx.tag == "dc_selfplay" and ctx.kiting == true and not ctx.dodge_only
+	if strict and ab then
+		local r = Ability.GetCastRange(ab) or 0
+		if r > 0 then range = math.min(range, r + (NPC.GetCastRangeBonus(ctx.hero) or 0)) end
+	end
 	local u = fight.best_unit(hx, hy, ctx.units, range, radius, ctx.focus, true, strict)
 	if strict and not u then
 		ctx._kite_miss = ctx._kite_miss or {}

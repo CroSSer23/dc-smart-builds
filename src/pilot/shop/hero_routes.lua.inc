@@ -182,7 +182,7 @@ function B.pick_meta(routes, hk, hero, prev)
 				aff = aff + (song and 1.5 or 1)
 			end
 		end
-		value = value + math.min(aff, 4) * 1.12
+		value = value + math.min(aff, 4) * 1.15
 		for _, ab in ipairs(learned) do
 			if B.prefix_match(ab.name, r.skill) then value = value + math.min(ab.level or 0, 4) * 0.07 end
 		end

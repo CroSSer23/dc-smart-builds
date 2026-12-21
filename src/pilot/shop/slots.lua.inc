@@ -1,3 +1,16 @@
+function B.sustain_conflict(p, id, counts)
+	if not (p and p.sustain_pair and id) then return false end
+	if id ~= "item_satanic" and id ~= "item_vladmir" and id ~= "item_ristuls_devotion" and id ~= "item_wraith_pact" then return false end
+	counts = counts or shop.counts or {}
+	if B.wanted(id) then return false end
+	if id == "item_satanic" then
+		return B.same_count(counts, "item_vladmir") > 0 or B.same_count(counts, "item_ristuls_devotion") > 0
+			or B.same_count(counts, "item_wraith_pact") > 0
+	end
+	return B.same_count(counts, "item_satanic") > 0 and B.same_count(counts, "item_vladmir") == 0
+		and not (id == "item_vladmir" and (B.wanted("item_ristuls_devotion") or B.wanted("item_wraith_pact")))
+end
+
 function B.bp_slots(c, state, p, route, confidence, add)
 	local counts = state.counts
 	local branch = B.owned_boot_branch(counts)
@@ -6,17 +19,25 @@ function B.bp_slots(c, state, p, route, confidence, add)
 		item_guardian_greaves = "arcane", item_treads_of_ermacor = "treads",
 		item_berserkers_sabatons = "phase", item_power_treads = "treads",
 		item_phase_boots = "phase", item_arcane_boots = "arcane", item_tranquil_boots = "tranquil",
+		item_dc_tranquil_boots = "tranquil", item_dc_force_boots = "force",
 	}
 	local strength = confidence * (c.spike and 0.42 or c.hurt and 0.7 or 1)
 	local function allowed(id)
 		if not ITEM_DATA[id] or B.NEVER_BUY[id] or B.excluded(id) then return false end
-		if branch and boots[id] and branch ~= boots[id] then return false end
+		if branch and ITEM_DATA[id].boots and B.same_count(counts, id) == 0
+			and (branch == "t3_done" or (boots[id] and branch ~= boots[id])) then return false end
 		return not B.is_wrong_boot_sibling(id, branch, counts)
 	end
 	local function boost(id, amount)
 		c.edges[id] = (c.edges[id] or 0) + amount * strength
 	end
 	p.core, p.open = {}, {}
+	local aura, drain = false, false
+	for _, name in ipairs(route.core or {}) do
+		aura = aura or name == "vladmir" or name == "ristuls_devotion" or name == "wraith_pact"
+		drain = drain or name == "satanic"
+	end
+	p.sustain_pair = aura and drain
 	for i, name in ipairs(route.core or {}) do
 		local id = "item_" .. name
 		if allowed(id) then
@@ -68,7 +89,7 @@ function B.plan_six(c, state, options, money)
 		end
 		local done = B.same_count(state.counts, id) > 0
 		if not done then
-			if B.NEVER_BUY[id] then return end
+			if B.NEVER_BUY[id] or B.sustain_conflict(p, id, state.counts) then return end
 			for key, n in pairs(state.counts) do
 				if n > 0 and key ~= id and B.is_part_of(id, key, 1, state.counts) then return end
 			end
@@ -281,6 +302,10 @@ function B.strategy_score(o, g, rep, c, state, prof)
 	local id = o.parent_item or o.item
 	if id and (B.excluded(id) or (o.part_item and B.excluded(o.part_item))) then
 		o.defer = "user_ban"
+		return -9999
+	end
+	if B.sustain_conflict(c.six, id, state.counts) then
+		o.defer = "covered"
 		return -9999
 	end
 	if c.mode == "strict" and not B.strict_allows(o, c) then

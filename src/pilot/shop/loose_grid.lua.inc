@@ -122,7 +122,7 @@ function B.try_auto_socket_loose(sync_only)
 		end
 		local hero = Heroes.GetLocal()
 		local item = hero and NPC.GetItemByIndex(hero, adv.target.cell.slot)
-		if not item or t < (B.socket_retry_at or 0) then return end
+		if not item or not B.socket_host(Ability.GetName(item)) or t < (B.socket_retry_at or 0) then return end
 		local sock = adv.target.sock
 		local pkey = (view.placing.ability or "") .. "|" .. (view.placing.title or "")
 		if not B.loose_pick or B.loose_pick.key ~= pkey or t > B.loose_pick.until_t then
@@ -176,7 +176,7 @@ function B.try_auto_socket_loose(sync_only)
 			local it_c = NPC.GetItemByIndex(hero, cell.slot)
 			for _, sk in ipairs(cell.sockets or {}) do
 				if sk.empty then
-					if it_c and cell.slot <= 5 then
+					if it_c and cell.slot <= 5 and B.socket_host(Ability.GetName(it_c)) then
 						available[#available + 1] = {item = it_c, slot = cell.slot, sock = sk, sockets = cell.sockets}
 					end
 				else

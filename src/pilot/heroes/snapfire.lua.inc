@@ -41,7 +41,7 @@ function fight.kisses_aim(hero, units, ult, active)
 			if hp > (active and 0 or atk) and d >= 620 and ahead >= 620 and ahead <= range then
 				local p = {x = x, y = y, vx = 0, vy = 0, hull = u.hull or 24, weight = u.weight or 1}
 				pack[#pack + 1] = p
-				if u.big and hp > atk * 4 and (fight.stage_name(u.name or "") or (NPC.IsBoss and NPC.IsBoss(u.npc))) then boss = p end
+				if u.big and hp > atk * 4 and (fight.is_dc_boss_name(u.name or "") or NPC.IsBoss(u.npc)) then boss = p end
 			end
 		end
 	end
@@ -53,7 +53,16 @@ function fight.kisses_aim(hero, units, ult, active)
 	if boss then return boss.x, boss.y end
 end
 function hb.snapfire(hero, ctx, allow_fn)
+	fight.i3_ctx(ctx)
 	local hx, hy = origin(hero)
+	local t = GameRules.GetGameTime()
+	local volley = ctx.snap_volley
+	if volley == nil then
+		local last = hb.sf_shred
+		volley = not fight.brawl and ((last and last.hero == hero and t >= last.t and t - last.t < 1.20)
+			or hb.has_mod(hero, "modifier_snapfire_lil_shredder_buff") or hb.has_mod(hero, "modifier_snapfire_lil_shredder_buff_dc")
+			or hb.has_mod(hero, "modifier_snapfire_lil_shredder"))
+	end
 	local units = {}
 	for _, u in ipairs(ctx.units) do
 		if fight.sf_ok(u) then
@@ -70,9 +79,9 @@ function hb.snapfire(hero, ctx, allow_fn)
 	end
 	if #units == 0 then return false end
 	local shred = hb.find_ab(hero, {"snapfire_lil_shredder", "snapfire_lil_shredder_dc"}, allow_fn)
-	if shred and hb.ready_ok(hero, shred, ctx) and not ctx.kiting then
+	if shred and hb.ready_ok(hero, shred, ctx) and not ctx.kiting and not volley then
 		local spread = hb.rlc(hero, "spread_shooter")
-		local reach = fighting_range(ctx) - (spread and 0 or 100)
+		local reach = fighting_range(ctx) - ((ctx.snap_shot or spread) and 0 or 100)
 		local n = hb.future_hits(units, hx, hy, reach, 0.12)
 		local useful = not spread or n >= 2
 		if spread and n == 1 then
@@ -84,13 +93,14 @@ function hb.snapfire(hero, ctx, allow_fn)
 				end
 			end
 		end
-		if n >= 1 and useful and not ctx.last_hit then return hb.cast_nt(shred, ctx) end
+		if n >= 1 and useful and not ctx.last_hit then
+			local ok, cp, inst = hb.cast_nt(shred, ctx)
+			if ok then hb.sf_shred = {hero = hero, t = t} end
+			return ok, cp, inst
+		end
 	end
-	if (hb.has_mod(hero, "modifier_snapfire_lil_shredder_buff") or hb.has_mod(hero, "modifier_snapfire_lil_shredder_buff_dc"))
-		and not (ctx.hp < 0.58 and hb.rlc(hero, "sugarsnaps")) and not ctx.kiting
-		and hb.enemies_in(units, hx, hy, fighting_range(ctx)) >= 1 then
-		return false
-	end
+	if ctx.snap_shot or volley or hb.has_mod(hero, "modifier_snapfire_lil_shredder_buff")
+		or hb.has_mod(hero, "modifier_snapfire_lil_shredder_buff_dc") then return false end
 	local blast = hb.find_ab(hero, {"snapfire_scatterblast", "snapfire_scatterblast_dc"}, allow_fn)
 	if blast and hb.ready_ok(hero, blast, ctx) then
 		local function kv(name, def)
@@ -101,7 +111,6 @@ function hb.snapfire(hero, ctx, allow_fn)
 			kv("blast_width_end", 300), kv("blast_speed", 3000), kv("point_blank_range", 450), fight.cast_delay(blast, 0.2))
 		if x then
 			local dragon = hb.rlc(hero, "dragon_shells")
-			local t = GameRules.GetGameTime()
 			local last = dragon and hb.shell
 			local hold = false
 			if last and last.hero == hero and t >= last.t and t - last.t < 1.10 and not (ctx.kiting or ctx.trapped) then
@@ -123,11 +132,9 @@ function hb.snapfire(hero, ctx, allow_fn)
 	if cook and hb.ready_ok(hero, cook, ctx) then
 		local rng = hb.ab_range(hero, cook, 700)
 		local sugar = hb.rlc(hero, "sugarsnaps")
-		local jump = special(cook, {"jump_horizontal_distance", "jump_distance"})
-		if jump <= 0 then jump = 420 end
 		if sugar and ctx.hp < 0.58 then
 			local fx, fy = hb.hero_forward(hero)
-			if fx and hb.enemies_in(units, hx + fx * jump, hy + fy * jump, 280) <= 1 and hb.dashok(ctx, hx + fx * jump, hy + fy * jump, true) and fight.safe_dash(ctx, hx + fx * jump, hy + fy * jump, true) then
+			if fx and hb.enemies_in(units, hx + fx * 420, hy + fy * 420, 280) <= 1 and hb.dashok(ctx, hx + fx * 420, hy + fy * 420, true) and fight.safe_dash(ctx, hx + fx * 420, hy + fy * 420, true) then
 				return hb.cast_tgt(cook, hero, ctx)
 			end
 		end
@@ -135,6 +142,8 @@ function hb.snapfire(hero, ctx, allow_fn)
 		if ally then
 			local ax, ay = origin(ally)
 			local fx, fy = hb.hero_forward(ally)
+			local jump = special(cook, {"jump_horizontal_distance", "jump_distance"})
+			if jump <= 0 then jump = 420 end
 			if fx then
 				local x, y = ax + fx * jump, ay + fy * jump
 				local n, score = hb.future_hits(units, x, y, 300, 0.5)
@@ -145,7 +154,7 @@ function hb.snapfire(hero, ctx, allow_fn)
 		end
 	end
 	local ult = hb.find_ab(hero, {"snapfire_mortimer_kisses", "snapfire_mortimer_kisses_dc"}, allow_fn)
-	if ult and hb.ready_ok(hero, ult, ctx) and not ctx.kiting and ctx.hp >= 0.48
+	if not ctx.snap_in_range and ult and hb.ready_ok(hero, ult, ctx) and not ctx.kiting and ctx.hp >= 0.48
 		and (precious_ok(ctx) or hb.rlc(hero, "autocannon")) and hb.chanok(ctx, 460) and hb.can_channel(ctx, 460) then
 		local x, y = fight.kisses_aim(hero, units, ult, false)
 		if x then return hb.cast_pos(ult, x, y, ctx) end

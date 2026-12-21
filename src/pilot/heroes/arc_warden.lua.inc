@@ -45,6 +45,7 @@ function hb.aw_ready(hero, ab, ctx, loose)
 	ctx.max_cast_point = nil
 	local ok, cp = hb.ready_ok(hero, ab, ctx)
 	ctx.max_cast_point = cap
+	if ok and ctx.free_window and not fight.fits_before_dodge(hero, ab, ctx.free_window) then return false end
 	return ok, cp
 end
 function hb.aw_safe_pt(x, y, z, danger_fn)
@@ -344,14 +345,18 @@ function hb.aw_field_point(caster, hero, clone, units, mf, ctx, t)
 	return x, y, z, r, count, layer
 end
 function hb.aw_main_field(hero, clone, units, mf, ctx, t)
-	local x, y, _, r = hb.aw_field_point(hero, hero, clone, units, mf, ctx, t)
+	local x, y, _, r, n, layer = hb.aw_field_point(hero, hero, clone, units, mf, ctx, t)
 	if not x then return false end
 	local ok, cp, inst = hb.cast_pos(mf, x, y, ctx)
-	if ok then hb.aw_record_field(x, y, r, hb.aw_mf_duration(mf), t) end
+	if ok then
+		hb.aw_record_field(x, y, r, hb.aw_mf_duration(mf), t)
+		ctx.aim_log = string.format(" field=%d in_range=%d center=%.0f,%.0f r=%.0f", layer or 0, n or 0, x, y, r or 0)
+	end
 	return ok, cp, inst
 end
 function hb.aw_clone_order(player, clone, ord, target, pos, ab, ctx)
-	if ab and (Ability.GetName(ab) or ""):find("^arc_warden_") then
+	local spell = ab and (Ability.GetName(ab) or ""):find("^arc_warden_")
+	if spell then
 		if ctx.allow_spell and ctx.allow_spell(ab) == false then return false end
 		if fight.ward_lethal(ab, {ward_n = ctx.ward_n, hero = clone}) then return false end
 	end
@@ -362,7 +367,7 @@ function hb.aw_clone_order(player, clone, ord, target, pos, ab, ctx)
 	if not ok or accepted == false then return false end
 	if ab then
 		mark(ab)
-		hb.aw_clone_mark_cast(clone, ab)
+		if spell then hb.aw_clone_mark_cast(clone, ab) end
 	end
 	return true
 end
@@ -701,7 +706,7 @@ end
 function hb.aw_needs_flux(unit, t)
 	local pending = hb.aw_flux_at
 	if pending and pending.unit == unit and t >= pending.t and t - pending.t < 0.85 then return false end
-	return hb.aw_debuff_rem(unit, hb.AW_FLUX_MODS, t) <= 0.6
+	return hb.aw_debuff_rem(unit, hb.AW_FLUX_MODS, t) <= 0.6 and fight.can_heal(unit)
 end
 function hb.aw_friendly_flux(ab)
 	local team = Ability.GetTargetTeam and Ability.GetTargetTeam(ab) or 0
@@ -721,7 +726,10 @@ function fight.aw_heal(hero, ctx, allow)
 	local q = hb.find_ab(hero, {"arc_warden_flux_dc", "arc_warden_flux"}, allow)
 	if not q or not hb.aw_friendly_flux(q) or not hb.ready_ok(hero, q, ctx) then return false end
 	local ok, cp, inst = hb.cast_tgt(q, hero, ctx)
-	if ok then hb.aw_flux_at = {unit = hero, t = t} end
+	if ok then
+		hb.aw_flux_at = {unit = hero, t = t}
+		ctx.aim_log = " flux=self"
+	end
 	return ok, cp, inst
 end
 function hb.aw_dodge_double(clone, cid, t)
@@ -851,8 +859,8 @@ function hb.aw_clone_move(player, clone, cid, hero_alive, hp3, cp3, c_units, c_f
 			local ratio = math.max(0, (df - fr + 45) / math.max(1, df))
 			local ix = cx + (active_f.x - cx) * ratio
 			local iy = cy + (active_f.y - cy) * ratio
-			if ((not c_focus) or dist(ix, iy, c_focus.x, c_focus.y) <= c_rng + 40) and hb.aw_safe_pt(ix, iy, cz, ctx.danger_fn)
-				and hb.aw_clone_order(player, clone, Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, Vector(ix, iy, cz), nil, ctx) then
+			if ((not c_focus) or dist(ix, iy, c_focus.x, c_focus.y) <= c_rng + 40) and hb.aw_safe_pt(ix, iy, cz, ctx.danger_fn) then
+				hb.aw_clone_order(player, clone, Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, Vector(ix, iy, cz), nil, ctx)
 				return
 			end
 		end
@@ -1072,6 +1080,7 @@ function fight.arc_warden_burst_items(hero, ctx)
 		local function primed(ab) return ab ~= nil and ready(hero, ab) end
 		if ctx.big and hp >= 0.30 and available(ref) and td and (Ability.GetCooldown(td) or 0) > 10
 			and mana >= (Ability.GetManaCost(ref) or 0) + (Ability.GetManaCost(td) or 0)
+			and Ability.GetLevel(td) > 0 and not Ability.IsHidden(td) and (not Ability.IsActivated or Ability.IsActivated(td) ~= false)
 			and not primed(mf) and fight.refresh_followup(ctx, td)
 			and hb.cast_nt(ref, ctx) then
 			note(ref)
@@ -1139,6 +1148,7 @@ function fight.aw_peel(hero, ctx, allow_fn)
 	end
 	if ok then
 		hb.aw_peel_t = t
+		ctx.aim_log = " peel chasers=" .. n
 		return ok, cp, inst
 	end
 	return false
@@ -1154,22 +1164,49 @@ function hb.aw_cast_runes(sr, hx, hy, hz, ctx, t)
 	if ok then hb.aw_rune_spawn_t, fight.aw_rune_spawn_t, fight.aw_drop = t, t, {x = hx, y = hy} end
 	return ok, cp, inst
 end
+function hb.aw_aid_target(hero, ctx, range, limit, dispel)
+	local hx, hy = origin(hero)
+	local team = Entity.GetTeamNum(hero)
+	local best, rank, best_hp, cleanse
+	local function consider(unit)
+		if not (unit and Entities.Contains(unit)) or not Entity.IsAlive(unit) or Entity.IsDormant(unit) or Entity.GetTeamNum(unit) ~= team
+			or NPC.IsIllusion(unit) or NPC.HasState(unit, OUT_OF_GAME) then return end
+		local x, y = origin(unit)
+		if dist(hx, hy, x, y) > range then return end
+		local hp = Entity.GetHealth(unit) / math.max(1, Entity.GetMaxHealth(unit))
+		local cc = dispel and (NPC.IsStunned(unit) or NPC.HasState(unit, HEXED)
+			or NPC.HasState(unit, rd.ROOTED) or NPC.HasState(unit, SILENCED))
+		if hp >= limit and not cc then return end
+		local pressure = hb.enemies_in(ctx.units, x, y, 420)
+		local score = (cc and 1 or 0) + (hp < 0.25 and 1.5 or 0) + 1 - hp + math.min(pressure, 3) * 0.045
+		if not rank or score > rank then best, rank, best_hp, cleanse = unit, score, hp, cc end
+	end
+	consider(hero)
+	if not fight.brawl then
+		for _, ally in ipairs(fight.heroes()) do if ally ~= hero then consider(ally) end end
+	end
+	return best, best_hp, cleanse
+end
 function hb.aw_cast_flux(hero, flx, hx, hy, near, near_d, tight_kite, ctx, t)
 	local rng = hb.ab_range(hero, flx, 700)
 	if hb.aw_friendly_flux(flx) then
-		local save = hb.aid_target(hero, ctx, rng, 0.30, nil, false, fight.can_heal)
-		if save and hb.aw_needs_flux(save, t) then return hb.cast_tgt(flx, save, ctx) end
+		local save = hb.aw_aid_target(hero, ctx, rng, 0.30, false)
+		if save and hb.aw_needs_flux(save, t) then
+			local ok, cp, inst = hb.cast_tgt(flx, save, ctx)
+			return ok, cp, inst, true
+		end
 	end
 	if not hb.aw_enemy_flux(flx) then return false end
 	local u = nil
 	if tight_kite and near and near.npc and not near.immune and near_d <= rng then
 		u = near
-	elseif ctx.focus and ctx.focus.npc and not ctx.focus.immune and dist(hx, hy, ctx.focus.x, ctx.focus.y) <= rng + 20 then
+	elseif ctx.focus and ctx.focus.npc and not ctx.focus.immune and dist(hx, hy, ctx.focus.x, ctx.focus.y) <= rng + (ctx.kiting and 0 or 20) then
 		u = ctx.focus
 	end
 	u = u or fight.kite_unit(ctx, flx, hx, hy, rng, 0)
 	if u and (u.big or u.hero or not (hb.has_mod(u.npc, "modifier_arc_warden_flux") or hb.has_mod(u.npc, "modifier_arc_warden_flux_dc"))) then
-		return hb.cast_tgt(flx, u.npc, ctx)
+		local ok, cp, inst = hb.cast_tgt(flx, u.npc, ctx)
+		return ok, cp, inst, true
 	end
 	return false
 end
@@ -1212,13 +1249,12 @@ function hb.arc_warden(hero, ctx, allow_fn)
 	local sr = hb.find_ab(hero, {"arc_warden_summon_runes_dc"}, allow_fn)
 	if sr and not (tight_kite or ctx.exit_rush or ctx.last_hit or ctx.dodge_pending) and ctx.hp >= 0.42
 		and near_d <= fighting_range(ctx) and hb.ready_ok(hero, sr, ctx) then
-		local ok, cp, inst = hb.aw_cast_runes(sr, hx, hy, hz, ctx, t)
-		if ok then return ok, cp, inst end
+		return hb.aw_cast_runes(sr, hx, hy, hz, ctx, t)
 	end
 	local flx = hb.find_ab(hero, {"arc_warden_flux_dc", "arc_warden_flux"}, allow_fn)
 	if flx and hb.ready_ok(hero, flx, ctx) then
-		local ok, cp, inst = hb.aw_cast_flux(hero, flx, hx, hy, near, near_d, tight_kite, ctx, t)
-		if ok then return ok, cp, inst end
+		local ok, cp, inst, tried = hb.aw_cast_flux(hero, flx, hx, hy, near, near_d, tight_kite, ctx, t)
+		if ok or tried then return ok, cp, inst end
 	end
 	local sw = hb.find_ab(hero, {"arc_warden_spark_wraith_dc", "arc_warden_spark_wraith"}, allow_fn)
 	if sw and not fight.has_relic(hero, "blastfire_wraith") and not tight_kite and hb.ready_ok(hero, sw, ctx) and has(hb.ab_beh(sw), B_POINT) then

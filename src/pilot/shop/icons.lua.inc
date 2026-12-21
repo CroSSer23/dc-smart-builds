@@ -299,7 +299,7 @@ local function socket_advice(view, prof)
 		local keep = name and B.keep_score(name, prof, v, view.placing) or 0
 		local equipped = cell.slot <= 5
 		cell.inactive = false
-		for _, sock in ipairs(cell.sockets) do
+		for _, sock in ipairs((not name or B.socket_host(name)) and cell.sockets or {}) do
 			if sock.empty then
 				local score = B.socket_score(keep, view.placing, cell.sockets, sock)
 				if score and equipped and (not place or score > place_keep) then place, place_keep = {cell = cell, sock = sock}, score end

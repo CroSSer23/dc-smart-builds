@@ -48,7 +48,7 @@ local KV_ABILITIES = {
 	["dark_carnival_lich_automaton_icicle"] = {t=3, sh="capsule", dt="magic", cp=0.8, w=100, d=2500, spd=1200, dmax=1350},
 	["dark_carnival_lich_automaton_icicle_bomb"] = {t=3, sh="capsule", dt="magic", cp=0.75, w=100, d=2500, spd=1200, dmax=1350},
 	["dark_carnival_lich_automaton_impending_gaze"] = {t=2, sh="buff", dt="none", cc=true, cp=0.3, dly=4, dur=2},
-	["dark_carnival_lich_automaton_lich_frost_shield"] = {t=2, sh="zone", dt="magic", pbaoe=true, r=400, dmax=275},
+	["dark_carnival_lich_automaton_lich_frost_shield"] = {t=2, sh="buff", dt="magic", cp=0.2, r=400, dmax=275},
 	["dark_carnival_lich_automaton_lich_ice_spire"] = {t=2, sh="circle", dt="none", cp=0.3, r=550, d=600},
 	["dark_carnival_life_stealer_automaton_infest"] = {t=3, sh="circle", dt="magic", pbaoe=true, bkb=true, cc=true, cp=0.2, r=450, dmax=750},
 	["dark_carnival_life_stealer_automaton_infest_ally"] = {t=2, sh="circle", dt="magic", pbaoe=true, cp=0.2, r=450, dmax=685},

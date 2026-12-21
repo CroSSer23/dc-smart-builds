@@ -65,29 +65,34 @@ function hb.find_chain_tree(hx, hy, units, rng, escape_mode, dir_a, danger)
 end
 fight.sh_saws = {}
 function hb.sh_trees(hero, hx, hy, rng)
-	local nearby = {}
-	if not Trees then return nearby end
-	local ok, trees
-	if Trees.InRadius then
-		ok, trees = pcall(Trees.InRadius, Entity.GetAbsOrigin(hero), rng, true)
-		if ok and not trees then return nearby end
-	end
-	if not (ok and type(trees) == "table") and Trees.GetAll then ok, trees = pcall(Trees.GetAll) end
-	if not ok or type(trees) ~= "table" then return nearby end
-	for _, tree in ipairs(trees) do
-		local pos = Entity.GetAbsOrigin(tree)
-		if pos then
-			local dx, dy = pos.x - hx, pos.y - hy
-			local d2 = dx * dx + dy * dy
-			if d2 > 0 and d2 <= rng * rng and Entity.IsAlive(tree) then
+	local nearby, seen = {}, {}
+	local pos = Entity.GetAbsOrigin(hero)
+	local function collect(list)
+		if type(list) ~= "table" then return end
+		for _, tree in ipairs(list) do
+			if not seen[tree] and Entity.IsEntity(tree) then
+				seen[tree] = true
 				local active = true
 				if Tree and Tree.IsActive then
 					local valid, flag = pcall(Tree.IsActive, tree)
 					active = valid and flag
 				end
-				if active then nearby[#nearby + 1] = {dx = dx, dy = dy, d = math.sqrt(d2)} end
+				local p = active and Entity.GetAbsOrigin(tree)
+				if p then
+					local dx, dy = p.x - hx, p.y - hy
+					local d2 = dx * dx + dy * dy
+					if d2 <= rng * rng then nearby[#nearby + 1] = {dx = dx, dy = dy, d = math.sqrt(d2)} end
+				end
 			end
 		end
+	end
+	local ok, list
+	if Trees and Trees.InRadius then ok, list = pcall(Trees.InRadius, pos, rng, true) end
+	if not ok and Trees and Trees.GetAll then ok, list = pcall(Trees.GetAll) end
+	if ok then collect(list) end
+	if TempTrees and TempTrees.InRadius then
+		ok, list = pcall(TempTrees.InRadius, pos, rng)
+		if ok then collect(list) end
 	end
 	return nearby
 end
@@ -262,12 +267,9 @@ function hb.timber(hero, ctx, allow_fn)
 			end
 		end
 	end
-	if t < (hb.tc_next or -99) - 1 then hb.tc_next = -99 end
 	local rig = hb.has_mod(hero, "modifier_item_dark_carnival_relic_whirlwind_rig")
-	if can_chain and ctx.hp >= (rig and 0.44 or 0.50) and not ctx.kiting and not ctx.trapped and t >= (hb.tc_next or -99) then
-		local ok, cp, inst = hb.sh_chain(hero, ctx, tc, false)
-		if ok then return ok, cp, inst end
-		hb.tc_next = t + 0.6
+	if can_chain and ctx.hp >= (rig and 0.44 or 0.50) and not ctx.kiting and not ctx.trapped then
+		return hb.sh_chain(hero, ctx, tc, false)
 	end
 	return false
 end

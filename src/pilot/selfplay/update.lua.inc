@@ -61,7 +61,7 @@ local function selfplay_on_update_body()
 	end
 	run._ui_en = true
 	if not run.armed then run.on, run.armed = true, true end
-	if ui.key:IsPressed() then
+	if ui.key:IsPressed() and (run.on or not ((Input.IsInputCaptured and Input.IsInputCaptured()) or (Input.IsPopupOpen and Input.IsPopupOpen()))) then
 		run.on = not run.on
 		if not run.on and (ext.leave_countdown_at or ext.sess_safe or ext.sess_want_leave) then
 			ext.leave_countdown_at = nil
@@ -99,6 +99,8 @@ local function selfplay_on_update_body()
 		run._is_invoker = hkl:find("invoker", 1, true) ~= nil
 		run._is_bex = hkl:find("bex", 1, true) ~= nil
 		run._is_axe = hkl:find("axe", 1, true) ~= nil
+		run._is_sb = hkl:find("spirit_breaker", 1, true) ~= nil
+		run._is_techies = hkl:find("techies", 1, true) ~= nil
 	end
 	local alive = Entity.IsAlive(hero)
 	local globe = alive and shared.globe_active(hero)
@@ -135,6 +137,8 @@ local function selfplay_on_update_body()
 	if alive and not globe and not wheels and not combo_held() then
 		local yld = PILOT.yielding(t)
 		if run._is_axe then fight.axe_observe(hero, t) end
+		if run._is_techies and ui.fight:Get() and not run.in_airlock and not run.minigame and not shared.dc_dodger_pending
+			and fight.techies_traveling(hero, t, TAG, spell_user_enabled) then return end
 		if not yld and t >= (shared.cog_until or 0) and t >= (shared.dodge_until or 0) and ui.fight:Get()
 			and (t >= (run.next_order or 0) or (Entity.GetHealth(hero) or 0) < 0.35 * math.max(1, Entity.GetMaxHealth(hero) or 1)) then
 			local ro = run._rd_opts or {}

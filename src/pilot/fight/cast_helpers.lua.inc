@@ -157,12 +157,12 @@ function hb.line_hits(ctx, x, y, width, delay, speed)
 	return count, first
 end
 function hb.cast_pos(ab, x, y, ctx)
-	local cp = fight.cast_delay(ab, 0)
+	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	if not cast_point(ab, x, y, ctx) then return false end
 	return true, cp, false
 end
 function hb.cast_vec(ab, sx, sy, ex, ey, ctx)
-	local cp = fight.cast_delay(ab, 0)
+	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	if cast_vector(ab, sx, sy, ex, ey, ctx) then
 		return true, cp, false
 	end

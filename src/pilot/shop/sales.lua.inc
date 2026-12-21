@@ -33,7 +33,7 @@ function B.settle_swap(t)
 		Log.Write("[Build] Продажа подтверждена: " .. tostring(job.nm))
 		return false
 	end
-	if t - job.started < 1.6 then return true end
+	if t - job.started < 1.6 or (job.absent == t and t - job.started < 8) then return true end
 	buyer.sale, buyer.sale_blocked = nil, true
 	buyer.plan_logged = false
 	shop.next = 0

@@ -12,13 +12,18 @@ end
 function hb.ds_buffed(a, name)
 	return hb.has_mod(a, name) or hb.has_mod(a, name .. "_dc")
 end
+function hb.ds_cast_ally(ab, a, ctx, n)
+	ctx.aim_log = string.format(" target=%s hp=%.0f%% nearby=%d", NPC.GetUnitName(a) or "?",
+		100 * Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a)), n or 0)
+	return hb.cast_tgt(ab, a, ctx)
+end
 function hb.ds_surge(hero, ctx, ab)
 	local belt = hb.rlc(hero, "damathryx_belt")
-	local best, rank, urgent
+	local best, rank, near, urgent
 	hb.ds_carriers(hero, hb.ab_range(hero, ab, 600), function(a, x, y)
 		if hb.ds_buffed(a, "modifier_dark_seer_surge") or NPC.IsStunned(a) or NPC.HasState(a, rd.ROOTED) then return end
 		local hp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
-		local n = hb.fhits(ctx.units, x, y, 460, 0.2)
+		local n = hb.future_hits(ctx.units, x, y, 460, 0.2)
 		local running = NPC.IsRunning(a)
 		local escape = a == hero and (ctx.kiting or ctx.trapped or ctx.dodge_only or ctx.exit_rush)
 		local danger = n > 0 or escape
@@ -26,20 +31,20 @@ function hb.ds_surge(hero, ctx, ab)
 		if not rescue and not (danger and (hp < 0.64 or (escape and (n > 0 or running))))
 			and not (belt and hp < 0.88 and running) then return end
 		local score = (rescue and 3 or 0) + 1 - hp + math.min(n, 4) * 0.07 + (escape and 0.1 or 0)
-		if not rank or score > rank then best, rank, urgent = a, score, rescue end
+		if not rank or score > rank then best, rank, near, urgent = a, score, n, rescue end
 	end)
-	return best, urgent
+	return best, near, urgent
 end
 function hb.ds_shell(hero, ctx, shell, precast)
 	local radius = hb.radius(shell, 275)
 	local delay = fight.cast_delay(shell, 0) + 0.15
-	local best, rank
+	local best, rank, near
 	hb.ds_carriers(hero, hb.ab_range(hero, shell, 700), function(a, x, y)
 		if hb.ds_buffed(a, "modifier_dark_seer_ion_shell") then return end
-		local now_n = hb.fhits(ctx.units, x, y, radius + 24, 0)
-		local n, weight = hb.fhits(ctx.units, x, y, radius + 24, delay)
+		local now_n = hb.future_hits(ctx.units, x, y, radius + 24, 0)
+		local n, weight = hb.future_hits(ctx.units, x, y, radius + 24, delay)
 		if n == 0 and now_n == 0 then
-			if not precast or a ~= hero or hb.fhits(ctx.units, x, y, radius + 235, delay + 0.35) == 0 then return end
+			if not precast or a ~= hero or hb.future_hits(ctx.units, x, y, radius + 235, delay + 0.35) == 0 then return end
 		end
 		local score = n + 0.45 * now_n + 0.2 * weight + (NPC.IsRanged(a) and 0 or 0.2)
 		if a == hero and (now_n > 0 or n > 0) then
@@ -48,9 +53,9 @@ function hb.ds_shell(hero, ctx, shell, precast)
 		elseif Entity.GetHealth(a) < 0.20 * Entity.GetMaxHealth(a) then
 			score = score * 0.4
 		end
-		if not rank or score > rank then best, rank = a, score end
+		if not rank or score > rank then best, rank, near = a, score, n end
 	end)
-	return best
+	return best, near
 end
 function hb.ds_wall(hero, ctx, wall, x, y, combo)
 	local hx, hy = origin(hero)
@@ -75,6 +80,7 @@ function hb.ds_wall(hero, ctx, wall, x, y, combo)
 		if score > best then best, dir, hits = score, a, n end
 	end
 	if hits == 0 or (not combo and hits < 2 and best < 3.5) then return false end
+	ctx.aim_log = string.format(" wall=%d vacuum=%s at=%.0f,%.0f", hits, tostring(combo), x, y)
 	local ok, cp, inst = hb.cast_vec(wall, x, y, x + math.cos(dir) * 450, y + math.sin(dir) * 450, ctx)
 	if ok then hb.vac_x, hb.vac_y, hb.vac_t = nil, nil, -99 end
 	return ok, cp, inst
@@ -86,8 +92,8 @@ function hb.ds_chase(hero, ctx, surge, vac, wall, wall_ready, sync, press, near,
 	if wall and (wall_ready or sync) then reserve = reserve + (Ability.GetManaCost(wall) or 0) end
 	if (NPC.GetMana(hero) or 0) - (Ability.GetManaCost(surge) or 0) < reserve then return false end
 	local hx, hy = origin(hero)
-	if near > hb.fhits(ctx.units, hx, hy, 245, 0.15) or (mirror and (near >= 2 or important)) then
-		return hb.cast_tgt(surge, hero, ctx)
+	if near > hb.future_hits(ctx.units, hx, hy, 245, 0.15) or (mirror and (near >= 2 or important)) then
+		return hb.ds_cast_ally(surge, hero, ctx, near)
 	end
 	return false
 end
@@ -96,13 +102,13 @@ function hb.dark_seer(hero, ctx, allow_fn)
 	local units, t = ctx.units, GameRules.GetGameTime()
 	local mirror = hb.rlc(hero, "pocket_mirror")
 	local active = (mirror or hb.rlc(hero, "proximity_mine") or hb.rlc(hero, "wisp_spirits")) and not fight.brawl
-	local near = active and hb.fhits(units, hx, hy, 850, 0.2) or 0
+	local near = active and hb.future_hits(units, hx, hy, 850, 0.2) or 0
 	local press = near > 0 and ctx.hp >= 0.55 and (ctx.mana or 0) >= 0.30 and not (ctx.dodge_pending or ctx.trapped or ctx.kiting)
 	local surge = hb.find_ab(hero, {"dark_seer_surge_dc", "dark_seer_surge"}, allow_fn)
-	local target, urgent
+	local target, n, urgent
 	if surge and hb.ready_ok(hero, surge, ctx) then
-		target, urgent = hb.ds_surge(hero, ctx, surge)
-		if target and (urgent or ctx.dodge_only or ctx.exit_rush) then return hb.cast_tgt(surge, target, ctx) end
+		target, n, urgent = hb.ds_surge(hero, ctx, surge)
+		if target and (urgent or ctx.dodge_only or ctx.exit_rush) then return hb.ds_cast_ally(surge, target, ctx, n) end
 	end
 	if ctx.dodge_only or ctx.exit_rush then return false end
 	local wall = hb.find_ab(hero, {"dark_seer_wall_of_replica_dc", "dark_seer_wall_of_replica"}, allow_fn)
@@ -110,9 +116,9 @@ function hb.dark_seer(hero, ctx, allow_fn)
 	local wr = wall and hb.ab_range(hero, wall, 1000) or 0
 	local wall_cd = wall and not wall_ready and (Ability.GetCooldown(wall) or 0) or 0
 	local sync = wall_cd > 0 and wall_cd <= 4 and (not ctx.wave_left or ctx.wave_left > wall_cd + 1) and (Ability.GetLevel(wall) or 0) > 0 and precious_ok(ctx)
-		and ctx.hp >= 0.68 and not (ctx.kiting or ctx.trapped or ctx.dodge_pending) and hb.fhits(units, hx, hy, 350, 0.2) < 3
+		and ctx.hp >= 0.68 and not (ctx.kiting or ctx.trapped or ctx.dodge_pending) and hb.future_hits(units, hx, hy, 350, 0.2) < 3
 	if wall_ready and hb.vac_x and t >= hb.vac_t and t - hb.vac_t <= 1.2 and dist(hx, hy, hb.vac_x, hb.vac_y) <= wr then
-		local pulled, score = hb.fhits(units, hb.vac_x, hb.vac_y, 330, 0.15)
+		local pulled, score = hb.future_hits(units, hb.vac_x, hb.vac_y, 330, 0.15)
 		if (pulled >= 3 or score >= 3.5) and precious_ok(ctx) then
 			local ok, cp, inst = hb.ds_wall(hero, ctx, wall, hb.vac_x, hb.vac_y, true)
 			if ok then return ok, cp, inst end
@@ -133,10 +139,11 @@ function hb.dark_seer(hero, ctx, allow_fn)
 		local budget = (NPC.GetMana(hero) or 0) - (Ability.GetManaCost(vac) or 0)
 		local pair = can_combo and budget >= (Ability.GetManaCost(wall) or 0)
 		local x, y, sc, hits = fight.best_circle(hx, hy, units, rad, pair and math.min(wr, rng) or rng, delay, ctx.focus, true)
-		local hold = sync and x and hits <= 3 and hb.fhits(units, x, y, rad, math.min(1.2, wall_cd + delay)) >= hits
+		local hold = sync and x and hits <= 3 and hb.future_hits(units, x, y, rad, math.min(1.2, wall_cd + delay)) >= hits
 			and dist(hx, hy, x, y) <= wr and budget >= (Ability.GetManaCost(wall) or 0)
 		if x and not hold and (hits >= 3 or (hits >= 2 and sc >= 2.8) or sc >= 3.5 or (press and (hits >= 2 or (important and sc >= 2.9))))
 			and (not can_combo or pair or ctx.trapped or ctx.hp < 0.4) then
+			ctx.aim_log = string.format(" vacuum=%d at=%.0f,%.0f pair=%s", hits, x, y, tostring(pair))
 			return hb.place("vac", vac, x, y, ctx)
 		end
 	end
@@ -147,19 +154,21 @@ function hb.dark_seer(hero, ctx, allow_fn)
 			if ok then return ok, cp, inst end
 		end
 	end
-	if target then return hb.cast_tgt(surge, target, ctx) end
+	if target then return hb.ds_cast_ally(surge, target, ctx, n) end
 	local shell = hb.find_ab(hero, {"dark_seer_ion_shell_dc", "dark_seer_ion_shell"}, allow_fn)
 	if shell and hb.ready_ok(hero, shell, ctx) then
 		local beh = hb.ab_beh(shell)
 		if has(beh, B_POINT) and (hb.rlc(hero, "ishkafels_kaleidoscope") or not has(beh, B_UNIT)) then
 			local x, y, sc, hits = fight.best_circle(hx, hy, units, hb.radius(shell, 260), hb.ab_range(hero, shell, 700), 0.25, ctx.focus, true)
-			if x and (hits >= 2 or sc >= 2.0) then return hb.cast_pos(shell, x, y, ctx) end
+			if x and (hits >= 2 or sc >= 2.0) then
+				ctx.aim_log = string.format(" ground=%d at=%.0f,%.0f", hits, x, y)
+				return hb.cast_pos(shell, x, y, ctx)
+			end
 		end
 		if has(beh, B_UNIT) then
-			local a = hb.ds_shell(hero, ctx, shell, press)
-			if a then return hb.cast_tgt(shell, a, ctx) end
+			local a, hits = hb.ds_shell(hero, ctx, shell, press)
+			if a then return hb.ds_cast_ally(shell, a, ctx, hits) end
 		end
-		if not has(beh, B_UNIT) and not has(beh, B_POINT) and fight.cast_spell(shell, ctx) then return true, 0.2, false end
 	end
 	return hb.ds_chase(hero, ctx, surge, vac, wall, wall_ready, sync, press, near, mirror, important)
 end
