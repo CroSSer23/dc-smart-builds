@@ -203,13 +203,16 @@ check("outpost candidates skip unselectable and out-of-game outposts", function(
 	for _, s in ipairs(probed) do assert(s ~= nil, "HasState probed with a nil state") end
 end)
 
-local function rt_env(cyclone)
+local function rt_env(cyclone, runx)
 	local log = {}
 	local env = {ui = setmetatable({}, {__index = function() return toggle(true) end}), shared = {}, TAG = "dc_selfplay", spell_user_enabled = yes,
 		run = {next_order = 0, swing = {}, last_move = {}, anim = {}, cog_chase = {}},
-		ext = {enabled = yes}, set_task = function(task, why) log.task, log.why = task, why end,
+		combo_held = no, backstage_open = no,
+		ext = {enabled = yes, control_locked = no}, set_task = function(task, why) log.task, log.why = task, why end,
 		Entity = {GetHealth = function() return 1000 end, GetMaxHealth = function() return 1000 end}}
-	env.fight = {brawl = false, reactive_defense_tick = function()
+	for k, v in pairs(runx or {}) do env.run[k] = v end
+	env.fight = {brawl = false, reactive_defense_tick = function(_, _, _, ro)
+		log.guard_ok = ro.guard_ok
 		if cyclone then env.shared.ally_cyclone_until = 10.3 end
 		return true
 	end}
@@ -374,6 +377,51 @@ check("treads stay put while the player drives", function()
 	assert(treads({manual = 11}) == 0, "treads flipped during a manual window")
 	assert(treads({driving = true}) == 0, "treads flipped while the player drives")
 	assert(treads({manual = 9}) == 1, "negative: an expired manual window blocked the treads")
+end)
+
+local function manual_gate(o)
+	local s = {reset = 0, cancel = 0, grapple = 0}
+	local env = {t = 100, hero = "hero", fight = {void_phase = 1},
+		run = {manual_until = o.manual, _dodger = {running = true, reset = function() s.reset = s.reset + 1 end}},
+		shared = {player_driving = function() return o.driving == true end},
+		set_task = function(name) s.task = name end,
+		plates = {interact = {cancel = function() s.cancel = s.cancel + 1 end}},
+		__require = function() return {cancel = function() s.grapple = s.grapple + 1 end} end}
+	s.out = fragment("\tif t < (run.manual_until or 0) or shared.player_driving(hero, t) then\n\t\tfight.void_phase = nil", '\tif combo_held() or (ext.reason == "manual"',
+		env, "return 'past'\nend", HEAD)()
+	s.phase = env.fight.void_phase
+	return s
+end
+
+check("player control stops the bot and resets the dodger", function()
+	local s = manual_gate({})
+	assert(s.out == "past" and s.reset == 0 and s.phase == 1, "control: idle player stopped the bot")
+	s = manual_gate({manual = 101})
+	assert(s.out == nil and s.reset == 1 and s.cancel == 1 and s.grapple == 1 and s.task == "dodge_manual" and s.phase == nil, "manual window did not hand control to the player")
+	s = manual_gate({driving = true})
+	assert(s.out == nil and s.reset == 1 and s.task == "dodge_manual", "player driving did not stop the bot")
+	s = manual_gate({manual = 99})
+	assert(s.out == "past", "negative: expired manual window stopped the bot")
+end)
+
+check("reactive guard items obey guard_step state gates", function()
+	local _, log = rt_env(false)
+	assert(log.guard_ok == nil)
+	local env
+	env, log = rt_env(false)
+	env.ext.reactive_tick("hero", 10, false, false)
+	assert(log.guard_ok == true, "control: guard items blocked in a plain fight")
+	for _, k in ipairs({"in_vestibule", "dialog", "interaction", "backstage_since", "final_transition", "in_airlock", "minigame"}) do
+		env, log = rt_env(false, {[k] = 1})
+		env.ext.reactive_tick("hero", 10, false, false)
+		assert(log.guard_ok == false, "guard items allowed during " .. k)
+	end
+	env, log = rt_env(false, {manual_until = 11})
+	env.ext.reactive_tick("hero", 10, false, false)
+	assert(log.guard_ok == false, "guard items allowed while the player drives")
+	env, log = rt_env(false, {manual_until = 9})
+	env.ext.reactive_tick("hero", 10, false, false)
+	assert(log.guard_ok == true, "negative: expired manual window blocked guard items")
 end)
 
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))

@@ -31,6 +31,9 @@ function ext.reactive_tick(hero, t, yld, ally_wind)
 	ro.minigame = run.minigame
 	ro.burst_guard = not fight.brawl
 	ro.ally_wind = ally_wind
+	ro.guard_ok = ui.items:Get() and not (run.in_airlock or run.in_vestibule or run.minigame or run.dialog or run.interaction or fight.brawl
+		or run.backstage_since or run.final_transition or combo_held() or t < (shared.cyclone_until or 0) or t < (shared.ally_cyclone_until or 0)
+		or t < (run.manual_until or 0) or backstage_open() or ext.control_locked(hero))
 	if not fight.reactive_defense_tick(hero, TAG, ext.enabled(), ro) then return false end
 	if t < (shared.ally_cyclone_until or 0) then
 		run.anim, run.swing, run.last_move, run.cog_chase = nil, nil, nil, nil

@@ -115,6 +115,14 @@ local function selfplay_on_update_body()
 		run._is_hoodwink = hkl:find("hoodwink", 1, true) ~= nil
 		run._is_snapfire = hkl:find("snapfire", 1, true) ~= nil
 	end
+	if t < (run.manual_until or 0) or shared.player_driving(hero, t) then
+		fight.void_phase = nil
+		if run._dodger and run._dodger.running then run._dodger.reset() run._was_dc_dodge = false end
+		plates.interact.cancel()
+		__require("assets.dc_grapple").cancel()
+		set_task("dodge_manual")
+		return
+	end
 	if combo_held() or (ext.reason == "manual" and t < (shared.dodge_until or 0)) then
 		__require("assets.dc_grapple").cancel()
 		plates.interact.cancel()

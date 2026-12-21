@@ -170,7 +170,7 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 	local ally_need_save = any_ally_panic and not self_only
 	local ally_need_cc = any_ally_cc and (enemies_950 >= 1) and not self_only
 
-	if inv and not self_invuln and rd.guard_step(hero, inv, units, t, push, tag) then return true end
+	if inv and not self_invuln and not (opts and opts.guard_ok == false) and rd.guard_step(hero, inv, units, t, push, tag) then return true end
 	if not self_cc and not self_panic and not ally_need_save and not ally_need_cc then
 		return false
 	end
