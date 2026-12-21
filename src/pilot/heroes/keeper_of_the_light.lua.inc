@@ -1,9 +1,7 @@
 function hb.kotl_chakra_idle(hero, ctx, allow_fn)
-	local ch = hb.find_ab(hero, {"keeper_of_the_light_chakra_magic"}, allow_fn)
-	if not (ch and hb.ready_ok(hero, ch, ctx)) then return false end
-	local a = hb.mana_pick(hero, hb.ab_range(hero, ch, 900), 0.53, 0.53, special(ch, {"mana_restore"}))
-	if a then return hb.cast_tgt(ch, a, ctx) end
-	return false
+	local ch = hb.find_ab(hero, {"keeper_of_the_light_chakra_magic", "keeper_of_the_light_chakra_magic_dc"}, allow_fn)
+	if not ch or not has(hb.ab_beh(ch), B_UNIT) then return false end
+	return hb.kotl_chakra(hero, ctx, allow_fn)
 end
 
 function hb.kotl_chakra(hero, ctx, allow_fn)
@@ -60,7 +58,7 @@ function hb.kotl(hero, ctx, allow_fn)
 		local rng = hb.ab_range(hero, rb, 750)
 		local beh = hb.ab_beh(rb)
 		if has(beh, B_POINT) then
-			local x, y, sc, hits = fight.best_circle(hx, hy, units, hb.kvr(rb, 300, {"radius"}), rng, 0.2, ctx.focus)
+			local x, y, sc, hits = fight.best_circle(hx, hy, units, hb.radius(rb, 300), rng, 0.2, ctx.focus)
 			if x and (hits >= 2 or sc >= 2.2) then
 				return hb.cast_pos(rb, x, y, ctx)
 			end
@@ -103,8 +101,8 @@ function hb.kotl(hero, ctx, allow_fn)
 	if ill and hb.ready_ok(hero, ill, ctx) then
 		local is_sf = (ill == ill_sf) or hb.has_mod(hero, "modifier_keeper_of_the_light_spirit_form")
 		if is_sf or (ctx.hp >= 0.48 and hb.chanok(ctx, 320) and hb.can_channel(ctx)) then
-			local x, y, sc, hits = fight.best_line(hx, hy, units, hb.kvr(ill, 375, {"radius"}), 1550, 900, 0.65, ctx.focus)
-			if x and (hits >= 2 or sc >= 2.0 or (is_sf and ctx.focus and hb.eliteu(ctx.focus) and hb.rlc(hero, "celestial_saddle"))) then
+			local x, y, sc, hits = fight.best_line(hx, hy, units, hb.radius(ill, 400), 1550, 900, 0.65, ctx.focus)
+			if x and (hits >= 2 or sc >= 2.0 or (is_sf and ctx.focus and fight.elite(ctx.focus) and hb.rlc(hero, "celestial_saddle"))) then
 				return hb.cast_pos(ill, x, y, ctx)
 			end
 		end

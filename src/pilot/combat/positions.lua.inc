@@ -290,6 +290,10 @@ local function target_in_range(hero, units, hx, hy, range, z, no_box)
 			if u.big and spot.is_boss_unit(u.name, u.npc) then boss_on = true break end
 		end
 	end
+	if not boss_on and not fight.brawl and (NPC.GetUnitName(hero) or ""):find("sniper", 1, true) then
+		local flak = fight.sniper_flak_target(hero, units, hx, hy, range, 0.25)
+		if flak then return flak end
+	end
 	local box_ok, box = false, nil
 	if has_real and not fight.brawl and not no_box and not run.survive_boss then
 		for _, u in ipairs(units) do

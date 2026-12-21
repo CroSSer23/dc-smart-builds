@@ -38,10 +38,10 @@ menu:ForceLocalization(S.group)
 local ui = {}
 ui.enable = menu:Find("Enable") or menu:Switch("Enable", true, "\u{f0e7}")
 ui.enable:ForceLocalization(S.enable)
-ui.enable:ToolTip(S.enable_tip)
+ui.enable:ToolTip(__tipwrap(S.enable_tip))
 ui.key = menu:Find("Combo Key") or menu:Bind("Combo Key", Enum.ButtonCode.KEY_SPACE, "\u{f11c}")
 ui.key:ForceLocalization(S.key)
-ui.key:ToolTip(S.key_tip)
+ui.key:ToolTip(__tipwrap(S.key_tip))
 function shared.combo_down()
 	local k1, k2 = ui.key:Buttons()
 	return ui.key:IsDown() and (k1 or 0) > 0 and Input.IsKeyDown(k1) and ((k2 or 0) <= 0 or Input.IsKeyDown(k2))
@@ -51,7 +51,7 @@ ui.beats:ForceLocalization(S.beats)
 
 ui.abilities = menu:Find("Combo Abilities") or menu:MultiSelect("Combo Abilities", {}, true)
 ui.abilities:ForceLocalization(S.abilities)
-ui.abilities:ToolTip(S.abilities_tip)
+ui.abilities:ToolTip(__tipwrap(S.abilities_tip))
 
 local item_list = {}
 for _, name in ipairs(fight.COMBO_ITEMS) do
@@ -64,7 +64,7 @@ do
 	fight.brain_item_enabled = function(name) return not listed[name] or ui.items:Get(name) end
 end
 ui.items:ForceLocalization(S.items)
-ui.items:ToolTip(S.items_tip)
+ui.items:ToolTip(__tipwrap(S.items_tip))
 
 local shown = ""
 
@@ -195,17 +195,23 @@ function combo.OnUpdate()
 		state.next_action = math.max(state.next_action, now + 0.1)
 		return
 	end
+	if hname_l:find("largo", 1, true) and fight.largo_hold(hero, GameRules.GetGameTime()) then return end
 	if now < state.next_action then return end
+	if is_bex and fight.bex_shrieking(hero, shared.dc_spotlight_active)
+		and fight.bex_check_shriek_stop(hero, fight.enemies(hero, Entity.GetAbsOrigin(hero), 1190 + (NPC.GetCastRangeBonus(hero) or 0)), TAG, push, shared.danger_at) then
+		state.next_action = now + 0.08
+		return
+	end
 	if NPC.IsChannellingAbility(hero) then
 		local pos_c = Entity.GetAbsOrigin(hero)
 		if fight.kotl_check_release and fight.kotl_check_release(hero, fight.enemies(hero, pos_c, 500), TAG, push, shared.danger_at) then
 			state.next_action = now + 0.08
 			return
 		end
-		if is_bex and fight.bex_check_shriek_stop and fight.bex_check_shriek_stop(hero, fight.enemies(hero, pos_c, 1050), TAG, push, shared.danger_at) then
-			state.next_action = now + 0.08
-			return
-		end
+	end
+	if fight.hw_charge(hero, GameRules.GetGameTime(), TAG, function(ab) return ui.abilities:Get(Ability.GetName(ab)) end, shared.danger_at) then
+		state.next_action = now + 0.05
+		return
 	end
 	if fight.busy(hero) then return end
 	if fight.recall_chakram(hero, TAG, push) then

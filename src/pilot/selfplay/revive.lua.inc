@@ -164,6 +164,17 @@ function ext.marci_follow(hero, t)
 	return true
 end
 
+function ext.ship_followup(hero)
+	if not ui.fight:Get() or run.in_airlock or run.dialog or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending
+		or backstage_open() or hero_restricted(hero) or __hero_channel_like(hero) then return false end
+	local units = fight.enemies(hero, Entity.GetAbsOrigin(hero), 3400)
+	if #units == 0 then return false end
+	size_up(units, hero)
+	if not fight_step(hero, units, false, true, {no_dash = true}) then return false end
+	set_task("fight")
+	return true
+end
+
 function ext.supernova_wait(hero, t)
 	local ms = Enum.ModifierState
 	local egg = NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_supernova_egg")
@@ -295,11 +306,31 @@ local function think(hero)
 	if run.was_dead then
 		run.was_dead, run.revived, run.revive_cast, run.revive_step, run.revive_done_at = false, now(), nil, 0, nil
 	end
+	if fight.kk_ship_pending(hero, TAG) and (fight.busy(hero) or ext.ship_followup(hero)) then return end
 	if ui.level:Get() and level_up(hero) then return end
 	if outpost_chan_guard(hero) then return end
 	if fight.busy(hero) then return end
 	if run._is_invoker and ext.invoker_upgrade(hero, now()) then return end
+	if fight.marci_pending(hero, now()) and ui.fight:Get() and not run.in_airlock and not run.dialog and not spot.active
+		and not backstage_open() and not shared.dc_dodger_pending then
+		local mctx = fight.context(hero, fight.enemies(hero, Entity.GetAbsOrigin(hero), 1350), nil, TAG, ext.enabled())
+		local thrown, mcp = fight.marci_throw(hero, mctx, PILOT.spell_ok)
+		if thrown then
+			run.next_order, run.last_move = now() + (mcp or 0) + 0.1, nil
+			set_task("fight", "marci throw")
+			return
+		end
+	end
 	if ui.exp_tactics:Get() and ext.marci_follow(hero, now()) then return end
+	if ui.fight:Get() and hero_key(hero):lower():find("legion_commander", 1, true) and not run.in_airlock and not run.dialog
+		and not spot.active and not backstage_open() and not __hero_channel_like(hero) and not run.swing
+		and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_SILENCED) and not NPC.IsStunned(hero) then
+		local saved, lcp = fight.legion_rescue(hero, fight.context(hero, {}, nil, TAG, ext.enabled()), PILOT.spell_ok)
+		if saved then
+			run.next_order, run.last_move = now() + (lcp or 0) + 0.1, nil
+			return
+		end
+	end
 	if ui.fight:Get() and fight.recall_chakram(hero, TAG, ext.enabled()) then
 		log("recall chakram")
 		return
@@ -317,8 +348,8 @@ local function think(hero)
 	end
 	if run.in_airlock then
 		run.safe, run.hold = nil, nil
-		if hero_key(hero):lower():find("largo", 1, true) ~= nil and fight.largo_idle then
-			fight.largo_idle(hero, TAG, ext.enabled())
+		if hero_key(hero):lower():find("largo", 1, true) ~= nil and ui.fight:Get() then
+			fight.largo_rest(hero, TAG)
 		end
 		if not airlock_step(hero) then set_task("idle") end
 	else

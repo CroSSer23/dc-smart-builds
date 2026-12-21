@@ -21,10 +21,10 @@ local function circle_score(units, cx, cy, radius, delay)
 	return score, hits
 end
 
-function fight.best_circle(hx, hy, units, radius, range, delay, focus)
+function fight.best_circle(hx, hy, units, radius, range, delay, focus, most_hits, lead_cap, allowed)
 	local n_all = #units
 	if n_all == 0 then return nil, nil, -1, 0 end
-	local t_lead = delay and (delay > 1.2 and 1.2 or delay) or 0
+	local t_lead = math.min(delay or 0, lead_cap or 1.2)
 	local reach_lim = range + radius + 64
 	local reach_lim2 = reach_lim * reach_lim
 	local pxs, pys, ws, lim2s = {}, {}, {}, {}
@@ -55,6 +55,7 @@ function fight.best_circle(hx, hy, units, radius, range, delay, focus)
 		cxs[nc], cys[nc] = x, y
 	end
 
+	if most_hits then add_cand(hx, hy) end
 	local r2_pair = (radius * 2) * (radius * 2)
 	if m <= 18 then
 		for i = 1, m do
@@ -139,8 +140,9 @@ function fight.best_circle(hx, hy, units, radius, range, delay, focus)
 			end
 		end
 		score = score - d * 0.0001
-		if score > best then best, bx, by, bhits = score, cx, cy, hits end
+		if ((most_hits and hits > bhits) or ((not most_hits or hits == bhits) and score > best)) and (not allowed or allowed(cx, cy, hits)) then best, bx, by, bhits = score, cx, cy, hits end
 	end
+	if most_hits and bhits == 0 then return nil, nil, -1, 0 end
 	return bx, by, best, bhits
 end
 
@@ -352,7 +354,7 @@ fight.MANAGED = {
 	lina_light_strike_array = true, lina_dragon_slave = true, lina_laguna_blade = true,
 	gyrocopter_call_down = true, gyrocopter_rocket_barrage = true, gyrocopter_homing_missile = true, gyrocopter_flak_cannon = true,
 	mars_arena_of_blood = true, legion_commander_gladiators_unite = true, legion_commander_overwhelming_odds = true,
-	kunkka_torrent_storm = true, kunkka_tidal_wave = true, kunkka_x_marks_the_spot = true, kunkka_ghostship = true, kunkka_torrent = true,
+	kunkka_torrent_storm = true, kunkka_tidal_wave = true, kunkka_x_marks_the_spot = true, kunkka_ghostship = true, kunkka_torrent = true, kunkka_tidebringer = true, kunkka_return = true,
 	snapfire_scatterblast = true, snapfire_lil_shredder = true, snapfire_firesnap_cookie = true, snapfire_mortimer_kisses = true,
 	arc_warden_magnetic_field = true, arc_warden_summon_runes = true, arc_warden_flux = true, arc_warden_spark_wraith = true,
 	arc_warden_tempest_double = true,
@@ -366,7 +368,7 @@ fight.MANAGED = {
 	venomancer_snakekiss = true, venomancer_venomous_gale = true, venomancer_plague_ward = true, venomancer_noxious_plague = true,
 	spirit_breaker_nether_strike = true, spirit_breaker_charge_of_darkness = true,
 	windrunner_shackleshot = true, windrunner_powershot = true, windrunner_focusfire = true,
-	techies_land_mines = true, techies_sticky_bomb = true, techies_reactive_tazer = true, techies_suicide = true,
+	techies_land_mines = true, techies_sticky_bomb = true, techies_reactive_tazer = true, techies_suicide = true, techies_focused_detonate = true, techies_minefield_sign = true, techies_mutually_assured_destruction = true, techies_reactive_tazer_stop = true, techies_suicide_launch = true,
 	dark_seer_wall_of_replica = true, dark_seer_vacuum = true, dark_seer_ion_shell = true, dark_seer_surge = true,
 	sniper_shrapnel = true, sniper_headshot = true, sniper_assassinate = true, sniper_concussive_grenade = true, sniper_take_aim = true,
 	axe_counter_helix = true, axe_battle_hunger = true, axe_culling_blade = true, axe_berserkers_call = true,
@@ -381,7 +383,7 @@ fight.BOSS_OFFENSIVE = {
 	venomancer_noxious_plague = true, lina_laguna_blade = true,
 	windrunner_focusfire = true, windranger_focusfire = true, windrunner_focus_fire = true,
 	windranger_focus_fire = true, spirit_breaker_nether_strike = true,
-	lina_dragon_slave = true, mirana_starfall = true,
+	lina_dragon_slave = true, mirana_starfall = true, arc_warden_spark_wraith = true,
 }
 
 function fight.sample_health(track, hp, cap, t)

@@ -49,6 +49,8 @@ function hb.reset()
 	hb.medic_windup_t, hb.leap_t, hb.zones, hb.gyro_mis, hb.gyro_flak, hb.oracle_edict = nil, nil, nil, nil, nil, nil
 	hb.sb_ward_check, hb.sb_ward_at, hb.axe_rotor, hb.axe_drum, hb.tide_hit = nil, nil, nil, nil, nil
 	hb.tc_next, hb.tc_esc, hb.aw_field, hb.aw_tick_t, hb.bul_t = nil, nil, nil, nil, nil
+	hb.cm_field, hb.cm_clone, hb.cm_observe, hb.cm_team = nil, nil, nil, nil
+	hb.hw, hb.sniper_aim, hb.sniper_retry, hb.tide_charged, hb.techies_flight = nil, nil, nil, nil, nil
 end
 function hb.valid_ab(ab)
 	if not ab or not Entities.Contains(ab) then return false end
@@ -208,7 +210,7 @@ function hb.observe_support(hero, t, key)
 		local id = Entity.GetIndex(u)
 		local a = rows[id]
 		if not a or a.unit ~= u or t - a.t > 0.85 then
-			a = {unit = u, vx = 0, vy = 0}
+			a = {unit = u, vx = 0, vy = 0, shield = a and a.unit == u and a.shield or nil}
 			rows[id] = a
 		elseif t > a.t then
 			local dt = t - a.t

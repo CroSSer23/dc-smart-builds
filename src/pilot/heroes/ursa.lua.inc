@@ -1,54 +1,60 @@
 function hb.ursa(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
+	local count, elite = hb.contact(ctx, 390, 0.28)
 	local enr = hb.find_ab(hero, {"ursa_enrage", "ursa_enrage_dc"}, allow_fn)
-	if enr and hb.ready_ok(hero, enr, ctx) then
-		local paws = hb.has_mod(hero, "modifier_item_dark_carnival_relic_rampage_paws")
-		local n_close, el_close = hb.contact(ctx, 390, 0.1)
-		if (ctx.hp < 0.54 and n_close >= 1) or (paws and (n_close >= 3 or el_close)) or (ctx.big and n_close >= 2) then
+	if enr and not hb.has_mod(hero, "modifier_ursa_enrage") and hb.ready_ok(hero, enr, ctx) then
+		local paws = fight.has_relic(hero, "rampage_paws")
+		if (ctx.hp < 0.54 and hb.enemies_in(units, hx, hy, 450) >= 1)
+			or (not ctx.kiting and not ctx.dodge_pending and ((paws and (count >= 3 or elite)) or (ctx.big and count >= 2))) then
 			return hb.cast_nt(enr, ctx)
 		end
 	end
+	if ctx.kiting or ctx.dodge_only or ctx.dodge_pending or ctx.exit_rush then return false end
 	local fs = hb.find_ab(hero, {"ursa_fury_swipes_dc", "ursa_fury_swipes"}, allow_fn)
-	if fs and hb.ready_ok(hero, fs, ctx) and has(hb.ab_beh(fs), B_NO_TARGET) and not has(hb.ab_beh(fs), B_PASSIVE) then
-		local n_fs = hb.contact(ctx, 820, 0)
-		if (n_fs >= 2 or (ctx.big and n_fs >= 1)) and (NPC.GetMana(hero) or 0) >= 50 then
-			return hb.cast_nt(fs, ctx)
-		end
-	end
-	local op = hb.find_ab(hero, {"ursa_overpower"}, allow_fn)
-	if op and hb.ready_ok(hero, op, ctx) and not hb.has_mod(hero, "modifier_ursa_overpower") then
-		if hb.contact(ctx, 420, 0.35) >= 1 or hb.enemies_in(units, hx, hy, 420) >= 1 then
-			return hb.cast_nt(op, ctx)
-		end
+	if fs and fight.has_relic(hero, "bear_scouts_sash") and hb.ready_ok(hero, fs, ctx) and has(hb.ab_beh(fs), B_NO_TARGET)
+		and not has(hb.ab_beh(fs), B_PASSIVE) and (NPC.GetMana(hero) or 0) >= 50 then
+		local n_fs, big = hb.contact(ctx, 820, 0.42)
+		if n_fs >= 2 or big then return hb.cast_nt(fs, ctx) end
 	end
 	local es = hb.find_ab(hero, {"ursa_earthshock", "ursa_earthshock_dc"}, allow_fn)
-	if es and hb.ready_ok(hero, es, ctx) then
-		local fx, fy = hb.hero_forward(hero)
-		if fx then
-			local radius = special(es, {"shock_radius", "radius"})
-			if radius < 100 then radius = 385 end
-			local hop = special(es, {"hop_distance"})
-			if hop <= 0 then hop = 250 end
-			local lx, ly = hx + fx * hop, hy + fy * hop
-			if ctx.no_dash or ctx.kiting or ctx.exit_rush or ctx.dodge_pending or rd.shared.dc_dodger_pending or ctx.dodge_only then return false end
-			local dt = special(es, {"hop_duration"})
-			if dt <= 0 then dt = 0.25 end
-			if hb.unsafe(ctx, lx, ly) or not fight.safe_dash(ctx, lx, ly, false, dt) then return false end
-			local pos = Entity.GetAbsOrigin(hero)
-			if not pos or not hb.mc_open(lx, ly, pos.z) then return false end
-			local dirty = fight.has_relic(hero, "dirty_claws")
-			local count, elite, primed = 0, false, false
-			for _, u in ipairs(units) do
-				if fight.volley_target(u) and dist(lx, ly, u.x + (u.vx or 0) * dt, u.y + (u.vy or 0) * dt) <= radius - 16 then
-					count = count + 1
-					elite = elite or fight.elite(u)
-					if dirty and (NPC.HasModifier(u.npc, "modifier_ursa_fury_swipes_damage_increase_dc")
-						or NPC.HasModifier(u.npc, "modifier_ursa_fury_swipes_damage_increase")) then primed = true end
-				end
-			end
-			if elite or count >= 2 or (primed and (ctx.mana or 0) >= 0.48) then return hb.cast_nt(es, ctx) end
+	local able = es and hb.ready_ok(hero, es, ctx)
+	local dirty = fight.has_relic(hero, "dirty_claws")
+	if able and (count == 0 or dirty) then
+		local s, cp, inst = hb.ursa_shock(hero, ctx, es, hx, hy)
+		if s then return s, cp, inst end
+	end
+	local op = hb.find_ab(hero, {"ursa_overpower"}, allow_fn)
+	if op and hb.ready_ok(hero, op, ctx) and not hb.has_mod(hero, "modifier_ursa_overpower") and hb.contact(ctx, 420, 0.35) >= 1 then
+		return hb.cast_nt(op, ctx)
+	end
+	if able and count > 0 and not dirty then return hb.ursa_shock(hero, ctx, es, hx, hy) end
+	return false
+end
+function hb.ursa_shock(hero, ctx, es, hx, hy)
+	if ctx.no_dash or ctx.kiting or ctx.exit_rush or ctx.dodge_pending or rd.shared.dc_dodger_pending or ctx.dodge_only then return false end
+	local fx, fy = hb.hero_forward(hero)
+	if not fx then return false end
+	local radius = special(es, {"shock_radius", "radius"})
+	if radius < 100 then radius = 385 end
+	local hop = special(es, {"hop_distance"})
+	if hop <= 0 then hop = 250 end
+	local lx, ly = hx + fx * hop, hy + fy * hop
+	local dt = special(es, {"hop_duration"})
+	if dt <= 0 then dt = 0.25 end
+	if hb.unsafe(ctx, lx, ly) or not fight.safe_dash(ctx, lx, ly, false, dt) then return false end
+	local pos = Entity.GetAbsOrigin(hero)
+	if not pos or not hb.mc_open(lx, ly, pos.z) then return false end
+	local dirty = fight.has_relic(hero, "dirty_claws")
+	local count, elite, primed = 0, false, false
+	for _, u in ipairs(ctx.units) do
+		if fight.volley_target(u) and dist(lx, ly, u.x + (u.vx or 0) * dt, u.y + (u.vy or 0) * dt) <= radius - 16 then
+			count = count + 1
+			elite = elite or fight.elite(u)
+			if dirty and (NPC.HasModifier(u.npc, "modifier_ursa_fury_swipes_damage_increase_dc")
+				or NPC.HasModifier(u.npc, "modifier_ursa_fury_swipes_damage_increase")) then primed = true end
 		end
 	end
+	if elite or count >= 2 or (primed and (ctx.mana or 0) >= 0.48) then return hb.cast_nt(es, ctx) end
 	return false
 end

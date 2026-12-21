@@ -159,9 +159,11 @@ function ext.kisses_step(hero, t)
 	if t < (ext.kisses_next or 0) then return true end
 	ext.kisses_next = t + 0.14
 	local ult = NPC.GetAbility(hero, "snapfire_mortimer_kisses") or NPC.GetAbility(hero, "snapfire_mortimer_kisses_dc")
-	local reach = ult and Ability.GetCastRange(ult) or 0
-	if reach <= 0 then reach = 3000 end
-	local x, y = fight.best_circle(pos.x, pos.y, fight.enemies(hero, pos, reach + 400), 275, reach, 1.0)
+	if not ult then
+		ext.kisses_stop(hero, t)
+		return true
+	end
+	local x, y = fight.kisses_aim(hero, fight.enemies(hero, pos, math.max(2400, Ability.GetCastRange(ult) or 0) + 400), ult, true)
 	if not x then
 		ext.kisses_stop(hero, t)
 		return true

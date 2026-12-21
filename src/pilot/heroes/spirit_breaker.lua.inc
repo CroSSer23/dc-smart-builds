@@ -6,16 +6,34 @@ function hb.sb_bulldozing(hero)
 end
 function hb.sb_valid(u)
 	return u.npc ~= nil and Entity.IsAlive(u.npc) and u.visible ~= false and (u.hp or 1) > 0
-		and not (u.immune or u.attack_only or u.prio_destroy) and not NPC.IsIllusion(u.npc)
+		and not (u.immune or u.attack_only or u.decoy or u.prio_destroy) and not NPC.IsIllusion(u.npc)
+end
+function hb.mh_circle(hx, hy, units, radius, range, delay, focus, most_hits, lead_cap)
+	local t = math.min(delay or 0, lead_cap or 1.2)
+	local list, f = {}, nil
+	for _, u in ipairs(units) do
+		if u.visible ~= false and not u.decoy and not u.attack_only then
+			local w = u.weight or 1
+			if most_hits then w = 1000 + w + (u == focus and 0.5 or 0) end
+			local v = {x = u.x + (u.vx or 0) * t, y = u.y + (u.vy or 0) * t, vx = 0, vy = 0, hull = u.hull or 0,
+				weight = w, hero = u.hero, big = u.big}
+			list[#list + 1] = v
+			if u == focus then f = v end
+		end
+	end
+	local x, y, sc, hits = fight.best_circle(hx, hy, list, radius, range, 0, not most_hits and f or nil)
+	if not x or hits == 0 then return nil, nil, -1, 0 end
+	if most_hits then sc = sc - 1000 * hits end
+	return x, y, sc, hits
 end
 function hb.sb_landing(units, x, y, lead, except, cap)
 	local n = 0
 	for i = 1, #units do
 		local v = units[i]
-		if v ~= except and not v.attack_only and v.visible ~= false and (v.hp or 1) > 0 then
+		if v ~= except and not v.decoy and not v.attack_only and v.visible ~= false and (v.hp or 1) > 0 then
 			local dx, dy = v.x + (v.vx or 0) * lead - x, v.y + (v.vy or 0) * lead - y
 			if dx * dx + dy * dy < 184900 then
-				n = n + (hb.h1_major(v) and 2 or 1)
+				n = n + ((v.big or v.elite) and 2 or 1)
 				if n > cap then return n end
 			end
 		end
@@ -57,19 +75,19 @@ function hb.sb_ward_center(hero, ctx, ns, hx, hy, rng, lead, radius)
 	if damage <= 0 then damage = 50 + 100 * Ability.GetLevel(ns) end
 	local list = {}
 	for _, u in ipairs(ctx.units) do
-		if hb.sb_valid(u) and (u.hp or 0) > damage and (hb.h1_major(u) or (u.hits_to_kill or 3) > 1.5) then
+		if hb.sb_valid(u) and (u.hp or 0) > damage and (u.big or u.hero or u.elite or (u.hits_to_kill or 3) > 1.5) then
 			local px, py = u.x + (u.vx or 0) * lead, u.y + (u.vy or 0) * lead
 			if (px - hx) ^ 2 + (py - hy) ^ 2 <= (rng + radius + 575) ^ 2 then list[#list + 1] = u end
 		end
 	end
 	if #list < 2 then return nil end
-	local x, y, _, hits = fight.best_circle(hx, hy, list, radius, rng, lead, ctx.focus)
+	local x, y, _, hits = hb.mh_circle(hx, hy, list, radius, rng, lead, ctx.focus, true)
 	if not x or hits < 2 then return nil end
 	local n, priority = 0, false
 	for i, u in ipairs(list) do
 		local px, py = u.x + (u.vx or 0) * lead, u.y + (u.vy or 0) * lead
 		if (px - x) ^ 2 + (py - y) ^ 2 <= radius * radius then
-			priority = priority or hb.h1_major(u)
+			priority = priority or u.big or u.hero or u.elite
 			local count = 1
 			for j, v in ipairs(list) do
 				if i ~= j and (v.x + (v.vx or 0) * lead - px) ^ 2 + (v.y + (v.vy or 0) * lead - py) ^ 2 <= 330625 then
@@ -82,7 +100,7 @@ function hb.sb_ward_center(hero, ctx, ns, hx, hy, rng, lead, radius)
 		end
 	end
 	if n < 3 and not (n >= 2 and priority) then return nil end
-	if not hb.h1_safe(ctx, x, y) then return nil end
+	if not fight.safe_dash(ctx, x, y) then return nil end
 	return x, y, n
 end
 function hb.sb_beam(hero, hx, hy)
@@ -104,16 +122,16 @@ function hb.sb_beam(hero, hx, hy)
 	end
 	return {allies = allies, length = length}
 end
-function hb.sb_bonus(units, beam, trail, hx, hy, x, y, speed)
+function hb.sb_bonus(ctx, beam, trail, hx, hy, x, y, speed)
 	local len = dist(hx, hy, x, y)
 	if len < 1 then return 0 end
 	local nx, ny = (x - hx) / len, (y - hy) / len
 	local bonus = 0
 	if trail then
-		bonus = math.min(4, math.max(0, hb.h1_line_hits(units, hx, hy, x, y, 138, speed) - 1)) * 0.20
+		bonus = math.min(4, math.max(0, hb.line_hits(ctx, x, y, 138, 0.12, speed) - 1)) * 0.20
 	end
 	if not beam then return bonus end
-	local count = hb.h1_line_hits(units, hx, hy, hx + nx * beam.length, hy + ny * beam.length, 130, 100000)
+	local count = hb.line_hits(ctx, hx + nx * beam.length, hy + ny * beam.length, 130, 0.26, 100000)
 	local heal = 0
 	for _, a in ipairs(beam.allies) do
 		if a.dx * nx + a.dy * ny > 0 and math.abs(a.dx * ny - a.dy * nx) <= 130 then heal = heal + a.bonus end
@@ -145,39 +163,53 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 	local pshift = fight.has_relic(hero, "planeshifting_gauntlets")
 	local swarmed = hb.enemies_in(units, hx, hy, 420) >= 5
 	local low = ctx.kiting or ctx.trapped or risk < 0.56
-	if ns and wave_ok and risk >= (pshift and 0.25 or 0.36) and not (low and swarmed and not pshift)
-		and (precious_ok(ctx) or pshift) and hb.ready_ok(hero, ns, ctx) then
+	if ns and wave_ok and risk >= (pshift and 0.25 or 0.36) and not ctx.dodge_pending and not ctx.exit_rush
+		and not (low and swarmed and not pshift) and hb.ready_ok(hero, ns, ctx) then
+		local ordinary = precious_ok(ctx) or pshift
 		local beh = hb.ab_beh(ns)
 		local rng = hb.ab_range(hero, ns, 750)
 		if has(beh, B_POINT) then
 			local lead = fight.cast_delay(ns, 1.0)
-			local radius = hb.kv(ns, "radius", 350)
+			local radius = hb.radius(ns, 400)
 			local ward = hb.sb_has_ward(hero, t)
-			local x, y
-			if ward and not low then x, y = hb.sb_ward_center(hero, ctx, ns, hx, hy, rng, lead, radius) end
-			if not x then
+			local x, y, n
+			if ward and not ctx.boss_fight and not low and (not ctx.wave_left or ctx.wave_left > 8) then
+				x, y, n = hb.sb_ward_center(hero, ctx, ns, hx, hy, rng, lead, radius)
+			end
+			if ctx.boss_fight and ordinary then
+				local boss = ctx.boss_u
+				if fight.boss_available(boss) and fight.volley_target(boss) then
+					local px, py = boss.x + (boss.vx or 0) * lead, boss.y + (boss.vy or 0) * lead
+					local f = math.min(1, rng / math.max(1, dist(hx, hy, px, py)))
+					local bx, by = hx + (px - hx) * f, hy + (py - hy) * f
+					if dist(bx, by, px, py) <= radius - 35 and fight.safe_dash(ctx, bx, by, false, lead)
+						and (pshift or not low or hb.enemies_in(units, bx, by, 360) < 5) then x, y = bx, by end
+				end
+			elseif not x and ordinary then
 				local sc, hits
 				x, y, sc, hits = fight.best_circle(hx, hy, units, radius, rng, lead, ctx.focus)
 				if x and ((low and not pshift and hb.enemies_in(units, x, y, 360) >= 5)
-					or (hits < (pshift and 2 or 3) and sc < (pshift and 2.2 or 2.8)) or not hb.h1_safe(ctx, x, y)) then x = nil end
+					or (hits < (pshift and 2 or 3) and sc < (pshift and 2.2 or 2.8))
+					or not fight.safe_dash(ctx, x, y, false, lead)) then x = nil end
 			end
 			if x and hb.sb_can_return(ctx, hx, hy, x, y, lead) then
 				local ok, cp, inst = hb.cast_pos(ns, x, y, ctx)
 				if ok and ward then
 					hb.sb_ward_check = {at = t, due = t + math.max(0.35, lead + 0.29), ns = ns, name = Ability.GetName(ns)}
+					if n then ctx.aim_log = " Voodoo Staff targets=" .. n end
 				end
 				return ok, cp, inst
 			end
-		elseif has(beh, B_UNIT) then
-			local f_ns = ctx.focus and (ctx.focus.big or ctx.focus.hero) and ctx.focus or nil
-			local u = fight.best_unit(hx, hy, units, rng, 0, f_ns, false)
-			if u and (u.big or u.hero or pshift) and hb.sb_can_return(ctx, hx, hy, u.x, u.y, 1) and hb.h1_safe(ctx, u.x, u.y) then
+		elseif ordinary and has(beh, B_UNIT) then
+			local u = ctx.boss_fight and ctx.boss_u or fight.best_unit(hx, hy, units, rng, 0, ctx.focus, false)
+			if u and (u.big or u.hero or pshift) and fight.boss_target(ctx, u) and dist(hx, hy, u.x, u.y) <= rng
+				and hb.sb_can_return(ctx, hx, hy, u.x, u.y, 1) and fight.safe_dash(ctx, u.x, u.y) then
 				return hb.cast_tgt(ns, u.npc, ctx)
 			end
 		end
 	end
 	local chg = hb.find_ab(hero, {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}, allow_fn)
-	if chg and wave_ok and not ctx.kiting and risk >= 0.46 and hb.ready_ok(hero, chg, ctx) then
+	if chg and wave_ok and not ctx.exit_rush and not ctx.kiting and not ctx.dodge_pending and risk >= 0.46 and hb.ready_ok(hero, chg, ctx) then
 		local whistle = fight.has_relic(hero, "frenzied_whistle")
 		local dice = fight.has_relic(hero, "heavy_dice")
 		local repeated = false
@@ -195,8 +227,10 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 			end
 		end
 		local speed = math.max(500, (NPC.GetMoveSpeed(hero) or 300) + special(chg, {"movement_speed"}))
-		local width = math.max(135, hb.kv(chg, "bash_radius", 275) - 45)
+		local width = math.max(135, hb.radius(chg, 275) - 45)
 		local cap = ctx.hp < 0.62 and 3 or (hb.sb_bulldozing(hero) and 7 or 5)
+		local landing_units = ctx.landing_units or fight.i3_landing_units(ctx) or units
+		local g = ctx.exit_goal
 		local beam = hb.sb_beam(hero, hx, hy)
 		local trail = fight.has_relic(hero, "spectral_prowlers")
 		local best_u, best_s = nil, -math.huge
@@ -206,14 +240,15 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 			if d > 420 and d <= 1600 and hb.sb_valid(u) and (u.big or u.hero or #units >= 2) then
 				local lead = math.min(1.25, 0.1 + d / speed)
 				local x, y = u.x + (u.vx or 0) * lead, u.y + (u.vy or 0) * lead
-				local n = hb.h1_line_hits(units, hx, hy, x, y, width, speed)
+				local n = hb.line_hits(ctx, x, y, width, 0.1, speed)
+				local beyond = g and ctx.wave_left and ctx.wave_left <= 26 and dist(x, y, g.x, g.y) > dist(hx, hy, g.x, g.y) + 225
 				local s = (u.weight or 1) + math.min(6, n) * (dice and 1.0 or 0.78) - d / 1800
 				if regalia then s = s + math.floor(d / 600) * 0.65 end
-				if beam or trail then s = s + hb.sb_bonus(units, beam, trail, hx, hy, x, y, speed) end
+				if beam or trail then s = s + hb.sb_bonus(ctx, beam, trail, hx, hy, x, y, speed) end
 				if repeated and not u.big and not u.hero and n < 3 then s = -math.huge end
-				if (u.big or u.hero or n >= 2) and (not whistle or ctx.hp >= 0.60 or u.big) and s > best_s and dist(hx, hy, x, y) <= 1600
-					and hb.sb_can_return(ctx, hx, hy, x, y, lead) and hb.sb_landing(units, x, y, lead, u, cap) <= cap
-					and hb.h1_safe(ctx, u.x, u.y) and hb.h1_safe(ctx, x, y) then
+				if not beyond and (u.big or u.hero or n >= 2) and (not whistle or ctx.hp >= 0.60 or u.big) and s > best_s and dist(hx, hy, x, y) <= 1600
+					and hb.sb_can_return(ctx, hx, hy, x, y, lead) and hb.sb_landing(landing_units, x, y, lead, u, cap) <= cap
+					and fight.safe_dash(ctx, u.x, u.y) and fight.safe_dash(ctx, x, y) then
 					best_s, best_u = s, u
 				end
 			end

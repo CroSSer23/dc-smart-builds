@@ -128,6 +128,7 @@ function fight.boss_spell_ok(ctx, ab, cp)
 	local key = (Ability.GetName(ab) or ""):gsub("_dc$", "")
 	if not fight.BOSS_OFFENSIVE[key] then return true end
 	local boss = ctx.boss_u
+	if key == "arc_warden_spark_wraith" and (not ctx.boss_uptime or #ctx.units ~= 1) then return true end
 	local wave = key == "lina_dragon_slave" or key == "mirana_starfall"
 	if not fight.boss_available(boss) then
 		if not wave then return false end
@@ -140,8 +141,8 @@ function fight.boss_spell_ok(ctx, ab, cp)
 		end
 		return false
 	end
-	if not wave then return true end
-	if #ctx.units == 1 and boss.immune then return false end
+	if not wave and key ~= "arc_warden_spark_wraith" then return true end
+	if wave and #ctx.units == 1 and boss.immune then return false end
 	return not fight.attack_preferred(ctx, ab, key, cp or 0)
 end
 

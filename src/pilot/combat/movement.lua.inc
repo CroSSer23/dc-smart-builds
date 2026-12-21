@@ -95,7 +95,7 @@
 		if ox then return move(ox, oy, "boss") end
 		if hold then return true end
 	end
-	if pump and pump_target and not evade and not pinched and not boss_near and (not ui.ported_extra:Get() or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) then
+	if pump and pump_target and not evade and not pinched and not boss_near and (not ui.ported_extra:Get() or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) and not fight.largo_active(hero) then
 		set_task(fight.brawl and "arena" or "boss")
 		local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, pump_target.npc)
 		if issued ~= true or redirected then return true end

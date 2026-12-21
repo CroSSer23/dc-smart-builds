@@ -111,13 +111,13 @@ grp:ForceLocalization(S.tg_grp)
 local ui = {}
 ui.network = grp:Find("Telegram Network") or grp:Switch("Telegram Network", false, "\u{f1eb}")
 ui.network:ForceLocalization(language_code == "ru" and "Разрешить связь с Telegram" or "Enable Telegram connection")
-ui.network:ToolTip(language_code == "ru" and "Подключает Telegram для проверки ключа и поиска пати. Сервер получает ключ, Steam ID и имя. По умолчанию используется HTTPS. Итоги матчей включаются отдельно."
-	or "Connects Telegram for key verification and party search. The server receives your key, Steam ID and name. HTTPS by default. Match logs are optional.")
+ui.network:ToolTip(__tipwrap(language_code == "ru" and "Подключает Telegram для проверки ключа и поиска пати. Сервер получает ключ, Steam ID и имя. По умолчанию используется HTTPS. Итоги матчей включаются отдельно."
+	or "Connects Telegram for key verification and party search. The server receives your key, Steam ID and name. HTTPS by default. Match logs are optional."))
 local saved_key = Config.ReadString(CFG, "tg_key", "")
 
 ui.key = grp:Find("TG Key") or grp:Input("TG Key", saved_key, "\u{f084}")
 ui.key:ForceLocalization(S.key)
-ui.key:ToolTip(S.key_tip)
+ui.key:ToolTip(__tipwrap(S.key_tip))
 if saved_key ~= "" and (ui.key:Get() or "") == "" then ui.key:Set(saved_key) end
 
 do
@@ -129,14 +129,14 @@ local saved_srv_url = Config.ReadString(CFG, "server_url", "")
 ui.server_url = key_gear:Find("Custom Server URL") or key_gear:Input("Custom Server URL", saved_srv_url, "\u{f233}")
 if ui.server_url.Visible then pcall(ui.server_url.Visible, ui.server_url, true) end
 ui.server_url:ForceLocalization(S.srv_url)
-ui.server_url:ToolTip(S.srv_url_tip)
+ui.server_url:ToolTip(__tipwrap(S.srv_url_tip))
 ui.server_pending = Config.ReadInt(CFG, "server_pending", 0) == 1
 if not ui.server_pending and saved_srv_url ~= "" and (ui.server_url:Get() or "") == "" then ui.server_url:Set(saved_srv_url) end
 ui.server_pending = ui.server_pending or (ui.server_url:Get() or ""):gsub("/+$", "") ~= saved_srv_url:gsub("/+$", "")
 ui.original_vps = key_gear:Find("Original VPS HTTP") or key_gear:Switch("Original VPS HTTP", false)
 ui.original_vps:ForceLocalization(language_code == "ru" and "Основной сервер бота по HTTP без шифрования" or "Primary bot server over unencrypted HTTP")
-ui.original_vps:ToolTip(language_code == "ru" and "Ключ и данные передаются открытым текстом. При сбое используется резервный HTTPS. Оставьте выключенным для работы только через HTTPS. Свой сервер имеет приоритет."
-	or "Sends your key and data in plain text. Uses HTTPS on failure. Leave off for HTTPS only. A custom address takes priority.")
+ui.original_vps:ToolTip(__tipwrap(language_code == "ru" and "Ключ и данные передаются открытым текстом. При сбое используется резервный HTTPS. Оставьте выключенным для работы только через HTTPS. Свой сервер имеет приоритет."
+	or "Sends your key and data in plain text. Uses HTTPS on failure. Leave off for HTTPS only. A custom address takes priority."))
 if saved_srv_url == "" and ui.network:Get() and Config.ReadInt(CFG, "bot_enabled", 0) ~= 1 then
 	ui.network:Set(false)
 end
@@ -173,7 +173,7 @@ end
 ui.open_bot = grp:Find("Open TG Bot") or grp:Button("Open TG Bot", function() end)
 ui.open_bot:Icon("\u{f1d8}")
 ui.open_bot:ForceLocalization(S.open_bot)
-ui.open_bot:ToolTip(S.open_bot_tip)
+ui.open_bot:ToolTip(__tipwrap(S.open_bot_tip))
 ui.open_bot:SetCallback(function() open_tg_bot() end)
 
 ui.status = grp:Find("TG Party Status") or grp:Label("TG Party Status")
@@ -181,7 +181,7 @@ pcall(function() ui.status:ForceLocalization(S.unlinked) end)
 
 ui.log_matches = grp:Find("TG Match Logs") or grp:Switch("TG Match Logs", false, "\u{f1d8}")
 ui.log_matches:ForceLocalization(S.logs)
-ui.log_matches:ToolTip(S.logs_tip)
+ui.log_matches:ToolTip(__tipwrap(S.logs_tip))
 
 local log_gear = ui.log_matches:Gear("Log Settings")
 ui.test_log = log_gear:Find("Test TG Log") or log_gear:Button("Test TG Log", function() end)
@@ -198,7 +198,7 @@ if old_bug_key and old_bug_key.Visible then pcall(old_bug_key.Visible, old_bug_k
 
 ui.party_on = grp:Find("Auto Party Finder") or grp:Switch("Auto Party Finder", false, "\u{f0c0}")
 ui.party_on:ForceLocalization(S.party_on)
-ui.party_on:ToolTip(S.party_on_tip)
+ui.party_on:ToolTip(__tipwrap(S.party_on_tip))
 
 local party_gear = ui.party_on:Gear("Party Settings")
 
@@ -211,10 +211,10 @@ end
 
 ui.manage_aq = party_gear:Find("Manage Auto Queue") or party_gear:Switch("Manage Auto Queue", true, "\u{f0e7}")
 ui.manage_aq:ForceLocalization(S.manage_aq)
-ui.manage_aq:ToolTip(S.manage_aq_tip)
+ui.manage_aq:ToolTip(__tipwrap(S.manage_aq_tip))
 ui.remove_locked = party_gear:Find("Replace Locked Members") or party_gear:Switch("Replace Locked Members", true)
 ui.remove_locked:ForceLocalization(language_code == "ru" and "Заменять игроков без доступа" or "Replace players missing difficulty")
-ui.remove_locked:ToolTip(language_code == "ru" and "Лидер исключает участника без доступа к выбранной сложности и ищет замену. Если выключено, поиск приостанавливается до ручного решения." or "As leader, removes players missing this difficulty and finds replacements. Otherwise the queue is paused.")
+ui.remove_locked:ToolTip(__tipwrap(language_code == "ru" and "Лидер исключает участника без доступа к выбранной сложности и ищет замену. Если выключено, поиск приостанавливается до ручного решения." or "As leader, removes players missing this difficulty and finds replacements. Otherwise the queue is paused."))
 
 do
 	local old = party_gear:Find("Dump Party Menu")
@@ -229,7 +229,7 @@ if ui.diff and ui.diff.Visible then pcall(ui.diff.Visible, ui.diff, true) end
 ui.party_size = grp:Find("Party Target Size") or grp:Combo("Party Target Size", S.size_list, 0)
 ui.party_size:Icon("\u{f0c0}")
 ui.party_size:ForceLocalization(S.party_size)
-ui.party_size:ToolTip(S.party_size_tip)
+ui.party_size:ToolTip(__tipwrap(S.party_size_tip))
 if ui.party_size and ui.party_size.Visible then pcall(ui.party_size.Visible, ui.party_size, true) end
 
 ui.party_status = grp:Find("Party Live Status") or grp:Label("Party Live Status")

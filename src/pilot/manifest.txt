@@ -21,6 +21,7 @@ fight/cast_policy.lua.inc
 fight/spells.lua.inc
 fight/item_rules.lua.inc
 fight/support_items.lua.inc
+heroes/i3_shared.lua.inc
 heroes/largo/music.lua.inc
 heroes/largo/abilities.lua.inc
 heroes/largo/beat.lua.inc

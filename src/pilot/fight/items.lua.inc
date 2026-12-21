@@ -124,12 +124,17 @@ local function motion(npc, pos, now_t)
 		and fight.stage_name(NPC.GetUnitName(npc))
 	if jump or dt > 0.05 then
 		if jump then
-			s.vx, s.vy, s.settle_until = 0, 0, now + 0.18
+			s.vx, s.vy, s.raw_x, s.raw_y, s.steady, s.settle_until = 0, 0, nil, nil, nil, now + 0.18
 		elseif dt < 0.6 then
-			s.vx = s.vx * 0.4 + (pos.x - s.x) / dt * 0.6
-			s.vy = s.vy * 0.4 + (pos.y - s.y) / dt * 0.6
+			local rvx, rvy = (pos.x - s.x) / dt, (pos.y - s.y) / dt
+			local ax, ay = s.raw_x or 0, s.raw_y or 0
+			if not s.steady or (rvx - ax) ^ 2 + (rvy - ay) ^ 2 > math.max(4225, 0.20 * (rvx * rvx + rvy * rvy)) then s.steady = now end
+			s.raw_x, s.raw_y = rvx, rvy
+			s.vx = s.vx * 0.4 + rvx * 0.6
+			s.vy = s.vy * 0.4 + rvy * 0.6
 		else
 			s.vx, s.vy = 0, 0
+			s.raw_x, s.raw_y, s.steady = nil, nil, nil
 		end
 		s.x, s.y, s.t = pos.x, pos.y, now
 	end

@@ -46,6 +46,7 @@ function ext.void_phase_tick(hero, t)
 end
 
 local function selfplay_on_update_body()
+	fight.largo_results(false)
 	if not ui.enable:Get() then
 		fight.void_phase = nil
 		ext.release_dodge()
@@ -97,6 +98,7 @@ local function selfplay_on_update_body()
 		run._is_largo = hkl:find("largo", 1, true) ~= nil
 		run._is_invoker = hkl:find("invoker", 1, true) ~= nil
 		run._is_bex = hkl:find("bex", 1, true) ~= nil
+		run._is_axe = hkl:find("axe", 1, true) ~= nil
 	end
 	local alive = Entity.IsAlive(hero)
 	local globe = alive and shared.globe_active(hero)
@@ -132,6 +134,7 @@ local function selfplay_on_update_body()
 	if not ext.custom_live then ext.release_dodge() end
 	if alive and not globe and not wheels and not combo_held() then
 		local yld = PILOT.yielding(t)
+		if run._is_axe then fight.axe_observe(hero, t) end
 		if not yld and t >= (shared.cog_until or 0) and t >= (shared.dodge_until or 0) and ui.fight:Get()
 			and (t >= (run.next_order or 0) or (Entity.GetHealth(hero) or 0) < 0.35 * math.max(1, Entity.GetMaxHealth(hero) or 1)) then
 			local ro = run._rd_opts or {}
@@ -203,7 +206,8 @@ local function selfplay_on_update_body()
 				ext.chg_dodger(true)
 				if took then
 					fight.void_phase = nil
-					if dd.issued_step and ext.kisses_stop(hero, t) and dd.step_dest then
+					local shot_out = fight.hw_evade(hero, t, TAG) or fight.sniper_evade(hero, t, TAG)
+					if dd.issued_step and (ext.kisses_stop(hero, t) or shot_out) and dd.step_dest then
 						order(dd.step_order or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dd.step_dest, nil, true)
 					end
 					ext.dodge_step(t, dd.issued_step)
@@ -211,6 +215,8 @@ local function selfplay_on_update_body()
 					if not run._was_dc_dodge then run.next_dodge_cast = math.max(run.next_dodge_cast or 0, t + 0.12) end
 					run._was_dc_dodge = true
 					set_task("dodge", dd.last_reason)
+					if run._is_largo and ui.fight:Get() and not dd.issued_step and not fight.busy(hero) and not fight.largo_between_rounds(run)
+						and fight.largo_beat_tick(hero, TAG, false, true, run.task == "backstage", spell_user_enabled) then return end
 					if ui.fight:Get() and t >= (run.next_dodge_cast or 0) and NPC.IsRunning(hero) then
 						run.next_dodge_cast = t + 0.16
 						dodge_cast(hero)
@@ -228,21 +234,38 @@ local function selfplay_on_update_body()
 				if ext.kisses_step(hero, t) then return end
 			end
 		end
-		if run._is_largo and fight.largo_beat_tick then
-			if not yld then fight.largo_beat_tick(hero, TAG, ext.enabled()) end
+		if not yld and ui.fight:Get() and not run.in_airlock and not run.dialog then
+			if fight.hw_charge(hero, t, TAG, spell_user_enabled, shared.danger_at) then return end
+			if fight.sniper_recheck(hero, t, TAG) then
+				run.next_order, run.next_think, run.swing = t, t, nil
+				return
+			end
+		end
+		if run._is_largo then
+			if not yld and ui.fight:Get() and not fight.largo_between_rounds(run) and not run.dialog then
+				if not fight.busy(hero) then fight.largo_beat_tick(hero, TAG, ext.enabled(), false, run.task == "backstage", spell_user_enabled) end
+				if fight.largo_hold(hero, t) then return end
+			elseif ui.fight:Get() and fight.largo_between_rounds(run) then
+				fight.largo_rest(hero, TAG)
+			end
 		elseif run._is_invoker and fight.invoker_fast_tick then
 			if not yld then fight.invoker_fast_tick(hero, TAG, ext.enabled()) end
-		elseif run._is_bex and fight.bex_check_shriek_stop and NPC.IsChannellingAbility(hero) then
+		elseif run._is_bex and fight.bex_shrieking(hero, shared.dc_spotlight_active) then
 			local pos_b = Entity.GetAbsOrigin(hero)
-			fight.bex_check_shriek_stop(hero, fight.enemies(hero, pos_b, 1050), TAG, ext.enabled(), shared.danger_at)
-		elseif ui.fight:Get() and NPC.IsChannellingAbility(hero) then
+			if run.in_airlock or backstage_open() or spot.active or run.task == "to_exit" or run.task == "backstage" or shared.dc_spotlight_active then
+				fight.bex_evade(hero, t, TAG, shared.dc_spotlight_active)
+			else
+				fight.bex_check_shriek_stop(hero, fight.enemies(hero, pos_b, 1190 + (NPC.GetCastRangeBonus(hero) or 0)), TAG, ext.enabled(), shared.danger_at)
+			end
+			return
+		elseif ui.fight:Get() and (NPC.IsChannellingAbility(hero) or fight.cm_field_active(hero)) then
 			fight.check_channel_stop(hero, TAG, ext.enabled(), shared.danger_at, spell_user_enabled)
+			if fight.cm_field_locks(hero) then return end
 		end
 	end
 	if alive and not globe and not wheels and not combo_held() and ui.fight:Get() and t >= (run.next_order or 0) and not PILOT.yielding(t)
 		and NPC.GetUnitName(hero):find("crystal_maiden", 1, true) and ui.exp_tactics:Get() and plates.cm_cycle(hero, t) then return end
-	if fight.aw_clone_tick and not globe and not run.in_airlock and not combo_held() and ui.fight:Get()
-		and (not alive or wheels or PILOT.yielding(t)) then
+	if fight.aw_clone_tick and not globe and not run.in_airlock and not combo_held() and ui.fight:Get() then
 		fight.aw_clone_tick(hero, TAG, ext.enabled(), PILOT.spell_ok, PILOT.brain_item_ok)
 	end
 	if fight.meteor_wait(hero, t) and not (run.in_airlock or backstage_open()) then shared.boss_active_at = os.clock() return end

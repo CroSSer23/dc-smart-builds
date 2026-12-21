@@ -8,20 +8,17 @@ function fight.can_heal(unit)
 	return true
 end
 
-function hb.oracle(hero, ctx, allow_fn)
-	local hx, hy = origin(hero)
+function hb.oracle_aid(hero, ctx, allow_fn)
 	local units = ctx.units
 	local fp = hb.find_ab(hero, {"oracle_false_promise_dc", "oracle_false_promise"}, allow_fn)
 	if fp and hb.ready_ok(hero, fp, ctx) then
-		local rng = hb.ab_range(hero, fp, 850)
-		local doomed = hb.lethal_ally(hero, rng, ctx, true)
+		local rng = hb.ab_range(hero, fp, 800)
+		local doomed = hb.lethal_ally(hero, rng, ctx, true, fp) or hb.urgent_lethal(hero, ctx, rng, false, fp)
 		if doomed then return hb.cast_tgt(fp, doomed, ctx) end
-		local ally = hb.best_ally(hero, rng, "hurt", units, 0.34)
-		local ahp = ally and (Entity.GetHealth(ally) / math.max(1, Entity.GetMaxHealth(ally))) or 1
-		if ally and ahp < 0.34 and not hb.protected(ally) then
-			return hb.cast_tgt(fp, ally, ctx)
-		elseif ctx.hp < 0.32 and not hb.protected(hero) and hb.enemies_in(units, hx, hy, 900) >= 1 then
-			return hb.cast_tgt(fp, hero, ctx)
+		if fight.has_relic(hero, "false_prophets_manuscripts") and ctx.hp < 0.49 and ctx.big and not hb.graved(hero) and not hb.promised(hero) then
+			for _, a in ipairs(hb.support_rows(hero, ctx)) do
+				if a.unit == hero and a.near >= 2 and a.drop >= 0.06 then return hb.cast_tgt(fp, hero, ctx) end
+			end
 		end
 	end
 	local t = GameRules.GetGameTime()
@@ -33,50 +30,58 @@ function hb.oracle(hero, ctx, allow_fn)
 	local fe = hb.find_ab(hero, {"oracle_fates_edict_dc", "oracle_fates_edict"}, allow_fn)
 	local heal = pf and hb.ready_ok(hero, pf, ctx)
 	local protect = fe and hb.ready_ok(hero, fe, ctx)
-	if heal or protect then
-		local er = heal and hb.ab_range(hero, pf, 850) or 0
-		local wr = protect and hb.ab_range(hero, fe, 700) or 0
-		local flint = hb.rlc(hero, "pyromancers_flint")
-		local reflect = protect and #units > 0 and hb.rlc(hero, "fatespinners_threads")
-		local ally, best, shield, need
-		for _, a in ipairs(hb.trows(hero, ctx)) do
-			local u = a.unit
-			local covered = hb.has_mod(u, "modifier_oracle_fates_edict") or hb.has_mod(u, "modifier_oracle_fates_edict_dc")
-			local promised = hb.has_mod(u, "modifier_oracle_false_promise") or hb.has_mod(u, "modifier_oracle_false_promise_dc")
-				or hb.has_mod(u, "modifier_oracle_false_promise_timer") or hb.has_mod(u, "modifier_oracle_false_promise_timer_dc")
-			local score = 1 - a.hp + math.min(0.18, a.drop * 0.65) + math.min(3, a.near) * 0.035
-			local recent = pend and pend.unit == u
-			if heal and a.d <= er + 40 and fight.can_heal(u) and (covered or promised) and (a.hp < 0.83 or promised or a.drop > 0.04) then
-				if not (flint and recent and a.hp > 0.54 and not promised and a.drop < 0.04) then
-					local sc = score + (promised and 0.8 or 0) + (a.hp < 0.27 and 0.45 or 0)
-					if not best or sc > best then ally, best = u, sc end
-				end
-			elseif protect and not covered and not recent and not promised and a.d <= wr + 40 then
-				local n = reflect and hb.enemies_in(units, a.x, a.y, 900) or 0
-				local pressure = a.near > 0 or a.drop >= 0.02
-				local paired = heal and a.d <= er and (NPC.GetMana(hero) or 0) >= (Ability.GetManaCost(fe) or 0) + (Ability.GetManaCost(pf) or 0)
-				if (a.hp < 0.74 and (pressure or ((paired or flint) and fight.can_heal(u)))) or (reflect and pressure and (n >= 3 or ctx.big)) then
-					local sc = score + math.min(n, 5) * 0.042 + (a.hp < 0.38 and 0.7 or 0)
-					if not need or sc > need then shield, need = u, sc end
-				end
+	if not heal and not protect then return false end
+	local er = heal and hb.ab_range(hero, pf, 850) or 0
+	local wr = protect and hb.ab_range(hero, fe, 700) or 0
+	local flint = fight.has_relic(hero, "pyromancers_flint")
+	local reflect = protect and #units > 0 and fight.has_relic(hero, "fatespinners_threads")
+	local ally, best, shield, need
+	for _, a in ipairs(hb.support_rows(hero, ctx)) do
+		local u = a.unit
+		local covered = hb.has_mod(u, "modifier_oracle_fates_edict") or hb.has_mod(u, "modifier_oracle_fates_edict_dc")
+		local promised = hb.promised(u)
+		local score = 1 - a.hp + math.min(0.18, a.drop * 0.65) + math.min(3, a.near) * 0.035
+		local recent = pend and pend.unit == u
+		if heal and a.d <= er + 40 and fight.can_heal(u) and (covered or promised) and (a.hp < 0.83 or promised or a.drop > 0.04) then
+			if not (flint and recent and a.hp > 0.54 and not promised and a.drop < 0.04) then
+				local sc = score + (promised and 0.8 or 0) + (a.hp < 0.27 and 0.45 or 0)
+				if not best or sc > best then ally, best = u, sc end
+			end
+		elseif protect and not covered and not recent and not promised and a.d <= wr + 40 then
+			local n = reflect and hb.enemies_in(units, a.x, a.y, 900) or 0
+			local pressure = a.near > 0 or a.drop >= 0.02
+			local paired = heal and a.d <= er and (NPC.GetMana(hero) or 0) >= (Ability.GetManaCost(fe) or 0) + (Ability.GetManaCost(pf) or 0)
+			if (a.hp < 0.74 and (pressure or ((paired or flint) and fight.can_heal(u)))) or (reflect and pressure and (n >= 3 or ctx.big)) then
+				local sc = score + math.min(n, 5) * 0.042 + (a.hp < 0.38 and 0.7 or 0)
+				if not need or sc > need then shield, need = u, sc end
 			end
 		end
-		if ally and (not shield or best >= need) then return hb.cast_tgt(pf, ally, ctx) end
-		if shield then
-			local ok, cp, inst = hb.cast_tgt(fe, shield, ctx)
-			if ok then hb.oracle_edict = {owner = hero, unit = shield, t = t} end
-			return ok, cp, inst
-		end
 	end
+	if ally and (not shield or best >= need) then return hb.cast_tgt(pf, ally, ctx) end
+	if shield then
+		local ok, cp, inst = hb.cast_tgt(fe, shield, ctx)
+		if ok then hb.oracle_edict = {owner = hero, unit = shield, t = t} end
+		return ok, cp, inst
+	end
+	return false
+end
+
+function hb.oracle(hero, ctx, allow_fn)
+	local sent, cp, inst = hb.oracle_aid(hero, ctx, allow_fn)
+	if sent then return sent, cp, inst end
+	local units = ctx.units
 	if #units == 0 then return false end
-	pend = hb.oracle_edict
+	local hx, hy = origin(hero)
+	local pend = hb.oracle_edict
+	local pf = hb.find_ab(hero, {"oracle_purifying_flames_dc", "oracle_purifying_flames"}, allow_fn)
+	local heal = pf and hb.ready_ok(hero, pf, ctx)
 	local rod = hb.find_ab(hero, {"oracle_rain_of_destiny_dc", "oracle_rain_of_destiny"}, allow_fn)
 	if rod and hb.ready_ok(hero, rod, ctx)
 		and not (pend and heal and (NPC.GetMana(hero) or 0) < (Ability.GetManaCost(rod) or 0) + (Ability.GetManaCost(pf) or 0)) then
 		local rng = hb.ab_range(hero, rod, 650)
-		local radius = hb.kvr(rod, 450, {"radius"})
+		local radius = hb.radius(rod, 650)
 		local reach = math.max(0, radius - 75)
-		local rows = hb.trows(hero, ctx)
+		local rows = hb.support_rows(hero, ctx)
 		local bx, by, bs
 		for _, a in ipairs(rows) do
 			if a.hp < 0.55 and a.d <= rng + reach and fight.can_heal(a.unit) then
@@ -96,11 +101,11 @@ function hb.oracle(hero, ctx, allow_fn)
 		end
 	end
 	local fend = hb.find_ab(hero, {"oracle_fortunes_end_dc", "oracle_fortunes_end"}, allow_fn)
-	if fend and not pend and hb.ready_ok(hero, fend, ctx) and hb.chanok(ctx, 250) and hb.can_channel(ctx) then
+	if fend and not pend and hb.ready_ok(hero, fend, ctx) and hb.chanok(ctx, 250) and hb.can_channel(ctx, 250) then
 		local rng = hb.ab_range(hero, fend, 850)
-		local radius = hb.kvr(fend, 400, {"radius"})
+		local radius = hb.radius(fend, 400)
 		local u = fight.kite_unit(ctx, fend, hx, hy, rng, radius)
-		if u and (hb.future_hits(units, u.x, u.y, radius, 0.35) >= (hb.rlc(hero, "wheel_of_fortune") and 2 or 3) or hb.eliteu(u)) then
+		if u and fight.volley_target(u) and (hb.future_hits(units, u.x, u.y, radius, 0.35) >= (fight.has_relic(hero, "wheel_of_fortune") and 2 or 3) or fight.elite(u)) then
 			return hb.cast_tgt(fend, u.npc, ctx)
 		end
 	end
@@ -111,7 +116,7 @@ function hb.oracle(hero, ctx, allow_fn)
 		local fid = ctx.focus and ctx.focus.npc
 		local pick, top
 		for _, u in ipairs(units) do
-			if u.npc and not u.immune and not u.attack_only and u.visible ~= false and (u.hp or 0) > 0 and u.hp <= damage * 0.65 then
+			if (u.hp or 0) > 0 and u.hp <= damage * 0.65 and fight.volley_target(u) and not Entity.IsDormant(u.npc) then
 				local d = dist(hx, hy, u.x, u.y)
 				local rank = (u.weight or 1) + (u.npc == fid and 0.6 or 0) - d * 0.0002
 				if d <= rng and (not top or rank > top) and hb.magic_finish(hero, u, damage, eta) then pick, top = u, rank end
@@ -121,3 +126,4 @@ function hb.oracle(hero, ctx, allow_fn)
 	end
 	return false
 end
+hb.SUPPORT.oracle = hb.oracle_aid

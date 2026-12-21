@@ -9,12 +9,12 @@ local group = menu.group(menu.service, "Run History")
 group:ForceLocalization(ru and "Забеги Self-Play" or "Self-Play runs")
 local enabled = group:Find("Local Run History") or group:Switch("Local Run History", true)
 enabled:ForceLocalization(ru and "Записывать забеги" or "Record runs")
-enabled:ToolTip(ru and "Локальный журнал dc_pilot_runs.jsonl. Причина смерти оценивается по последним событиям."
-	or "Local dc_pilot_runs.jsonl history. Death context is estimated from recent events.")
+enabled:ToolTip(__tipwrap(ru and "Локальный журнал dc_pilot_runs.jsonl. Причина смерти оценивается по последним событиям."
+	or "Local dc_pilot_runs.jsonl history. Death context is estimated from recent events."))
 local journal = group:Find("Verbose Journal") or group:Switch("Verbose Journal", true)
 journal:ForceLocalization(ru and "Подробный журнал решений" or "Verbose decision journal")
-journal:ToolTip(ru and "Пишет в dc_selfplay_trace.log цели, решения у выхода, итоги комнат и лавок."
-	or "Writes targets, exit decisions, room and shop summaries to dc_selfplay_trace.log.")
+journal:ToolTip(__tipwrap(ru and "Пишет в dc_selfplay_trace.log цели, решения у выхода, итоги комнат и лавок."
+	or "Writes targets, exit decisions, room and shop summaries to dc_selfplay_trace.log."))
 local status = group:Find("Run summary") or group:Label("Run summary")
 local detail = group:Find("Last death") or group:Label("Last death")
 local current, was_alive, last_hit, sample, next_read, next_result, my_hero, resume, gr_proxy, post_seen

@@ -125,7 +125,7 @@ menu:ForceLocalization(S.group)
 local ui = {}
 ui.comment = menu:Find("What went wrong") or menu:Input("What went wrong", "")
 ui.comment:ForceLocalization(S.comment)
-ui.comment:ToolTip(S.comment_tip)
+ui.comment:ToolTip(__tipwrap(S.comment_tip))
 
 local function status(text)
 	if ui.send then pcall(ui.send.ForceLocalization, ui.send, text) end

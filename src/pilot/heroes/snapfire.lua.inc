@@ -17,7 +17,13 @@ function hb.sf_cone(ctx, hx, hy, units, range, narrow, wide, speed, near, delay)
 	local best, n = hb.cone_aim(targets)
 	if best then return hx + math.cos(best) * (range - 1), hy + math.sin(best) * (range - 1), n end
 end
-function hb.sf_kisses(hero, units, ult)
+function fight.sf_ok(u)
+	local n = u.npc
+	return n ~= nil and u.visible ~= false and not (u.decoy or u.immune or u.attack_only or u.prio_destroy)
+		and Entities.Contains(n) and Entity.IsAlive(n) and not Entity.IsDormant(n) and (Entity.GetHealth(n) or 0) > 0
+		and not NPC.HasState(n, Enum.ModifierState.MODIFIER_STATE_INVULNERABLE)
+end
+function fight.kisses_aim(hero, units, ult, active)
 	local hx, hy = origin(hero)
 	local range = hb.ab_range(hero, ult, 2400)
 	local radius = special(ult, {"impact_radius", "radius"})
@@ -25,28 +31,44 @@ function hb.sf_kisses(hero, units, ult)
 	local atk = math.max(1, attack_damage(hero))
 	local pack, boss = {}, nil
 	for _, u in ipairs(units) do
-		if u.npc and u.visible ~= false and not (u.immune or u.attack_only or u.prio_destroy) then
+		if fight.sf_ok(u) then
 			local hp = math.min(u.hp or math.huge, Entity.GetHealth(u.npc))
-			local d = dist(hx, hy, u.x, u.y)
+			local x, y = origin(u.npc)
+			local d = dist(hx, hy, x, y)
 			local lead = math.min(1.05, 0.35 + d / 2600)
-			local x, y = u.x + (u.vx or 0) * lead, u.y + (u.vy or 0) * lead
+			x, y = x + (u.vx or 0) * lead, y + (u.vy or 0) * lead
 			local ahead = dist(hx, hy, x, y)
-			if hp > atk and d >= 620 and ahead >= 620 and ahead <= range then
+			if hp > (active and 0 or atk) and d >= 620 and ahead >= 620 and ahead <= range then
 				local p = {x = x, y = y, vx = 0, vy = 0, hull = u.hull or 24, weight = u.weight or 1}
 				pack[#pack + 1] = p
-				if u.big and hp > atk * 4 and NPC.IsBoss and NPC.IsBoss(u.npc) then boss = p end
+				if u.big and hp > atk * 4 and (fight.stage_name(u.name or "") or (NPC.IsBoss and NPC.IsBoss(u.npc))) then boss = p end
 			end
 		end
 	end
-	if #pack >= 5 then
-		local x, y, _, hits = fight.best_circle(hx, hy, pack, radius, range, 0)
-		if x and hits >= 5 and dist(hx, hy, x, y) >= 620 then return x, y end
+	local minimum = active and 2 or 5
+	if #pack >= minimum then
+		local x, y, _, hits = fight.best_circle(hx, hy, pack, radius, range, 0, nil, true)
+		if x and hits >= minimum and dist(hx, hy, x, y) >= 620 then return x, y end
 	end
 	if boss then return boss.x, boss.y end
 end
 function hb.snapfire(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
-	local units = ctx.units
+	local units = {}
+	for _, u in ipairs(ctx.units) do
+		if fight.sf_ok(u) then
+			local x, y = origin(u.npc)
+			local live = u
+			if x ~= u.x or y ~= u.y then
+				live = {}
+				for k, v in pairs(u) do live[k] = v end
+				live.x, live.y, live.hp = x, y, Entity.GetHealth(u.npc)
+				if (x - u.x) ^ 2 + (y - u.y) ^ 2 > 62500 then live.vx, live.vy = 0, 0 end
+			end
+			units[#units + 1] = live
+		end
+	end
+	if #units == 0 then return false end
 	local shred = hb.find_ab(hero, {"snapfire_lil_shredder", "snapfire_lil_shredder_dc"}, allow_fn)
 	if shred and hb.ready_ok(hero, shred, ctx) and not ctx.kiting then
 		local spread = hb.rlc(hero, "spread_shooter")
@@ -56,13 +78,13 @@ function hb.snapfire(hero, ctx, allow_fn)
 		if spread and n == 1 then
 			local atk = attack_damage(hero) * 2
 			for _, u in ipairs(units) do
-				if dist(u.x, u.y, hx, hy) <= reach and (hb.eliteu(u) or (u.hp or 0) > atk) then
+				if dist(u.x, u.y, hx, hy) <= reach and (fight.elite(u) or (u.hp or 0) > atk) then
 					useful = true
 					break
 				end
 			end
 		end
-		if n >= 1 and useful then return hb.cast_nt(shred, ctx) end
+		if n >= 1 and useful and not ctx.last_hit then return hb.cast_nt(shred, ctx) end
 	end
 	if (hb.has_mod(hero, "modifier_snapfire_lil_shredder_buff") or hb.has_mod(hero, "modifier_snapfire_lil_shredder_buff_dc"))
 		and not (ctx.hp < 0.58 and hb.rlc(hero, "sugarsnaps")) and not ctx.kiting
@@ -82,7 +104,7 @@ function hb.snapfire(hero, ctx, allow_fn)
 			local t = GameRules.GetGameTime()
 			local last = dragon and hb.shell
 			local hold = false
-			if last and last.hero == hero and t >= last.t and t - last.t < 1.10 and not ctx.kiting then
+			if last and last.hero == hero and t >= last.t and t - last.t < 1.10 and not (ctx.kiting or ctx.trapped) then
 				local sx, sy = x - hx, y - hy
 				hold = hits <= last.n and sx * last.dx + sy * last.dy > 0.86 * math.sqrt(sx * sx + sy * sy)
 					and hb.future_hits(units, hx, hy, 270, 0.12) == 0
@@ -125,7 +147,7 @@ function hb.snapfire(hero, ctx, allow_fn)
 	local ult = hb.find_ab(hero, {"snapfire_mortimer_kisses", "snapfire_mortimer_kisses_dc"}, allow_fn)
 	if ult and hb.ready_ok(hero, ult, ctx) and not ctx.kiting and ctx.hp >= 0.48
 		and (precious_ok(ctx) or hb.rlc(hero, "autocannon")) and hb.chanok(ctx, 460) and hb.can_channel(ctx, 460) then
-		local x, y = hb.sf_kisses(hero, units, ult)
+		local x, y = fight.kisses_aim(hero, units, ult, false)
 		if x then return hb.cast_pos(ult, x, y, ctx) end
 	end
 	return false

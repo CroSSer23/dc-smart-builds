@@ -18,7 +18,7 @@ function hb.vs_pulled(hero, ctx, t, phase, radius)
 	return false
 end
 function hb.vs_retreat(hero, ctx, step, hx, hy)
-	if not step or not hb.ready_ok(hero, step, ctx) then return false end
+	if not step or ctx.no_dash or ctx.exit_rush or ctx.boss_fight or ctx.dodge_pending or rd.shared.dc_spotlight_active or not hb.ready_ok(hero, step, ctx) then return false end
 	local cap = special(step, {"max_travel_distance"})
 	local d = math.min(580, hb.ab_range(hero, step, cap > 0 and cap or 900) - 35, cap > 0 and cap - 35 or 900)
 	if d < 300 then return false end
@@ -125,7 +125,7 @@ function hb.void_spirit(hero, ctx, allow_fn)
 	local units = ctx.units
 	local now = GameRules.GetGameTime()
 	local near = hb.enemies_in(units, hx, hy, 330)
-	local risk = near > 0 and (ctx.hp < 0.44 or (near >= 3 and ctx.hp < 0.60 and ctx.kiting))
+	local risk = near > 0 and (ctx.hp < 0.44 or (near >= 3 and ctx.hp < 0.60 and (ctx.trapped or ctx.kiting)))
 	local dis = hb.find_ab(hero, {"void_spirit_dissimilate", "void_spirit_dissimilate_dc"}, allow_fn)
 	local step = hb.find_ab(hero, {"void_spirit_astral_step", "void_spirit_astral_step_dc"}, allow_fn)
 	local phase = dis and special(dis, {"phase_duration"}) or 0
@@ -133,11 +133,11 @@ function hb.void_spirit(hero, ctx, allow_fn)
 	if phase <= 1.1 and hb.rlc(hero, "rift_aid_kit") then phase = phase + 1.5 end
 	local radius = dis and special(dis, {"damage_radius"}) or 0
 	if radius <= 0 then radius = 275 end
-	if risk then
+	if risk and not ctx.dodge_pending then
 		local ok, cp, inst = hb.vs_retreat(hero, ctx, step, hx, hy)
 		if ok then return ok, cp, inst end
 	end
-	if dis and (risk or hb.vs_pulled(hero, ctx, now, phase, radius)) and hb.ready_ok(hero, dis, ctx) then
+	if dis and not ctx.dodge_pending and (risk or hb.vs_pulled(hero, ctx, now, phase, radius)) and hb.ready_ok(hero, dis, ctx) then
 		local pull, plan = hb.void_pull
 		hb.void_pull = nil
 		if not risk and ctx.tag == "dc_selfplay" and pull.ab then
@@ -163,7 +163,7 @@ function hb.void_spirit(hero, ctx, allow_fn)
 			local dl = math.sqrt(dx * dx + dy * dy)
 			if dl >= 1 then
 				local nx, ny = dx / dl, dy / dl
-				local offset = dl >= 450 and 210 or 120
+				local offset = dl >= 450 and not ctx.boss_fight and 210 or 120
 				if dis and dl <= 490 and dl >= 180 and phase <= 1.2 and hb.ready_ok(hero, dis, ctx)
 					and (NPC.GetMana(hero) or 0) >= (Ability.GetManaCost(dis) or 0) + (Ability.GetManaCost(ar) or 0) then
 					offset = dl - 96
@@ -178,14 +178,14 @@ function hb.void_spirit(hero, ctx, allow_fn)
 			end
 		end
 	end
-	if dis and hb.ready_ok(hero, dis, ctx) then
+	if dis and not ctx.dodge_pending and hb.ready_ok(hero, dis, ctx) then
 		local n_d = hb.enemies_in(units, hx, hy, 450)
 		local count, elite = hb.contact(ctx, radius, fight.cast_delay(dis, 0.3) + phase)
 		if (ctx.hp < 0.48 and n_d >= 1) or count >= 3 or elite then
 			return hb.cast_nt(dis, ctx)
 		end
 	end
-	if step and not ctx.kiting and ctx.hp >= 0.44 and hb.ready_ok(hero, step, ctx) then
+	if step and not ctx.kiting and not ctx.dodge_pending and ctx.hp >= 0.44 and hb.ready_ok(hero, step, ctx) then
 		local cap = special(step, {"max_travel_distance"})
 		local rng = hb.ab_range(hero, step, cap > 0 and cap or 900)
 		if cap > 0 then rng = math.min(rng, cap) end

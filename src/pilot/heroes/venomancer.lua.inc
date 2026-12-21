@@ -11,7 +11,7 @@ function hb.vn_striker(hero, ctx, rng, locket)
 		local value = 0
 		for _, u in ipairs(ctx.units) do
 			local r = reach + (u.hull or 24) + 35
-			if not u.attack_only and (u.hp or 1) > 0 and u.visible ~= false and dist(x, y, u.x, u.y) <= r then
+			if not u.decoy and not u.attack_only and (u.hp or 1) > 0 and u.visible ~= false and dist(x, y, u.x, u.y) <= r then
 				local stays = dist(x, y, u.x + (u.vx or 0) * 0.45, u.y + (u.vy or 0) * 0.45) <= r
 				if attacking or stays then
 					local quality = (u.big or u.hero) and 1.35 or 1
@@ -111,9 +111,9 @@ function hb.vn_plague(hero, ctx, ult, units)
 	if radius < 150 or radius > 1200 then radius = 450 end
 	local best, score
 	for _, u in ipairs(units) do
-		local boss = u.big or u.hero
-		local elite = boss or hb.eliteu(u)
-		if dist(hx, hy, u.x, u.y) <= rng and not hb.has_mod(u.npc, "modifier_venomancer_noxious_plague_primary") then
+		local boss = ctx.boss_fight or u.big or u.hero
+		local elite = boss or fight.elite(u)
+		if fight.boss_target(ctx, u) and dist(hx, hy, u.x, u.y) <= rng and not hb.has_mod(u.npc, "modifier_venomancer_noxious_plague_primary") then
 			local n = hb.future_hits(units, u.x + (u.vx or 0) * 0.45, u.y + (u.vy or 0) * 0.45, radius, 0.45)
 			if boss or (elite and n >= 3) or n >= 4 then
 				local s = (boss and 40 or elite and 8 or 0) + math.min(n, 20) + (u == ctx.focus and 1 or 0)
@@ -128,6 +128,7 @@ function hb.venomancer(hero, ctx, allow_fn)
 	if not (hero and Entities.Contains(hero) and Entity.IsAlive(hero)) or ctx.hero ~= hero then return false end
 	local hx, hy = origin(hero)
 	local t = GameRules.GetGameTime()
+	local rush = ctx.exit_rush or ctx.dodge_only or ctx.dodge_pending
 	local function skill(name)
 		local ab = hb.find_ab(hero, {name, name .. "_dc"}, allow_fn)
 		if ab and hb.valid_ab(ab) and hb.ready_ok(hero, ab, ctx) then return ab end
@@ -137,16 +138,16 @@ function hb.venomancer(hero, ctx, allow_fn)
 		local rng = hb.ab_range(hero, kiss, 600)
 		local target, hp, cleanse = hb.aid(hero, ctx, rng, 0.80, special(kiss, {"strong_dispel"}) > 0)
 		if not cleanse and (not hp or hp >= 0.60) then
-			if ctx.dodge_only then return false end
+			if rush then return false end
 			local ally = hb.vn_striker(hero, ctx, rng, hb.rlc(hero, "serpent_locket"))
 			if ally then target = ally end
 		end
 		if target then return hb.cast_tgt(kiss, target, ctx) end
 	end
-	if ctx.dodge_only then return false end
+	if rush or ctx.last_hit then return false end
 	local units = {}
 	for _, u in ipairs(ctx.units) do
-		if u.npc and not u.immune and u.visible ~= false and not u.attack_only and not u.prio_destroy
+		if u.npc and not u.immune and not u.decoy and u.visible ~= false and not u.attack_only and not u.prio_destroy
 			and Entities.Contains(u.npc) and Entity.IsAlive(u.npc) and not Entity.IsDormant(u.npc) then
 			units[#units + 1] = u
 		end
@@ -164,8 +165,8 @@ function hb.venomancer(hero, ctx, allow_fn)
 		local x, y, _, hits = fight.best_line(hx, hy, units, radius > 0 and 2 * radius or 250, rng, speed > 0 and speed or 1200,
 			fight.cast_delay(gale, 0.1), ctx.focus)
 		local f = ctx.focus
-		local elite = f and not f.immune and hb.eliteu(f) and dist(hx, hy, f.x, f.y) <= rng
-		if x and (hits >= 2 or (hits == 1 and elite)) then
+		local elite = f and not f.immune and fight.elite(f) and dist(hx, hy, f.x, f.y) <= rng
+		if x and (hits >= 2 or (hits == 1 and (elite or ctx.trapped))) then
 			return hb.cast_pos(gale, x, y, ctx)
 		end
 	end

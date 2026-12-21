@@ -60,6 +60,7 @@ function fight.cast_spell(ability, ctx)
 		local name = Ability.GetName(ability)
 		if name == "ursa_earthshock" or name == "ursa_earthshock_dc" then return false end
 	end
+	if ctx.tag == "dc_selfplay" and (Ability.GetName(ability) or ""):find("^largo_") then return false end
 	if ctx.tag == "dc_selfplay" and ((ctx._brain_declined and fight.managed_spell(Ability.GetName(ability) or "") and fight.opt_on("dc_brain_only_ui")) or fight.hold_damage(ability, ctx)) then return false end
 	if ctx.boss_fight and not fight.boss_spell_ok(ctx, ability, fight.cast_delay(ability, 0)) then return false end
 	local info = fight.spell_info(ability)

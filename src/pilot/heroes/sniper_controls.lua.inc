@@ -8,11 +8,11 @@ local shared = __require("assets.dc_shared")
 local TEXT = {
 	en = {
 		group = "Sniper", enable = "Kill-Steal Captains",
-		enable_tip = "Auto-casts Assassinate on captains in range when it secures the kill (+3 agi stack).",
+		enable_tip = "With Training Scope, auto-casts Assassinate on captains in range when it secures the kill (+3 agi stack).",
 	},
 	ru = {
 		group = "Снайпер", enable = "Добивать капитанов",
-		enable_tip = "Сам даёт Assassinate в капитана, когда хватает урона (+3 ловкости за стак).",
+		enable_tip = "С Training Scope сам даёт Assassinate в капитана, когда хватает урона (+3 ловкости за стак).",
 	},
 }
 
@@ -25,29 +25,10 @@ menu:ForceLocalization(S.group)
 local ui = {}
 ui.enable = menu:Find("Assassinate Captains") or menu:Switch("Assassinate Captains", true, "\u{f05b}")
 ui.enable:ForceLocalization(S.enable)
-ui.enable:ToolTip(S.enable_tip)
+ui.enable:ToolTip(__tipwrap(S.enable_tip))
 
 local TAG = "dc_sniper"
-local ELITE = "modifier_dark_carnival_elite_"
 local next_check, last_cast = 0, -10
-
-local function worth(npc)
-	local name = NPC.GetUnitName(npc) or ""
-	if not NPC.IsConsideredHero(npc) or name:find("boss", 1, true) or name:find("automaton", 1, true) or name:find("roshan", 1, true) then return false, 1 end
-	local scale = 1
-	for _, m in ipairs(NPC.GetModifiers(npc) or {}) do
-		local mod = Modifier.GetName(m) or ""
-		if mod:sub(1, #ELITE) == ELITE then
-			if mod:find("counterspell", 1, true) then return false, 0 end
-			if mod:find("bulwark", 1, true) then scale = 0.25 end
-		end
-	end
-	return true, scale
-end
-
-local function shot_damage(hero, ability)
-	return NPC.GetTrueDamage(hero) + Ability.GetLevelSpecialValueFor(ability, "damage")
-end
 
 function sniper.OnUpdate()
 	local t = os.clock()
@@ -55,29 +36,31 @@ function sniper.OnUpdate()
 	next_check = t + 0.1
 	if not ui.enable:Get() or shared.sp_on or shared.in_airlock or Engine.GetLevelNameShort() ~= "camp" then return end
 	local hero = Heroes.GetLocal()
-	if not hero or NPC.GetUnitName(hero) ~= "npc_dota_hero_sniper" or not Entity.IsAlive(hero) then return end
+	if not hero or not Entity.IsAlive(hero) then return end
+	local name = NPC.GetUnitName(hero)
+	if name ~= "npc_dota_hero_sniper" and name ~= "npc_dota_hero_sniper_dc" then return end
 	local now = GameRules.GetGameTime()
-	if now < (shared.dodge_until or 0) or shared.globe_active(hero) or shared.cog_wheels(hero, now) then return end
-	if NPC.IsStunned(hero) or NPC.IsSilenced(hero) or NPC.IsChannellingAbility(hero) then return end
-	local ability = NPC.GetAbility(hero, "sniper_assassinate_dc")
+	if now < (shared.dodge_until or 0) or shared.dc_spotlight_active then
+		fight.sniper_evade(hero, now, TAG)
+		return
+	end
+	if shared.globe_active(hero) or shared.cog_wheels(hero, now) then return end
+	if fight.sniper_recheck(hero, now, TAG) then return end
+	if NPC.IsStunned(hero) or NPC.IsSilenced(hero) or NPC.IsChannellingAbility(hero) or not fight.has_relic(hero, "training_scope") then return end
+	local ability = NPC.GetAbility(hero, "sniper_assassinate_dc") or NPC.GetAbility(hero, "sniper_assassinate")
 	if not ability or Ability.GetLevel(ability) <= 0 or t - last_cast < 1 then return end
 	if Ability.IsInAbilityPhase(ability) or Ability.GetCooldown(ability) > 0 or not Ability.IsCastable(ability, NPC.GetMana(hero)) then return end
-	local range = Ability.GetCastRange(ability) + NPC.GetCastRangeBonus(hero)
-	local damage = shot_damage(hero, ability)
-	local best, best_hp
-	for _, npc in ipairs(NPCs.InRadius(Entity.GetAbsOrigin(hero), range, Entity.GetTeamNum(hero), Enum.TeamType.TEAM_ENEMY, true, true) or {}) do
-		if not NPC.IsHero(npc) and fight.hittable(npc)
-			and not (Enum.ModifierState.MODIFIER_STATE_UNSELECTABLE and NPC.HasState(npc, Enum.ModifierState.MODIFIER_STATE_UNSELECTABLE)) then
-			local ok, scale = worth(npc)
-			local hp = Entity.GetHealth(npc)
-			if ok and hp <= damage * scale * NPC.GetArmorDamageMultiplier(npc) * 0.9 and (not best or hp > best_hp) then
-				best, best_hp = npc, hp
-			end
+	local range = math.max(3000, Ability.GetCastRange(ability) or 0) + (NPC.GetCastRangeBonus(hero) or 0)
+	local units = {}
+	for _, u in ipairs(fight.enemies(hero, Entity.GetAbsOrigin(hero), range)) do
+		if not NPC.IsHero(u.npc) and fight.hittable(u.npc)
+			and not (Enum.ModifierState.MODIFIER_STATE_UNSELECTABLE and NPC.HasState(u.npc, Enum.ModifierState.MODIFIER_STATE_UNSELECTABLE)) then
+			units[#units + 1] = u
 		end
 	end
-	if not best then return end
-	Ability.CastTarget(ability, best, false, true, true, TAG)
-	last_cast = t
+	if #units == 0 then return end
+	local ctx = fight.i3_ctx(fight.context(hero, units, nil, TAG, true), {captains_only = true})
+	if fight.sniper_autocast(hero, ctx) then last_cast = t end
 end
 
 return sniper

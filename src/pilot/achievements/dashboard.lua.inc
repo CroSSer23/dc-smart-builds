@@ -52,13 +52,13 @@ ach_group:ForceLocalization(S.group)
 local ui = {}
 ui.souvenirs = ach_group:Find("Farm Souvenirs") or ach_group:Switch("Farm Souvenirs", false, "\u{f06b}")
 ui.souvenirs:ForceLocalization(S.souvenirs)
-ui.souvenirs:ToolTip(S.souvenirs_tip)
+ui.souvenirs:ToolTip(__tipwrap(S.souvenirs_tip))
 
 ui.relics = PAGES.moved_switch(ach_group, PAGES.group(PAGES.shop, "Auto-Buy"), "Farm Relics", false, "\u{f3a5}")
 ui.relics_hint = ach_group:Find("Relic Shop Hint") or ach_group:Label("Relic Shop Hint")
 pcall(ui.relics_hint.ForceLocalization, ui.relics_hint, S == TEXT.ru and "Фарм реликвий: Лавка → Авто-закуп" or "Farm Relics: Shop → Auto-Buy")
 ui.relics:ForceLocalization(S.relics)
-ui.relics:ToolTip(S.relics_tip)
+ui.relics:ToolTip(__tipwrap(S.relics_tip))
 
 if Config.ReadInt("dc_menu", "v2", 0) == 0 then
 	local old = PAGES.group(PAGES.fight, "Achievements")
@@ -103,9 +103,9 @@ pcall(ui.status_d5.ToolTip, ui.status_d5, S.status_d5_tip)
 ui.dump = ach_group:Find("Scan Achievements") or ach_group:Button("Scan Achievements", function() end)
 pcall(ui.dump.Icon, ui.dump, "\u{f002}")
 ui.dump:ForceLocalization(S.dump)
-ui.dump:ToolTip(S.dump_tip)
+ui.dump:ToolTip(__tipwrap(S.dump_tip))
 ui.import_legacy = ach_group:Find("Import Old Achievement Cache") or ach_group:Button("Import Old Achievement Cache", function() end)
-ui.import_legacy:ToolTip(S.import_tip)
+ui.import_legacy:ToolTip(__tipwrap(S.import_tip))
 local labelled_account, import_result
 
 local function sync_modes()

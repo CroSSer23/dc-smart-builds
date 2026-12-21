@@ -10,19 +10,19 @@ function hb.wr_shackle(hero, ab, ctx, hx, hy)
 	local fid = ctx.focus and ctx.focus.npc
 	local function value(u)
 		if not twine then return u.weight or 1 end
-		return (u.weight or 1) + (hb.eliteu(u) and 4 or 0.4)
+		return (u.weight or 1) + (fight.elite(u) and 4 or 0.4)
 	end
 	local best, rank = nil, -math.huge
 	for _, u in ipairs(ctx.units) do
 		local d = dist(hx, hy, u.x, u.y)
-		if u.npc and not u.immune and not u.attack_only and u.visible ~= false and d <= reach then
+		if u.npc and not u.immune and not u.attack_only and not u.decoy and u.visible ~= false and (u.hp or 1) > 0 and d <= reach then
 			local t = math.min(1.2, cp + d / (speed > 0 and speed or 1650))
 			local x, y = u.x + (u.vx or 0) * t, u.y + (u.vy or 0) * t
 			local dx, dy = x - hx, y - hy
 			local len = math.max(1, dist(hx, hy, x, y))
 			local score = value(u) + (u.npc == fid and 0.3 or 0)
 			for _, v in ipairs(ctx.units) do
-				if v ~= u and not (v.immune or v.attack_only) and v.visible ~= false then
+				if v ~= u and not (v.immune or v.attack_only or v.decoy) and v.visible ~= false and (v.hp or 1) > 0 then
 					local vx, vy = v.x + (v.vx or 0) * t - x, v.y + (v.vy or 0) * t - y
 					local gap = vx * vx + vy * vy
 					if gap > 1 and gap <= behind * behind and dx * vx + dy * vy >= edge * len * math.sqrt(gap) then
@@ -40,7 +40,7 @@ function hb.windrunner(hero, ctx, allow_fn)
 	local units = ctx.units
 	local wr = hb.find_ab(hero, {"windrunner_windrun_dc", "windrunner_windrun"}, allow_fn)
 	if wr and hb.ready_ok(hero, wr, ctx) then
-		local global_a = hb.has_mod(hero, "modifier_item_dark_carnival_relic_bladed_fletchettes")
+		local global_a = fight.has_relic(hero, "bladed_fletchettes")
 		if ctx.hp < 0.72 or ctx.kiting or hb.enemies_in(units, hx, hy, 400) >= 1 or (global_a and #units >= 2) then
 			return hb.cast_nt(wr, ctx)
 		end
@@ -66,44 +66,51 @@ function hb.windrunner(hero, ctx, allow_fn)
 	end
 	local ff = hb.find_ab(hero, {"windrunner_focusfire_dc", "windrunner_focusfire", "windranger_focusfire_dc", "windranger_focusfire",
 		"windrunner_focus_fire_dc", "windrunner_focus_fire", "windranger_focus_fire_dc", "windranger_focus_fire"}, allow_fn)
-	if ff and not ctx.kiting and hb.ready_ok(hero, ff, ctx) and not hb.has_mod(hero, "modifier_windrunner_focusfire") and precious_ok(ctx) then
+	if ff and not ctx.kiting and not ctx.dodge_pending and hb.ready_ok(hero, ff, ctx) and not hb.has_mod(hero, "modifier_windrunner_focusfire") and precious_ok(ctx) then
 		local rng = hb.ab_range(hero, ff, 600)
-		local boss
-		for _, u in ipairs(units) do
-			if u.npc and not u.immune and u.visible ~= false and NPC.IsBoss and NPC.IsBoss(u.npc) and dist(hx, hy, u.x, u.y) <= rng then
-				boss = u
-				break
-			end
-		end
 		local tteam = Ability.GetTargetTeam(ff) or 0
 		local can_whirl = has(tteam, TEAM_FRIENDLY_BIT) or hb.rlc(hero, "scattering_prism")
 		local fbig = ctx.focus and ctx.focus.big and not ctx.focus.immune
-		if can_whirl and not boss and not fbig and #units >= 3 and hb.enemies_in(units, hx, hy, fighting_range(ctx) + 150) >= 2 then
+		local boss
+		if not ctx.boss_fight then
+			for _, b in ipairs(units) do
+				if b.npc and not b.immune and b.visible ~= false and NPC.IsBoss and NPC.IsBoss(b.npc) and dist(hx, hy, b.x, b.y) <= rng then
+					boss = b
+					break
+				end
+			end
+		end
+		if can_whirl and not ctx.boss_fight and not boss and not fbig and #units >= 3 and hb.enemies_in(units, hx, hy, fighting_range(ctx) + 150) >= 2 then
 			return hb.cast_tgt(ff, hero, ctx)
 		end
-		local u = boss or fight.best_unit(hx, hy, units, rng, 0, ctx.focus, false)
-		if u and (u.big or u.hero or (u.hp or 0) >= attack_damage(hero) * 3.0) then
+		local u
+		if ctx.boss_fight then
+			if fight.boss_available(ctx.boss_u) and dist(hx, hy, ctx.boss_u.x, ctx.boss_u.y) <= rng then u = ctx.boss_u end
+		else
+			u = boss or fight.best_unit(hx, hy, units, rng, 0, ctx.focus, false)
+		end
+		if fight.volley_target(u, true) and (u.big or u.hero or (u.hp or 0) >= attack_damage(hero) * 3.0) then
 			return hb.cast_tgt(ff, u.npc, ctx)
 		end
 	end
 	local ps = hb.find_ab(hero, {"windrunner_powershot_dc", "windrunner_powershot"}, allow_fn)
-	if ps and hb.ready_ok(hero, ps, ctx) and ctx.hp >= 0.48 and hb.chanok(ctx, 320) and hb.can_channel(ctx) then
+	if ps and hb.ready_ok(hero, ps, ctx) and ctx.hp >= 0.48 and hb.chanok(ctx, 320) and hb.can_channel(ctx, 320) then
 		local sinew = hb.rlc(hero, "behemoths_sinew")
 		local speed = special(ps, {"arrow_speed"})
 		if speed <= 0 then speed = 3000 end
 		local range = special(ps, {"arrow_range"})
-		if range <= 0 then range = 2600 end
+		if range <= 0 then range = 3000 end
 		local radius = special(ps, {"arrow_width"})
 		if radius <= 0 then radius = 125 end
 		local prep = fight.cast_delay(ps, 0) + 1.0
 		local targets, pref, best_hp = {}, nil, math.huge
 		for _, u in ipairs(units) do
-			if u.npc and not u.immune and not u.attack_only and u.visible ~= false then
-				local dx, dy = hb.intercept(u, hx, hy, prep, speed, range)
-				if dx then
+			if fight.volley_target(u) then
+				local dx, dy, eta = hb.intercept(u, hx, hy, prep, speed, range)
+				if dx and fight.expected_health(u, Entity.GetHealth(u.npc), GameRules.GetGameTime(), eta) > 0 then
 					local p = {x = hx + dx, y = hy + dy, npc = u.npc, vx = 0, vy = 0, hull = u.hull or 24, weight = u.weight or 1}
 					targets[#targets + 1] = p
-					if sinew and hb.eliteu(u) and u.hp and u.hp < best_hp and u.hp <= math.max(1, Entity.GetMaxHealth(u.npc)) * 0.55 then
+					if sinew and fight.elite(u) and u.hp and u.hp < best_hp and u.hp <= math.max(1, Entity.GetMaxHealth(u.npc)) * 0.55 then
 						pref, best_hp = p, u.hp
 					end
 				end

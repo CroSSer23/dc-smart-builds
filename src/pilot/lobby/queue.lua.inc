@@ -57,14 +57,14 @@ g:ForceLocalization(S.group)
 local ui = {}
 ui.enable = g:Find("Enable") or g:Switch("Enable", false, "\u{f002}")
 ui.enable:ForceLocalization(S.enable)
-ui.enable:ToolTip(S.enable_tip)
+ui.enable:ToolTip(__tipwrap(S.enable_tip))
 ui.levels = g:Find("Difficulties") or g:MultiCombo("Difficulties", LEVELS, {LEVELS[4]})
 ui.levels:Icon("\u{f005}")
 ui.levels:ForceLocalization(S.levels)
-ui.levels:ToolTip(S.levels_tip)
+ui.levels:ToolTip(__tipwrap(S.levels_tip))
 ui.accept = g:Find("Auto Accept") or g:Switch("Auto Accept", true, "\u{f00c}")
 ui.accept:ForceLocalization(S.accept)
-ui.accept:ToolTip(S.accept_tip)
+ui.accept:ToolTip(__tipwrap(S.accept_tip))
 ui.status = g:Find("Status") or g:Label("Status")
 
 local st = {now = 0, next_tick = 0, next_queue = 0, next_accept = 0, searching = false, owned = false, fresh = false, recv_seen = {}, status = S.st.off}

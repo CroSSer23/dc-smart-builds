@@ -1,12 +1,12 @@
 function hb.mars_bulwark(hero, ctx, allow_fn)
 	local bul = hb.find_ab(hero, {"mars_bulwark_dc", "mars_bulwark"}, allow_fn)
-	if not bul or not ready(hero, bul) or not hb.rlc(hero, "legion_standard") then return false end
+	if not bul or not ready(hero, bul) then return false end
 	local beh = hb.ab_beh(bul)
 	if not (has(beh, B_TOGGLE) or has(beh, B_POINT) or has(beh, B_NO_TARGET)) then return false end
 	local hx, hy = origin(hero)
 	local is_on = (Ability.GetToggleState and Ability.GetToggleState(bul)) or hb.has_mod(hero, "modifier_mars_bulwark_active")
 		or hb.has_mod(hero, "modifier_mars_bulwark_active_dc")
-	local want = not ctx.kiting and ctx.hp >= 0.36 and hb.enemies_in(ctx.units, hx, hy, 640) >= 1
+	local want = hb.rlc(hero, "legion_standard") and not ctx.kiting and ctx.hp >= 0.36 and hb.enemies_in(ctx.units, hx, hy, 640) >= 1
 	if (want and true or false) == (is_on and true or false) then return false end
 	local now = GameRules.GetGameTime()
 	if now < (hb.bul_t or -99) then hb.bul_t = nil end
@@ -34,10 +34,10 @@ function hb.mars(hero, ctx, allow_fn)
 	local okb, cpb, instb = hb.mars_bulwark(hero, ctx, allow_fn)
 	if okb then return okb, cpb, instb end
 	local arena = hb.find_ab(hero, {"mars_arena_of_blood_dc", "mars_arena_of_blood"}, allow_fn)
-	if arena and not ctx.kiting and hb.ready_ok(hero, arena, ctx) and precious_ok(ctx) then
+	if arena and not ctx.dodge_pending and not ctx.kiting and hb.ready_ok(hero, arena, ctx) and precious_ok(ctx) then
 		local rng = hb.ab_range(hero, arena, 450)
 		local rad = hb.radius(arena, 520)
-		local x, y, sc, hits = fight.best_circle(hx, hy, units, rad, rng, 0.35, ctx.focus)
+		local x, y, sc, hits = fight.best_circle(hx, hy, units, rad, rng, 0.35, ctx.focus, true)
 		if x and (hits >= 4 or sc >= 3.8) and hb.future_hits(units, x, y, rad, 0.65) >= math.min(3, hits) then
 			return hb.cast_pos(arena, x, y, ctx)
 		end

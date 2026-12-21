@@ -25,7 +25,7 @@
 					blocker, bd = u, ud
 				end
 			end
-			if blocker and ready then
+			if blocker and ready and not fight.largo_active(hero) then
 				set_task("to_exit")
 				local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, blocker.npc)
 				if issued ~= true or redirected then return true end
@@ -262,7 +262,7 @@
 				return true
 			end
 			return move(tx, ty, "approach")
-		elseif d <= range + (nearest.hull or 24) + 55 and nearest.visible ~= false and ready then
+		elseif d <= range + (nearest.hull or 24) + 55 and nearest.visible ~= false and ready and not fight.largo_active(hero) then
 			set_task("fight")
 			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, nearest.npc)
 			if issued ~= true or redirected then return true end

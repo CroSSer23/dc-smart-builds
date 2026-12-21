@@ -29,6 +29,7 @@ function ext.on_order(src, data)
 	if data.npc and data.npc ~= hero then return end
 	local lp = Players.GetLocal()
 	if data.player and lp and data.player ~= lp then return end
+	if src == "prep" and id ~= TAG and id ~= "dc_combo" and not ext.dodge_ids[id] and data.ability then fight.manual_chakram(data.ability) end
 
 	local ord = data.order
 	local t = now()

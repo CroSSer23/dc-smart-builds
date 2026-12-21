@@ -1,11 +1,21 @@
+function hb.kez_ult_contact(ctx, ab, x, y, radius, delay)
+	if not ctx.boss_fight or ctx.hp < 0.45 then return true end
+	local b = ctx.boss_u
+	if not fight.boss_available(b) then return false end
+	local r = special(ab, {"radius", "aoe_radius", "blind_radius"})
+	if r < 100 then r = radius end
+	return dist(x, y, b.x + (b.vx or 0) * delay, b.y + (b.vy or 0) * delay) <= r
+end
 function hb.kez(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
 	local t = GameRules.GetGameTime()
-	local rdance = hb.find_ab(hero, {"kez_raptor_dance", "kez_raptor_dance_dc"}, allow_fn)
+	local rdance = hb.find_ab(hero, {"kez_raptor_dance_dc", "kez_raptor_dance"}, allow_fn)
 	if rdance and hb.ready_ok(hero, rdance, ctx) and precious_ok(ctx) then
-		local n_rd, el_rd = hb.contact(ctx, hb.radius(rdance, 425), fight.cast_delay(rdance, 0))
-		if n_rd >= 3 or (el_rd and n_rd >= 1) or (n_rd >= 1 and ctx.hp < 0.38) then
+		local cpd = fight.cast_delay(rdance, 1)
+		local n_rd, el_rd = hb.contact(ctx, hb.radius(rdance, 425), cpd)
+		if not ctx.dodge_pending and (n_rd >= 3 or el_rd or (n_rd >= 1 and ctx.hp < 0.38))
+			and hb.kez_ult_contact(ctx, rdance, hx, hy, 425, cpd) then
 			return hb.cast_nt(rdance, ctx)
 		end
 	end
@@ -17,31 +27,56 @@ function hb.kez(hero, ctx, allow_fn)
 		end
 	end
 	local gclaw = hb.find_ab(hero, {"kez_grappling_claw"}, allow_fn)
-	if gclaw and hb.ready_ok(hero, gclaw, ctx) and ctx.hp >= 0.40 and not ctx.kiting then
+	if gclaw and hb.ready_ok(hero, gclaw, ctx) and ctx.hp >= 0.40 and not ctx.kiting and not ctx.trapped and not ctx.dodge_pending and not ctx.exit_rush then
 		local rng = hb.ab_range(hero, gclaw, 800)
-		local kraw = hb.has_mod(hero, "modifier_item_dark_carnival_relic_kraws_old_faithful")
-		local u = fight.best_unit(hx, hy, units, rng, 0, ctx.focus, false)
-		if u and dist(hx, hy, u.x, u.y) >= (kraw and 155 or 220) and not hb.unsafe(ctx, u.x, u.y) and hb.enemies_in(units, u.x, u.y, 350) < 4
-			and fight.safe_dash(ctx, u.x, u.y, false, fight.cast_delay(gclaw, 0) + dist(hx, hy, u.x, u.y) / 1800) then
-			return hb.cast_tgt(gclaw, u.npc, ctx)
+		local kraw = fight.has_relic(hero, "kraws_old_faithful")
+		local speed = special(gclaw, {"grapple_speed"})
+		local cp = fight.cast_delay(gclaw, 0)
+		local best, top
+		for _, u in ipairs(units) do
+			local d = dist(hx, hy, u.x, u.y)
+			local score = (u.weight or 1) + (u == ctx.focus and 1 or 0) - d * 0.0002
+			if d >= (kraw and 155 or 220) and d <= rng and (not top or score > top)
+				and fight.volley_target(u) and fight.live_target(hero, u.npc)
+				and not hb.unsafe(ctx, u.x, u.y) and hb.enemies_in(units, u.x, u.y, 350) < 4
+				and fight.safe_dash(ctx, u.x, u.y, false, cp + d / (speed > 0 and speed or 1800)) then
+				best, top = u, score
+			end
 		end
+		if best then return hb.cast_tgt(gclaw, best.npc, ctx) end
 	end
 	local kkat = hb.find_ab(hero, {"kez_kazurai_katana"}, allow_fn)
 	if kkat and hb.ready_ok(hero, kkat, ctx) and has(hb.ab_beh(kkat), B_UNIT) then
-		local u = fight.best_unit(hx, hy, units, 300, 0, ctx.focus, false)
+		local u = fight.best_unit(hx, hy, units, hb.ab_range(hero, kkat, 200), 0, ctx.focus, false)
 		if u and (u.big or u.hero or (u.hp or 0) > attack_damage(hero) * 2.0) then
 			return hb.cast_tgt(kkat, u.npc, ctx)
 		end
 	end
-	local rveil = hb.find_ab(hero, {"kez_ravens_veil", "kez_ravens_veil_dc"}, allow_fn)
-	if rveil and hb.ready_ok(hero, rveil, ctx) and (precious_ok(ctx) or ctx.hp < 0.45) then
-		if hb.enemies_in(units, hx, hy, 650) >= 2 or ctx.hp < 0.45 then
+	if fight.has_relic(hero, "adepts_talon") then
+		local shodo = hb.find_ab(hero, {"kez_shodo_sai"}, allow_fn)
+		if shodo and hb.ready_ok(hero, shodo, ctx) then
+			local n_close = hb.enemies_in(units, hx, hy, 420)
+			if (ctx.hp < 0.56 and n_close >= 1) or n_close >= 3 then
+				local near = fight.nearest(hx, hy, units)
+				if near and has(hb.ab_beh(shodo), B_POINT) then
+					return hb.cast_pos(shodo, near.x, near.y, ctx)
+				elseif has(hb.ab_beh(shodo), B_NO_TARGET) then
+					return hb.cast_nt(shodo, ctx)
+				end
+			end
+		end
+	end
+	local rveil = hb.find_ab(hero, {"kez_ravens_veil_dc", "kez_ravens_veil"}, allow_fn)
+	local shawk = fight.has_relic(hero, "shadowhawks_charm")
+	if rveil and hb.ready_ok(hero, rveil, ctx) and (precious_ok(ctx) or ctx.hp < 0.45 or shawk) then
+		if ctx.hp < 0.45 or (hb.kez_ult_contact(ctx, rveil, hx, hy, 650, fight.cast_delay(rveil, 0))
+			and (ctx.boss_fight or hb.enemies_in(units, hx, hy, 650) >= (shawk and 1 or 2))) then
 			return hb.cast_nt(rveil, ctx)
 		end
 	end
 	local frush = hb.find_ab(hero, {"kez_falcon_rush"}, allow_fn)
 	if frush and hb.ready_ok(hero, frush, ctx) then
-		if hb.enemies_in(units, hx, hy, 600) >= 1 then
+		if not ctx.kiting and hb.future_hits(units, hx, hy, 600, 0.3) >= 1 then
 			return hb.cast_nt(frush, ctx)
 		end
 	end
@@ -53,7 +88,8 @@ function hb.kez(hero, ctx, allow_fn)
 	end
 	local sw = hb.find_ab(hero, {"kez_switch_weapons"}, allow_fn)
 	local st_t = hb.stance_t or -99
-	if sw and hb.ready_ok(hero, sw, ctx) and (t < st_t or t - st_t >= 2.2) and hb.enemies_in(units, hx, hy, 750) >= 1 then
+	if sw and not ctx.dodge_pending and not hb.has_mod(hero, "modifier_kez_falcon_rush_buff") and hb.ready_ok(hero, sw, ctx)
+		and (t < st_t or t - st_t >= 2.2) and hb.enemies_in(units, hx, hy, 750) >= 1 then
 		local ok_sw, cp_sw, in_sw = hb.cast_nt(sw, ctx)
 		if ok_sw then hb.stance_t = t end
 		return ok_sw, cp_sw, in_sw

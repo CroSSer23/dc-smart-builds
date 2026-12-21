@@ -34,8 +34,8 @@ local eval = assert(load(
 	cut("function hb.magic_hit(", "function hb.cone_aim(") ..
 	cut("function hb.mu_rico(", "function hb.hoodwink(") ..
 	cut("function hb.aw_clone_order(", "function hb.aw_clone_mark_cast(") ..
-	cut("function hb.arc_warden_micro_clone(", "function fight.aw_clone_tick(") ..
-	cut("function hb.arc_warden(", "hb.DISPATCH.arc_warden") ..
+	cut("function hb.aw_friendly_flux(", "function fight.aw_heal(") ..
+	cut("function hb.aw_cast_flux(", "function hb.arc_warden(") ..
 	cut("local function inv_eval_cast(", "function fight.invoker_auto_orbs(") ..
 	"return inv_eval_cast", "heroes", "t", env))()
 
@@ -125,28 +125,30 @@ end
 do
 	local u, flux = unit(300), {}
 	local ctx = {units={u},hp=0.5}
-	hb.find_ab = function(_,names) if names[1] == "arc_warden_flux_dc" then return flux end end
 	local team = 1
 	env.Ability.GetTargetTeam = function() return team end
 	env.Ability.GetName = function() return "arc_warden_flux_dc" end
 	hb.cast_tgt = function(_,target) return target end
 	fight.kite_unit = function() return u end
-	fight.can_heal = no
-	assert(not hb.arc_warden(hero,ctx))
+	hb.aid_target = function() return nil end
+	local function cast() return hb.aw_cast_flux(hero, flux, 0, 0, u, 300, false, ctx, 10) end
+	assert(not cast())
 	for _, mask in ipairs({0, 2, 3}) do
 		team = mask
-		assert(hb.arc_warden(hero,ctx) == u.npc)
+		assert(cast() == u.npc)
 	end
-	fight.can_heal = yes
+	hb.aid_target = function() return hero end
+	hb.aw_needs_flux = yes
 	for _, mask in ipairs({0, 1, 3}) do
 		team = mask
-		assert(hb.arc_warden(hero,ctx) == hero)
+		assert(cast() == hero)
 	end
 	team = 2
-	assert(hb.arc_warden(hero,ctx) == u.npc)
+	assert(cast() == u.npc)
 
 	local clone, marks, busy, orders, accepted = {}, 0, 0, 0, false
 	ctx.player = {}
+	fight.ward_lethal, fight.live_target = no, yes
 	env.Enum = {PlayerOrderIssuer={DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY=1}, UnitOrder={DOTA_UNIT_ORDER_CAST_TARGET=6}}
 	env.Vector = function() return {} end
 	env.Player = {PrepareUnitOrders=function(_, _, target, _, ab)
@@ -164,17 +166,8 @@ do
 	assert(order() == true and marks == 1 and busy == 1)
 	accepted = true
 	assert(order() == true and marks == 2 and busy == 2)
-	fight.heroes = function() return {clone} end
-	fight.best_unit = function() return u end
-	hb.aw_is_my_double, hb.aw_clone_in_cast_phase, hb.aw_clone_use_items = yes, no, no
-	env.NPC.IsStunned, env.NPC.HasState, env.__hero_channel_like = no, no, no
-	env.ready, env.Ability.IsCastable = yes, yes
-	for _, mask in ipairs({1, 0, 2, 3}) do
-		team, orders = mask, 0
-		hb.clone_micro_t, hb.clone_atk_t = -99, 10
-		assert(hb.arc_warden_micro_clone(hero, ctx))
-		assert(orders == (mask == 1 and 0 or 1), mask)
-	end
+	ctx.allow_spell = no
+	assert(order() == false and marks == 2 and orders == 3)
 end
 
 print("Muerta, Invoker and Arc Warden OK")

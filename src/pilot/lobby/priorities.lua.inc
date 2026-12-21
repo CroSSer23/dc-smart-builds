@@ -93,7 +93,7 @@ do
 	ui.heroes = pick_group:Find("Heroes") or pick_group:MultiSelect("Heroes", list, false)
 	ui.heroes:Icon("\u{f0c0}")
 	ui.heroes:ForceLocalization(S.heroes)
-	ui.heroes:ToolTip(S.heroes_tip)
+	ui.heroes:ToolTip(__tipwrap(S.heroes_tip))
 end
 
 local gc = {

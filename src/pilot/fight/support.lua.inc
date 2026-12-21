@@ -147,20 +147,8 @@ function fight.support_idle(hero, ctx, allow_fn)
 	hb.observe_team(hero)
 	return fn(hero, ctx, allow_fn)
 end
-function fight.aw_hold(hero, units)
-	local f = hb.aw_field
-	local t = GameRules.GetGameTime()
-	if not f or t < f.t or t - f.t > f.dur then return false end
-	if not (hb.has_mod(hero, "modifier_arc_warden_magnetic_field_attack_speed") or hb.has_mod(hero, "modifier_arc_warden_magnetic_field_dc_attack_speed")) then return false end
-	local hx, hy = origin(hero)
-	if dist(hx, hy, f.x, f.y) > f.r - 40 then return false end
-	local atk = (NPC.GetAttackRange(hero) or 600) + 40
-	local tgt = false
-	for _, u in ipairs(units) do
-		if dist(f.x, f.y, u.x, u.y) <= f.r + 10 then return false end
-		if dist(hx, hy, u.x, u.y) <= atk then tgt = true end
-	end
-	return tgt
+function fight.aw_hold(hero, units, t)
+	return hb.aw_hold(hero, units, t)
 end
 function hb.unsafe(ctx, x, y)
 	local f = ctx.danger_fn or rd.shared.danger_at

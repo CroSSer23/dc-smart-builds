@@ -44,10 +44,10 @@ if not key_g then
 end
 local dkey_w = key_g:Find("Dodger Key") or key_g:Bind("Dodger Key", Enum.ButtonCode.KEY_NONE, "\u{f3ed}")
 dkey_w:ForceLocalization(T("Клавиша доджера", "Dodger key"))
-dkey_w:ToolTip(T("Включает и выключает доджер Umbrella (Dark Carnival → Доджер). В режиме «Свой» включает и выключает свой доджер", "Turns the Umbrella dodger on and off (Dark Carnival → Dodger). In Custom mode toggles the custom dodger"))
+dkey_w:ToolTip(__tipwrap(T("Включает и выключает доджер Umbrella (Dark Carnival → Доджер). В режиме «Свой» включает и выключает свой доджер", "Turns the Umbrella dodger on and off (Dark Carnival → Dodger). In Custom mode toggles the custom dodger")))
 local dmode_w = key_g:Find("Dodger Mode") or key_g:Combo("Dodger Mode", {T("Umbrella (встроенный)", "Umbrella (built-in)"), T("Свой (by vovchikscripts & sawwex)", "Custom (by vovchikscripts & sawwex)")}, 0)
 dmode_w:ForceLocalization(T("Режим доджера", "Dodger mode"))
-dmode_w:ToolTip(T("Свой: бот сам уклоняется, доджер Umbrella держится выключенным, пока бот играет", "Custom: the bot dodges itself and keeps Umbrella's dodger off while it plays"))
+dmode_w:ToolTip(__tipwrap(T("Свой: бот сам уклоняется, доджер Umbrella держится выключенным, пока бот играет", "Custom: the bot dodges itself and keeps Umbrella's dodger off while it plays")))
 shared.dodger_custom = function() return dmode_w:Get() == 1 and not shared.dodger_custom_off end
 local DODGE_PATHS = {
 	{"Miscellaneous", "Other", "Dark Carnival", "Main", "Dodger", "Enable Dodger"},

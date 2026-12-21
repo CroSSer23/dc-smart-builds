@@ -58,7 +58,8 @@ local env = {
 	os = {clock = function() return clock end, time = function() return 1000 end},
 	Log = {Write = noop}, Enum = {}, string = string, table = table, math = math,
 	ipairs = ipairs, next = next, pairs = pairs, type = type, tonumber = tonumber,
-	tostring = tostring, select = select, pcall = pcall, error = error, assert = assert
+	tostring = tostring, select = select, pcall = pcall, error = error, assert = assert,
+	__tipwrap = function(s) return s end
 }
 local tg, ui, auth, gc, invite, difficulty, match, remove, roster, send_invite = assert(load(fragment, "party", "t", env))()
 local function step(delta)

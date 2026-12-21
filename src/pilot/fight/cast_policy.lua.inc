@@ -18,6 +18,34 @@ local function mark(ability)
 		end
 		om.left = math.max(0, math.min(om.left, NPC.GetMana(owner) or 0) - math.max(0, Ability.GetManaCost(ability) or 0))
 	end
+	if ok_o and owner and (fight.last_cast_nm or ""):find("nothl_projection", 1, true) and not fight.last_cast_nm:find("_end", 1, true) then
+		fight.nothl = {idx = Entity.GetIndex(owner), at = t, ab = ability}
+	end
+end
+
+function fight.nothl_recent(hero)
+	local s = fight.nothl
+	if not s or not hero or s.idx ~= Entity.GetIndex(hero) then return false end
+	local dt = GameRules.GetGameTime() - s.at
+	if dt < 0 or dt > 13 or not Entities.Contains(s.ab) then return false end
+	return Ability.IsHidden(s.ab) or (Ability.GetCooldown(s.ab) or 0) > 0
+end
+
+function fight.nothl_on(hero)
+	if not fight.nothl_recent(hero) then return false end
+	local s = fight.nothl
+	local f = cur_frame()
+	if s.f == f then return s.v end
+	local v = false
+	for _, m in ipairs(NPC.GetModifiers(hero) or {}) do
+		if (Modifier.GetName(m) or ""):find("nothl", 1, true) then v = true break end
+	end
+	if not v then
+		local e = NPC.GetAbility(hero, "dazzle_nothl_projection_end_dc") or NPC.GetAbility(hero, "dazzle_nothl_projection_end")
+		v = e ~= nil and not Ability.IsHidden(e)
+	end
+	s.f, s.v = f, v
+	return v
 end
 
 local SINGLE_OK = {"plague_ward", "land_mines", "sticky_bomb", "the_calling", "frogstomp", "shrapnel", "ion_shell", "counter_helix"}
@@ -50,7 +78,7 @@ function fight.spell_silenced(hero)
 end
 
 local function ready(hero, ability)
-	if not ability or Ability.GetLevel(ability) <= 0 or Ability.IsHidden(ability) then return false end
+	if not ability or Ability.GetLevel(ability) <= 0 or Ability.IsHidden(ability) or fight.nothl_on(hero) then return false end
 	if not (Ability.GetName(ability) or ""):find("^item_") and fight.spell_silenced(hero) then return false end
 	if fight.channel_unsafe(hero) and has(Ability.GetBehavior(ability) or 0, 128) then return false end
 	if not Ability.IsCastable(ability, fight.order_mana(hero)) then return false end

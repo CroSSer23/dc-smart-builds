@@ -38,6 +38,24 @@ function PILOT.brain_item_ok(item)
 end
 
 function fight_step(hero, units, on_the_move, no_attack, opts)
+	if fight.nothl_recent(hero) and fight.nothl.logged ~= fight.nothl.at and GameRules.GetGameTime() - fight.nothl.at >= 1 then
+		fight.nothl.logged = fight.nothl.at
+		local p = Entity.GetAbsOrigin(hero)
+		local pid = Player.GetPlayerID(Players.GetLocal())
+		local mods, near = {}, {}
+		for _, m in ipairs(NPC.GetModifiers(hero) or {}) do mods[#mods + 1] = Modifier.GetName(m) end
+		for _, u in ipairs(fight.world()) do
+			if u ~= hero and Entity.GetTeamNum(u) == Entity.GetTeamNum(hero) and (Entity.GetAbsOrigin(u) - p):Length2D() < 1500 then
+				near[#near + 1] = (NPC.GetUnitName(u) or "?") .. (NPC.IsControllableByPlayer(u, pid) and "*" or "") .. (NPC.IsIllusion(u) and "i" or "")
+			end
+		end
+		local e = NPC.GetAbility(hero, "dazzle_nothl_projection_end_dc") or NPC.GetAbility(hero, "dazzle_nothl_projection_end")
+		log("nothl", string.format("@%.0f,%.0f stun=%s end=%s on=%s", p.x, p.y, tostring(NPC.IsStunned(hero)), e and tostring(not Ability.IsHidden(e)) or "nil", tostring(fight.nothl_on(hero))), table.concat(mods, ","), table.concat(near, ","))
+	end
+	if fight.nothl_on(hero) then
+		run.next_order = now() + 0.15
+		return true
+	end
 	local hx, hy = fight.origin(hero)
 	local plan_entry = HERO_PLAN[hero_key(hero)]
 	local is_caster = not (plan_entry and plan_entry.attacker)
@@ -63,10 +81,19 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	ctx.trapped = opts.trapped == true
 	ctx.no_dash = opts.no_dash == true
 	ctx.exit_rush = opts.exit_rush == true
+	ctx.dodge_pending = shared.dc_dodger_pending and true or false
+	ctx.chain_escape = opts.chain_escape == true and not ctx.no_dash and not ctx.dodge_pending
+	local hkl = hero_key(hero):lower()
+	ctx.auto_cycle = hkl:find("crystal_maiden", 1, true) ~= nil and ui.items:Get() and ui.exp_tactics:Get() and not fight.has_relic(hero, "arctic_coat") and not ctx.exit_rush and not ctx.dodge_pending
+	if hkl:find("mirana", 1, true) then
+		local tm = now()
+		ctx.leap_hold = run.task == "to_exit" or run.task == "backstage" or run.task == "evade" or run.task == "regroup" or run.task == "breakout"
+			or tm < (shared.dodge_until or 0) + 0.4 or (shared.dodge_resume_at ~= nil and tm - shared.dodge_resume_at < 0.65)
+	end
 	ctx.allow_spell, ctx.allow_item = spell_user_enabled, PILOT.brain_item_ok
 	fight.micro_summons(hero, ctx)
 	local largo_state, largo_cp
-	if hero_key(hero):lower():find("largo", 1, true) ~= nil and fight.largo_step then
+	if hkl:find("largo", 1, true) ~= nil and not fight.largo_between_rounds(run) then
 		largo_state, largo_cp = fight.largo_step(hero, ctx)
 		if largo_state == "basic" then
 			run.next_order = now() + math.max(0.28, (largo_cp or 0.25) + 0.14)
@@ -80,9 +107,10 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		end
 	end
 	local largo_in_song = (largo_state == "songmode")
-	local hkl = hero_key(hero):lower()
 	local is_invoker = hkl:find("invoker", 1, true) ~= nil
 	local is_bex = hkl:find("bex", 1, true) ~= nil
+	local is_arc = hkl:find("arc_warden", 1, true) ~= nil
+	local ship = fight.kk_ship_pending(hero, TAG)
 	if is_invoker and fight.invoker_step then
 		local inv_state, inv_cp = fight.invoker_step(hero, ctx)
 		if inv_state == "cast" then
@@ -91,10 +119,23 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			return true
 		end
 	end
+	if ui.items:Get() and hkl:find("legion_commander", 1, true) then
+		local _, harp_cp = fight.legion_items(hero, ctx, spell_user_enabled)
+		if harp_cp then
+			run.next_order = now() + harp_cp + 0.10
+			run.last_move = nil
+			run.mv = nil
+			return true
+		end
+	end
+	if is_arc and ui.items:Get() then
+		fight.i3_ctx(ctx)
+		fight.arc_warden_burst_items(hero, ctx)
+	end
 	if ui.items:Get() then
 		for _, item in ipairs(fight.items_in_order(hero, allowed_item)) do
 			local spec, iname = fight.item_spec(item)
-			local role = spec and spec.role
+			local role = spec and not (is_arc and fight.aw_item_managed(iname)) and (not ship or spec.role == "heal") and spec.role
 			local early = role == "heal" or role == "blink" or role == "toggle" or role == "buff" or role == "self" or role == "disable"
 			local move_ok = role == "heal" or role == "buff" or role == "self"
 				or iname == "item_shivas_guard" or iname == "item_phase_boots" or iname == "item_blade_mail"
@@ -149,7 +190,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	if ui.items:Get() then
 		for _, item in ipairs(fight.items_in_order(hero, allowed_item)) do
 			local spec, iname = fight.item_spec(item)
-			local role = spec and spec.role
+			local role = spec and not (is_arc and fight.aw_item_managed(iname)) and (not ship or spec.role == "heal") and spec.role
 			local is_instant_aoe = role == "heal" or role == "buff" or role == "self"
 				or iname == "item_shivas_guard" or iname == "item_blade_mail"
 				or iname == "item_crimson_guard" or iname == "item_pipe" or iname == "item_guardian_greaves"
@@ -240,7 +281,7 @@ function PILOT.cog_hit(hero, t)
 		and fight.dist(pos.x, pos.y, boss.x, boss.y) <= ar + (boss.hull or 24) then
 		tgt = boss
 	end
-	if not tgt or not Entities.Contains(tgt.npc) then return false end
+	if not tgt or not Entities.Contains(tgt.npc) or fight.largo_active(hero) then return false end
 	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, tgt.npc)
 	if issued ~= true or redirected then return issued ~= false end
 	run.cog_hit_next = t + attack_interval(hero)
@@ -254,12 +295,12 @@ end
 
 local function dodge_cast(hero)
 	if not Entity.IsAlive(hero) then return end
-	if NPC.IsChannellingAbility(hero) then
+	if fight.bex_shrieking(hero, shared.dc_spotlight_active) and fight.bex_check_shriek_stop(hero, fight.enemies(hero, Entity.GetAbsOrigin(hero), 1190 + (NPC.GetCastRangeBonus(hero) or 0)), TAG, ext.enabled(), shared.danger_at) then
+		return
+	end
+	if NPC.IsChannellingAbility(hero) or fight.cm_field_active(hero) then
 		local pos_c = Entity.GetAbsOrigin(hero)
 		if fight.kotl_check_release and fight.kotl_check_release(hero, fight.enemies(hero, pos_c, 500), TAG, ext.enabled(), shared.danger_at) then
-			return
-		end
-		if fight.bex_check_shriek_stop and fight.bex_check_shriek_stop(hero, fight.enemies(hero, pos_c, 1050), TAG, ext.enabled(), shared.danger_at) then
 			return
 		end
 		if ui.fight:Get() and fight.check_channel_stop(hero, TAG, ext.enabled(), shared.danger_at, spell_user_enabled) then return end
@@ -269,6 +310,7 @@ local function dodge_cast(hero)
 	local _, rpos_dc, rdist_dc = plates.find_roshan(hero)
 	if rpos_dc and rdist_dc < 1200 then return end
 	local pos = Entity.GetAbsOrigin(hero)
+	if fight.recall_chakram(hero, TAG, ext.enabled(), true) then return end
 	local units = fight.enemies(hero, pos, 1200)
 	if #units == 0 then return end
 	size_up(units, hero)
@@ -283,8 +325,13 @@ local function dodge_cast(hero)
 	ctx.kiting = true
 	ctx.strict_unit_range = true
 	ctx.dodge_only = true
+	if hero_key(hero):lower():find("axe", 1, true) then
+		ctx.max_cast_point = 0.03
+		if fight.axe_spin(hero, ctx, spell_user_enabled, true) then return end
+	end
 
-	if hero_key(hero):lower():find("largo", 1, true) ~= nil and fight.largo_step then
+	if hero_key(hero):lower():find("largo", 1, true) ~= nil and fight.largo_step and not fight.largo_between_rounds(run) then
+		ctx.enabled, ctx.max_cast_point = spell_user_enabled, 0.03
 		local ls = fight.largo_step(hero, ctx)
 		if ls == "song" then return end
 	end
@@ -318,8 +365,9 @@ end
 
 function sustain(hero)
 	local hkl = hero_key(hero):lower()
-	if hkl:find("largo", 1, true) ~= nil and fight.largo_idle then
-		if fight.largo_idle(hero, TAG, ext.enabled()) then
+	if hkl:find("largo", 1, true) ~= nil then
+		if ui.fight:Get() and not fight.largo_between_rounds(run) and not run.dialog and not fight.busy(hero) and not NPC.IsStunned(hero)
+			and not fight.largo_active(hero) and fight.largo_idle(hero, TAG, ext.enabled(), true, spell_user_enabled) then
 			run.next_order = now() + 0.08
 			return true
 		end

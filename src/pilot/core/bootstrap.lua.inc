@@ -33,6 +33,25 @@ local function __require(name)
 	return m
 end
 
+local function __tipwrap(s)
+	if type(s) ~= "string" then return s end
+	local out = {}
+	for line in (s .. "\n"):gmatch("(.-)\n") do
+		local cur, n = {}, 0
+		for w in line:gmatch("%S+") do
+			local wl = utf8.len(w) or #w
+			if n > 0 and n + 1 + wl > 70 then
+				out[#out + 1] = table.concat(cur, " ")
+				cur, n = {}, 0
+			end
+			cur[#cur + 1] = w
+			n = n + (n > 0 and 1 or 0) + wl
+		end
+		out[#out + 1] = table.concat(cur, " ")
+	end
+	return table.concat(out, "\n")
+end
+
 local __pchan = {}
 local __pchan_cls, __pchan_names = {}, {}
 

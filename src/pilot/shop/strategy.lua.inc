@@ -103,8 +103,8 @@ function B.user_rules()
 			local k = key .. " " .. hk
 			local w = g:Find(k) or g:MultiSelect(k, R.choices, false)
 			w:ForceLocalization(label .. " · " .. hero_name)
-			w:ToolTip(ru and "Только для этого героя. Запрет сильнее обязательных. Обязательные получают +45% к ценности (не меньше +700) и в адаптивных режимах встают первыми в план из шести целей"
-				or "This hero only. Never-buy beats Required. Required items get +45% value (at least +700) and lead the six-target plan in adaptive modes")
+			w:ToolTip(__tipwrap(ru and "Только для этого героя. Запрет сильнее обязательных. Обязательные получают +45% к ценности (не меньше +700) и в адаптивных режимах встают первыми в план из шести целей"
+				or "This hero only. Never-buy beats Required. Required items get +45% value (at least +700) and lead the six-target plan in adaptive modes"))
 			return w
 		end
 		row = {hero = hk, want = selector("Build targets", ru and "Обязательные" or "Required"), ban = selector("Build exclusions", ru and "Не покупать" or "Never buy")}

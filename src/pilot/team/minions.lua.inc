@@ -29,11 +29,11 @@ menu:ForceLocalization(S.group)
 local ui = {}
 ui.enable = menu:Find("Units & Illusions") or menu:Switch("Units & Illusions", true, "\u{f0c0}")
 ui.enable:ForceLocalization(S.enable)
-ui.enable:ToolTip(S.enable_tip)
+ui.enable:ToolTip(__tipwrap(S.enable_tip))
 ui.focus = menu:Find("Focus") or menu:Combo("Focus", S.modes, 0)
 ui.focus:Icon("\u{f05b}")
 ui.focus:ForceLocalization(S.focus)
-ui.focus:ToolTip(S.focus_tip)
+ui.focus:ToolTip(__tipwrap(S.focus_tip))
 
 ui.evade = menu:Find("Evade Hazards") or menu:Switch("Evade Hazards", false, "\u{f70c}")
 fight.minions_enabled = function() return ui.enable:Get() end
@@ -121,6 +121,7 @@ function minions.evade(u, p, t)
 	st.orders[idx] = {key = "evade", t = t + 0.6}
 	return true
 end
+fight.minion_evade = minions.evade
 
 function minions.OnUpdate()
 	local t = os.clock()
@@ -131,7 +132,7 @@ function minions.OnUpdate()
 	if not st.sp or not st.sp:Get() or shared.sp_on == false then return end
 	local hero, player = Heroes.GetLocal(), Players.GetLocal()
 	if not hero or not player or not Entity.IsAlive(hero) then return end
-	if shared.globe_active(hero) then return end
+	if shared.globe_active(hero) or fight.nothl_recent(hero) then return end
 	local list = my_units(hero, Player.GetPlayerID(player))
 	if #list == 0 then return end
 	local hpos = Entity.GetAbsOrigin(hero)

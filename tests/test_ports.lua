@@ -132,7 +132,7 @@ do
 		dist=function(x,y,a,b) return math.sqrt((x-a)^2+(y-b)^2) end,
 		Entity={GetAbsOrigin=function() return {z=0} end}, NPC={HasModifier=no},
 		hb={find_ab=function(_,names) if names[1]=="ursa_earthshock" then return 1 end end,
-			ready_ok=yes, hero_forward=function() return 1,0 end, unsafe=no, mc_open=yes, cast_nt=yes},
+			ready_ok=yes, hero_forward=function() return 1,0 end, unsafe=no, mc_open=yes, cast_nt=yes, contact=function() return 0,false end},
 		fight={safe_dash=yes,has_relic=no,volley_target=yes,elite=no}}
 	run(cut("function hb.ursa(","function hb.troll_warlord("),env)
 	local c={units={{x=250,y=0},{x=550,y=0}},mana=1}

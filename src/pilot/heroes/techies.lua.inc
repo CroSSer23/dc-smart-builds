@@ -1,139 +1,317 @@
+function hb.tech_afford(mana, cap, ab, risk, valuable)
+	if not mana then return true end
+	local cost = math.max(0, Ability.GetManaCost(ab) or 0)
+	if cost == 0 then return true end
+	local reserve = valuable and 0.12 or 0.27
+	if risk < 0.42 then reserve = reserve + 0.07 end
+	return mana - cost >= cap * reserve
+end
+function hb.tech_viable(u, t, eta)
+	return fight.volley_target(u) and fight.expected_health(u, Entity.GetHealth(u.npc), t, eta) > 0
+end
+function hb.tech_danger(ctx, x, y)
+	local danger = ctx.danger_fn or __require("assets.dc_shared").danger_at
+	return danger and (danger(x, y) or 0) or 0
+end
+function hb.tech_tazer(hero, ctx, ab, t, risk, coil)
+	local hx, hy = origin(hero)
+	local beh = hb.ab_beh(ab)
+	local range = hb.ab_range(hero, ab, 600)
+	local radius = hb.kv(ab, "explosion_radius", 400)
+	if coil then radius = math.max(radius, 600) end
+	local danger, elite = hb.contact(ctx, 390, 0.12)
+	local close = danger >= 2 or (danger >= 1 and (elite or risk < 0.72 or ctx.kiting))
+	local target, urgent
+	if has(beh, B_UNIT) then
+		local ally = hb.aid_target(hero, ctx, range, 0.68, nil, true)
+		if ally and ally ~= hero then
+			local ax, ay = origin(ally)
+			if hb.future_hits(ctx.units, ax, ay, 430, 0.20) > 0 then
+				target, urgent = ally, Entity.GetHealth(ally) / math.max(1, Entity.GetMaxHealth(ally)) < 0.40
+			end
+		end
+		if close and (risk < 0.43 or (not urgent and (ctx.trapped or ctx.kiting or not target))) then
+			target, urgent = hero, true
+		end
+	end
+	if not urgent and (has(beh, B_POINT) or coil) then
+		local x, y, _, n = hb.mh_circle(hx, hy, ctx.units, radius - 45, range, 0.70, ctx.focus, true)
+		if x and (n >= 2 or (ctx.focus and fight.elite(ctx.focus) and dist(x, y, ctx.focus.x, ctx.focus.y) < radius)) then
+			local ok, cp, inst = hb.cast_pos(ab, x, y, ctx)
+			if ok then hb.tazer_buff = {hero = hero, at = t, ground = true} end
+			return ok, cp, inst
+		end
+	end
+	if not target and has(beh, B_UNIT) then
+		local front = hb.best_ally(hero, range, "frontline", ctx.units)
+		if front then
+			local ax, ay = origin(front)
+			if hb.future_hits(ctx.units, ax, ay, 390, 0.22) >= 2 then target = front end
+		end
+		if not target and danger > 0 then target = hero end
+	end
+	local ok, cp, inst
+	if target then
+		ok, cp, inst = hb.cast_tgt(ab, target, ctx)
+	elseif has(beh, B_NO_TARGET) and close then
+		ok, cp, inst = hb.cast_nt(ab, ctx)
+		target = hero
+	end
+	if ok then
+		local level = math.min(4, math.max(1, Ability.GetLevel(ab)))
+		hb.tazer_buff = {hero = hero, at = t, target = target, radius = radius, duration = hb.kv(ab, "duration", 6),
+			source = ab, damage = hb.kv(ab, "damage", 10 + 50 * level)}
+	end
+	return ok, cp, inst
+end
+function hb.tech_stop(hero, ctx, t, allow_fn)
+	local buff = hb.tazer_buff
+	if not buff then return end
+	if buff.hero ~= hero or t < buff.at or (buff.duration and t - buff.at >= buff.duration) then
+		hb.tazer_buff = nil
+		return
+	end
+	if buff.ground or t - buff.at < 0.1
+		or (allow_fn and (not hb.valid_ab(buff.source) or allow_fn(buff.source) == false)) then return end
+	local tgt = buff.target
+	if not tgt or not Entities.Contains(tgt) or not Entity.IsAlive(tgt) then return end
+	local hp = Entity.GetHealth(tgt) / math.max(1, Entity.GetMaxHealth(tgt))
+	local x, y = origin(tgt)
+	local victims, kills = 0, 0
+	for _, u in ipairs(ctx.units) do
+		if hb.tech_viable(u, t, 0.1) and dist(x, y, u.x, u.y) <= buff.radius - 10
+			and dist(x, y, u.x + (u.vx or 0) * 0.1, u.y + (u.vy or 0) * 0.1) <= buff.radius - 10 then
+			victims = victims + 1
+			if hb.magic_finish(hero, u, buff.damage, 0.1) then kills = kills + 1 end
+		end
+	end
+	if kills == 0 and (hp > 0.45 or victims < 2) then return end
+	local stop = hb.find_ab(hero, {"techies_reactive_tazer_stop_dc", "techies_reactive_tazer_stop"}, allow_fn)
+	if not stop or not hb.ready_ok(hero, stop, ctx) then return end
+	local ok, cp, inst = hb.cast_nt(stop, ctx)
+	if ok then
+		hb.tazer_buff = nil
+		ctx.aim_log = string.format(" Tazer hits=%d lethal=%d raw=%.0f", victims, kills, buff.damage)
+	end
+	return ok, cp, inst
+end
+function hb.tech_flight(hero, t)
+	local p = hb.techies_flight
+	if not p then return nil end
+	if p.hero ~= hero or t < p.at or t > p.land + 0.12 then
+		hb.techies_flight = nil
+		return nil
+	end
+	return p
+end
+function hb.tech_sticky(hero, ctx, ab, risk, mana, cap, t)
+	local hx, hy = origin(hero)
+	local range = hb.ab_range(hero, ab, 1000)
+	local bonus = fight.has_relic(hero, "cluster_charge") or fight.has_relic(hero, "caustic_finale")
+	local splash = hb.kv(ab, "explosion_radius", 350)
+	local jump = hb.tech_flight(hero, t)
+	if jump and jump.exit then return end
+	local eta = jump and math.max(0, jump.land - t) or 0
+	local delay = hb.kv(ab, "countdown", 1.5) + fight.cast_delay(ab, 0)
+	local valid, focus = {}, nil
+	for _, u in ipairs(ctx.units) do
+		if hb.tech_viable(u, t, delay) and not (jump and dist(jump.x, jump.y, u.x + (u.vx or 0) * eta, u.y + (u.vy or 0) * eta)
+			<= jump.radius and hb.magic_finish(hero, u, jump.raw, eta)) then
+			valid[#valid + 1] = u
+			if u == ctx.focus then focus = u end
+		end
+	end
+	if #valid == 0 then return end
+	local x, y, _, n = hb.mh_circle(hx, hy, valid, hb.radius(ab, 300), range, 0.38, focus, bonus)
+	if not x then return end
+	local future = hb.future_hits(valid, x, y, splash, 0.90)
+	local major = focus and fight.elite(focus) and dist(focus.x, focus.y, x, y) <= splash
+	if n < 1 or not hb.tech_afford(mana, cap, ab, risk, major or math.max(n, future) >= 2) then return end
+	ctx.aim_log = string.format(" Sticky alive=%d rejected=%d jump=%s", #valid, #ctx.units - #valid, tostring(jump ~= nil))
+	return hb.cast_pos(ab, x, y, ctx)
+end
+function hb.tech_mines(hero, ctx, ab, risk, mana, cap)
+	if ctx.last_hit then return end
+	local hx, hy = origin(hero)
+	local radius = hb.radius(ab, 500)
+	local arm = hb.kv(ab, "activation_delay", 1)
+	local range = hb.ab_range(hero, ab, 450)
+	local spacing = hb.kv(ab, "placement_radius", 350) + 5
+	local x, y = hb.new_zone("mine", ctx, radius - 32, range, arm, spacing, 1, math.huge)
+	if not x then return end
+	if fight.has_relic(hero, "bombastic_ordnance") and dist(hx, hy, x, y) < 115 then
+		local f = ctx.focus or ctx.units[1]
+		if not f then return end
+		local dx, dy = f.x - hx, f.y - hy
+		local d = math.sqrt(dx * dx + dy * dy)
+		if d < 1 or range < 160 then return end
+		x, y = hx + dx * 160 / d, hy + dy * 160 / d
+		for _, p in ipairs(hb.active_zones("mine", hero, GameRules.GetGameTime())) do
+			if dist(p.x, p.y, x, y) < spacing then return end
+		end
+	end
+	local n = hb.future_hits(ctx.units, x, y, radius - 24, arm)
+	local focus = ctx.focus
+	local major = focus and fight.elite(focus) and dist(x, y, focus.x + (focus.vx or 0) * arm, focus.y + (focus.vy or 0) * arm) < radius
+	if n < 1 or (n < 2 and not major) or not hb.tech_afford(mana, cap, ab, risk, major or n >= 3) then return end
+	local count = Ability.GetCurrentCharges and Ability.GetCurrentCharges(ab)
+	if count == 1 and not major and n < 3 and not ctx.trapped then return end
+	return hb.place("mine", ab, x, y, ctx, 6)
+end
+function hb.tech_jump(hero, ctx, ab, x, y, t, lead, exit)
+	local ok, cp, inst = hb.cast_pos(ab, x, y, ctx)
+	if ok then
+		hb.medic_windup_t = t
+		hb.techies_flight = {hero = hero, at = t, land = t + lead, x = x, y = y, exit = exit, ab = ab,
+			radius = hb.radius(ab, 400), raw = hb.kv(ab, "damage", 100 + 100 * math.min(4, Ability.GetLevel(ab)))}
+	end
+	return ok, cp, inst
+end
+function hb.tech_launch(hero, ctx, ab, t)
+	local ok, cp, inst = hb.cast_nt(ab, ctx)
+	local p = ok and hb.tech_flight(hero, t)
+	if p then
+		p.land = t + hb.kv(p.ab, "duration", 0.75)
+		p.launched = true
+	end
+	return ok, cp, inst
+end
+function hb.tech_blast(hero, ctx, ab, risk, mana, cap, t)
+	if ctx.exit_rush or ctx.no_dash or ctx.dodge_pending or ctx.dodge_only or risk < 0.46 then return end
+	local hx, hy = origin(hero)
+	local radius = hb.radius(ab, 400)
+	local medic = fight.has_relic(hero, "medic_spring")
+	local range = hb.ab_range(hero, ab, 1000)
+	if medic then range = math.max(range, 1400 + (NPC.GetCastRangeBonus(hero) or 0)) end
+	local prep = fight.cast_delay(ab, 1)
+	local lead = hb.kv(ab, "duration", 0.75) + (medic and math.min(prep, 0.35) or prep)
+	local x, y, _, n = hb.mh_circle(hx, hy, ctx.units, radius - 24, range, lead, ctx.focus, true, lead)
+	local rescue = false
+	if medic then
+		local ally = hb.aid_target(hero, ctx, range, 0.52)
+		if ally and ally ~= hero then
+			local ax, ay = origin(ally)
+			local around = hb.future_hits(ctx.units, ax, ay, radius - 40, lead)
+			if around > 0 and fight.safe_dash(ctx, ax, ay) and not hb.unsafe(ctx, ax, ay) then
+				x, y, n, rescue = ax, ay, around, true
+			end
+		end
+	end
+	if not x or not hb.tech_afford(mana, cap, ab, risk, rescue or n >= 3) then return end
+	if not rescue and (ctx.kiting or risk < 0.60 or n < 3) then return end
+	if hb.tech_danger(ctx, hx, hy) > 0.25 then return end
+	if not fight.safe_dash(ctx, x, y, false, lead) or hb.unsafe(ctx, x, y) then return end
+	return hb.tech_jump(hero, ctx, ab, x, y, t, lead, false)
+end
+function hb.tech_detonate(hero, ctx, t, allow_fn)
+	local p = hb.tmad
+	if not p then return end
+	if p.hero ~= hero or t < p.at or t > p.at + 90 then
+		hb.tmad = nil
+		return
+	end
+	if t < p.at + p.cp or ctx.dodge_pending or ctx.dodge_only or ctx.exit_rush then return end
+	local button = hb.find_ab(hero, {"techies_focused_detonate_dc", "techies_focused_detonate"}, allow_fn)
+	if not button or not hb.ready_ok(hero, button, ctx) or (Ability.GetCooldown(button) or 0) > 0.03 then return end
+	if allow_fn and (not hb.valid_ab(p.source) or allow_fn(p.source) == false) then return end
+	local hits, kills, major = 0, 0, false
+	for _, u in ipairs(ctx.units) do
+		if hb.tech_viable(u, t, p.delay) and dist(p.x, p.y, u.x + (u.vx or 0) * p.delay, u.y + (u.vy or 0) * p.delay) <= p.radius then
+			hits = hits + 1
+			if fight.elite(u) then major = true end
+			if hb.magic_finish(hero, u, p.raw, p.delay) then kills = kills + 1 end
+		end
+	end
+	if hits < 2 and not major and kills == 0 then return end
+	local ok, cp, inst = hb.cast_nt(button, ctx)
+	if ok then
+		ctx.aim_log = string.format(" MAD detonate (%.0f,%.0f) hits=%d lethal=%d", p.x, p.y, hits, kills)
+		hb.tmad = nil
+	end
+	return ok, cp, inst
+end
+function hb.tech_mad(hero, ctx, ab, risk, mana, cap, t)
+	if ctx.dodge_pending or ctx.dodge_only or ctx.exit_rush or ctx.kiting or ctx.trapped
+		or risk < 0.56 or not has(hb.ab_beh(ab), B_POINT) or not hb.ready_ok(hero, ab, ctx) then return end
+	local cp = math.max(0.7, fight.cast_delay(ab, 1))
+	local p = hb.tmad
+	if (ctx.max_cast_point and cp > ctx.max_cast_point) or (p and p.hero == hero and t >= p.at and t < p.at + p.cp + 0.35) then return end
+	local hx, hy = origin(hero)
+	if hb.tech_danger(ctx, hx, hy) > 0.1 or hb.contact(ctx, 250, 0.28) > 0 or hb.unsafe(ctx, hx, hy)
+		or not hb.tech_afford(mana, cap, ab, risk, true) then return end
+	local delay = hb.kv(ab, "explosion_delay", 1.5)
+	local lead = math.max(cp, 1) + delay
+	local r = math.max(50, hb.radius(ab, 400) - 36)
+	local range = hb.ab_range(hero, ab, 450)
+	local valid, focus = {}, nil
+	for _, u in ipairs(ctx.units) do
+		if hb.tech_viable(u, t, lead) then
+			valid[#valid + 1] = u
+			if u == ctx.focus then focus = u end
+		end
+	end
+	local x, y = hb.mh_circle(hx, hy, valid, r, range, lead, focus, false, lead)
+	if not x or dist(hx, hy, x, y) > range then return end
+	local raw = hb.kv(ab, "current_damage", hb.kv(ab, "base_damage", 50)
+		+ (NPC.GetMaxMana(hero) or 0) * hb.kv(ab, "max_mana_pct_as_damage", 40) / 100)
+	local hits, important = 0, false
+	for _, u in ipairs(valid) do
+		if dist(x, y, u.x + (u.vx or 0) * lead, u.y + (u.vy or 0) * lead) <= r then
+			hits = hits + 1
+			if fight.elite(u) and (u.hp or 0) > 500 then important = true end
+		end
+	end
+	if hits < 2 and not important then return end
+	local ok, cast, inst = hb.cast_pos(ab, x, y, ctx)
+	if ok then
+		hb.tmad = {hero = hero, source = ab, at = t, cp = cp, x = x, y = y, delay = delay, radius = r, raw = raw}
+		ctx.aim_log = string.format(" MAD plant (%.0f,%.0f) hits=%d delay=%.2f", x, y, hits, delay)
+	end
+	return ok, cast, inst
+end
 function hb.techies(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
-	local units = ctx.units
 	local t = GameRules.GetGameTime()
+	local risk, mana, cap = fight.combat_health(hero, ctx.hp)
 	local launch = hb.find_ab(hero, {"techies_suicide_launch_dc", "techies_suicide_launch"}, allow_fn)
 	if launch and hb.ready_ok(hero, launch, ctx) then
 		local mw = hb.medic_windup_t or -99
-		if t < mw or t - mw >= 0.35 or ctx.hp < 0.55 then return hb.cast_nt(launch, ctx) end
+		if t < mw or t - mw >= 0.35 or risk < 0.55 then return hb.tech_launch(hero, ctx, launch, t) end
 		return false
 	end
-	local buff = hb.tazer_buff
-	if buff and (t < buff.t or t - buff.t >= buff.dur or not (buff.tgt and Entities.Contains(buff.tgt) and Entity.IsAlive(buff.tgt))) then
-		hb.tazer_buff, buff = nil, nil
-	end
-	local stop = buff and t - buff.t >= 0.1 and hb.find_ab(hero, {"techies_reactive_tazer_stop_dc", "techies_reactive_tazer_stop"}, allow_fn)
-	if stop and hb.ready_ok(hero, stop, ctx) then
-		local bx, by = origin(buff.tgt)
-		local victims, kills = 0, 0
-		for _, u in ipairs(units) do
-			if dist(bx, by, u.x, u.y) <= buff.r - 10 then
-				victims = victims + 1
-				if hb.magic_finish(hero, u, buff.dmg, 0.1) then kills = kills + 1 end
-			end
-		end
-		local thp = Entity.GetHealth(buff.tgt) / math.max(1, Entity.GetMaxHealth(buff.tgt))
-		if kills > 0 or (thp <= 0.45 and victims >= 2) then
-			local ok, cp, inst = hb.cast_nt(stop, ctx)
-			if ok then
-				hb.tazer_buff = nil
-				return ok, cp, inst
-			end
-		end
-	end
-	local mad = hb.tmad
-	if mad and (t < mad.t or t - mad.t > 90) then hb.tmad, mad = nil, nil end
-	if mad and t >= mad.t + mad.cp then
-		local btn = hb.find_ab(hero, {"techies_focused_detonate_dc", "techies_focused_detonate"}, allow_fn)
-		if btn and hb.ready_ok(hero, btn, ctx) then
-			local n_d, el_d = 0, false
-			for _, u in ipairs(units) do
-				if dist(mad.x, mad.y, u.x, u.y) <= mad.r then
-					n_d = n_d + 1
-					if u.big or u.hero then el_d = true end
-				end
-			end
-			if n_d >= 2 or el_d then
-				local ok, cp, inst = hb.cast_nt(btn, ctx)
-				if ok then
-					hb.tmad = nil
-					return ok, cp, inst
-				end
-			end
-		end
-	end
+	local ok, cp, inst = hb.tech_stop(hero, ctx, t, allow_fn)
+	if ok then return ok, cp, inst end
+	ok, cp, inst = hb.tech_detonate(hero, ctx, t, allow_fn)
+	if ok then return ok, cp, inst end
 	local tz = hb.find_ab(hero, {"techies_reactive_tazer_dc", "techies_reactive_tazer"}, allow_fn)
 	if tz and hb.ready_ok(hero, tz, ctx) then
-		local beh = hb.ab_beh(tz)
-		if has(beh, B_UNIT) then
-			local rng = hb.ab_range(hero, tz, 600)
-			local coil = hb.has_mod(hero, "modifier_item_dark_carnival_relic_spare_coil")
-			local ally = coil and hb.best_ally(hero, rng, "frontline", units) or hb.aid_target(hero, ctx, rng, 0.72)
-			local ahp = ally and (Entity.GetHealth(ally) / math.max(1, Entity.GetMaxHealth(ally))) or 1
-			local ally_near = 0
-			if ally and coil then
-				local ax, ay = origin(ally)
-				ally_near = hb.enemies_in(units, ax, ay, 450)
-			end
-			if ally and (ahp < 0.72 or ally_near >= 2) then
-				return hb.tazer_note(tz, ally, t, hb.cast_tgt(tz, ally, ctx))
-			elseif ctx.hp < 0.75 or hb.enemies_in(units, hx, hy, 400) >= 1 then
-				return hb.tazer_note(tz, hero, t, hb.cast_tgt(tz, hero, ctx))
-			end
-		elseif has(beh, B_NO_TARGET) and (ctx.hp < 0.75 or hb.enemies_in(units, hx, hy, 400) >= 1) then
-			return hb.tazer_note(tz, hero, t, hb.cast_nt(tz, ctx))
-		end
+		ok, cp, inst = hb.tech_tazer(hero, ctx, tz, t, risk, fight.has_relic(hero, "spare_coil"))
+		if ok then return ok, cp, inst end
 	end
 	local bomb = hb.find_ab(hero, {"techies_mutually_assured_destruction_dc", "techies_mutually_assured_destruction"}, allow_fn)
-	if bomb and hb.ready_ok(hero, bomb, ctx) and has(hb.ab_beh(bomb), B_POINT) and not ctx.kiting and ctx.hp >= 0.56
-		and hb.contact(ctx, 250, 0.28) == 0 and not hb.unsafe(ctx, hx, hy) then
-		local cp = math.max(0.7, fight.cast_delay(bomb, 1))
-		if not (ctx.max_cast_point and cp > ctx.max_cast_point) and not (mad and t < mad.t + mad.cp + 0.35) then
-			local delay = special(bomb, {"explosion_delay"})
-			local rad = special(bomb, {"radius"})
-			local r = math.max(50, (rad > 0 and rad or 400) - 36)
-			local x, y, sc, hits = fight.best_circle(hx, hy, units, r, hb.ab_range(hero, bomb, 450), math.max(cp, 1) + (delay > 0 and delay or 1.5), ctx.focus)
-			if x and (hits >= 2 or (ctx.big and sc >= 2.0)) then
-				local ok, cp2, inst = hb.cast_pos(bomb, x, y, ctx)
-				if ok then
-					hb.tmad = {t = t, cp = cp, x = x, y = y, r = r}
-					return ok, cp2, inst
-				end
-			end
-		end
+	if bomb then
+		ok, cp, inst = hb.tech_mad(hero, ctx, bomb, risk, mana, cap, t)
+		if ok then return ok, cp, inst end
 	end
 	local sb = hb.find_ab(hero, {"techies_sticky_bomb"}, allow_fn)
 	if sb and hb.ready_ok(hero, sb, ctx) then
-		local rng = hb.ab_range(hero, sb, 1000)
-		local x, y, sc, hits = fight.best_circle(hx, hy, units, hb.radius(sb, 300), rng, 0.35, ctx.focus)
-		if x and (hits >= 1 or sc >= 1.5) then
-			return hb.cast_pos(sb, x, y, ctx)
-		end
+		ok, cp, inst = hb.tech_sticky(hero, ctx, sb, risk, mana, cap, t)
+		if ok then return ok, cp, inst end
 	end
 	local lm = hb.find_ab(hero, {"techies_land_mines", "techies_land_mines_dc"}, allow_fn)
 	if lm and hb.ready_ok(hero, lm, ctx) then
-		local rng = hb.ab_range(hero, lm, 450)
-		local x, y = hb.new_zone("mine", ctx, 400, rng, 0.4, 355, 1, math.huge)
-		if x then return hb.place("mine", lm, x, y, ctx, 6) end
+		ok, cp, inst = hb.tech_mines(hero, ctx, lm, risk, mana, cap)
+		if ok then return ok, cp, inst end
+	end
+	local sign = hb.find_ab(hero, {"techies_minefield_sign_dc"}, allow_fn)
+	if sign and hb.ready_ok(hero, sign, ctx) and risk >= 0.58 and hb.can_channel(ctx, 230) then
+		local n, elite = hb.contact(ctx, hb.kv(sign, "aura_radius", 650) - 55, 0.75)
+		if n >= 3 or (elite and n >= 1) then return hb.cast_pos(sign, hx, hy, ctx) end
 	end
 	local bo = hb.find_ab(hero, {"techies_suicide", "techies_suicide_dc"}, allow_fn)
-	local sign = hb.find_ab(hero, {"techies_minefield_sign_dc"}, allow_fn)
-	if sign and hb.ready_ok(hero, sign, ctx) and ctx.hp >= 0.58 and hb.can_channel(ctx, 230) then
-		local ar = special(sign, {"aura_radius"})
-		local n_sg, el_sg = hb.contact(ctx, (ar > 0 and ar or 650) - 55, 0.75)
-		if n_sg >= 3 or (el_sg and n_sg >= 1) then return hb.cast_pos(sign, hx, hy, ctx) end
-	end
-	if bo and hb.ready_ok(hero, bo, ctx) and hb.has_mod(hero, "modifier_item_dark_carnival_relic_medic_spring") then
-		local mrng = math.max(hb.ab_range(hero, bo, 1000), 1400 + (NPC.GetCastRangeBonus(hero) or 0))
-		local ally = hb.aid_target(hero, ctx, mrng, 0.52)
-		local ax, ay = 0, 0
-		if ally then ax, ay = origin(ally) end
-		if ally and hb.enemies_in(units, ax, ay, 360) > 0 and not hb.unsafe(ctx, ax, ay) then
-			local ok, cp, inst = hb.cast_pos(bo, ax, ay, ctx)
-			if ok then
-				hb.medic_windup_t = t
-				return ok, cp, inst
-			end
-		end
-	end
-	if bo and hb.ready_ok(hero, bo, ctx) and not ctx.kiting and ctx.hp >= 0.56 then
-		local rng = hb.ab_range(hero, bo, 1000)
-		local x, y, sc, hits = fight.best_circle(hx, hy, units, 400, rng, 0.75, ctx.focus)
-		if x and (hits >= 3 or sc >= 3.5) and not hb.unsafe(ctx, x, y) and fight.safe_dash(ctx, x, y, false, 0.75) then
-			local ok, cp, inst = hb.cast_pos(bo, x, y, ctx)
-			if ok then hb.medic_windup_t = t end
-			return ok, cp, inst
-		end
+	if bo and hb.ready_ok(hero, bo, ctx) then
+		ok, cp, inst = hb.tech_blast(hero, ctx, bo, risk, mana, cap, t)
+		if ok then return ok, cp, inst end
 	end
 	return false
 end

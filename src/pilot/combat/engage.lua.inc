@@ -234,7 +234,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local cast_max_cp = exit_rush and 0.22 or ((kiting_now and close_melee >= 2.5 and hp < 0.50) and 0.28 or nil)
 	local function attack_cast(cap)
 		local mv = kiting_now or cap ~= nil
-		return fight_step(hero, units, mv, true, {kiting = mv, max_cp = cap and math.min(cap, cast_max_cp or cap) or cast_max_cp, exit_rush = exit_rush, trapped = trapped, no_dash = trapped})
+		return fight_step(hero, units, mv, true, {kiting = mv, max_cp = cap and math.min(cap, cast_max_cp or cap) or cast_max_cp, exit_rush = exit_rush, trapped = trapped, no_dash = trapped, chain_escape = mv and not spot.active})
 	end
 
 	local spa, point = attack_interval(hero), attack_point(hero)

@@ -233,7 +233,7 @@ hb.channels = {
 }
 function fight.check_channel_stop(hero, tag, push, danger_fn, allow_fn)
 	if not hero or not Entities.Contains(hero) or not Entity.IsAlive(hero) then return false end
-	if not NPC.IsChannellingAbility(hero) then return false end
+	if not NPC.IsChannellingAbility(hero) and not fight.cm_field_active(hero) then return false end
 	local key = (NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")
 	local name = hb.channels[key]
 	if not name then return false end
@@ -252,35 +252,14 @@ function fight.check_channel_stop(hero, tag, push, danger_fn, allow_fn)
 	local magic_imm = NPC.HasState(hero, MAGIC_IMMUNE)
 	local hname = (NPC.GetUnitName(hero) or ""):lower()
 	if hname:find("crystal_maiden", 1, true) then
-		local stop_ab = NPC.GetAbility(hero, "crystal_maiden_freezing_field_stop_dc")
-			or NPC.GetAbility(hero, "crystal_maiden_freezing_field_stop")
-		if hb.valid_ab(stop_ab) and (not allow_fn or allow_fn(stop_ab)) and not Ability.IsHidden(stop_ab) and ready(hero, stop_ab) then
-			local arctic = (t - (hb.arctic_ff_t or -99)) < 11.0 or hb.has_mod(hero, "modifier_item_dark_carnival_relic_arctic_coat")
-			local units = fight.enemies(hero, pos, arctic and 1400 or 950)
-			if in_hazard or (hp < 0.30 and not magic_imm) or (#units == 0) then
-				Ability.CastNoTarget(stop_ab, false, push == true, true, tag or "dc_chan")
-				mark(stop_ab)
-				hb.chan_stop_t = t
-				local why_cm = in_hazard and "опасность под ногами" or (#units == 0 and "нет врагов рядом" or "критически мало HP")
-				log("chan_stop: CM freezing_field", why_cm)
-				return true
-			end
-		end
-		return false
+		return hb.cm_channel(hero, pos, t, tag, push, in_hazard, hp < 0.30 and not magic_imm, allow_fn)
 	end
 	if hname:find("hoodwink", 1, true) then
-		local rel = NPC.GetAbility(hero, "hoodwink_sharpshooter_release")
-		if hb.valid_ab(rel) and (not allow_fn or allow_fn(rel)) and not Ability.IsHidden(rel) and ready(hero, rel) then
-			local units = fight.enemies(hero, pos, 340)
-			local wm = NPC.GetModifier and NPC.GetModifier(hero, "modifier_hoodwink_sharpshooter_windup")
-			local full = wm ~= nil and t - (Modifier.GetCreationTime(wm) or t) >= 3.0
-			if in_hazard or hp < 0.34 or #units > 0 or full then
-				Ability.CastNoTarget(rel, false, push == true, true, tag or "dc_chan")
-				mark(rel)
-				hb.chan_stop_t = t
-				log("chan_stop: Hoodwink sharpshooter_release")
-				return true
-			end
+		local rel = NPC.GetAbility(hero, "hoodwink_sharpshooter_release_dc")
+		if not hb.valid_ab(rel) then rel = NPC.GetAbility(hero, "hoodwink_sharpshooter_release") end
+		if not (allow_fn and hb.valid_ab(rel) and allow_fn(rel) == false) and hb.hoodwink_release(hero, pos, t, tag, push, in_hazard, hp) then
+			log("chan_stop: Hoodwink sharpshooter_release")
+			return true
 		end
 		return false
 	end
@@ -302,9 +281,8 @@ function fight.check_channel_stop(hero, tag, push, danger_fn, allow_fn)
 end
 function fight.micro_summons(hero, ctx)
 	if fight.minions_enabled and not fight.minions_enabled() then return false end
-	if not hero or not Entities.Contains(hero) or not Entity.IsAlive(hero) or not ctx or not ctx.units or #ctx.units == 0 then return false end
-	local hname = (NPC.GetUnitName(hero) or ""):lower()
-	if hname:find("arc_warden", 1, true) and hb.arc_warden_micro_clone then
+	if not hero or not Entities.Contains(hero) or not ctx then return false end
+	if (NPC.GetUnitName(hero) or ""):lower():find("arc_warden", 1, true) and hb.arc_warden_micro_clone then
 		hb.arc_warden_micro_clone(hero, ctx)
 	end
 	return false

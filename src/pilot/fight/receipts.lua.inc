@@ -148,7 +148,7 @@ function fight.meteor_cast(item, ctx, range)
 	local hero = ctx.hero
 	local t = GameRules.GetGameTime()
 	if ctx.dodge_only or ctx.kiting or ctx.trapped or ctx.exit_rush or (ctx.hp or 1) < 0.43
-		or fight.meteor_wait(hero, t) or fight.busy(hero) then return false end
+		or fight.meteor_wait(hero, t) or fight.busy(hero) or fight.largo_active(hero) then return false end
 	local channel = special(item, {"max_duration"})
 	if channel <= 0 or channel > 4 then channel = 2 end
 	if ctx.max_cast_point and ctx.max_cast_point < channel then return false end
@@ -213,7 +213,7 @@ function fight.use_item(item, ctx)
 	if fight.lc_item_managed and fight.lc_item_managed(item, ctx) then return false end
 	local hero = ctx.hero
 	local spec, name = fight.item_spec(item)
-	if not spec or NPC.HasState(hero, MUTED) or not Ability.IsCastable(item, fight.order_mana(hero)) then return false end
+	if not spec or fight.nothl_on(hero) or NPC.HasState(hero, MUTED) or not Ability.IsCastable(item, fight.order_mana(hero)) then return false end
 	if spec.guard and ctx.tag == "dc_selfplay" then return false end
 	local active, beh = item_is_active(item)
 	if not active or (ctx.dodge_only and not fight.safe_moving_item(item, name, spec, beh)) then return false end
@@ -327,7 +327,7 @@ function fight.use_item(item, ctx)
 			end
 		end
 		if not u or u.immune or dist(hx, hy, u.x, u.y) > range + 150 then return false end
-		if role == "disable" and (disabled(u.npc) or (u.hero and bex_is_mad(u.npc))) then return false end
+		if role == "disable" and (disabled(u.npc) or (u.hero and fight.bex_is_mad and fight.bex_is_mad(u.npc))) then return false end
 		if role == "nuke" and not u.big and u.hp <= attack_damage(hero) * 1.2 then return false end
 		if role == "pull" and dist(hx, hy, u.x, u.y) <= fighting_range(ctx) then return false end
 		Ability.CastTarget(item, u.npc, false, ctx.push == true, true, ctx.tag)

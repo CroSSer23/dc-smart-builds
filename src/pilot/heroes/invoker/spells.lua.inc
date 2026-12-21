@@ -43,6 +43,31 @@ fight.INVOKER_ALL_SPELLS = {
 	"invoker_sun_strike", "invoker_ice_wall", "invoker_cold_snap", "invoker_alacrity",
 	"invoker_forge_spirit", "invoker_ghost_walk",
 }
+fight.INVOKER_ESCAPE_PLAN = { "invoker_ghost_walk" }
+fight.INVOKER_PACK_PLAN = {
+	"invoker_ghost_walk", "invoker_tornado", "invoker_chaos_meteor", "invoker_emp",
+	"invoker_deafening_blast", "invoker_ice_wall", "invoker_alacrity", "invoker_forge_spirit",
+	"invoker_cold_snap", "invoker_sun_strike",
+}
+fight.INVOKER_SMALL_PLAN = { "invoker_ghost_walk", "invoker_alacrity", "invoker_forge_spirit", "invoker_cold_snap", "invoker_sun_strike" }
+
+function fight.invoker_plan(ctx)
+	if ctx.dodge_only or ctx.free_window then return fight.INVOKER_ESCAPE_PLAN end
+	if ctx.boss_fight and not fight.boss_available(ctx.boss_u) then return fight.INVOKER_ESCAPE_PLAN end
+	if ctx.boss_fight or fight.brawl or ctx.kiting or ctx.trapped or (ctx.hp or 1) < 0.55 then
+		return fight.INVOKER_ALL_SPELLS
+	end
+	local n, major = 0, false
+	for _, u in ipairs(ctx.units or {}) do
+		if u.visible ~= false and not u.decoy and not u.attack_only and not u.prio_destroy and (u.hp or 1) > 0 then
+			n = n + 1
+			if n >= 3 then return fight.INVOKER_PACK_PLAN end
+			if fight.elite(u) then major = true end
+		end
+	end
+	if major then return fight.INVOKER_ALL_SPELLS end
+	return fight.INVOKER_SMALL_PLAN
+end
 
 local function inv_reset_mem(hidx)
 	invoker_mem.hero = hidx or 0
@@ -61,6 +86,7 @@ local function inv_reset_mem(hidx)
 	invoker_mem.scepter_done, invoker_mem.scepter_tries, invoker_mem.scepter_next_t = false, 0, 0
 	invoker_mem.shard_done, invoker_mem.shard_tries, invoker_mem.shard_next_t = false, 0, 0
 	invoker_mem.shard_item, invoker_mem.shard_casts, invoker_mem.shard_retry = nil, 0, 0
+	invoker_mem.plan, invoker_mem.plan_t = nil, -99
 end
 
 local function inv_touch(hidx, t)
@@ -86,21 +112,26 @@ local function inv_ab_name(ab)
 end
 
 local function inv_safe_cast_pos(hero, ab, pos, push, tag)
-	local ok = pcall(Ability.CastPosition, ab, pos, false, push, true, tag)
-	if ok then return true end
+	if not fight.cast_route_ok(tag, ab, pos) then return false end
+	local ok, acc = pcall(Ability.CastPosition, ab, pos, false, push, true, tag)
+	if ok then return acc ~= false end
 	local player = Players.GetLocal()
 	if not player then return false end
-	return pcall(Player.PrepareUnitOrders, player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_POSITION, nil, pos, ab,
+	local ok2, acc2 = pcall(Player.PrepareUnitOrders, player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_POSITION, nil, pos, ab,
 		Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, hero, false, false, push, true, tag)
+	return ok2 and acc2 ~= false
 end
 
 local function inv_safe_cast_target(hero, ab, target, push, tag)
-	local ok = pcall(Ability.CastTarget, ab, target, false, push, true, tag)
-	if ok then return true end
+	if fight.reflecting(hero, target) then return false end
+	if not fight.cast_route_ok(tag, ab, Entity.GetAbsOrigin(target)) then return false end
+	local ok, acc = pcall(Ability.CastTarget, ab, target, false, push, true, tag)
+	if ok then return acc ~= false end
 	local player = Players.GetLocal()
 	if not player then return false end
-	return pcall(Player.PrepareUnitOrders, player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET, target, Vector(0, 0, 0), ab,
+	local ok2, acc2 = pcall(Player.PrepareUnitOrders, player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET, target, Vector(0, 0, 0), ab,
 		Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, hero, false, false, push, true, tag)
+	return ok2 and acc2 ~= false
 end
 
 
@@ -125,12 +156,16 @@ local function inv_record_cast(canon, ab, t)
 end
 
 local function inv_get_invoke(hero)
-	local ab = NPC.GetAbility(hero, "invoker_invoke") or NPC.GetAbility(hero, "invoker_invoke_dc")
-	if inv_valid_ab(ab) then return ab end
-	ab = NPC.GetAbilityByIndex(hero, 5)
+	for _, n in ipairs({ "invoker_invoke", "invoker_invoke_dc" }) do
+		local ab = NPC.GetAbility(hero, n)
+		if inv_valid_ab(ab) and not Ability.IsHidden(ab) and (Ability.GetLevel(ab) or 0) > 0
+			and (not Ability.IsActivated or Ability.IsActivated(ab) ~= false) then return ab end
+	end
+	local ab = NPC.GetAbilityByIndex(hero, 5)
 	if inv_valid_ab(ab) then
 		local nm = (Ability.GetName(ab) or ""):lower()
-		if nm:find("invoke", 1, true) then return ab end
+		if (nm == "invoker_invoke" or nm == "invoker_invoke_dc") and not Ability.IsHidden(ab)
+			and (not Ability.IsActivated or Ability.IsActivated(ab) ~= false) then return ab end
 	end
 	return nil
 end
@@ -153,7 +188,7 @@ local function invoker_bar(hero)
 	local entries = {}
 	for i = 1, #mods do
 		local m = mods[i]
-		local mn = (Modifier.GetName(m) or ""):lower()
+		local mn = ((Modifier.GetName(m) or ""):lower():gsub("_dc_instance$", "_instance"):gsub("_instance_dc$", "_instance"))
 		local letter
 		if mn == INVOKER_ORB_MODS.Q then letter = "Q"
 		elseif mn == INVOKER_ORB_MODS.W then letter = "W"
@@ -263,9 +298,15 @@ local function inv_recipe_learned(recipe, lv)
 end
 
 local function inv_slots(hero)
+	local function slot(ab)
+		if not ab then return nil end
+		local ok, hidden = pcall(Ability.IsHidden, ab)
+		if ok and hidden then return nil end
+		return inv_canon(inv_ab_name(ab))
+	end
 	local d_ab, f_ab = NPC.GetAbilityByIndex(hero, 3), NPC.GetAbilityByIndex(hero, 4)
-	local d_c = d_ab and inv_canon(inv_ab_name(d_ab)) or nil
-	local f_c = f_ab and inv_canon(inv_ab_name(f_ab)) or nil
+	local d_c = slot(d_ab)
+	local f_c = slot(f_ab)
 	if not (d_c and INVOKER_SPELLS[d_c]) or not (f_c and INVOKER_SPELLS[f_c]) then
 		for i = 0, 23 do
 			if i ~= 3 and i ~= 4 then
@@ -289,8 +330,8 @@ local function inv_slots(hero)
 	return d_c, f_c, d_ab, f_ab
 end
 
-local function inv_find_ability(hero, canon)
-	local d_c, f_c, d_ab, f_ab = inv_slots(hero)
+local function inv_find_ability(hero, canon, d_c, f_c, d_ab, f_ab)
+	if d_c == nil and d_ab == nil then d_c, f_c, d_ab, f_ab = inv_slots(hero) end
 	if d_c == canon and d_ab then return d_ab, true, 3 end
 	if f_c == canon and f_ab then return f_ab, true, 4 end
 	local ab = NPC.GetAbility(hero, canon) or NPC.GetAbility(hero, canon .. "_dc")
@@ -399,11 +440,13 @@ end
 
 local function inv_count_forged(hero)
 	local team = Entity.GetTeamNum(hero)
+	local player = Players.GetLocal()
+	local pid = player and Player.GetPlayerID and Player.GetPlayerID(player)
 	local list = {}
 	for _, npc in ipairs(fight.world()) do
 		if npc ~= hero and Entity.IsAlive(npc) and Entity.GetTeamNum(npc) == team then
 			local nm = (NPC.GetUnitName(npc) or ""):lower()
-			if nm:find("forged_spirit", 1, true) then
+			if nm:find("forged_spirit", 1, true) and fight.is_my_summon(hero, npc, pid) then
 				list[#list + 1] = npc
 			end
 		end

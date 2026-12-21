@@ -27,7 +27,7 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 		local near = fight.nearest(hx, hy, units)
 		if (ctx.hp or 1) > 0.30 or not near or dist(hx, hy, near.x, near.y) > 580 then return false, 0 end
 		if do_cast and ab then
-			Ability.CastNoTarget(ab, false, push, true, ctx.tag)
+			if Ability.CastNoTarget(ab, false, push, true, ctx.tag) == false then return false, 0 end
 			mark(ab)
 			inv_record_cast(canon, ab, t)
 			invoker_mem.wex_burst_until = t + 0.95
@@ -47,7 +47,7 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 		local cap = (lv.Q >= 4 and lv.E >= 4) and 2 or 1
 		if #forges >= cap then return false, 0 end
 		if do_cast and ab then
-			Ability.CastNoTarget(ab, false, push, true, ctx.tag)
+			if Ability.CastNoTarget(ab, false, push, true, ctx.tag) == false then return false, 0 end
 			mark(ab)
 			inv_record_cast(canon, ab, t)
 			return true, 0.05
@@ -72,7 +72,8 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 		end
 		if not tgt then return false, 0 end
 		if do_cast and ab then
-			Ability.CastTarget(ab, tgt, false, push, true, ctx.tag)
+			if not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt)) then return false, 0 end
+			if fight.reflecting(hero, tgt) or Ability.CastTarget(ab, tgt, false, push, true, ctx.tag) == false then return false, 0 end
 			mark(ab)
 			inv_record_cast(canon, ab, t)
 			return true, 0.05
@@ -88,7 +89,8 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 		if hits < 2 and score < 2.0 and not ctx.big and (ctx.mana or 1) < 0.25 then return false, 0 end
 		if do_cast and ab then
 			local cp = inv_clamp_pos(hx, hy, x, y, math.max(300, range - 25), hz)
-			Ability.CastPosition(ab, cp, false, push, true, ctx.tag)
+			if not fight.cast_route_ok(ctx.tag, ab, cp) then return false, 0 end
+			if Ability.CastPosition(ab, cp, false, push, true, ctx.tag) == false then return false, 0 end
 			mark(ab)
 			inv_record_cast(canon, ab, t)
 			invoker_mem.meteor_at = t
@@ -109,7 +111,8 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 		if not post_meteor and not peel and hits < 2 and score < 2.0 and not ctx.big and (ctx.mana or 1) < 0.25 then return false, 0 end
 		if do_cast and ab then
 			local cp = inv_clamp_pos(hx, hy, x, y, math.max(300, range - 25), hz)
-			Ability.CastPosition(ab, cp, false, push, true, ctx.tag)
+			if not fight.cast_route_ok(ctx.tag, ab, cp) then return false, 0 end
+			if Ability.CastPosition(ab, cp, false, push, true, ctx.tag) == false then return false, 0 end
 			mark(ab)
 			inv_record_cast(canon, ab, t)
 			return true, 0.05
@@ -161,7 +164,7 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 				inv_record_cast(canon, ab, t)
 				return true, 0.05
 			end
-			invoker_mem.fail_until[canon] = t + 0.25
+			invoker_mem.fail_until[canon] = t + 0.15
 			return false, 0
 		end
 		local prio = post_torn and 98 or (74 + math.min(16, hits * 2) + ((ctx.mana or 1) < 0.55 and 12 or 0))
@@ -183,64 +186,93 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 				invoker_mem.tornado_at = t
 				return true, 0.05
 			end
-			invoker_mem.fail_until[canon] = t + 0.25
+			invoker_mem.fail_until[canon] = t + 0.15
 			return false, 0
 		end
 		local prio = ((ctx.hp or 1) < 0.45 and near_d < 420) and 92 or (72 + math.min(14, hits * 2))
 		return true, prio
 	elseif canon == "invoker_sun_strike" then
-		local is_cata = ab and inv_has_cataclysm(hero, ab) and (ctx.heroes or 0) >= 1
+		local is_cata = ab and inv_has_cataclysm(hero, ab) and ((ctx.heroes or 0) >= 1 or ctx.big)
 		if is_cata then
 			if do_cast and ab then
-				Ability.CastTarget(ab, hero, false, push, true, ctx.tag)
+				if Ability.CastTarget(ab, hero, false, push, true, ctx.tag) == false then return false, 0 end
 				mark(ab)
 				inv_record_cast(canon, ab, t)
 				return true, 0.05
 			end
 			return true, 96
 		end
-		local best_u, best_sc = nil, -1
-		for i = 1, #units do
-			local u = units[i]
-			local spd = math.sqrt((u.vx or 0) ^ 2 + (u.vy or 0) ^ 2)
-			local sc = u.weight + (u.big and 3 or 0) + (spd < 85 and 2.2 or 0)
-			if disabled(u.npc) or NPC.HasModifier(u.npc, "modifier_invoker_tornado") or NPC.HasModifier(u.npc, "modifier_invoker_ice_wall_slow_debuff") then
-				sc = sc + 4.5
-			end
-			if sc > best_sc then best_sc, best_u = sc, u end
+		local sh = __require("assets.dc_shared")
+		local has_mirror = fight.has_relic(hero, "solar_mirror")
+		if has_mirror and (ctx.skip_solar or ctx.exit_rush or ctx.spotlight or sh.dc_spotlight_active or ctx.trapped
+			or ctx.kiting or (ctx.hp or 1) < 0.55) then return false, 0 end
+		local ss_rad, ss_delay = 175, 1.7
+		if ab and inv_valid_ab(ab) then
+			local ok_a, aoe = pcall(Ability.GetLevelSpecialValueFor, ab, "area_of_effect", 1)
+			if ok_a and type(aoe) == "number" and aoe > 100 then ss_rad = aoe end
+			local ok_d, dl = pcall(Ability.GetLevelSpecialValueFor, ab, "delay", 1)
+			if ok_d and type(dl) == "number" and dl > 0.2 and dl < 2.5 then ss_delay = dl end
 		end
-		local x, y, score, hits = fight.best_circle(hx, hy, units, 180, 2000, 1.35, best_u or ctx.focus)
+		if has_mirror then
+			local mirror = NPC.GetItem(hero, "item_dark_carnival_relic_solar_mirror", true)
+			local extra = mirror and special(mirror, { "sun_strike_bonus_radius" }) or 0
+			local m_delay = mirror and special(mirror, { "sun_strike_delay" }) or 0
+			ss_rad = math.max(ss_rad, 175 + (extra > 0 and extra or 200))
+			ss_delay = m_delay > 0 and m_delay or 0.5
+		end
+		local dt = ss_delay + inv_latency() + (ab and Ability.GetCastPoint(ab, false) or 0.05)
+		local projected = {}
+		for _, u in ipairs(units) do
+			if fight.volley_target(u) and fight.expected_health(u, u.hp or Entity.GetHealth(u.npc), t, dt) > 0 then
+				local vx, vy = u.vx or 0, u.vy or 0
+				local lead_t = dt
+				local controlled = disabled(u.npc) or NPC.HasModifier(u.npc, "modifier_invoker_tornado")
+					or NPC.HasModifier(u.npc, "modifier_invoker_tornado_dc")
+				local slowed = NPC.HasModifier(u.npc, "modifier_invoker_ice_wall_slow_debuff")
+					or NPC.HasModifier(u.npc, "modifier_invoker_ice_wall_slow_debuff_dc")
+				if controlled then
+					lead_t = 0
+				elseif not NPC.IsRanged(u.npc) then
+					local dx, dy = hx - u.x, hy - u.y
+					local speed = math.sqrt(vx * vx + vy * vy)
+					local distance = math.sqrt(dx * dx + dy * dy)
+					if speed > 10 and dx * vx + dy * vy > 0.90 * distance * speed then
+						lead_t = math.min(dt, math.max(0, distance - 100) / speed)
+					end
+				end
+				local precision = controlled and 0.06 or slowed and 0.04 or 0
+				projected[#projected + 1] = { x = u.x + vx * lead_t, y = u.y + vy * lead_t, vx = 0, vy = 0, hull = 0,
+					weight = precision + (ctx.big and ((u.weight or 1) + (u.big and 3 or 0)) or (1 + math.min(0.05, (u.weight or 1) * 0.01))) }
+			end
+		end
+		local x, y, score, hits = fight.best_circle(hx, hy, projected, ss_rad, 2000, 0, nil)
 		if not x or hits <= 0 then return false, 0 end
-		if not ctx.big and hits < 2 and score < 1.8 and (ctx.mana or 1) < 0.45 then return false, 0 end
+		local danger = ctx.danger_fn or sh.danger_at
+		if has_mirror and danger and (danger(x, y) or 0) > 0.25 then return false, 0 end
+		if not has_mirror and not ctx.big and hits < 2 and score < 1.8 and (ctx.mana or 1) < 0.45 then return false, 0 end
 		if do_cast and ab then
 			if inv_safe_cast_pos(hero, ab, Vector(x, y, hz), push, ctx.tag) then
 				pcall(mark, ab)
 				inv_record_cast(canon, ab, t)
 				return true, 0.05
 			end
-			invoker_mem.fail_until[canon] = t + 0.25
+			invoker_mem.fail_until[canon] = t + 0.15
 			return false, 0
 		end
 		local post_torn = (t - (invoker_mem.tornado_at or -99)) <= 2.3
-		return true, (post_torn and 88 or (68 + (ctx.big and 10 or 0)))
+		if hits >= 2 and not ctx.boss_fight and (NPC.GetCurrentLevel(hero) or 1) <= 4 then return true, 138 end
+		return true, (post_torn and 88 or ((has_mirror and 86 or 68) + (ctx.big and 10 or 0)))
 	elseif canon == "invoker_ice_wall" then
 		if ab and inv_has_quas_scepter(hero, ab) then
 			local vcr = math.max(Ability.GetLevelSpecialValueFor(ab, "vector_cast_range", 1) or 900, 700) + bonus
 			local x, y, score, hits = fight.best_circle(hx, hy, units, 260, vcr, 0.25, ctx.focus)
 			if not x or (hits < 2 and score < 2.5 and not ctx.big) then return false, 0 end
 			if do_cast then
-				local player = ctx.player or Players.GetLocal()
-				if not player then return false, 0 end
 				local sp = inv_clamp_pos(hx, hy, x, y, vcr - 30, hz)
 				local dx, dy = sp.x - hx, sp.y - hy
 				local dl = math.sqrt(dx * dx + dy * dy)
 				if dl < 1 then dx, dy, dl = 1, 0, 1 end
-				local ep = Vector(sp.x + dx / dl * 550, sp.y + dy / dl * 550, hz)
-				Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_VECTOR_TARGET_POSITION, nil, ep, ab,
-					Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, hero, false, false, push, true, ctx.tag)
-				Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_POSITION, nil, sp, ab,
-					Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, hero, false, false, push, true, ctx.tag)
-				mark(ab)
+				if not fight.cast_vector(ab, sp.x, sp.y, sp.x + dx / dl * 550, sp.y + dy / dl * 550, ctx) then return false, 0 end
 				inv_record_cast(canon, ab, t)
 				return true, 0.05
 			end
@@ -273,13 +305,15 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 			local player = ctx.player or Players.GetLocal()
 			if player then
 				local step_p = Vector(hx + dx / dl * 55, hy + dy / dl * 55, hz)
-				Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, step_p, nil,
-					Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, hero, false, false, push, true, ctx.tag)
+				if ctx.tag == "dc_selfplay" and __require("assets.dc_dodger").filter_order(hero,
+					Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, step_p, ctx.diff, ctx) ~= "allow" then return false, 0 end
+				if Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, step_p, nil,
+					Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, hero, false, false, push, true, ctx.tag) == false then return false, 0 end
 				invoker_mem.wall_turn_until = t + 0.16
 				return true, 0.09
 			end
 		end
-		Ability.CastNoTarget(ab, false, push, true, ctx.tag)
+		if Ability.CastNoTarget(ab, false, push, true, ctx.tag) == false then return false, 0 end
 		mark(ab)
 		inv_record_cast(canon, ab, t)
 		return true, 0.05
@@ -289,14 +323,15 @@ local function inv_eval_cast(hero, canon, ab, ctx, do_cast)
 		local strict = ctx.tag == "dc_selfplay" and ctx.kiting == true and not ctx.dodge_only
 		local range = (strict and ok_r and cr and cr > 0 and cr or math.max((ok_r and cr) or 1000, 950)) + bonus
 		local u = fight.best_unit(hx, hy, units, range, 0, ctx.focus, true, strict)
-		if not u or (not u.big and not u.hero and u.hp < attack_damage(hero) * 1.2) or not fight.target_ready(ctx, ab, u.npc) then return false, 0 end
+		if not u or u.immune or NPC.HasModifier(u.npc, "modifier_invoker_cold_snap") or NPC.HasModifier(u.npc, "modifier_invoker_cold_snap_dc")
+			or (not u.big and not u.hero and u.hp < attack_damage(hero) * 1.2) or not fight.target_ready(ctx, ab, u.npc) then return false, 0 end
 		if do_cast and ab then
 			if inv_safe_cast_target(hero, ab, u.npc, push, ctx.tag) then
 				pcall(mark, ab)
 				inv_record_cast(canon, ab, t)
 				return true, 0.05
 			end
-			invoker_mem.fail_until[canon] = t + 0.25
+			invoker_mem.fail_until[canon] = t + 0.15
 			return false, 0
 		end
 		return true, ((u.big or u.hero) and 90 or 76)

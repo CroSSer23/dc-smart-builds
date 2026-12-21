@@ -29,8 +29,7 @@ function hb.mc_grapple(hero, ctx, ab)
 	local fid = ctx.focus and ctx.focus.npc
 	local valid = {}
 	for _, u in ipairs(ctx.units) do
-		if u.npc and not u.immune and not u.attack_only and u.visible ~= false
-			and (u.x - hx) ^ 2 + (u.y - hy) ^ 2 <= (range + 880) ^ 2 then
+		if (u.x - hx) ^ 2 + (u.y - hy) ^ 2 <= (range + 880) ^ 2 and fight.volley_target(u) and (not pack or not NPC.IsBoss(u.npc)) then
 			valid[#valid + 1] = u
 		end
 	end
@@ -50,11 +49,11 @@ function hb.mc_grapple(hero, ctx, ab)
 				for _, v in ipairs(valid) do
 					if v == u or (v.x + (v.vx or 0) * delay - x) ^ 2 + (v.y + (v.vy or 0) * delay - y) ^ 2 <= rad * rad then
 						n = n + 1
-						if hb.eliteu(v) then major = major + 1 end
+						if fight.elite(v) then major = major + 1 end
 					end
 				end
 				local score = n + major * 0.75 + (u.npc == fid and 0.12 or 0) - d * 0.0004
-				if (n >= 2 or major > 0 or ctx.hp < 0.48) and (not rank or score > rank) then best, rank, caught = u, score, n end
+				if (n >= 2 or major > 0 or ctx.trapped or ctx.hp < 0.48) and (not rank or score > rank) then best, rank, caught = u, score, n end
 			end
 		end
 	end
@@ -65,7 +64,25 @@ function hb.mc_grapple(hero, ctx, ab)
 	end
 	return ok, cp2, inst
 end
-function hb.mc_throw(hero, ctx, ab)
+function fight.marci_pending(hero, t)
+	local lift = hb.marci_lift
+	if not lift or lift.hero ~= hero then return false end
+	if t < lift.t or t - lift.t > 4.35 then
+		hb.marci_lift = nil
+		return false
+	end
+	if lift.sent and t - lift.sent < 0.42 then return false end
+	local ab = NPC.GetAbility(hero, "marci_grapple_throw_dc")
+	if hb.valid_ab(ab) and (Ability.GetLevel(ab) or 0) > 0 and not Ability.IsHidden(ab) then return true end
+	if t > lift.t + 0.75 and not NPC.HasModifier(hero, "modifier_marci_grapple_dc_holding") then hb.marci_lift = nil end
+	return false
+end
+function fight.marci_throw(hero, ctx, allow_fn)
+	if ctx.dodge_pending or ctx.dodge_only then return false end
+	local ab = hb.find_ab(hero, {"marci_grapple_throw_dc"}, allow_fn)
+	if not ab or not hb.ready_ok(hero, ab, ctx) then return false end
+	local base = NPC.GetAbility(hero, "marci_grapple_dc")
+	if base and allow_fn and allow_fn(base) == false then return false end
 	local t = GameRules.GetGameTime()
 	local lift = hb.marci_lift
 	if lift and (lift.hero ~= hero or lift.t > t or t - lift.t > 4.35) then lift = nil end
@@ -78,9 +95,9 @@ function hb.mc_throw(hero, ctx, ab)
 	local lead = fight.cast_delay(ab, 0.1) + 0.5
 	local units = {}
 	for _, u in ipairs(ctx.units) do
-		if not u.immune and not u.attack_only and u.visible ~= false then units[#units + 1] = u end
+		if fight.volley_target(u) and fight.expected_health(u, Entity.GetHealth(u.npc), t, lead) > 0 then units[#units + 1] = u end
 	end
-	local x, y, _, hits = fight.best_circle(hx, hy, units, 300, rng, lead, nil)
+	local x, y, _, hits = fight.best_circle(hx, hy, units, 300, rng, lead, nil, true)
 	local min_d = math.min(245, rng * 0.7)
 	local function good(px, py)
 		return px ~= nil and dist(hx, hy, px, py) >= min_d and hb.mc_open(px, py, z) and not hb.mc_exposed(allies, px, py)
@@ -113,7 +130,7 @@ function hb.mc_throw(hero, ctx, ab)
 	return ok, cp, inst
 end
 function hb.mc_rebound(hero, ctx, ab, spring, sash)
-	if ctx.hp < 0.46 or ctx.kiting then return false end
+	if ctx.hp < 0.46 or ctx.kiting or ctx.trapped or ctx.no_dash then return false end
 	if Ability.GetAutoCastState and Ability.GetAutoCastState(ab) then return false end
 	local hx, hy = origin(hero)
 	local z = Entity.GetAbsOrigin(hero).z
@@ -126,14 +143,14 @@ function hb.mc_rebound(hero, ctx, ab, spring, sash)
 	local allies = hb.mc_allies(hero)
 	local targets = {}
 	for _, u in ipairs(ctx.units) do
-		if u.npc and not u.immune and not u.attack_only and u.visible ~= false then targets[#targets + 1] = u end
+		if fight.volley_target(u) then targets[#targets + 1] = u end
 	end
 	local best
 	local function test(a, ax, ay)
 		local gap = dist(hx, hy, ax, ay)
 		if gap > rng or not hb.dashok(ctx, ax, ay) or not fight.safe_dash(ctx, ax, ay, false, 0.25 + gap / 1700) then return end
 		local delay = 0.25 + gap / 1700
-		local x, y, _, n = fight.best_circle(ax, ay, targets, radius, leap, delay, ctx.focus)
+		local x, y, _, n = fight.best_circle(ax, ay, targets, radius, leap, delay, ctx.focus, true)
 		if not x or n == 0 or dist(x, y, ax, ay) > leap + 1 or not hb.mc_open(x, y, z) or hb.unsafe(ctx, x, y) then return end
 		local steps = math.ceil(dist(ax, ay, x, y) / 100)
 		for i = 1, steps - 1 do
@@ -143,7 +160,7 @@ function hb.mc_rebound(hero, ctx, ab, spring, sash)
 		for _, u in ipairs(targets) do
 			if (u.x + (u.vx or 0) * delay - x) ^ 2 + (u.y + (u.vy or 0) * delay - y) ^ 2 <= radius * radius then
 				hits = hits + 1
-				if hb.eliteu(u) then important = true end
+				if fight.elite(u) then important = true end
 			end
 		end
 		if hits < 1 or (hits == 1 and not (important or spring)) or (hits > 5 and ctx.hp < 0.8) then return end
@@ -159,18 +176,19 @@ function hb.mc_rebound(hero, ctx, ab, spring, sash)
 		for _, p in ipairs(allies) do test(p.npc, p.x, p.y) end
 	end
 	local f = ctx.focus
-	if has(team, TEAM_ENEMY_BIT) and f and f.npc and not f.immune and not f.attack_only and f.visible ~= false then
+	if has(team, TEAM_ENEMY_BIT) and f and fight.volley_target(f) then
 		test(f.npc, f.x, f.y)
 	end
 	if not best then return false end
 	return hb.castvt(ab, best.anchor, best.x, best.y, ctx)
 end
 function hb.marci(hero, ctx, allow_fn)
+	if ctx.dodge_pending or ctx.dodge_only then return false end
 	local hx, hy = origin(hero)
 	local units = ctx.units
-	local gthrow = hb.find_ab(hero, {"marci_grapple_throw_dc"}, allow_fn)
-	if gthrow and hb.ready_ok(hero, gthrow, ctx) then
-		return hb.mc_throw(hero, ctx, gthrow)
+	local held = NPC.GetAbility(hero, "marci_grapple_throw_dc")
+	if held and hb.valid_ab(held) and not Ability.IsHidden(held) and (Ability.GetLevel(held) or 0) > 0 then
+		return fight.marci_throw(hero, ctx, allow_fn)
 	end
 	local sash = hb.rlc(hero, "royal_escort_sash")
 	local bg = (not sash) and hb.find_ab(hero, {"marci_bodyguard_dc", "marci_bodyguard"}, allow_fn) or nil
@@ -195,10 +213,10 @@ function hb.marci(hero, ctx, allow_fn)
 	if not active and not ctx.kiting and ult and hb.ready_ok(hero, ult, ctx) and precious_ok(ctx) then
 		local count = 0
 		for _, u in ipairs(units) do
-			if u.npc and not u.attack_only and u.visible ~= false
-				and (u.x - hx + 0.35 * (u.vx or 0)) ^ 2 + (u.y - hy + 0.35 * (u.vy or 0)) ^ 2 <= 129600 then
+			if (u.x - hx + 0.35 * (u.vx or 0)) ^ 2 + (u.y - hy + 0.35 * (u.vy or 0)) ^ 2 <= 129600
+				and fight.boss_target(ctx, u) and fight.can_strike(hero, u, 0.35) then
 				count = count + 1
-				if count >= 2 or hb.eliteu(u) or (NPC.IsBoss and NPC.IsBoss(u.npc)) then
+				if ctx.boss_fight or count >= 2 or fight.elite(u) then
 					return hb.cast_nt(ult, ctx)
 				end
 			end
@@ -222,7 +240,7 @@ function hb.marci(hero, ctx, allow_fn)
 		local ok, cp, inst = hb.mc_rebound(hero, ctx, reb, spring, sash)
 		if ok then return ok, cp, inst end
 	end
-	if not close then
+	if not close or ctx.trapped then
 		local grap = hb.find_ab(hero, {"marci_grapple_dc", "marci_grapple"}, allow_fn)
 		if grap and hb.ready_ok(hero, grap, ctx) then
 			local ok, cp, inst = hb.mc_grapple(hero, ctx, grap)

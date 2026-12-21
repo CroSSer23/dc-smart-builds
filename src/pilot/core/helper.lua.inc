@@ -35,7 +35,7 @@ local ui = {}
 local visuals_group = group("Visuals", language_code == "ru" and "Метки (ESP)" or "ESP")
 ui.roshan = visuals_group:Find("R'shan Danger Zone") or visuals_group:Switch("R'shan Danger Zone", true, "\u{f714}")
 ui.roshan:ForceLocalization(S.roshan)
-ui.roshan:ToolTip(S.roshan_tip)
+ui.roshan:ToolTip(__tipwrap(S.roshan_tip))
 ui.objectives = visuals_group:Find("Objective Labels") or visuals_group:Switch("Objective Labels", true, "\u{f024}")
 ui.objectives:ForceLocalization(S.objectives)
 

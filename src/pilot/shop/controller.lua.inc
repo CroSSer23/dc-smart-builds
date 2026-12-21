@@ -87,129 +87,129 @@ local ui = {}
 do
 	ui.enable = menu:Find("Enable") or menu:Switch("Enable", true, "\u{f0ad}")
 	ui.enable:ForceLocalization(language_code == "ru" and "Включить" or "Enable")
-	ui.enable:ToolTip(S.enable_tip)
+	ui.enable:ToolTip(__tipwrap(S.enable_tip))
 	ui.refresh_stats = menu:Find("Refresh Stats") or menu:Button("Refresh Stats", function() end)
 	ui.refresh_stats:SetCallback(function()
 		if STATS and STATS.force_refresh then STATS.force_refresh() end
 	end)
 	ui.refresh_stats:ForceLocalization(language_code == "ru" and "Обновить статистику" or "Refresh Stats")
-	ui.refresh_stats:ToolTip(language_code == "ru"
+	ui.refresh_stats:ToolTip(__tipwrap(language_code == "ru"
 		and "Загрузить свежую статистику сборок и винрейтов."
-		or "Re-download latest replay stats and item builds.")
+		or "Re-download latest replay stats and item builds."))
 
 	local ab_menu = PAGES.group(PAGES.shop, "Auto-Buy")
 	ab_menu:ForceLocalization(language_code == "ru" and "Авто-закуп" or "Auto-Buy")
 	ui.max_lives = ab_menu:Find("Max Lives First") or ab_menu:Switch("Max Lives First", true, "\u{f21e}")
 	ui.max_lives:ForceLocalization(S.max_lives)
-	ui.max_lives:ToolTip(S.max_lives_tip)
+	ui.max_lives:ToolTip(__tipwrap(S.max_lives_tip))
 	ui.mobility = ab_menu:Find("Defensive Mobility Items") or ab_menu:Switch("Defensive Mobility Items", false, "\u{f0e7}")
 	ui.mobility:ForceLocalization(language_code == "ru" and "Защитная мобильность" or "Defensive mobility items")
-	ui.mobility:ToolTip(language_code == "ru"
+	ui.mobility:ToolTip(__tipwrap(language_code == "ru"
 		and "Сложность 4+, малоподвижный герой: разрешает Blink и Wind Waker, если статистика DC Brain подтверждает пользу. Eul и Wind Waker: только из сборки, Eul также с 10-го раунда (Урса с 6-го), второй Eul не берётся. Применяет их доджер. Выключено: не покупаются никогда"
-		or "Diff 4+, immobile hero: allows Blink and Wind Waker when DC Brain stats confirm them. Eul and Wind Waker: only from the build, Eul also from round 10 (Ursa from 6), never a second Eul. The dodger casts them. Off: never bought")
+		or "Diff 4+, immobile hero: allows Blink and Wind Waker when DC Brain stats confirm them. Eul and Wind Waker: only from the build, Eul also from round 10 (Ursa from 6), never a second Eul. The dodger casts them. Off: never bought"))
 	ui.survivability = ab_menu:Find("Favor Survivability") or ab_menu:Switch("Favor Survivability", false, "\u{f004}")
 	ui.survivability:ForceLocalization(S.survivability)
-	ui.survivability:ToolTip(S.survivability_tip)
+	ui.survivability:ToolTip(__tipwrap(S.survivability_tip))
 	ui.bp_src = ab_menu:Find("Build Source") or ab_menu:Combo("Build Source", language_code == "ru" and {"Своя", "Battlepass"} or {"Own", "Battlepass"}, 0)
 	ui.bp_src:Icon("\u{f0ad}")
 	ui.bp_src:ForceLocalization(language_code == "ru" and "Сборка" or "Build source")
-	ui.bp_src:ToolTip(language_code == "ru"
+	ui.bp_src:ToolTip(__tipwrap(language_code == "ru"
 		and ("Battlepass: сборки с battlepass.ru (Балаган безумия, снимок " .. tostring(BP and BP.stamp) .. "). Маршрут выбирается по сувенирам, примочкам и вкачанным умениям (только маршруты от 200 игр) и держится за уже купленное. Меняет основные предметы, сапоги, стартовую закупку и приоритет сувениров. Героя нет в данных: своя сборка")
-		or ("Battlepass: builds from battlepass.ru (Insanity, snapshot " .. tostring(BP and BP.stamp) .. "). The route is picked from souvenirs, augments and learned skills (routes with 200+ games only) and sticks to items already bought. Changes core items, boots, opening buys and souvenir priority. Hero not in the data: own build"))
+		or ("Battlepass: builds from battlepass.ru (Insanity, snapshot " .. tostring(BP and BP.stamp) .. "). The route is picked from souvenirs, augments and learned skills (routes with 200+ games only) and sticks to items already bought. Changes core items, boots, opening buys and souvenir priority. Hero not in the data: own build")))
 	ui.adaptive = ab_menu:Find("Relic-Adaptive Build") or ab_menu:Switch("Relic-Adaptive Build", false, "\u{f0d0}")
 	ui.adaptive:ForceLocalization(language_code == "ru" and "Сборка под сувениры" or "Relic-adaptive build")
-	ui.adaptive:ToolTip(language_code == "ru"
+	ui.adaptive:ToolTip(__tipwrap(language_code == "ru"
 		and "Подстраивает покупки под сувениры, примочки и вкачанные умения: связанные предметы, упор в атаку или магию, ценность примочек основного умения. Отдельные правила для Hoodwink и сувениров вроде Raging Rotor"
-		or "Tunes purchases to held souvenirs, augments and learned skills: linked items, attack or spell focus, value of augments for the main skill. Extra rules for Hoodwink and souvenirs such as Raging Rotor")
+		or "Tunes purchases to held souvenirs, augments and learned skills: linked items, attack or spell focus, value of augments for the main skill. Extra rules for Hoodwink and souvenirs such as Raging Rotor"))
 	ui.kunkka_sabre = ab_menu:Find("Kunkka Echo Sabre") or ab_menu:Switch("Kunkka Echo Sabre", false, "\u{f0d0}")
 	ui.kunkka_sabre:ForceLocalization(language_code == "ru" and "Кунка: сабля с зарядом" or "Kunkka: Echo Sabre charge")
-	ui.kunkka_sabre:ToolTip(language_code == "ru"
+	ui.kunkka_sabre:ToolTip(__tipwrap(language_code == "ru"
 		and "Кунка держит Echo Sabre под +1 заряд: не покупает Гарпун и Dragon Lance, выбирает маршрут Tidebringer, свиток +1 заряда ценится выше"
-		or "Kunkka keeps Echo Sabre for +1 charge: skips Harpoon and Dragon Lance, picks the Tidebringer route and values the +1 charge scroll higher")
+		or "Kunkka keeps Echo Sabre for +1 charge: skips Harpoon and Dragon Lance, picks the Tidebringer route and values the +1 charge scroll higher"))
 	ui.item_rules = ab_menu:Find("Hero And Team Item Rules") or ab_menu:Switch("Hero And Team Item Rules", true, "\u{f0ad}")
 	ui.item_rules:ForceLocalization(language_code == "ru" and "Правила для героя и команды" or "Hero and team item rules")
-	ui.item_rules:ToolTip(language_code == "ru"
+	ui.item_rules:ToolTip(__tipwrap(language_code == "ru"
 		and "Largo не берёт криты, Venomancer и Snapfire не берут MoM и Slippers, Oracle выше ценит предметы на магию, в команде не дублируются ауры союзников, сувениры оцениваются по роли героя. Выключено: без этих правил"
-		or "Largo skips crits, Venomancer and Snapfire skip MoM and Slippers, Oracle values spell items higher, no duplicate ally auras in a team, souvenirs are valued by hero role. Off: none of these rules")
+		or "Largo skips crits, Venomancer and Snapfire skip MoM and Slippers, Oracle values spell items higher, no duplicate ally auras in a team, souvenirs are valued by hero role. Off: none of these rules"))
 	ui.shop_mode = ab_menu:Find("Purchase Mode") or ab_menu:Combo("Purchase Mode", language_code == "ru" and {"Текущий", "Строго по сборке", "Адаптивный", "Выживание", "Урон", "Коллекция"} or {"Current", "Strict build", "Adaptive", "Survival", "Damage", "Collection"}, 0)
 	ui.shop_mode:Icon("\u{f07a}")
 	ui.shop_mode:ForceLocalization(language_code == "ru" and "Режим покупок" or "Purchase mode")
-	ui.shop_mode:ToolTip(language_code == "ru"
+	ui.shop_mode:ToolTip(__tipwrap(language_code == "ru"
 		and "Текущий: как раньше. Строго по сборке: только предметы сборки и их части, сапоги, сердца, свитки и реликвии. Адаптивный: учитывает прошлый бой (урон, дальность, ману, разовые удары), доход между лавками, план из шести целей и копит на следующую. Выживание и Урон: то же с уклоном в защиту или урон. Коллекция: то же плюс приоритет реликвий для достижений"
-		or "Current: as before. Strict build: only build items and their parts, boots, hearts, scrolls and relics. Adaptive: reads the last fight (damage, reach, mana, burst hits), income between shops and a six-target plan, and saves for the next target. Survival and Damage: same with a defense or damage tilt. Collection: same plus priority for achievement relics")
+		or "Current: as before. Strict build: only build items and their parts, boots, hearts, scrolls and relics. Adaptive: reads the last fight (damage, reach, mana, burst hits), income between shops and a six-target plan, and saves for the next target. Survival and Damage: same with a defense or damage tilt. Collection: same plus priority for achievement relics"))
 	ui.next_boss = ab_menu:Find("Next Boss") or ab_menu:Combo("Next Boss", language_code == "ru" and {"Авто", "Гуль", "Тайдхантер", "Пагна", "Свен", "Морфлинг", "Лич", "Кольяччи", "Аганим"} or {"Auto", "Lifestealer", "Tidehunter", "Pugna", "Sven", "Morphling", "Lich", "Cogliacci", "Aghanim"}, 0)
 	ui.next_boss:Icon("\u{f54c}")
 	ui.next_boss:ForceLocalization(language_code == "ru" and "Следующий босс" or "Next boss")
-	ui.next_boss:ToolTip(language_code == "ru"
+	ui.next_boss:ToolTip(__tipwrap(language_code == "ru"
 		and "Только для адаптивных режимов. В лавке перед боссом предметы против него ценятся выше. Авто: Кольяччи с 13 раунда, иначе общий набор (BKB, Force Staff, Pike, Satanic)"
-		or "Adaptive modes only. In the shop before the boss, items that counter it are worth more. Auto: Cogliacci from round 13, otherwise a generic set (BKB, Force Staff, Pike, Satanic)")
+		or "Adaptive modes only. In the shop before the boss, items that counter it are worth more. Auto: Cogliacci from round 13, otherwise a generic set (BKB, Force Staff, Pike, Satanic)"))
 	do
 		local life_gear = ui.max_lives:Gear("Lives Settings")
 		ui.hearts_regular = life_gear:Find("Hearts Regular") or life_gear:Slider("Hearts Regular", 0, 4, 0, "%d")
 		ui.hearts_regular:ForceLocalization(language_code == "ru" and "Сердец в обычной лавке" or "Hearts in a regular shop")
-		ui.hearts_regular:ToolTip(language_code == "ru" and "Покупать сердце в первую очередь, пока их меньше этого числа. 0: как раньше" or "Buy a heart first while you have fewer than this. 0: as before")
+		ui.hearts_regular:ToolTip(__tipwrap(language_code == "ru" and "Покупать сердце в первую очередь, пока их меньше этого числа. 0: как раньше" or "Buy a heart first while you have fewer than this. 0: as before"))
 		ui.hearts_boss = life_gear:Find("Hearts Boss") or life_gear:Slider("Hearts Boss", 0, 4, 0, "%d")
 		ui.hearts_boss:ForceLocalization(language_code == "ru" and "Сердец перед боссом" or "Hearts before a boss")
-		ui.hearts_boss:ToolTip(language_code == "ru" and "То же для лавки перед боссом. 0: как раньше, а в режиме только перед боссом: 4" or "Same for the shop before a boss. 0: as before, or 4 in boss-only mode")
+		ui.hearts_boss:ToolTip(__tipwrap(language_code == "ru" and "То же для лавки перед боссом. 0: как раньше, а в режиме только перед боссом: 4" or "Same for the shop before a boss. 0: as before, or 4 in boss-only mode"))
 		ui.boss_lives = life_gear:Find("Lives Only Before Boss") or life_gear:Switch("Lives Only Before Boss", false, "\u{f54c}")
 		ui.boss_lives:ForceLocalization(language_code == "ru" and "Сердца только перед боссом" or "Hearts only before a boss")
-		ui.boss_lives:ToolTip(language_code == "ru" and "Работает, когда основной переключатель сердец выключен: покупать сердца только в лавке перед боссом" or "Works when the main hearts switch is off: buy hearts only in the shop before a boss")
+		ui.boss_lives:ToolTip(__tipwrap(language_code == "ru" and "Работает, когда основной переключатель сердец выключен: покупать сердца только в лавке перед боссом" or "Works when the main hearts switch is off: buy hearts only in the shop before a boss"))
 	end
 	ui.auto_pin = ab_menu:Find("Auto-Pin Build Items") or ab_menu:Switch("Auto-Pin Build Items", true, "\u{f08d}")
 	ui.auto_pin:ForceLocalization(S.auto_pin)
-	ui.auto_pin:ToolTip(S.auto_pin_tip)
+	ui.auto_pin:ToolTip(__tipwrap(S.auto_pin_tip))
 	ui.auto_reroll = ab_menu:Find("Auto-Reroll Shop") or ab_menu:Switch("Auto-Reroll Shop", true, "\u{f021}")
 	ui.auto_reroll:ForceLocalization(S.auto_reroll)
-	ui.auto_reroll:ToolTip(S.auto_reroll_tip)
+	ui.auto_reroll:ToolTip(__tipwrap(S.auto_reroll_tip))
 	ui.free_search = ab_menu:Find("Free Rolls Only") or ab_menu:Switch("Free Rolls Only", false, "\u{f002}")
 	ui.free_search:ForceLocalization(language_code == "ru" and "Искать только за 0 золота" or "Free rolls only")
-	ui.free_search:ToolTip(language_code == "ru"
+	ui.free_search:ToolTip(__tipwrap(language_code == "ru"
 		and "С авто-рероллом ищет цели сборки только бесплатными обновлениями (до 6 за визит) и не берёт дорогую вещь вне сборки, пока есть бесплатный реролл. Платные рероллы не делает."
-		or "With Auto-Reroll on, searches for build targets with free rolls only (up to 6 per visit) and holds an expensive off-build buy while a free roll is left. Never pays for a roll.")
+		or "With Auto-Reroll on, searches for build targets with free rolls only (up to 6 per visit) and holds an expensive off-build buy while a free roll is left. Never pays for a roll."))
 	ui.no_paid_reroll = ab_menu:Find("No Paid Rerolls") or ab_menu:Switch("No Paid Rerolls", false, "\u{f05e}")
 	ui.no_paid_reroll:ForceLocalization(language_code == "ru" and "Без платных рероллов" or "No paid rerolls")
-	ui.no_paid_reroll:ToolTip(language_code == "ru" and "Запрещает рероллы лавки за золото. Бесплатные обновления остаются." or "Forbids rerolling the shop for gold. Free rolls still happen.")
+	ui.no_paid_reroll:ToolTip(__tipwrap(language_code == "ru" and "Запрещает рероллы лавки за золото. Бесплатные обновления остаются." or "Forbids rerolling the shop for gold. Free rolls still happen."))
 	ui.build_history = ab_menu:Find("Local Build History") or ab_menu:Switch("Local Build History", false, "\u{f1da}")
 	ui.build_history:ForceLocalization(language_code == "ru" and "Своя история сборок" or "Local build history")
-	ui.build_history:ToolTip(language_code == "ru"
+	ui.build_history:ToolTip(__tipwrap(language_code == "ru"
 		and "Запоминает в локальном конфиге, с какими предметами герой побеждал и проигрывал на этой сложности, и слегка (до ±6%) сдвигает оценку предметов по вашим забегам. Ничего не отправляет."
-		or "Stores in the local config which items this hero won and lost with at this difficulty and nudges item scores (up to ±6%) by your own runs. Nothing is uploaded.")
+		or "Stores in the local config which items this hero won and lost with at this difficulty and nudges item scores (up to ±6%) by your own runs. Nothing is uploaded."))
 	ui.custom_guide = ab_menu:Find("Custom RU Guide Panel") or ab_menu:Switch("Custom RU Guide Panel", false, "\u{f2be}")
 	ui.custom_guide:ForceLocalization(S.guide_custom)
-	ui.custom_guide:ToolTip(S.guide_custom_tip)
+	ui.custom_guide:ToolTip(__tipwrap(S.guide_custom_tip))
 
 	local dbg_menu = PAGES.group(PAGES.shop, "Shop Debug")
 	dbg_menu:ForceLocalization(language_code == "ru" and "Отладка" or "Debug")
 	ui.profile = dbg_menu:Find("Profile Shop Performance") or dbg_menu:Switch("Profile Shop Performance", false, "\u{f201}")
 	ui.profile:ForceLocalization(S.profile)
-	ui.profile:ToolTip(S.profile_tip)
+	ui.profile:ToolTip(__tipwrap(S.profile_tip))
 	ui.plan_panel = dbg_menu:Find("Decision Panel") or dbg_menu:Switch("Decision Panel", false, "\u{f0ae}")
 	ui.plan_panel:ForceLocalization(language_code == "ru" and "Панель решений лавки" or "Shop decision panel")
-	ui.plan_panel:ToolTip(language_code == "ru" and "Рядом с лавкой: золото, лимит предметов, рероллы, цель накопления и план покупок с кодом причины у каждой строки." or "Next to the shop: gold, item cap, rerolls, saving target and the buy plan with a reason code on each row.")
+	ui.plan_panel:ToolTip(__tipwrap(language_code == "ru" and "Рядом с лавкой: золото, лимит предметов, рероллы, цель накопления и план покупок с кодом причины у каждой строки." or "Next to the shop: gold, item cap, rerolls, saving target and the buy plan with a reason code on each row."))
 	local ru = language_code == "ru"
 	if DC_DEV_BUILD then
 		ui.orb_probe = dbg_menu:Find("Invoker Orb Probe") or dbg_menu:Button("Invoker Orb Probe", function() end)
 		ui.orb_probe:SetCallback(function() ui.orb_probe_req = true end)
 		ui.orb_probe:ForceLocalization(ru and "Проба сфер Инвокера (БЕТА, непротестовано)" or "Invoker orb probe (BETA, untested)")
-		ui.orb_probe:ToolTip(ru and "Убирает предмет с примочкой на сферу в рюкзак и возвращает (число циклов и паузу задают ползунки ниже), пишет статы в лог [OrbProbe]" or "Moves the orb-augment item to the backpack and back (cycles and delay from the sliders below), logs stats as [OrbProbe]")
+		ui.orb_probe:ToolTip(__tipwrap(ru and "Убирает предмет с примочкой на сферу в рюкзак и возвращает (число циклов и паузу задают ползунки ниже), пишет статы в лог [OrbProbe]" or "Moves the orb-augment item to the backpack and back (cycles and delay from the sliders below), logs stats as [OrbProbe]"))
 		ui.local_cheats = dbg_menu:Find("Local Test Cheats") or dbg_menu:Switch("Local Test Cheats", false, "\u{f0e7}")
 		ui.local_cheats:ForceLocalization(ru and "Читы для локального теста" or "Local test cheats")
-		ui.local_cheats:ToolTip(ru and "sv_cheats, god mode, host_timescale 3. Только в своём лобби. Выключение возвращает timescale 1" or "sv_cheats, god mode, host_timescale 3. Own lobby only. Off restores timescale 1")
+		ui.local_cheats:ToolTip(__tipwrap(ru and "sv_cheats, god mode, host_timescale 3. Только в своём лобби. Выключение возвращает timescale 1" or "sv_cheats, god mode, host_timescale 3. Own lobby only. Off restores timescale 1"))
 		ui.orb_auto = dbg_menu:Find("Invoker Orb Autotest") or dbg_menu:Button("Invoker Orb Autotest", function() end)
 		ui.orb_auto:SetCallback(function() ui.orb_auto_req = true end)
 		ui.orb_auto:ForceLocalization(ru and "Автотест сфер Инвокера (БЕТА, непротестовано)" or "Invoker orb autotest (BETA, untested)")
-		ui.orb_auto:ToolTip(ru and "Своё лобби: читы и timescale 3, бот фармит, пока примочка на сферу не встанет в предмет и не будет свободного слота рюкзака, потом timescale 1 и проба N циклов, лог [OrbProbe]" or "Own lobby: cheats and timescale 3, bot farms until an orb augment is socketed and a backpack slot is free, then timescale 1 and an N-cycle probe, log [OrbProbe]")
+		ui.orb_auto:ToolTip(__tipwrap(ru and "Своё лобби: читы и timescale 3, бот фармит, пока примочка на сферу не встанет в предмет и не будет свободного слота рюкзака, потом timescale 1 и проба N циклов, лог [OrbProbe]" or "Own lobby: cheats and timescale 3, bot farms until an orb augment is socketed and a backpack slot is free, then timescale 1 and an N-cycle probe, log [OrbProbe]"))
 		ui.orb_cycles = dbg_menu:Find("Orb Probe Cycles") or dbg_menu:Slider("Orb Probe Cycles", 1, 300, 20, "%d")
 		ui.orb_cycles:ForceLocalization(ru and "Циклов перекладки" or "Probe cycles")
-		ui.orb_cycles:ToolTip(ru and "Сколько раз убрать и вернуть предмет: и для пробы, и для автотеста" or "How many move-out/move-back cycles, for both probe and autotest")
+		ui.orb_cycles:ToolTip(__tipwrap(ru and "Сколько раз убрать и вернуть предмет: и для пробы, и для автотеста" or "How many move-out/move-back cycles, for both probe and autotest"))
 	end
 	ui.orb_delay = dbg_menu:Find("Orb Probe Delay") or dbg_menu:Slider("Orb Probe Delay", 1, 500, 80, "%dms")
 	ui.orb_delay:ForceLocalization(ru and "Пауза перекладки" or "Move delay")
-	ui.orb_delay:ToolTip(ru and "Пауза после каждой команды перемещения. Меньше = быстрее. Если статы начнут отставать или предмет не успевает переехать, подними" or "Pause after each move order. Lower = faster. Raise it if stats lag or moves fail")
+	ui.orb_delay:ToolTip(__tipwrap(ru and "Пауза после каждой команды перемещения. Меньше = быстрее. Если статы начнут отставать или предмет не успевает переехать, подними" or "Pause after each move order. Lower = faster. Raise it if stats lag or moves fail"))
 	ui.orb_pump = PAGES.moved_switch(ab_menu, PAGES.group(PAGES.tricks, "Item tricks"), "Invoker Orb Abuse", false, "\u{f0e7}")
 	pcall(function() PAGES.group(PAGES.tricks, "Item tricks"):ForceLocalization(language_code == "ru" and "Предметы" or "Items") end)
 	ui.orb_pump:ForceLocalization(ru and "Абуз сфер Инвокера" or "Invoker orb abuse")
-	ui.orb_pump:ToolTip(ru and "Invoker: магазин в приоритете берёт примочки QUAS/WEX/EXORT LEVELS, бережёт предметы с ними и держит слот рюкзака свободным, а в шлюзе между раундами бот сам перекладывает эти предметы в рюкзак и обратно (каждая перекладка даёт статы). Покупает только при включённом Self-Play. Это эксплойт, его могут заметить и наказать. Стоп при враге в 1300, смерти, старте раунда, магазине, диалоге NPC или если статы не растут, предмет возвращается на место" or "Invoker: the shop prioritizes QUAS/WEX/EXORT LEVELS augments, protects the items holding them and keeps a backpack slot free; in the airlock between rounds the bot moves those items to the backpack and back by itself (each move gives stats). Buys only with Self-Play on. This is an exploit and may be detected. Stops on an enemy within 1300, death, round start, shop, NPC dialog or when stats do not grow; items are put back")
+	ui.orb_pump:ToolTip(__tipwrap(ru and "Invoker: магазин в приоритете берёт примочки QUAS/WEX/EXORT LEVELS, бережёт предметы с ними и держит слот рюкзака свободным, а в шлюзе между раундами бот сам перекладывает эти предметы в рюкзак и обратно (каждая перекладка даёт статы). Покупает только при включённом Self-Play. Это эксплойт, его могут заметить и наказать. Стоп при враге в 1300, смерти, старте раунда, магазине, диалоге NPC или если статы не растут, предмет возвращается на место" or "Invoker: the shop prioritizes QUAS/WEX/EXORT LEVELS augments, protects the items holding them and keeps a backpack slot free; in the airlock between rounds the bot moves those items to the backpack and back by itself (each move gives stats). Buys only with Self-Play on. This is an exploit and may be detected. Stops on an enemy within 1300, death, round start, shop, NPC dialog or when stats do not grow; items are put back"))
 end
 
 local font = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600)
