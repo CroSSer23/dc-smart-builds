@@ -15,6 +15,43 @@ local journal = group:Find("Verbose Journal") or group:Switch("Verbose Journal",
 journal:ForceLocalization(ru and "Подробный журнал решений" or "Verbose decision journal")
 journal:ToolTip(__tipwrap(ru and "Пишет в dc_selfplay_trace.log цели, решения у выхода, итоги комнат и лавок."
 	or "Writes targets, exit decisions, room and shop summaries to dc_selfplay_trace.log."))
+local cfg_label = group:Find("Config Name") or group:Input("Config Name", "")
+cfg_label:ForceLocalization(ru and "Название конфига" or "Config name")
+cfg_label:ToolTip(__tipwrap(ru and "Необязательно. Сохраняется вместе с конфигом Umbrella и попадает в отчёты, чтобы было видно, с каким конфигом играли."
+	or "Optional. Saved with the Umbrella config and sent with reports, so results can be compared by config."))
+local cfg_cache, cfg_logged = nil, {}
+local function cfg_print()
+	if cfg_cache and os.clock() - cfg_cache.at < 60 then return cfg_cache.v end
+	local v = {id = "none", n = 0}
+	local ok_l, label = pcall(cfg_label.Get, cfg_label)
+	if ok_l and type(label) == "string" and label:match("%S") then v.name = label:gsub("^%s+", ""):gsub("%s+$", ""):sub(1, 40) end
+	local ok_f, f = pcall(io.open, Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\gui.json", "rb")
+	if ok_f and f then
+		local text = f:read("a") or ""
+		f:close()
+		local h, parts, pos = 2166136261, {}, 1
+		while true do
+			local s, e, key = text:find('\n%s*"([^"\n]+)": ', pos)
+			if not s then break end
+			local nx = text:find('\n    "', e + 1, true) or text:find("\n}", e + 1, true) or #text + 1
+			if key:find("Miscellaneous/Other/Dark Carnival/", 1, true) == 1 or key == "General/Main/Dodger/Main/General/Enable" then
+				local val = text:sub(e + 1, nx - 1):gsub("%s+", ""):gsub(",$", "")
+				local item = key:gsub("^Miscellaneous/Other/Dark Carnival/", "") .. "=" .. val
+				parts[#parts + 1] = item
+				for i = 1, #item do h = ((h ~ item:byte(i)) * 16777619) & 0xffffffff end
+			end
+			pos = nx
+		end
+		v.n = #parts
+		if v.n > 0 then v.id = string.format("%08x", h) end
+		if v.n > 0 and not cfg_logged[v.id] then
+			cfg_logged[v.id] = true
+			Log.Write(string.format("[CarnivalPilot] config %s %s (%d settings): %s", v.id, v.name or "-", v.n, table.concat(parts, "; "):sub(1, 6000)))
+		end
+	end
+	cfg_cache = {at = os.clock(), v = v}
+	return v
+end
 local status = group:Find("Run summary") or group:Label("Run summary")
 local detail = group:Find("Last death") or group:Label("Last death")
 local current, was_alive, last_hit, sample, next_read, next_result, my_hero, resume, gr_proxy, post_seen

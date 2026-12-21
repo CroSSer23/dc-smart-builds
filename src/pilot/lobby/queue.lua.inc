@@ -10,7 +10,7 @@ local shared = __require("assets.dc_shared")
 
 local MSG_START, MSG_STOP, MSG_RESULT, MSG_WELCOME, MSG_HELLO = 7033, 7036, 8055, 4004, 4006
 local CFG = "dc_autoqueue"
-local LEVELS = {"1 Клоун (Clown)", "2 Остряк (Joker)", "3 Шут (Jester)", "4 Арлекин (Harlequin)", "5 Король кукол (Puppet King)"}
+local LEVELS = {"1 Клоун (Clown)", "2 Остряк (Joker)", "3 Шут (Jester)", "4 Арлекин (Harlequin)", "5 Король кукол (Puppet King)", "6 Безумие (Insanity)"}
 local MASK_FIELDS = {custom_game_difficulty_mask = true, custom_game_difficulty_extra_mask_low = true, custom_game_difficulty_extra_mask_high = true}
 
 local TEXT = {
@@ -59,6 +59,7 @@ ui.enable = g:Find("Enable") or g:Switch("Enable", false, "\u{f002}")
 ui.enable:ForceLocalization(S.enable)
 ui.enable:ToolTip(__tipwrap(S.enable_tip))
 ui.levels = g:Find("Difficulties") or g:MultiCombo("Difficulties", LEVELS, {LEVELS[4]})
+if #(ui.levels:List() or {}) ~= #LEVELS then pcall(ui.levels.Update, ui.levels, LEVELS, ui.levels:ListEnabled() or {}) end
 ui.levels:Icon("\u{f005}")
 ui.levels:ForceLocalization(S.levels)
 ui.levels:ToolTip(__tipwrap(S.levels_tip))

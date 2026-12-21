@@ -112,6 +112,8 @@ function history.OnUpdate()
 	if not current then
 		if not alive then return end
 		current = {hero = NPC.GetUnitName(hero), started = os.time(), first = t, deaths = {}, result = "active", version = DC_VERSION}
+		local ok_c, cfg = pcall(cfg_print)
+		if ok_c then current.cfg = cfg end
 		next_result = 0
 	end
 	my_hero = hero

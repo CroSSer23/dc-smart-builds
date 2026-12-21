@@ -9,7 +9,7 @@ const REFRESH_MS = Number(process.env.REFRESH_MIN || 20) * 60000;
 const CACHE = process.env.CACHE_FILE || path.join(__dirname, 'data', 'dc_smart_builds.json');
 const ALIAS = { timbersaw: 'shredder', windranger: 'windrunner', 'bex-and-bogg': 'bex' };
 const FILES = { '/fetch.js': true, '/unflatten.js': true };
-const PILOT = { '/pilot/latest.txt': true, '/pilot/carnival_pilot.lua': true };
+const PILOT = { '/pilot/latest.txt': true, '/pilot/carnival_pilot.lua': true, '/pilot/manifest.txt': true };
 const UA = { 'User-Agent': 'Mozilla/5.0 (dc-smart-builds)' };
 
 let body = fs.existsSync(CACHE) ? fs.readFileSync(CACHE) : null;
@@ -208,6 +208,34 @@ function adminPage(req, res, url) {
   res.end('<meta charset=utf-8><title>Bug reports</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}td{padding:6px 10px;border-bottom:1px solid #333;vertical-align:top}a{color:#8cf}</style><h2>Bug reports</h2><table>' + rows + '</table>');
 }
 
+function servePilot(req, res, url) {
+  const dir = path.join(__dirname, 'pilot');
+  let out;
+  try {
+    if (url === '/pilot/manifest.txt') {
+      const v = fs.readFileSync(path.join(dir, 'latest.txt'), 'utf8').trim();
+      out = Buffer.from(v + ' ' + fs.statSync(path.join(dir, 'carnival_pilot.lua')).size + '\n');
+    } else {
+      out = fs.readFileSync(path.join(__dirname, url.slice(1)));
+    }
+  } catch (e) { res.writeHead(404); return res.end(); }
+  const q = new URL(req.url, 'http://x').searchParams;
+  const part = url.endsWith('.lua') && q.has('from');
+  if (part) {
+    const from = Math.max(0, parseInt(q.get('from'), 10) || 0);
+    const len = Math.min(1 << 20, Math.max(4096, parseInt(q.get('len'), 10) || 262144));
+    let end = Math.min(out.length, from + len);
+    if (end < out.length) { const nl = out.lastIndexOf(10, end - 1); if (nl >= from) end = nl + 1; }
+    out = out.subarray(Math.min(from, out.length), end);
+  }
+  res.writeHead(200, { 'Content-Type': part ? 'application/octet-stream' : 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Length': out.length });
+  if (url.endsWith('.lua')) {
+    const t0 = Date.now();
+    res.on('close', () => console.log('pilot', res.writableFinished ? 'sent' : 'aborted', part ? 'part ' + q.get('from') : 'full', out.length, (Date.now() - t0) + 'ms', String(req.headers['accept-encoding'] || '-').slice(0, 30), String(req.headers['user-agent'] || '-').slice(0, 40)));
+  }
+  res.end(out);
+}
+
 const serveBoard = require('./dashboard/board.js').mount(REPORTS);
 const serveStats = require('./dashboard/stats.js').mount(REPORTS);
 http.createServer((req, res) => {
@@ -225,12 +253,7 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end(['Dark Carnival Smart Build data', '', '/dc_smart_builds.json  builds (refresh every ' + REFRESH_MS / 60000 + ' min, last ' + state.at + ')', '/fetch.js  local updater: node fetch.js [out.json]', '/unflatten.js  helper for fetch.js', '/health  status', ''].join('\n'));
   }
-  if (PILOT[url]) {
-    const f = path.join(__dirname, url.slice(1));
-    if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' });
-    return fs.createReadStream(f).pipe(res);
-  }
+  if (PILOT[url]) return servePilot(req, res, url);
   if (FILES[url]) {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Content-Disposition': 'inline; filename=' + url.slice(1) });
     return res.end(fs.readFileSync(path.join(__dirname, url.slice(1))));

@@ -7,6 +7,7 @@ local CFG = "dc_pilot_update"
 local NAME = "carnival_pilot.lua"
 local EVERY, RETRY, MIN_SIZE = 3600, 600, 500000
 local AUTO_RETRY, AUTO_RETRY_MAX = 90, 3
+local PART, PART_TRIES, STALE_RETRY = 262144, 5, 20
 
 local lang_w = Menu.Find("SettingsHidden", "", "", "", "Main", "Language")
 local lang_n = lang_w and lang_w:List()[lang_w:Get() + 1]
@@ -14,18 +15,22 @@ local RU = (lang_n and lang_n:match("%a+")) == "ru"
 local S = RU and {
 	group = "Обновления", auto = "Обновлять автоматически", auto_tip = "Проверяет сервер при запуске и раз в час. Вне матча сразу перезагружает скрипты.",
 	idle = "Проверить обновления", checking = "Проверяю...", latest = "Последняя версия %s", available = "Обновить до %s",
-	loading = "Скачиваю %s...", done = "Обновлено до %s, перезагрузить", err_net = "Сервер не ответил, повторить", err_file = "Файл битый, повторить",
+	loading = "Скачиваю %s...", loading_pct = "Скачиваю %s: %d%%", done = "Обновлено до %s, перезагрузить", err_net = "Сервер не ответил, повторить", err_file = "Файл битый, повторить",
 	err_write = "Не могу записать файл", err_path = "Не нашёл файл скрипта",
 } or {
 	group = "Updates", auto = "Update automatically", auto_tip = "Checks the server on start and every hour. Outside a match it reloads scripts right away.",
 	idle = "Check for updates", checking = "Checking...", latest = "Latest version %s", available = "Update to %s",
-	loading = "Downloading %s...", done = "Updated to %s, reload", err_net = "Server did not answer, retry", err_file = "File came broken, retry",
+	loading = "Downloading %s...", loading_pct = "Downloading %s: %d%%", done = "Updated to %s, reload", err_net = "Server did not answer, retry", err_file = "File came broken, retry",
 	err_write = "Cannot write the script file", err_path = "Script file not found",
 }
 
 local st = {st = "idle", latest = nil, err = nil, next_check = 0, first = true, path = nil, reload_at = nil, shown = nil, retry_at = nil, retries = 0, tries = {}}
 
-local function plan_retry()
+local function plan_retry(delay)
+	if delay then
+		st.retry_at = os.clock() + delay
+		return
+	end
 	if not upd.ui_auto:Get() or st.retries >= AUTO_RETRY_MAX then return end
 	st.retries = st.retries + 1
 	st.retry_at = os.clock() + AUTO_RETRY
@@ -90,14 +95,31 @@ local function save(path, body)
 	return back ~= nil and #back == #body
 end
 
-local function get(file, check, done)
-	local ok, sent = pcall(HTTP.Request, "GET", BASE .. file .. "?t=" .. os.time(), {timeout = 30}, function(res)
-		local body = tonumber(res and res.code) == 200 and type(res.response) == "string" and res.response or nil
-		local okc, good = pcall(check, body or "")
-		local okd, err = pcall(done, body and okc and good and body or nil, body ~= nil)
+local function get(file, done, timeout)
+	local job = st.job
+	local url = BASE .. file .. (file:find("?", 1, true) and "&" or "?") .. "t=" .. os.time()
+	local ok, sent = pcall(HTTP.Request, "GET", url, {timeout = timeout or 30}, function(res)
+		if job ~= st.job then return end
+		local code = tonumber(res and res.code)
+		local body = code == 200 and type(res.response) == "string" and res.response or nil
+		if not body then
+			Log.Write(string.format("[CarnivalPilot] update http %s: code %s, error %s %s", file, tostring(res and res.code), tostring(res and res.error_code), tostring(res and res.error_message)))
+		end
+		local okd, err = pcall(done, body)
 		if not okd then st.st, st.err = "error", "err_net"; Log.Write("[CarnivalPilot] update error: " .. tostring(err)) end
 	end, "dc_pilot_update_" .. file)
-	if not ok or sent == false then done(nil, false) end
+	if not ok or sent == false then
+		Log.Write("[CarnivalPilot] update http " .. file .. ": not sent " .. tostring(sent))
+		done(nil)
+	end
+end
+
+local function verdict(body, want)
+	if not body then return "err_net" end
+	local v = body:match('^%s*local DC_VERSION = "([%d%.]+)"')
+	if v and num(v) < num(want) then return "stale" end
+	if #body >= MIN_SIZE and v == want and body:match("return suite%s*$") then return nil end
+	return "err_file"
 end
 
 local install
@@ -105,7 +127,8 @@ local install
 local function check(manual)
 	if st.st == "checking" or st.st == "loading" or st.st == "done" then return end
 	st.st, st.err, st.since = "checking", nil, os.clock()
-	get("latest.txt", function(body) return body:match("^%s*%d+%.%d+%.%d+%s*$") ~= nil end, function(body)
+	st.job = (st.job or 0) + 1
+	get("latest.txt", function(body)
 		local v = body and body:match("^%s*(%d+%.%d+%.%d+)%s*$")
 		if not v then
 			st.st, st.err = manual and "error" or "idle", "err_net"
@@ -125,6 +148,73 @@ local function check(manual)
 	end)
 end
 
+local function fail(want, why, detail)
+	st.stale = why == "stale" and (st.stale or 0) + 1 or 0
+	if why == "stale" and st.stale <= 6 then
+		st.st, st.err = "error", "err_net"
+		Log.Write("[CarnivalPilot] update: server still sends the old file, retry in " .. STALE_RETRY .. "s")
+		plan_retry(STALE_RETRY)
+		return
+	end
+	if why == "err_file" then st.tries[want] = (st.tries[want] or 0) + 1 end
+	st.st, st.err = "error", why == "stale" and "err_file" or why
+	Log.Write(string.format("[CarnivalPilot] update %s failed: %s %s", want, why, tostring(detail or "")))
+	plan_retry()
+end
+
+local function write(want, path, body)
+	local old = read(path)
+	if old and not save(path .. ".backup", old) then
+		st.tries[want] = (st.tries[want] or 0) + 1
+		st.st, st.err = "error", "err_write"
+		return
+	end
+	local tmp = path .. ".tmp"
+	if not save(tmp, body) then
+		st.tries[want] = (st.tries[want] or 0) + 1
+		st.st, st.err = "error", "err_write"
+		return
+	end
+	pcall(os.remove, path)
+	local okr, moved = pcall(os.rename, tmp, path)
+	if not okr or not moved then
+		if not save(path, body) then
+			if old then save(path, old) end
+			st.tries[want] = (st.tries[want] or 0) + 1
+			st.st, st.err = "error", "err_write"
+			return
+		end
+		pcall(os.remove, tmp)
+	end
+	st.st, st.retries, st.retry_at, st.pct = "done", 0, nil, nil
+	Config.WriteInt(CFG, "tried", num(want))
+	Log.Write("[CarnivalPilot] updated to " .. want)
+end
+
+local function by_parts(want, path, total)
+	local buf, from, fails = {}, 0, 0
+	local function step()
+		if from >= total then
+			local body = table.concat(buf)
+			local why = verdict(body, want)
+			if why then return fail(want, why, "parts " .. #body .. "/" .. total) end
+			return write(want, path, body)
+		end
+		st.since, st.pct = os.clock(), math.floor(from * 100 / total)
+		get(NAME .. "?from=" .. from .. "&len=" .. PART, function(body)
+			if body and #body > 0 and #body <= PART then
+				buf[#buf + 1] = body
+				from, fails = from + #body, 0
+				return step()
+			end
+			fails = fails + 1
+			if fails >= PART_TRIES then return fail(want, body and "err_file" or "err_net", "part at " .. from) end
+			step()
+		end, 60)
+	end
+	step()
+end
+
 install = function()
 	local want = st.latest
 	if not want or num(want) <= num(DC_VERSION) or st.st == "loading" or st.st == "done" then return end
@@ -133,43 +223,23 @@ install = function()
 		st.st, st.err = "error", "err_path"
 		return
 	end
-	st.st, st.err, st.since = "loading", nil, os.clock()
+	st.job = (st.job or 0) + 1
+	st.st, st.err, st.since, st.pct, st.limit = "loading", nil, os.clock(), nil, 130
 	get(NAME, function(body)
-		return #body >= MIN_SIZE and body:match('^%s*local DC_VERSION = "([%d%.]+)"') == want and body:match("return suite%s*$") ~= nil
-	end, function(body, got)
-		if not body then
-			if got then st.tries[want] = (st.tries[want] or 0) + 1 end
-			st.st, st.err = "error", got and "err_file" or "err_net"
-			plan_retry()
-			return
-		end
-		local old = read(path)
-		if old and not save(path .. ".backup", old) then
-			st.tries[want] = (st.tries[want] or 0) + 1
-			st.st, st.err = "error", "err_write"
-			return
-		end
-		local tmp = path .. ".tmp"
-		if not save(tmp, body) then
-			st.tries[want] = (st.tries[want] or 0) + 1
-			st.st, st.err = "error", "err_write"
-			return
-		end
-		pcall(os.remove, path)
-		local okr, moved = pcall(os.rename, tmp, path)
-		if not okr or not moved then
-			if not save(path, body) then
-				if old then save(path, old) end
-				st.tries[want] = (st.tries[want] or 0) + 1
-			st.st, st.err = "error", "err_write"
-				return
+		local why = verdict(body, want)
+		if not why then return write(want, path, body) end
+		if why == "stale" then return fail(want, why) end
+		Log.Write(string.format("[CarnivalPilot] update full download %s (%s bytes), trying parts", why, tostring(body and #body)))
+		st.since, st.limit = os.clock(), 75
+		get("manifest.txt", function(m)
+			local v, size = (m or ""):match("^%s*(%d+%.%d+%.%d+)%s+(%d+)")
+			size = tonumber(size)
+			if v ~= want or not size or size < MIN_SIZE then
+				return fail(want, v and num(v) < num(want) and "stale" or why, "manifest " .. tostring(m and m:sub(1, 40)))
 			end
-			pcall(os.remove, tmp)
-		end
-		st.st, st.retries, st.retry_at = "done", 0, nil
-		Config.WriteInt(CFG, "tried", num(want))
-		Log.Write("[CarnivalPilot] updated to " .. want)
-	end)
+			by_parts(want, path, size)
+		end)
+	end, 120)
 end
 
 local g = PAGES.group(PAGES.service, "Pilot Updates")
@@ -194,10 +264,14 @@ end
 
 function upd.OnFrame()
 	local now = os.clock()
-	if (st.st == "checking" or st.st == "loading") and now - (st.since or now) > 45 then
+	if (st.st == "checking" or st.st == "loading") and now - (st.since or now) > (st.st == "loading" and st.limit or 45) then
 		local was = st.st
+		st.job = (st.job or 0) + 1
 		st.st, st.err = "error", "err_net"
-		if was == "loading" then plan_retry() end
+		if was == "loading" then
+			Log.Write("[CarnivalPilot] update timed out at " .. tostring(st.pct or 0) .. "%")
+			plan_retry()
+		end
 	end
 	if st.retry_at and now >= st.retry_at then
 		st.retry_at = nil
@@ -211,7 +285,7 @@ function upd.OnFrame()
 	if st.st == "done" and upd.ui_auto:Get() and not in_game() and not st.reload_at then
 		st.reload_at = now + 2
 	end
-	local key = st.st .. (st.err or "") .. tostring(st.latest)
+	local key = st.st .. (st.err or "") .. tostring(st.latest) .. tostring(st.pct)
 	if key ~= st.shown then
 		st.shown = key
 		local text
@@ -219,6 +293,7 @@ function upd.OnFrame()
 		elseif st.st == "idle" then text = S.idle
 		elseif st.st == "checking" then text = S.checking
 		elseif st.st == "latest" then text = string.format(S.latest, DC_VERSION)
+		elseif st.st == "loading" and st.pct then text = string.format(S.loading_pct, tostring(st.latest), st.pct)
 		else text = string.format(S[st.st], tostring(st.latest)) end
 		pcall(upd.ui_btn.ForceLocalization, upd.ui_btn, text)
 	end

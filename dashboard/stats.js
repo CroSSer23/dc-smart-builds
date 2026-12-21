@@ -90,6 +90,11 @@ function parse(doc) {
   const id = createHash('sha256').update(JSON.stringify(key ? ['k',key] : [hero,run.started])).digest('hex');
   const ver = word(run.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20) || word(doc.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20);
   const out = {id,at:new Date(at).toISOString().slice(0,16)+'Z',day:new Date(at).toISOString().slice(0,10),hero,level,round,room,result,deaths:run.deaths.length,ver,items,dd,it:timeline(run,items),dur:Math.round(Number(run.last))||0};
+  if (run.cfg && typeof run.cfg === 'object') {
+    const cid = word(run.cfg.id,/^[0-9a-f]{8}$/,8);
+    const cname = String(run.cfg.name || '').replace(/[\u0000-\u001f]/g,'').trim().slice(0,40);
+    if (cid || cname) out.cfg = cname ? cname + (cid ? ' · ' + cid.slice(0,4) : '') : cid;
+  }
   if (j?.rd) { out.rd = j.rd; out.hurt = j.hurt; }
   if (j?.shop.length) out.shop = j.shop;
   return out;
