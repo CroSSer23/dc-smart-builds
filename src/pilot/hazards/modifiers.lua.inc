@@ -134,7 +134,29 @@ local function cast_spec(anm, ab)
 	end
 end
 
+function H.flame_lane(npc, idx, p, t, channel)
+	local fx, fy, known = ent_forward(npc)
+	if not known then return false end
+	local id = "flame:" .. idx
+	local h = active[id]
+	local name = "dark_carnival_flamethrower"
+	local kv = KV_ABILITIES[name]
+	if not h or h.src_ent ~= npc or t >= h.t_exp then
+		h = {id = id, layer = "cast", sh = "capsule", static_beam = true, flame = true, guarded = true,
+			t = TIER_LETHAL, dt = "magic", dmax = kv.dmax * 12, source_idx = idx, src_ent = npc,
+			w = 195, dist = kv.r, spd = 800, exact_tti = false, ability_name = name, label = "flamethrower",
+			t0 = t, t_hit = t + kv.cp}
+		active[id] = h
+	end
+	if channel then h.t_hit = 0 end
+	h.ew = h.w + h.dist * (channel and 0.4142 or 0.17)
+	h.x, h.y, h.z, h.ux, h.uy = p.x, p.y, p.z, fx, fy
+	h.t_exp = t + 0.40
+	return true
+end
+
 local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
+	if anm == "dark_carnival_flamethrower" then return H.flame_lane(npc, idx, np, t, in_ch) end
 	if not (kv and kv.sh ~= "buff" and kv.sh ~= "passive" and kv.sh ~= "summon") then return false end
 	local ck = tostring(idx) .. ":" .. anm
 	local t0 = cast_seen[ck]

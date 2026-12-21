@@ -45,6 +45,9 @@ local function scan_casts_and_units(hero, t)
 					local cid="cast:"..tostring(idx)
 					if active[cid] and active[cid].whoopie then active[cid]=nil end
 				end
+				if not cast_hit and un_s == "npc_dota_ranged_clown_flamethrower" then
+					if NPC.IsChannellingAbility(npc) then H.flame_lane(npc, idx, np, t, true) else active["flame:" .. idx] = nil end
+				end
 				if un_s == "npc_dota_pie_catapult" then
 					pie_catapult_seen_t = t
 				elseif not cast_hit and un_s == "npc_dota_dark_carnival_undead_ogre_seal" then

@@ -202,6 +202,7 @@ local function card_option(offer, prof, v, init_state)
 	end
 	offer.cost, offer.aug_total, offer.aug_fit = cost, aug_pos + aug_neg, best_fit
 	offer.worth = function(state)
+		offer.aug_credit = nil
 		if (B.dual_blocks_trident(offer.item, v) or B.eats_reserved(offer.item, v)) and not (offer.aug_fit == "great" or (cost > 0 and offer.aug_total >= cost * 0.5)) then return -9999 end
 		B.cap_orb = offer.orb and offer.item or nil
 		local gain, _, replaced, _, _, _, mult, tag, is_core, used_n = slot_change(offer.item, consumed, state, prof, v, cost, offer.pinned)
@@ -264,7 +265,8 @@ local function card_option(offer, prof, v, init_state)
 		else
 			aug_scale = 0.15
 		end
-		return gain + commit_bonus + aug_pos * aug_scale + aug_neg * 1.45, replaced
+		offer.aug_credit = aug_pos * aug_scale
+		return gain + commit_bonus + offer.aug_credit + aug_neg * 1.45, replaced
 	end
 	offer.apply = function(state) return apply_purchase(offer.item, consumed, state, prof, v, cost) end
 	return offer

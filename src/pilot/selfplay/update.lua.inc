@@ -47,16 +47,21 @@ end
 
 local function selfplay_on_update_body()
 	fight.largo_results(false)
+	local manual = not ui.enable:Get() and ext.custom() and ui.manual_dodge:Get()
+	if not manual then ext.release_manual() end
 	if not ui.enable:Get() then
 		fight.void_phase = nil
-		ext.release_dodge()
-		ext.chg_dodger(false)
+		if not manual then
+			ext.release_dodge()
+			ext.chg_dodger(false)
+		end
 		run._ui_en = false
 		run.route_grid = nil
 		run.on, run.armed = false, false
 		shared.sp_on = false
 		ext.leave_countdown_at, ext.sess_want_leave = nil, false
 		set_task("off")
+		if manual then ext.manual_dodge() end
 		return
 	end
 	run._ui_en = true
@@ -84,6 +89,9 @@ local function selfplay_on_update_body()
 	if not hero or not Entities.Contains(hero) then return end
 	local t = now()
 	if run.route_grid and t >= run.route_until then run.route_grid = nil end
+	run.interaction = (run.channel_wait and run.channel_wait.hp0 and t < (run.channel_wait.until_t or 0) and run.channel_wait)
+		or (run.chest_watch and (run.chest_watch.channeling or run.chest_watch.arrived) and run.chest_watch.room == run.encounter
+			and t - (run.chest_watch.started or t) < 11.5 and run.chest_watch) or nil
 	local hidx = Entity.GetIndex(hero)
 	if run._hero_idx and (run._hero_idx ~= hidx or t < (run._hero_gt or t) - 5) then
 		log("new match or hero detected, resetting run state")
@@ -103,6 +111,7 @@ local function selfplay_on_update_body()
 		run._is_techies = hkl:find("techies", 1, true) ~= nil
 		run._is_troll = hkl:find("troll_warlord", 1, true) ~= nil
 		run._is_cm = hkl:gsub("_dc$", "") == "crystal_maiden"
+		run._is_mirana = hkl:find("mirana", 1, true) ~= nil
 	end
 	if combo_held() or (ext.reason == "manual" and t < (shared.dodge_until or 0)) then __require("assets.dc_grapple").cancel()
 	elseif __require("assets.dc_grapple").busy(hero, t) then return end
@@ -121,6 +130,9 @@ local function selfplay_on_update_body()
 			run.path, run.progress, run.walk_detour = nil, nil, nil
 		end
 	end
+	if shared.cyclone_until and shared.cyclone_until - t > 0.16 then shared.cyclone_until = nil end
+	if shared.ally_cyclone_until and shared.ally_cyclone_until - t > 0.72 then shared.ally_cyclone_until = nil end
+	if t < (shared.cyclone_until or 0) or t < (shared.ally_cyclone_until or 0) then return end
 	if alive and not globe and not combo_held() and ui.fight:Get() and (wheels or PILOT.yielding(t)) and ext.reason ~= "manual"
 		and (type(DODGER_SLEEPS) ~= "table" or (tonumber(DODGER_SLEEPS.ALL) or 0) <= t)
 		and (Entity.GetHealth(hero) or 0) < 0.35 * math.max(1, Entity.GetMaxHealth(hero) or 1) then
@@ -180,6 +192,10 @@ local function selfplay_on_update_body()
 			dctx.is_boss = sb ~= nil and Entity.IsEntity(sb) and Entity.IsAlive(sb)
 			dctx.attack_shields = ui.fight:Get() and not run.survive_boss and (wants("DefeatBoss") or (run.encounter or ""):find("sven_automaton", 1, true) ~= nil)
 			dctx.items = ui.items:Get()
+			dctx.stop_field = run._is_cm and fight.cm_cancel or nil
+			dctx.cm_mode = run._is_cm and fight.cm_field_mode or nil
+			dctx.cm_enabled = run._is_cm and ui.fight:Get() and not backstage_open() and spell_user_enabled or nil
+			dctx.cm_escape = dctx.cm_enabled and fight.cm_escape or nil
 			dctx.encounter = run.encounter
 			dctx.in_airlock = run.in_airlock
 			dctx.in_vestibule = run.in_vestibule == true
@@ -188,6 +204,7 @@ local function selfplay_on_update_body()
 			dctx.diff = math.min(5, math.max(1, tonumber(STATS.read_difficulty()) or 1))
 			dctx.attack_range = (NPC.GetAttackRange(hero) or 180) + (NPC.GetAttackRangeBonus(hero) or 0)
 			dctx.save_until = fight.reactive_cast_until and fight.reactive_cast_until(hero, t) or 0
+			dctx.mirana_enabled = run._is_mirana and ui.fight:Get() and not backstage_open() and spell_user_enabled or nil
 			dctx.rush_door, dctx.exit_x, dctx.exit_y = false, nil, nil
 			if (run.backstage_since or run.backstage_event) and backstage_open() and ui.objectives:Get() then
 				local door = run.arrow or run.exit_last
@@ -228,6 +245,18 @@ local function selfplay_on_update_body()
 				ext.chg_dodger(true)
 				if took then
 					fight.void_phase = nil
+					if dd.cyclone_until and t < dd.cyclone_until then
+						run.anim, run.swing, run.last_move, run.cog_chase = nil, nil, nil, nil
+						run.next_think, run.next_order = t, t
+						run._was_dc_dodge = true
+						set_task("dodge", dd.last_reason)
+						return
+					end
+					if dd.last_reason == "stop_mirana" then
+						run.next_order, run.next_think, run.swing, run.last_move = t, t, nil, nil
+						run.next_dodge_cast = t + 0.25
+					end
+					if run._is_cm and dd.issued_step and not fight.cm_field_active(hero) then fight.cm_clear_field(t, true) end
 					local shot_out = fight.hw_evade(hero, t, TAG) or fight.sniper_evade(hero, t, TAG)
 					if dd.issued_step and (ext.kisses_stop(hero, t) or shot_out) and dd.step_dest then
 						order(dd.step_order or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dd.step_dest, nil, true)
@@ -239,6 +268,7 @@ local function selfplay_on_update_body()
 					set_task("dodge", dd.last_reason)
 					if run._is_largo and ui.fight:Get() and not dd.issued_step and not fight.busy(hero) and not fight.largo_between_rounds(run)
 						and fight.largo_beat_tick(hero, TAG, false, true, run.task == "backstage", spell_user_enabled) then return end
+					if dd.last_reason == "stop_mirana" or (dd.cm_until and t < dd.cm_until) or dd.last_reason == "stop_freezing_field" then return end
 					if ui.fight:Get() and t >= (run.next_dodge_cast or 0) and NPC.IsRunning(hero) then
 						run.next_dodge_cast = t + 0.16
 						dodge_cast(hero)

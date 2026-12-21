@@ -101,7 +101,7 @@ env.walk_to = function(dest) walked = dest end
 env.sustain, env.stalled = no, no
 plates.clear_line_wide, plates.door_boost, plates.try_exit_push = no, no, no
 plates.exit_lane_step = function(_, _, _, via) assert(via == turn) return false end
-plates.bex_exit_cover, plates.grapple_exit = no, no
+plates.bex_exit_cover, plates.grapple_exit, plates.arc_cover = no, no, no
 plates.exit_late = function() error("deadline took over the turn") end
 assert(load(section("function plates.exit_window(", "function plates.exit_pressure("), "window", "t", env))()
 local prepare = assert(load(section("local hold, hold_exit, hold_left, hunt_reach,", "if ui.optional:Get() and (carrying_crystal(hero) or plates.escort_live(hero))")

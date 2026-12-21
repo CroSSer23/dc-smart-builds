@@ -145,3 +145,269 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 	return "allow", pos
 end
 
+function D.force_escape(hero, pos, def, q, lat, walk, walk_time, field)
+	local h = q.primary
+	local ms = Enum.ModifierState
+	if not h or h.sh == "tracking" or h.self_host or h.infest or def.tethered
+		or (h.t < TIER_HEAVY and not h.cc) or q.tracking_soon
+		or (NPC.IsChannellingAbility(hero) and not field)
+		or (ms and ms.MODIFIER_STATE_MUTED and NPC.HasState(hero, ms.MODIFIER_STATE_MUTED))
+		or NPC.HasModifier(hero, "modifier_item_forcestaff_active")
+		or NPC.HasModifier(hero, "modifier_item_force_staff_active") then return false end
+	local t = os.clock()
+	local staff = NPC.GetItem(hero, "item_force_staff", false)
+	if not staff or (D.force_next and def.gt < D.force_next and def.gt > D.force_next - 1.6)
+		or (last_escape_t > 0 and t - last_escape_t < 0.20) or not can_cast_ab(staff, NPC.GetMana(hero), t)
+		or (shared.item_buff_active and shared.item_buff_active(hero, staff)) then return false end
+	local fx, fy = hero_forward(hero)
+	if not fx then return false end
+	local length = cookie_value(staff, "push_length", 600)
+	local flight = cookie_value(staff, "push_time", 0.5)
+	if length < 100 or length > 1800 or flight < 0.05 or flight > 1.5 then return false end
+	local start = lat + math.max(0, Ability.GetCastPoint(staff, false) or 0)
+	local eta = q.min_tti or 0
+	if h.landing and h.eta and q.count == 1 then eta = math.max(eta, h.eta - def.gt) end
+	local dot = h.sh == "zone" or h.acid_pool or h.burn or h.ability_name == "dark_carnival_flamethrower"
+	if not dot and (eta <= start + 0.035 or eta > 1.35) then return false end
+	local stuck = stall_streak.n > 0 and t - stall_streak.last_t < 0.45
+	if not stuck and walk and walk.safe and (walk_time or 99) + lat + 0.08 <= (eta > 0 and eta or flight) then return false end
+	local x, y = pos.x + fx * length, pos.y + fy * length
+	if not D.roshan_path(def, pos.x, pos.y, x, y) then return false end
+	local traversable, clear = check_walkable(pos.x, pos.y, x, y, pos.z)
+	if not traversable or not clear then return false end
+	local function avoid(hz) return hz.sh ~= "tracking" end
+	local arrival = def.gt + start + flight
+	if not HAZ.landing_in_light(x, y, start + flight) then return false end
+	local land = HAZ.query(x, y, arrival, avoid, 24)
+	if land.danger > 0 or land.outside_safe then return false end
+	local later = HAZ.query(x, y, arrival + 0.24, avoid, 24)
+	if later.danger > 0 or later.outside_safe then return false end
+	local seg = HAZ.eval_segment(pos.x, pos.y, x, y, def.gt, length / flight, avoid, start)
+	if seg.imminent_mid or seg.end_danger > 0 or seg.outside_safe or seg.meteor_late or seg.wheel_hits then return false end
+	if eta > 0 and eta < 2 then
+		local fraction = math.min(1, (eta - start - 0.035) / flight)
+		if fraction <= 0 then return false end
+		local at = HAZ.query(pos.x + fx * length * fraction, pos.y + fy * length * fraction, def.gt + eta, avoid, 15)
+		if at.danger > 0 or at.outside_safe then return false end
+	end
+	local enemies, blockers = collect_enemies(hero, pos, false, def.gt, tick_scan)
+	if segment_bodyblocked(x - fx * 22, y - fy * 22, x, y, def.hull, blockers) then return false end
+	local near = 0
+	for _, u in ipairs(enemies or {}) do
+		if (x - u.x) ^ 2 + (y - u.y) ^ 2 < 190 ^ 2 then near = near + 1 end
+	end
+	if near >= 3 then return false end
+	local ok, sent = pcall(Ability.CastTarget, staff, hero, false, false, true, DODGER_TAG)
+	if not ok or sent == false then return false end
+	mark_sent(staff, t)
+	D.force_next, D.cm_until = def.gt + math.max(0.9, start + flight + 0.3), arrival + 0.04
+	D.commit, D.pending, D.active, D.issued_step, D.state = nil, nil, true, true, "escape"
+	D.last_reason = "force_staff"
+	D.last_preview = {hx = pos.x, hy = pos.y, hz = pos.z, gx = x, gy = y, gz = pos.z, tag = D.last_reason, col = COL_ESC, t = t}
+	last_move_x, last_move_y = nil, nil
+	return true
+end
+
+function D.mirana_stop(hero, q, def)
+	local h = q.primary
+	local urgent = q.outside_safe or (h and not q.precaution_only and (q.danger or 0) > 0
+		and (q.min_tti or 99) <= 0.95 and (q.has_cc or (q.max_tier or h.t or 0) >= TIER_HEAVY
+			or h.bounce or h.wheel or h.hook or h.finale_center or h.whip
+			or (h.dmax or 0) >= (Entity.GetHealth(hero) or 1) * 0.25))
+	if not urgent and NPC.IsChannellingAbility(hero) then urgent = HAZ.finale_channel_unsafe(hero, def.gt) end
+	if not urgent or (D.mirana_stopped and def.gt >= D.mirana_stopped and def.gt - D.mirana_stopped < 0.22) then return false end
+	local cast = false
+	for _, key in ipairs({"mirana_starfall_dc", "mirana_starfall", "mirana_arrow", "mirana_arrow_dc", "mirana_solar_flare", "mirana_solar_flare_dc"}) do
+		local a = NPC.GetAbility(hero, key)
+		if a and Entity.IsAbility(a) and not Ability.IsHidden(a)
+			and (Ability.IsInAbilityPhase(a) or (key:find("starfall", 1, true) and NPC.IsChannellingAbility(hero)
+				and (not Ability.IsChannelling or Ability.IsChannelling(a)))) then cast = true break end
+	end
+	if not cast then return false end
+	local player = Players.GetLocal()
+	if not player or Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_STOP, nil, Vector(0, 0, 0), nil,
+		ISSUER, hero, false, false, false, true, DODGER_TAG) == false then return false end
+	D.mirana_stopped, D.commit, D.pending, last_move_x, last_move_y = def.gt, nil, nil, nil, nil
+	D.state, D.last_reason, D.active, D.issued_step = "escape", "stop_mirana", true, true
+	return true
+end
+
+function D.mirana_escape(hero, pos, def, q, lat, walk, walk_time, allow)
+	local h = q.primary
+	local ms = Enum.ModifierState
+	if not allow or not h or q.precaution_only or h.sh == "tracking" or h.self_host or h.infest or def.tethered
+		or q.tracking_soon or NPC.IsChannellingAbility(hero)
+		or NPC.HasState(hero, ms.MODIFIER_STATE_SILENCED) or NPC.HasState(hero, ms.MODIFIER_STATE_ROOTED) then return false end
+	local fx, fy = hero_forward(hero)
+	if not fx then return false end
+	local t = os.clock()
+	if last_escape_t > 0 and t - last_escape_t < 0.20 then return false end
+	local ab
+	for _, key in ipairs({"mirana_leap_dc", "mirana_leap"}) do
+		local a = NPC.GetAbility(hero, key)
+		if a and Entity.IsAbility(a) and not Ability.IsHidden(a) and Ability.GetLevel(a) > 0
+			and (not Ability.IsActivated or Ability.IsActivated(a) ~= false) then ab = a break end
+	end
+	if not ab or not allow(ab) or not can_cast_ab(ab, NPC.GetMana(hero), t) or D.ward_fatal(hero, ab) then return false end
+	local start = lat + math.max(0, Ability.GetCastPoint(ab, false) or 0)
+	local len = cookie_value(ab, "leap_distance", 650)
+	local speed = cookie_value(ab, "leap_speed", 1300)
+	local flight = len / speed
+	if len < 100 or len > 1800 or flight < 0.05 or flight > 1.3 then return false end
+	local eta = q.min_tti or 0
+	if h.landing and h.eta and q.count == 1 then eta = math.max(eta, h.eta - def.gt) end
+	local dot = h.sh == "zone" or h.acid_pool or h.burn or h.ability_name == "dark_carnival_flamethrower"
+	if not dot and (eta <= start or eta > 1.35) then return false end
+	local stalled = stall_streak.n > 0 and t - stall_streak.last_t < 0.45
+	if walk and walk.safe and not stalled and (walk_time or 99) + lat + 0.10 < (eta > 0 and eta or flight) then return false end
+	if D.last_mirana and def.gt >= D.last_mirana and def.gt - D.last_mirana < 1.35
+		and not (q.has_cc or (q.max_tier or 0) >= TIER_LETHAL) then return false end
+	local x, y = pos.x + fx * len, pos.y + fy * len
+	local arrival = def.gt + start + flight
+	local function avoid(hz) return hz.sh ~= "tracking" end
+	if not check_walkable(pos.x, pos.y, x, y, pos.z) or not HAZ.landing_in_light(x, y, start + flight)
+		or (shared.blocked_at and shared.blocked_at(x, y)) then return false end
+	for _, dt in ipairs({0, 0.24, 0.45, math.max(0, eta - start - flight)}) do
+		local land = HAZ.query(x, y, arrival + dt, avoid, 24)
+		if land.danger > 0 or land.outside_safe then return false end
+	end
+	local saddle = NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_moonstrider_saddle")
+		or NPC.HasModifier(hero, "modifier_dark_carnival_relic_moonstrider_saddle")
+		or NPC.GetItem(hero, "item_dark_carnival_relic_moonstrider_saddle", true)
+	if not saddle then
+		local seg = HAZ.eval_segment(pos.x, pos.y, x, y, def.gt, speed, avoid, start)
+		if seg.imminent_mid or seg.end_danger > 0 or seg.outside_safe or seg.meteor_late or seg.wheel_hits then return false end
+		if eta > 0 and eta < start + flight then
+			local f = math.max(0, (eta - start - 0.035) / flight)
+			local at = HAZ.query(pos.x + fx * len * f, pos.y + fy * len * f, def.gt + eta, avoid, 15)
+			if at.danger > 0 or at.outside_safe then return false end
+		end
+	end
+	local enemies, blockers = collect_enemies(hero, pos, false, def.gt, tick_scan)
+	if segment_bodyblocked(x - fx * 22, y - fy * 22, x, y, def.hull, blockers) then return false end
+	local near = 0
+	for _, u in ipairs(enemies or {}) do
+		local d2 = (x - u.x) ^ 2 + (y - u.y) ^ 2
+		if d2 < 155 ^ 2 or (u.heavy and d2 < 315 ^ 2) then return false end
+		if d2 < 340 ^ 2 then near = near + 1 end
+	end
+	if near >= 3 then return false end
+	local sent
+	if (Ability.GetBehavior(ab, false) or 0) & 16 ~= 0 then
+		sent = Ability.CastPosition(ab, Vector(x, y, pos.z), false, false, true, DODGER_TAG)
+	else
+		sent = Ability.CastNoTarget(ab, false, false, true, DODGER_TAG)
+	end
+	if sent == false then return false end
+	mark_sent(ab, t)
+	D.cm_until = arrival + 0.035
+	D.commit, D.pending, D.active, D.issued_step, D.state = nil, nil, true, true, "escape"
+	D.last_reason, D.last_mirana = "mirana_leap", def.gt
+	D.last_preview = {hx = pos.x, hy = pos.y, hz = pos.z, gx = x, gy = y, gz = pos.z, tag = D.last_reason, col = COL_ESC, t = t}
+	last_move_x, last_move_y = nil, nil
+	return true
+end
+
+function D.cyclone_window(ab, ally)
+	local frame = 1 / 30
+	if GlobalVars and GlobalVars.GetAbsFrameTime then
+		local ok, dt = pcall(GlobalVars.GetAbsFrameTime)
+		if ok and type(dt) == "number" and dt > 0 then frame = math.min(0.10, dt) end
+	end
+	local cp = ab and Ability.GetCastPoint(ab, false) or 0
+	if ally then return math.max(0.12, math.min(0.35, auto_latency() + math.max(0, cp) + frame + 0.055)) end
+	return math.max(0.235, math.min(0.35, auto_latency() + math.max(0, cp) + 2 * frame + 0.135))
+end
+
+local function cyclone_self(hero, def, ab, eta)
+	local gt, t = def.gt, os.clock()
+	local ms = Enum.ModifierState
+	if not ab or (last_escape_t > 0 and t - last_escape_t < 0.20)
+		or (shared.ally_cyclone_until and gt < shared.ally_cyclone_until)
+		or (shared.cyclone_until and gt < shared.cyclone_until)
+		or not can_cast_ab(ab, NPC.GetMana(hero) or 0, t)
+		or (Ability.IsHidden and Ability.IsHidden(ab))
+		or (Ability.IsActivated and not Ability.IsActivated(ab))
+		or (ms and ms.MODIFIER_STATE_MUTED and NPC.HasState(hero, ms.MODIFIER_STATE_MUTED))
+		or (shared.item_buff_active and shared.item_buff_active(hero, ab))
+		or (eta and eta > D.cyclone_window(ab))
+		or NPC.HasModifier(hero, "modifier_eul_cyclone")
+		or NPC.HasModifier(hero, "modifier_wind_waker_cyclone") then return false end
+	local slotted = false
+	for i = 0, 5 do if NPC.GetItemByIndex(hero, i) == ab then slotted = true break end end
+	if not slotted then return false end
+	D.cyclone_attempted = true
+	local ok, accepted = pcall(Ability.CastTarget, ab, hero, false, false, true, DODGER_TAG)
+	if not ok or accepted == false then return false end
+	mark_sent(ab, t)
+	D.cyclone_until, shared.cyclone_until = gt + 0.15, gt + 0.15
+	D.lift = {at = gt, hero = hero, item = ab}
+	D.commit = nil
+	last_move_x, last_move_y = nil, nil
+	D.issued_step = true
+	return true
+end
+
+function D.wheel_lift(hero, p, def, q, walk)
+	if not q.wheel_count or q.wheel_count < 1 then return false end
+	local gt, hull = def.gt, def.hull
+	local eta = HAZ.wheel_impact(p.x, p.y, gt, hull, 0, 0, 0.35)
+	if not eta then return false end
+	if walk and not walk.hold then
+		local dx, dy = walk.x - p.x, walk.y - p.y
+		local len = math.sqrt(dx * dx + dy * dy)
+		if len > 1 then
+			local ux, uy = dx / len, dy / len
+			local delay = face_time(hero, walk.x, walk.y, p.z or 0) + WHEEL_ORDER.lag
+			if NPC.IsRunning(hero) then
+				local fx, fy = hero_forward(hero)
+				if fx and fx * ux + fy * uy > 0.98 then delay = 0 end
+			end
+			local ms = math.max(1, def.ms)
+			eta = HAZ.wheel_impact(p.x, p.y, gt, hull, ux * ms, uy * ms, 0.35, delay, len / ms)
+			if not eta then return false end
+		end
+	end
+	local name
+	if cyclone_self(hero, def, NPC.GetItem(hero, "item_cyclone", false), eta) then name = "Eul"
+	elseif cyclone_self(hero, def, NPC.GetItem(hero, "item_wind_waker", false), eta) then name = "WindWaker"
+	else return false end
+	D.state, D.last_reason, D.active = "escape", name, true
+	D.last_preview = {hx = p.x, hy = p.y, hz = p.z, tag = "ESCAPE: " .. name, col = COL_ESC, t = os.clock()}
+	return true
+end
+
+function D.wheel_pressure(pos, t)
+	for _, h in ipairs(HAZ.active_list()) do
+		if h.wheel and h.x and h.y and (not h.t_exp or t < h.t_exp) then
+			local dt = math.max(0, t - (h.t0 or t))
+			local vx, vy = h.vx or 0, h.vy or 0
+			local dx, dy = h.x + vx * dt - pos.x, h.y + vy * dt - pos.y
+			local speed2 = vx * vx + vy * vy
+			if speed2 > 0 then
+				local left = h.dist and h.dist / (h.spd or math.sqrt(speed2)) - dt or 1.25
+				if left >= 0 then
+					local lead = math.min(1.25, left, math.max(0, -(dx * vx + dy * vy) / speed2))
+					dx, dy = dx + vx * lead, dy + vy * lead
+					if dx * dx + dy * dy <= 440 ^ 2 then return true end
+				end
+			elseif dx * dx + dy * dy <= 880 ^ 2 then return true end
+		end
+	end
+	return false
+end
+
+function D.primal_close(hero, t)
+	if not shared.dc_dodger_native_active then return false end
+	local p = Entity.GetAbsOrigin(hero)
+	for _, h in ipairs(HAZ.active_list()) do
+		if (h.label == "primal_trample" or h.ability_name == "dark_carnival_primal_beast_pulverize")
+			and h.x and h.y and (not h.t_exp or t < h.t_exp) then
+			local dx, dy = h.x - p.x, h.y - p.y
+			local vx, vy = h.vx or 0, h.vy or 0
+			local dt = math.min(0.85, math.max(0, -(vx * dx + vy * dy) / math.max(1, vx * vx + vy * vy)))
+			if (dx + vx * dt) ^ 2 + (dy + vy * dt) ^ 2 < ((h.r or 330) + 155) ^ 2 then return true end
+		end
+	end
+	return false
+end

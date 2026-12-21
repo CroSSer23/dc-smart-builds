@@ -135,7 +135,7 @@ local function airlock_step(hero)
 		run.opened_chests = run.opened_chests or {}
 		local cw = run.chest_watch
 		if not cw or cw.idx ~= idx then
-			cw = {idx = idx, started = t, arrived = nil, wait_until = 0, tries = 0, channeling = false, chan_end = nil}
+			cw = {idx = idx, started = t, arrived = nil, wait_until = 0, tries = 0, channeling = false, chan_end = nil, room = run.encounter}
 			run.chest_watch = cw
 		end
 		local is_elite = (cname == "npc_dota_dark_carnival_elite_chest")

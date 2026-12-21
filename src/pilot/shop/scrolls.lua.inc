@@ -157,6 +157,7 @@ local function lto_option(entry, prof, v, is_bot)
 			B.cap_orb = entry.orb and item or nil
 			local gain, _, replaced, _, _, _, mult, tag, is_core = slot_change(item, {}, state, prof, v, entry.price)
 			B.cap_orb = nil
+			entry.aug_credit = nil
 			local lto_ach_r = ACH.is_target_relic(item) and B.count_owned(item) == 0 and aug_neg >= 0
 			local lto_ach_p, lto_ach_sib = nil, 0
 			if not lto_ach_r and aug_neg >= 0 then
@@ -171,7 +172,8 @@ local function lto_option(entry, prof, v, is_bot)
 			end
 			local ach_b = lto_ach_r and 3400 or (lto_ach_p and (lto_ach_sib > 0 and 1900 or 1150) or 0)
 			local aug_scale = mult >= 1.05 and (has_great_aug and 1.18 or 1.00) or (mult >= 0.85 and 0.74 or 0.35)
-			return gain + ach_b + aug_pos * aug_scale + aug_neg * 1.45, replaced
+			entry.aug_credit = aug_pos * aug_scale
+			return gain + ach_b + entry.aug_credit + aug_neg * 1.45, replaced
 		end
 		entry.apply = function(state) return apply_purchase(item, {}, state, prof, v, entry.price) end
 	end

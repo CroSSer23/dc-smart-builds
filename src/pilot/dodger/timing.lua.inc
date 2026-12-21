@@ -112,7 +112,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 	local t = def.gt
 	local ms = def.ms
 	local pull, pull_in = HAZ.lich_pull(t)
-	if ctx and (ctx.exit_x or ctx.rush_door) then pull = nil end
+	if ctx and (ctx.manual_play or ctx.exit_x or ctx.rush_door) then pull = nil end
 	local w_lag = math.max(WHEEL_DELAY, math.min(0.18, auto_latency() + 0.05))
 	local wheels = {lag=w_lag,look=volley_window(q)}
 	local flying_w, spawn_w, w_ax, w_ay = collect_wheels(t)
@@ -162,6 +162,16 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 		cur_ux, cur_uy = hero_forward(hero)
 	end
 
+	if def.manual_roshan then
+		local r = def.manual_roshan
+		local dx, dy = hx - r.x, hy - r.y
+		local len = math.max(1, math.sqrt(dx * dx + dy * dy))
+		local stride = math.max(190, math.min(460, (r.r or 540) + def.hull + 75 - len))
+		for _, turn in ipairs({0, -0.83, 0.83, -1.35, 1.35}) do
+			local c, s = math.cos(turn) * stride / len, math.sin(turn) * stride / len
+			cands[#cands + 1] = {x = hx + c * dx - s * dy, y = hy + s * dx + c * dy, bonus = 250}
+		end
+	end
 	local best, best_sc, best_t_reach = nil, -math.huge, 99
 	local outward
 	local compare_back = #stall_dirs>0 and not (spot_sz or has_wheels or def.tethered
@@ -169,7 +179,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 	for i = 1, #cands do
 		local c = cands[i]
 		local cx, cy = c.x, c.y
-		local in_leash = true
+		local in_leash, roshan_bonus = D.roshan_path(def, hx, hy, cx, cy)
 		if tether_anchor then
 			local adx, ady = cx - tether_anchor.x, cy - tether_anchor.y
 			if adx * adx + ady * ady > tether_anchor.r * tether_anchor.r then
@@ -203,7 +213,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 			local strictly_safe = seg.end_danger == 0 and not seg.outside_safe and not seg.imminent_mid
 			local rank = strictly_safe and 3 or (seg.outside_safe and 0 or (seg.end_danger > 0 and 1 or 2))
 			local reach_w = pugna and 750 or (spot_sz and q.danger <= 0) and 150 or (is_tether_break and 320 or ((is_wheel or has_wheels) and 520 or (multi_whip and 950 or 1850)))
-			local sc = bonus - t_reach*reach_w - seg.exposure*2000
+			local sc = bonus + roshan_bonus - t_reach*reach_w - seg.exposure*2000
 			if strictly_safe and pull and dist > 10 and def.bkb_rem < pull_in + 0.14 then
 				local f = math.min(1, math.max(0, pull_in - ft - w_lag) * ms / dist)
 				local ox, oy = hx - pull.x, hy - pull.y

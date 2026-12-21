@@ -1,4 +1,7 @@
 	local function move(x, y, label)
+		if (label == "kite" or label == "retreat" or label == "evade") and not (run.survive_boss or run.guard_zone
+			or run.minigame or fight.brawl or exit_rush or door_left) and spot.point_hazard(hx, hy) < 0.25
+			and plates.arc_cover(hero, units, t, math.huge, hp, false, true) then return true end
 		set_task(label)
 		run.swing = nil
 		if NPC.IsStunned(hero) then return true end
@@ -53,7 +56,7 @@
 		if shut then blocked = blocked + 1 end
 	end
 	local close_n, press = plates.pressure_ring(pos, units)
-	if not ((goal and not (run.team_goal and goal_final == run.team_goal)) or exit_rush or door_left or retreat_hint or run.guard_zone or run.minigame or fight.brawl or wants("DefeatBoss")
+	if not ((goal and not (run.team_goal and goal_final == run.team_goal)) or exit_rush or door_left or retreat_hint or box_chaser or run.guard_zone or run.minigame or fight.brawl or wants("DefeatBoss")
 		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or is_rooted or run.in_airlock or run.dialog
 		or run.survive_boss or fight.lc_duel_live(hero, t) or (run.encounter or ""):find("^bonus_") or NPC.IsStunned(hero))
 		and t >= (run.hazard_hold or 0) and t - (run.revived or -99) >= 3 and spot.resume_window(hero, t)
@@ -86,6 +89,7 @@
 	end
 	if not (exit_rush or is_rooted or fight.brawl or NPC.IsStunned(hero)) and run.pack_stand ~= t
 		and (boxed or (run.breakout and run.breakout.dest and t < run.breakout.until_t and press > 0)) then
+		if boxed and spot.point_hazard(hx, hy) < 0.5 and plates.arc_cover(hero, units, t, math.huge, hp, true) then return true end
 		if boxed and (NPC.GetUnitName(hero) or ""):find("gyrocopter", 1, true) and not (shared.dc_dodger_pending
 			or spot.active or shared.dc_spotlight_active or fight.busy(hero)) and t >= (shared.dodge_until or 0)
 			and spot.point_hazard(hx, hy) < 0.8 then
@@ -140,7 +144,7 @@
 		run.breakout, run.body_jam = nil, nil
 	end
 	if ready and spot.resume_boss(hero, units, pos, target, t, hp, ranged, kiting_now, point,
-		exit_rush or goal or trapped or run.guard_zone or fight.brawl or door_left or retreat_hint or run.survive_boss) then return true end
+		exit_rush or goal or trapped or run.guard_zone or fight.brawl or door_left or box_chaser or retreat_hint or run.survive_boss) then return true end
 	local shield = not (exit_rush or goal or fight.brawl or door_left or run.guard_zone or trapped or run.survive_boss
 		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending
 		or (run.flee_lock and t < run.flee_lock.t) or (target and (target.prio_destroy or 0) > 1380))

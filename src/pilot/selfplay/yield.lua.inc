@@ -105,6 +105,57 @@
 	if spent > (run.think_ms or 0) then run.think_ms = spent end
 end
 
+function ext.release_manual()
+	if not run._manual_dctx then return end
+	if run._dodger and run._dodger.running then run._dodger.reset() end
+	ext.custom_live = false
+	ext.chg_dodger(false)
+	run._manual_dctx, run._obj_hud_next = nil, nil
+	shared.in_airlock, shared.run_stage = false, nil
+end
+
+function ext.manual_dodge()
+	if not run._manual_dctx and run._dodger and run._dodger.running then
+		run._dodger.reset()
+		run._was_dc_dodge = false
+	end
+	if not in_mode() or combo_held() then ext.release_manual() return end
+	local hero = Heroes.GetLocal()
+	if not hero or not Entity.IsAlive(hero) then ext.release_manual() return end
+	local t = os.clock()
+	local ctx = run._manual_dctx
+	if not ctx then ctx = {} run._manual_dctx = ctx end
+	if t >= (ctx.poll or 0) then
+		ctx.poll = t + 0.25
+		local ok, state = pcall(GameRules.GetGameState)
+		local active = Enum.GameState and Enum.GameState.DOTA_GAMERULES_STATE_GAME_IN_PROGRESS or 5
+		local hud = ok and state == active and hud_panel("DarkCarnivalGameHUD")
+		ctx.encounter = ""
+		ctx.in_airlock = not hud or hud:HasClass("Airlock")
+		for _, name in ipairs(hud and hud:GetClassList() or {}) do
+			if name:find("^combat_") or name:find("^bonus_") or name:find("^minigame_") or name:find("^sideshow_") then
+				ctx.encounter = name
+				break
+			end
+		end
+		shared.in_airlock, shared.run_stage = ctx.in_airlock, ctx.encounter
+		ctx.diff = math.min(5, math.max(1, tonumber(STATS.read_difficulty()) or 1))
+	end
+	if ctx.in_airlock or (not ctx.encounter:find("^combat_") and ctx.encounter ~= "bonus_player_battle") then
+		if run._dodger and run._dodger.running then run._dodger.reset() end
+		ext.custom_live = false
+		ext.chg_dodger(false)
+		return
+	end
+	ctx.manual_play = true
+	ctx.items = ui.manual_saves:Get()
+	ctx.attack_range = (NPC.GetAttackRange(hero) or 180) + (NPC.GetAttackRangeBonus(hero) or 0)
+	run._dodger = run._dodger or __require("assets.dc_dodger")
+	ext.custom_live = true
+	run._dodger.tick(hero, ctx)
+	ext.chg_dodger(true)
+end
+
 function plates.cm_cycle(hero, t)
 	local cyc = run.cm_cycle
 	local field = NPC.HasModifier(hero, "modifier_crystal_maiden_freezing_field") or NPC.HasModifier(hero, "modifier_crystal_maiden_freezing_field_dc")
@@ -135,69 +186,20 @@ function plates.cm_cycle(hero, t)
 	if riding then cyc.seen = true end
 	if hp_frac(hero) < 0.40 or shared.dc_dodger_pending or shared.dc_spotlight_active or t < (shared.dodge_until or 0) or backstage_open() then return false end
 	local p = Entity.GetAbsOrigin(hero)
-	local bodies, best_a, nearest = {}, nil, nil
-	for _, u in ipairs(fight.enemies(hero, p, 1550)) do
-		if u.npc and u.visible ~= false and not (u.attack_only or u.decoy) and (u.hp or 1) > 0 then
-			local dx, dy = u.x - p.x + (u.vx or 0) * 0.32, u.y - p.y + (u.vy or 0) * 0.32
-			local d2 = dx * dx + dy * dy
-			if d2 < 1550 * 1550 then
-				local w = (u.big or u.hero) and 4 or (u.elite and 2.2 or 1)
-				bodies[#bodies + 1] = {dx = dx, dy = dy, w = w}
-				if not nearest or d2 / w < nearest then nearest, best_a = d2 / w, math.atan(dy, dx) end
-				if #bodies >= 36 then break end
-			end
-		end
-	end
-	if not best_a then return false end
-	local len, rad, hp, last = 410, 745, hp_frac(hero), cyc.last
-	local frac = math.min(1, 750 * 0.52 / len)
-	local cands = {}
-	for i = 0, 15 do
-		local ang = best_a + math.pi * i / 8
-		local ux, uy = math.cos(ang), math.sin(ang)
-		local nx, ny = ux * len * frac, uy * len * frac
-		local score, hits, body = 0, 0, 0
-		for _, b in ipairs(bodies) do
-			local d2 = (b.dx - nx) ^ 2 + (b.dy - ny) ^ 2
-			if d2 < rad * rad then
-				hits = hits + 1
-				score = score + b.w * (1.15 - math.abs(d2 - 425 * 425) / (rad * rad) * 0.36)
-			end
-			local along = b.dx * ux + b.dy * uy
-			if along >= 70 and along <= len + 85 and math.abs(b.dx * uy - b.dy * ux) < 100 and b.w < 3 then
-				score = score + (hp >= 0.65 and 1.24 or -0.75)
-			end
-			if (b.dx - ux * len) ^ 2 + (b.dy - uy * len) ^ 2 < 175 * 175 then body = body + b.w end
-		end
-		if hits > 0 then
-			score = score - body * (hp >= 0.65 and 0.30 or 1.05)
-			if last and t - last.t < 0.7 then score = score + 0.78 * (last.ux * ux + last.uy * uy) end
-			cands[#cands + 1] = {x = p.x + ux * len, y = p.y + uy * len, ux = ux, uy = uy, score = score, hits = hits, t = t}
-		end
-	end
-	table.sort(cands, function(a, b) return a.score > b.score end)
-	local pick
-	for _, c in ipairs(cands) do
-		local dest = Vector(c.x, c.y, p.z)
-		local ok = GridNav.IsTraversable(dest) and clear_line(p, dest)
-		if ok and shared.danger_at then
+	local last = cyc.last
+	local pick = fight.cm_course(hero, p, fight.enemies(hero, p, 1550), t, last, function(x, y)
+		local dest = Vector(x, y, p.z)
+		if not GridNav.IsTraversable(dest) or not clear_line(p, dest) then return false end
+		if shared.danger_at then
 			for k = 1, 3 do
-				if (shared.danger_at(p.x + (c.x - p.x) * k / 3, p.y + (c.y - p.y) * k / 3) or 0) > 0 then ok = false break end
+				if (shared.danger_at(p.x + (x - p.x) * k / 3, p.y + (y - p.y) * k / 3) or 0) > 0 then return false end
 			end
 		end
-		if ok then pick = c break end
-	end
+		return true
+	end)
 	if not pick then return false end
 	if not riding then
-		if not ui.items:Get() or (Enum.ModifierState.MODIFIER_STATE_MUTED and NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_MUTED)) then return false end
-		local an = "item_dark_carnival_souvenir_activator"
-		local it = NPC.GetItemByIndex(hero, 16)
-		if not it or Ability.GetName(it) ~= an then it = NPC.GetItem(hero, an, false) end
-		if not it or Ability.GetName(it) ~= an or not Ability.IsCastable(it, NPC.GetMana(hero)) then return false end
-		local mod = NPC.GetModifier and NPC.GetModifier(hero, "modifier_item_dark_carnival_relic_unicycle")
-		local relic = mod and Modifier.GetAbility and Modifier.GetAbility(mod)
-		if relic and Entity.IsAbility(relic) and (Ability.GetCooldown(relic) or 0) > 0 then return false end
-		if Ability.CastNoTarget(it, false, ext.enabled(), true, TAG) == false then return false end
+		if not ui.items:Get() or not fight.cm_mount(hero, TAG, ext.enabled()) then return false end
 		cyc.auto, cyc.next, cyc.mount = true, t + 0.055, t
 		run.next_order, run.last_move = t + 0.1, nil
 		set_task("fight", "unicycle")
@@ -207,6 +209,7 @@ function plates.cm_cycle(hero, t)
 	if last and t - last.t < 0.30 and last.ux * pick.ux + last.uy * pick.uy > 0.95 then return false end
 	if order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, Vector(pick.x, pick.y, p.z)) then
 		cyc.last = pick
+		fight.cm_driven(pick)
 		run.last_move = nil
 		set_task("fight", "unicycle")
 		run.jl("j_cm_cycle", 0.65, "hits", pick.hits)

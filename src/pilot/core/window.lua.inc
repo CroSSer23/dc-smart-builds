@@ -49,6 +49,7 @@ local dmode_w = key_g:Find("Dodger Mode") or key_g:Combo("Dodger Mode", {T("Umbr
 dmode_w:ForceLocalization(T("Режим доджера", "Dodger mode"))
 dmode_w:ToolTip(__tipwrap(T("Свой: бот сам уклоняется, доджер Umbrella держится выключенным, пока бот играет", "Custom: the bot dodges itself and keeps Umbrella's dodger off while it plays")))
 shared.dodger_custom = function() return dmode_w:Get() == 1 and not shared.dodger_custom_off end
+shared.auto_dodge_v4 = {Get = function() return not shared.dodger_custom_off end}
 local DODGE_PATHS = {
 	{"Miscellaneous", "Other", "Dark Carnival", "Main", "Dodger", "Enable Dodger"},
 	{"Miscellaneous", "Other", "Dark Carnival", "", "Dodger", "Enable Dodger"},

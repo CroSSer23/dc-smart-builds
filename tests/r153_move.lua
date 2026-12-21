@@ -181,7 +181,8 @@ assert(ienv.D.commit == commit and ienv.last_move_x == 4, "same objective keeps 
 local tick = section("if q.danger > 0 and not finishing_commit and not predictive_intercept", "local t_escape = t_reach + margin_s")
 local harp_calls = 0
 local tenv = {q = {danger = 1}, finishing_commit = false, predictive_intercept = false, items_allowed = true, can_walk = true,
-  rush_door = false, ctx_reason = "ok", D = {harpoon_escape = function() harp_calls = harp_calls + 1 return true end}}
+  rush_door = false, ctx_reason = "ok", D = {harpoon_escape = function() harp_calls = harp_calls + 1 return true end,
+  mirana_escape = no, force_escape = no, wheel_lift = no}}
 local function harp_tick() return assert(load(tick .. "\nreturn 'walk'", "harp_tick", "t", setmetatable(tenv, {__index = _G})))() end
 assert(harp_tick() == true and harp_calls == 1, "dodge tick must try Harpoon before the walk escape")
 tenv.rush_door = true

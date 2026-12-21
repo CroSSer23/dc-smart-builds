@@ -109,6 +109,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	ctx.exit_rush = opts.exit_rush == true
 	spot.boss_context(ctx, opts.boss_uptime, opts.next_attack_in)
 	ctx.dodge_pending = shared.dc_dodger_pending and true or false
+	if run._dodger and run._dodger.primal_close and run._dodger.primal_close(hero, now()) then ctx.max_cast_point, ctx.no_dash, ctx.kiting = math.min(ctx.max_cast_point or 0.12, 0.12), true, true end
 	ctx.chain_escape = opts.chain_escape == true and not ctx.no_dash and not ctx.dodge_pending
 	local hkl = hero_key(hero):lower()
 	ctx.formation = ui.arena_tactics ~= nil and ui.arena_tactics:Get() and not fight.brawl
@@ -125,6 +126,14 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		ctx.reserve_jump = wants("Survive") and (phase_left() or 90) <= 7
 	end
 	ctx.auto_cycle = hkl:find("crystal_maiden", 1, true) ~= nil and ui.items:Get() and ui.exp_tactics:Get() and not fight.has_relic(hero, "arctic_coat") and not ctx.exit_rush and not ctx.dodge_pending
+	if run._is_cm then
+		local gate, haz = run.cm_gate, __require("assets.dc_hazard")
+		if gate and gate.room == run.encounter and now() >= gate.at and now() - gate.at < 0.7 then ctx.cm_gate_left = gate.left end
+		if not run.minigame then
+			ctx.finale_volley = haz.finale_channel_unsafe(hero, now())
+			if not fight.has_scepter(hero) then ctx.hold_field = haz.lich_channel_unsafe(hero, now()) end
+		end
+	end
 	if hkl:find("mirana", 1, true) then
 		local tm = now()
 		ctx.leap_hold = opts.breakout or opts.local_defense or run.team_goal or run.task == "to_exit" or run.task == "backstage" or run.task == "evade" or run.task == "regroup" or run.task == "breakout"
@@ -143,6 +152,9 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	ctx.allow_spell, ctx.allow_item = spell_user_enabled, PILOT.brain_item_ok
 	if not (opts.breakout or opts.local_defense) then fight.micro_summons(hero, ctx) end
 	ctx.breakout = opts.breakout == true or nil
+	if hkl:find("largo", 1, true) or hkl:find("venomancer", 1, true) then
+		ctx.wheels = shared.dc_dodger_native_active and run._dodger and run._dodger.wheel_pressure and run._dodger.wheel_pressure(Entity.GetAbsOrigin(hero), now()) or nil
+	end
 	local largo_state, largo_cp
 	if hkl:find("largo", 1, true) ~= nil and not fight.largo_between_rounds(run) then
 		largo_state, largo_cp = fight.largo_step(hero, ctx)

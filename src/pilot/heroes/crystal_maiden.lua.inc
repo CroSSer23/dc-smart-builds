@@ -603,6 +603,95 @@ do
 		return sent, cp, inst
 	end
 
+	function fight.cm_escape(hero, ab, pt, tag, hold, allow_fn)
+		if not ready(hero, ab) or (fight.cm_field_active(hero) and not fight.has_scepter(hero)) then return false end
+		local p = Entity.GetAbsOrigin(hero)
+		local ok, sent = pcall(Ability.CastPosition, ab, pt, false, false, true, tag)
+		if not ok or sent == false then return false end
+		mark(ab)
+		watch_clone(hero, ab, p, pt, hold, true)
+		hb.cm_clone = nil
+		local nova = hb.find_ab(hero, NOVA, allow_fn)
+		if nova and ready(hero, nova) and NPC.GetMana(hero) >= (Ability.GetManaCost(ab) or 0) + (Ability.GetManaCost(nova) or 0) then
+			local t = GameRules.GetGameTime()
+			hb.cm_clone = {x = p.x, y = p.y, at = t + hold, expires = t + hold + 0.65, radius = value(ab, {"frostbite_radius"}, 425), defensive = true}
+		end
+		return true
+	end
+
+	function fight.cm_mount(hero, tag, push)
+		local it = fight.cm_cycle_ready(hero)
+		if not it or Ability.CastNoTarget(it, false, push == true, true, tag) == false then return false end
+		mark(it)
+		return true
+	end
+
+	function fight.cm_course(hero, p, units, t, last, safe)
+		local f = hb.cm_field
+		local fixed = f and f.arctic
+		local field_x, field_y = fixed and f.x or p.x, fixed and f.y or p.y
+		local radius = (f and f.radius or 810) - 65
+		local rate = fixed and f.speed or 750
+		local candidates, bodies = {}, {}
+		local best_angle, nearest
+		for _, u in ipairs(units) do
+			if u.npc and u.visible ~= false and not (u.attack_only or u.decoy) and Entity.IsAlive(u.npc) and (u.hp or 1) > 0 then
+				local dx = u.x - p.x + (u.vx or 0) * 0.32
+				local dy = u.y - p.y + (u.vy or 0) * 0.32
+				local d2 = dx * dx + dy * dy
+				if d2 < 1550 ^ 2 then
+					local priority = (u.big or u.hero) and 4 or (u.elite and 2.2 or 1)
+					bodies[#bodies + 1] = {dx = dx, dy = dy, weight = priority}
+					if not nearest or d2 / priority < nearest then nearest, best_angle = d2 / priority, math.atan(dy, dx) end
+					if #bodies >= 36 then break end
+				end
+			end
+		end
+		if not best_angle then return end
+		local len = 410
+		local hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
+		for i = 0, 15 do
+			local a = best_angle + math.pi * i / 8
+			local ux, uy = math.cos(a), math.sin(a)
+			local x, y = p.x + ux * len, p.y + uy * len
+			local vx, vy = x - field_x, y - field_y
+			local frac = math.min(1, rate * 0.52 / math.max(1, math.sqrt(vx * vx + vy * vy)))
+			local nx, ny = field_x - p.x + vx * frac, field_y - p.y + vy * frac
+			local score, hits, body = 0, 0, 0
+			for _, b in ipairs(bodies) do
+				local d2 = (b.dx - nx) ^ 2 + (b.dy - ny) ^ 2
+				if d2 < radius ^ 2 then
+					hits = hits + 1
+					score = score + b.weight * (1.15 - math.abs(d2 - 425 ^ 2) / (radius * radius) * 0.36)
+				end
+				local along = b.dx * ux + b.dy * uy
+				if along >= 70 and along <= len + 85 and math.abs(b.dx * uy - b.dy * ux) < 100 and b.weight < 3 then
+					score = score + (hp >= 0.65 and 1.24 or -0.75)
+				end
+				if (b.dx - ux * len) ^ 2 + (b.dy - uy * len) ^ 2 < 175 ^ 2 then body = body + b.weight end
+			end
+			if hits > 0 then
+				score = score - body * (hp >= 0.65 and 0.30 or 1.05)
+				if last and last.ux and t - last.t < 0.7 then score = score + 0.78 * (last.ux * ux + last.uy * uy) end
+				candidates[#candidates + 1] = {x = x, y = y, ux = ux, uy = uy, score = score, hits = hits, t = t}
+			end
+		end
+		table.sort(candidates, function(a, b) return a.score > b.score end)
+		for _, c in ipairs(candidates) do
+			if safe(c.x, c.y) then return c end
+		end
+	end
+
+	function fight.cm_driven(c)
+		local f = hb.cm_field
+		if not f then return end
+		if f.arctic and f.tx then
+			local k = math.min(1, math.max(0, c.t - f.updated) * f.speed / math.max(1, dist(f.x, f.y, f.tx, f.ty)))
+			f.x, f.y = f.x + (f.tx - f.x) * k, f.y + (f.ty - f.y) * k
+		end
+		f.updated, f.driven_at, f.tx, f.ty = c.t, c.t, c.x, c.y
+	end
+
 	local function open_field(hero, ctx, allow_fn, t, cycle)
 		if ctx.finale_volley or (ctx.hold_field and not fight.has_scepter(hero)) then return false end
 		local ff = hb.find_ab(hero, FIELD, allow_fn)

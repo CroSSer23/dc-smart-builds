@@ -55,6 +55,9 @@
 			end
 			local flood_raw = exit_priority or (not free_wave and not greedy_stay and left < travel + buf)
 			local t_fl = now()
+			if run._is_cm then
+				run.cm_gate = left - 10 <= 14 and d <= 2300 and {at = t_fl, room = run.encounter, left = left - 10} or nil
+			end
 			if flood_raw then
 				run.exit_commit_until = t_fl + 4.0
 			elseif run.exit_commit_until and ((t_fl >= run.exit_commit_until and left > travel + buf + 5) or (eff_d <= 600 and left > (in_danger and 9 or 6))) then
@@ -102,7 +105,8 @@
 				and not (run.in_airlock or fight.brawl or run.survive_boss or carrying_crystal(hero) or run.swing)
 				and t_fl >= (run.next_order or 0) then
 				local via = bend or waypoint(pos, hold) or hold
-				if plates.bex_exit_cover(hero, units, via, t_fl, left - travel, hp_now) or plates.exit_lane_step(hero, pos, units, via, t_fl, hp_now, left - travel) then
+				if plates.arc_cover(hero, units, t_fl, left - travel, hp_now, false) or plates.bex_exit_cover(hero, units, via, t_fl, left - travel, hp_now)
+					or plates.exit_lane_step(hero, pos, units, via, t_fl, hp_now, left - travel) then
 					shared.goal = {x = via.x, y = via.y, until_t = t_fl + 0.65}
 					set_task("to_exit", "pack")
 					return true

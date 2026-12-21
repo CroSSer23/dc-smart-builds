@@ -286,6 +286,10 @@ function B.strategy_bonus(o, g, rep, c, state, prof)
 	if c.crowd and not eq.aoe and S.clear[id] and (c.attack or not S.physical[id]) then bonus = bonus + 410 end
 	if c.attack and not eq.drain and (s.lifesteal or 0) > 0 and B.strat_can_drain(c) then bonus = bonus + (c.hurt and 850 or 450) end
 	local gain = g
+	if o.aug_credit and o.aug_credit > 0 and not o.is_core and not upgrade
+		and not (c.plan[id] or c.need[id] or (c.six and c.six.by[id])) then
+		gain = gain - math.max(0, o.aug_credit - cost * (o.signature_aug and 0.40 or 0.14))
+	end
 	if not upgrade and not d.boots and not emergency and typical and c.round < 10 and typical - c.round >= 3 then
 		gain = gain * (1 - math.min(0.34, (typical - c.round) * 0.041))
 	end

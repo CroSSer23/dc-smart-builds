@@ -10,8 +10,9 @@ end
 
 function fight.transforming(npc, name, hp)
 	if not npc then return false end
-	local stage = __require("assets.dc_shared").run_stage
-	if stage ~= "combat_15_cogliacci" then return false end
+	local sh = __require("assets.dc_shared")
+	local stage = sh.run_stage
+	if stage ~= "combat_15_cogliacci" and not (stage == "" and sh.run and sh.run.last_combat_room == "combat_15_cogliacci") then return false end
 	if not name then
 		if not Entity.IsNPC(npc) then return false end
 		name = NPC.GetUnitName(npc)

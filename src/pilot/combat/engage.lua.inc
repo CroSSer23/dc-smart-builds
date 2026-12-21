@@ -237,7 +237,11 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	end
 	local enc_t = run.encounter or ""
 	local cog_t = enc_t == "combat_15_cogliacci" or enc_t == "combat_16_cogliacci_transformed" or enc_t:find("ringmaster", 1, true) ~= nil
-	if run._is_troll and not (goal or exit_rush or door_left or run.guard_zone or run.minigame or fight.brawl or boss_chase
+	local box_chaser = ranged and cog_t and not (fight.brawl or run.minigame or run.guard_zone or goal or exit_rush
+		or door_left or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or run.survive_boss)
+		and t >= (shared.dodge_until or 0) and spot.box_chaser(hero, units, pos, range) or nil
+	if box_chaser then target, focus, boss_chase = box_chaser, box_chaser, nil end
+	if run._is_troll and not (goal or exit_rush or door_left or run.guard_zone or run.minigame or fight.brawl or boss_chase or box_chaser
 		or finish or (pf and not cog_t) or (target and target.prio_destroy)) then
 		local sticky = fight.troll_focus(hero, units, run.focus, cog_t)
 		if sticky then
@@ -269,8 +273,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local stuck_bodies = run.body_trapped_until ~= nil and t < run.body_trapped_until and close_melee >= 1.8
 	local is_rooted = NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_ROOTED) == true
 	local trapped = false
-	local kiting_now = exit_rush or (hp < (careful and 0.72 or 0.64) and close_melee > 0) or close_melee > engage_limit(hero, hp) * (careful and 0.65 or 0.78) or t < (shared.kiting_until or 0)
-	if kiting_now and not exit_rush and hp >= 0.35 and fight.aw_hold and fight.aw_hold(hero, units) and not (shared.danger_at and (shared.danger_at(hx, hy) or 0) > 0) then kiting_now = false end
+	local kiting_now = box_chaser ~= nil or exit_rush or (hp < (careful and 0.72 or 0.64) and close_melee > 0) or close_melee > engage_limit(hero, hp) * (careful and 0.65 or 0.78) or t < (shared.kiting_until or 0)
+	if kiting_now and not exit_rush and not box_chaser and hp >= 0.35 and fight.aw_hold and fight.aw_hold(hero, units) and not (shared.danger_at and (shared.danger_at(hx, hy) or 0) > 0) then kiting_now = false end
 	local cast_max_cp = exit_rush and 0.22 or ((kiting_now and close_melee >= 2.5 and hp < 0.50) and 0.28 or nil)
 	local snap_physical = run.snap_physical
 	local function attack_cast(cap)

@@ -230,6 +230,19 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 	local dx, dy = hx - b.x, hy - b.y
 	local dist = math.sqrt(dx * dx + dy * dy)
 	if not ranged then radius = math.max(radius, math.min(dist, reach)) end
+	local st, prof = b.boss_state, b.boss_prof or {}
+	local enraged = st and st.enraged and not (b.caster_boss or b.boss_style == "hybrid")
+	if enraged and ranged then
+		local pmin = math.max(prof.ranged_min or 0, st.extra_r or 0)
+		if prof.flank_heavy then
+			radius = math.max(radius, pmin, st.extra_r or 650)
+		else
+			local aoe = not b.ranged and (b.aoe_r or 0) > 0 and b.aoe_r + (b.hull or 48) + 55 or 0
+			radius = math.max(radius, range + 55, pmin, math.min(aoe, range + 80))
+		end
+	elseif enraged and prof.flank_heavy then
+		radius = math.max(radius, 560)
+	end
 	local fx, fy = 0, 0
 	local ok, rot = pcall(Entity.GetRotation, b.npc)
 	if ok and rot then
@@ -246,6 +259,7 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 	end
 	local close = ranged and (cog or not b.ranged) and math.min(dist, fight.dist(hx, hy, bx, by))
 		< (cog and radius * 0.72 or math.min(radius - 35, math.max(330, b.reach or 0)))
+		or (enraged and not ranged and prof.flank_heavy and dist < 540)
 	local front = dx * fx + dy * fy > 0.57 * dist
 	if ready and not close and (ranged or not front or cog) then return end
 	if ready and close and ranged and not cog then
@@ -291,6 +305,48 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 	end
 	if ox then run.boss_orbit = {npc = b.npc, dir = side, t = t} end
 	return ox, oy
+end
+
+function spot.box_chaser(hero, units, pos, range)
+	local pick, score, count, urgent, boss = nil, nil, 0, false, nil
+	local hull = NPC.GetHullRadius(hero) or 24
+	local reach = math.max(1, range - hull - 8)
+	for _, u in ipairs(units) do
+		if u.prio_destroy and u.visible ~= false and not u.decoy then return end
+		if spot.cog_first(u) then boss = u end
+		if u.name == "npc_dota_cogliacci_box_clown" and not u.ally_engaged and u.los_me ~= false
+			and u.npc and u.visible ~= false and not u.decoy then
+			local dx, dy = u.x - pos.x, u.y - pos.y
+			local d2 = dx * dx + dy * dy
+			if d2 <= math.min(520, reach) ^ 2 and fight.volley_target(u, true) and not NPC.IsStunned(u.npc) then
+				local r = math.max(150, NPC.GetAttackRange(u.npc) or 0) + hull + (u.hull or 24)
+				local px, py = dx + (u.vx or 0) * 0.46, dy + (u.vy or 0) * 0.46
+				local next_d2 = px * px + py * py
+				if next_d2 <= (r + 56) ^ 2 and (u.on_me or u.closing or d2 <= r * r or next_d2 < d2 * 0.80)
+					and (d2 <= 185 ^ 2 or clear_line(pos, Vector(u.x, u.y, pos.z))) then
+					count = count + 1
+					local attack = NPC.IsAttacking(u.npc) and d2 <= (r + 36) ^ 2
+					local dmg = math.max(1, (NPC.GetMinDamage(u.npc) or 0) + (NPC.GetBonusDamage(u.npc) or 0))
+					local armor = NPC.GetArmorDamageMultiplier and NPC.GetArmorDamageMultiplier(hero) or 1
+					local danger = dmg * armor >= Entity.GetHealth(hero) * 0.22
+					if attack or danger then urgent = true end
+					local rank = (attack and 4 or 0) + (danger and 2 or 0) - math.min(8, u.hits_to_kill or 8) * 0.45
+						- math.sqrt(next_d2) / 420 + (run.focus == u.npc and 0.6 or 0)
+					if not score or rank > score then pick, score = u, rank end
+				end
+			end
+		end
+	end
+	if not pick or (count < 2 and not urgent) then return end
+	local hit = math.max(1, (NPC.GetMinDamage(hero) or 0) + (NPC.GetBonusDamage(hero) or 0))
+	if boss and (boss.hp or 0) > 1 and boss.hp <= hit
+		and (boss.x - pos.x) ^ 2 + (boss.y - pos.y) ^ 2 <= reach ^ 2 and fight.boss_available(boss)
+		and fight.volley_target(boss, true) and clear_line(pos, Vector(boss.x, boss.y, pos.z)) then
+		local armor = NPC.GetArmorDamageMultiplier and NPC.GetArmorDamageMultiplier(boss.npc) or 1
+		if Entity.GetHealth(boss.npc) <= hit * math.min(1, armor)
+			and Entity.GetHealth(hero) > Entity.GetMaxHealth(hero) * 0.60 then return end
+	end
+	return pick
 end
 
 function spot.resume_window(hero, t)

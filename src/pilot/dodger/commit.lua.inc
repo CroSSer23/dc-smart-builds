@@ -161,7 +161,7 @@
 		best_pt, t_reach = find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 	end
 
-	if predictive_intercept and q.primary and (q.primary.roshan or q.primary.acid_pool or q.primary.label=="gaoler_shock" or q.primary.nether_pre or q.primary.guarded or q.primary.bounce or q.primary.landing or q.primary.wheel or (q.primary.sh == "capsule" and q.primary.t >= TIER_HEAVY))
+	if not def.manual_roshan and predictive_intercept and q.primary and (q.primary.roshan or q.primary.acid_pool or q.primary.label=="gaoler_shock" or q.primary.nether_pre or q.primary.guarded or q.primary.bounce or q.primary.landing or q.primary.wheel or (q.primary.sh == "capsule" and q.primary.t >= TIER_HEAVY))
 		and not spotlight_drift and (not best_pt or not best_pt.safe) then
 		local stay = HAZ.eval_segment(hx,hy,hx,hy,def.gt,def.ms,filter_fn)
 		if not stay.outside_safe and not stay.imminent_mid and stay.end_danger == 0 then
@@ -177,9 +177,35 @@
 		D.state, D.commit, D.last_preview = "clear", nil, nil
 		return false
 	end
-	if q.danger > 0 and not finishing_commit and not predictive_intercept and not (q.precaution_only and not q.outside_safe)
-		and items_allowed and can_walk and not rush_door and ctx_reason == "ok"
-		and D.harpoon_escape(hero, hpos, def, q, live_lat, best_pt, t_reach) then return true end
+	if best_pt and def.manual_roshan and (best_pt.hold or not D.roshan_path(def, hx, hy, best_pt.x, best_pt.y)) then
+		best_pt, t_reach, D.commit = nil, 99, nil
+	end
+	if q.danger > 0 and not finishing_commit and not predictive_intercept then
+		local walk, blocked = best_pt, false
+		if mobile_field and steering and should_break_channel(q, def) then
+			local last = D.field_walk
+			local key = q.primary and (q.primary.id or q.primary.label or q.primary.sh)
+			if not last or def.gt < last.t or def.gt - last.t > 0.46 or last.h ~= key then
+				last = {x = hx, y = hy, t = def.gt, h = key}
+				D.field_walk = last
+			end
+			blocked = def.gt - last.t > 0.16 and (hx - last.x) ^ 2 + (hy - last.y) ^ 2 < 10 ^ 2
+			if blocked or q.min_tti < t_reach + live_lat + 0.26 then walk = nil end
+		end
+		local walk_only = q.precaution_only and not q.outside_safe
+		if not walk_only and ctx and ctx.mirana_enabled and can_walk and not rush_door and ctx_reason == "ok"
+			and D.mirana_escape(hero, hpos, def, q, live_lat, walk, t_reach, ctx.mirana_enabled) then return true end
+		if not walk_only and cm and D.cm_evade(hero, hpos, def, q, ctx, live_lat, walk, t_reach) then return true end
+		if not walk_only and items_allowed and can_walk and not rush_door and ctx_reason == "ok"
+			and D.force_escape(hero, hpos, def, q, live_lat, walk, t_reach, mobile_field) then return true end
+		if not walk_only and items_allowed and can_walk and not rush_door and ctx_reason == "ok"
+			and D.harpoon_escape(hero, hpos, def, q, live_lat, walk, t_reach) then return true end
+		if not walk_only and items_allowed and not D.cyclone_attempted and D.wheel_lift(hero, hpos, def, q, walk) then return true end
+		if mobile_field and steering and should_break_channel(q, def) and (blocked or not walk or not walk.safe)
+			and D.end_field(hero, ctx, q) then return true end
+	elseif mobile_field and steering and q.outside_safe and D.end_field(hero, ctx, q) then
+		return true
+	end
 	local t_escape = t_reach + margin_s
 
 	local incoming_ray = q.primary and q.primary.pugna_ray and q.min_tti<3.3
@@ -303,6 +329,8 @@
 			D.active = issue_dodge_move(hero, best_pt, hx, hy, D.last_reason, false, def, filter_fn)
 
 			if not D.issued_step and not same_commit then D.commit=previous end
+			if not D.active and q.danger > 0 and items_allowed and not D.cyclone_attempted and not NPC.IsRunning(hero)
+				and D.wheel_lift(hero, hpos, def, q, nil) then return true end
 			return D.active
 		end
 	end

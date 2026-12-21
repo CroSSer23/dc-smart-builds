@@ -58,7 +58,11 @@ function D.reset()
 	def_cache = setmetatable({}, {__mode = "k"})
 	D.light_source = nil
 	D.air, D.lift, D.moving_light = nil, nil, false
+	D.cm_probe, D.field_walk = nil, nil
 	D.harp_at, D.intent = nil, nil
+	D.force_next, D.cm_until, D.mirana_stopped, D.last_mirana, D.cyclone_attempted = nil, nil, nil, nil, nil
+	if shared.cyclone_until == D.cyclone_until then shared.cyclone_until = nil end
+	D.cyclone_until = nil
 end
 
 function D.set_preview(on)
@@ -217,6 +221,30 @@ function D.roshan_path(def, hx, hy, x, y)
 	return true, math.min(350, gain) * 2
 end
 
+function D.yield_manual(hero, ctx, def)
+	if not (ctx and ctx.manual_play) then return false end
+	local held = Input and Input.IsKeyDown and Enum.ButtonCode and Enum.ButtonCode.KEY_MOUSE2
+		and Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE2)
+	if not held and not (shared.player_driving and shared.player_driving(hero, def.gt)) then
+		if ctx.input_hero ~= hero or not ctx.input_at then return false end
+		local age = def.gt - ctx.input_at
+		if age < 0 or age > 2.5 then ctx.input_at, ctx.input_hero = nil, nil return false end
+		if age > 0.55 and not (ctx.input_move and NPC.IsRunning(hero)) then return false end
+	end
+	local reason = def.manual_roshan and "manual_roshan" or "manual_input"
+	if Log and Log.Write and (not ctx.last_yield or def.gt - ctx.last_yield >= 1 or def.gt < ctx.last_yield) then
+		ctx.last_yield = def.gt
+		Log.Write(string.format("[DC-Dodger] %s t=%.2f control=%s", reason, def.gt,
+			held and "held" or ctx.input_move and "move" or "stop"))
+	end
+	D.commit, D.last_preview = nil, nil
+	last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
+	stall_streak.n, stall_streak.yield_until, stall_streak.yield_hazard = 0, 0, nil
+	stall_dirs, detour_side, detour_until = {}, 0, 0
+	D.state, D.last_reason = "idle", reason
+	return true
+end
+
 function D.grapple_exit(hero, pos, goal, t, rosh, harpoon, claw, tag)
 	local ms = math.max(1, NPC.GetMoveSpeed(hero))
 	local distance = (goal - pos):Length2D()
@@ -257,6 +285,107 @@ function D.harpoon_escape(hero, pos, def, q, lat, walk, walk_time)
 	D.last_reason = "harpoon"
 	D.last_preview = {hx = pos.x, hy = pos.y, hz = pos.z, gx = b.x, gy = b.y, gz = pos.z, tag = D.last_reason, col = COL_ESC, t = clock}
 	last_move_x, last_move_y = nil, nil
+	return true
+end
+
+function D.end_field(hero, ctx, q)
+	if ctx and ctx.stop_field and ctx.stop_field(hero, "dc_selfplay", false) then
+		local reported = D.last_reason == "stop_freezing_field"
+		D.commit, D.pending, last_move_x, last_move_y = nil, nil, nil, nil
+		D.state, D.last_reason, D.active = "escape", "stop_freezing_field", true
+		if not reported and Log and Log.Write then Log.Write(string.format("[DC-Dodger] stop_freezing_field why=%s eta=%.0fms",
+			tostring(q.primary and q.primary.label or (q.outside_safe and "spotlight" or "unknown")), (q.min_tti or 0) * 1000)) end
+		return true
+	end
+	return false
+end
+
+function D.clone_failed(t, x, y)
+	local p = D.cm_probe
+	if not p or t < p.check or (x - p.x) ^ 2 + (y - p.y) ^ 2 > 24 ^ 2 then return false end
+	if not Entity.IsAbility(p.ab) then return true end
+	return (Ability.GetCooldown(p.ab) or 0) <= 0 and not Ability.IsInAbilityPhase(p.ab)
+end
+
+function D.cm_evade(hero, pos, def, q, ctx, lat, walk, walk_time)
+	local h = q.primary
+	if not h or q.outside_safe or def.tethered or h.infest or h.self_host or h.break_tether
+		or (h.t < TIER_HEAVY and not h.cc) or (NPC.IsChannellingAbility(hero) and not (ctx.cm_mode and ctx.cm_mode(hero)))
+		or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_SILENCED) then return false end
+	local tracking = h.sh == "tracking"
+	local tti = q.min_tti
+	if tracking then
+		if h.dodgeable ~= true or h.target_ent ~= hero or tti > lat + 0.20 then return false end
+	else
+		if h.landing and h.eta and q.count == 1 then tti = math.max(tti, h.eta - def.gt) end
+		local stuck = stall_streak.n > 0 and os.clock() - stall_streak.last_t < 0.45
+			and (pos.x - stall_streak.x) ^ 2 + (pos.y - stall_streak.y) ^ 2 < 55 ^ 2
+		if tti <= 0 and (h.sh == "zone" or h.trample or h.flame or h.burn) then tti = lat + 0.39 end
+		if tti > 1.25 or (not stuck and walk and walk.safe and walk_time + lat + 0.05 <= tti) then return false end
+	end
+	local t = os.clock()
+	if tti <= lat + 0.025 or (last_escape_t > 0 and t - last_escape_t < 0.20) then return false end
+	local ab = NPC.GetAbility(hero, "crystal_maiden_crystal_clone") or NPC.GetAbility(hero, "crystal_maiden_crystal_clone_dc")
+	if not can_cast_ab(ab, NPC.GetMana(hero), t) or Ability.GetLevel(ab) < 1 or Ability.IsHidden(ab)
+		or not ctx.cm_enabled(ab) or D.ward_fatal(hero, ab) then return false end
+	local length = cookie_value(ab, "hop_distance", 275)
+	local flight = cookie_value(ab, "hop_duration", 0.30)
+	local start = lat + math.max(0, Ability.GetCastPoint(ab, false) or 0)
+	if start + 0.025 >= tti then return false end
+	local function avoid(hz) return hz.sh ~= "tracking" end
+	local best, rank
+	local enemies, blockers = collect_enemies(hero, pos, false, def.gt, tick_scan)
+	enemies = enemies or {}
+	local flying, spawns, ax, ay = collect_wheels(def.gt)
+	local pad = HAZ.is_meteor(h) and 28 or 14
+	local function check(ux, uy)
+		local x, y = pos.x + ux * length, pos.y + uy * length
+		local ok, clear = check_walkable(pos.x, pos.y, x, y, pos.z)
+		if not ok or not clear or segment_bodyblocked(x - ux * 24, y - uy * 24, x, y, def.hull, blockers) then return end
+		local arrival = def.gt + start + flight
+		local land = HAZ.query(x, y, arrival, avoid, pad)
+		if land.danger > 0 or land.outside_safe then return end
+		local path = HAZ.eval_segment(pos.x, pos.y, x, y, def.gt, length / flight, avoid, start)
+		if path.imminent_mid or path.end_danger > 0 or path.outside_safe or path.meteor_late then return end
+		if not tracking then
+			local f = math.min(1, (tti - start - 0.035) / flight)
+			if f <= 0 then return end
+			local hit = HAZ.query(pos.x + ux * length * f, pos.y + uy * length * f, def.gt + tti, avoid, pad)
+			if hit.danger > 0 or hit.outside_safe then return end
+		end
+		if not HAZ.landing_in_light(x, y, start + flight) then return end
+		local after = HAZ.query(x, y, arrival + 0.20, avoid, pad)
+		if after.danger > 0 or after.outside_safe then return end
+		local score = dead_end_penalty(x, y, pos.z)
+		if #flying > 0 or #spawns > 0 then
+			if path.wheel_hits or (path.wheel_gap and path.wheel_gap < 12) then return end
+			local risk = wheel_future_risk(x, y, arrival, def.gt, def.hull, flying, spawns, ax, ay, pos.x, pos.y, start, 0)
+			if risk >= 1800 then return end
+			score = score - risk
+		end
+		if walk then score = score - math.sqrt((x - walk.x) ^ 2 + (y - walk.y) ^ 2) end
+		if h.x and h.y then score = score + math.min(850, math.sqrt((x - h.x) ^ 2 + (y - h.y) ^ 2)) * 0.25 end
+		for _, u in ipairs(enemies) do
+			local d2 = (x - u.x) ^ 2 + (y - u.y) ^ 2
+			if d2 < 320 ^ 2 then score = score - (320 - math.sqrt(d2)) * 1.6 end
+		end
+		if not rank or score > rank then best, rank = Vector(x, y, pos.z), score end
+	end
+	for i = 1, RAY_N do check(RAY_COS[i], RAY_SIN[i]) end
+	if not best then return false end
+	local hold = start + flight + 0.03
+	if not ctx.cm_escape(hero, ab, best, DODGER_TAG, hold, ctx.cm_enabled) then
+		escape_sent[Entity.GetIndex(ab)] = t + 0.12
+		return false
+	end
+	mark_sent(ab, t)
+	D.cm_until = def.gt + hold
+	D.cm_probe = {ab = ab, x = pos.x, y = pos.y, check = def.gt + start + 0.12}
+	D.commit, D.active, D.issued_step, D.state = nil, true, true, "escape"
+	D.last_reason = tracking and "cm_clone_disjoint" or "cm_clone_dodge"
+	if Log and Log.Write then Log.Write(string.format("[DC-Dodger] %s why=%s eta=%.0fms", D.last_reason, tostring(h.label or h.sh), tti * 1000)) end
+	last_move_x, last_move_y = nil, nil
+	D.last_preview = {hx = pos.x, hy = pos.y, hz = pos.z, gx = best.x, gy = best.y, gz = best.z, tag = D.last_reason, col = COL_ESC, t = t}
 	return true
 end
 

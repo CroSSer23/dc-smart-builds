@@ -233,6 +233,13 @@ do
 	local compat_g = PAGES.group(PAGES.service, "Compatibility")
 	compat_g:ForceLocalization(S.compat_grp)
 	ui.yield_manual = switch(compat_g, "Yield to Manual Clicks", true, "\u{f245}", S.yield_manual, S.yield_manual_tip)
+	ui.manual_dodge = switch(compat_g, "Dodge Without Autoplay", false, "\u{f3ed}",
+		language_code == "ru" and "Уклонение при ручной игре" or "Dodge without autoplay",
+		language_code == "ru" and "Ваши команды движения и остановки имеют приоритет на всех этапах. На время работы отключает встроенные доджеры Umbrella. Нужен режим доджера «Свой»."
+			or "Your move and stop orders take priority in all rooms. Temporarily disables Umbrella’s built-in dodgers. Needs Dodger Mode: Custom.")
+	ui.manual_saves = switch(compat_g, "Manual Dodge Items", false, "\u{f132}",
+		language_code == "ru" and "Защитные предметы при ручной игре" or "Defensive items in manual play",
+		language_code == "ru" and "Разрешить доджеру использовать защитные предметы при ручной игре." or "Allow the manual dodger to use defensive items.")
 	ui.dodge_yield = compat_g:Find("Dodge Yield") or compat_g:Slider("Dodge Yield", 200, 1500, 550, "%dms")
 	ui.dodge_yield:Icon("\u{f252}")
 	ui.dodge_yield:ForceLocalization(S.dodge_yield)

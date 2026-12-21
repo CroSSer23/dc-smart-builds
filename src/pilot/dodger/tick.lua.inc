@@ -1,5 +1,6 @@
 local burst_samples = {}
 function D.tick(hero, ctx)
+	D.cyclone_attempted = nil
 	tick_scan.hero = nil
 	D.issued_step = false
 	D.step_order, D.step_dest = nil, nil
@@ -37,7 +38,7 @@ function D.tick(hero, ctx)
 	if not (ok_p and hpos) then clear_motion(); return false end
 	local hx, hy, hz_z = hpos.x, hpos.y, hpos.z or 0
 	if #stall_dirs>0 and os.clock() >= stall_dirs[#stall_dirs].until_t then stall_dirs={} end
-	if can_walk and not D.commit and not D.recentering and not (ctx and ctx.rush_door)
+	if can_walk and not D.commit and not D.recentering and not D.cm_until and not D.cyclone_until and not (ctx and ctx.rush_door)
 		and #HAZ.active_list() == 0 and #HAZ.safe_zones() == 0 then
 		local _, _, _, _, _, angry = collect_enemies(hero, hpos, false, gt_now(), tick_scan)
 		if not angry then
@@ -61,6 +62,11 @@ function D.tick(hero, ctx)
 		else
 			c.obs_x,c.obs_y,c.obs_gt=hx,hy,def.gt
 		end
+	end
+	def.manual_roshan = D.manual_roshan(ctx, hx, hy, def.gt)
+	if D.yield_manual(hero, ctx, def) then __require("assets.dc_grapple").cancel() return false end
+	if def.manual_roshan and D.commit and not D.roshan_path(def, hx, hy, D.commit.x, D.commit.y) then
+		D.commit, last_move_x, last_move_y = nil, nil, nil
 	end
 	local diff = (ctx and ctx.diff) or 3
 	local rush_door = ctx and ctx.rush_door == true
@@ -108,6 +114,22 @@ function D.tick(hero, ctx)
 		return want
 	end
 
+	if D.cyclone_until then
+		if def.gt < D.cyclone_until and def.gt >= D.cyclone_until - 0.151 then
+			D.state, D.active = "escape", true
+			return true
+		end
+		if shared.cyclone_until == D.cyclone_until then shared.cyclone_until = nil end
+		D.cyclone_until = nil
+	end
+	if D.cm_until then
+		if def.gt < D.cm_until and def.gt > D.cm_until - 1 and not D.clone_failed(def.gt, hx, hy) then
+			D.active, D.state = true, "escape"
+			return true
+		end
+		D.cm_until, D.cm_probe = nil, nil
+	end
+	local cm = ctx and ctx.cm_enabled and ctx.cm_escape and can_walk and ctx_reason == "ok" and not rush_door
 	local q = HAZ.query(hx, hy, def.gt, filter_fn, 0, hero, nil, samples, true)
 	if q.danger <= 0 and not q.outside_safe and can_walk and not rush_door then
 		local list = HAZ.active_list()
@@ -121,12 +143,15 @@ function D.tick(hero, ctx)
 		end
 	end
 
+	if ctx and ctx.mirana_enabled and can_walk and D.mirana_stop(hero, q, def) then return true end
 	local track = q.tracking_soon
 	if track then
 		local original = filter_fn
 		filter_fn = function(hz,tti) return hz.sh ~= "tracking" and original(hz,tti) end
 		q = HAZ.query(hx,hy,def.gt,filter_fn,0,hero,nil,samples,true)
 		local h = track.hz
+		if cm and track.tti <= q.min_tti and D.cm_evade(hero, hpos, def, {primary = h, min_tti = track.tti,
+			outside_safe = q.outside_safe}, ctx, live_lat) then return true end
 		if track.tti <= 0.11 and (h.cc or h.t >= TIER_HEAVY)
 			and (track.tti <= q.min_tti or (h.cc and not q.has_cc)) then
 			local threat = {primary=h,min_tti=track.tti,tracking_soon=track,max_tier=h.t,has_cc=h.cc}
@@ -308,7 +333,13 @@ function D.tick(hero, ctx)
 		return false
 	end
 
-	if (NPC.IsChannellingAbility(hero) or ctx_reason == "pchan") and not should_break_channel(q, def) then
+	local mobile_field, steering = false, false
+	if ctx and ctx.cm_mode then mobile_field, steering = ctx.cm_mode(hero) end
+	if not mobile_field then
+		D.field_walk = nil
+		if should_break_channel(q, def) and D.end_field(hero, ctx, q) then return true end
+	end
+	if not mobile_field and (NPC.IsChannellingAbility(hero) or ctx_reason == "pchan") and not should_break_channel(q, def) then
 		D.state = "tank"
 		D.last_reason = "keep_channel"
 		clear_motion()

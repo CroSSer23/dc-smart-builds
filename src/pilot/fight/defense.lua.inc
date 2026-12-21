@@ -134,7 +134,7 @@ end
 function fight.wind_ally(hero, t, tag, push)
 	local sh = rd.shared
 	local wn, cy = rd.wind_next or 0, sh.ally_cyclone_until or 0
-	if sh.in_airlock or sh.dc_spotlight_active or (t < wn and wn - t < 1) or (t < cy and cy - t < 2) then return false end
+	if sh.in_airlock or sh.dc_spotlight_active or t < (sh.cyclone_until or 0) or (t < wn and wn - t < 1) or (t < cy and cy - t < 2) then return false end
 	rd.wind_next = t + 0.12
 	local item = NPC.GetItem(hero, "item_wind_waker", false)
 	if not item then return false end

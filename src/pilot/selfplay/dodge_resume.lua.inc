@@ -66,6 +66,11 @@ function ext.on_order(src, data)
 			run.path, run.last_move, run.walk_direct, run.plate_arrive = nil, nil, nil, nil
 			run.recent_dispatch, run.swing, run.mv, run.spot, run.breakout = nil, nil, nil, nil, nil
 		end
+		if not ui.enable:Get() and ext.custom() and ui.manual_dodge:Get() then
+			local ctx = run._manual_dctx or {}
+			run._manual_dctx = ctx
+			ctx.input_at, ctx.input_move, ctx.input_hero = t, move, hero
+		end
 	end
 	if id == TAG and src == "added" then
 		ext.own_added_seen = true

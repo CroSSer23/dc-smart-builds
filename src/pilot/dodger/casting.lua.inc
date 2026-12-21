@@ -20,16 +20,17 @@ end
 
 local forward_escapes = {
 	{"item_dc_force_boots","push_length"}, {"item_force_boots","push_length"},
-	{"mirana_leap","leap_distance"}, {"mirana_leap_dc","leap_distance"},
 	{"slark_pounce","pounce_distance"}, {"slark_pounce_dc","pounce_distance"},
 }
 
+local function cookie_value(ab, key, fallback)
+	local ok, v = pcall(Ability.GetLevelSpecialValueFor, ab, key)
+	if ok and type(v) == "number" and v > 0 then return v end
+	return fallback
+end
+
 local function astral_limits(ab)
-	local function read(key,fallback)
-		local ok,v=pcall(Ability.GetLevelSpecialValueFor,ab,key)
-		return ok and type(v)=="number" and v>0 and v or fallback
-	end
-	return read("min_travel_distance",200),read("max_travel_distance",800)
+	return cookie_value(ab, "min_travel_distance", 200), cookie_value(ab, "max_travel_distance", 800)
 end
 
 local function astral_escape(hero,ab,hpos,pos,dist,def,tti)
@@ -109,8 +110,8 @@ local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
 				local ab
 				if i <= 2 then if items_allowed then ab = NPC.GetItem(hero,name,false) end else ab = NPC.GetAbility(hero,name) end
 				if can_cast_ab(ab,mana,t) and not D.ward_fatal(hero,ab) then
-					local ok,d = pcall(Ability.GetLevelSpecialValueFor,ab,key)
-					if ok and type(d) == "number" and d > 0 then
+					local d = cookie_value(ab,key)
+					if d then
 						local lx,ly = hpos.x+fx*d,hpos.y+fy*d
 						local clear = check_walkable(hpos.x,hpos.y,lx,ly,hpos.z or 0)
 						local land = HAZ.eval_segment(lx,ly,lx,ly,def.gt,def.ms)
@@ -162,6 +163,10 @@ local function humanizer_ready(t)
 end
 
 local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn)
+	if def and def.manual_roshan and (hold or not D.roshan_path(def, hx, hy, pt.x, pt.y)) then
+		D.commit, D.last_preview = nil, nil
+		return false
+	end
 	local player = Players and Players.GetLocal and Players.GetLocal() or nil
 	if not player then return false end
 	local t = os.clock()
@@ -391,7 +396,7 @@ end
 
 function D.lich_step(hero, p, def, ctx, filter)
 	local src, left = HAZ.lich_pull(def.gt)
-	if not src or def.tethered or def.bkb_rem > left + 0.14 or (ctx and (ctx.exit_x or ctx.rush_door)) then return false end
+	if not src or def.tethered or def.bkb_rem > left + 0.14 or (ctx and (ctx.manual_play or ctx.exit_x or ctx.rush_door)) then return false end
 	local dx, dy = p.x - src.x, p.y - src.y
 	local dist = math.sqrt(dx * dx + dy * dy)
 	if dist < 1 or dist > 1700 then return false end

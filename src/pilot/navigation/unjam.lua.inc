@@ -116,6 +116,22 @@ function plates.bex_exit_cover(hero, units, goal, t, slack, hp)
 	return true
 end
 
+function plates.arc_cover(hero, units, t, slack, hp, boxed, step)
+	if not (NPC.GetUnitName(hero) or ""):find("arc_warden", 1, true) or slack < 1.25 or hp < 0.24 or run.swing
+		or t < (run.next_order or 0) or shared.dc_dodger_pending or spot.active or shared.dc_spotlight_active
+		or t < (shared.dodge_until or 0) or hero_restricted(hero) or fight.busy(hero)
+		or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) then return false end
+	local ctx = fight.context(hero, units, nil, "dc_selfplay", ext.enabled())
+	ctx.kiting, ctx.trapped, ctx.exit_rush = true, boxed, not (boxed or step)
+	ctx.max_cast_point, ctx.danger_fn = 0.36, shared.danger_at
+	local cast, cp
+	if boxed then cast, cp = fight.aw_overlap(hero, ctx, PILOT.spell_ok) end
+	if not cast then cast, cp = fight.aw_peel(hero, ctx, PILOT.spell_ok) end
+	if not cast then return false end
+	run.next_order, run.last_move = t + (cp or 0) + 0.10, nil
+	return true
+end
+
 function plates.sb_exit_cover(hero, pos, goal, t)
 	if fight.spell_silenced(hero) then return false end
 	if shared.dc_dodger_pending or shared.dc_spotlight_active or hero_restricted(hero)
@@ -340,6 +356,7 @@ function plates.exit_late(hero, pos, hold, units, dist, left, travel, hp, cw, t)
 	local via = waypoint(pos, hold) or hold
 	shared.goal = {x = via.x, y = via.y, until_t = t + 0.65}
 	if late and ui.fight:Get() and cw >= 2 and plates.exit_unjam(hero, pos, units, via, t) then return true end
+	if not late and ui.fight:Get() and cw >= 2 and plates.arc_cover(hero, units, t, left - travel, hp, false) then return true end
 	walk_to(hold, false)
 	return true
 end

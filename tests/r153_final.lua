@@ -87,7 +87,7 @@ end)
 
 check("game end clears unpin timer, team goal and last room", function()
 	local run = {cm_unpin_after = 900, team_goal = {}, last_combat_room = "combat_15_cogliacci", hand = {}}
-	fragment("	run.guard_zone, run.frontline, run.manual_until, run.hand = nil, false, nil, nil\n", "	if run.jr_room then pcall(run.jr_room", {run = run})
+	fragment("	run.guard_zone, run.frontline, run.manual_until, run.hand = nil, false, nil, nil\n", "	if run.jr_room then pcall(run.jr_room", {run = run, shared = {}})
 	assert(run.cm_unpin_after == nil and run.team_goal == nil and run.last_combat_room == nil and run.hand == nil)
 end)
 
