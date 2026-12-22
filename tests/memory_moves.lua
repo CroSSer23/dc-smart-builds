@@ -169,7 +169,7 @@ check("the escape itself accepts the earlier threshold", function()
 end)
 
 check("an exit lesson ends the farm at the open gate earlier", function()
-	local FARM = "local plates = plates\n" .. cut("function plates.exit_farm(", "function plates.escort_live(")
+	local FARM = "local plates = plates\n" .. cut("function plates.exit_farm(", "local function stage_step(")
 	local function farms(make, rosh, left)
 		local run = {objectives = {}}
 		local env = {ui = {exit_farm = toggle(true), fight = toggle(true), chicken = toggle(false)}, run = run, shared = make(run),

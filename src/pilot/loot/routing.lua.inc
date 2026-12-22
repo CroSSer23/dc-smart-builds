@@ -37,7 +37,7 @@ end
 
 function plates.regen_lane(hero, pos, o, d, near)
 	if d < 36 then return true end
-	return plates.lane_gap(pos, o, near or fight.enemies(hero, pos, d + 100), NPC.GetHullRadius(hero) or 24) ~= nil
+	return plates.breakout_lane(pos, o, near or fight.enemies(hero, pos, d + 100), NPC.GetHullRadius(hero) or 24) ~= nil
 end
 
 function plates.approach_pickup(hero, e, info, max_walk_s)

@@ -349,18 +349,7 @@ function sready.rope_mount(hero)
 		if a.prio ~= b.prio then return a.prio < b.prio end
 		return a.d < b.d
 	end)
-	local best = nil
-	local have_free_uncontested = list[1] and not list[1].contested
-	if rope.tgt then
-		for _, c in ipairs(list) do
-			if not c.taken and (not c.contested or not have_free_uncontested) and ((c.npc and rope.tgt.npc and c.npc == rope.tgt.npc)
-				or (rope.tgt.id ~= nil and c.id == rope.tgt.id)
-				or (not c.npc and rope.tgt.pos and (c.pos - rope.tgt.pos):Length2D() < 80)) then
-				best = c
-				break
-			end
-		end
-	end
+	local best = sready.sticky_mount(list, rope.tgt, 80)
 	if not best then
 		best = list[1]
 		local points, by_point = {}, {}
@@ -399,7 +388,6 @@ function sready.rope_mount(hero)
 		if t - (rope.stall_cleared or 0) > 4.0 then
 			rope.stall_cleared = t
 			plates.clear_nav_cache()
-			run.wall_cells, run.path = nil, nil
 			move_to(best.wp, false)
 			return true
 		end

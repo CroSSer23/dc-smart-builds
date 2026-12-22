@@ -298,7 +298,7 @@ function selfplay.OnGameEnd()
 	run.cog_hit_next, run.cog_hit_log, run.cog_since, run.cog_pos, run.cog_release_until = nil, nil, nil, nil, nil
 	run.crystal_click_t, run.crystal_yield_until, run.had_crystal_at = nil, nil, nil
 	run.channel_wait, run.nav_far_log, run.skirt, run.exit_min_dist, run.finale_commit_until = nil, nil, nil, nil, nil
-	run.route_grid, run.exit_blocked_goal, run.route_deadline = nil, nil, nil
+	run.route_grid, run.route_deadline = nil, nil
 	run.exit_push, run.exit_push_ban, run.combat_since = nil, nil, nil
 	run.globe_was, run.globe_from, run.globe_at, run.j_exit_path = nil, nil, nil, nil
 	run.final_transition, run.cog_chase, run.supernova, run.supernova_gate, run.crystal_wait, run.crystal_budget = nil, nil, nil, nil, nil, nil

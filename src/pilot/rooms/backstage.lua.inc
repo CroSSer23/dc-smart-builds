@@ -139,7 +139,7 @@ local function on_event(name, data)
 		if prev_exit then run.prev_room_pos = Vector(prev_exit.x, prev_exit.y, prev_exit.z or 0) end
 		if plates.retire_airlock then plates.retire_airlock() end
 		run.backstage_open, run.backstage_event, run.ten_left, run.exit_cache, run.walls, run.stuck_dirs, run.ground = false, false, nil, nil, nil, nil, nil
-		run.exit_push, run.exit_push_ban, run.exit_blocked_goal = nil, nil, nil
+		run.exit_push, run.exit_push_ban = nil, nil
 		run.route_grid, run.bad_targets, run.route_deadline = nil, nil, nil
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until, run.wall_cells, run.path = nil, nil, nil, nil, nil, nil, nil
 		run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil

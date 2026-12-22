@@ -167,7 +167,7 @@ check("door through point lies beyond the arch on the route axis", function()
 		GridNav = {IsTraversable = yes}, Vector = Vector, now = function() return 1 end,
 		plates = {clear_line_wide = yes},
 	}
-	fragment("function plates.door_through_pt(", "function plates.try_exit_push(", env)
+	fragment("function plates.door_through_pt(", "\nwalk_to = function(", env)
 	local p = env.plates.door_through_pt("hero", vec(2000, 0), 0)
 	assert(p.x == 2195 and p.y == 0, "through point " .. p.x .. "," .. p.y)
 	env.run.exit_route.depth = 300
@@ -330,7 +330,7 @@ check("door mobility runs during the Roshan chase and after a push ban", functio
 	env.t_now = 10.2
 	fn()
 	assert(#boosts == 1, "negative: mobility retried inside its throttle")
-	local db = between("function plates.door_boost(", "function plates.escort_live(")
+	local db = between("function plates.door_boost(", "function plates.exit_farm(")
 	assert(db:find("plates.door_through_pt(hero, goal, run.exit_route and run.exit_route.step or 0)", 1, true), "door boost ignores the route step")
 end)
 

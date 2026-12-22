@@ -70,7 +70,7 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 	end
 	local straight = Vector(pos.x + dx / d * step, pos.y + dy / d * step, pos.z)
 	local risk0 = risk(straight)
-	local open = plates.lane_gap(pos, straight, near, hull)
+	local open = plates.breakout_lane(pos, straight, near, hull)
 	if risk0 < 190 and open and hp >= 0.43 then return false end
 	local sign = act and act.room == run.encounter and t >= act.at and t - act.at < 0.7 and act.side or 1
 	local best, side, score
@@ -82,7 +82,7 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 			local a = heading + dir * off
 			local dest = Vector(pos.x + step * math.cos(a), pos.y + step * math.sin(a), pos.z)
 			local progress = d - (dest - goal):Length2D()
-			if progress >= 45 and plates.lane_gap(pos, dest, near, hull) then
+			if progress >= 45 and plates.breakout_lane(pos, dest, near, hull) then
 				local better = risk0 - risk(dest) - (step - progress) * 0.45
 				if better > 100 and (not score or better > score) and plates.step_safe(pos, dest, hull) then
 					best, side, score = dest, dir, better

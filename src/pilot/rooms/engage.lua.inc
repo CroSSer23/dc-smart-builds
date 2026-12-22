@@ -326,7 +326,7 @@
 			walk_to(nav_goal, true)
 			return true
 		end
-		if ui.sideshows:Get() and not open and not is_brawl and not bonus_done and not is_boss_stage and not is_boss_enc
+		if ui.sideshows:Get() and not open and not is_brawl and not bonus_done_early and not is_boss_stage and not is_boss_enc
 			and sready.step(hero, "start", nil, {strict = true, rect_ok = true, quad_ok = true}) then
 			return true
 		end

@@ -170,11 +170,3 @@ function plates.exit_farm(hero, route, roshan, rpos, t, left)
 	return true
 end
 
-function plates.escort_live(hero)
-	if carrying_crystal(hero) then return true end
-	local v = run.escort_vip
-	if not v or not Entities.Contains(v) or not Entity.IsAlive(v) then return false end
-	if now() - (run.escort_since or 0) >= 90 then return false end
-	return (Entity.GetAbsOrigin(v) - Entity.GetAbsOrigin(hero)):Length2D() <= 900
-end
-

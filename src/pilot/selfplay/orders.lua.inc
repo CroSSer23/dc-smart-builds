@@ -168,10 +168,6 @@ local function move_to(pos, attack_move, skip_clip)
 	local t = now()
 	if t < (shared.dodge_until or 0) or t < (shared.cog_until or 0) then return end
 	local origin = Entity.GetAbsOrigin(hero)
-	if t < (run.exit_push_ban or 0) and run.exit_blocked_goal and (pos - run.exit_blocked_goal):Length2D() < 48 then
-		pos = run.exit_redirect(origin, run.exit_blocked_goal)
-		if not pos then return end
-	end
 	if (origin - pos):Length2D() < 40 and not run.backstage_since then return end
 	local last = run.last_move
 	attack_move = attack_move == true

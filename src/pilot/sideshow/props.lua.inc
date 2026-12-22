@@ -520,12 +520,7 @@ function sready._find_room_origin_raw(hero, kind)
 				if o and (o - pos):Length2D() < 5500 then
 					local m = plates.prop_model(e)
 					if m then
-						if (m:find("canival_cannon", 1, true) or m:find("cannon", 1, true) or m:find("launcher", 1, true))
-							and not m:find("target", 1, true) and not m:find("duck", 1, true)
-							and not m:find("ring", 1, true) and not m:find("balloon", 1, true)
-							and not m:find("dummy", 1, true) and not m:find("gold", 1, true)
-							and not m:find("button", 1, true) and not m:find("plate", 1, true)
-							and not m:find("debris", 1, true) and not m:find("projectile", 1, true) then
+						if sready.cannon_unit_name(m) then
 							sx, sy, sz, cnt = sx + o.x, sy + o.y, sz + o.z, cnt + 1
 						else
 							local g = by_m[m]

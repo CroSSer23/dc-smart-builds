@@ -672,7 +672,7 @@ end)
 
 check("a hero in the middle of a cast is not steered by the escape and exit helpers", function()
 	local busy = false
-	local env = {plates = {step_safe = yes, lane_gap = no}, spot = {}, shared = {}, run = {}, hero_restricted = no, Vector = vec, RING = {},
+	local env = {plates = {step_safe = yes, breakout_lane = no}, spot = {}, shared = {}, run = {}, hero_restricted = no, Vector = vec, RING = {},
 		fight = {busy = function() return busy end, dist = d2},
 		NPC = {IsStunned = no, IsChannellingAbility = no, GetHullRadius = function() return 24 end, GetMoveSpeed = function() return 300 end}}
 	fragment("function plates.recheck_escape(", "function spot.cog_first(u)", env)

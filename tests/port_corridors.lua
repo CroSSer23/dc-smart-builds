@@ -101,7 +101,7 @@ env.set_task = function(label) task = label end
 env.move_to = function(dest) moved = dest end
 env.walk_to = function(dest) walked = dest end
 env.sustain, env.stalled = no, no
-plates.clear_line_wide, plates.door_boost, plates.try_exit_push = no, no, no
+plates.clear_line_wide, plates.door_boost = no, no
 plates.door_through_pt = function(_, dest) return dest end
 plates.exit_lane_step = function(_, _, _, via) assert(via == turn) return false end
 plates.bex_exit_cover, plates.grapple_exit, plates.arc_cover = no, no, no
@@ -127,10 +127,8 @@ assert(rush() and moved == escape)
 
 env.finale_phase, env.roshan_live, env.pos, moved = 3, false, pt(gate.x - 800, gate.y), nil
 run.bend, run.path, route = nil, nil, {env.pos, gate}
-plates.try_exit_push = function() error("pushed through a wall") end
 assert(rush() and walked == gate and not moved)
 walked, plates.clear_line_wide = nil, yes
-plates.try_exit_push = function() env.move_to(gate) return true end
 assert(rush() and moved == gate and not walked)
 print("Exit before and after opening, dodger, Roshan and direct push OK")
 
@@ -154,7 +152,7 @@ run.hold.bend = nil
 
 local unjam = section("function plates.exit_unjam(", "function plates.defend_exit(")
 local late = section("function plates.exit_late(", "function plates.crowded_route(")
-local deadlines = section("function plates.exit_pressure(", "function plates.gate_late(")
+local deadlines = section("function plates.exit_pressure(", "function plates.step_safe(")
 assert(load(unjam .. deadlines .. late, "deadline", "t", env))()
 run.len_path, run.exit_jam, route = nil, nil, original
 assert(bend(317) == turn and bend(317.5) == turn)
@@ -167,11 +165,9 @@ assert(plates.exit_late({}, start, gate, close, 2700, 8, 12, 0.05, 7, 318))
 assert(attempts == 1 and not walked and not run.nav_stick)
 assert(not bend(318.5))
 
-local push = section("function plates.try_exit_push(", "function run.exit_redirect(")
 env.learn_wall_cell, env.find_airlock = idle, idle
 plates.door_through_pt = function(_, dest) return dest end
 env.fight.enemies = function() return close end
-assert(load(push, "push", "t", env))()
 env.pos, run.exit_push, moved = pt(gate.x - 200, gate.y), nil, nil
 for _, t in ipairs({319, 319.5, 320, 320.5}) do
 	clock, env.t_now = t, t

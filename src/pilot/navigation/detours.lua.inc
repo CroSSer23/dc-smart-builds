@@ -195,38 +195,3 @@ function plates.door_through_pt(hero, exit_goal, sweep_step)
 	return fallback or exit_goal
 end
 
-function plates.try_exit_push(pos, goal, dist, t)
-	if t < (run.exit_push_ban or 0) or t < (shared.dodge_until or 0) or t < (shared.cog_until or 0) then return false end
-	local ep = run.exit_push
-	if ep and t - (ep.seen_t or t) > 0.6 then ep.best, ep.chk_t = dist, t end
-	if not ep then
-		ep = {goal = goal, until_t = t + 3.0, best = dist, chk_t = t}
-		run.exit_push = ep
-		log("exit: pushing through the open gate directly", string.format("dist=%.0f", dist))
-	end
-	ep.seen_t = t
-	if dist < ep.best - 30 then
-		ep.best, ep.chk_t = dist, t
-		ep.until_t = math.max(ep.until_t, t + 1.5)
-	end
-	if t - ep.chk_t > 1.3 then
-		run.exit_push, run.exit_push_ban, run.exit_blocked_goal = nil, t + 2.5, goal
-		run.walk_direct, run.path, run.nav_stick, run.last_move = nil, nil, nil, nil
-		local f = math.min(1, 86 / math.max(1, dist))
-		learn_wall_cell(pos.x + (goal.x - pos.x) * f, pos.y + (goal.y - pos.y) * f, 2.5)
-		log("exit: direct push stalled, back to A*", string.format("dist=%.0f", dist))
-		return false
-	end
-	set_task("backstage")
-	local dest = goal
-	if run.backstage_open and not run.in_vestibule and dist <= 780 and dist > 145 then
-		local hero = Heroes.GetLocal()
-		if hero and Entities.Contains(hero) then
-			local pt = plates.door_through_pt(hero, goal, 0)
-			if plates.clear_line_wide(pos, pt, 22) then dest = pt end
-		end
-	end
-	move_to(dest, false)
-	return true
-end
-

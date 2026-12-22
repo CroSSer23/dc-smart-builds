@@ -78,7 +78,7 @@ local function read_hud()
 	run.in_airlock = ext.airlock_hud(game_hud ~= nil and game_hud:HasClass("Airlock"))
 	shared.in_airlock = run.in_airlock
 	if run.in_airlock and not was_airlock then
-		run.exit_push, run.exit_push_ban, run.exit_blocked_goal, run.route_deadline = nil, nil, nil, nil
+		run.exit_push, run.exit_push_ban, run.route_deadline = nil, nil, nil
 		run.route_grid, run.bad_targets, run.nav_stick = nil, nil, nil
 		local hero = Heroes.GetLocal()
 		ext.clear_dodge()
