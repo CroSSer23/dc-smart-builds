@@ -170,3 +170,32 @@ test('blank lines in the runs block keep the reported run, also behind a 1 MB hi
   assert.equal(parse({...doc(),log:'===== RUNS dc_pilot_runs.jsonl =====\n'+old.join('\n')+'\n'+late+'\n\n'})?.level,5);
   assert.equal(parse({...doc(),log:'===== RUNS dc_pilot_runs.jsonl =====\n\n[CarnivalPilot] x\n'+line+'\n'}),undefined);
 });
+const {spawnSync}=require('node:child_process');
+const journaled=(n,pad)=>{
+  const r={...run,started:run.started+n,key:'run-'+n,match_id:String(1000+n)};
+  const z=doc([r]);
+  z.log+='x'.repeat(pad)+'\n[SelfPlay] 1 j_room combat_15_cogliacci round 14 dur 60s idle 5s dmg 8000 deaths 1 gold 1 -> 2 | tasks: fight 5s | idle_by:  | hurt: cogliacci_box_clown_'+'abcdefghij'[n%10]+' 6000 \n[SelfPlay] 3 trace flush: game end\n';
+  return JSON.stringify(z);
+};
+const nameOf=n=>'20261212T'+String(100000+n)+'-aaaaaa.json';
+const inChild=(d,flags,body)=>spawnSync(process.execPath,[...flags,'-e',body,path.join(__dirname,'stats.js'),d],{encoding:'utf8'});
+test('indexing a big backlog does not keep the report logs in memory',t=>{
+  const d=fs.mkdtempSync(path.join(os.tmpdir(),'cp-stats-'));
+  t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
+  for(let n=0;n<60;n++) fs.writeFileSync(path.join(d,nameOf(n)),journaled(n,3000000));
+  const p=inChild(d,['--expose-gc'],'const {index}=require(process.argv[1]);const rows=index(process.argv[2]);gc();console.log(rows.length,rows[0].hurt.length)');
+  assert.equal(p.stdout.trim(),'60 1',p.stderr.slice(0,300));
+  const q=inChild(d,['--expose-gc'],"const fs=require('fs'),path=require('path'),{index}=require(process.argv[1]);fs.rmSync(path.join(process.argv[2],'.stats'),{recursive:true});const read=fs.readFileSync;let n=0,peak=0;fs.readFileSync=(...a)=>{if(++n%10===0){gc();peak=Math.max(peak,process.memoryUsage().heapUsed+process.memoryUsage().external);}return read(...a)};index(process.argv[2]);console.log(Math.round(peak/1e6))");
+  assert.ok(Number(q.stdout)>0&&Number(q.stdout)<60,'peak MB '+q.stdout+q.stderr.slice(0,300));
+});
+test('an interrupted rebuild goes on from the saved progress',t=>{
+  const d=fs.mkdtempSync(path.join(os.tmpdir(),'cp-stats-'));
+  t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
+  for(let n=0;n<450;n++) fs.writeFileSync(path.join(d,nameOf(n)),journaled(n,0));
+  const count="const fs=require('fs'),{index}=require(process.argv[1]);const read=fs.readFileSync;let n=0;fs.readFileSync=(f,...a)=>{if(/aaaaaa.json$/.test(f)&&++n===LIMIT)process.exit(7);return read(f,...a)};const rows=index(process.argv[2]);console.log(rows.length,n)";
+  assert.equal(inChild(d,[],count.replace('LIMIT','420')).status,7);
+  const p=inChild(d,[],count.replace('LIMIT','0'));
+  const [rows,reads]=p.stdout.trim().split(' ').map(Number);
+  assert.equal(rows,450,p.stderr.slice(0,300));
+  assert.ok(reads<100,'read again: '+reads);
+});

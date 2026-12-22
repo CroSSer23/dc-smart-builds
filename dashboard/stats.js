@@ -115,31 +115,33 @@ const better = (a,b) => !b || decisive(a)>decisive(b) || (decisive(a)===decisive
 function index(folder) {
   const data = path.join(folder,'.stats');
   const file = path.join(data,'runs-v6.json');
-  const old = path.join(data,'runs-v5.json');
+  const old = ['runs-v5.json','runs-v4.json'].map(n=>path.join(data,n)).find(n=>fs.existsSync(n));
   fs.mkdirSync(data,{recursive:true});
   const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8'))
-    : fs.existsSync(old) ? {seen:[],entries:JSON.parse(fs.readFileSync(old,'utf8')).entries,migrate:true} : {seen:[],entries:[]};
+    : old ? {seen:[],entries:JSON.parse(fs.readFileSync(old,'utf8')).entries,migrate:true} : {seen:[],entries:[]};
   const seen = new Set(saved.seen);
   const games = new Map(saved.entries.map(x=>[x.id,x]));
   const files = fs.readdirSync(folder).filter(n=>/^\d{8}T\d{6}-[a-f0-9]{6}\.json$/.test(n)).sort();
-  let changed = false;
+  const save = migrate => {
+    fs.writeFileSync(file+'.tmp',JSON.stringify({seen:files.filter(n=>seen.has(n)),entries:[...games.values()],migrate}),{mode:0o600});
+    fs.renameSync(file+'.tmp',file);
+  };
+  let changed = false, fresh = 0;
   for (const name of files) {
     if (seen.has(name)) continue;
+    if (++fresh % 200 === 0) save(saved.migrate);
     try {
       const meta = path.join(folder,name.replace('.json','.meta.json'));
       if (!fs.existsSync(meta) || summary.test(JSON.parse(fs.readFileSync(meta,'utf8')).comment)) {
         const {legacy,...x} = parse(JSON.parse(fs.readFileSync(path.join(folder,name),'utf8'))) || {};
         if (saved.migrate && legacy !== x.id) games.delete(legacy);
-        if (x.id && better(x,games.get(x.id))) games.set(x.id,x);
+        if (x.id && better(x,games.get(x.id))) games.set(x.id,JSON.parse(JSON.stringify(x)));
       }
       seen.add(name);
       changed = true;
     } catch { console.warn('Stats: unreadable report, will retry'); }
   }
-  if (changed || saved.migrate || saved.seen.length !== files.length) {
-    fs.writeFileSync(file+'.tmp',JSON.stringify({seen:files.filter(n=>seen.has(n)),entries:[...games.values()]}),{mode:0o600});
-    fs.renameSync(file+'.tmp',file);
-  }
+  if (changed || saved.migrate || saved.seen.length !== files.length) save();
   return [...games.values()].sort((a,b)=>a.at<b.at?1:-1).map(({id,...x})=>x);
 }
 
@@ -154,10 +156,10 @@ function mount(folder) {
   const portal = header.replace('PILOT_VERSION', /^\d+\.\d+\.\d+$/.test(latest) ? 'v'+latest : 'Pilot');
   function refresh() {
     if (running) return;
-    const worker = new Worker(__filename,{workerData:{folder}});
+    const worker = new Worker(__filename,{workerData:{folder},resourceLimits:{maxOldGenerationSizeMb:512}});
     running=true;
     worker.on('message',runs=>{updated=Date.now();body=JSON.stringify({asOf:new Date(updated).toISOString(),runs});gz=zlib.gzipSync(body);});
-    worker.on('error',()=>console.warn('Stats index unavailable'));
+    worker.on('error',e=>console.warn('Stats index unavailable',e.code||e.message));
     worker.on('exit',()=>{running=false;});
   }
   refresh();
