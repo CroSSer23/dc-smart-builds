@@ -24,12 +24,16 @@
 	end
 
 	local allow_mul = easy_pack and (careful and 1.25 or 1.55)
-		or (boss_fight_mode and hp >= 0.45 and (careful and 2.0 or 3.0))
+		or (boss_fight_mode and hp >= 0.45 + 0.03 * (shared.memory_level and shared.memory_level("boss") or 0) and (careful and 2.0 or 3.0))
 		or (hp >= (careful and 0.82 or 0.78) and (careful and 1.15 or 1.30))
 		or (hp >= 0.45 and (careful and 0.92 or 1.04))
 		or (careful and 0.78 or (ranged or hp < 0.40) and 0.58 or 0.92)
 	if has_sustain and hp >= 0.42 then allow_mul = allow_mul + 0.22 end
 	local allowance = limit * allow_mul * bold
+	run.care = (shared.memory_level and shared.memory_level("crowd") or 0)
+	if run.care > 0 and (goal or exit_rush or door_left or run.guard_zone or run.minigame or run.survive_boss or fight.brawl
+		or is_rooted or run.pack_stand == t or NPC.IsStunned(hero) or wants("StandOnPressurePlate")) then run.care = 0 end
+	if not boss_fight_mode then allowance = allowance * (1 - 0.06 * run.care) end
 	if t - (run.revived or -99) < 3 or evade then allowance = 0 end
 	local blocked, ring_walls = 0, 0
 	local close_u = {}
@@ -207,7 +211,7 @@
 	if (not shield and attack_cast(nil, tide, volley, ready)) or pending_attack then return true end
 	if not (exit_rush or is_rooted or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED) or NPC.HasModifier(hero, "modifier_tidehunter_dead_in_the_water")
 		or shield or (target and target.prio_destroy))
-		and (spot.burst_pressure(t, hp) or (not trapped and not (ranged and run.pack_stand == t) and (hp < 0.49 or run.peel or box_chaser)))
+		and (spot.burst_pressure(t, hp) or (not trapped and not (ranged and run.pack_stand == t) and (hp < 0.49 + 0.02 * run.care or run.peel or box_chaser)))
 		and spot.peel(hero, pos, units, close_u, t, hp, goal or anchor or goal_final or retreat_hint, retreat_hint ~= nil, nil,
 			not trapped and box_chaser or nil) then return true end
 	if run._is_largo and not (shield or exit_rush or door_left or trapped or run.guard_zone or fight.brawl or shared.dc_dodger_pending

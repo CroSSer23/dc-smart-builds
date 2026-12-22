@@ -25,7 +25,8 @@ function spot.peel(hero, pos, units, near, t, hp, goal, retreat, gate, box_chase
 	local old = run.peel
 	if old and (t < old.at or t > old.until_t or old.room ~= run.encounter or (old.box and not box_chaser)) then run.peel, old = nil, nil end
 	local burst = spot.burst_pressure(t, hp)
-	if (hp > 0.53 and not burst and not old and not box_chaser) or fight.brawl or run.minigame or run.guard_zone or spot.active or shared.dc_spotlight_active
+	local shift = gate and 0 or 0.02 * (run.care or 0)
+	if (hp > 0.53 + shift and not burst and not old and not box_chaser) or fight.brawl or run.minigame or run.guard_zone or spot.active or shared.dc_spotlight_active
 		or shared.dc_dodger_pending or t < (shared.dodge_until or 0) or NPC.IsStunned(hero)
 		or NPC.HasModifier(hero, "modifier_item_satanic_unholy") or NPC.HasModifier(hero, "modifier_item_satanic_active")
 		or fight.busy(hero) then
@@ -62,7 +63,7 @@ function spot.peel(hero, pos, units, near, t, hp, goal, retreat, gate, box_chase
 	local crowd = plates.crowded_route(pos, units, goal, hp)
 	local critical = pursued or (hp <= 0.22 and close > 0 and (total >= 2 or hp <= 0.09))
 	if not old and not (gate or critical or crowd or (burst and close >= 3 and total >= 5) or (hp <= 0.22 and hurt and close > 0 and (goal or total >= 2))
-		or (hp <= 0.36 and close >= 2 and total >= 4) or (hp <= 0.48 and hurt and total >= 7 and close >= 3)) then return false end
+		or (hp <= 0.36 + shift and close >= 2 and total >= 4) or (hp <= 0.48 + shift and hurt and total >= 7 and close >= 3)) then return false end
 	local hull = NPC.GetHullRadius(hero) or 24
 	local ms = Enum.ModifierState
 	local phased = (ms.MODIFIER_STATE_NO_UNIT_COLLISION and NPC.HasState(hero, ms.MODIFIER_STATE_NO_UNIT_COLLISION))
@@ -79,7 +80,7 @@ function spot.peel(hero, pos, units, near, t, hp, goal, retreat, gate, box_chase
 		return true
 	end
 	run.peel = nil
-	if not (gate or crowd or pursued) and (close == 0 or (hp > 0.36 and total < 5)) then return false end
+	if not (gate or crowd or pursued) and (close == 0 or (hp > 0.36 + shift and total < 5)) then return false end
 	if run.peel_retry and t < run.peel_retry and t >= run.peel_retry - 0.18 and not (critical and old) then return false end
 	run.peel_retry = t + 0.14
 	local angle = goal and math.atan(goal.y - pos.y, goal.x - pos.x) or 0

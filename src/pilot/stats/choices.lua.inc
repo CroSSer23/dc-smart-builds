@@ -86,11 +86,13 @@ function history.OnUpdate()
 		if current then clear_checkpoint() end
 		if not shared.history_off then shared.history_off = true shared.report_note("SKIP_HISTORY_OFF") end
 		current, sample, was_alive, last_hit = nil, nil, nil, nil
-		my_hero, gr_proxy = nil, nil
+		my_hero, gr_proxy, memory_set = nil, nil, nil
+		if memory then memory.end_run() end
 		return
 	end
 	shared.history_off = nil
 	if not run.on or state ~= Enum.GameState.DOTA_GAMERULES_STATE_GAME_IN_PROGRESS then
+		if current and not run.on and state == Enum.GameState.DOTA_GAMERULES_STATE_GAME_IN_PROGRESS then current.off_ticks = (current.off_ticks or 0) + 1 end
 		sample, was_alive, last_hit = nil, nil, nil
 		return
 	end
@@ -102,6 +104,7 @@ function history.OnUpdate()
 		resume, current = nil, r
 		if r.hero == NPC.GetUnitName(hero) and type(r.last) == "number" and os.time() - (tonumber(r.reloaded) or 0) <= 600 and t >= r.last - 1 and t - r.last <= 90 then
 			r.reloaded = nil
+			if not r.memory then memory_set = true end
 			next_result = 0
 			checkpoint()
 			Log.Write(string.format("[CarnivalPilot] run resumed after reload, deaths %d", #r.deaths))
@@ -111,7 +114,7 @@ function history.OnUpdate()
 	end
 	if not current then
 		if not alive then return end
-		current = {hero = NPC.GetUnitName(hero), started = os.time(), first = t, deaths = {}, result = "active", version = DC_VERSION}
+		current = {hero = NPC.GetUnitName(hero), started = os.time(), first = t, deaths = {}, result = "active", version = DC_VERSION, boss_met = false}
 		local ok_c, cfg = pcall(cfg_print)
 		if ok_c then current.cfg = cfg end
 		next_result = 0
@@ -130,6 +133,7 @@ function history.OnUpdate()
 		current.items, current.items_at = loadout(hero), t
 	end
 	current.last = t
+	if run.task == "dodge_manual" or run.task == "paused" then current.off_ticks = (current.off_ticks or 0) + 1 end
 	if type(shared.round_num) == "number" and shared.round_num > 0 then
 		current.max_round = math.max(current.max_round or 0, shared.round_num)
 	end
@@ -139,6 +143,11 @@ function history.OnUpdate()
 		d.revived, d.lives_after = true, ok_l and lives or nil
 	end
 	current.difficulty = stats.difficulty or current.difficulty
+	if memory and not memory_set and current.difficulty and (current.memory or (not current.match_id or stats._diff_mid == current.match_id)
+		and (stats._diff_from_hud or (stats._diff_hud_tries or 0) >= 6)) then
+		memory_set = true
+		current.memory = memory.start_run(current.hero, current.difficulty, current.memory)
+	end
 	if current.round ~= shared.round_num then
 		current.round = shared.round_num
 		refresh(current)
@@ -149,6 +158,7 @@ function history.OnUpdate()
 	if alive then
 		sample = snapshot(run, hero, t)
 		current.last_alive = sample
+		if sample.boss then current.boss_met = true end
 	elseif was_alive then
 		record_death(t)
 		sample, last_hit = nil, nil

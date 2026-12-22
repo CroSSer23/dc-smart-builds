@@ -128,7 +128,7 @@ function plates.exit_farm(hero, route, roshan, rpos, t, left)
 		approach = math.max(approach, (route.gap - gap) / (t - route.gap_at))
 	end
 	route.gap_at, route.gap = t, gap
-	local need = (distance + 260) / speed + point + face_time(hero, best) + 0.85
+	local need = (distance + 260) / speed + point + face_time(hero, best) + 0.85 + 1.25 * (shared.memory_level and shared.memory_level("exit") or 0)
 	if (left and left > 0 and left <= need + 1) or gap < 900 + need * approach then return false end
 	local anim, sw = run.anim, run.swing
 	local swinging = anim and t < anim.t + anim.point + 0.03

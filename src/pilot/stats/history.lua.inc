@@ -4,6 +4,7 @@ local shared = __require("assets.dc_shared")
 local stats = __require("assets.dc_stats")
 local json = __require("assets.JSON")
 local menu = __require("assets.dc_menu")
+local memory = shared.run_memory
 local ru = menu.main == "Главная"
 local group = menu.group(menu.service, "Run History")
 group:ForceLocalization(ru and "Забеги Self-Play" or "Self-Play runs")
@@ -73,7 +74,7 @@ end
 local status = group:Find("Run summary") or group:Label("Run summary")
 local detail = group:Find("Last death") or group:Label("Last death")
 local current, was_alive, last_hit, sample, next_read, next_result, my_hero, resume, gr_proxy
-local deadline, accept_at
+local deadline, accept_at, memory_set
 local file = Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\dc_pilot_runs.jsonl"
 local ckpt = file:gsub("%.jsonl$", "_current.json")
 local write_err = nil
@@ -177,6 +178,7 @@ local function recover()
 		if out then
 			out:write(line, "\n")
 			out:close()
+			if memory then pcall(memory.note_run, saved) end
 			pcall(rotate)
 			if not pcall(shared.enqueue_report, saved, line, 0) then shared.report_note("QUEUE_ERROR") end
 		end
@@ -202,7 +204,8 @@ end
 local function finish(reason)
 	local record = current
 	current, was_alive, last_hit, sample, next_read, next_result = nil, nil, nil, nil, nil, nil
-	my_hero, gr_proxy, deadline, accept_at = nil, nil, nil, nil
+	my_hero, gr_proxy, deadline, accept_at, memory_set = nil, nil, nil, nil, nil
+	if memory then memory.end_run() end
 	if not record then return end
 	if not enabled:Get() then clear_checkpoint() shared.report_note("SKIP_HISTORY_OFF") return end
 	if record.result == "active" then record.result = reason end
@@ -215,6 +218,7 @@ local function finish(reason)
 		local closed = f:close()
 		if ok and closed then
 			clear_checkpoint()
+			if memory then pcall(memory.note_run, record) end
 			pcall(rotate)
 			pcall(refresh, record)
 			if reason ~= "reload" or record.result == "win" or record.result == "loss" then

@@ -191,7 +191,7 @@ local function setup(force)
 		return release_setup(on and (state == (gs.DOTA_GAMERULES_STATE_HERO_SELECTION or 2)
 			or state == (gs.DOTA_GAMERULES_STATE_STRATEGY_TIME or 3)))
 	end
-	local manual = not bot.enable:Get() and bot.manual_dodge:Get() and combo ~= nil and combo.enable:Get()
+	local manual = not bot.enable:Get() and not shared.halted and bot.manual_dodge:Get() and combo ~= nil and combo.enable:Get()
 	if not (on or manual) then return release_setup() end
 	sync_native(on, false)
 	local hero = Heroes.GetLocal()
