@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.5.5"
+local DC_VERSION = "1.5.6"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -61033,7 +61033,7 @@ do
 		if old_bl and old_bl.Visible then pcall(old_bl.Visible, old_bl, false) end
 		ui.final_hearts = life_gear:Find("Spend spare gold on final lives") or life_gear:Switch("Spend spare gold on final lives", true)
 		ui.final_hearts:ForceLocalization(language_code == "ru" and "Остаток на жизни перед финалом" or "Buy extra lives with final surplus")
-		ui.final_hearts:ToolTip(__tipwrap(language_code == "ru" and "Если закупка и поиск завершены, докупает доступные жизни сверх цели перед боссом. Требуется включённая покупка жизней." or "After purchases and searches, use spare gold to fill remaining hearts above the boss target. Requires life purchases."))
+		ui.final_hearts:ToolTip(__tipwrap(language_code == "ru" and "В последней лавке после покупки предметов докупает недостающие жизни, даже если цель перед боссом меньше. Свитки и замены товаров идут после жизней. Требуется включённая покупка жизней." or "In the last shop, buys missing lives after items, even above the boss target. Scrolls and rerolls come after lives. Requires life purchases."))
 	end
 	ui.boss_lives = ab_menu:Find("Lives Only Before Boss") or ab_menu:Switch("Lives Only Before Boss", true, "\u{f6e2}")
 	ui.boss_lives:ForceLocalization(language_code == "ru" and "Сердца только перед боссом" or "Hearts only before a boss")
@@ -71570,6 +71570,8 @@ function B.read_lives(specials)
 		price = price or fallback_price
 		local at_max = saw_max_lbl or life:HasClass("FullLives")
 		local raw_filled = filled
+		local ok_h, have, cap = pcall(__require("assets.dc_shared").hud_lives)
+		if ok_h and have and cap then filled, total = have, cap end
 		local life_unknown = false
 		if total > 0 and filled >= total then
 			local dis_only = life:HasClass("Disabled") and not life:HasClass("CannotAfford")
@@ -71585,8 +71587,8 @@ function B.read_lives(specials)
 		local diag_k = string.format("%s|%d/%d|%d|%s", tostring(dialog and dialog.opened or 0), filled, total, raw_filled, tostring(at_max))
 		if B.life_diag_key ~= diag_k then
 			B.life_diag_key = diag_k
-			Log.Write(string.format("[Build] Life read: filled %d/%d (raw %d, hearts counted by ShopLifeHeart/ShopLifeHeartFilled), at_max %s, max_lbl %s, FullLives %s, Disabled %s, CannotAfford %s, price %s",
-				filled, total, raw_filled, tostring(at_max), tostring(saw_max_lbl), tostring(life:HasClass("FullLives")),
+			Log.Write(string.format("[Build] Life read: filled %d/%d (raw %d, hud %s), at_max %s, max_lbl %s, FullLives %s, Disabled %s, CannotAfford %s, price %s",
+				filled, total, raw_filled, tostring(ok_h and have), tostring(at_max), tostring(saw_max_lbl), tostring(life:HasClass("FullLives")),
 				tostring(life:HasClass("Disabled")), tostring(life:HasClass("CannotAfford")), tostring(price)))
 		end
 	end
@@ -71635,6 +71637,16 @@ end
 
 function B.life_urgent(life)
 	return not buyer.life_blocked and (B.want_life_priority(life)) == true
+end
+
+function B.final_life(life, money)
+	if not (life and ui.final_hearts:Get() and (ui.max_lives:Get() or ui.boss_lives:Get()))
+		or buyer.life_blocked or buyer.skip["life:0"] then return nil end
+	local check = B.read_lives({})
+	local f = check.life
+	if f and f.price and f.price > 0 and f.price <= money and check.measured_hearts
+		and f.filled >= life.filled and f.filled >= (B._life_visit_floor or 0)
+		and f.filled < (f.raw_total or 0) then return f end
 end
 
 function B.settle_life(t, money, work)
@@ -76451,6 +76463,7 @@ local function auto_buy()
 			local busy
 			busy, pick = B.final_step(t, money, pick_key)
 			if busy then return end
+			pick = B.final_life(life, money) or pick
 		end
 	end
 	if not pick or B.search_before_purchase(pick, money) then
@@ -76481,17 +76494,7 @@ local function auto_buy()
 			end
 		end
 	end
-	if not pick and final_s then
-		if B.last_shop_check(t, money, true) then return end
-		if life and ui.final_hearts:Get() and (ui.max_lives:Get() or ui.boss_lives:Get())
-			and ui.hearts_boss:Get() > 0 and not buyer.life_blocked and not buyer.skip[life_key] then
-			local check = B.read_lives({})
-			local f = check.life
-			if f and f.price and f.price > 0 and f.price <= money and check.measured_hearts
-				and f.filled >= life.filled and f.filled >= (B._life_visit_floor or 0)
-				and f.filled < (f.raw_total or 0) then pick = f end
-		end
-	end
+	if not pick and final_s and B.last_shop_check(t, money, true) then return end
 	if not pick then
 		local why = shop.save_target
 			and string.format("копим на %s (%d%s)", (shop.save_target.item or "?"):gsub("^item_", ""),
@@ -80541,10 +80544,11 @@ local function hud_lives()
 			end
 			walk(p, 0)
 			if total == 0 then return end
-			return p:HasClass("OutOfLives") and 0 or filled
+			return p:HasClass("OutOfLives") and 0 or filled, total
 		end
 	end
 end
+shared.hud_lives = hud_lives
 
 local function record_death(t)
 	local death = {}
