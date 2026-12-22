@@ -52,6 +52,8 @@ function hb.reset()
 	hb.axe_gather = nil
 	hb.tc_next, hb.tc_esc, hb.aw_field, hb.aw_tick_t, hb.bul_t = nil, nil, nil, nil, nil
 	hb.cm_field, hb.cm_clone, hb.cm_observe, hb.cm_team = nil, nil, nil, nil
+	hb.spear, hb.troll_hatchet_t, hb.support_samples, hb.summon_target = nil, nil, nil, {}
+	fight.void_phase, fight.lc_arena = nil, nil
 	hb.hw, hb.sniper_aim, hb.sniper_retry, hb.tide_charged, hb.techies_flight = nil, nil, nil, nil, nil
 end
 function hb.valid_ab(ab)
@@ -86,7 +88,7 @@ function hb.find_ab(hero, names, allow_fn)
 	return nil
 end
 function hb.ready_ok(hero, ab, ctx)
-	if not ab or not ready(hero, ab) or fight.hold_damage(ab, ctx) then return false end
+	if not ab or not ready(hero, ab, ctx) or fight.hold_damage(ab, ctx) then return false end
 	local blk = fight.ab_block and fight.ab_block[Entity.GetIndex(ab)]
 	local bleft = blk and (blk - GameRules.GetGameTime())
 	if bleft and bleft > 0 and bleft <= 3 then return false end
@@ -129,14 +131,15 @@ function hb.best_ally(hero, rng, mode, units, cap, fr)
 	local best, best_v = nil, -99999
 	for i = 1, #all_h do
 		local a = all_h[i]
-		if a ~= hero and Entities.Contains(a) and Entity.IsAlive(a) and not Entity.IsDormant(a) and not NPC.IsIllusion(a)
-			and Entity.GetTeamNum(a) == team then
+		if a ~= hero and Entities.Contains(a) and Entity.IsAlive(a) and not Entity.IsDormant(a) and not NPC.IsIllusion(a) and not fight.is_double(a)
+			and Entity.GetTeamNum(a) == team and not NPC.HasState(a, OUT_OF_GAME) then
 			local ax, ay = origin(a)
 			local d = dist(hx, hy, ax, ay)
-			if rng <= 0 or d <= rng + 40 then
+			if rng <= 0 or d <= rng then
 				local ahp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
 				if mode == "hurt" then
-					local sc = (1.0 - ahp) * 100 - d * 0.01
+					local press = units and hb.enemies_in(units, ax, ay, fr or 420) or 0
+					local sc = (1.0 - ahp) * 100 - d * 0.003 + math.min(press, 3) * 2 + (ahp <= 0.30 and 15 or 0)
 					if sc > best_v and ahp < (cap or 2) then best_v, best = sc, a end
 				elseif mode == "mana" then
 					local mxm = NPC.GetMaxMana(a) or 0
