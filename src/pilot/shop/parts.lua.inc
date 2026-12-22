@@ -219,4 +219,3 @@ function B.pick_partial_craft(money)
 	end
 	return best_offer, best_part
 end
-
