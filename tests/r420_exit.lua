@@ -371,8 +371,8 @@ end)
 check("exit swarm caps dodges into a melee pack on the door line", function()
 	local risk = -400
 	local env = {strictly_safe = true, is_wheel = false, spray = false, ctx = {exit_swarm = true},
-		cx = 0, cy = 0, enemies = {}, def = {hp_frac = 0.4}, D = {melee_pressure = function() return risk end}}
-	local fn = fragment("\t\t\tif strictly_safe and not is_wheel and not spot_sz and (spray or (ctx and ctx.exit_swarm)) then",
+		cx = 0, cy = 0, enemies = {}, def = {hp_frac = 0.4}, D = {melee_pressure = function() return risk end}, seg = {}}
+	local fn = fragment("\t\t\tif strictly_safe and not is_wheel and not spot_sz and not seg.cleave_gap and not seg.bounce_gap\n\t\t\t\tand (spray or (ctx and ctx.exit_swarm)) then",
 		"\t\t\tif enr_allies", env, "\nreturn sc, rank\nend", "return function()\nlocal sc, rank = 0, 3\n")
 	local sc, rank = fn()
 	assert(sc == -800 and rank == 2.86, "melee pack on the door line not capped")

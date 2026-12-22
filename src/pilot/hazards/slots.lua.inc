@@ -81,7 +81,7 @@ local PARTICLE_RULES = {
 
 	{pat = "pugna_dc_decrepify_warning", pugna_warning = true,                   sh = "zone",      t = TIER_LETHAL, dt = "magic", cc = true, r = 680, ttl = 5.8, linger = 3.5, dmax = 1200, cp_rad = 1, ability = "dark_carnival_pugna_automaton_decrepify"},
 
-	{pat = "icicle_bomb_projectile",                       sh = "circle",    t = TIER_LETHAL, dt = "magic", r = 540, dly = 0.0, ttl = 2.1, linger = 0.25, dmax = 1350, cp_pos = 5, merge_calldown = true, ability = "dark_carnival_lich_automaton_icicle_bomb"},
+	{pat = "icicle_bomb_projectile", icicle_warning=true, sh = "circle",    t = TIER_LETHAL, dt = "magic", r = 655, guarded=true, dly = 0.0, ttl = 2.3, linger = 0.25, dmax = 1350, cp_pos = 5, merge_calldown = true, ability = "dark_carnival_lich_automaton_icicle_bomb"},
 	{pat = "hoodwink_sharpshooter_range_finder",           sh = "capsule",   t = TIER_LETHAL, dt = "magic", w = 135, d = 3000, dly = 1.20, ttl = 4.0, dmax = 2520, cp_end = 1, static_beam = true, enemy_only = true, ally_hero = "hoodwink"},
 
 	{pat = "life_stealer_automaton/melee_swipe",           sh = "cone",      t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 500, ang = 0.70, dly = 0.62, ttl = 0.8, dmax = 460, ability = "dark_carnival_life_stealer_automaton_swipe"},
@@ -126,7 +126,7 @@ local PARTICLE_RULES = {
 
 	{pat = "razor_plasmafield",                            sh = "circle",    t = TIER_LETHAL, dt = "magic", r = 460, dly = 0.0, ttl = 1.0, dmax = 1274, cp_rad = 1, cp_rad_any = true, enemy_only = true, ally_hero = "razor"},
 
-	{pat = "alchemist_acid_spray",                         sh = "zone",      t = TIER_CHIP,   dt = "magic", r = 330, ttl = 5.2, dmax = 75, cp_rad = 1, enemy_only = true, ally_hero = "alchemist"},
+	{pat = "alchemist_acid_spray",                         sh = "zone",      t = TIER_HEAVY, dt = "magic", r = 330, ttl = 5.2, dmax = 740, cp_rad = 1, enemy_only = true, ally_hero = "alchemist", acid=true, guarded=true, ability="dark_carnival_cosmic_jelly_acid_burst"},
 
 	{pat = "sun_strike_team",                              sh = "circle",    t = TIER_LETHAL, dt = "pure",  bkb = true, r = 200, dly = 1.65, exact_tti = true, ttl = 2.0, dmax = 1500, cp_rad = 1, enemy_only = true, ally_hero = "invoker"},
 	{pat = "kunkka_spell_torrent_bubbles",                 sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 250, dly = 1.55, exact_tti = true, ttl = 2.0, dmax = 900, cp_rad = 1, enemy_only = true, ally_hero = "kunkka"},
@@ -160,10 +160,10 @@ local LINEAR_RULES = {
 	{pat = "eldritch_grasp",            t = TIER_LETHAL, dt = "magic", cc = true,  w = 125, dmax = 350, d = 1100, ability = "dark_carnival_splitting_horror_eldritch_grasp"},
 	{pat = "sven_cleave_wave",          t = TIER_LETHAL, dt = "magic", w = 150,    dmax = 1715, d = 5000, ability = "dark_carnival_sven_automaton_cleave_wave"},
 	{pat = "magnataur_shockanvil",      t = TIER_LETHAL, dt = "magic", w = 150,    dmax = 1715, d = 5000, ability = "dark_carnival_sven_automaton_cleave_wave"},
-	{pat = "pugna_dc_decrepify", pugna_ray = true, t = TIER_HEAVY,  dt = "magic", cc = true,  w = 205,    dmax = 550, d = 3000, ability = "dark_carnival_pugna_automaton_decrepify"},
+	{pat = "pugna_dc_decrepify", radial_ray = true, t = TIER_HEAVY,  dt = "magic", cc = true,  w = 205,    dmax = 550, d = 3000, ability = "dark_carnival_pugna_automaton_decrepify"},
 	{pat = "dungeon_pugna_blast",       t = TIER_HEAVY,  dt = "magic", w = 150,    dmax = 475},
-	{pat = "icicle_bomb",               t = TIER_LETHAL, dt = "magic", w = 100,   dmax = 1350, d = 1500, ability = "dark_carnival_lich_automaton_icicle_bomb"},
-	{pat = "lich_icicle",               t = TIER_LETHAL, dt = "magic", w = 100,   dmax = 1350, d = 2500, ability = "dark_carnival_lich_automaton_icicle"},
+	{pat = "icicle_bomb", radial_ray=true, t = TIER_LETHAL, dt = "magic", w = 100,   dmax = 1350, d = 1500, ability = "dark_carnival_lich_automaton_icicle_bomb"},
+	{pat = "lich_icicle", radial_ray=true, t = TIER_LETHAL, dt = "magic", w = 100,   dmax = 1350, d = 2500, ability = "dark_carnival_lich_automaton_icicle"},
 	{pat = "chain_frost",               t = TIER_LETHAL, dt = "magic", w = 75,    dmax = 1550, d = 3000, ability = "dark_carnival_lich_automaton_chain_frost_linear"},
 	{pat = "sharpshooter", t = TIER_LETHAL, dt = "magic", w = 125, d = 3000, dmax = 2520, ability = "dark_carnival_morphling_automaton_hoodwink_sharpshooter"},
 	{pat = "mars_soldier_spear", t = TIER_LETHAL, dt = "magic", cc = true, w = 125, dmax = 800, d = 2700, ability = "dark_carnival_morphling_automaton_mars_soldier_spear"},
@@ -210,6 +210,10 @@ local TRACK_RULES = {
 }
 
 local MOVING_UNITS = {
+	npc_dota_boss_cogliacci = {t=TIER_LETHAL,dt="phys",cc=true,bkb=true,r=225,lead=0.55,dmax=3120,
+		unicycle=true,ability="dark_carnival_cogliacci_unicycle_move"},
+	npc_dota_lich_ice_spire = {t=TIER_LETHAL,dt="magic",r=430,lead=0.68,dmax=825,spire=true,
+		ability="dark_carnival_lich_automaton_lich_frost_shield"},
 	npc_dota_warlock_golem_dc = {t = TIER_CHIP, dt = "magic", r = 300, lead = 0.25, dmax = 60, ability = "warlock_golem_permanent_immolation"},
 
 	npc_dota_cogliacci_bounce_ball                              = {t = TIER_LETHAL, dt = "magic", cc = true, r = 210, lead = 0.85, dmax = 2500, ground_only = true, ability = "dark_carnival_cogliacci_bounce_attack"},
@@ -221,12 +225,15 @@ local MOVING_UNITS = {
 	npc_dota_dark_carnival_morphling_aether_remnant             = {t = TIER_LETHAL, dt = "magic", cc = true, r = 160, d = 1000, watch = true, lead = 0.0, dmax = 840, ability = "dark_carnival_morphling_automaton_void_spirit_aether_remnant"},
 	npc_dota_boss_aghanim_spear                                 = {t = TIER_LETHAL, dt = "magic", cc = true, r = 160, lead = 0.35, dmax = 3200, ability = "dark_carnival_aghanim_spear"},
 	npc_dota_dark_carnival_mystery_box_landmine                 = {t = TIER_LETHAL, dt = "magic", r = 340, lead = 0.0, dmax = 1600},
-	npc_dota_cosmic_roshan                                      = {t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 540, lead = 0.45, dmax = 3500},
+	npc_dota_cosmic_roshan                                      = {roshan_body=true, t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 540, lead = 0.45, dmax = 3500},
 }
+MOVING_UNITS.npc_dota_practice_cogliacci=MOVING_UNITS.npc_dota_boss_cogliacci
+MOVING_UNITS.npc_dota_lich_automaton={t=TIER_LETHAL,dt="magic",r=430,lead=0.58,
+	dmax=825,frost_aura=true,ability="dark_carnival_lich_automaton_lich_frost_shield"}
 
 local THINKER_MOD_RULES = {
 
-	{pat = "faceless_void_time_zone", sh = "zone", t = TIER_HEAVY, dt = "magic", r = 375, dly = 5, ability = "dark_carnival_faceless_void_time_zone_bolt"},
+	{pat = "faceless_void_time_zone", time_field=true, sh = "zone", t = TIER_LETHAL, dt = "none", bkb = true, r = 375, dly = 5, ability = "dark_carnival_faceless_void_time_zone_bolt"},
 	{pat = "str_adaptive_strike", sh = "circle", t = TIER_LETHAL, dt = "magic", cc = true, r = 450, dly = 1.4, ability = "dark_carnival_morphling_automaton_str_adaptive_strike"},
 	{pat = "windrunner_focus_fire", sh = "circle", t = TIER_HEAVY, dt = "phys", bkb = true, r = 100, dly = 0.4, dmax = 420, enemy_only = true, ally_hero = "windrunner", ability = "dark_carnival_morphling_automaton_windrunner_focus_fire"},
 	{pat = "marci_dispose", sh = "circle", t = TIER_HEAVY, dt = "magic", cc = true, r = 400, dly = 0.8, dmax = 840, enemy_only = true, ally_hero = "marci", ability = "dark_carnival_morphling_automaton_marci_dispose"},
@@ -264,7 +271,7 @@ local THINKER_MOD_RULES = {
 	{pat = "elite_meteoric",          sh = "circle",  t = TIER_LETHAL, dt = "magic", cc = true, r = 275, dly = 2.30, dmax = 1400},
 	{pat = "elite_clumsy_net",        sh = "circle",  t = TIER_HEAVY,  dt = "magic", cc = true, r = 240, dly = 0.85, dmax = 600},
 	{pat = "elite_shock_bolt",        sh = "circle",  t = TIER_HEAVY,  dt = "magic", r = 250, dly = 0.80, dmax = 900},
-	{pat = "cosmic_jelly_acid_pool",  sh = "zone",    t = TIER_CHIP,   dt = "magic", r = 330, dmax = 75},
+	{pat = "cosmic_jelly_acid_pool", sh = "zone", t = TIER_HEAVY, dt = "magic", r = 330, dmax = 740, acid=true, ability="dark_carnival_cosmic_jelly_acid_burst"},
 	{pat = "bounce_attack",         sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 220, dly = 1.25, dmax = 2500, ability = "dark_carnival_cogliacci_bounce_attack"},
 	{pat = "cogliacci_whip",        sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 360, dly = 1.66, dmax = 3100, ability = "dark_carnival_cogliacci_whip"},
 	{pat = "nether_blast",          nether_pre = true, sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 250, dly = 1.50, dmax = 475, enemy_only = true, ally_hero = "pugna", ability = "dark_carnival_pugna_automaton_nether_blast"},

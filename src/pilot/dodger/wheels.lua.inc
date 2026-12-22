@@ -1,4 +1,4 @@
-local WHEEL_ORDER = {lag=WHEEL_DELAY}
+local WHEEL_ORDER = {lag=WHEEL_DELAY,forecast_hold=0.55}
 local lat_cache = {t = -1, v = 0.05}
 local function auto_latency()
 	local now_c = os.clock()
@@ -48,7 +48,7 @@ local function clear_motion()
 end
 
 local function crossed_step(c,x,y,hull)
-	if not c.obs_x or not c.sent then return false end
+	if not c.obs_x or not c.sent or c.continuation then return false end
 	local dx,dy=x-c.obs_x,y-c.obs_y
 	local ax,ay=c.x-c.obs_x,c.y-c.obs_y
 	local d2=dx*dx+dy*dy

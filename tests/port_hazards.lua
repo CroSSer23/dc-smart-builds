@@ -181,7 +181,8 @@ assert(not bex(edge))
 name, mods = "npc_dota_hero_axe", {mass(10.49)}
 assert(not bex(edge))
 
-extract("function D.fire_tangents(", "local function build_candidates(", env)
+env.E = D
+extract("function E.fire_tangents(", "function E.field_edges(", env)
 local points = {}
 local function add(x, y, bonus)
 	assert(bonus == 430)

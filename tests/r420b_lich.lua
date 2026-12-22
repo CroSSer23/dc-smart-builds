@@ -56,7 +56,7 @@ end)
 
 local GAZE = "dark_carnival_lich_automaton_impending_gaze"
 local function cast_env(H)
-	local env = {H = H, active = {}, cast_seen = {}}
+	local env = {H = H, active = {}, cast_seen = {}, MORPH = "dark_carnival_morphling_automaton_"}
 	return fragment("local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)", "\nend\n", env, "\nend\nreturn register_cast_hazard")
 end
 
@@ -78,7 +78,7 @@ end)
 
 local function move_env(roshan_ok)
 	local HAZ = {}
-	local env = {HAZ = HAZ, D = {roshan_path = function() return roshan_ok end}, Players = false}
+	local env = {HAZ = HAZ, D = {roshan_path = function() return roshan_ok end, note_escape = function() end, watch_volley = function() end}, Players = false}
 	local fn = fragment("local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn, forecast, ctx)", "\nend\n", env, "\nend\nreturn issue_dodge_move")
 	return fn, HAZ
 end
@@ -100,7 +100,7 @@ check("Dodging a Chain Frost stamps chain_hold for the channel gate", function()
 end)
 
 check("Airlock and reset clear Lich timers", function()
-	local H = {chain_hold = 5, gaze_at = 6, gaze_source = "lich"}
+	local H = {chain_hold = 5, gaze_at = 6, gaze_source = "lich", fire_tracks = {}, leaps = {}}
 	local env = {H = H, shared = {in_airlock = true}, active = {}, active_list = {}, safe_zones = {}}
 	fragment("\tif shared.in_airlock then\n\t\trecent_adaptive=nil\n", "\n\tsync_linear_projectiles(t)", env, "\nend", "return function()\n")()
 	assert(H.chain_hold == nil and H.gaze_at == nil and H.gaze_source == nil, "airlock kept Lich timers")

@@ -246,12 +246,13 @@ end)
 
 local function kidnap_env()
 	local active = {}
-	local env = {active = active, TIER_HEAVY = 2, H = {},
+	local E = {}
+	local env = {active = active, TIER_HEAVY = 2, H = {escape = E}, E = E,
 		Enum = {ModifierState = {MODIFIER_STATE_SILENCED = 1}},
 		Entity = {IsAbility = yes, GetHealth = function() return 100 end, GetMaxHealth = function() return 1000 end},
 		NPC = {GetAbility = function() return "kid" end, IsStunned = no, HasState = no, IsRanged = yes, GetAttackRange = function() return 600 end},
 		Ability = {GetLevel = function() return 1 end, GetCooldown = function() return 0 end}}
-	fragment("function H.sample_motion(h, p, t)", "\nend\n", env, "\nend\n")
+	fragment("function E.sample_motion(h,p,t)", "\nend\n", env, "\nend\n")
 	fragment("function H.kidnap_reach(hero, npc, idx, p, hpos, t, npcs)", "\nend\n", env, "\nend\n")
 	return env.H, active
 end
@@ -285,7 +286,7 @@ local function stall_block(dot, back, o)
 	o = o or {}
 	local env = {stall_dirs = {1}, dist = 100, hx = 0, hy = 0, dx = 100, dy = 0, clock_now = 1,
 		stall_lane = function() return dot, back end, spot_sz = false, q = {primary = {}}, is_wheel = false,
-		spray = o.spray, stall_streak = {n = o.streak or 0}, stall_urgent = o.urgent}
+		spray = o.spray, stall_streak = {n = o.streak or 0}, stall_urgent = o.urgent, urgent = o.urgent}
 	return fragment("\t\t\tlocal stalled = false\n", "\n\t\t\tif def.tethered and not tether_anchor", env,
 		"\nreturn sc, rank, strictly_safe, stalled\nend", "return function(rank)\nlocal sc, strictly_safe = 0, true\n")(o.rank or 3)
 end
@@ -307,7 +308,7 @@ end)
 
 local function move_env(o)
 	local orders = {}
-	local env = {HAZ = {}, D = {roshan_path = yes, try_shukuchi = no, commit = o.commit},
+	local env = {HAZ = {}, D = {roshan_path = yes, try_shukuchi = no, commit = o.commit, note_escape = function() end, watch_volley = function() end, lane_volley = function() end},
 		Players = {GetLocal = function() return "player" end}, last_move_t = os.clock() - 0.1, last_hold = false,
 		last_move_x = 100, last_move_y = 0, last_move_defer_t = 0, last_move_log_t = math.huge,
 		NPC = {IsRunning = function() return o.running == true end}, humanizer_ready = yes,
@@ -344,7 +345,7 @@ check("an accepted wheel step stamps wheel_sent for the delay credit", function(
 end)
 
 local function corner_gate()
-	return fragment("\t\t\t\t\tlocal deadline=pri.bounce", "\n\t\t\t\t\t\tlocal dst,line", {HAZ = {is_meteor = function(h) return h.meteor end},
+	return fragment("\t\t\t\t\tlocal deadline=pri.bounce", "\n\t\t\t\t\t\tlocal dst,line", {HAZ = {is_meteor = function(h) return h.meteor end}, meteor = function(h) return h.meteor end,
 		RAY_COS = {1}, RAY_SIN = {0}, i = 1}, "\nreturn true\nend\nreturn false\nend",
 		"return function(pri, q, t, travel, w_lag, best, best_t_reach)\nlocal length, shortest, dx, dy = 50, math.huge, 10, 0\n")
 end

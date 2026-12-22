@@ -29,6 +29,10 @@ function D.tick(hero, ctx)
 		clear_motion()
 		D.last_preview = nil
 		D.last_reason = ctx_reason
+		if ctx_reason=="disabled" then
+			D.after_control=gt_now()+0.38
+			D.edge,D.chain_exit=nil,nil
+		end
 		return false
 	end
 
@@ -77,7 +81,8 @@ function D.tick(hero, ctx)
 	local intent = (#HAZ.safe_zones() > 0 or (not rush_door and HAZ.light_handoff(def.gt))) and "light"
 		or (ctx and ctx.exit_x and "exit" or "fight")
 	if D.intent and D.intent ~= intent then
-		D.commit = nil
+		D.commit,D.volley_path,D.last_escape_step=nil,nil,nil
+		D.chain_exit,D.edge=nil,nil
 		last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
 		stall_streak.n, stall_streak.yield_until, stall_streak.yield_hazard = 0, 0, nil
 		stall_dirs, detour_side, detour_until = {}, 0, 0
@@ -189,15 +194,33 @@ function D.tick(hero, ctx)
 	end
 
 	local finishing_commit = false
+	if q.primary and (q.primary.trample or q.primary.swipe_reach or (q.primary.pulverize and q.primary.precaution)) then
+		D.trample_clear=def.gt+0.48
+	elseif q.danger<=0 and not q.outside_safe and D.trample_clear
+		and def.gt<D.trample_clear and def.gt>=D.trample_clear-0.48 then
+		local padded=HAZ.query(hx,hy,def.gt,filter_fn,86)
+		if padded.primary and (padded.primary.trample or padded.primary.swipe_reach or (padded.primary.pulverize and padded.primary.precaution)) then q,finishing_commit=padded,true end
+	end
+	if q.danger<=0 and not q.outside_safe and D.after_control and def.gt<=D.after_control then
+		local padded=HAZ.query(hx,hy,def.gt,filter_fn,62)
+		if padded.escape or (padded.primary and (padded.primary.charge or padded.primary.ranged_shot or padded.primary.flame or padded.primary.chain_frost or padded.primary.ice_shot)) then
+			q,finishing_commit=padded,true
+		end
+	end
 	if D.commit and q.danger <= 0 and not q.outside_safe then
 		local cdx, cdy = D.commit.x - hx, D.commit.y - hy
 		local cd = math.sqrt(cdx * cdx + cdy * cdy)
-		if D.commit.pugna and D.commit.pugna.t_exp and cd>16 and cd<350 and D.commit.pugna.t_exp>def.gt
-			and def.gt<D.commit.finish_by and filter_fn(D.commit.pugna,0) then
+		if D.commit.escape and cd>16 and def.gt<D.commit.finish_by then
+			local padded=HAZ.query(hx,hy,def.gt,filter_fn,48)
+			if padded.escape or (padded.primary and (padded.primary.charge or padded.primary.ranged_shot or padded.primary.flame or padded.primary.chain_frost or padded.primary.ice_shot)) then
+				q,finishing_commit=padded,true
+			end
+		elseif HAZ.is_active(D.commit.radial) and D.commit.radial.t_exp and cd>16 and cd<350 and D.commit.radial.t_exp>def.gt
+			and def.gt<D.commit.finish_by and filter_fn(D.commit.radial,0) then
 			local endseg=HAZ.eval_segment(hx,hy,D.commit.x,D.commit.y,def.gt,def.ms,filter_fn,
 				face_time(hero,D.commit.x,D.commit.y,hz_z),WHEEL_ORDER)
 			if not endseg.imminent_mid and endseg.end_danger==0 and not endseg.outside_safe then
-				q.primary,q.danger,q.max_tier,q.min_tti,q.all_exact_tti=D.commit.pugna,1,TIER_HEAVY,0,false
+				q.primary,q.danger,q.max_tier,q.min_tti,q.all_exact_tti=D.commit.radial,1,TIER_HEAVY,0,false
 				finishing_commit=true
 			end
 		elseif cd > 40 and cd < 140 then
@@ -278,7 +301,8 @@ function D.tick(hero, ctx)
 	if q.danger <= 0 and not q.outside_safe and can_walk then
 		local flying_w, spawn_w, w_ax, w_ay = collect_wheels(def.gt)
 		if #flying_w > 0 or #spawn_w > 0 then
-			local near_sw, near_d2 = nil, 310 * 310
+			local clearance=330+math.max(0,math.min(125,(370-def.ms)*0.62))
+			local near_sw, near_d2 = nil, clearance^2
 			for i = 1, #spawn_w do
 				local h = spawn_w[i]
 				local sdx, sdy = hx - h.x, hy - h.y
@@ -287,6 +311,7 @@ function D.tick(hero, ctx)
 			end
 			if near_sw then
 				q.primary, q.danger, q.max_tier, q.min_tti, q.all_exact_tti = near_sw, 3.0, TIER_LETHAL, 0.25, false
+				if near_d2>=310^2 and #flying_w==0 then q.precaution_only=true end
 			else
 				local cur_wrisk, incoming = wheel_future_risk(hx, hy, def.gt, def.gt, def.hull, flying_w, spawn_w, w_ax, w_ay)
 				local rim2=w_ax and ((hx-w_ax)^2+(hy-w_ay)^2)
@@ -346,6 +371,20 @@ function D.tick(hero, ctx)
 			q.anti_clump, q.track_tti, q.allies = track.hz.anti_clump, track.tti, allies
 		end
 	end
+	if spot_sz and (D.moving_light or q.outside_safe) and D.recentering and can_walk and not (track or q.spread)
+		and (q.danger<=0 or q.primary==spot_sz) then
+		local x,y=spotlight_lead(spot_sz)
+		local ok,straight=check_walkable(hx,hy,x,y,hz_z)
+		if ok and straight and (x-hx)^2+(y-hy)^2>24^2 then
+			local seg=HAZ.eval_segment(hx,hy,x,y,def.gt,def.ms,filter_fn,face_time(hero,x,y,hz_z),WHEEL_ORDER)
+			if not seg.outside_safe and not seg.imminent_mid and not seg.guarded and not seg.wheel_hits
+				and not seg.blast_hit and seg.end_danger==0 and seg.exposure==0 then
+				D.commit,D.state,D.last_reason=nil,"step","spotlight_track"
+				D.active=issue_dodge_move(hero,{x=x,y=y,z=hz_z,safe=true},hx,hy,D.last_reason,false,def,filter_fn,q,ctx)
+				return D.active
+			end
+		end
+	end
 	if spot_sz and ctx and ctx.lifesteal and not (track or q.outside_safe or q.spread or (D.moving_light and D.recentering))
 		and D.light_attack_ok(hero, spot_sz, hx, hy)
 		and q.danger <= 0 and not (ctx_reason == "pchan" or NPC.IsChannellingAbility(hero))
@@ -355,7 +394,11 @@ function D.tick(hero, ctx)
 		return true
 	end
 	if q.danger <= 0 and not q.outside_safe and not q.spread and not spotlight_drift then
-		if HAZ.gaze_at and not rush_door and not spot_sz and can_walk and ctx_reason == "ok"
+		if not rush_door and can_walk and not spot_sz and D.edge_window(hpos,def.gt) then
+			D.active,D.state,D.last_reason=true,"step","edge_clear"
+			return true
+		end
+		if HAZ.gaze_at and not rush_door and intent ~= "light" and can_walk and ctx_reason == "ok"
 			and D.lich_step(hero, hpos, def, ctx, filter_fn) then return true end
 		D.commit = nil
 		last_move_x, last_move_y, last_move_defer_t = nil, nil, 0

@@ -230,6 +230,48 @@ function D.oracle_lethal(unit, diff)
 	return lethal, eta
 end
 
+function D.lethal_impact(unit,diff)
+	if #HAZ.active_list()==0 or shared.in_airlock or not unit or not Entity.IsEntity(unit)
+		or not Entity.IsAlive(unit) or Entity.IsDormant(unit) then return end
+	local p=Entity.GetAbsOrigin(unit)
+	if not p then return end
+	local def=hero_defenses(unit)
+	local hull=def.hull
+	local hits=HAZ.imminent_hits(unit,p.x,p.y,gt_now(),hull)
+	if not hits then return end
+	local scale=0.55+0.10*math.max(1,math.min(5,tonumber(diff) or D.difficulty or 3))
+	local magic,phys,all,hp=def.bar_magic,def.bar_phys,def.bar_all,def.cur_hp
+	local sources
+	for _,event in ipairs(hits) do
+		local h,dt=event.h,event.tti
+		if def.grave_rem<=dt and not ((h.dt=="magic" or h.blocked_by_immunity) and not h.bkb and def.bkb_rem>dt)
+			and not (h.dt=="phys" and def.eth_rem>dt) then
+			local raw=h.hp_pct and def.max_hp*h.hp_pct/100 or event.damage*scale
+			local kind=h.dt
+			local post=raw*(kind=="magic" and (1-def.magic_res) or kind=="phys" and (1-def.phys_red) or 1)
+			local single=kind=="magic" and def.bar_magic or kind=="phys" and def.bar_phys or 0
+			local threshold=def.cur_hp+all_barrier(def,dt)
+			if post>=threshold+single then return dt end
+			local shot=h.layer=="lin" or (h.layer=="trk" and h.target_ent==unit)
+			if shot and h.source_idx and not (sources and sources[h.source_idx]) then
+				sources=sources or {}
+				sources[h.source_idx]=true
+				if kind=="magic" then
+					local used=math.min(magic,post)
+					magic,post=magic-used,post-used
+				elseif kind=="phys" then
+					local used=math.min(phys,post)
+					phys,post=phys-used,post-used
+				end
+				all=math.min(all,all_barrier(def,dt))
+				local used=math.min(all,post)
+				all,hp=all-used,hp-(post-used)
+				if hp<=0 then return dt end
+			end
+		end
+	end
+end
+
 local MINIGAME_KEYS = {"cannon", "unicycle", "globe", "tight_rope", "rope", "mystery", "chicken"}
 
 local function check_context(hero, ctx)

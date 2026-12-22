@@ -1,6 +1,7 @@
 __loaders["assets.dc_hazard"] = function()
 
 local H = {}
+H.escape = __require("assets.dc_escape")
 function H.can_interrupt_drain() return false end
 local TIER_CHIP, TIER_HEAVY, TIER_LETHAL = 1, 2, 3
 H.TIER_CHIP, H.TIER_HEAVY, H.TIER_LETHAL = TIER_CHIP, TIER_HEAVY, TIER_LETHAL

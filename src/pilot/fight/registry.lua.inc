@@ -271,9 +271,10 @@ function hb.support_rows(hero, ctx)
 end
 function hb.urgent_lethal(hero, ctx, rng, cloak, spell)
 	local pick, best, deadline
+	local dodge = spell and not fight.brawl and __require("assets.dc_dodger")
 	for _, a in ipairs(hb.support_rows(hero, ctx)) do
 		if a.d <= rng and not hb.graved(a.unit) and not hb.promised(a.unit) then
-			local tti = spell and fight.lethal_eta(a.unit, ctx.diff)
+			local tti = dodge and dodge.lethal_impact and dodge.lethal_impact(a.unit, ctx.diff)
 			if tti then
 				if not deadline then
 					local lag = 0.045

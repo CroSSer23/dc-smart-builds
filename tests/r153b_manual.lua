@@ -209,7 +209,7 @@ check("escape search adds outward steps and rejects paths through Roshan", funct
 	local rosh = {x = 0, y = 0, r = 540}
 	local def = {manual_roshan = rosh, hull = 24, ms = 300}
 	local cands = {}
-	run_code(between("\t\tcur_ux, cur_uy = hero_forward(hero)\n\tend\n\n", "\tlocal best, best_sc, best_t_reach"), {def = def, hx = 600, hy = 0, cands = cands})
+	run_code("\tif def.manual_roshan then\n" .. between("\tif def.manual_roshan then\n", "\tlocal best, best_sc, best_t_reach"), {def = def, hx = 600, hy = 0, cands = cands})
 	assert(#cands == 5, "outward candidates " .. #cands)
 	for _, c in ipairs(cands) do assert(d2(c.x, c.y, 0, 0) > 600 and c.bonus == 250, "candidate toward Roshan") end
 	local leash = "local in_leash" .. between("\t\tlocal in_leash", "\n") .. "\nreturn in_leash, roshan_bonus or 0"
@@ -233,7 +233,7 @@ check("moves, waits and Lich steps respect Roshan in manual play", function()
 	assert(issue("hero", {x = 600, y = 0}, 600, 0, "x", true, def) == false, "hold beside Roshan sent")
 	assert(issue("hero", {x = 1000, y = 0}, 600, 0, "x", false, def) == "sent", "outward step blocked")
 	assert(issue("hero", {x = 100, y = 0}, 600, 0, "x", false, {hull = 24, ms = 300}) == "sent", "autoplay step blocked")
-	local wait = between("find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)\n\tend\n\n\tif ", " then\n\t\tlocal stay = HAZ.eval_segment(")
+	local wait = between("\t\t\tif route then best_pt,t_reach=route,route.t_reach end\n\t\tend\n\tend\n\n\tif ", " then\n\t\tlocal stay = HAZ.eval_segment(")
 	local wenv = {predictive_intercept = true, q = {primary = {landing = "smash", t = 1}}, spotlight_drift = false, TIER_HEAVY = 2, def = def}
 	assert(not expr(wait, wenv), "manual play waits beside Roshan")
 	wenv.def = {}
