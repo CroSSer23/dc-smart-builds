@@ -233,15 +233,39 @@ function hb.kk_combo(hero, ctx, allow_fn, hx, hy, tor)
 	end
 	return nil
 end
-function hb.kk_tide_cone(hero, ab, point)
+function fight.tide_cone(hero, point)
+	local ab = hb.find_ab(hero, {"kunkka_tidebringer", "kunkka_tidebringer_dc"})
+	if not ab then return end
 	local n = hb.kk_charges(ab)
 	if n > 0 then hb.tide_charged = ab end
-	if n <= 0 and (hb.tide_charged == ab or (Ability.GetCooldown(ab) or 0) > 0 or hb.kv(ab, "AbilityCharges", 0) > 0) then return nil end
-	local l = math.min(4, math.max(1, Ability.GetLevel(ab)))
+	if n <= 0 and (hb.tide_charged == ab or (Ability.GetCooldown(ab) or 0) > 0 or hb.kv(ab, "AbilityCharges", 0) > 0) then return end
+	local l = math.min(4, Ability.GetLevel(ab))
 	return {ab = ab, charges = n, delay = math.min(0.65, math.max(0, point or 0.3)), range = hb.kv(ab, "cleave_distance", 525 + 125 * l),
 		first = hb.kv(ab, "cleave_starting_width", 150), last = hb.kv(ab, "cleave_ending_width", 450 + 50 * l)}
 end
-function hb.kk_cleave_score(cone, units, target, hx, hy)
+function fight.cast_tide(hero, target, units, tag, allow, point, urgent)
+	if not target or not units or hb.kk_ship_pending(hero, tag)
+		or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) then return false end
+	local m = Enum.ModifierState
+	if NPC.HasState(hero, m.MODIFIER_STATE_SILENCED) or NPC.HasState(hero, m.MODIFIER_STATE_HEXED)
+		or (m.MODIFIER_STATE_DISARMED and NPC.HasState(hero, m.MODIFIER_STATE_DISARMED)) then return false end
+	local cone = fight.tide_cone(hero, point)
+	if not cone or (allow and not allow(cone.ab)) or not Ability.IsCastable(cone.ab, NPC.GetMana(hero)) then return false end
+	local t, last = GameRules.GetGameTime(), hb.tide_hit
+	if last and last.ab == cone.ab and t >= last.t and t - last.t < 0.38 and last.n == cone.charges then return false end
+	local u
+	for _, v in ipairs(units) do if v.npc == target then u = v break end end
+	if not fight.volley_target(u, true) or Entity.IsDormant(target) or Entity.GetTeamNum(target) == Entity.GetTeamNum(hero) then return false end
+	local x, y = origin(hero)
+	local reach = NPC.GetAttackRange(hero) + (NPC.GetAttackRangeBonus(hero) or 0) + (u.hull or 24)
+	if (u.x - x) ^ 2 + (u.y - y) ^ 2 > reach ^ 2 then return false end
+	if urgent and cone.charges < 2 and not (u.big or u.hero or fight.elite(u))
+		and fight.cleave_score(cone, units, u, x, y) < 7 then return false end
+	if not hb.cast_tgt(cone.ab, target, {hero = hero, tag = tag}) then return false end
+	hb.tide_hit = {ab = cone.ab, n = cone.charges, t = t}
+	return true
+end
+function fight.cleave_score(cone, units, target, hx, hy)
 	if not cone or target.attack_only or target.decoy or target.visible == false then return 0 end
 	local lt = cone.delay
 	local x, y = target.x + (target.vx or 0) * lt, target.y + (target.vy or 0) * lt
@@ -262,44 +286,11 @@ function hb.kk_cleave_score(cone, units, target, hx, hy)
 	end
 	return count * 7 + major * 8
 end
-function hb.kk_tide(hero, ctx, allow_fn, hx, hy, urgent)
-	if ctx.kiting or ctx.dodge_pending or hb.kk_ship_pending(hero, ctx.tag) or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) then return false end
-	local dis = Enum.ModifierState.MODIFIER_STATE_DISARMED
-	if (dis and NPC.HasState(hero, dis)) or NPC.HasState(hero, HEXED) or NPC.HasState(hero, SILENCED) then return false end
-	local ab = hb.find_ab(hero, {"kunkka_tidebringer_dc", "kunkka_tidebringer"}, allow_fn)
-	if not ab or not has(hb.ab_beh(ab), B_UNIT) or not hb.ready_ok(hero, ab, ctx) or not Ability.IsCastable(ab, NPC.GetMana(hero)) then return false end
-	local okp, ap = pcall(NPC.GetAttackAnimPoint, hero)
-	local cone = hb.kk_tide_cone(hero, ab, (okp and type(ap) == "number" and ap > 0 and ap < 1.5) and ap or 0.35)
-	if not cone then return false end
-	local t = GameRules.GetGameTime()
-	local last = hb.tide_hit
-	if last and last.ab == ab and t >= last.t and t - last.t < 0.38 and last.n == cone.charges then return false end
-	local base = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0)
-	local pick, best = nil, -1
-	for _, u in ipairs(ctx.units) do
-		local reach = base + (u.hull or 24)
-		if u.npc and fight.volley_target(u, true) and (u.x - hx) ^ 2 + (u.y - hy) ^ 2 <= reach * reach then
-			local s = hb.kk_cleave_score(cone, ctx.units, u, hx, hy)
-			if not urgent or cone.charges >= 2 or u.big or u.hero or fight.elite(u) or s >= 7 then
-				s = s + ((ctx.focus and ctx.focus.npc == u.npc) and 1 or 0)
-				if s > best then pick, best = u, s end
-			end
-		end
-	end
-	if not pick then return false end
-	local ok, cp, inst = hb.cast_tgt(ab, pick.npc, ctx)
-	if ok then hb.tide_hit = {ab = ab, n = cone.charges, t = t} end
-	return ok, cp, inst
-end
 function hb.kunkka(hero, ctx, allow_fn)
 	if ctx.dodge_only or ctx.exit_rush then return false end
 	local hx, hy = origin(hero)
 	local units = ctx.units
 	local tor = hb.find_ab(hero, {"kunkka_torrent_dc", "kunkka_torrent"}, allow_fn)
-	if ctx.hp >= 0.40 then
-		local tok, tcp, tinst = hb.kk_tide(hero, ctx, allow_fn, hx, hy, true)
-		if tok then return tok, tcp, tinst end
-	end
 	local fired, fcp, finst = hb.kk_combo(hero, ctx, allow_fn, hx, hy, tor)
 	if fired ~= nil then return fired, fcp, finst end
 	local ts = hb.find_ab(hero, {"kunkka_torrent_storm"}, allow_fn)
@@ -320,6 +311,5 @@ function hb.kunkka(hero, ctx, allow_fn)
 			return hb.cast_pos(tw, x, y, ctx)
 		end
 	end
-	if ctx.hp < 0.40 then return hb.kk_tide(hero, ctx, allow_fn, hx, hy) end
 	return false
 end

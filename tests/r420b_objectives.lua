@@ -195,7 +195,7 @@ local function farm_env(o)
 		attack_point = function() return 0.3 end, attack_interval = function() return 1.4 end, face_time = function() return 0.1 end,
 		order = function(kind, target) orders[#orders + 1] = {kind = kind, target = target} return true end, ORDER = ORDER,
 		log = function(...) logs[#logs + 1] = {...} end, set_task = function(a, b) orders.task = a .. ":" .. b end,
-		plates = {},
+		plates = {}, ext = {swing_note = function() end},
 	}
 	fragment("function plates.exit_farm(", "function plates.escort_live(", env, nil, "local plates = plates\n")
 	return env, orders, logs

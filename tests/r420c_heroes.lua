@@ -339,7 +339,7 @@ check("magnetic field routes to the arc main field", function()
 end)
 
 check("necronomicon book lock", function()
-	local env = {run = {}, now = function() return 10 end, NPC = {GetItem = function() return "book" end}, Ability = {GetCooldown = function() return 0 end}, ext = {}}
+	local env = {run = {}, now = function() return 10 end, NPC = {GetItem = function() return "book" end}, Ability = {GetCooldown = function() return 0 end}, ext = {}, Heroes = {GetLocal = function() end}}
 	fragment("function ext.book_order(name)", "function fight.defensive_pass(hero, ctx)", env)
 	env.ext.book_order("item_necronomicon")
 	assert(env.ext.book_pending("h", 10.1) == true)

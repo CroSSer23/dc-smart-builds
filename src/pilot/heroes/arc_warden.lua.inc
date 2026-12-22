@@ -1018,28 +1018,6 @@ function hb.arc_warden_micro_clone(hero, ctx)
 	end
 	return true
 end
-function fight.aw_clone_tick(hero, tag, push, allow_spell, allow_item)
-	if not hero or not Entities.Contains(hero) then return false end
-	if fight.minions_enabled and not fight.minions_enabled() then return false end
-	local t = GameRules.GetGameTime()
-	if t >= hb.clone_micro_t and t - hb.clone_micro_t < 0.06 then return false end
-	if t >= (hb.aw_tick_t or -99) and t - (hb.aw_tick_t or -99) < 0.06 then return false end
-	hb.aw_tick_t = t
-	if not (NPC.GetUnitName(hero) or ""):lower():find("arc_warden", 1, true) then return false end
-	local pos = Entity.GetAbsOrigin(hero)
-	local units = fight.enemies(hero, pos, 1800)
-	local focus = #units > 0 and fight.pick_summon_focus(pos.x, pos.y, units, nil) or nil
-	local ctx = fight.context(hero, units, focus, tag, push)
-	ctx.allow_spell, ctx.allow_item = allow_spell, allow_item
-	ctx.danger_fn = rd.shared.danger_at
-	local run = rd.shared.run
-	local obj = run and run.objectives or {}
-	if run and not (run.in_airlock or run.minigame or run.survive_boss or run.backstage_event) and obj.Survive ~= false then
-		fight.set_combo_boss(ctx, nil, obj.DefeatBoss == false, run.encounter)
-	end
-	ctx.dodge_pending = rd.shared.dc_dodger_pending and true or false
-	return hb.arc_warden_micro_clone(hero, ctx)
-end
 function hb.aw_safe_spawn_pos(hx, hy, hz, near, active_f, rng, danger_fn)
 	local base_ang = 0
 	if near then base_ang = math.atan(hy - near.y, hx - near.x) end

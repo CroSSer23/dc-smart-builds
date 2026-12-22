@@ -167,6 +167,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		if survive_only then ctx.wave_left = phase_left() end
 	end
 	ctx.allow_spell, ctx.allow_item, ctx.enabled = spell_user_enabled, PILOT.brain_item_ok, spell_user_enabled
+	ctx.golem_run = run
 	if not (opts.breakout or opts.local_defense) then fight.micro_summons(hero, ctx) end
 	ctx.breakout = opts.breakout == true or nil
 	if hkl:find("largo", 1, true) or hkl:find("venomancer", 1, true) then
@@ -264,6 +265,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			return true
 		end
 	end
+	if opts.tide and not fight.kk_ship_pending(hero, TAG) and ext.tide_swing(hero, opts.tide, now(), attack_point(hero), units) then return true end
 	if not largo_in_song and not is_invoker and not is_bex then
 	local hb_fired, hb_cp, hb_inst = fight.hero_brain_step(hero, ctx, PILOT.combat_spell_ok)
 	if not hb_fired and run._is_axe and ctx.axe_gather and not opts.kiting and not run.swing
@@ -343,8 +345,48 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	return false
 end
 
+function ext.swing_order(hero, npc, t, point, units)
+	if units and run.cleave and not shared.dc_dodger_pending and t >= (shared.dodge_until or 0)
+		and fight.cast_tide(hero, npc, units, TAG, spell_user_enabled, point, false) then return true, nil, false end
+	return order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc)
+end
+
+function ext.swing_note(hero, npc, t)
+	fight.spear_order(hero, npc, t, attack_interval(hero))
+end
+
+function ext.tide_swing(hero, npc, t, point, units)
+	if fight.largo_active(hero) or fight.kk_ship_pending(hero, TAG) then return false end
+	local pending = shared.dc_dodger_pending
+	if pending and (type(pending) ~= "table" or (pending.free_window or 0) < face_time(hero, npc) + point + 0.05) then return false end
+	if not (run.cleave and not pending and t >= (shared.dodge_until or 0)
+		and fight.cast_tide(hero, npc, units, TAG, spell_user_enabled, point, true)) then return false end
+	run.swing = {target = npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, npc) + point + 0.05}
+	run.last_shot, run.last_move = t, nil
+	ext.swing_note(hero, npc, t)
+	if run.snap_physical then run.snap_target = npc end
+	return true
+end
+
 function ext.book_order(name)
-	run.book_order = {name = name, at = now()}
+	local hero = Heroes.GetLocal()
+	local t = now()
+	run.book_order = {name = name, at = t}
+	if hero and not run.book_watch then
+		run.book_watch = {before = fight.book_units(hero), at = t, name = name}
+	end
+end
+
+function ext.book_probe(hero, t)
+	local watch = run.book_watch
+	if not watch then return end
+	local age = t - watch.at
+	if age < 0 or age > 2 or not Entity.IsAlive(hero) then run.book_watch = nil return end
+	if age < 0.55 then return end
+	local _, count = fight.book_units(hero, watch.before)
+	if count == 0 and age < 1 then return end
+	log("book units observed", watch.name, count)
+	run.book_watch = nil
 end
 
 function ext.book_pending(hero, t)

@@ -134,6 +134,8 @@ local function spotlight_env(hp)
 		Ability = {IsCastable = yes, CastNoTarget = function(it) cast[#cast + 1] = it return true end}}
 	env.ext = {enabled = yes, in_main_slots = yes}
 	env.order = function(_, target) env.ext.last_cmd = {target = target, t = env.t} return true, nil, false end
+	env.ext.swing_order = function(_, npc) return env.order(nil, npc) end
+	env.ext.swing_note = function() end
 	pcall(fragment, "function ext.satanic_step(hero, t, target)", "function ext.jam_breakout(", env)
 	return env, cast
 end
@@ -187,7 +189,7 @@ end)
 check("brain issues the box cyclone order before reactive saves", function()
 	local log = {}
 	local env = {hero = "hero", t = 4, alive = true, globe = false, TAG = "dc_selfplay", run = {next_order = 9},
-		ui = {box_eul = toggle(true)}, shared = {box_items_allowed = yes}, ext = {enabled = yes, pt_tick = function() end},
+		ui = {box_eul = toggle(true)}, shared = {box_items_allowed = yes}, ext = {enabled = yes, pt_tick = function() end}, combo_held = yes,
 		fight = {box_self_save = function(_, _, allowed) log.allowed = allowed return true end},
 		set_task = function(task, why) log.task, log.why = task, why end}
 	local out = fragment("\tif alive and not globe and fight.box_self_save(", "\tif alive and not globe and not wheels and not combo_held() then", env, "return 'go'\nend", "return function()\n")()

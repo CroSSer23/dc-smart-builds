@@ -41,6 +41,8 @@ fight/registry.lua.inc
 fight/cast_helpers.lua.inc
 heroes/arc_warden.lua.inc
 fight/support.lua.inc
+fight/golem.lua.inc
+fight/summons.lua.inc
 heroes/axe.lua.inc
 heroes/legion_commander.lua.inc
 fight/target_checks.lua.inc

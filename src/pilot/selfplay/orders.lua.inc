@@ -121,6 +121,9 @@ local function order(kind, target, pos, ability, skip_clip)
 		and not shared.dc_dodger_pending and not shared.dc_spotlight_active and t >= (shared.dodge_until or 0) then
 		run.recent_dispatch = {hero = hero, at = t, kind = kind, room = run.encounter, task = run.task, pos = pos, target = target, stage = run.stage_start_at, revive = run.revived}
 	end
+	if kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET and target and not skip_clip then
+		fight.summon_focus = {npc = target, time = t}
+	end
 	run.next_order = now() + 0.15
 	run.last_order_t = now()
 	if redirected then

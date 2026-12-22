@@ -276,48 +276,54 @@ function ext.boss_attack_safe(hero, u, pos, hp, ranged)
 	return true
 end
 
-function ext.kisses_active(hero)
+function ext.kisses_active(hero, t)
 	return NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses") or NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses_dc")
+		or (run.kisses_at ~= nil and t >= run.kisses_at and t - run.kisses_at < 6.0)
 end
 
 function ext.kisses_stop(hero, t)
-	if not ext.kisses_active(hero) or t < (ext.kisses_stop_until or 0) then return false end
+	if not ext.kisses_active(hero, t) or t < (ext.kisses_stop_until or 0) then return false end
 	if not order(ORDER.DOTA_UNIT_ORDER_STOP, nil, nil, nil, true) then return false end
-	ext.kisses_stop_until, ext.kisses_aim, ext.kisses_next = t + 0.35, nil, nil
+	run.kisses_at, ext.kisses_stop_until = nil, t + 0.35
 	run.swing, run.anim, run.last_move, run.mv = nil, nil, nil, nil
 	run.next_order, run.next_think = t, t
+	ext.kisses_next, ext.kisses_aim = nil, nil
 	log("stop Mortimer Kisses")
 	return true
 end
 
-function ext.kisses_step(hero, t)
-	if not ext.kisses_active(hero) then
-		ext.kisses_aim = nil
+function ext.kisses_step(hero, t, leaving)
+	if not run.kisses_at then return false end
+	local age = t - run.kisses_at
+	local active = NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses") or NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses_dc")
+	if not active then
+		if age >= 0 and age < 0.45 and not leaving then return true end
+		run.kisses_at, ext.kisses_aim, ext.kisses_next = nil, nil, nil
 		return false
 	end
 	local pos = Entity.GetAbsOrigin(hero)
-	if shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or backstage_open() or hp_frac(hero) < 0.40
-		or (shared.danger_at and (shared.danger_at(pos.x, pos.y) or 0) >= 1) then
-		ext.kisses_stop(hero, t)
-		return true
+	if leaving or shared.dc_dodger_pending or spot.active or shared.dc_spotlight_active
+		or hp_frac(hero) < 0.40 or spot.point_hazard(pos.x, pos.y, t) >= 0.5 then
+		return ext.kisses_stop(hero, t)
 	end
 	if t < (ext.kisses_next or 0) then return true end
 	ext.kisses_next = t + 0.14
 	local ult = NPC.GetAbility(hero, "snapfire_mortimer_kisses") or NPC.GetAbility(hero, "snapfire_mortimer_kisses_dc")
-	if not ult then
-		ext.kisses_stop(hero, t)
-		return true
-	end
+	if not ult then return ext.kisses_stop(hero, t) end
 	local x, y = fight.kisses_aim(hero, fight.enemies(hero, pos, math.max(2400, Ability.GetCastRange(ult) or 0) + 400), ult, true)
-	if not x then
-		ext.kisses_stop(hero, t)
-		return true
-	end
+	if not x then return ext.kisses_stop(hero, t) end
 	local aim = Vector(x, y, pos.z)
 	if not ext.kisses_aim or (ext.kisses_aim - aim):Length2D() > 95 then
 		if order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, aim, nil, true) then ext.kisses_aim = aim end
 	end
 	return true
+end
+
+function ext.snap_volley(hero, t)
+	return (run.snap_shred_t ~= nil and t >= run.snap_shred_t and t - run.snap_shred_t < 1.20)
+		or NPC.HasModifier(hero, "modifier_snapfire_lil_shredder_buff")
+		or NPC.HasModifier(hero, "modifier_snapfire_lil_shredder_buff_dc")
+		or NPC.HasModifier(hero, "modifier_snapfire_lil_shredder")
 end
 
 function ext.satanic_step(hero, t, target)
@@ -360,7 +366,7 @@ function ext.light_satanic(hero, pos, t, light)
 	end
 	if NPC.IsStunned(hero) or NPC.HasState(hero, ms.MODIFIER_STATE_DISARMED) or NPC.IsChannellingAbility(hero)
 		or fight.largo_active(hero) or fight.kk_ship_pending(hero, TAG) or shared.dc_dodger_pending
-		or spot.point_hazard(pos.x, pos.y) > 0.2 or ext.kisses_active(hero) or t < (ext.kisses_stop_until or 0) then return false end
+		or spot.point_hazard(pos.x, pos.y) > 0.2 or (run._is_snapfire and ext.kisses_active(hero, t)) or t < (ext.kisses_stop_until or 0) then return false end
 	local range = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0) - 8
 	local melee = not NPC.IsRanged(hero)
 	if melee then range = range + (NPC.GetHullRadius(hero) or 24) end
@@ -404,6 +410,7 @@ function ext.light_satanic(hero, pos, t, light)
 	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, best.npc)
 	if issued ~= true or redirected then return false end
 	run.swing = {target = best.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, best.npc) + point + 0.05}
+	ext.swing_note(hero, best.npc, t)
 	run.focus, run.spot, run.mv = best.npc, nil, nil
 	set_task("fight", "satanic")
 	if not active then ext.satanic_step(hero, t, best) end

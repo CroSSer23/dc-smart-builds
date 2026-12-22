@@ -70,10 +70,11 @@
 
 	local function shoot()
 		set_task(goal and "to_exit" or "fight")
-		local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc)
+		local issued, _, redirected = ext.swing_order(hero, target.npc, t, point, units)
 		if issued ~= true or redirected then return true end
 		run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
 		run.last_shot = t
+		ext.swing_note(hero, target.npc, t)
 		if run.snap_physical then run.snap_target = target.npc end
 		run.spot = nil
 		run.mv = nil
@@ -109,9 +110,10 @@
 				return true
 			end
 			if victim and (NPC.HasModifier(hero, "modifier_gyrocopter_flak_cannon") or blocked >= 10 or stuck_bodies or hp < 0.44) then
-				local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, victim.npc)
+				local issued, _, redirected = ext.swing_order(hero, victim.npc, t, point, close_u)
 				if issued == true and not redirected then
 					run.swing = {target = victim.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, victim.npc) + point + 0.05}
+					ext.swing_note(hero, victim.npc, t)
 					run.last_shot = t
 					run.breakout = nil
 					set_task("fight")
@@ -156,7 +158,32 @@
 	end
 	if not (trapped or is_rooted or exit_rush or shield) and hp > 0.42 and fight.aw_rune_spawn_t and t >= fight.aw_rune_spawn_t and t - fight.aw_rune_spawn_t < 7
 		and plates.grab_nearby_rune(hero, kiting_now and 240 or 560, {in_spot = spot.active, avoid_mobs = true}) then return true end
-	if (not shield and attack_cast()) or pending_attack then return true end
+	local tide = run.cleave and ready and target and not (kiting_now or goal or run.guard_zone
+		or (Enum.ModifierState.MODIFIER_STATE_TETHERED and NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED))
+		or spot.active or run.survive_boss or shared.dc_spotlight_active or (run.flee_lock and t < run.flee_lock.t))
+		and hp >= 0.40 and spot.point_hazard(hx, hy, t) < 0.8 and target.npc
+	local volley = run.snap_physical and ext.snap_volley(hero, t)
+	if volley and target and hp >= 0.48 and not (exit_rush or shield or run.survive_boss or run.minigame
+		or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or NPC.IsStunned(hero))
+		and (not door_left or door_left > 1.5) and t >= (shared.dodge_until or 0)
+		and spot.point_hazard(hx, hy, t) < 0.5 and (not kiting_now or hp >= 0.75)
+		and (not goal or (pull or 0) < 1.4) then
+		run.mv, run.spot, run.flee_lock = nil, nil, nil
+		set_task("fight")
+		if ready and not fight.largo_active(hero) and not fight.kk_ship_pending(hero, TAG) then
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc)
+			if issued == true and not redirected then
+				run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
+				run.last_shot, run.last_move = t, nil
+				ext.swing_note(hero, target.npc, t)
+				run.snap_target = target.npc
+			else
+				run.swing = nil
+			end
+		end
+		return true
+	end
+	if (not shield and attack_cast(nil, tide, volley, ready)) or pending_attack then return true end
 	if shared.dc_dodger_native_active and shared.dc_spotlight_active and run._dodger then
 		local dd = run._dodger
 		local focus_sp = (not (target and target.prio_destroy) and boss_tgt and fight.volley_target(boss_tgt, true) and boss_tgt) or target or boss_tgt or nearest
@@ -183,9 +210,10 @@
 		end
 		if hit then
 			set_task("fight")
-			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, hit.npc)
+			local issued, _, redirected = ext.swing_order(hero, hit.npc, t, point, units)
 			if issued == true and not redirected then
 				run.swing = {target = hit.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, hit.npc) + point + 0.05}
+				ext.swing_note(hero, hit.npc, t)
 				run.last_shot, run.spot, run.mv = t, nil, nil
 				ext.satanic_step(hero, t, hit)
 			end
@@ -234,9 +262,10 @@
 	end
 	if pump and pump_target and not evade and not pinched and not boss_near and (not ui.ported_extra:Get() or not (pump_target.big and spot.is_stage_boss(pump_target.npc, pump_target.name)) or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) and not fight.largo_active(hero) then
 		set_task(fight.brawl and "arena" or "boss")
-		local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, pump_target.npc)
+		local issued, _, redirected = ext.swing_order(hero, pump_target.npc, t, point, units)
 		if issued ~= true or redirected then return true end
 		run.swing = {target = pump_target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, pump_target.npc) + point + 0.05}
+		ext.swing_note(hero, pump_target.npc, t)
 		run.last_shot = t
 		run.spot, run.mv = nil, nil
 		return true

@@ -436,7 +436,7 @@ local function drain_env(o)
 		ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4}, face_time = zero, Entity = {GetHealth = function() return 900 end},
 		order = function(kind, npc) orders[#orders + 1] = {kind, npc} return true end,
 		set_task = function(a, b) tasks[#tasks + 1] = a .. ":" .. tostring(b) end,
-		log = function(m) logs[#logs + 1] = m end}
+		log = function(m) logs[#logs + 1] = m end, ext = {swing_note = function() end}}
 	local fn = fragment(DRAIN, "\tlocal left = phase_left()\n", env, "\nreturn 'flow' end",
 		"return function(drain, hero, hx, hy, hp, t, swinging, ready, point)\n")
 	return fn, env, orders, tasks, logs, st
@@ -475,7 +475,7 @@ check("drain commit sits before kiting and the coffin rescue yields to it", func
 	local body = cut(DRAIN, "\tlocal left = phase_left()\n")
 	local i = src:find(DRAIN, 1, true)
 	local k = src:find("\tlocal kiting_now = ", 1, true)
-	local a = src:find("\tif (not shield and attack_cast()) or pending_attack then return true end", i, true)
+	local a = src:find("\tif (not shield and attack_cast(nil, tide, volley, ready)) or pending_attack then return true end", i, true)
 	assert(i and a and i < a and body:find("interrupt_drain", 1, true), "drain commit after the kite/attack path")
 	local env = {run = {}, fight = {brawl = false, dist = d2}, PILOT = {yielding = no, visible = yes, coffin_ok = function() return true, 1 end},
 		spot = {is_bad_target = no}}
