@@ -1,5 +1,8 @@
 fight._reset_brains = function()
 	fight.meteor, fight.meteor_watch = nil, nil
+	fight._receipts, fight.sh_saws = {}, {}
+	local shared = __require("assets.dc_shared")
+	shared.static_watch, shared.static_hits = nil, nil
 	inv_reset_mem(0)
 	bex_mem.last_seen, bex_mem.engorge_spit_at, bex_mem.shriek_t, bex_mem.shriek_dx, bex_mem.shriek_dy, bex_mem.shriek_mass = 0, 0, 0, 0, 0, false
 	shell_mem.self_at, shell_mem.ally, shell_mem.last_seen = -99, {}, 0
@@ -169,7 +172,7 @@ function fight.boss_item(ctx, name)
 				and (not best or (u.hp or 0) > (best.hp or 0)) then best = u end
 		end
 	end
-	return best
+	return best or false
 end
 
 fight._receipts = fight._receipts or {}

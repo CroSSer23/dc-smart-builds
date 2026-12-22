@@ -495,9 +495,10 @@ function hb.aw_pick_debuff_target(cx, cy, units, rng, focus, mods, t, caster, ct
 		end
 		return hb.aw_debuff_rem(u.npc, mods, t) <= 0.60
 	end
-	local bu = ctx and ctx.units and fight.boss_item(ctx, name)
-	if bu then
-		if fight.boss_available(bu) and eligible(bu) then return bu end
+	local bu = nil
+	if ctx and ctx.units then bu = fight.boss_item(ctx, name) end
+	if bu ~= nil then
+		if bu and fight.boss_available(bu) and eligible(bu) then return bu end
 		return nil
 	end
 	if eligible(focus) then return focus end

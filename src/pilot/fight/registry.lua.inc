@@ -52,6 +52,8 @@ function hb.reset()
 	hb.axe_gather = nil
 	hb.tc_next, hb.tc_esc, hb.aw_field, hb.aw_tick_t, hb.bul_t = nil, nil, nil, nil, nil
 	hb.cm_field, hb.cm_clone, hb.cm_observe, hb.cm_team = nil, nil, nil, nil
+	hb.spear, hb.troll_hatchet_t, hb.support_samples, hb.summon_target = nil, nil, nil, {}
+	fight.void_phase, fight.lc_arena = nil, nil
 	hb.hw, hb.sniper_aim, hb.sniper_retry, hb.tide_charged, hb.techies_flight = nil, nil, nil, nil, nil
 end
 function hb.valid_ab(ab)
@@ -86,7 +88,7 @@ function hb.find_ab(hero, names, allow_fn)
 	return nil
 end
 function hb.ready_ok(hero, ab, ctx)
-	if not ab or not ready(hero, ab) or fight.hold_damage(ab, ctx) then return false end
+	if not ab or not ready(hero, ab, ctx) or fight.hold_damage(ab, ctx) then return false end
 	local blk = fight.ab_block and fight.ab_block[Entity.GetIndex(ab)]
 	local bleft = blk and (blk - GameRules.GetGameTime())
 	if bleft and bleft > 0 and bleft <= 3 then return false end

@@ -2,7 +2,7 @@ local function cast_friendly_item(item, beh, ctx, prefer_ally)
 	local hero = ctx.hero
 	if has(beh, B_NO_TARGET) then
 		if fight.item_buff_active(hero, item) then return false end
-		Ability.CastNoTarget(item, false, ctx.push == true, true, ctx.tag)
+		if Ability.CastNoTarget(item, false, ctx.push == true, true, ctx.tag) == false then return false end
 		mark(item)
 		return true
 	elseif has(beh, B_UNIT) then
@@ -20,8 +20,8 @@ local function cast_friendly_item(item, beh, ctx, prefer_ally)
 			if ctx.hp >= 0.78 then return false end
 			tgt = hero
 		end
-		if fight.item_buff_active(tgt, item) then return false end
-		Ability.CastTarget(item, tgt, false, ctx.push == true, true, ctx.tag)
+		if fight.item_buff_active(tgt, item) or not fight.cast_route_ok(ctx.tag, item, Entity.GetAbsOrigin(tgt))
+			or fight.target_order(ctx, item, tgt) == false then return false end
 		mark(item)
 		return true
 	elseif has(beh, B_POINT) then

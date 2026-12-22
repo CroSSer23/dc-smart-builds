@@ -121,7 +121,7 @@ end
 
 local SUMMON_KEYS = {"tempest_double", "phantasm", "summon", "golem", "serpent_ward", "exorcism",
 	"call_of_the_wild", "spirit_bear", "broodmother_spider", "familiar", "hound", "warlock_golem", "clone",
-	"forge_spirit"}
+	"forge_spirit", "fury_swipes"}
 local function clone_spell(ability)
 	local n = ability and (Ability.GetName(ability) or ""):lower() or ""
 	for _, k in ipairs(SUMMON_KEYS) do

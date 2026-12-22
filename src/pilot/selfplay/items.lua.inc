@@ -238,7 +238,7 @@ function ext.busy_at_rest(hero, t)
 end
 
 function ext.abyss_step(hero, t, moving)
-	if run.in_airlock or run.in_vestibule or run.dialog or not ui.fight:Get() or not ui.items:Get() or not Entity.IsAlive(hero) then return false end
+	if run.in_airlock or run.in_vestibule or run.minigame or run.dialog or run.interaction or not ui.fight:Get() or not ui.items:Get() or not Entity.IsAlive(hero) then return false end
 	local prev = ext.abyss_probe
 	if prev and t >= prev and t - prev < 0.09 then return false end
 	ext.abyss_probe = t

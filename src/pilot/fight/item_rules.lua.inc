@@ -159,7 +159,8 @@ function fight.need_bloodstone(hero, units)
 end
 
 function fight.can_berserk(hero, ctx)
-	if ctx.kiting or ctx.trapped or ctx.exit_rush or ctx.dodge_only or (ctx.hp or 0) < 0.58 or NPC.IsStunned(hero)
+	if ctx.kiting or ctx.trapped or ctx.exit_rush or ctx.skip_solar or ctx.dodge_only or ctx.dodge_pending or ctx.last_hit
+		or (ctx.wave_left and ctx.wave_left <= 7) or (ctx.hp or 0) < 0.58 or NPC.IsStunned(hero)
 		or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED)
 		or NPC.HasModifier(hero, "modifier_item_mask_of_madness_berserk") then return false end
 	local unit = NPC.GetUnitName(hero) or ""
@@ -172,7 +173,7 @@ function fight.can_berserk(hero, ctx)
 	local dmg = math.max(1, attack_damage(hero))
 	local pressure, viable, heavy = 0, 0, false
 	for _, u in ipairs(ctx.units) do
-		if u.visible ~= false and not u.attack_only and not u.prio_destroy and (u.hp or 0) > 0 then
+		if u.visible ~= false and not u.decoy and not u.attack_only and not u.prio_destroy and (u.hp or 0) > 0 then
 			local dx, dy = u.x - hx, u.y - hy
 			local d2 = dx * dx + dy * dy
 			if d2 < 148225 then
@@ -180,9 +181,10 @@ function fight.can_berserk(hero, ctx)
 				if pressure >= 5 or (pressure >= 3 and ctx.hp < 0.76) then return false end
 			end
 			local reach = range + math.min(70, u.hull or 0)
-			if d2 <= reach * reach and u.npc and Entity.IsAlive(u.npc) then
+			if d2 <= reach * reach and (dx + 0.32 * (u.vx or 0)) ^ 2 + (dy + 0.32 * (u.vy or 0)) ^ 2 <= (reach + 22) ^ 2
+				and u.npc and Entity.IsAlive(u.npc) then
 				viable = viable + 1
-				if u.hp / dmg >= 3 then heavy = true end
+				if (u.hits_to_kill or u.hp / dmg) >= 3 then heavy = true end
 			end
 		end
 	end
@@ -225,7 +227,7 @@ local function gate(spec, ctx, target, item)
 		local count = 0
 		for _, u in ipairs(ctx.units) do
 			local d = dist(hx, hy, u.x, u.y)
-			if u.visible ~= false and not u.attack_only and not u.prio_destroy and d <= 1050 then
+			if u.visible ~= false and not u.decoy and not u.attack_only and not u.prio_destroy and d <= 1050 then
 				if u.big or u.hero or (ctx.hp < 0.55 and d <= 550) then return true end
 				count = count + 1
 				if count >= 2 then return true end
@@ -293,6 +295,7 @@ local function gate(spec, ctx, target, item)
 	if when == "mana" then return ctx.mana < 0.48 end
 	if when == "hero" then return target ~= nil and target.hero end
 	if when == "chase" then
+		if ctx.dodge_only and spec.role == "buff" then return true end
 		local hx, hy = origin(ctx.hero)
 		return target ~= nil and dist(hx, hy, target.x, target.y) > fighting_range(ctx)
 	end

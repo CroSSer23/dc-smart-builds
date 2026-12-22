@@ -279,8 +279,8 @@ function fight.check_channel_stop(hero, tag, push, danger_fn, allow_fn)
 		if in_hazard or (hp < 0.30 and not magic_imm) or (#units > 0 and hp < 0.50) then
 			local player = Players.GetLocal()
 			if player then
-				Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_STOP, nil, Vector(0, 0, 0), nil,
-					Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, hero, false, false, push == true, true, tag or "dc_chan")
+				if Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_STOP, nil, Vector(0, 0, 0), nil,
+					Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, hero, false, false, push == true, true, tag or "dc_chan") == false then return false end
 				hb.chan_stop_t = t
 				log("chan_stop:", hname)
 				return true

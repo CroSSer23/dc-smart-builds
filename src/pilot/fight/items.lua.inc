@@ -2,7 +2,7 @@ fight.COMBO_ITEMS = {
 	"item_sheepstick", "item_abyssal_blade", "item_rod_of_atos", "item_orchid", "item_bloodthorn",
 	"item_heavens_halberd", "item_skypiercer", "item_nullifier", "item_diffusal_blade", "item_dc_minotaur_horn", "item_harpoon",
 	"item_dagon_5", "item_dagon_4", "item_dagon_3", "item_dagon_2", "item_dagon",
-	"item_dc_devils_will", "item_ethereal_blade", "item_gungir", "item_starforge", "item_shivas_guard",
+	"item_dc_devils_will", "item_ethereal_blade", "item_gungir", "item_meteor_hammer", "item_starforge", "item_shivas_guard",
 	"item_crellas_crozier", "item_veil_of_discord", "item_dc_havoc_hammer", "item_dc_ogre_seal_totem", "item_watchers_gaze",
 	"item_refresher", "item_refresher_shard", "item_hand_of_midas",
 	"item_crimson_guard", "item_pipe", "item_blade_mail", "item_lotus_orb", "item_pavise", "item_glimmer_cape",
@@ -329,8 +329,8 @@ function fight.enemies(hero, center, radius)
 						local prio_d, atk_only
 						if not brawl then prio_d, atk_only = match_prio_destroy(name:lower()) end
 						atk_only = atk_only == true
-						local big = not prio_d and (is_hero or NPC.IsBoss(npc) or NPC.IsAncient(npc) or name:find("_automaton$") ~= nil
-							or name:find("cogliacci", 1, true) ~= nil or fight.DC_BOSS_NAMES[name] == true)
+						local big = not prio_d and (is_hero or NPC.IsBoss(npc) or NPC.IsAncient(npc) 
+							or fight.is_dc_boss_name(name))
 						local hp, max = Entity.GetHealth(npc), math.max(1, Entity.GetMaxHealth(npc))
 						local weight = is_hero and 4 or big and 3 or (prio_d and not atk_only and 2.6 or 1)
 						weight = weight + (1 - hp / max) * 0.5
