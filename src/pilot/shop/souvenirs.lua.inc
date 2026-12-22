@@ -148,26 +148,63 @@ end
 
 function B.souvenir_fit(key, prof)
 	if B.skip_souvenir(key) or B.held_relics()[key] then return 0 end
-	if not prof or not B.item_rules_on() then return 1 end
+	if key == "kraken_shell" and B.kunkka_sabre() then return 1.45 end
+	if not prof then return 1 end
 	local hero = Heroes.GetLocal()
-	local primary = hero and ATTRIBUTE[Hero.GetPrimaryAttribute(hero)]
+	local primary = prof.primary or (hero and ATTRIBUTE[Hero.GetPrimaryAttribute(hero)])
+	local role = prof.role
 	if key == "berserkers_blood" then
-		if not prof.attacker then return 0 end
+		if prof.pressure or not prof.attacker then return 0 end
 		return (primary == "str" and prof.surv) and 0.97 or 0.58
 	elseif key == "gorgons_gem" then
 		if primary == "str" then return 0 end
+		if prof.dry or prof.pressure then return 0.48 end
 		return prof.attacker and 0.65 or 1.12
+	elseif key == "veil_of_avernus" and prof.pressure then return 0.80
 	elseif key == "old_pebble" then
 		if prof.attacker and primary ~= "str" then return (B.current_round() or 0) < 8 and 0.58 or 0.86 end
-		return prof.surv and 1.08 or 0.90
-	end
+		return (role == "frontline" or (role == nil and prof.surv)) and 1.08 or 0.90
+	elseif prof.dry and (key == "chilling_cane" or key == "frenzied_whistle") then return 0.54 end
 	local group = B.RELIC_ROLE[key]
 	if not group then return 1 end
 	local fit = 1
 	if group == "phys" then fit = prof.attacker and 1.16 or 0.76
 	elseif group == "spell" then fit = prof.attacker and 0.83 or 1.12
-	elseif group == "tank" then fit = prof.surv and 1.18 or 0.94 end
+	elseif group == "tank" then fit = (role == "frontline" or prof.surv or prof.pressure) and 1.18 or 0.94
+	elseif group == "summon" and role == "summon" then fit = 1.18 end
 	return fit + math.min(0.15, (B.run_vector()[group] or 0) * 0.05)
+end
+
+function B.largo_crit(name)
+	if type(name) ~= "string" then return false end
+	if name:sub(1, 12) == "item_recipe_" then name = "item_" .. name:sub(13) end
+	local crit = false
+	for _, n in ipairs(B.LARGO_CRITS) do if n == name then crit = true break end end
+	return crit and strip_dc(hero_key()) == "largo"
+end
+
+function B.purchase_block(name)
+	if B.largo_crit(name) then return "largo_crit" end
+	if type(name) ~= "string" then return end
+	if name:sub(1, 12) == "item_recipe_" then name = "item_" .. name:sub(13) end
+	if B.excluded(name) then return "user_ban" end
+	if B.kunkka_sabre() then
+		if name == "item_harpoon" or name == "item_dragon_lance" then return "keep_sabre" end
+		if name == "item_echo_sabre" and B.count_owned("item_dragon_lance") > 0 then return "lance_owned" end
+	end
+	if B.skip_souvenir(name) then return "skip_souvenir" end
+	if name == "item_mask_of_madness" or name == "item_dc_mask_of_madness"
+		or name == "item_slippers_of_the_abyss" or name == "item_dc_slippers_of_the_abyss" then
+		local key = strip_dc(hero_key())
+		local reason = key == "venomancer" and "veno_mom" or (key == "snapfire" and "snap_mom")
+		if reason and not B.safe_slippers() then return reason end
+	end
+end
+
+function B.is_banned_item(name, v)
+	if not name then return true end
+	if B.purchase_block(name) then return true end
+	return B.NEVER_BUY[name] == true
 end
 
 function B.mobility_ok(target, v, key)
@@ -285,7 +322,10 @@ function B.dyn_bans()
 	return set
 end
 
-setmetatable(B.NEVER_BUY, {__index = function(_, k) return B.dyn_bans()[k] end})
+setmetatable(B.NEVER_BUY, {__index = function(_, k)
+	if B.dyn_bans()[k] then return true end
+	if type(k) == "string" and k:find("^item_") and B.purchase_block(k) then return true end
+end})
 
 function B.allow_partial_aura(o, money)
 	if not o or B.AURA_FAMILY[o.item or ""] ~= "vladmir" or not B.item_rules_on() then return true end

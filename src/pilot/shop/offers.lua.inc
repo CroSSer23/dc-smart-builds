@@ -194,6 +194,7 @@ local function read_offer(card)
 						aug.premium = part.price - part.old
 					end
 					if row_disc then aug.discounted = true end
+					aug.row = i
 					offer.augments[#offer.augments + 1] = aug
 				end
 			end

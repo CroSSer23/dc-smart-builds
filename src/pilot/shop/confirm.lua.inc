@@ -278,8 +278,4 @@ local function auto_buy()
 		return
 	end
 
-	if B.disassemble_duals_for_trident(t) then
-		buyer.next = t + 0.45
-		return
-	end
 

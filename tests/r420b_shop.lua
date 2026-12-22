@@ -13,6 +13,11 @@ end
 local function optional(first, last, env, tail)
 	if src:find(first, 1, true) then return fragment(first, last, env, tail) end
 end
+local function aug_lib(env)
+	local gm = env.B.game_mode
+	if src:find("B.AUG = B.AUG or {}", 1, true) then fragment("B.AUG = B.AUG or {}", "\nend\n", env, "\nend\n") end
+	env.B.game_mode = gm or env.B.game_mode
+end
 local failed = {}
 local function check(name, fn)
 	local ok, err = pcall(fn)
@@ -44,6 +49,9 @@ local function shop_env(kunkka)
 		return ab and ("item_dark_carnival_affix_" .. ab:gsub("^item_dark_carnival_affix_", "")) or nil
 	end
 	local env = {B = B, ITEM_DATA = ITEM_DATA}
+	B.is_banned_item = function(name) return B.NEVER_BUY[name] == true end
+	B.block_auto_card, B.is_late_shop, B.curse_id, B.game_mode = no, no, no, function() end
+	aug_lib(env)
 	fragment("B.TOGGLE_ONLY_ACT = {", "\nfunction B.keep_score(", env)
 	fragment("function B.charge_room(state", "\nend\n", env, "\nend\n")
 	optional("function B.scroll_fits(entry, state)", "\nend\n", env, "\nend\n")
@@ -72,14 +80,15 @@ local function inv_env(items, cells, kunkka)
 	env.Heroes = {GetLocal = function() return hero end}
 	env.NPC = {GetItemByIndex = function(_, slot) return items[slot] end}
 	env.Ability = {GetName = function(it) return it end}
+	env.Entity = {GetIndex = function(it) return it end}
 	env.Item = {GetCost = function(it) return ITEM_DATA[it] and ITEM_DATA[it].c or 1500 end}
 	env.item_worth = function(name) return ITEM_DATA[name] and ITEM_DATA[name].c or 1500 end
 	env.inventory_state = fragment("local function inventory_state(prof, v)", "\nlocal function slot_tax(", env, "\nreturn inventory_state")
 	return env, B
 end
 
-local FULL = {{empty = false, ability = "item_dark_carnival_affix_mana"}}
-local OPEN = {{empty = true}}
+local FULL = {{index = 0, empty = false, ability = "item_dark_carnival_affix_mana"}}
+local OPEN = {{index = 0, empty = true}}
 
 check("item 4: full active BKB and one ordinary free socket give no Extra Charge room", function()
 	local env, B = inv_env({[0] = "item_black_king_bar", [1] = "item_greater_crit"},
@@ -97,7 +106,7 @@ end)
 
 check("item 4 control: a free socket in the active BKB allows Extra Charge once", function()
 	local env, B = inv_env({[0] = "item_black_king_bar", [1] = "item_greater_crit"},
-		{{slot = 0, sockets = {{empty = false, ability = "x"}, {empty = true}}}, {slot = 1, sockets = OPEN}})
+		{{slot = 0, sockets = {{index = 0, empty = false, ability = "x"}, {index = 1, empty = true}}}, {slot = 1, sockets = OPEN}})
 	local _, _, scroll = shop_env()
 	local st = env.inventory_state(PROF, nil)
 	st.money = 9000
@@ -140,7 +149,7 @@ check("item 4: Kunkka sabre socket is only for Extra Charge", function()
 	assert(st.sabre_socket == 0 and (st.charge_used or 0) == 0, "Extra Charge did not take the sabre socket")
 	assert(c.host == "item_echo_sabre", "Extra Charge planned away from the sabre")
 	env, B = inv_env({[0] = "item_echo_sabre", [1] = "item_greater_crit"},
-		{{slot = 0, sockets = {{empty = true}, {empty = false}}}, {slot = 1, sockets = OPEN}}, true)
+		{{slot = 0, sockets = {{index = 0, empty = true}, {index = 1, empty = false}}}, {slot = 1, sockets = OPEN}}, true)
 	st = env.inventory_state(PROF, nil)
 	assert(st.sabre_socket == 0, "negative: sabre with an unresolved affix offered a charge socket")
 	env, B = inv_env({[0] = "item_echo_sabre"}, {{slot = 0, sockets = OPEN}}, false)
@@ -244,7 +253,7 @@ end)
 
 check("item 4+5 end to end: classify, keep, then buy the card", function()
 	local env = inv_env({[0] = "item_black_king_bar", [1] = "item_greater_crit"},
-		{{slot = 0, sockets = {{empty = true}}}, {slot = 1, sockets = OPEN}})
+		{{slot = 0, sockets = {{index = 0, empty = true}}}, {slot = 1, sockets = OPEN}})
 	local st = env.inventory_state(PROF, nil)
 	st.money = 4000
 	local _, _, mk = shop_env()

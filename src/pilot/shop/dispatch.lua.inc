@@ -111,11 +111,16 @@ function B.wr_dispatch(pick, way, forced_part)
 		net.send("dark_carnival_purchase_life", {})
 		return true, nil
 	elseif pick.kind == "scroll" and pick.index ~= nil then
-		if pick.needs_active then
-			B._inv_grid_c = nil
-			if not B.scroll_fits(pick, inventory_state(shop.prof, shop.view)) then
+		if pick.needs_active or pick.needs_neighbors then
+			B._inv_grid_c, B._emp_sock_sig = nil, nil
+			local pst = inventory_state(shop.prof, shop.view)
+			if not B.scroll_fits(pick, pst) then
 				Log.Write("[Build] Пропуск свитка: нет свободного гнезда в активном предмете")
 				return false, "нет свободного гнезда в активном предмете"
+			end
+			if pick.needs_neighbors and (pst.amplifier_sockets or 0) == 0 then
+				Log.Write("[Build] Пропуск свитка: нет соседнего гнезда для усилителя")
+				return false, "нет соседнего гнезда для усилителя"
 			end
 		end
 		local job = {before = affix_set(), until_t = os.clock() + 2.8, aug = pick.aug}

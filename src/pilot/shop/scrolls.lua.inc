@@ -1,30 +1,24 @@
 local function scroll_option(entry, prof, v, init_state)
 	entry.cost = entry.price
-	local is_curse = entry.aug and (entry.aug.rarity or 1) < 0
-	local w, main_s, top_scroll = augment_worth(entry.aug, nil, prof, v, init_state)
+	local kind = B.AUG.classify(entry.aug)
+	local active = kind == "extra_charge" or kind == "active_bonus"
+	local amplifier = kind == "support_all" or kind == "support_adjacent"
 	local aid = B.affix_name(entry.aug) or entry.aug.ability or ""
 	local inactive = B.inactive_affix(aid)
-	entry.extra_charge = aid:find("extra_charge", 1, true) ~= nil
-	entry.needs_active = aid:find("active_bonus", 1, true) ~= nil or entry.extra_charge
-	local s_tier = not is_curse and not inactive and B.scroll_s_tier(entry.aug, v, top_scroll, main_s)
+	local is_curse = not inactive and (kind == "curse" or B.block_auto_card(entry.aug))
+	local w, _, top_scroll = augment_worth(entry.aug, nil, prof, v, init_state)
 	if is_curse then w = math.min(w or -1500, -1500); top_scroll = false end
 	entry.aug.worth = w
 	entry.top_scroll = top_scroll
+	entry.needs_active = active
+	entry.extra_charge = kind == "extra_charge"
+	entry.needs_neighbors = amplifier
 	entry.is_curse, entry.orb = is_curse, entry.aug.orb == true and not is_curse
-	entry.tag = inactive and "inactive" or is_curse and "curse_scroll" or (top_scroll and "top_scroll" or "scroll")
-	local rkey = inactive and B.augment_relic(aid)
-	entry.relic_need = rkey or nil
-	local w_on = w
-	if rkey and not is_curse then
-		local fit = entry.aug.fit
-		entry.aug.assume_active = true
-		w_on = augment_worth(entry.aug, nil, prof, v, init_state)
-		entry.aug.assume_active, entry.aug.fit = nil, fit
-	end
+	entry.tag = inactive and "inactive" or (is_curse and "curse_scroll" or (top_scroll and "top_scroll" or "scroll"))
 	entry.worth = function(state)
-		local off = inactive and not (rkey and state and state.relics and state.relics[rkey] and not B.skip_souvenir(rkey))
-		if is_curse or off or (entry.needs_active and not (state and B.charge_room(state, aid) > 0)) then return -9999 end
-		local w = inactive and w_on or w
+		if inactive or is_curse or not B.scroll_fits(entry, state) then return -9999 end
+		if amplifier and (not state or (state.amplifier_sockets or 0) < 1) then return -9999 end
+		if state and state.sockets_known and (state.empty_sockets or 0) == 0 then return 0 end
 		if state and #state.equipped == 0 then return 0 end
 		if state and (state.sabre_socket or 0) > 0 then
 			if entry.extra_charge then return w end
@@ -46,25 +40,28 @@ local function scroll_option(entry, prof, v, init_state)
 			end
 			return w * (top_scroll and 1.48 or 1.26)
 		end
-		if emp > 0 then
-			local miss_s = math.max(0, B.max_items_cap() - B.owned_cap_count(state))
-			if miss_s <= 1 and rem_gold - (entry.cost or 0) >= 2500 then
-				return w * 1.2
-			end
-		end
+		local wr_d = entry.aug and entry.aug.wr_delta or 0
+		local is_main_s = entry.aug and entry.aug.is_main == true
+		local rar_s = entry.aug and entry.aug.rarity or 1
+		local s_tier_early = (emp >= 2 and state and #(state.equipped or {}) >= 2)
+			and ((top_scroll and wr_d >= 0.03) or (is_main_s and rar_s >= 3 and wr_d >= -0.005))
 		if phase == "upgrade" then
 			if rem_gold >= 10000 then return w * 1.20 end
-			if s_tier and emp >= 2 and (state and #state.equipped or 0) >= 2 and rem_gold >= (entry.cost or 0) + 500 then return w * 1.12 end
+			if s_tier_early and rem_gold >= (entry.cost or 0) + 500 then return w * 1.12 end
+			if B.is_late_shop() and emp >= 5 then
+				if top_scroll and rem_gold >= (entry.cost or 0) + 400 then return w * 1.10 end
+				if emp >= 8 and rem_gold >= (entry.cost or 0) + 600 then return w * 0.94 end
+			end
 			if rem_gold >= 6000 then return w * (top_scroll and 1.08 or 0.86) end
 			if top_scroll and rem_gold >= 4200 then return w * 0.88 end
 			return w * 0.46
 		end
 		local cap_n1 = B.owned_cap_count(state)
 		if cap_n1 < B.max_items_cap() then
-			if s_tier and emp >= 2 and (state and #state.equipped or 0) >= 2 and rem_gold - (entry.cost or 0) >= 2600 then return w * 0.96 end
+			if s_tier_early and (rem_gold - (entry.cost or 0)) >= 2600 then return w * 0.96 end
 			local missing = B.max_items_cap() - cap_n1
-			if missing >= 2 then return w * (top_scroll and 0.58 or 0.38) end
-			return w * (top_scroll and 0.72 or 0.52)
+			if missing >= 2 then return w * (top_scroll and 0.32 or 0.20) end
+			return w * (top_scroll and 0.36 or 0.24)
 		end
 		return w * (top_scroll and 0.85 or 0.62)
 	end
@@ -75,15 +72,13 @@ local function scroll_option(entry, prof, v, init_state)
 			elseif entry.needs_active then
 				if select(2, B.charge_room(state, aid)) > 0 then state.ermacor_used = (state.ermacor_used or 0) + 1 else state.charge_used = (state.charge_used or 0) + 1 end
 			end
+			if amplifier then state.amplifier_sockets = math.max(0, (state.amplifier_sockets or 0) - 1) end
 			state.empty_sockets = state.empty_sockets - 1
+			if state.amplifier_sockets then state.amplifier_sockets = math.min(state.empty_sockets, state.amplifier_sockets) end
 		end
 		local best, best_k
 		for _, e in ipairs(state.equipped) do
 			local k = B.keep_score(e.name, prof, v, entry.aug)
-			if entry.needs_active then
-				local d = ITEM_DATA[e.name]
-				if not (((d and d.act and B.active_affix(e.name, aid)) or (e.name == "item_echo_sabre" and B.kunkka_sabre())) and (e.cost or 0) >= 1800) then k = k - 1e6 end
-			end
 			if not best or k > best_k then best, best_k = e, k end
 		end
 		entry.host = best and best.name

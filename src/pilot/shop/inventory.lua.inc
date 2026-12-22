@@ -15,26 +15,30 @@ local function inventory_state(prof, v)
 		end
 	end
 	local gkey = B.inv_signature() .. "#" .. tostring(B.tool_revision or 0)
-	local gc = B._inv_grid_c
-	local gview
-	if gc and gc.key == gkey and os.clock() < gc.until_t then
-		gview = gc.view
+	if B._emp_sock_sig == gkey and B._emp_sock_val ~= nil and os.clock() < (B._emp_until or 0) then
+		state.ermacor_sockets = B._emp_ermacor
+		state.empty_sockets, state.charge_sockets, state.sabre_socket = B._emp_sock_val, B._emp_charge, B._emp_sabre
+		state.sockets_known, state.amplifier_sockets = B._emp_known, B._emp_amplifier
 	else
-		gview = B.read_grid and B.read_grid(true) or nil
-		if gview then B._inv_grid_c = {key = gkey, until_t = os.clock() + 0.5, view = gview} end
+		local gview = B.read_grid and B.read_grid(true) or nil
+		local by, _, counts, ids = B.AUG.read_affix_manager(B.game_mode())
+		local emp, charge, known, amplifier, sabre, ermacor = B.AUG.free_sockets(hero, gview, counts, by, ids, ITEM_DATA)
+		if not (gview and gview.cells) and next(counts) == nil then ermacor, charge = nil, nil end
+		B._emp_sock_sig = known and gkey or nil
+		B._emp_until, B._emp_known = os.clock() + 1.5, known
+		B._emp_sock_val, B._emp_charge = emp, charge
+		B._emp_sabre, state.sabre_socket = sabre, sabre
+		B._emp_ermacor, state.ermacor_sockets = ermacor, ermacor
+		B._emp_amplifier, state.amplifier_sockets = amplifier, amplifier
+		state.empty_sockets, state.charge_sockets, state.sockets_known = emp, charge, known
+		B._emp_view = gview
 	end
+	local gview = B.orb_on() and B._emp_view or nil
 	if gview and gview.cells then
-		state.ermacor_sockets = 0
 		for _, cell in ipairs(gview.cells) do
 			if (cell.slot or 9) <= 5 then
-				local it_c = NPC.GetItemByIndex(hero, cell.slot)
-				local nm_c = it_c and Ability.GetName(it_c)
-				local host = nm_c and B.socket_host(nm_c)
 				for _, sock in ipairs(cell.sockets or {}) do
-					if sock.empty then
-						state.empty_sockets = state.empty_sockets + (host and 1 or 0)
-						if host and nm_c == "item_treads_of_ermacor" then state.ermacor_sockets = state.ermacor_sockets + 1 end
-					elseif B.orb_on() and B.orb_affix(sock) then
+					if not sock.empty and B.orb_affix(sock) then
 						state.orb_slots = state.orb_slots or {}
 						state.orb_slots[cell.slot] = true
 					end
@@ -72,27 +76,6 @@ local function inventory_state(prof, v)
 	end
 	state.free = 6 - #state.equipped
 	state.bp_free = math.max(0, 3 - #state.backpack - (B.orb_on() and 1 or 0))
-	if gview and gview.cells then
-		local at = {}
-		for _, e in ipairs(state.equipped) do at[e.slot] = e end
-		state.charge_sockets, state.sabre_socket = 0, 0
-		for _, cell in ipairs(gview.cells) do
-			local e = at[cell.slot or 9]
-			local d = e and B.socket_host(e.name) and ITEM_DATA[e.name]
-			if d and d.act and not B.TOGGLE_ONLY_ACT[e.name] and (e.cost or 0) >= 1800 then
-				for _, sock in ipairs(cell.sockets or {}) do
-					if sock.empty then state.charge_sockets = state.charge_sockets + 1 end
-				end
-			elseif e and e.name == "item_echo_sabre" and B.kunkka_sabre() and B.socket_host(e.name) then
-				local free, held = 0, false
-				for _, sock in ipairs(cell.sockets or {}) do
-					if sock.empty then free = free + 1
-					elseif not sock.ability or sock.ability == "" or sock.ability:find("extra_charge", 1, true) then held = true end
-				end
-				if free > 0 and not held then state.sabre_socket = 1 end
-			end
-		end
-	end
 	return state
 end
 

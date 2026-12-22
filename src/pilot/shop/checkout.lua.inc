@@ -137,7 +137,6 @@
 					end
 				elseif p.kind == "scroll" and buyer.scroll_buys and buyer.scroll_buys[k]
 					and (buyer.scroll_buys[k].n >= 2 or buyer.scroll_buys[k].price == p.price) then
-				elseif p.kind == "scroll" and p.relic_need and not B.held_relics()[p.relic_need] then
 				elseif p.kind == "scroll" and B.sockets_full_sig and B.sockets_full_sig == cur_sig and not (shop.state and (shop.state.empty_sockets or 0) > 0) then
 					buyer.skip[k] = true
 					Log.Write("[Build] Пропуск свитка (нет пустых сокетов)")

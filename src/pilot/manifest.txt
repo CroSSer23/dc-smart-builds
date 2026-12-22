@@ -209,6 +209,7 @@ shop/stack_rules.lua.inc
 shop/pair_upgrades.lua.inc
 shop/item_worth.lua.inc
 shop/augment_worth.lua.inc
+shop/augment_lib.lua.inc
 shop/inventory.lua.inc
 shop/dialogs.lua.inc
 shop/souvenirs.lua.inc

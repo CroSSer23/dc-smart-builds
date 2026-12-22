@@ -60,7 +60,7 @@ function B.check_socket_moves(t)
 	end
 	if not state and not expired then return end
 	B.socket_move = nil
-	B._inv_grid_c = nil
+	B._inv_grid_c, B._emp_sock_sig = nil, nil
 	if buyer.socket == move.job then buyer.socket = nil end
 	if move.idx then
 		Log.Write(string.format("[Build] Loose affix sockets: before %d, after %d, result %s",

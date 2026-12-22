@@ -33,24 +33,27 @@ function B.active_affix(name, id)
 	return not B.TOGGLE_ONLY_ACT[name] or (name == "item_treads_of_ermacor" and id:find("active_bonus", 1, true) ~= nil)
 end
 function B.keep_score(name, prof, v, aug)
-	if not name or B.NEVER_BUY[name] then return 0 end
+	if not name or B.is_banned_item(name, v) then return 0 end
 	local c = B.item_cost(name, 1500)
 	local bw, st, ef = item_worth(name, prof, 0, c)
 	local score = bw or c
+	if name == "item_echo_sabre" and B.kunkka_sabre() and not aug then return math.max(score, 6500) end
+	if name == "item_moon_shard" then return score * 0.22 end
+	if name == "item_ultimate_scepter" then score = math.max(score, c * 1.45) end
+	local is_t2_boot = (name == "item_power_treads" or name == "item_phase_boots" or name == "item_arcane_boots" or name == "item_tranquil_boots")
 	local parent = B.core_part_of(name, v, nil)
-	if name == "item_echo_sabre" and B.kunkka_sabre() then score = score * 2.5 + 2000 end
 	if v and v.path and v.path[name] then
-		score = score * (1.45 + 0.3 * math.min(v.path[name].share or 0.3, 0.85))
+		score = score * (is_t2_boot and 1.12 or (1.45 + 0.3 * math.min(v.path[name].share or 0.3, 0.85)))
 	elseif B.EARLY_JUNK[name] or B.is_raw_component(name) then
 		score = score * 0.35
 	elseif B.SEMI_COMPONENTS[name] then
 		score = score * 0.55
 	elseif parent then
-		score = score * 1.15
+		score = score * (is_t2_boot and 1.04 or 1.15)
 	elseif name == "item_boots" then
-		score = score * 1.08
+		score = score * 0.95
 	elseif B.plan_index(name) then
-		score = score * 1.38
+		score = score * (is_t2_boot and 1.08 or 1.38)
 	end
 	if aug then
 		local id = B.affix_name(aug) or aug.ability or ""
@@ -58,13 +61,14 @@ function B.keep_score(name, prof, v, aug)
 			score = score + (st or 0) * 0.8
 		elseif id:find("active_bonus", 1, true) or id:find("extra_charge", 1, true) then
 			local d = ITEM_DATA[name]
-			if (d and d.act and B.active_affix(name, id)) or (name == "item_echo_sabre" and B.kunkka_sabre()) then score = score + (ef or 0) * 0.7 + 1200 else score = score * 0.25 end
+			if name == "item_echo_sabre" and id:find("extra_charge", 1, true) and B.kunkka_sabre() then score = score + 7500
+			elseif d and d.act and B.active_affix(name, id) then score = score + (ef or 0) * 0.7 + 1200 else score = score * 0.25 end
 		elseif v and v.augments then
 			local matched = STATS.match_augment(v, B.affix_name(aug) or aug.ability, aug.lines or {})
 			local arow = matched and v.augments[matched]
 			if arow and arow.hosts then
 				for hi, hname in ipairs(arow.hosts) do
-					if hname == name then score = score + (4 - math.min(hi, 3)) * 900 break end
+					if hname == name then score = score + (4 - math.min(hi, 3)) * (is_t2_boot and 350 or 900) break end
 				end
 			end
 		end
@@ -108,12 +112,42 @@ function B.false_curse(id)
 	return n:find("eldritch_grasp", 1, true) ~= nil or n:find("curse_whistle", 1, true) ~= nil
 end
 
-function B.block_auto_affix(name)
+function B.block_auto_affix(name, host)
 	local n = tostring(name or ""):lower()
-	return B.curse_id(n)
+	return B.curse_id(n) or B.inactive_affix(n, host)
 		or (n:find("eldritch", 1, true) ~= nil and not B.false_curse(n))
 		or n:find("glass_cannon", 1, true) ~= nil or n:find("tiny_shrink", 1, true) ~= nil
 		or n:match("splashy_plunge_%a+_str$") ~= nil or n:match("splashy_splash_%a+_str$") ~= nil
+end
+
+function B.splashy_trade(blob)
+	local s = upper(tostring(blob or ""):gsub("<[^>]+>", " "):gsub("–", "-"):gsub("−", "-"):gsub("—", "-"):gsub("\u{a0}", " "):gsub("\u{202f}", " "))
+	local plunge = s:find("PLUNGE", 1, true) or s:find("ПОГРУЖ", 1, true)
+	if not (plunge or s:find("%f[%a]SPLASH%f[%A]") or s:find("ВСПЛЕСК", 1, true)) then return end
+	s = s:gsub("ПОТЕРЯТЬ%s+", "-"):gsub("LOSE%s+", "-"):gsub("GAIN%s+", "+")
+		:gsub("([^%s:]+)%s*:%s*([%+%-]%s*%d+)", "%2 %1"):gsub("(%d)%s+К%s+", "%1 ")
+	local gain, loss, plus, minus
+	for sign, num, word in s:gmatch("([%+%-])%s*(%d+)%s*([^%s,%.;:]+)") do
+		local key
+		if word == "STR" or word == "STRENGTH" or word:find("^СИЛ") then key = "str"
+		elseif word == "AGI" or word == "AGILITY" or word:find("^ЛОВКОСТ") then key = "agi"
+		elseif word == "INT" or word:find("^INTELL") or word:find("^ИНТЕЛЛЕКТ") then key = "int" end
+		if not key then return true end
+		if sign == "+" and not gain then gain, plus = key, tonumber(num)
+		elseif sign == "-" and not loss then loss, minus = key, tonumber(num)
+		else return true end
+	end
+	return true, gain, loss, not plunge and plus == 10 and minus == 5
+end
+
+function B.block_auto_card(aug, host)
+	if not aug then return false end
+	if B.AUG.classify(aug) == "curse" then return true end
+	local ab = tostring(aug.ability or "")
+	if B.block_auto_affix(ab, host) then return true end
+	local swap, _, loss = B.splashy_trade((aug.title or "") .. " " .. table.concat(aug.lines or {}, " "))
+	if swap then return not loss or loss == "str" end
+	return false
 end
 
 function B.orb_affix(aug)
@@ -159,6 +193,7 @@ local function augment_worth(aug, host, prof, v, state)
 			stat_mult = 0.62 + B.clamp(tr * 2.25, 0, 0.92)
 			if row.wr and v.data and v.data.wr then
 				local delta = (row.wr - v.data.wr) * (row.bought / (row.bought + 25))
+				aug.wr_delta = delta
 				stat_mult = stat_mult + B.clamp(delta * 1.8, -0.18, 0.25)
 			end
 			if tr >= 0.30 and (not row.wr or row.wr >= (v.data.wr or 0.5) - 0.01) then top_scroll = true end
@@ -167,6 +202,7 @@ local function augment_worth(aug, host, prof, v, state)
 			if (arow.n or 0) >= 10 and arow.wr and v.data and v.data.wr then
 				has_stat = true
 				local delta = (arow.wr - v.data.wr) * (arow.n / (arow.n + 30))
+				aug.wr_delta = delta
 				local rate = arow.rate or 0.15
 				stat_mult = B.clamp(0.82 + rate * 1.15 + delta * 2.4, 0.58, 1.55)
 				if rate >= 0.22 and arow.wr >= v.data.wr then top_scroll = true end
@@ -227,6 +263,7 @@ local function augment_worth(aug, host, prof, v, state)
 	end
 
 	local factor, main = ability_factor(id)
+	aug.is_main = main == true
 	local kinds = 0
 	for _, line in ipairs(aug.lines) do
 		local lf = line_factor(line)

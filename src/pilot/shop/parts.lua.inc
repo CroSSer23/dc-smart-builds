@@ -304,46 +304,6 @@ function B.recipe_owned(tgt)
 	return true
 end
 
-function B.disassemble_duals_for_trident(t)
-	local hero = Heroes.GetLocal()
-	local player = Players and Players.GetLocal and Players.GetLocal() or nil
-	if not (hero and player and Entity.IsAlive(hero)) then return false end
-	local free = B.free_total_slots()
-	local v = shop.view or B.stats_view()
-	buyer.disasm = buyer.disasm or {}
-	for slot = 0, 8 do
-		local it = NPC.GetItemByIndex(hero, slot)
-		local nm = it and Ability.GetName(it)
-		local blk, tgt = B.dual_blocks_trident(nm, v)
-		local need = blk and B.DISASM_FOR[tgt][nm]
-		local why = blk and (need == true or B.count_owned(need) == 0) and (B.missing_parts(tgt, nm) > 0 and "missing part" or free < 1 and "no free slot"
-			or gold() - (ui.max_lives:Get() and not buyer.skip["life:0"] and shop.specials and shop.specials.life and shop.specials.life.price or 0) < B.finish_cost(tgt, nm) and "gold"
-			or not (B.missing_parts(tgt, nm) == 0 and B.recipe_owned(tgt)) and B.slot_aug_worth(slot, nm, v) > 300 and "socket worth" or "ok")
-		if why and why ~= "ok" then
-			buyer.disasm_note = buyer.disasm_note or {}
-			if t >= (buyer.disasm_note[nm .. why] or 0) then
-				buyer.disasm_note[nm .. why] = t + 30
-				Log.Write("[Build] shop: keep " .. nm .. " for " .. tgt .. ": " .. why)
-			end
-		end
-		if why == "ok" then
-			local ok_d, can_d = pcall(Item.IsDisassemblable, it)
-			local key = Entity.GetIndex(it)
-			local rec = buyer.disasm[key] or {at = 0, n = 0}
-			buyer.disasm[key] = rec
-			if not (ok_d and can_d == false) and rec.n < 3 and t >= rec.at then
-				rec.at, rec.n = t + 2.0, rec.n + 1
-				local issuer = Enum.PlayerOrderIssuer and Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY or 3
-				if pcall(Player.PrepareUnitOrders, player, Enum.UnitOrder.DOTA_UNIT_ORDER_DISASSEMBLE_ITEM, nil, Vector(0, 0, 0), it, issuer, hero, false, false, false, true, "dc_build") then
-					Log.Write("[Build] shop: disassemble " .. nm .. " for " .. (tgt:gsub("^item_", ""):gsub("^dc_", "")))
-					return true
-				end
-			end
-		end
-	end
-	return false
-end
-
 function B.unlock_reserved_parts(t, only)
 	local hero = Heroes.GetLocal()
 	local player = Players and Players.GetLocal and Players.GetLocal() or nil

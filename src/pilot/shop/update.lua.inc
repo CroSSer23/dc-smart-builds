@@ -347,7 +347,7 @@ function build.OnGameEnd()
 	B.bot_aug_pin = nil
 	B.lock_pending = {}
 	B._gold_panel, B._craft_box_c, B._craft_scan_next, B._last_upd_t = nil, nil, nil, nil
-	B._gold_zero_until, B._inv_grid_c = nil, nil
+	B._gold_zero_until, B._inv_grid_c, B._emp_sock_sig = nil, nil, nil
 	B._npc_bg, B._npc_bg_t = nil, nil
 	buyer.crafted_items, buyer.unlock, buyer.disasm = {}, nil, nil
 	local cf = nil

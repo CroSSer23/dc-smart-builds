@@ -23,25 +23,99 @@ local function draw_shop()
 	shop.profile_finish("draw", profile_started)
 end
 
+function B.npc_board_summary()
+	local t = os.clock()
+	local c = B._npc_board_c
+	local hero = Heroes.GetLocal()
+	if c and c.hero == hero and c.changed == B.tool_revision and t < c.until_t then return c.board end
+	local v = stats_view()
+	local prof = hero_profile(v)
+	local view = B.read_grid and B.read_grid(true) or nil
+	local by_item, _, counts, ids = B.AUG.read_affix_manager(B.game_mode())
+	view = B.AUG.charge_grid(hero, counts, by_item, ids, view)
+	local board = B.AUG.board_summary(hero, view, {
+		affix_by_item = by_item, keep_score = B.keep_score, eval_worth = augment_worth,
+		item_data = ITEM_DATA, prof = prof, v = v, state = inventory_state(prof, v),
+	})
+	B._npc_board_c = {until_t = t + 0.5, board = board, hero = hero, changed = B.tool_revision}
+	return board
+end
+
+function B.find_item_option_card(panel, want_item)
+	if not (panel and want_item and want_item ~= "") then return nil end
+	local want_short = want_item:gsub("^item_", ""):lower()
+	local found = nil
+	each_child(panel, function(p)
+		if found or not p:IsVisible() then return false end
+		local id = p:GetID() or ""
+		if not id:match("^EventOption%d+$") then return end
+		local matched = false
+		each_child(p, function(c)
+			if matched or not c:IsVisible() then return false end
+			local txt = text_of(c)
+			if txt and txt ~= "" and item_by_title(txt) == want_item then matched = true; return false end
+			if c:GetPanelType() == "Image" then
+				local src = image_src(c)
+				if type(src) == "string" and src:lower():find(want_short, 1, true) then matched = true; return false end
+			end
+		end)
+		if matched then found = p end
+		return false
+	end)
+	return found
+end
+
+function B.pick_splashy_card(panel, hero)
+	if not (panel and hero and Hero and Hero.GetPrimaryAttribute) then return nil end
+	local ok_a, pa = pcall(Hero.GetPrimaryAttribute, hero)
+	if not (ok_a and type(pa) == "number") then return nil end
+	if pa < 0 or pa > 2 then return nil end
+	local want = ({"str", "agi", "int"})[pa + 1]
+	local best = nil
+	each_child(panel, function(p)
+		if best or not p:IsVisible() then return false end
+		local id = p:GetID() or ""
+		if not id:match("^EventOption%d+$") then return end
+		local blob = ""
+		each_child(p, function(c)
+			if not c:IsVisible() then return false end
+			local t = text_of(c)
+			if t and t ~= "" then blob = blob .. " " .. t end
+		end)
+		local swap, gain, loss, small = B.splashy_trade(blob)
+		if swap and small and gain == want and loss and loss ~= "str" and loss ~= gain then best = p end
+		return false
+	end)
+	return best
+end
+
 local function npc_choice(npc)
 	local short = npc:gsub("^npc_dota_dark_carnival_funhouse_event_npc_", "")
 	local hero = Heroes.GetLocal()
-	local ranged = hero and NPC.IsRanged(hero)
 	local hints = S.npc_hint
-	if short == "tubby" then return ranged and hints.tubby_ranged or hints.tubby_melee, ranged and "tubby_gold" or "tubby_grow" end
-	if short == "tonko" then
-		return is_caster() and hints.tonko_caster or hints.tonko_other, is_caster() and "tonko_aoe_bonus" or "tonko_cooldown_reduction"
-	end
-	if short == "zappy" then
-		return is_caster() and hints.zappy_caster or hints.zappy_other, is_caster() and "zappy_spell_amp" or "zappy_magic_resistance"
+	local v = stats_view()
+	local diff = B.match_difficulty() or 1
+	local board = B.npc_board_summary()
+	local dec_key, want_item, safe_dismiss = B.AUG.npc_decision(short, hero, hero_key(), diff, is_caster(), board, v)
+	if safe_dismiss then return hints[short] or "", nil, nil, true end
+	if dec_key then
+		local h = hints[short]
+		if short == "doozy" then
+			h = dec_key == "doozy_item_extra_charge" and (hints.doozy_charge or "+1 Item Charge") or hints.doozy
+		elseif short == "tonko" then
+			h = dec_key == "tonko_aoe_bonus" and hints.tonko_caster or (dec_key == "tonko_cooldown_reduction" and hints.tonko_other or hints.tubby_ranged)
+		elseif short == "zappy" then
+			h = dec_key == "zappy_spell_amp" and hints.zappy_caster or (dec_key == "zappy_magic_resistance" and hints.zappy_other or hints.tubby_ranged)
+		elseif short == "tubby" then
+			h = dec_key == "tubby_grow" and hints.tubby_melee or hints.tubby_ranged
+		end
+		return h, dec_key, want_item, false
 	end
 	local keys = {
-		scroll_dealer = "scroll_dealer_random_affix", ogre_magi = "ogre_magi_random_gold", bashy = "bashy_gold",
-		splashy = "splashy_gold", augment_smith = "augment_smith_fill", augment_tuner = "augment_tuner_reroll",
-		ditto = "ditto_duplicate", doozy = "doozy_universal_amplifier", egg_keeper = "egg_keeper_take_egg",
+		ogre_magi = "ogre_magi_random_gold", egg_keeper = "egg_keeper_take_egg",
 		rubick = "rubick_buy_item_dark_carnival_tome_of_aghanim",
 	}
-	return hints[short], keys[short]
+	return hints[short], keys[short], nil, false
 end
 
 local SOUVENIR_BY_TITLE = {

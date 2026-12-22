@@ -134,7 +134,7 @@ case("signature augment producers", function()
 	local worth = {}
 	local function aw(aug) return worth[aug][1], worth[aug][2], false end
 	local offer = {item = "item_heart", signature_aug = true}
-	local env = {offer = offer, augment_worth = aw}
+	local env = {offer = offer, augment_worth = aw, owned_rows = {}}
 	local function card_run(list)
 		offer.augments = list
 		fragment("\tlocal aug_pos, aug_neg, has_great_aug, best_fit = 0, 0, false, nil\n", "\toffer.cost, offer.aug_total, offer.aug_fit = cost, aug_pos + aug_neg, best_fit", env)

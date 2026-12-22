@@ -1,7 +1,8 @@
 local function npc_target(panel)
 	local dnpc = (dialog and type(dialog.npc) == "string") and dialog.npc or ""
-	if dnpc == "" then return nil, nil end
-	local hint, key = npc_choice(dnpc)
+	if dnpc == "" then return nil, nil, false end
+	local hint, key, want_item, safe_dismiss = npc_choice(dnpc)
+	if safe_dismiss then return nil, hint, true end
 	local relic, points, souvenir_panel
 	if dnpc:find("door_prize", 1, true) or dnpc:find("crumpy", 1, true) or dnpc:find("souvenir_dealer", 1, true) then
 		relic, points, souvenir_panel = best_souvenir(panel)
@@ -23,11 +24,23 @@ local function npc_target(panel)
 			local ok_id, tid = pcall(B._pid, target)
 			if not (ok_id and type(tid) == "string" and tid:match("^EventOption%d+$")) then target = nil end
 		end
-		return target, hint
+		return target, hint, false
+	end
+	if dnpc:find("augment_smith", 1, true) then
+		local col = option_panel(panel, "augment_smith_collect")
+		if col then return col, hint, false end
+	end
+	if want_item then
+		local item_card = B.find_item_option_card(panel, want_item)
+		if item_card then return item_card, hint, false end
+	end
+	if dnpc:find("splashy", 1, true) then
+		local sp_card = B.pick_splashy_card(panel, Heroes.GetLocal())
+		return sp_card or option_panel(panel, "splashy_gold"), sp_card and text_of(sp_card) or hint, false
 	end
 	if dnpc:find("egg_keeper", 1, true) then
 		local egg_opt = option_panel(panel, "egg_keeper_turn_in_egg") or option_panel(panel, "egg_keeper_take_egg")
-		if egg_opt then return egg_opt, hint end
+		if egg_opt then return egg_opt, hint, false end
 		local leave_w = {"LEAVE", "DECLINE", "NO THANKS", "NEVERMIND", "NEVER MIND", "CANCEL", "CLOSE", "REFUSE", "PASS",
 			"УЙТИ", "ОТКАЗАТЬСЯ", "НЕ НАДО", "ОТМЕНА", "ЗАКРЫТЬ", "ПОКИНУТЬ", "ОСТАВИТЬ", "НЕТ"}
 		local danger_w = {"SCRAP", "DISMANTLE", "DESTROY", "SALVAGE", "SACRIFICE", "SELL",
@@ -57,9 +70,15 @@ local function npc_target(panel)
 			if not bad then fallback_opt = p end
 			return false
 		end)
-		if fallback_opt then return fallback_opt, hint end
+		if fallback_opt then return fallback_opt, hint, false end
 	end
-	return option_panel(panel, key), hint
+	local opt = option_panel(panel, key)
+	if not opt and dnpc:find("doozy", 1, true) then
+		opt = option_panel(panel, key == "doozy_item_extra_charge" and "doozy_universal_amplifier" or "doozy_item_extra_charge")
+	elseif not opt and dnpc:find("scroll_dealer", 1, true) and key == "scroll_dealer_cleanse" then
+		opt = option_panel(panel, "scroll_dealer_random_affix")
+	end
+	return opt, hint, false
 end
 
 local published = nil
@@ -137,9 +156,11 @@ local function publish_npc_pick()
 		if npc_name:find("scrappy", 1, true) or npc_name:find("life_broker", 1, true) then
 			text = string.format("%d:%d", dialog.entindex or -1, B.safe_dismiss_index(panel))
 		else
-			local target = npc_target(panel)
+			local target, _, want_dismiss = npc_target(panel)
 			local index = target and tonumber((target:GetID() or ""):match("^EventOption(%d+)$"))
-			if index then
+			if want_dismiss then
+				text = string.format("%d:%d", dialog.entindex or -1, B.safe_dismiss_index(panel))
+			elseif index then
 				text = string.format("%d:%d", dialog.entindex or -1, index)
 			elseif npc_name:find("augment_tuner", 1, true) and (now - (dialog.opened or now)) >= 0.65 then
 				text = string.format("%d:%d", dialog.entindex or -1, B.safe_dismiss_index(panel))

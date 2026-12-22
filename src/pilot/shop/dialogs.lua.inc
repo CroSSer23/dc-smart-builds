@@ -123,27 +123,21 @@ local function shop_open()
 	return dialog ~= nil and dialog.npc == SHOPKEEPER and B.shop_panel_visible()
 end
 
+function B.target_relic(name)
+	return ACH.is_target_relic(name) and not B.purchase_block(name)
+end
+
 local function card_option(offer, prof, v, init_state)
-	local consumed, parts_sum, unowned_all_priced = {}, 0, true
-	local rem_inv = {}
+	local consumed, parts_sum, unowned_all_priced, inv_matched_any = {}, 0, true, false
+	local rem_inv, owned_rows = {}, {}
 	if init_state and init_state.counts then
 		for k, cnt in pairs(init_state.counts) do if cnt > 0 then rem_inv[k] = cnt end end
 	end
 	for _, part in ipairs(offer.parts) do
 		if part.owned and part.item then
 			consumed[#consumed + 1] = part.item
-			for ok, ocnt in pairs(rem_inv) do
-				if ocnt > 0 and B.same_item(ok, part.item) then rem_inv[ok] = ocnt - 1; break end
-			end
-		end
-	end
-	local dual_n, dual_used, dual_parts = nil, false, {}
-	local dual_set = B.DISASM_FOR[offer.item]
-	if dual_set then
-		for k, cnt in pairs(rem_inv) do
-			if cnt > 0 and not dual_n and dual_set[k] and B.dual_blocks_trident(k, v) and B.free_total_slots() >= 1 and ITEM_DATA[k] and ITEM_DATA[k].parts then
-				dual_n = k
-				for _, p in ipairs(ITEM_DATA[k].parts) do dual_parts[p] = true end
+			for key, n in pairs(rem_inv) do
+				if n > 0 and B.same_item(key, part.item) then rem_inv[key] = n - 1; break end
 			end
 		end
 	end
@@ -159,25 +153,23 @@ local function card_option(offer, prof, v, init_state)
 				rem_inv[inv_match] = rem_inv[inv_match] - 1
 				consumed[#consumed + 1] = part.item
 				part.owned = true
-			elseif dual_n and part.item and not part.recipe and dual_parts[part.item] then
-				dual_parts[part.item] = nil
-				part.owned = true
-				if not dual_used then
-					dual_used = true
-					rem_inv[dual_n] = rem_inv[dual_n] - 1
-					consumed[#consumed + 1] = dual_n
-				end
+				inv_matched_any = true
 			elseif part.price and part.price > 0 then
 				parts_sum = parts_sum + part.price
 			else
 				unowned_all_priced = false
 			end
 		end
+		if part.owned and part.index ~= nil then owned_rows[part.index] = true end
 	end
 	local cost = parts_sum
 	if offer.price and offer.price > 0 then
-		cost = offer.price
-		if unowned_all_priced and parts_sum > cost then cost = parts_sum end
+		if inv_matched_any and unowned_all_priced and parts_sum > 0 and parts_sum < offer.price then
+			cost = parts_sum
+		else
+			cost = offer.price
+			if unowned_all_priced and parts_sum > cost then cost = parts_sum end
+		end
 	end
 	offer.parts_sum = unowned_all_priced and parts_sum or cost
 
@@ -186,24 +178,27 @@ local function card_option(offer, prof, v, init_state)
 	offer.orb = nil
 	offer.signature_aug = nil
 	for _, aug in ipairs(offer.augments) do
-		local aw, main, is_great = augment_worth(aug, offer.item, prof, v, init_state)
-		if aug.orb then offer.orb = true end
-		if aw > 0 and (main or (aug.rarity or 0) >= 4) then offer.signature_aug = true end
-		aug.worth = aw
-		if aw >= 0 then
-			aug_pos = aug_pos + aw
-			if is_great or aug.fit == "great" then has_great_aug = true end
+		if owned_rows[aug.row] then
+			aug.worth, aug.fit = 0, nil
 		else
-			aug_neg = aug_neg + aw
-		end
-		if aug.fit and (not best_fit or (fit_rank[aug.fit] or 0) > (fit_rank[best_fit] or 0)) then
-			best_fit = aug.fit
+			local aw, main, is_great = augment_worth(aug, offer.item, prof, v, init_state)
+			if aug.orb then offer.orb = true end
+			if aw > 0 and (main or (aug.rarity or 0) >= 4) then offer.signature_aug = true end
+			aug.worth = aw
+			if aw >= 0 then
+				aug_pos = aug_pos + aw
+				if is_great or aug.fit == "great" then has_great_aug = true end
+			else
+				aug_neg = aug_neg + aw
+			end
+			if aug.fit and (not best_fit or (fit_rank[aug.fit] or 0) > (fit_rank[best_fit] or 0)) then
+				best_fit = aug.fit
+			end
 		end
 	end
 	offer.cost, offer.aug_total, offer.aug_fit = cost, aug_pos + aug_neg, best_fit
 	offer.worth = function(state)
 		offer.aug_credit = nil
-		if (B.dual_blocks_trident(offer.item, v) or B.eats_reserved(offer.item, v)) and not (offer.aug_fit == "great" or (cost > 0 and offer.aug_total >= cost * 0.5)) then return -9999 end
 		B.cap_orb = offer.orb and offer.item or nil
 		local gain, _, replaced, _, _, _, mult, tag, is_core, used_n = slot_change(offer.item, consumed, state, prof, v, cost, offer.pinned)
 		B.cap_orb = nil
@@ -212,8 +207,8 @@ local function card_option(offer, prof, v, init_state)
 		offer.pair_target = pair_p_co
 		offer.is_upgrade = (used_n or 0) > 0 or pair_auto_co == true
 		offer.is_boots_upgrade = offer.is_upgrade and ((ITEM_DATA[offer.item] and ITEM_DATA[offer.item].boots == true) or (pair_p_co ~= nil and ITEM_DATA[pair_p_co] and ITEM_DATA[pair_p_co].boots == true) or false)
-		local min_m = offer.is_upgrade and 0.68 or (has_great_aug and 0.74 or 0.78)
-		local ach_relic = ACH.is_target_relic(offer.item) and offer.aug_fit ~= "curse" and B.count_owned(offer.item) == 0
+		local min_m = offer.is_upgrade and (B.is_final_shop() and 0.55 or 0.68) or (has_great_aug and 0.74 or 0.78)
+		local ach_relic = B.target_relic(offer.item) and offer.aug_fit ~= "curse" and B.count_owned(offer.item) == 0
 		local ach_rp, ach_rp_sib = nil, 0
 		if not ach_relic and offer.aug_fit ~= "curse" then
 			ach_rp, ach_rp_sib = B.target_relic_part(offer.item, state and state.counts)
@@ -240,6 +235,17 @@ local function card_option(offer, prof, v, init_state)
 			if offer.pinned then
 				commit_bonus = commit_bonus + 360
 				if state and (state.free or 0) == 1 then commit_bonus = commit_bonus + 280 end
+			end
+			local item_d = ITEM_DATA[offer.item]
+			if item_d and item_d.boots == true and (mult or 0) >= 1.25 and B.item_cost(offer.item, 0) >= 900 then
+				local cur_boot_c = 0
+				for on, cnt in pairs((state and state.counts) or {}) do
+					if cnt > 0 and ITEM_DATA[on] and ITEM_DATA[on].boots then
+						local oc = B.item_cost(on, 0)
+						if oc > cur_boot_c then cur_boot_c = oc end
+					end
+				end
+				if cur_boot_c <= 550 then commit_bonus = commit_bonus + 520 end
 			end
 		end
 		if ach_relic then

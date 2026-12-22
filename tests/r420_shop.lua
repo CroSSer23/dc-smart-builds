@@ -10,6 +10,11 @@ local function fragment(first, last, env, tail, head)
 	local i, j = span(first, last)
 	return assert(load((head or "") .. src:sub(i, j - 1) .. (tail or ""), "shop", "t", setmetatable(env, {__index = _G})))()
 end
+local function aug_lib(env)
+	local gm = env.B.game_mode
+	if src:find("B.AUG = B.AUG or {}", 1, true) then fragment("B.AUG = B.AUG or {}", "\nend\n", env, "\nend\n") end
+	env.B.game_mode = gm or env.B.game_mode
+end
 local failed = {}
 local function check(name, fn)
 	local ok, err = pcall(fn)
@@ -38,8 +43,12 @@ local function shop_env()
 	local env = {B = B, ITEM_DATA = ITEM_DATA, STATS = {}, LEVEL_GOLD = {280, 450, 700, 1000, 1400},
 		line_factor = function() return 1 end, line_gold = function() return 0 end,
 		item_worth = function(name) local c = ITEM_DATA[name] and ITEM_DATA[name].c or 1500 return c, c * 0.4, c * 0.5 end}
+	B.is_banned_item = function(name) return B.NEVER_BUY[name] == true end
+	B.block_auto_card, B.is_late_shop, B.curse_id = no, no, no
+	aug_lib(env)
 	fragment("B.TOGGLE_ONLY_ACT = {", "\nfunction B.is_other_hero_ability(", env)
 	fragment("function B.charge_room(state", "\nend\n", env, "\nend\n")
+	fragment("function B.scroll_fits(entry, state)", "\nend\n", env, "\nend\n")
 	env.augment_worth = fragment("local function augment_worth(aug, host, prof, v, state)", "\nB.augment_worth_raw = augment_worth", env, "\nreturn augment_worth")
 	return env, B
 end
@@ -108,11 +117,14 @@ check("Ermacor room counts its free sockets, not the item", function()
 	assert(B.charge_room(st, AB) == 1, "two sockets on one Ermacor counted twice")
 	st.ermacor_used = 1
 	assert(B.charge_room(st, AB) == 0, "used Ermacor room counted again")
-	local env = {B = {socket_host = function(n) return n ~= "item_branches" end, orb_on = no}, state = {empty_sockets = 0},
+	local env = {B = {socket_host = function(n) return n ~= "item_branches" end, orb_on = no, game_mode = function() end, curse_id = no,
+		kunkka_sabre = no, active_affix = function(n, id) return n == "item_treads_of_ermacor" and id:find("active_bonus", 1, true) ~= nil end},
+		state = {empty_sockets = 0}, ITEM_DATA = ITEM_DATA, Entity = {GetIndex = function(it) return it == "erm" and 1 or 2 end},
 		hero = "hero", NPC = {GetItemByIndex = function(_, slot) return ({[0] = "erm", [1] = "bkb"})[slot] end},
 		Ability = {GetName = function(it) return it == "erm" and "item_treads_of_ermacor" or "item_black_king_bar" end}}
-	local fn = fragment("\tif gview and gview.cells then\n\t\tstate.ermacor_sockets = 0\n", "\tlocal seen = {}\n", env, "\nend", "return function(gview)\n")
-	fn({cells = {{slot = 0, sockets = {{empty = false}, {empty = true}}}, {slot = 1, sockets = {{empty = true}, {empty = true}}}}})
+	aug_lib(env)
+	local fn = fragment("\t\tlocal by, _, counts, ids = B.AUG.read_affix_manager(B.game_mode())\n", "\t\tB._emp_view = gview\n", env, "\nend", "return function(gview)\n")
+	fn({cells = {{slot = 0, sockets = {{index = 0, empty = false}, {index = 1, empty = true}}}, {slot = 1, sockets = {{index = 0, empty = true}, {index = 1, empty = true}}}}})
 	assert(env.state.empty_sockets == 3 and env.state.ermacor_sockets == 1, "Ermacor sockets " .. tostring(env.state.ermacor_sockets))
 	env.state = {empty_sockets = 0}
 	fn(nil)
