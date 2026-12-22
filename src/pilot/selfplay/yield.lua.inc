@@ -242,3 +242,48 @@ function plates.cm_cycle(hero, t)
 	return false
 end
 
+function plates.cm_field_act(hero, t)
+	if run.in_airlock or run.dialog or run.interaction or run.minigame or run.backstage_since
+		or shared.dc_spotlight_active or shared.dc_dodger_pending or not Entity.IsAlive(hero) or ext.control_locked(hero)
+		or not fight.cm_field_actions(hero, t) then return false end
+	local fixed = fight.cm_field_steers(hero)
+	if not fixed and not (ui.exp_tactics:Get() and fight.cm_riding(hero)) then return false end
+	if t < (run.next_order or 0) or (run.cm_action_at and t < run.cm_action_at and t >= run.cm_action_at - 0.09) then return true end
+	run.cm_action_at = t + 0.055
+	local p = Entity.GetAbsOrigin(hero)
+	if shared.danger_at and (shared.danger_at(p.x, p.y) or 0) > 0 then return false end
+	local reach = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0)
+	local swinging, ready = ext.attack_clock(hero, t, p.x, p.y, reach, attack_interval(hero))
+	if swinging or (not fixed and plates.cm_cycle(hero, t)) then return true end
+	local units = fight.enemies(hero, p, math.max(1300, reach + 90))
+	if not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_SILENCED) then
+		local ctx = fight.context(hero, units, nil, TAG, ext.enabled())
+		ctx.caster, ctx.no_dash, ctx.danger_fn = true, true, shared.danger_at
+		local cast, cp
+		if #units > 0 then
+			cast, cp = fight.hero_brain_step(hero, ctx, PILOT.spell_ok)
+		else
+			cast, cp = fight.cm_rescue(hero, ctx, PILOT.spell_ok)
+			if not cast then cast, cp = fight.support_idle(hero, ctx, PILOT.spell_ok) end
+		end
+		if cast then
+			run.last_move, run.next_order = nil, t + (cp or 0) + 0.085
+			fight.cm_hold_steer(run.next_order)
+			ext.pt_on_cast(hero, cp or 0)
+			set_task("fight", "field_cast")
+			return true
+		end
+	end
+	if ready and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) then
+		local target = ext.elite_finish(hero, units, p, reach) or target_in_range(hero, units, p.x, p.y, reach, p.z)
+		if target and target.npc and Entity.IsAlive(target.npc) and (target.hp or 1) > 0
+			and fight.dist(p.x, p.y, target.x, target.y) <= reach + (target.hull or 0)
+			and ext.swing_order(hero, target.npc, t, attack_point(hero), units) then
+			if run.swing then fight.cm_hold_steer(run.swing.release) end
+			set_task("fight", "field_shot")
+			return true
+		end
+	end
+	return true
+end
+

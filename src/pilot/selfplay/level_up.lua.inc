@@ -1,22 +1,27 @@
 local function level_up(hero)
 	local points = Hero.GetAbilityPoints(hero)
-	local last = run.last_train
-	if last and now() - last.t < 0.6 then return false end
-	if last and points >= last.points then
-		run.train_fails = run.train_fails or {}
-		local fc = (run.train_fails[last.index] or 0) + 1
-		run.train_fails[last.index] = fc
-		local cd = fc == 1 and 10 or (fc == 2 and 45 or 120)
-		run.train_blocked[last.index] = now() + cd
-	elseif last and points < last.points and run.train_fails then
-		run.train_fails[last.index] = nil
+	local last, t = run.last_train, now()
+	if last and t < last.t then last = nil end
+	if last and t - last.t < 0.6 then return false end
+	if last then
+		local live = NPC.GetAbility(hero, last.name)
+		local same = live and Entity.GetIndex(live) == last.index
+		if (same and Ability.GetLevel(live) > last.level) or (not same and points < last.points) then
+			if run.train_fails then run.train_fails[last.index] = nil end
+			run.train_blocked[last.index] = nil
+		elseif points > 0 then
+			run.train_fails = run.train_fails or {}
+			local fc = (run.train_fails[last.index] or 0) + 1
+			run.train_fails[last.index] = fc
+			run.train_blocked[last.index] = t + (fc == 1 and 1.2 or fc == 2 and 5 or fc == 3 and 15 or 60)
+		end
 	end
 	run.last_train = nil
 	if points <= 0 or (ui.ported_extra:Get() and plates.wait_prize(hero, now())) then return false end
 	local ab, src_tag = next_skill(hero)
 	if not ab then return false end
-	order(ORDER.DOTA_UNIT_ORDER_TRAIN_ABILITY, nil, nil, ab)
-	run.last_train = {index = Entity.GetIndex(ab), points = points, t = now()}
+	if order(ORDER.DOTA_UNIT_ORDER_TRAIN_ABILITY, nil, nil, ab) == false then return false end
+	run.last_train = {index = Entity.GetIndex(ab), points = points, t = t, name = Ability.GetName(ab), level = Ability.GetLevel(ab) or 0}
 	if Log and Log.Write then
 		Log.Write(string.format("[SelfPlay] Прокачка: %s -> ур.%d (%s)",
 			tostring(Ability.GetName(ab) or "?"), math.floor((Ability.GetLevel(ab) or 0) + 1),

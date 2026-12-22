@@ -369,7 +369,7 @@ local function selfplay_on_update_body()
 			return
 		elseif ui.fight:Get() and (NPC.IsChannellingAbility(hero) or fight.cm_field_active(hero)) then
 			fight.check_channel_stop(hero, TAG, ext.enabled(), shared.danger_at, spell_user_enabled)
-			if fight.cm_field_locks(hero) then return end
+			if run._is_cm and plates.cm_field_act(hero, t) or fight.cm_field_locks(hero) then return end
 		end
 	end
 	if alive and not globe and not wheels and not combo_held() and ui.fight:Get() and t >= (run.next_order or 0) and not PILOT.yielding(t)

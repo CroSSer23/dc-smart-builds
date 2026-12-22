@@ -33,7 +33,7 @@ fight.ITEMS = {
 	item_force_boots = {role = "buff", when = "chase", dodge = true},
 
 	item_crimson_guard = {role = "buff", when = "danger", guard = "attack"},
-	item_dc_vermillion_robe = {role = "buff", when = "danger", guard = "attack"},
+	item_dc_vermillion_robe = {role = "buff", when = "danger", guard = "attack", flame = true},
 	item_pipe = {role = "buff", when = "danger", guard = "magic"},
 	item_dc_arcanists_armor = {role = "buff", when = "danger", guard = "pure"},
 	item_blade_mail = {role = "buff", when = "close_danger"},

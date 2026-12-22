@@ -781,5 +781,170 @@ check("an object to break stays a candidate on ground the grid calls closed", fu
 	assert(not any, "control: closed mob counted as reachable")
 end)
 
+local function train_env(name, level)
+	local w = {t = 50, points = 2, sent = 0, accept = true}
+	local ab = {name = name, level = level or 0, id = 7}
+	w.ab = ab
+	local env = {run = {train_blocked = {}}, ui = {ported_extra = {Get = no}}, now = function() return w.t end,
+		next_skill = function() return (w.env.run.train_blocked[7] or 0) <= w.t and ab or nil end,
+		ORDER = {DOTA_UNIT_ORDER_TRAIN_ABILITY = 11}, order = function() w.sent = w.sent + 1 return w.accept end, Log = {Write = no},
+		Hero = {GetAbilityPoints = function() return w.points end}, Entity = {GetIndex = function(a) return a.id end},
+		NPC = {GetAbility = function() return ab end}, Ability = {GetName = function(a) return a.name end, GetLevel = function(a) return a.level end}}
+	w.env = env
+	w.step = fragment("local function level_up(hero)", "\nlocal function nearest_npc(", env, "\nreturn level_up")
+	return w
+end
+
+check("a learned skill is confirmed by its own level even when a new point arrives", function()
+	local w = train_env("a")
+	assert(w.step("h") and w.sent == 1)
+	w.ab.level, w.t = 1, 50.7
+	assert(w.step("h") and w.sent == 2 and not w.env.run.train_fails, "learned skill blocked")
+	w.t = 51.4
+	w.step("h")
+	assert(w.sent == 2 and w.env.run.train_blocked[7] > w.t, "control: refused skill not paused")
+	w.t = 52.7
+	w.step("h")
+	assert(w.sent == 3, "first refusal pauses the skill for too long")
+end)
+
+check("an order that never left does not count as a failed skill", function()
+	local w = train_env("a")
+	w.accept = false
+	assert(w.step("h") == false and w.env.run.last_train == nil, "unsent order recorded")
+	w.accept = true
+	assert(w.step("h") == true and w.env.run.last_train, "control: sent order not recorded")
+end)
+
+check("Marci keeps raising her jump before level twelve", function()
+	local function pick(name)
+		local ab = {name = name, id = 1}
+		local env = {now = function() return 5 end, run = {train_blocked = {}}, hero_key = function() return "marci" end, plates = {skill_open = no},
+			ui = {ported_extra = {Get = yes}}, HERO_PLAN = {}, STATS = {}, fight = {skipped = yes, spell_info = no},
+			NPC = {GetCurrentLevel = function() return 5 end, GetUnitName = function() return "npc_dota_hero_marci" end,
+				GetAbilityByIndex = function(_, i) return i == 0 and ab or nil end},
+			Entity = {GetIndex = function(a) return a.id end},
+			Ability = {GetName = function(a) return a.name end, GetLevel = function() return 1 end, IsHidden = no, CanBeUpgraded = yes, IsUltimate = no}}
+		return (fragment("local function next_skill(hero)", "\nlocal function level_up(", env, "\nreturn next_skill")("h"))
+	end
+	assert(pick("marci_companion_run_dc"), "jump skipped")
+	assert(not pick("marci_other"), "control: skipped spell trained")
+end)
+
+local function guard_env(items)
+	local w = {t = 10, cast = {}, units = {}, hazards = {}, imminent = {}, zones = {}, allies = {}, mods = {}, cd = {}}
+	local hero = {id = 1, x = 0, y = 0, hp = 1000}
+	w.hero, w.allies[1], w.shared = hero, hero, {}
+	w.imm = function(a) return w.imminent[a] end
+	local rd = {guard_t = -99, shared = w.shared, DISARMED = 5}
+	local env = {rd = rd, sent = {}, MAGIC_IMMUNE = 1, INVULNERABLE = 2, OUT_OF_GAME = 3, B_NO_TARGET = 4, MUTED = 6, HEXED = 7,
+		has = yes, mark = function(i) w.env.sent[i.id] = w.t end, log = no, __hero_channel_like = no, origin = function(a) return a.x, a.y end, dist = d2,
+		special = function(_, keys) return keys[1]:find("radius") and 1200 or keys[1]:find("duration") and 8 or 0 end,
+		__require = function() return {active_list = function() return w.hazards end, safe_zones = function() return w.zones end, imminent_hits = function(a) return w.imminent[a] end,
+			wheel_impact = function() return w.wheel end,
+			query = function(_, _, _, f) local n = 0 for _, h in ipairs(w.hazards) do if f(h, h.eta or 0) then n = n + 1 end end return {count = n} end} end,
+		fight = {ITEMS = {crimson = {guard = "attack"}, robe = {guard = "attack", flame = true}, pipe = {guard = "magic"}, arcanist = {guard = "pure"}},
+			heroes = function() return w.allies end, enemies = function() return w.units end, item_buff_active = no, busy = no, kk_ship_pending = function() return w.ship end,
+			transforming = no, boss_available = yes},
+		Entities = {Contains = yes},
+		Entity = {GetIndex = function(a) return a.id end, GetAbsOrigin = function(a) return vec(a.x, a.y) end, GetTeamNum = function() return 2 end, IsAlive = yes, IsDormant = no,
+			GetHealth = function(a) return a.hp end, GetMaxHealth = function() return 1000 end, GetRotation = no},
+		NPC = {HasModifier = function(a, m) return a.boxed and m:find("mystery_box") ~= nil end, HasState = no, IsIllusion = no, IsStunned = no, GetMana = zero, GetHullRadius = function() return 24 end,
+			GetAttackRange = function() return 500 end, IsAttacking = function(a) return a.attacking == true end, GetMinDamage = function() return 200 end},
+		Ability = {IsHidden = no, IsActivated = yes, GetBehavior = zero, IsCastable = yes, GetCooldown = function(i) return w.cd[i.id] or 0 end, GetCurrentCharges = zero,
+			CastNoTarget = function(i) w.cast[#w.cast + 1] = i.name return true end}}
+	w.env = env
+	fragment("function rd.guard_covered(", "\nfunction fight.guard_step(", env)
+	function w.step(names)
+		local inv = {}
+		for i, n in ipairs(names) do inv[n] = {name = n, id = 100 + i} end
+		w.t = w.t + 0.1
+		return rd.guard_step(hero, inv, w.units, w.t, false, "bot")
+	end
+	return w
+end
+
+check("team guard items answer real impacts and pick the most urgent one", function()
+	local w = guard_env()
+	local wheel = {dt = "pure"}
+	w.hazards = {{dt = "magic", eta = 5}}
+	assert(not w.step({"pipe", "arcanist"}), "control: distant magic answered")
+	w.wheel, w.hazards = 0.3, {wheel}
+	assert(w.step({"arcanist"}) and w.cast[1] == "arcanist", "wheel about to hit ignored")
+	w = guard_env()
+	w.hazards = {{dt = "magic", burn = true, eta = 0.2}}
+	assert(w.step({"pipe"}), "burning ground ignored")
+	w = guard_env()
+	w.hero.hp = 900
+	w.hazards = {wheel}
+	w.imminent[w.hero] = {{h = {dt = "magic"}, damage = 300, tti = 0.2}}
+	w.units = {{npc = {id = 9, attacking = true}, x = 200, y = 0, big = true}}
+	assert(w.step({"crimson", "pipe"}) and w.cast[1] == "pipe", "less urgent guard used first")
+end)
+
+check("a guard covers a far ally once and waits while its aura lasts", function()
+	local w = guard_env()
+	local ally = {id = 2, x = 1100, y = 0, hp = 500}
+	w.allies[2] = ally
+	w.units = {{npc = {id = 9}, x = 2000, y = 0}}
+	assert(not w.step({"crimson"}), "control: nobody attacked")
+	w.shared.static_hits = {[9] = {source = w.units[1].npc, unit = ally, at = w.t}}
+	assert(not w.step({"crimson"}), "control: shot from out of reach counted")
+	w.units[1].x = 1500
+	ally.boxed = true
+	assert(not w.step({"crimson"}), "boxed ally guarded")
+	ally.boxed = nil
+	w.shared.static_hits[9].at = w.t
+	w.ship = true
+	assert(not w.step({"crimson"}), "guard interrupts a pending ship")
+	w.ship = nil
+	assert(w.step({"crimson"}), "shot already flying at an ally ignored")
+	w.cd[101], w.t = 40, w.t + 3
+	w.units[1].npc.attacking = true
+	assert(not w.step({"robe", "crimson"}), "second guard stacked on the active aura")
+	w.t = w.t + 6
+	assert(w.step({"robe"}), "control: guard blocked after the aura ended")
+end)
+
+check("the fire robe is also spent on a pack or a boss inside its flame", function()
+	local w = guard_env()
+	for i = 1, 3 do w.units[i] = {npc = {id = 10 + i}, x = 600 + i, y = 0} end
+	assert(not w.step({"crimson"}), "control: plain guard used without a threat")
+	assert(w.step({"robe"}) and w.cast[1] == "robe", "flame ignored on a pack")
+	w = guard_env()
+	w.units[1] = {npc = {id = 11}, x = 600, y = 0}
+	assert(not w.step({"robe"}), "control: flame spent on one creep")
+end)
+
+check("Crystal Maiden rooted in her steered field keeps casting and shooting", function()
+	local w = {mode = "cast"}
+	local env = {plates = {}, run = {}, shared = {}, TAG = "bot", ui = {exp_tactics = {Get = no}}, backstage_open = no, set_task = no, attack_interval = function() return 1 end, attack_point = function() return 0.3 end,
+		PILOT = {spell_ok = yes}, target_in_range = function() return w.target end, Enum = {ModifierState = {}},
+		ext = {control_locked = no, enabled = no, attack_clock = function() return false, true end, pt_on_cast = no, elite_finish = no,
+			swing_order = function(_, npc) w.shot = npc w.env.run.swing = {release = 11} return true end},
+		Entity = {IsAlive = yes, GetAbsOrigin = function() return vec(0, 0) end}, NPC = {GetAttackRange = function() return 600 end, GetAttackRangeBonus = zero, HasState = no},
+		fight = {cm_field_actions = function() return w.free ~= false end, cm_field_steers = function() return w.fixed ~= false end, cm_riding = no,
+			enemies = function() return {{npc = "mob", x = 300, y = 0}} end, context = function() return {} end, dist = d2,
+			hero_brain_step = function(_, ctx) w.no_dash = ctx.no_dash return w.mode == "cast", 0.3 end, cm_hold_steer = function(t) w.hold = t end}}
+	w.env = env
+	fragment("function plates.cm_field_act(", "\nfunction selfplay.OnUpdate()", env)
+	assert(env.plates.cm_field_act("cm", 10) and w.hold > 10.3 and w.no_dash and env.run.next_order > 10.3, "spell not cast inside the field")
+	env.run, w.mode, w.target = {}, "none", {npc = "mob", x = 300, y = 0}
+	assert(env.plates.cm_field_act("cm", 10) and w.shot == "mob" and w.hold == 11, "no attack inside the field")
+	w.free, w.shot = false, nil
+	assert(not env.plates.cm_field_act("cm", 12) and not w.shot, "control: acts without a free cast")
+	w.free, w.fixed = true, false
+	assert(not env.plates.cm_field_act("cm", 12), "control: mobile field taken from the usual fight")
+end)
+
+check("a boss that only casts does not make a route crowded", function()
+	local env = {plates = {}}
+	fragment("function plates.crowded_route(", "\nfunction plates.evade_at_gate(", env)
+	local a, b = {x = 300, y = 0, big = true}, {x = 400, y = 0}
+	assert(env.plates.crowded_route(vec(0, 0), {a, b}, vec(600, 0), 0.4), "control: blocked route is free")
+	a.caster_boss = true
+	assert(not env.plates.crowded_route(vec(0, 0), {a, b}, vec(600, 0), 0.4), "caster boss blocks the route")
+end)
+
 if #failed > 0 then error(#failed .. " failed:\n" .. table.concat(failed, "\n")) end
 print("r60 combat OK")

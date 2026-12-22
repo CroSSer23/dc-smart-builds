@@ -506,7 +506,7 @@ function plates.crowded_route(pos, units, goal, hp)
 	local dx, dy = gx / len, gy / len
 	local n = 0
 	for _, u in ipairs(units) do
-		if u.visible ~= false and not (u.decoy or u.prio_destroy) then
+		if u.visible ~= false and not (u.decoy or u.prio_destroy or u.caster_boss) then
 			local x, y = u.x - pos.x + (u.vx or 0) * 0.32, u.y - pos.y + (u.vy or 0) * 0.32
 			local fwd = x * dx + y * dy
 			if fwd > 0 and fwd < math.min(660, len + 165) and math.abs(x * dy - y * dx) < 232 then

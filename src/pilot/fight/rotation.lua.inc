@@ -145,6 +145,7 @@ function rd.reset()
 	rd.cast_hero, rd.cast_at, rd.cast_until = nil, nil, 0
 	rd.armlet_toggle_t = -99
 	rd.next_cycle, rd.rearm, rd.guard_t = 0, nil, -99
+	rd.guarded = nil
 	rd.hist = {}
 	rd.spell_c = nil
 	rd.wind_owner, rd.wind_at, rd.wind_next = nil, nil, nil
