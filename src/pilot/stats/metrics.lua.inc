@@ -24,7 +24,6 @@ local M = {
 	views = {},
 	difficulty = nil,
 	bar = {},
-	status = "idle",
 	MIN_BUYS = 5,
 }
 
@@ -146,7 +145,6 @@ end
 function M.force_refresh()
 	invalidate_all_cache()
 	ver_state.checked_at = 0
-	M.status = "updating"
 	M.check_version(true)
 	reload_known()
 	local hero = Heroes and Heroes.GetLocal and Heroes.GetLocal() or nil
@@ -182,7 +180,6 @@ local function load(file, store)
 		else
 			st.failed_at = os.clock()
 		end
-		M.status = data and "ok" or (st.cached and "cached" or "offline")
 	end)
 end
 
