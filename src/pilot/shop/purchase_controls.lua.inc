@@ -323,14 +323,13 @@ function B.manage_pins(money, review)
 			local m = meta[o]
 			if m and o.item and o.slot ~= nil and not B.keep_pin(o) then
 				local want_pin = want_map[o] == true
-				local bot_pin = (B.bot_pins ~= nil and B.bot_pins[o.item] == true) or not B.keep_pin(o)
 				local group = B.pin_group(ctx, o.item)
-				local conflict = bot_pin and not want_pin and group ~= nil and reserved[group] == true and not m.started_craft and not m.ach_keep
+				local conflict = not want_pin and group ~= nil and reserved[group] == true and not m.started_craft and not m.ach_keep
 				local hard_invalid = m.already_have or m.is_banned or conflict
 				local unpin_why = nil
 				if o.pinned and not review and conflict then
 					unpin_why = "закреплён другой предмет группы " .. group
-				elseif o.pinned and not review and not (want_pin and m.premium) and (bot_pin or m.already_have) and not (m.is_save and not m.already_have) then
+				elseif o.pinned and not review and not (want_pin and m.premium) and not (m.is_save and not m.already_have) then
 					if m.already_have then unpin_why = "уже куплен"
 					elseif m.is_banned then unpin_why = (o.defer == "covered" and "уже выбран другой источник вампиризма") or ((o.defer ~= nil and o.defer ~= "user_ban") and "не подходит для этого этапа") or "в бане"
 					elseif m.is_curse_noncore then unpin_why = "проклятье"

@@ -111,7 +111,6 @@ function B.can_reroll(money, life, want_max_life)
 	end
 	local aug_pinned = sp.aug_pinned == true
 	if cost == 0 then
-		if (buyer.free_rerolls or 0) >= 6 then return false, nil end
 		local search_build = not final_s and B.underbuilt(money)
 		if not final_s and (ui.roll_payment:Get() == 0 or search_build) then
 			if B.free_search_ok(sp, st, has_open_sockets, search_build) then return true, 0 end
@@ -134,7 +133,6 @@ function B.can_reroll(money, life, want_max_life)
 		if has_good_unpinned and not final_s then return false, nil end
 		return true, 0
 	end
-	buyer.visit_money = buyer.visit_money or money
 	local reserve = 0
 	if life and life.price and B.life_urgent(life) then reserve = life.price end
 	if not final_s and shop.strategy and shop.strategy.six then
@@ -179,7 +177,7 @@ function B.can_reroll(money, life, want_max_life)
 		end
 	end
 	if final_s then
-		if money >= 650 and cost <= money * 0.45 and money - cost >= 400 then
+		if cost <= money * 0.45 then
 			return true, cost
 		end
 		return false, nil
