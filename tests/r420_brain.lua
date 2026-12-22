@@ -425,12 +425,12 @@ check("Umbrella Minigames switch", function()
 	assert(made[2][4] == "Мини-игры через Umbrella", "RU label")
 end)
 
-local DRAIN = "\tif drain and t >= (shared.dodge_until or 0) and hp >= 0.35 and not NPC.IsStunned(hero)\n"
+local DRAIN = "\tif finish and t >= (shared.dodge_until or 0) and hp >= 0.35 and not NPC.IsStunned(hero)\n"
 local function drain_env(o)
 	local orders, tasks, logs = {}, {}, {}
 	local st = {stunned = false, states = {}}
 	local env = {run = {}, shared = {dodge_until = o.dodge_until or 0, danger_at = function() return o.danger or 0 end},
-		NPC = {IsStunned = function() return st.stunned end, HasState = function(_, s) return st.states[s] == true end},
+		NPC = {GetUnitName = function(u) return u end, IsBoss = no, IsStunned = function() return st.stunned end, HasState = function(_, s) return st.states[s] == true end},
 		Enum = {ModifierState = {MODIFIER_STATE_DISARMED = "disarm", MODIFIER_STATE_TETHERED = "teth"}},
 		fight = {busy = no, largo_active = no, dist = d2, kk_ship_pending = no}, spot = {point_hazard = function() return o.hazard or 0 end},
 		ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4}, face_time = zero, Entity = {GetHealth = function() return 900 end},
@@ -439,7 +439,7 @@ local function drain_env(o)
 		log = function(m) logs[#logs + 1] = m end, ext = {swing_note = function() end}}
 	fragment("function ext.swing_order(hero, npc, t, point, units)", "function ext.swing_note(hero, npc, t)", env)
 	local fn = fragment(DRAIN, "\tlocal left = phase_left()\n", env, "\nreturn 'flow' end",
-		"return function(drain, hero, hx, hy, hp, t, swinging, ready, point)\n")
+		"return function(finish, hero, hx, hy, hp, t, swinging, ready, point) local drain = finish\n")
 	return fn, env, orders, tasks, logs, st
 end
 

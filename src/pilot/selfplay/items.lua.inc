@@ -168,6 +168,7 @@ end
 
 function ext.attackable(target)
 	return target ~= nil and Entity.IsEntity(target) and Entity.IsAlive(target) and not Entity.IsDormant(target)
+		and (Entity.GetHealth(target) or 0) > 0 and not fight.transforming(target)
 end
 
 function ext.swing_unsafe(hero, target)
@@ -198,9 +199,10 @@ function ext.can_keep(hero, t, kind, target, pos)
 	local bx, by = pos.x - from.x, pos.y - from.y
 	local aa, bb = ax * ax + ay * ay, bx * bx + by * by
 	if aa < 32400 or bb < 32400 or math.abs((prev.pos.z or 0) - (pos.z or 0)) > 96 then return false end
-	if ax * bx + ay * by <= 0 or aa > 4 * bb or bb > 4 * aa then return false end
+	if ax * bx + ay * by <= 0 or (aa < 4 * bb and bb < 4 * aa) then return false end
 	local cross = ax * by - ay * bx
-	if cross * cross > 0.10 * aa * bb then return false end
+	local swap = prev.task == "hunt" and run.task == "pull" or prev.task == "pull" and run.task == "hunt"
+	if cross * cross > (swap and 0.25 or 0.10) * aa * bb then return false end
 	return ext.dodger_allows(hero, kind, target, pos)
 end
 

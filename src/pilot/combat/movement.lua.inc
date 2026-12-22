@@ -76,10 +76,6 @@
 		set_task(goal and "to_exit" or "fight")
 		local issued, _, redirected = ext.swing_order(hero, target.npc, t, point, units)
 		if issued ~= true or redirected then return true end
-		run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
-		run.last_shot = t
-		ext.swing_note(hero, target.npc, t)
-		if run.snap_physical then run.snap_target = target.npc end
 		run.spot = nil
 		run.mv = nil
 		ext.satanic_step(hero, t, target)
@@ -87,7 +83,7 @@
 	end
 
 	if hp < 0.85 and not (is_rooted or exit_rush or fight.brawl or run.in_airlock or run.backstage_since
-		or run.survive_boss or spot.active or shared.dc_spotlight_active or type(door_left) == "number")
+		or run.survive_boss or spot.active or shared.dc_spotlight_active or type(door_left) == "number" or pending_attack)
 		and (left == nil or left > 12) and not NPC.HasModifier(hero, PLATE)
 		and not (hp >= 0.45 and ((run.hw_arc and run.hw_arc.hero == hero and t >= run.hw_arc.last and t - run.hw_arc.last < 0.3)
 		or (run._is_hoodwink and NPC.HasModifier(hero, "modifier_hoodwink_scurry_active") and fight.has_relic(hero, "conifer_caltrops")))) then
@@ -118,9 +114,6 @@
 			if victim and (NPC.HasModifier(hero, "modifier_gyrocopter_flak_cannon") or blocked >= 10 or stuck_bodies or hp < 0.44) then
 				local issued, _, redirected = ext.swing_order(hero, victim.npc, t, point, close_u)
 				if issued == true and not redirected then
-					run.swing = {target = victim.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, victim.npc) + point + 0.05}
-					ext.swing_note(hero, victim.npc, t)
-					run.last_shot = t
 					run.breakout = nil
 					set_task("fight")
 					return true
@@ -151,6 +144,7 @@
 	else
 		run.breakout, run.body_jam = nil, nil
 	end
+	if pending_attack then return true end
 	if ready and spot.resume_boss(hero, units, pos, target, t, hp, ranged, kiting_now, point,
 		exit_rush or goal or trapped or run.guard_zone or fight.brawl or door_left or box_chaser or retreat_hint or run.survive_boss) then return true end
 	local shield = not (drain or exit_rush or goal or fight.brawl or door_left or run.guard_zone or trapped or run.survive_boss
@@ -195,17 +189,7 @@
 		and (not goal or (pull or 0) < 1.4) then
 		run.mv, run.spot, run.flee_lock = nil, nil, nil
 		set_task("fight")
-		if ready and not fight.largo_active(hero) and not fight.kk_ship_pending(hero, TAG) then
-			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc)
-			if issued == true and not redirected then
-				run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
-				run.last_shot, run.last_move = t, nil
-				ext.swing_note(hero, target.npc, t)
-				run.snap_target = target.npc
-			else
-				run.swing = nil
-			end
-		end
+		if ready then ext.swing_order(hero, target.npc, t, point) end
 		return true
 	end
 	if (not shield and attack_cast(nil, tide, volley, ready)) or pending_attack then return true end
@@ -248,9 +232,7 @@
 			set_task("fight")
 			local issued, _, redirected = ext.swing_order(hero, hit.npc, t, point, units)
 			if issued == true and not redirected then
-				run.swing = {target = hit.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, hit.npc) + point + 0.05}
-				ext.swing_note(hero, hit.npc, t)
-				run.last_shot, run.spot, run.mv = t, nil, nil
+				run.spot, run.mv = nil, nil
 				ext.satanic_step(hero, t, hit)
 			end
 			return true
@@ -324,9 +306,6 @@
 		set_task(fight.brawl and "arena" or "boss")
 		local issued, _, redirected = ext.swing_order(hero, pump_target.npc, t, point, units)
 		if issued ~= true or redirected then return true end
-		run.swing = {target = pump_target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, pump_target.npc) + point + 0.05}
-		ext.swing_note(hero, pump_target.npc, t)
-		run.last_shot = t
 		run.spot, run.mv = nil, nil
 		return true
 	end

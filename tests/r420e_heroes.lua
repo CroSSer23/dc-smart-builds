@@ -311,7 +311,7 @@ check("swings route the Tidebringer order and tide_only stays a cast", function(
 	local env = {
 		run = {cleave = true}, shared = {}, TAG = "dc_selfplay", spell_user_enabled = yes, ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4},
 		order = function(kind, npc) orders[#orders + 1] = {kind, npc} return true, nil, false end,
-		attack_interval = function() return 1.2 end, face_time = function() return 0.1 end, ext = {},
+		attack_interval = function() return 1.2 end, face_time = function() return 0.1 end, ext = {}, NPC = {GetUnitName = function(u) return u end, IsBoss = no},
 		fight = {cast_tide = function(_, npc, units, tag, allow, point, tide_only) casts[#casts + 1] = {npc, tide_only} return casts.ok ~= false end,
 			spear_order = function(_, npc) spear[#spear + 1] = npc end, largo_active = no, kk_ship_pending = no},
 	}

@@ -21,7 +21,8 @@ do
 	local orders = {}
 	local env = {run = {}, now = function() return 10 end, ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4},
 		order = function(_, n) orders[#orders + 1] = n return true end, Entity = {GetAbsOrigin = function() return 0 end},
-		Entities = {Contains = function() return true end}}
+		Entities = {Contains = function() return true end}, Heroes = {GetLocal = function() return "H" end},
+		NPC = {IsRunning = function() return true end, IsAttacking = function() return false end}}
 	local attack = run_chunk(cut("local function attack(npc)", "\nlocal function objective_walk(") .. "\nreturn attack", env)
 	env.run.last_move = {attack_target = "X"}
 	attack("X")

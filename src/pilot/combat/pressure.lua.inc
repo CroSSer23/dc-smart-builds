@@ -384,9 +384,7 @@ end
 function spot.boss_swing(hero, u, t, point)
 	local issued, _, redirected = ext.swing_order(hero, u.npc, t, point)
 	if issued ~= true or redirected then return false end
-	run.swing = {target = u.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, u.npc) + point + 0.05}
-	ext.swing_note(hero, u.npc, t)
-	run.last_shot, run.spot, run.mv = t, nil, nil
+	run.spot, run.mv = nil, nil
 	return true
 end
 
@@ -470,9 +468,7 @@ function spot.wave_recover(hero, units, pos, target, t, hp, press, standing, swi
 	if not hit then return false end
 	local issued, _, redirected = ext.swing_order(hero, hit.npc, t, attack_point(hero))
 	if issued ~= true or redirected then return false end
-	run.swing = {target = hit.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, hit.npc) + attack_point(hero) + 0.05}
-	ext.swing_note(hero, hit.npc, t)
-	run.last_shot, run.spot, run.mv, run.focus = t, nil, nil, hit.npc
+	run.spot, run.mv, run.focus = nil, nil, hit.npc
 	set_task("fight", "resume")
 	return true
 end

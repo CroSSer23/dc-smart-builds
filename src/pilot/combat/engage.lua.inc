@@ -314,31 +314,20 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		return spot.largo_position(hero, units, pos, goal, anchor, t, hp)
 	end
 	local spa, point = attack_interval(hero), attack_point(hero)
-	local anim, swing = run.anim, run.swing
-	local swinging = anim and t < anim.t + anim.point + 0.03
-	if not swinging and type(ZHelpers) == "table" and type(ZHelpers.get_attack_phase_left_time) == "function" then
-		local ok_zh, left = pcall(ZHelpers.get_attack_phase_left_time, hero)
-		if ok_zh and type(left) == "number" and left > 0 and left < 1.5 then
-			swinging = true
-		end
-	end
-	local pending = swing and swing.in_range and (not anim or anim.t < swing.t) and t < swing.release
-	local pending_attack = (swinging or pending) and hp > 0.2
-	local ready = not anim or t >= anim.t + spa - 0.05
-	if drain and t >= (shared.dodge_until or 0) and hp >= 0.35 and not NPC.IsStunned(hero)
+	local swinging, ready = ext.attack_clock(hero, t, hx, hy, range, spa)
+	local pending_attack = swinging and hp > 0.2
+	if finish and t >= (shared.dodge_until or 0) and hp >= 0.35 and not NPC.IsStunned(hero)
 		and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED)
 		and not (Enum.ModifierState.MODIFIER_STATE_TETHERED and NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED))
 		and not fight.busy(hero) and not fight.largo_active(hero)
 		and spot.point_hazard(hx, hy, t) < 0.8 and (not shared.danger_at or (shared.danger_at(hx, hy) or 0) < 0.8) then
 		if swinging then return true end
 		if ready then
-			local issued, _, redirected = ext.swing_order(hero, drain.npc, t, point)
+			local issued, _, redirected = ext.swing_order(hero, finish.npc, t, point)
 			if issued == true and not redirected then
-				run.swing = {target = drain.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, drain.npc) + point + 0.05}
-				ext.swing_note(hero, drain.npc, t)
-				run.last_shot, run.breakout = t, nil
-				set_task("fight", "interrupt_drain")
-				log("interrupt drain", drain.name, "hp", Entity.GetHealth(drain.npc), "d", math.floor(fight.dist(hx, hy, drain.x, drain.y)))
+				run.breakout = nil
+				set_task("fight", drain and "interrupt_drain" or "finish_elite")
+				log(drain and "interrupt drain" or "elite finish", finish.name, "hp", Entity.GetHealth(finish.npc), "d", math.floor(fight.dist(hx, hy, finish.x, finish.y)))
 				return true
 			end
 		end

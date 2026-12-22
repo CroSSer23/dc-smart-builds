@@ -346,10 +346,61 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 end
 
 function ext.swing_order(hero, npc, t, point, units)
-	if fight.kk_ship_pending(hero, TAG) then return false end
-	if units and run.cleave and not shared.dc_dodger_pending and t >= (shared.dodge_until or 0)
-		and fight.cast_tide(hero, npc, units, TAG, spell_user_enabled, point, false) then return true, nil, false end
-	return order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc)
+	if fight.largo_active(hero) or fight.kk_ship_pending(hero, TAG) then return false end
+	local pending = shared.dc_dodger_pending
+	if pending and (type(pending) ~= "table" or (pending.free_window or 0) < face_time(hero, npc) + point + 0.05) then return false end
+	if units and run.cleave and not pending and t >= (shared.dodge_until or 0)
+		and fight.cast_tide(hero, npc, units, TAG, spell_user_enabled, point, false) then
+		ext.swing_set(hero, npc, t, point)
+		return true, nil, false
+	end
+	local issued, at, redirected, reason = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc)
+	if reason == "blocked" and units then
+		local pos = Entity.GetAbsOrigin(hero)
+		local reach = math.max(1, (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0) - 8)
+		local alt
+		for _, u in ipairs(units) do
+			if u.npc and u.npc ~= npc and u.visible ~= false and not u.decoy then
+				local d = fight.dist(pos.x, pos.y, u.x, u.y)
+				if d <= reach and clear_line(pos, Vector(u.x, u.y, pos.z)) then alt, reach = u.npc, d end
+			end
+		end
+		if alt then
+			npc = alt
+			issued, at, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc)
+		end
+	end
+	if issued == "kept" then return true, at, false end
+	if issued == true and not redirected then ext.swing_set(hero, npc, t, point) else run.swing = nil end
+	return issued, at, redirected
+end
+
+function ext.swing_set(hero, npc, t, point)
+	local guarded = NPC.GetUnitName(npc) == "npc_dota_lich_ice_spire" or NPC.IsBoss(npc)
+	local ack = t + face_time(hero, npc) + (guarded and math.min(0.34, point + 0.07) or 0.18)
+	run.swing = {target = npc, t = t, in_range = true, ack = ack, release = ack + point}
+	run.last_shot, run.last_move = t, nil
+	ext.swing_note(hero, npc, t)
+	if run.snap_physical then run.snap_target = npc end
+end
+
+function ext.attack_clock(hero, t, hx, hy, range, spa)
+	local anim, swing = run.anim, run.swing
+	local swinging = anim and t < anim.t + anim.point + 0.03
+	if not swinging and type(ZHelpers) == "table" and type(ZHelpers.get_attack_phase_left_time) == "function" then
+		local ok, left = pcall(ZHelpers.get_attack_phase_left_time, hero)
+		swinging = ok and type(left) == "number" and left > 0 and left < 1.5
+	end
+	if swing then
+		local st = swing.target
+		if (not anim or anim.t < swing.t) and t < swing.release and (t < (swing.ack or swing.release - attack_point(hero)) or NPC.IsAttacking(hero))
+			and st and Entity.IsEntity(st) and Entity.IsAlive(st) and not Entity.IsDormant(st) then
+			local p = Entity.GetAbsOrigin(st)
+			if p and fight.dist(hx, hy, p.x, p.y) <= range + (NPC.GetHullRadius(st) or 24) + 95 then return true, false end
+		end
+		run.swing = nil
+	end
+	return swinging, not anim or t >= anim.t + spa - 0.05
 end
 
 function ext.swing_note(hero, npc, t)
@@ -362,10 +413,7 @@ function ext.tide_swing(hero, npc, t, point, units)
 	if pending and (type(pending) ~= "table" or (pending.free_window or 0) < face_time(hero, npc) + point + 0.05) then return false end
 	if not (run.cleave and not pending and t >= (shared.dodge_until or 0)
 		and fight.cast_tide(hero, npc, units, TAG, spell_user_enabled, point, true)) then return false end
-	run.swing = {target = npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, npc) + point + 0.05}
-	run.last_shot, run.last_move = t, nil
-	ext.swing_note(hero, npc, t)
-	if run.snap_physical then run.snap_target = npc end
+	ext.swing_set(hero, npc, t, point)
 	return true
 end
 

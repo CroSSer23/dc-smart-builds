@@ -40,7 +40,8 @@ local function kunkka_env(o)
 		GameRules = {GetGameTime = function() return clock.t end},
 		Enum = {ModifierState = {MODIFIER_STATE_ROOTED = 1, MODIFIER_STATE_SILENCED = 2, MODIFIER_STATE_HEXED = 3, MODIFIER_STATE_DISARMED = 4}},
 		NPC = {IsStunned = no, HasState = no, IsChannellingAbility = no, IsAttacking = no, IsRunning = no, HasModifier = no,
-			GetMoveSpeed = function() return 300 end, GetAttackRange = function() return 150 end, GetAttackRangeBonus = zero, GetMana = function() return 999 end},
+			GetMoveSpeed = function() return 300 end, GetAttackRange = function() return 150 end, GetAttackRangeBonus = zero, GetMana = function() return 999 end,
+			GetUnitName = function(u) return u end, IsBoss = no},
 		Entity = {IsAlive = yes, IsDormant = no, GetTeamNum = function(u) return u == "hero" and 2 or 3 end, GetAbsOrigin = function() return vec(0, 0) end},
 		Ability = {GetCooldown = function(ab) return cd[ab] or 0 end, GetCastPoint = function(ab) return ab == "ship" and 0.3 or 0.4 end,
 			GetManaCost = function() return 50 end, GetLevel = function() return 2 end, IsCastable = yes,
@@ -276,8 +277,8 @@ local function ship_paths(env)
 	env.Entity.GetHealth = function() return 500 end
 	env.fight_step = no
 	env.plates = {}
-	local drain = fragment("	if drain and t >= (shared.dodge_until or 0) and hp >= 0.35", "	local left = phase_left()", env,
-		"\nreturn false end", "return function(hero, drain, t, hp, hx, hy, swinging, ready, point)\n")
+	local drain = fragment("	if finish and t >= (shared.dodge_until or 0) and hp >= 0.35", "	local left = phase_left()", env,
+		"\nreturn false end", "return function(hero, finish, t, hp, hx, hy, swinging, ready, point) local drain = finish\n")
 	fragment("function plates.make_gap(hero, pos, near, t, range, ready, swinging)", "\nend\n", env, "\nend")
 	return drain
 end
