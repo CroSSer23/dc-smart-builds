@@ -150,21 +150,7 @@ function B.block_auto_card(aug, host)
 	return false
 end
 
-function B.orb_affix(aug)
-	if not aug then return nil end
-	local o = B.ORB_AFFIX[B.affix_name(aug) or ""]
-	if o then return o end
-	local k = (aug.ability or ""):lower():match("invoker_(%a+)")
-	return (k == "quas" or k == "wex" or k == "exort") and k or nil
-end
-
-function B.orb_on()
-	return ui.orb_pump ~= nil and ui.orb_pump:Get() == true and hero_key() == "invoker"
-end
-
 local function augment_worth(aug, host, prof, v, state)
-	aug.orb = ((B.autotest or B.orb_on()) and (aug.rarity or 1) >= 0 and B.orb_affix(aug) ~= nil) or nil
-	if aug.orb then aug.fit = "great" return 60000, false, true end
 	local rarity = aug.rarity or 1
 	if rarity < 0 then
 		local loss = 0

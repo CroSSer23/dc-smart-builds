@@ -237,7 +237,6 @@ shop/lives.lua.inc
 shop/locks.lua.inc
 shop/routing.lua.inc
 shop/owned_items.lua.inc
-shop/between_rounds.lua.inc
 shop/orbs.lua.inc
 shop/reroll_controls.lua.inc
 shop/purchase_controls.lua.inc

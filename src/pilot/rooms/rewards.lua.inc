@@ -254,11 +254,6 @@
 	run.chest_watch = nil
 	run.talk_watch = nil
 	run.approach_watch = nil
-	if run.in_airlock and os.clock() < (shared.orb_pump_hold_until or 0) and now() - (run.airlock_at or now()) < 120 then
-		if NPC.IsRunning(hero) then order(ORDER.DOTA_UNIT_ORDER_STOP) end
-		set_task("hold", "orb pump")
-		return true
-	end
 	if wants("StandOnPressurePlate") or run.in_airlock then
 		if stand_on_plate(hero) then return true end
 	end

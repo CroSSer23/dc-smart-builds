@@ -13,7 +13,7 @@ local function scroll_option(entry, prof, v, init_state)
 	entry.needs_active = active
 	entry.extra_charge = kind == "extra_charge"
 	entry.needs_neighbors = amplifier
-	entry.is_curse, entry.orb = is_curse, entry.aug.orb == true and not is_curse
+	entry.is_curse = is_curse
 	entry.tag = inactive and "inactive" or (is_curse and "curse_scroll" or (top_scroll and "top_scroll" or "scroll"))
 	entry.worth = function(state)
 		if inactive or is_curse or not B.scroll_fits(entry, state) then return -9999 end
@@ -142,11 +142,9 @@ local function lto_option(entry, prof, v, is_bot)
 		entry.apply = function() end
 	else
 		local aug_pos, aug_neg, has_great_aug = 0, 0, false
-		entry.orb = nil
 		entry.signature_aug = nil
 		for _, aug in ipairs(entry.augments or {}) do
 			local aw, main, is_great = augment_worth(aug, item, prof, v, nil)
-			if aug.orb then entry.orb = true end
 			if aw > 0 and (main or (aug.rarity or 0) >= 4) then entry.signature_aug = true end
 			if aug.fit == "curse" then entry.aug_fit = "curse" end
 			aug.worth = aw
@@ -158,9 +156,7 @@ local function lto_option(entry, prof, v, is_bot)
 			end
 		end
 		entry.worth = function(state)
-			B.cap_orb = entry.orb and item or nil
 			local gain, _, replaced, _, _, _, mult, tag, is_core = slot_change(item, {}, state, prof, v, entry.price)
-			B.cap_orb = nil
 			entry.aug_credit = nil
 			local lto_ach_r = ACH.is_target_relic(item) and B.count_owned(item) == 0 and aug_neg >= 0
 			local lto_ach_p, lto_ach_sib = nil, 0
@@ -170,7 +166,7 @@ local function lto_option(entry, prof, v, is_bot)
 			entry.is_ach_relic = lto_ach_r
 			entry.is_ach_relic_part = lto_ach_p ~= nil
 			entry.tag, entry.mult, entry.is_core = lto_ach_r and "lto:ach_relic" or ("lto:" .. (tag or "")), mult, is_core
-			if mult < ((lto_ach_r or entry.orb) and 0.0 or (lto_ach_p and 0.35 or 0.76)) then return gain + aug_neg * 1.65, replaced end
+			if mult < (lto_ach_r and 0.0 or (lto_ach_p and 0.35 or 0.76)) then return gain + aug_neg * 1.65, replaced end
 			if aug_neg < 0 and not is_core and mult < 1.15 then
 				return gain + aug_pos * 0.45 + aug_neg * 1.95 - 450, replaced
 			end

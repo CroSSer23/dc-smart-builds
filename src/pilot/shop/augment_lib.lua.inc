@@ -189,6 +189,10 @@ do
 				local mgr = resolve_handle(h, handle_index(h))
 				if not mgr then return end
 				local rows = type(mgr) == "table" and mgr.m_vecItemState or Entity.GetField(mgr, "m_vecItemState")
+				if not B.affix_rows_logged then
+					B.affix_rows_logged = true
+					Log.Write("[Build] Affix manager item state type: " .. type(rows))
+				end
 				local n, offset = vector(rows, 256)
 				for i = 0, math.min(n or 0, 256) - 1 do
 					pcall(read_item, mgr, i, by_item, slotted, counts, ids, offset and rows[i + offset])

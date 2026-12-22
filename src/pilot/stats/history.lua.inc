@@ -43,7 +43,7 @@ local function cfg_print()
 	if text ~= cfg_text then
 		local parts, ok_d, all = {}, pcall(json.decode, json, text)
 		local live = {}
-		for _, k in ipairs({"main", "fight", "shop", "pick", "service", "goals", "tricks"}) do
+		for _, k in ipairs({"main", "fight", "shop", "pick", "service", "goals"}) do
 			if menu[k] then live[menu[k]] = true end
 		end
 		if ok_d and type(all) == "table" then

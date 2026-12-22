@@ -108,7 +108,7 @@ check("item 2: Splashy takes only a +10 primary / -5 secondary trade", function(
 	local B = {block_auto_affix = no, curse_id = no, kunkka_sabre = no, socket_host = yes}
 	local env = {B = B, ITEM_DATA = ITEM_DATA, upper = string.upper}
 	aug_lib(env)
-	fragment("function B.splashy_trade(blob)", "\nfunction B.orb_affix(aug)", env)
+	fragment("function B.splashy_trade(blob)", "\nlocal function augment_worth(", env)
 	local swap, gain, loss, small = B.splashy_trade("Splash +10 Strength -5 Agility")
 	assert(swap and gain == "str" and loss == "agi" and small, "trade not parsed")
 	assert(not B.block_auto_card({title = "Splash", lines = {"+10 Strength -5 Agility"}}), "safe trade blocked")

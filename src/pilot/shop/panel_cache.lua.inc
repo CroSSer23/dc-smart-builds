@@ -336,7 +336,9 @@ local function read_augment(details)
 			if ln:find("^%s*%-") or ln:find("%s%-%d") then
 				if is_cd or is_dmg_taken then pos_lines = pos_lines + 1 else neg_lines = neg_lines + 1 end
 			elseif ln:find("^%s*%+") or ln:find("%s%+%d") then
-				if is_dmg_taken or ul:find("COOLDOWN", 1, true) or ul:find("ПЕРЕЗАР", 1, true) then
+				local reduced = ul:find("REDUCTION", 1, true) or ul:find("СОКРАЩ", 1, true)
+					or ul:find("УМЕНЬШ", 1, true) or ul:find("СНИЖЕН", 1, true)
+				if not reduced and (is_dmg_taken or ul:find("COOLDOWN", 1, true) or ul:find("ПЕРЕЗАР", 1, true)) then
 					neg_lines = neg_lines + 1
 				else
 					pos_lines = pos_lines + 1

@@ -29,24 +29,10 @@ function B.cancel_tool()
 end
 
 function build.OnUpdate()
-	local p = B.orb_probe
-	if p and not (ui.enable:Get() and in_mode()) then
-		if p.phase ~= "restore" then p.phase, p.at = "restore", 0 end
-		B.orb_probe_step(os.clock())
-	end
 	local cheats_on = ui.local_cheats and ui.local_cheats:Get() or false
 	if cheats_on ~= B.cheats_state then
 		if cheats_on or B.cheats_state ~= nil then B.local_cheats_apply(cheats_on) end
 		B.cheats_state = cheats_on
-	end
-	if ui.orb_probe_req or ui.orb_auto_req then
-		if not in_mode() then
-			ui.orb_probe_req, ui.orb_auto_req = nil, nil
-			Log.Write("[OrbProbe] не карта Dark Carnival (camp), кнопка пропущена")
-		elseif not ui.enable:Get() then
-			pcall(ui.enable.Set, ui.enable, true)
-			Log.Write("[OrbProbe] Подсказки были выключены, включил для пробы")
-		end
 	end
 	if ui.unlock_req then ui.unlock_req = nil B.unlock_parts(true) end
 	B.unlock_parts(not ui.enable:Get() or not in_mode())
@@ -61,13 +47,8 @@ function build.OnUpdate()
 	end
 	local active_b = buyer.tool_job ~= nil or dialog ~= nil or buyer.socket ~= nil or B.close_grid_plan ~= nil
 	if t_upd < (B._upd_next or 0) then return end
-	B._upd_next = t_upd + (B.orb_probe and 0 or active_b and 0.08 or 0.14)
+	B._upd_next = t_upd + (active_b and 0.08 or 0.14)
 	shop.profile_enabled = ui.profile:Get()
-	if ui.orb_probe_req then ui.orb_probe_req = nil; if not B.orb_probe then B.orb_probe_start(math.floor(ui.orb_cycles:Get()), ui.orb_delay:Get() / 1000) end end
-	if ui.orb_auto_req then ui.orb_auto_req = nil; B.autotest_start(math.floor(ui.orb_cycles:Get())) end
-	B.autotest_tick(t_upd)
-	B.orb_pump_tick(t_upd)
-	if B.orb_probe_step(t_upd) then return end
 	recover_dialog()
 	update_sockets()
 	local is_shop = shop_open()
@@ -314,14 +295,8 @@ end
 function build.OnGameEnd()
 	B.wr_end("unverified")
 	B.cancel_tool()
-	if B.autotest then
-		pcall(Engine.ExecuteCommand, "host_timescale 1")
-		B.autotest_end("autotest: конец игры, стоп, host_timescale 1")
-	end
-	B.orb_probe, B.cheats_state, B.extract_locks = nil, nil, nil
+	B.cheats_state, B.extract_locks = nil, nil
 	B.room, B.cs_at = nil, nil
-	B.orb_pump_total, B.orb_pump_cache, B.orb_pump_next, B.orb_pump_full_warn, B._dc_hud = nil, nil, nil, nil, nil
-	B.orb_pump_lost, B.orb_pump_lost_at, B.orb_pump_nogain = nil, nil, nil
 	B._ally_aura_c, B._run_vec_c = nil, nil
 	B.income, B.departure, B.route, B._pair_log = nil, nil, nil, nil
 	dialog, shop.offers, shop.picked, shop.save_target, shop.state, shop.view = nil, {}, nil, nil, nil, nil
@@ -362,7 +337,7 @@ function build.OnGameEnd()
 		end
 	end
 	B.craft_fail = cf
-	B.filled_socks, B.loose_fail, B.sock_hide_until = nil, nil, nil
+	B.filled_socks, B.loose_fail, B.sock_hide_until, B.affix_rows_logged = nil, nil, nil, nil
 	buyer.sale, buyer.sale_blocked = nil, nil
 	B.crafted_items = buyer.crafted_items
 	B._gm, B._plan_pref_hk, B._plan_prefs = nil, nil, nil

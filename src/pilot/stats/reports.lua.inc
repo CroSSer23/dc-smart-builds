@@ -51,7 +51,7 @@ local function read_log()
 		if size > TAIL then raw = raw:gsub("^[^\n]*\n", "", 1) end
 		f:close()
 	end
-	local own = {"[CarnivalPilot", "[Build", "[SelfPlay", "[Self-Play]", "[DCAutoplay]", "[DCQueue]", "[DC-", "[Stats]", "[dump]", "[bdump]", "[OrbProbe]", "[OrbPump]", "[LocalTest]"}
+	local own = {"[CarnivalPilot", "[Build", "[SelfPlay", "[Self-Play]", "[DCAutoplay]", "[DCQueue]", "[DC-", "[Stats]", "[dump]", "[bdump]", "[LocalTest]"}
 	local out, skip = {}, true
 	for line in raw:gmatch("[^\n]*") do
 		if line:find("[script='", 1, true) then

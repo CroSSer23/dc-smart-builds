@@ -30,20 +30,6 @@ local function inventory_state(prof, v)
 		B._emp_ermacor, state.ermacor_sockets = ermacor, ermacor
 		B._emp_amplifier, state.amplifier_sockets = amplifier, amplifier
 		state.empty_sockets, state.charge_sockets, state.sockets_known = emp, charge, known
-		B._emp_view = gview
-	end
-	local gview = B.orb_on() and B._emp_view or nil
-	if gview and gview.cells then
-		for _, cell in ipairs(gview.cells) do
-			if (cell.slot or 9) <= 5 then
-				for _, sock in ipairs(cell.sockets or {}) do
-					if not sock.empty and B.orb_affix(sock) then
-						state.orb_slots = state.orb_slots or {}
-						state.orb_slots[cell.slot] = true
-					end
-				end
-			end
-		end
 	end
 	local seen = {}
 	for _, r in ipairs(raw_slots) do
@@ -62,7 +48,7 @@ local function inventory_state(prof, v)
 			cost = r.cost,
 			base = bw,
 			mult = mult,
-			value = bw * math.max(mult, 0.35) + ((state.orb_slots and state.orb_slots[r.slot]) and 60000 or 0),
+			value = bw * math.max(mult, 0.35),
 			boots = d and d.boots == true or false,
 			survival = B.SURVIVAL[name] == true,
 			raw = B.is_semi_component(name),
@@ -74,7 +60,7 @@ local function inventory_state(prof, v)
 		end
 	end
 	state.free = 6 - #state.equipped
-	state.bp_free = math.max(0, 3 - #state.backpack - (B.orb_on() and 1 or 0))
+	state.bp_free = math.max(0, 3 - #state.backpack)
 	return state
 end
 
@@ -141,7 +127,7 @@ local function slot_change(item, consumed, state, prof, v, fallback_cost, is_pin
 	local guided_tight = (c_parent ~= nil and c_depth == 1) or (c_pair ~= nil and (pair_miss or 99) <= 1)
 	local is_ach_r = ACH.is_target_relic(item) and B.count_owned(item) == 0
 	local ach_rp, ach_rp_sib = B.target_relic_part(item, state.counts)
-	if not is_ach_r and not B.cap_allows(item, used_n, state, is_core, c, c_pair ~= nil, is_pinned, v, B.cap_orb == item) then
+	if not is_ach_r and not B.cap_allows(item, used_n, state, is_core, c, c_pair ~= nil, is_pinned, v) then
 		return -9999, bw * mult, nil, used_eq, used_bp, nil, mult, tag .. "+cap", is_core, used_n
 	end
 
@@ -321,7 +307,7 @@ local function place_purchase(item, state, fallback_cost, worth, mult, used_eq, 
 	target[#target + 1] = entry
 	state.counts[item] = (state.counts[item] or 0) + 1
 	state.equipped, state.backpack = kept_eq, kept_bp
-	state.free, state.bp_free = 6 - #kept_eq, math.max(0, 3 - #kept_bp - (B.orb_on() and 1 or 0))
+	state.free, state.bp_free = 6 - #kept_eq, math.max(0, 3 - #kept_bp)
 	state.cap_items, state.real_items, state.surv_owned = 0, 0, 0
 	for _, e in ipairs(kept_eq) do B.count_equipped(state, e.name, e.cost) end
 	return true

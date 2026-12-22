@@ -159,6 +159,11 @@ local function next_skill(hero)
 		if call then return call, "plan" end
 	end
 
+	if ui.ported_extra:Get() then
+		local op_ab, op_tag = plates.skill_open(hero, (hkey:gsub("_dc$", "")), h_lvl, t)
+		if op_ab then return op_ab, op_tag end
+	end
+
 	local view = STATS and STATS.view and STATS.view(npc_name) or nil
 	local sorder = view and view.data and view.data.skill_order
 	if type(sorder) == "table" and #sorder > 0 then
@@ -217,11 +222,6 @@ local function next_skill(hero)
 		if brain_pick then
 			return brain_pick, "brain"
 		end
-	end
-
-	if ui.ported_extra:Get() then
-		local op_ab, op_tag = plates.skill_open(hero, (hkey:gsub("_dc$", "")), h_lvl, t)
-		if op_ab then return op_ab, op_tag end
 	end
 
 	local plan = HERO_PLAN[hkey]

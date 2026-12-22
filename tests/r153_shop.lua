@@ -153,7 +153,7 @@ case("signature augment producers", function()
 	local lenv = {entry = entry, item = "item_heart", augment_worth = aw, aug_pos = 0, aug_neg = 0, has_great_aug = false}
 	local function lto_run(list)
 		entry.augments = list
-		fragment("\t\tentry.orb = nil\n", "\t\tentry.worth = function(state)\n\t\t\tB.cap_orb = entry.orb and item or nil", lenv)
+		fragment("\t\tentry.signature_aug = nil\n", "\t\tentry.worth = function(state)\n", lenv)
 		return entry.signature_aug
 	end
 	assert(not lto_run({weak}), "stale offer flag kept")
