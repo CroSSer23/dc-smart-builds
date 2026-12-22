@@ -43,14 +43,13 @@ function hb.reset()
 	hb.chan_stop_t = -99
 	hb.arctic_ff_t = -99
 	hb.clone_micro_t = -99
-	fight.clone_micro_t = -99
 	hb.clone_atk_t = -99
 	hb.summon_micro_t = -99
 	hb.ship, hb.kk_pending, hb.marci_lift, hb.shell, hb.void_pull, hb.tmad, hb.tazer_buff = nil, nil, nil, nil, nil, nil, nil
 	hb.medic_windup_t, hb.leap_t, hb.zones, hb.gyro_mis, hb.gyro_flak, hb.oracle_edict = nil, nil, nil, nil, nil, nil
 	hb.sb_ward_check, hb.sb_ward_at, hb.axe_rotor, hb.axe_drum, hb.tide_hit = nil, nil, nil, nil, nil
 	hb.axe_gather = nil
-	hb.tc_next, hb.tc_esc, hb.aw_field, hb.aw_tick_t, hb.bul_t = nil, nil, nil, nil, nil
+	hb.tc_next, hb.tc_esc, hb.aw_tick_t, hb.bul_t = nil, nil, nil, nil
 	hb.cm_field, hb.cm_clone, hb.cm_observe, hb.cm_team = nil, nil, nil, nil
 	hb.spear, hb.troll_hatchet_t, hb.support_samples, hb.summon_target = nil, nil, nil, {}
 	fight.void_phase, fight.lc_arena = nil, nil
