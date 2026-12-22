@@ -4,7 +4,8 @@ local function scroll_option(entry, prof, v, init_state)
 	local w, main_s, top_scroll = augment_worth(entry.aug, nil, prof, v, init_state)
 	local aid = B.affix_name(entry.aug) or entry.aug.ability or ""
 	local inactive = B.inactive_affix(aid)
-	entry.needs_active = aid:find("active_bonus", 1, true) ~= nil or aid:find("extra_charge", 1, true) ~= nil
+	entry.extra_charge = aid:find("extra_charge", 1, true) ~= nil
+	entry.needs_active = aid:find("active_bonus", 1, true) ~= nil or entry.extra_charge
 	local s_tier = not is_curse and not inactive and B.scroll_s_tier(entry.aug, v, top_scroll, main_s)
 	if is_curse then w = math.min(w or -1500, -1500); top_scroll = false end
 	entry.aug.worth = w
@@ -22,9 +23,13 @@ local function scroll_option(entry, prof, v, init_state)
 	end
 	entry.worth = function(state)
 		local off = inactive and not (rkey and state and state.relics and state.relics[rkey] and not B.skip_souvenir(rkey))
-		if is_curse or off or (entry.needs_active and state and B.charge_room(state, aid) <= 0) then return -9999 end
+		if is_curse or off or (entry.needs_active and not (state and B.charge_room(state, aid) > 0)) then return -9999 end
 		local w = inactive and w_on or w
 		if state and #state.equipped == 0 then return 0 end
+		if state and (state.sabre_socket or 0) > 0 then
+			if entry.extra_charge then return w end
+			if (state.empty_sockets or 0) <= 1 then return -9999 end
+		end
 		local emp = state and (state.empty_sockets or 0) or 0
 		local phase = B.build_phase(state, v)
 		local rem_gold = (state and state.money) or 0
@@ -65,7 +70,9 @@ local function scroll_option(entry, prof, v, init_state)
 	end
 	entry.apply = function(state)
 		if state and (state.empty_sockets or 0) > 0 then
-			if entry.needs_active then
+			if entry.extra_charge and state.charge_sockets ~= nil and (state.sabre_socket or 0) > 0 then
+				state.sabre_socket = 0
+			elseif entry.needs_active then
 				if select(2, B.charge_room(state, aid)) > 0 then state.ermacor_used = (state.ermacor_used or 0) + 1 else state.charge_used = (state.charge_used or 0) + 1 end
 			end
 			state.empty_sockets = state.empty_sockets - 1

@@ -111,6 +111,13 @@ function B.wr_dispatch(pick, way, forced_part)
 		net.send("dark_carnival_purchase_life", {})
 		return true, nil
 	elseif pick.kind == "scroll" and pick.index ~= nil then
+		if pick.needs_active then
+			B._inv_grid_c = nil
+			if not B.scroll_fits(pick, inventory_state(shop.prof, shop.view)) then
+				Log.Write("[Build] Пропуск свитка: нет свободного гнезда в активном предмете")
+				return false, "нет свободного гнезда в активном предмете"
+			end
+		end
 		local job = {before = affix_set(), until_t = os.clock() + 2.8, aug = pick.aug}
 		if click_panel() then buyer.socket = job return true, nil end
 		local ok, sent = pcall(net.send, "dark_carnival_purchase_enchantment_scroll", {{"purchase_index", pick.index}})
