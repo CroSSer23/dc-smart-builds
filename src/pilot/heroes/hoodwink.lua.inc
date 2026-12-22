@@ -303,6 +303,17 @@ function hb.hoodwink(hero, ctx, allow_fn)
 	if can_shoot and not lens then return hw_fn.shoot(hero, ctx, s, ss, t, false) end
 	return false
 end
+function hw_fn.prey(hero, pos, shot, units, t)
+	local rows = {}
+	for _, u in ipairs(units) do
+		local eta = math.max(0, shot.full - t) + dist(pos.x, pos.y, u.x, u.y) / shot.speed
+		if hw_fn.live(u) and (u.npc == shot.target or (fight.captain_prey(u) and hb.magic_finish(hero, u, shot.damage, eta))) then
+			rows[#rows + 1] = u
+		end
+	end
+	local n = shot.target
+	return (#rows > 0 or (n and Entities.Contains(n) and Entity.IsAlive(n))) and rows or nil
+end
 function hw_fn.aim(hero, pos, shot, units, t)
 	local best, pick, x, y
 	local remaining = math.min(0.55, math.max(0, shot.full - t))
@@ -392,7 +403,7 @@ function hw_fn.enough(hero, pos, shot, units, t)
 		local cap = hw_fn.captain(u)
 		local major = cap or u.hero or u.big
 		local regen = NPC.GetHealthRegen and NPC.GetHealthRegen(u.npc) or 0
-		local hp = math.max(u.hp or 0, Entity.GetHealth(u.npc)) + math.max(0, regen) * hit.flight
+		local hp = math.max(u.hp or 0, Entity.GetHealth(u.npc)) + math.max(0, regen) * hit.flight + hb.barriers(u.npc, true)
 		local lethal = hb.magic_hit(hero, u, raw * (major and 1 or 0.5)) >= math.ceil(hp)
 		if u.npc == shot.target then
 			found = lethal
@@ -478,19 +489,29 @@ function fight.hw_charge(hero, t, tag, allow_fn, danger)
 		end
 	end
 	local pos = Entity.GetAbsOrigin(hero)
-	if t >= shot.full then
+	if t < (shot.poll or 0) and (shot.sure or t < shot.full) then return true end
+	local units, prey
+	if shot.sure then
+		units = fight.enemies(hero, pos, shot.range + 100)
+		prey = hw_fn.prey(hero, pos, shot, units, t)
+		if not prey then
+			s.shot = nil
+			return false
+		end
+		if shot.poll and t - shot.poll > 0.25 then shot.restore, shot.turn_until = true, t + 0.4 end
+	end
+	if t >= shot.full and (not prey or (#prey > 0 and t >= (shot.turn_until or 0))) then
 		hb.hoodwink_release(hero, pos, t, tag, shot.push, false, 1, "full")
 		return true
 	end
-	if t < (shot.poll or 0) then return true end
 	shot.poll = t + 0.075
 	local hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
 	local unsafe = danger and (danger(pos.x, pos.y) or 0) > 0
 	if hb.hoodwink_release(hero, pos, t, tag, shot.push, unsafe, hp) then return true end
 	if unsafe or hp < 0.34 or t < (shot.next_cast or 0) or NPC.IsStunned(hero)
 		or NPC.HasState(hero, SILENCED) then return true end
-	local units = fight.enemies(hero, pos, shot.range + 100)
-	hw_fn.aim(hero, pos, shot, units, t)
+	units = units or fight.enemies(hero, pos, shot.range + 100)
+	hw_fn.aim(hero, pos, shot, prey or units, t)
 	if hw_fn.enough(hero, pos, shot, units, t) then
 		hb.hoodwink_release(hero, pos, t, tag, shot.push, false, 1, "lethal")
 		return true

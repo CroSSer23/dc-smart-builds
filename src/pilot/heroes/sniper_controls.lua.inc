@@ -72,6 +72,7 @@ end
 
 function sniper.OnUpdate()
 	if shared.halted then charging = false return end
+	if shared.player_driving and shared.player_driving(Heroes.GetLocal()) then return end
 	local t = os.clock()
 	if charging then
 		local owner = Heroes.GetLocal()

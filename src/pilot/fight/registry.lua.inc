@@ -320,12 +320,12 @@ function hb.magic_hit(hero, u, raw)
 	if math.abs(amp) > 1 then amp = amp / 100 end
 	return math.floor(raw * math.max(0, 1 + amp) * (1 - mr))
 end
-function hb.barriers(npc)
+function hb.barriers(npc, magic_only)
 	if not NPC.GetBarriers then return 0 end
 	local ok, bar = pcall(NPC.GetBarriers, npc)
 	if not ok then return math.huge end
 	local sum = 0
-	for _, kind in ipairs({"physical", "magic", "all"}) do
+	for _, kind in ipairs(magic_only and {"magic", "all"} or {"physical", "magic", "all"}) do
 		local b = type(bar) == "table" and bar[kind]
 		sum = sum + (b and tonumber(b.current) or 0)
 	end
@@ -358,13 +358,5 @@ function hb.magic_finish(hero, u, raw, eta)
 	if not hp or hp <= 0 or raw <= 0 or fight.expected_health(u, hp, GameRules.GetGameTime(), eta) <= 0 then return false end
 	local need = math.max(hp, u.hp or 0) + math.max(0, NPC.GetHealthRegen and NPC.GetHealthRegen(u.npc) or 0) * eta
 	local dealt = hb.magic_hit(hero, u, raw)
-	if need > dealt then return false end
-	if NPC.GetBarriers then
-		local ok, bar = pcall(NPC.GetBarriers, u.npc)
-		if not ok then return false end
-		if type(bar) == "table" then
-			need = need + (bar.magic and tonumber(bar.magic.current) or 0) + (bar.all and tonumber(bar.all.current) or 0)
-		end
-	end
-	return need <= dealt
+	return need <= dealt and need + hb.barriers(u.npc, true) <= dealt
 end
