@@ -361,18 +361,16 @@ function B.scroll_s_tier(aug, v, top, main)
 end
 
 function B.charge_room(state, id)
-	local n, erm = 0, 0
+	local erm = 0
 	for _, e in ipairs(state.equipped or {}) do
 		local d = ITEM_DATA[e.name]
-		if ((d and d.act and not B.TOGGLE_ONLY_ACT[e.name]) or (e.name == "item_echo_sabre" and B.kunkka_sabre())) and (e.cost or 0) >= 1800 then n = n + 1
-		elseif id and d and d.act and B.active_affix(e.name, id) and (e.cost or 0) >= 1800 then erm = erm + 1 end
+		local act = (d and d.act and not B.TOGGLE_ONLY_ACT[e.name]) or (e.name == "item_echo_sabre" and B.kunkka_sabre())
+		if not act and id and d and d.act and B.active_affix(e.name, id) and (e.cost or 0) >= 1800 then erm = erm + 1 end
 	end
-	erm = math.max(0, math.min(erm, state.ermacor_sockets or erm) - (state.ermacor_used or 0))
-	if state.charge_sockets ~= nil then
-		local free = math.max(0, math.min(state.charge_sockets - (state.charge_used or 0), state.empty_sockets or state.charge_sockets))
-		return free + ((id and id:find("extra_charge", 1, true)) and (state.sabre_socket or 0) or 0) + erm, erm
-	end
-	return math.max(0, n - (state.charge_used or 0)) + erm, erm
+	erm = math.max(0, math.min(erm, state.ermacor_sockets or 0) - (state.ermacor_used or 0))
+	local charge = state.charge_sockets or 0
+	local free = math.max(0, math.min(charge - (state.charge_used or 0), state.empty_sockets or charge))
+	return free + ((id and id:find("extra_charge", 1, true)) and (state.sabre_socket or 0) or 0) + erm, erm
 end
 
 function B.scroll_fits(entry, state)

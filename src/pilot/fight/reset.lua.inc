@@ -15,7 +15,7 @@ function fight.refresh_followup(ctx, ab)
 end
 
 local function refresh_worth(hero, item, ctx)
-	local left = fight.order_mana(hero) - (item and Ability.GetManaCost(item) or 0)
+	local left = fight.order_mana(hero, ctx) - (item and Ability.GetManaCost(item) or 0)
 	for i = 0, 5 do
 		local ab = NPC.GetAbilityByIndex(hero, i)
 		if ab and Entities.Contains(ab) and fight.is_ab(ab) and Ability.IsUltimate(ab) and Ability.GetLevel(ab) > 0

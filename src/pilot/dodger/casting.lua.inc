@@ -20,7 +20,6 @@ end
 
 local forward_escapes = {
 	{"item_dc_force_boots","push_length"}, {"item_force_boots","push_length"},
-	{"slark_pounce","pounce_distance"}, {"slark_pounce_dc","pounce_distance"},
 }
 
 local function cookie_value(ab, key, fallback)
@@ -134,7 +133,7 @@ local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
 			for i=1,#forward_escapes do
 				local name,key = table.unpack(forward_escapes[i])
 				local ab
-				if i <= 2 then if items_allowed then ab = NPC.GetItem(hero,name,false) end else ab = NPC.GetAbility(hero,name) end
+				if items_allowed then ab = NPC.GetItem(hero,name,false) end
 				if can_cast_ab(ab,mana,t) and not D.ward_fatal(hero,ab) then
 					local d = cookie_value(ab,key)
 					if d then

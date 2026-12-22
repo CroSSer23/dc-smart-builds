@@ -67,7 +67,7 @@ function fight.channel_unsafe(hero)
 	if not fight.brawl and fight.opt_on("dc_channel_guard_ui") then
 		local H = __require("assets.dc_hazard")
 		local t = GameRules.GetGameTime()
-		v = H ~= nil and H.finale_channel_unsafe ~= nil and (H.finale_channel_unsafe(hero, t) or H.lich_channel_unsafe(hero, t) or H.wheel_unresolved(hero, t)) or false
+		v = H ~= nil and H.finale_channel_unsafe ~= nil and (H.finale_channel_unsafe(hero, t) or H.wheel_unresolved(hero, t)) or false
 	end
 	c.f, c.h, c.v = f, hero, v
 	return v

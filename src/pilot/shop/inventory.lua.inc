@@ -23,7 +23,6 @@ local function inventory_state(prof, v)
 		local gview = B.read_grid and B.read_grid(true) or nil
 		local by, _, counts, ids = B.AUG.read_affix_manager(B.game_mode())
 		local emp, charge, known, amplifier, sabre, ermacor = B.AUG.free_sockets(hero, gview, counts, by, ids, ITEM_DATA)
-		if not (gview and gview.cells) and next(counts) == nil then ermacor, charge = nil, nil end
 		B._emp_sock_sig = known and gkey or nil
 		B._emp_until, B._emp_known = os.clock() + 1.5, known
 		B._emp_sock_val, B._emp_charge = emp, charge

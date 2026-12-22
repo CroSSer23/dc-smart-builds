@@ -87,10 +87,15 @@ check("Astral Step refuses a minimum travel beyond its range", function()
 	assert(ok == true and #casts == 1, "control: Astral Step within range not cast")
 end)
 
-check("Force Boots and Pounce check their landing against Roshan", function()
+check("Force Boots check their landing against Roshan; Pounce is not a forward escape", function()
+	for _, allowed in ipairs({false, true}) do
+		local try, casts = escape({abils = {slark_pounce = {name = "slark_pounce", vals = {pounce_distance = 700}}}})
+		local ok = try("hero", HERO, def(nil), Q, {x = 640, y = 0, z = 0, safe = false}, allowed)
+		assert(ok == false and #casts == 0, "Pounce used as a forward escape")
+	end
 	for _, case in ipairs({
 		{key = "items", slot = "item_dc_force_boots", ab = {name = "item_dc_force_boots", vals = {push_length = 600}}, items = true},
-		{key = "abils", slot = "slark_pounce", ab = {name = "slark_pounce", vals = {pounce_distance = 700}}, items = false},
+		{key = "items", slot = "item_force_boots", ab = {name = "item_force_boots", vals = {push_length = 600}}, items = true},
 	}) do
 		local o = {[case.key] = {[case.slot] = case.ab}}
 		local try, casts = escape(o)

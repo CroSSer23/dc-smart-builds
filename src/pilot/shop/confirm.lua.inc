@@ -294,5 +294,3 @@ local function auto_buy()
 		finish_shopping("слишком много отказов")
 		return
 	end
-
-

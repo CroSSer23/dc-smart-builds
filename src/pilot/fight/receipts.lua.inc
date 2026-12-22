@@ -212,7 +212,6 @@ function fight.meteor_cast(item, ctx, range)
 		local q = haz and haz.query and haz.query(hx, hy, t)
 		if q and (q.outside_safe or (q.danger > 0 and q.min_tti <= channel + 0.25)) then return false end
 		if haz and haz.finale_channel_unsafe and haz.finale_channel_unsafe(hero, t) then return false end
-		if haz and haz.lich_channel_unsafe and haz.lich_channel_unsafe(hero, t) then return false end
 		if haz and haz.wheel_unresolved and haz.wheel_unresolved(hero, t) then return false end
 		if not fight.brawl and __require("assets.dc_shared").dc_spotlight_active then return false end
 	end

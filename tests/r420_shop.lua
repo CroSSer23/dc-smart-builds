@@ -90,12 +90,12 @@ end
 
 check("Active Bonus scroll fits Ermacor and leaves the active host for a charge", function()
 	local scroll, B = scroll_env()
-	local st = {equipped = {{name = "item_treads_of_ermacor", cost = 5400}}, empty_sockets = 3, money = 9000}
+	local st = {equipped = {{name = "item_treads_of_ermacor", cost = 5400}}, empty_sockets = 3, ermacor_sockets = 1, charge_sockets = 0, money = 9000}
 	assert(B.charge_room(st, "item_dark_carnival_affix_item_active_bonus") == 1, "Ermacor gave no Active Bonus room")
 	assert(B.charge_room(st, "item_dark_carnival_affix_item_extra_charge") <= 0, "negative: Ermacor gave extra charge room")
 	assert(scroll("item_active_bonus").worth(st) > 0, "Active Bonus scroll blocked with only Ermacor")
 	assert(scroll("item_extra_charge").worth(st) == -9999, "negative: extra charge scroll allowed with only Ermacor")
-	st = {equipped = {{name = "item_treads_of_ermacor", cost = 5400}, {name = "item_black_king_bar", cost = 4050}}, empty_sockets = 3, money = 9000}
+	st = {equipped = {{name = "item_treads_of_ermacor", cost = 5400}, {name = "item_black_king_bar", cost = 4050}}, empty_sockets = 3, ermacor_sockets = 1, charge_sockets = 1, money = 9000}
 	local bonus = scroll("item_active_bonus")
 	bonus.apply(st)
 	assert(bonus.host == "item_treads_of_ermacor", "Active Bonus planned away from Ermacor: " .. tostring(bonus.host))
@@ -112,7 +112,7 @@ check("Ermacor room counts its free sockets, not the item", function()
 	local st = {equipped = {{name = "item_treads_of_ermacor", cost = 5400}}, empty_sockets = 2, ermacor_sockets = 0}
 	assert(B.charge_room(st, AB) == 0, "full Ermacor still offered an Active Bonus")
 	st.ermacor_sockets = nil
-	assert(B.charge_room(st, AB) == 1, "control: unknown sockets fall back to the item")
+	assert(B.charge_room(st, AB) == 0, "unknown Ermacor sockets fell back to the item (fails closed)")
 	st.ermacor_sockets = 2
 	assert(B.charge_room(st, AB) == 1, "two sockets on one Ermacor counted twice")
 	st.ermacor_used = 1
@@ -128,7 +128,7 @@ check("Ermacor room counts its free sockets, not the item", function()
 	assert(env.state.empty_sockets == 3 and env.state.ermacor_sockets == 1, "Ermacor sockets " .. tostring(env.state.ermacor_sockets))
 	env.state = {empty_sockets = 0}
 	fn(nil)
-	assert(env.state.ermacor_sockets == nil, "negative: unknown grid reported as zero Ermacor sockets")
+	assert(env.state.ermacor_sockets == 0, "unknown grid must report zero Ermacor sockets")
 end)
 
 local function socket_env()

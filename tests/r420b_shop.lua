@@ -127,11 +127,11 @@ check("item 4: ordinary scroll taking the last free socket closes the charge roo
 	assert(B.charge_room(st, "item_dark_carnival_affix_" .. EC) == 0, "charge room outlived the last empty socket")
 end)
 
-check("item 4 control: unknown grid keeps the item fallback", function()
+check("item 4: unknown grid and counts fail closed", function()
 	local env, B = inv_env({[0] = "item_black_king_bar"}, nil)
 	local st = env.inventory_state(PROF, nil)
-	assert(st.charge_sockets == nil, "negative: unknown grid reported as zero charge sockets")
-	assert(B.charge_room(st, "item_dark_carnival_affix_" .. EC) == 1, "fallback to the active item lost")
+	assert(st.charge_sockets == 0, "unknown grid kept charge sockets unknown: " .. tostring(st.charge_sockets))
+	assert(B.charge_room(st, "item_dark_carnival_affix_" .. EC) == 0, "active item counted without a socket snapshot")
 end)
 
 check("item 4: Kunkka sabre socket is only for Extra Charge", function()
