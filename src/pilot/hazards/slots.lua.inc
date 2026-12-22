@@ -61,15 +61,16 @@ local PARTICLE_RULES = {
 	{pat = "cogliacci_whip_aoe",                           sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 360, whip = true, dly = 1.66, ttl = 2.82, dmax = 3100, cp_pos = 1, cp_rad = 3, cp_rad_any = true, ability = "dark_carnival_cogliacci_whip"},
 
 	{pat = "cogliacci_wheel_projectile_linear",            sh = "wheel_proj", t = TIER_LETHAL, dt = "pure", bkb = true, r = 70, w = 70, ttl = 8.5, dmax = 2000, ability = "dark_carnival_cogliacci_wheel_of_wonder"},
-	{pat = "cogliacci_wheel_windup",                       sh = "circle",    t = TIER_LETHAL, dt = "pure",  bkb = true, r = 240, dly = 1.50, exact_tti = true, ttl = 2.4, dmax = 2000},
+	{pat = "cogliacci_wheel_windup",                       sh = "circle", wheel_warning = true,    t = TIER_LETHAL, dt = "pure",  bkb = true, r = 240, dly = 1.50, exact_tti = true, ttl = 2.4, dmax = 2000},
 	{pat = "ringmaster_wheel_aoe",                         sh = "circle",    t = TIER_LETHAL, dt = "pure",  bkb = true, wheel = true, r = 120, dly = 0.0, ttl = 1.4, dmax = 2000, cp_rad = 1},
 
-	{pat = "primal_beast_onslaught_range_finder",          sh = "capsule",   t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, w = 240, d = 1600, dly = 1.15, exact_tti = false, ttl = 2.8, dmax = 3120, cp_end = 1, static_beam = true, enemy_only = true, ally_hero = "primal_beast"},
+	{pat = "primal_beast_onslaught_range_finder",          guarded = true, sh = "capsule",   t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, w = 240, d = 1600, dly = 1.15, exact_tti = false, ttl = 2.8, dmax = 3120, cp_end = 1, static_beam = true, enemy_only = true, ally_hero = "primal_beast"},
 	{pat = "cogliacci_unicycle_spawn",                     sh = "circle",    t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 240, dly = 1.10, ttl = 1.8, dmax = 3120, ability = "dark_carnival_cogliacci_unicycle_move"},
 
 	{pat = "ringmaster_innate_whoopee_cushion",            sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 450, ttl = 16.0, dmax = 1050, cp_rad = 1, ability = "dark_carnival_cogliacci_unicycle_move"},
 	{pat = "whoopee_cloud",                                sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 450, ttl = 16.0, dmax = 1050, cp_rad = 1, ability = "dark_carnival_cogliacci_unicycle_move"},
 
+	{pat = "dragon_slave_trail",                           sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 250, ttl = 3, dmax = 1050, enemy_only = true, ally_hero = "lina", ability = "dark_carnival_morphling_automaton_lina_dragon_slave"},
 	{pat = "cogliacci_bounce_burn",                        sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 215, ttl = 3.8, dmax = 1200, cp_rad = 1, ability = "dark_carnival_cogliacci_bounce_attack"},
 
 	{pat = "cleave_warning",                               sh = "cone",      t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 500, ang = 1.22, dly = 0.50, ttl = 0.9, dmax = 2730, cp_cone_spec = 1, ability = "dark_carnival_sven_automaton_cleaving_strike"},
@@ -84,7 +85,7 @@ local PARTICLE_RULES = {
 	{pat = "icicle_bomb_projectile", icicle_warning=true, sh = "circle",    t = TIER_LETHAL, dt = "magic", r = 655, guarded=true, dly = 0.0, ttl = 2.3, linger = 0.25, dmax = 1350, cp_pos = 5, merge_calldown = true, ability = "dark_carnival_lich_automaton_icicle_bomb"},
 	{pat = "hoodwink_sharpshooter_range_finder",           sh = "capsule",   t = TIER_LETHAL, dt = "magic", w = 135, d = 3000, dly = 1.20, ttl = 4.0, dmax = 2520, cp_end = 1, static_beam = true, enemy_only = true, ally_hero = "hoodwink"},
 
-	{pat = "life_stealer_automaton/melee_swipe",           sh = "cone",      t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 500, ang = 0.70, dly = 0.62, ttl = 0.8, dmax = 460, ability = "dark_carnival_life_stealer_automaton_swipe"},
+	{pat = "life_stealer_automaton/melee_swipe",           sh = "cone",      t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 500, ang = 0.70, dly = 0.35, ttl = 0.8, dmax = 460, ability = "dark_carnival_life_stealer_automaton_swipe"},
 	{pat = "life_stealer_automaton/melee_bash",            sh = "circle",    t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 340, dly = 0.55, ttl = 1.0, dmax = 750},
 
 	{pat = "pugna_netherblast_pre",                        nether_pre = true, sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 250, dly = 1.50, dmax = 475, cp_rad = 1, enemy_only = true, ally_hero = "pugna", ability = "dark_carnival_pugna_automaton_nether_blast"},
@@ -93,7 +94,7 @@ local PARTICLE_RULES = {
 	{pat = "void_spirit_dissimilate_parent_dc",            sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 320, dly = 1.10, ttl = 1.8, dmax = 1100, enemy_only = true, ally_hero = "void_spirit"},
 	{pat = "warlock_upheaval_dc",                          sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 550, ttl = 6.0, dmax = 600, cp_rad = 1, enemy_only = true, ally_hero = "warlock"},
 	{pat = "kunkka_ghost_ship",                            sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 425, dly = 1.60, ttl = 3.0, dmax = 1200, enemy_only = true, ally_hero = "kunkka"},
-	{pat = "morphling_automaton_ion_shell",                sh = "zone",      t = TIER_CHIP,   dt = "magic", r = 360, ttl = 8.0, dmax = 490, follow_ent = true, ability = "dark_carnival_morphling_automaton_dark_seer_ion_shell"},
+	{pat = "morphling_automaton_ion_shell",                sh = "zone",      t = TIER_LETHAL, dt = "magic", r = 360, ttl = 8.0, dmax = 980, guarded = true, ability = "dark_carnival_morphling_automaton_dark_seer_ion_shell"},
 
 	{pat = "aghanim_crystal_attack",                       sh = "circle",    t = TIER_LETHAL, dt = "phys",  cc = true, r = 250, dly = 0.85, ttl = 1.6, dmax = 2550, ability = "dark_carnival_aghanim_crystal_attack"},
 	{pat = "aghanim_shard_channel",                        sh = "circle",    t = TIER_LETHAL, dt = "pure",  r = 350, dly = 1.20, ttl = 3.0, dmax = 2500},
@@ -112,12 +113,15 @@ local PARTICLE_RULES = {
 	{pat = "frog_mystic_bubble_lob",                       sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 275, dly = 0.0, ttl = 1.9, dmax = 1275, cp_pos = 1, merge_calldown = true, ability = "dark_carnival_frog_mystic_bubble_lob"},
 
 	{pat = "undead_bone_ball_start",                       sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 330, dly = 1.45, exact_tti = true, ttl = 1.8, dmax = 640, ability = "dark_carnival_undead_tusk_bone_ball"},
-	{pat = "undead_bone_ball.vpcf",                        sh = "zone",      t = TIER_HEAVY,  dt = "magic", cc = true, r = 220, ttl = 4.2, dmax = 640, cp_rad = 3, cp_rad_any = true, follow_ent = true, ability = "dark_carnival_undead_tusk_bone_ball"},
+	{pat = "undead_bone_ball.vpcf",                        rolling = true, guarded = true, sh = "moving_unit", t = TIER_HEAVY,  dt = "magic", cc = true, r = 220, ttl = 4.2, dmax = 640, cp_rad = 3, cp_rad_any = true, follow_ent = true, ability = "dark_carnival_undead_tusk_bone_ball"},
+	{pat = "undead_bone_ball_proj.vpcf",                      rolling = true, guarded = true, sh = "moving_unit", t = TIER_HEAVY,  dt = "magic", cc = true, r = 220, ttl = 4.2, dmax = 640, cp_rad = 3, cp_rad_any = true, follow_ent = true, ability = "dark_carnival_undead_tusk_bone_ball"},
+	{pat = "giga_frog_rock_throw", landing = "frog", guarded = true, sh = "circle",    t = TIER_LETHAL, dt = "phys",  cc = true, r = 225, dly = 0.95, dmax = 4000, ability = "giga_frog_rock_throw"},
+	{pat = "primal_beast_rock_throw_arc.vpcf", landing = "frog", guarded = true, sh = "circle",    t = TIER_LETHAL, dt = "phys",  cc = true, r = 225, dly = 0.95, dmax = 4000, cp_pos = 1, ability = "giga_frog_rock_throw"},
 	{pat = "slime_launcher_magma_pool",                    sh = "zone",      t = TIER_CHIP,   dt = "phys",  r = 250, ttl = 2.2, dmax = 120, cp_rad = 1, ability = "slime_launcher_area_ignite"},
 	{pat = "slime_launcher_ult_ground_ring",               sh = "circle",    t = TIER_HEAVY,  dt = "phys",  r = 250, dly = 0.85, ttl = 1.8, dmax = 450, cp_rad = 1},
 	{pat = "pie_catapult_arced",                           sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 275, dmax = 750, cp_pos = 1, landing = "pie", ability = "pie_catapult_pie_launch"},
-	{pat = "snail_rock_cluster_arced",                     sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 150, dly = 0.85, ttl = 1.8, dmax = 600, cp_pos = 1, ability = "snail_trebuchet_rock_cluster"},
-	{pat = "snail_rock_arced",                             sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 150, dly = 0.75, ttl = 1.6, dmax = 600, cp_pos = 1, ability = "snail_trebuchet_rock_cluster"},
+	{pat = "snail_rock_cluster_arced",                     landing = "cluster", guarded = true, sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 150, dly = 0.85, ttl = 1.8, dmax = 600, cp_pos = 1, ability = "snail_trebuchet_rock_cluster"},
+	{pat = "snail_rock_arced",                             landing = "rock", guarded = true, sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 150, dly = 0.75, ttl = 1.6, dmax = 600, cp_pos = 1, ability = "snail_trebuchet_rock_cluster"},
 
 	{pat = "tendril_of_beyond_ground",                     sh = "circle",    t = TIER_LETHAL, dt = "phys", bkb = true, cc = true, r = 175, dly = 1.20, ttl = 2.0, dmax = 900, guarded = true, cp_rad = 1, ability = "dark_carnival_tendril_of_beyond_strike"},
 	{pat = "tendril_of_beyond_strike",                     sh = "circle",    t = TIER_LETHAL, dt = "phys", bkb = true, cc = true, r = 175, dly = 0.35, ttl = 1.0, dmax = 900, guarded = true, cp_pos = 1, ability = "dark_carnival_tendril_of_beyond_strike"},
@@ -131,9 +135,9 @@ local PARTICLE_RULES = {
 	{pat = "sun_strike_team",                              sh = "circle",    t = TIER_LETHAL, dt = "pure",  bkb = true, r = 200, dly = 1.65, exact_tti = true, ttl = 2.0, dmax = 1500, cp_rad = 1, enemy_only = true, ally_hero = "invoker"},
 	{pat = "kunkka_spell_torrent_bubbles",                 sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 250, dly = 1.55, exact_tti = true, ttl = 2.0, dmax = 900, cp_rad = 1, enemy_only = true, ally_hero = "kunkka"},
 	{pat = "lina_spell_light_strike_array_ray",            sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 250, dly = 0.50, ttl = 0.9, dmax = 850, cp_rad = 1, enemy_only = true, ally_hero = "lina"},
-	{pat = "sniper_shrapnel",                              sh = "zone",      t = TIER_CHIP,   dt = "magic", r = 300, ttl = 8.0, dmax = 420, cp_rad = 1, enemy_only = true, ally_hero = "sniper", ability = "dark_carnival_morphling_automaton_sniper_shrapnel"},
+	{pat = "sniper_shrapnel",                              sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 300, ttl = 8.0, dmax = 420, cp_rad = 1, guarded = true, enemy_only = true, ally_hero = "sniper", ability = "dark_carnival_morphling_automaton_sniper_shrapnel"},
 	{pat = "cm_freezing_field",                            sh = "zone",      t = TIER_LETHAL, dt = "magic", r = 1000, ttl = 7.0, dmax = 1400, enemy_only = true, ally_hero = "crystal_maiden", follow_ent = true, ability = "dark_carnival_morphling_automaton_crystal_maiden_freezing_field"},
-	{pat = "muerta_calling",                               sh = "zone",      t = TIER_LETHAL, dt = "magic", cc = true, r = 420, ttl = 6.5, dmax = 700, cp_rad = 1, enemy_only = true, ally_hero = "muerta"},
+	{pat = "muerta_calling",                               sh = "zone",      t = TIER_LETHAL, dt = "magic", cc = true, r = 550, ttl = 8.0, dmax = 700, guarded = true, ability = "dark_carnival_morphling_automaton_muerta_the_calling", enemy_only = true, ally_hero = "muerta"},
 	{pat = "arc_warden_wraith", sh = "zone", t = TIER_LETHAL, dt = "magic", cc = true, r = 375, ttl = 7.0, dmax = 910, cp_rad = 1, enemy_only = true, ally_hero = "arc_warden", ability = "dark_carnival_morphling_automaton_arc_warden_spark_wraith"},
 	{pat = "invoker_chaos_meteor_fly", sh = "circle", t = TIER_HEAVY, dt = "magic", r = 150, dly = 0.40, ttl = 0.55, dmax = 700, ability = "dark_carnival_morphling_automaton_invoker_chaos_meteor", enemy_only = true, ally_hero = "invoker"},
 	{pat = "techies_blast_off", ability = "dark_carnival_morphling_automaton_techies_suicide", sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 480, dly = 0.95, ttl = 1.4, dmax = 1540, enemy_only = true, ally_hero = "techies"},
@@ -142,7 +146,9 @@ local PARTICLE_RULES = {
 	{pat = "warning_circle",                               sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 280, dly = 1.00, ttl = 2.0, dmax = 1000, cp_rad = 1},
 }
 
+local RAVAGE = "dark_carnival_tidehunter_automaton_ravage"
 local LINEAR_RULES = {
+	{pat = "tidehunter_arm_of_the_deep", radial_ray = true, t = TIER_LETHAL, dt = "magic", cc = true, w = 150, dmax = 500, d = 20000, ability = RAVAGE},
 	{pat = "time_zone_bolt", t = TIER_HEAVY, dt = "magic", w = 100, ability = "dark_carnival_faceless_void_time_zone_bolt"},
 	{pat = "backstroke", t = TIER_HEAVY, dt = "magic", w = 200, d = 3000, dmax = 600, ability = "dark_carnival_tidehunter_automaton_backstroke"},
 	{pat = "storm_hammer", t = TIER_LETHAL, dt = "magic", cc = true, w = 275, dmax = 1100, ability = "dark_carnival_sven_automaton_storm_hammer"},
@@ -220,7 +226,6 @@ local MOVING_UNITS = {
 
 	npc_dota_cogliacci_impalement_dagger                        = {t = TIER_LETHAL, dt = "magic", cc = true, r = 135, lead = 0.55, dmax = 2800, ability = "dark_carnival_cogliacci_impalement_arts"},
 	npc_dota_cogliacci_howling_mass                             = {t = TIER_LETHAL, dt = "magic", bkb = true, cc = true, r = 250, lead = 0.65, dmax = 1800, ability = "dark_carnival_cogliacci_transformation"},
-	npc_dota_dark_carnival_sven_automaton_warcry_orbit_shield   = {t = TIER_HEAVY,  dt = "phys",  bkb = true, r = 250, lead = 0.35, dmax = 800, ability = "dark_carnival_sven_automaton_warcry_orbit"},
 	npc_dota_dark_carnival_morphling_homing_missile             = {t = TIER_LETHAL, dt = "magic", cc = true, r = 210, lead = 0.40, dmax = 2520, ability = "dark_carnival_morphling_automaton_gyrocopter_homing_missile"},
 	npc_dota_dark_carnival_morphling_aether_remnant             = {t = TIER_LETHAL, dt = "magic", cc = true, r = 160, d = 1000, watch = true, lead = 0.0, dmax = 840, ability = "dark_carnival_morphling_automaton_void_spirit_aether_remnant"},
 	npc_dota_boss_aghanim_spear                                 = {t = TIER_LETHAL, dt = "magic", cc = true, r = 160, lead = 0.35, dmax = 3200, ability = "dark_carnival_aghanim_spear"},
@@ -231,10 +236,13 @@ MOVING_UNITS.npc_dota_practice_cogliacci=MOVING_UNITS.npc_dota_boss_cogliacci
 MOVING_UNITS.npc_dota_lich_automaton={t=TIER_LETHAL,dt="magic",r=430,lead=0.58,
 	dmax=825,frost_aura=true,ability="dark_carnival_lich_automaton_lich_frost_shield"}
 
+H.wounds="dark_carnival_life_stealer_automaton_open_wounds"
 local THINKER_MOD_RULES = {
+	{pat = H.wounds, sh = "zone", t = TIER_HEAVY, dt = "magic", cc = true, r = 275, dly = 0.90, ability = H.wounds},
 
 	{pat = "faceless_void_time_zone", time_field=true, sh = "zone", t = TIER_LETHAL, dt = "none", bkb = true, r = 375, dly = 5, ability = "dark_carnival_faceless_void_time_zone_bolt"},
 	{pat = "str_adaptive_strike", sh = "circle", t = TIER_LETHAL, dt = "magic", cc = true, r = 450, dly = 1.4, ability = "dark_carnival_morphling_automaton_str_adaptive_strike"},
+	{pat = "spirit_breaker_nether_strike", sh = "circle", t = TIER_LETHAL, dt = "magic", cc = true, r = 350, dly = 1.2, dmax = 2100, guarded = true, enemy_only = true, ally_hero = "spirit_breaker", ability = "dark_carnival_morphling_automaton_spirit_breaker_nether_strike"},
 	{pat = "windrunner_focus_fire", sh = "circle", t = TIER_HEAVY, dt = "phys", bkb = true, r = 100, dly = 0.4, dmax = 420, enemy_only = true, ally_hero = "windrunner", ability = "dark_carnival_morphling_automaton_windrunner_focus_fire"},
 	{pat = "marci_dispose", sh = "circle", t = TIER_HEAVY, dt = "magic", cc = true, r = 400, dly = 0.8, dmax = 840, enemy_only = true, ally_hero = "marci", ability = "dark_carnival_morphling_automaton_marci_dispose"},
 	{pat = "techies_suicide", sh = "circle", t = TIER_LETHAL, dt = "magic", cc = true, r = 480, dly = 1.2, dmax = 1540, enemy_only = true, ally_hero = "techies", ability = "dark_carnival_morphling_automaton_techies_suicide"},
@@ -243,7 +251,7 @@ local THINKER_MOD_RULES = {
 	{pat = "invoker_chaos_meteor", sh = "circle", t = TIER_HEAVY, dt = "magic", r = 150, dly = 0.4, dmax = 700, enemy_only = true, ally_hero = "invoker", ability = "dark_carnival_morphling_automaton_invoker_chaos_meteor"},
 	{pat = "dragon_slave_trail", sh = "zone", t = TIER_HEAVY, dt = "magic", r = 250, dly = 3, dmax = 1050, enemy_only = true, ally_hero = "lina", ability = "dark_carnival_morphling_automaton_lina_dragon_slave"},
 	{pat = "will_o_wisp", sh = "zone", t = TIER_HEAVY, dt = "magic", cc = true, r = 825, dly = 1, dmax = 125, enemy_only = true, ally_hero = "keeper_of_the_light", ability = "dark_carnival_morphling_automaton_keeper_of_the_light_will_o_wisp"},
-	{pat = "ion_shell", sh = "zone", t = TIER_HEAVY, dt = "magic", r = 360, dly = 8, dmax = 490, enemy_only = true, ally_hero = "dark_seer", ability = "dark_carnival_morphling_automaton_dark_seer_ion_shell"},
+	{pat = "ion_shell", sh = "zone", t = TIER_LETHAL, dt = "magic", r = 360, dly = 8, dmax = 980, enemy_only = true, ally_hero = "dark_seer", ability = "dark_carnival_morphling_automaton_dark_seer_ion_shell"},
 	{pat = "agi_adaptive_strike", sh = "circle", t = TIER_HEAVY, dt = "magic", cc = true, r = 350, dly = 1.4, ability = "dark_carnival_morphling_automaton_agi_adaptive_strike"},
 	{pat = "mirana_starstorm", sh = "circle", t = TIER_HEAVY, dt = "magic", r = 110, dly = 0.6, enemy_only = true, ally_hero = "mirana", ability = "dark_carnival_morphling_automaton_mirana_starstorm"},
 	{pat = "dark_carnival_primal_spring", sh = "circle", t = TIER_HEAVY, dt = "magic", r = 375, dly = 1, dmax = 100, ability = "dark_carnival_primal_spring"},
@@ -255,10 +263,10 @@ local THINKER_MOD_RULES = {
 
 	{pat = "giant_clown_melee_smash", sh = "circle",  t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 250, dly = 1.0, dmax = 900, ability = "giant_clown_melee_smash"},
 	{pat = "giga_clown_melee_smash",  sh = "circle",  t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 250, dly = 0.98, dmax = 1500, ability = "giga_clown_melee_smash"},
-	{pat = "giga_clown_jump_smash",   sh = "circle",  t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 375, dly = 1.05, dmax = 1800},
+	{pat = "giga_clown_jump_smash",   sh = "circle",  t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 375, dly = 1.05, dmax = 4200, ability = "giga_clown_jump_smash"},
 	{pat = "giga_clown_earth_shock",  sh = "circle",  t = TIER_LETHAL, dt = "phys",  bkb = true, cc = true, r = 235, dly = 0.85, dmax = 1800, ability = "giga_clown_earth_shock"},
 	{pat = "giga_frog_melee_smash",   sh = "circle",  t = TIER_HEAVY,  dt = "phys",  bkb = true, cc = true, r = 230, dly = 0.95, dmax = 1100, ability = "giga_frog_melee_smash"},
-	{pat = "giga_frog_rock_throw",    sh = "circle",  t = TIER_HEAVY,  dt = "phys",  cc = true, r = 225, dly = 0.95, dmax = 1000, ability = "giga_frog_rock_throw"},
+	{pat = "giga_frog_rock_throw",    sh = "circle",  t = TIER_LETHAL, dt = "phys",  cc = true, r = 225, dly = 0.95, dmax = 4000, ability = "giga_frog_rock_throw"},
 	{pat = "ogre_seal_flop",          sh = "circle",  t = TIER_LETHAL, dt = "phys",  cc = true, r = 360, dly = 0.85, dmax = 1400, ability = "dark_carnival_undead_ogre_seal_flop"},
 	{pat = "mecha_donkey_explosion_giga", sh = "circle", t = TIER_LETHAL, dt = "pure", bkb = true, r = 700, dly = 1.50, dmax = 99999, ability = "dark_carnival_mecha_donkey_explosion_giga"},
 	{pat = "mecha_donkey_explosion_large", sh = "circle", t = TIER_LETHAL, dt = "pure", bkb = true, cc = true, r = 450, dly = 1.5, dmax = 2500, ability = "dark_carnival_mecha_donkey_explosion_large"},
@@ -276,8 +284,8 @@ local THINKER_MOD_RULES = {
 	{pat = "cogliacci_whip",        sh = "circle",    t = TIER_LETHAL, dt = "magic", cc = true, r = 360, dly = 1.66, dmax = 3100, ability = "dark_carnival_cogliacci_whip"},
 	{pat = "nether_blast",          nether_pre = true, sh = "circle",    t = TIER_HEAVY,  dt = "magic", r = 250, dly = 1.50, dmax = 475, enemy_only = true, ally_hero = "pugna", ability = "dark_carnival_pugna_automaton_nether_blast"},
 	{pat = "freezing_field",        sh = "zone",      t = TIER_LETHAL, dt = "magic", r = 1000, dmax = 1400, enemy_only = true, ally_hero = "crystal_maiden", ability = "dark_carnival_morphling_automaton_crystal_maiden_freezing_field"},
-	{pat = "shrapnel",              sh = "zone",      t = TIER_CHIP,   dt = "magic", r = 300, dmax = 420, enemy_only = true, ally_hero = "sniper", ability = "dark_carnival_morphling_automaton_sniper_shrapnel"},
-	{pat = "the_calling",           sh = "zone",      t = TIER_LETHAL, dt = "magic", cc = true, r = 420, dmax = 700, enemy_only = true, ally_hero = "muerta", ability = "dark_carnival_morphling_automaton_muerta_the_calling"},
+	{pat = "shrapnel",              sh = "zone",      t = TIER_HEAVY,  dt = "magic", r = 300, dmax = 420, dly = 8.0, guarded = true, enemy_only = true, ally_hero = "sniper", ability = "dark_carnival_morphling_automaton_sniper_shrapnel"},
+	{pat = "the_calling",           sh = "zone",      t = TIER_LETHAL, dt = "magic", cc = true, r = 550, dly = 8, dmax = 700, enemy_only = true, ally_hero = "muerta", ability = "dark_carnival_morphling_automaton_muerta_the_calling"},
 	{pat = "spark_wraith",          sh = "zone",    t = TIER_LETHAL, dt = "magic", cc = true, r = 375, dly = 7.0, dmax = 910, enemy_only = true, ally_hero = "arc_warden", ability = "dark_carnival_morphling_automaton_arc_warden_spark_wraith"},
 	{pat = "sun_strike",            sh = "circle",    t = TIER_LETHAL, dt = "pure",  bkb = true, r = 200, dly = 1.70, dmax = 1500, enemy_only = true, ally_hero = "invoker"},
 	{pat = "torrent",               sh = "circle",    t = TIER_HEAVY,  dt = "magic", cc = true, r = 250, dly = 1.60, dmax = 900, enemy_only = true, ally_hero = "kunkka"},
@@ -296,8 +304,6 @@ local CAST_SKIP = {
 	dark_carnival_cogliacci_whip                   = true,
 	dark_carnival_cogliacci_unicycle_move          = true,
 	dark_carnival_cogliacci_impalement_arts        = true,
-	ranged_clown_attack                            = true,
-	dark_carnival_nyx_assassin_impale              = true,
 	dark_carnival_pugna_automaton_decrepify        = true,
 	dark_carnival_life_stealer_automaton_open_wounds = true,
 	dark_carnival_morphling_automaton_oracle_fortunes_end = true,

@@ -100,12 +100,16 @@ check("Dodging a Chain Frost stamps chain_hold for the channel gate", function()
 end)
 
 check("Airlock and reset clear Lich timers", function()
+	local function clear_in(e)
+		e.clear_marks = fragment("local function clear_marks()", "\nend\n", e, "\nend\nreturn clear_marks")
+		return e
+	end
 	local H = {chain_hold = 5, gaze_at = 6, gaze_source = "lich", fire_tracks = {}, leaps = {}}
-	local env = {H = H, shared = {in_airlock = true}, active = {}, active_list = {}, safe_zones = {}}
-	fragment("\tif shared.in_airlock then\n\t\trecent_adaptive=nil\n", "\n\tsync_linear_projectiles(t)", env, "\nend", "return function()\n")()
+	local env = clear_in({H = H, shared = {in_airlock = true}, active = {}, active_list = {}, safe_zones = {}})
+	fragment("\tif shared.in_airlock then\n\t\tclear_marks()\n", "\n\tsync_linear_projectiles(t)", env, "\nend", "return function()\n")()
 	assert(H.chain_hold == nil and H.gaze_at == nil and H.gaze_source == nil, "airlock kept Lich timers")
 	H = {chain_hold = 5, gaze_at = 6, gaze_source = "lich", wheel_anchors = {x = 1}}
-	env = {H = H}
+	env = clear_in({H = H})
 	fragment("function H.reset()", "\nend\n", env, "\nend\nreturn H.reset")()
 	assert(H.chain_hold == nil and H.gaze_at == nil and H.gaze_source == nil, "reset kept Lich timers")
 	assert(next(H.wheel_anchors) == nil, "control: reset did not run")

@@ -30,8 +30,11 @@ local function scan_casts_and_units(hero, t)
 				elseif un_s=="npc_dota_dark_carnival_undead_tusk" or un_s=="npc_dota_undead_tusk" then
 					H.tusk_windup(npc,idx,np,t)
 				end
-				if un_s=="npc_dota_morphling_automaton" and NPC.HasModifier(npc,"modifier_dark_carnival_morphling_automaton_freezing_field") then
-					cast_hit=H.morph_field(npc,idx,np,t)
+				if un_s=="npc_dota_morphling_automaton" then
+					H.hw_lane(npc,idx,np,t)
+					if NPC.HasModifier(npc,"modifier_dark_carnival_morphling_automaton_freezing_field") then
+						cast_hit=H.morph_field(npc,idx,np,t)
+					end
 				end
 				if un_s=="npc_dota_life_stealer_automaton" and not is_ally_npc(npc) then
 					H.swipe_reach(hero,npc,idx,np,hpos,t)
@@ -46,7 +49,7 @@ local function scan_casts_and_units(hero, t)
 						if (ok_ph and in_ph) or (ok_ch and in_ch) then
 							local ok_an, anm = pcall(Ability.GetName, ab)
 							if ok_an and anm==H.wounds then wounds=true end
-							local kv = ok_an and cast_spec(anm, ab)
+							local kv = ok_an and cast_spec(anm, ab, npc)
 							if kv and register_cast_hazard(npc, idx, np, anm, kv, ok_ch and in_ch, t) then
 								cast_hit = true
 								break
@@ -58,13 +61,14 @@ local function scan_casts_and_units(hero, t)
 				if un_s=="npc_dota_life_stealer_automaton" and not is_ally_npc(npc) then
 					H.escape.leap(H,active,npc,idx,np,t,wounds)
 				end
+				if not cast_hit and un_s=="npc_dota_lich_automaton" then H.release_icicle(idx,t) end
 				if un_s=="npc_dota_giant_melee_clown" and not is_ally_npc(npc) then H.giant_ready(hero,npc,idx,np,hpos,t,cast_hit) end
 				if un_s=="npc_dota_giga_melee_clown" and not is_ally_npc(npc) then H.clown_ready(hero,npc,idx,np,hpos,t,cast_hit) end
 				if un_s=="npc_dota_sven_automaton" and not is_ally_npc(npc) then H.sven_ready(hero,npc,idx,np,hpos,t,cast_hit) end
 				if not cast_hit and (un_s=="npc_dota_dark_carnival_stun_frog" or un_s=="npc_dota_dark_carnival_frog_shaman") then H.clear_tendrils(idx) end
-				if not cast_hit and un_s=="npc_dota_dark_carnival_whoopie_clown" then
+				if not cast_hit and (un_s=="npc_dota_dark_carnival_whoopie_clown" or un_s=="npc_dota_ranged_clown") then
 					local cid="cast:"..tostring(idx)
-					if active[cid] and active[cid].whoopie then active[cid]=nil end
+					if active[cid] and active[cid].windup then active[cid]=nil end
 				end
 				if not cast_hit and un_s == "npc_dota_ranged_clown_flamethrower" then
 					if NPC.IsChannellingAbility(npc) then H.flame_lane(npc, idx, np, t, true) else active["flame:" .. idx] = nil end
@@ -173,10 +177,11 @@ local function scan_casts_and_units(hero, t)
 										t = TIER_LETHAL, dt = "magic", bkb = true, cc = true,
 										dmax = 750,
 										x = np.x, y = np.y, z = np.z or 0,
-										r = 465, src_ent = npc,
-										exact_tti = has_die and (die_t - t) >= 0.85,
+										r = 505, src_ent = npc,
+										exact_tti = false,
 										t0 = t, t_hit = has_die and die_t or (t + 1.2), t_exp = t + 0.35,
-										label = "ls_infest", ability_name="dark_carnival_life_stealer_automaton_infest",
+										label = "ls_infest", ability_name=lmn:find("infest_ally",1,true)
+											and "dark_carnival_life_stealer_automaton_infest_ally" or "dark_carnival_life_stealer_automaton_infest",
 									}
 									break
 								end
@@ -188,47 +193,7 @@ local function scan_casts_and_units(hero, t)
 		end
 	end
 
-	local boss_nm_a = shared.boss_active_name
 	H.infest_party(hero, t)
-	if boss_nm_a and boss_nm_a:find("life_stealer", 1, true) and Heroes and Heroes.InRadius then
-		local ok_ah, ahs = pcall(Heroes.InRadius, hpos, 1600, hero_team or 2, Enum.TeamType.TEAM_FRIEND, true, true)
-		if ok_ah and type(ahs) == "table" then
-			for ai = 1, #ahs do
-				local ah = ahs[ai]
-				if ah and ah ~= hero and Entity.IsEntity(ah) and Entity.IsAlive(ah) and not Entity.IsDormant(ah) then
-					local ok_im, imods = pcall(NPC.GetModifiers, ah)
-					if ok_im and imods then
-						for mi = 1, #imods do
-							local m = imods[mi]
-							local ok_mn, mn = pcall(Modifier.GetName, m)
-							if ok_mn and type(mn) == "string" then
-								local lmn = mn:lower()
-								if lmn:find("infest", 1, true) and not lmn:find("cooldown", 1, true) then
-									local ok_ap, ap = pcall(Entity.GetAbsOrigin, ah)
-									if ok_ap and ap then
-										local ok_dt, die_t = pcall(Modifier.GetDieTime, m)
-										local has_die = ok_dt and type(die_t) == "number" and die_t > t and die_t < t + 6.0
-										local id = "infest:" .. tostring(Entity.GetIndex(ah))
-										active[id] = {
-											id = id, layer = "cast", sh = "circle",
-											t = TIER_LETHAL, dt = "magic", bkb = true, cc = true,
-											dmax = 750,
-											x = ap.x, y = ap.y, z = ap.z or 0,
-											r = 465, src_ent = ah,
-											exact_tti = has_die and (die_t - t) >= 0.85,
-											t0 = t, t_hit = has_die and die_t or (t + 1.2), t_exp = t + 0.35,
-											label = "ls_infest", ability_name="dark_carnival_life_stealer_automaton_infest_ally",
-										}
-									end
-									break
-								end
-							end
-						end
-					end
-				end
-			end
-		end
-	end
 
 	if NPC.GetModifiers then
 		local ok_hm, hmods = pcall(NPC.GetModifiers, hero)

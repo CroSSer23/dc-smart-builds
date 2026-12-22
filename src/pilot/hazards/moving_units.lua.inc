@@ -139,6 +139,36 @@ local function scan_spotlight_thinkers(hero, t)
 	end
 end
 
+local function roll_ball(hz, t)
+	if not hz.x or not hz.y then return end
+	local dt = t - (hz.last_t or t)
+	local same=dt<0.15 and hz.last_x==hz.x and hz.last_y==hz.y
+	if not hz.last_t or (dt >= 0.04 and not same) then
+		local vx,vy = 0,0
+		if dt > 0 and dt <= 0.35 then
+			vx,vy = (hz.x-hz.last_x)/dt, (hz.y-hz.last_y)/dt
+			local speed = math.sqrt(vx*vx+vy*vy)
+			if speed > 1050 then vx,vy=0,0
+			elseif speed > 350 then vx,vy=vx*350/speed,vy*350/speed end
+		end
+		hz.last_x,hz.last_y,hz.last_t = hz.x,hz.y,t
+		hz.vx,hz.vy = vx,vy
+	end
+	hz.t0, hz.lead = t, math.max(0, math.min(1.25,hz.t_exp-t))
+	hz.r = math.max(hz.r or 0, 220 + 25 * math.min(4,math.max(0,t-hz.born)))
+end
+
+local function clear_marks()
+	recent_area=nil
+	H.pending_light, H.last_ravage, H.hw_launched, H.last_hammer, H.hammer_marker = nil, nil, nil, nil, nil
+	H.ice_index, H.ice_rows = {}, {}
+	H.light_retry, H.light_damage, H.light_note, H.last_shrapnel = nil, nil, nil, nil
+	H.chain_hold, H.gaze_at, H.gaze_source = nil, nil, nil
+	H.leaps, H.fire_tracks = {}, {}
+	whip_start, wheel_batch, next_scan_t, next_sp_scan_t = nil, nil, 0, 0
+	active, moving_ents, cast_seen, ignored_linear = {}, {}, {}, {}
+end
+
 function H.tick(hero)
 	if shared.hazard_off then return end
 	if not (hero and Entity.IsEntity(hero)) then return end
@@ -154,7 +184,13 @@ function H.tick(hero)
 	end
 	if ok_hu and type(hu) == "number" and hu > 8 then hero_hull = hu end
 	local ok_hp, hp = pcall(Entity.GetAbsOrigin, hero)
-	if ok_hp and hp then hero_x, hero_y, hero_z = hp.x, hp.y, hp.z or 0 end
+	if ok_hp and hp then
+		hero_x, hero_y, hero_z = hp.x, hp.y, hp.z or 0
+		if in_cogliacci() and World and World.GetGroundZ then
+			local ok,z=pcall(World.GetGroundZ,hp.x,hp.y)
+			if ok and type(z)=="number" and hero_z-z>64 then hero_z=z end
+		end
+	end
 
 	local t = gt_now()
 	refresh_ally_heroes(t)
@@ -166,29 +202,39 @@ function H.tick(hero)
 	end
 
 	if shared.in_airlock then
-		recent_adaptive=nil
-		H.light_retry, H.light_damage, H.light_note, H.last_shrapnel = nil, nil, nil, nil
-		if next(H.fire_tracks) then H.fire_tracks={} end
-		if next(H.leaps) then H.leaps={} end
-		H.chain_hold, H.gaze_at, H.gaze_source = nil, nil, nil
-		if next(active) ~= nil then
-			active = {}
-			for i = 1, #active_list do active_list[i] = nil end
-			for i = 1, #safe_zones do safe_zones[i] = nil end
-		end
+		clear_marks()
+		for i = 1, #active_list do active_list[i] = nil end
+		for i = 1, #safe_zones do safe_zones[i] = nil end
 		return
 	end
 
 	sync_linear_projectiles(t)
+	if next(H.ice_rows) then H.fill_ice(t) end
 
 	if #safe_zones == 0 or safe_zones[1].layer == "think" or (H.light_retry and t < H.light_retry.expires) then
 		scan_spotlight_thinkers(hero, t)
 	end
 
-	update_moving_units(t)
-
+	local burning
 	for id, hz in pairs(active) do
-		if hz.siphon or hz.kidnap then
+		if hz.layer=="lin" and hz.ability_name==MORPH.."lina_dragon_slave" then
+			burning=burning or {}
+			burning[#burning+1]=hz
+		elseif hz.series_until and t>=hz.t_hit-0.06 and t<hz.t_exp then
+			local npc=hz.src_ent
+			if not (Entity.IsEntity(npc) and Entity.IsAlive(npc)) then active[id]=nil
+			else
+				hz.t_exp=hz.series_until
+				local p=t>=hz.t_hit and not Entity.IsDormant(npc) and Entity.GetAbsOrigin(npc)
+				if p then
+					if hz.sh=="capsule" then
+						local along=(p.x-hz.x)*hz.ux+(p.y-hz.y)*hz.uy
+						hz.dist=math.max(120,hz.dist-math.max(0,along))
+					end
+					hz.x,hz.y,hz.z=p.x,p.y,p.z or hz.z
+				end
+			end
+		elseif hz.siphon or hz.kidnap then
 			local src=hz.src_ent
 			local p=Entity.IsEntity(src) and Entity.IsAlive(src) and not is_ally_npc(src) and Entity.GetAbsOrigin(src)
 			if not p or (hz.siphon and (not Entity.IsAlive(hero) or (p.x-hero_x)^2+(p.y-hero_y)^2>680^2)) then
@@ -209,25 +255,35 @@ function H.tick(hero)
 			local ent_ok = Entity.IsEntity(hz.src_ent) and Entity.IsAlive(hz.src_ent) and (not Entity.IsDormant or not Entity.IsDormant(hz.src_ent))
 			if ent_ok then
 				local is_thinker = (safe_uname(hz.src_ent) == "npc_dota_thinker")
-				if hz.sh == "safe_zone" or hz.sh == "cone" or (hz.sh == "zone" and (hz.follow_ent or is_thinker)) then
+				local follow_ball = hz.rolling and (not hz.ball_cp_t or t - hz.ball_cp_t > 0.15)
+				if follow_ball or hz.sh == "safe_zone" or hz.sh == "cone" or (hz.sh == "zone" and (hz.follow_ent or is_thinker)) then
 					local ok_p, p = pcall(Entity.GetAbsOrigin, hz.src_ent)
-					if ok_p and p then hz.x, hz.y, hz.z = p.x, p.y, p.z end
+					if ok_p and p then
+						if hz.sh=="safe_zone" then light_motion(hz,p,t)
+						else hz.x, hz.y, hz.z = p.x, p.y, p.z end
+					end
 					if hz.sh == "cone" then hz.fx, hz.fy = ent_forward(hz.src_ent) end
 				end
 			elseif hz.sh == "zone" and hz.src_is_thinker then
 				active[id] = nil
 			end
 		end
+		if hz.rolling then roll_ball(hz,t) end
 	end
+	if burning then for _,wave in ipairs(burning) do H.burn_lane(wave,t) end end
 
 	if t >= next_scan_t then
 		next_scan_t = t + 0.05
 		scan_casts_and_units(hero, t)
+		for key,h in pairs(H.ice_index) do
+			if active[h.id]~=h then H.ice_index[key]=nil end
+		end
 		for id,trail in pairs(H.fire_tracks) do
 			if t<trail.last or t-trail.last>4 then H.fire_tracks[id]=nil end
 		end
 	end
 
+	update_moving_units(t)
 	rebuild_dense(t)
 	H._bt = t
 	H._bb = NPC.HasModifier(hero, "modifier_black_king_bar_immune") or NPC.HasModifier(hero, "modifier_magic_immune") or false
@@ -240,7 +296,7 @@ function H.finale_channel_unsafe(hero, t)
 	if not (ok and p) then return false end
 	for i = 1, #active_list do
 		local h = active_list[i]
-		if (h.finale_center or h.wheel or h.bounce) and h.x and h.y and (not h.t_exp or t < h.t_exp) then
+		if (h.finale_center or h.wheel_warning or h.wheel or h.bounce) and h.x and h.y and (not h.t_exp or t < h.t_exp) then
 			local dx, dy = p.x - h.x, p.y - h.y
 			local lane = h.wheel and (h.sh == "capsule" and h or H.wheel_forecast(h, t))
 			if lane and lane.ux and lane.uy and lane.spd then
@@ -297,10 +353,13 @@ function H.wheel_unresolved(hero, t)
 				local resolved = false
 				for i = 1, #active_list do
 					local h = active_list[i]
-					if h.wheel and h.sh == "capsule" and h.x and h.y and (not h.t_exp or t < h.t_exp)
-						and ((h.x - a.x)^2 + (h.y - a.y)^2 <= 72^2 or (h.ox and h.oy and (h.ox - a.x)^2 + (h.oy - a.y)^2 <= 72^2)) then
-						resolved = true
-						break
+					if h.wheel and h.sh == "capsule" and h.x and h.y and h.ux and h.uy and h.spd and (not h.t_exp or t < h.t_exp) then
+						local fx = h.wheel_fx or h
+						if (h.x - a.x)^2 + (h.y - a.y)^2 <= 72^2 or (h.ox and h.oy and (h.ox - a.x)^2 + (h.oy - a.y)^2 <= 72^2)
+							or (fx.x and fx.y and (fx.x - a.x)^2 + (fx.y - a.y)^2 <= 72^2) then
+							resolved = true
+							break
+						end
 					end
 				end
 				if not resolved then return true end
@@ -424,28 +483,19 @@ function H.light_handoff(t)
 end
 
 function H.reset()
-	H.light_retry, H.light_damage, H.light_note, H.last_shrapnel = nil, nil, nil, nil
-	H.chain_hold, H.gaze_at, H.gaze_source = nil, nil, nil
-	H.pending_light = nil
+	clear_marks()
 	H.wheel_anchors = {}
 	carriers = setmetatable({}, {__mode = "k"})
 	seen_hits = {}
 	wheel_until = nil
-	recent_adaptive=nil
-	wheel_batch = nil
 	linear_seq = 0
-	ignored_linear = {}
-	whip_start = nil
 	landing_seq = 0
 	pie_catapult_seen_t = -999
 	scanned_live = false
-	active = {}
 	active_list = {}
 	safe_zones = {}
-	moving_ents = {}
-	cast_seen = {}
 	ally_heroes = {}
-	next_scan_t, next_prune_t, next_ally_t, next_sp_scan_t = 0, 0, 0, 0
+	next_prune_t, next_ally_t = 0, 0
 	hero_ref, hero_team, hero_hull = nil, nil, 24
 	hero_x, hero_y, hero_z = 0, 0, 0
 	last_gt = 0
@@ -453,7 +503,6 @@ function H.reset()
 	H.cov = {seen = 0, late = 0, unseen = 0, by = {}}
 	H.series = {}
 	H.infest_zones, H.infest_gen, H.infest_next = nil, nil, nil
-	H.leaps, H.fire_tracks = {}, {}
 end
 
 H.WHEEL_PAD = 34
