@@ -57,6 +57,19 @@ function B.card_part_counts(offer)
 	return owned_all, owned_real, missing_n, non_rec_miss
 end
 
+function B.settle_started(offer, counts, now)
+	local started = B.crafted_items
+	if not (started and started[offer.item]) or #(offer.parts or {}) == 0 then return end
+	B.crafted_gone = B.crafted_gone or {}
+	if B.effective_owned_parts(offer, counts) > 0 then
+		B.crafted_gone[offer.item] = nil
+	elseif not B.crafted_gone[offer.item] then
+		B.crafted_gone[offer.item] = now
+	elseif now - B.crafted_gone[offer.item] >= 2.5 then
+		started[offer.item], B.crafted_gone[offer.item] = nil, nil
+	end
+end
+
 function B.send_lock_item(slot_idx, item_name, want_lock)
 	if slot_idx == nil then return false end
 	local idx = math.floor(slot_idx)

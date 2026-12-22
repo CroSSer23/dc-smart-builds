@@ -373,7 +373,7 @@ function build.OnGameEnd()
 	B.craft_fail = cf
 	B.filled_socks, B.loose_fail, B.sock_hide_until, B.affix_rows_logged = nil, nil, nil, nil
 	buyer.sale, buyer.sale_blocked = nil, nil
-	B.crafted_items = buyer.crafted_items
+	B.crafted_items, B.crafted_gone = buyer.crafted_items, nil
 	B._gm, B._plan_pref_hk, B._plan_prefs = nil, nil, nil
 	B.bp_cache = nil
 	Config.WriteString("dc_shared", "shop_done", "")

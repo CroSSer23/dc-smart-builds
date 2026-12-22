@@ -121,4 +121,24 @@ check("an item kept for a failed extraction is free again on the next visit", fu
 	assert(B.extract_locks[40], "control: an item whose affix is out was unlocked")
 end)
 
+check("a started item stops counting as started when none of its parts are left", function()
+	local B = {crafted_items = {item_bfury = true}, same_item = function(a, b) return a == b end}
+	local env = {B = B}
+	fragment("function B.effective_owned_parts(", "\nend\n", env, "\nend\n")
+	fragment("function B.card_part_counts(", "\nend\n", env, "\nend\n")
+	if src:find("function B.settle_started(", 1, true) then fragment("function B.settle_started(", "\nfunction B.send_lock_item(", env) end
+	assert(not B.settle_started or src:find("\tif offer.item then\n\t\t\t\tB.settle_started(offer, state.counts, os.clock())\n", 1, true), "the shop read does not check started items")
+	local function read(t, owned, counts, parts)
+		if B.settle_started then B.settle_started({item = "item_bfury", parts = parts or {{item = "item_quarterstaff", owned = owned}, {item = "item_claymore"}}}, counts or {}, t) end
+	end
+	read(10) read(11)
+	assert(B.crafted_items.item_bfury, "control: dropped before the bought part could arrive")
+	read(12, true) read(20, true) read(21) read(22)
+	assert(B.crafted_items.item_bfury, "control: a part seen in between did not restart the wait")
+	read(30, false, {item_claymore = 1}) read(40, false, nil, {})
+	assert(B.crafted_items.item_bfury, "control: dropped with a part in the bag or an unread card")
+	read(50) read(53)
+	assert(B.crafted_items.item_bfury == nil, "still started with no parts left")
+end)
+
 if #failed > 0 then error(table.concat(failed, "\n")) end

@@ -33,6 +33,7 @@ local function read_shop(skip_life, light)
 			end
 			if B.bot_pins and type(tracked) == "string" and tracked ~= offer.item then B.bot_pins[tracked] = nil end
 			if offer.item then
+				B.settle_started(offer, state.counts, os.clock())
 				if pend and pend.item == offer.item then
 					offer.pinned = pend.want
 					if pend.want then B.locked_slots[i] = offer.item else B.locked_slots[i] = nil end
