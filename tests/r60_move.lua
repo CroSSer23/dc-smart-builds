@@ -638,5 +638,20 @@ check("pushing through the exit pack waits for a defended zone and a dialog", fu
 	for _, k in ipairs({"guard_zone", "minigame", "dialog", "interaction"}) do eq(push(k), false, k) end
 end)
 
+check("sliding along a fence on the way out counts as being stuck", function()
+	local code = "local goal, pos, t, hero = ...\n" .. cut("\tlocal w = run.walk\n\tif not w or (w.goal - goal)", "\t\t\tlocal ahead = w.next or goal", assert(src:find("walk: anti-oscillation", 1, true)))
+		.. "\t\t\treturn true\n\t\tend\n\tend\n\treturn false"
+	local function stuck(x, y, o)
+		local run = {task = "to_exit", walk = {goal = vec(2000, 0), x = 0, y = 0, t = 0, stalls = 0, next = vec(600, 0)}}
+		for k, v in pairs(o or {}) do run[k] = v end
+		return assert(load(code, "slide", "t", setmetatable({run = run, shared = {}, NPC = {IsStunned = no}}, {__index = _G})))(vec(2000, 0), vec(x, y), 1.2, {})
+	end
+	eq(stuck(5, 120), true, "slides sideways")
+	eq(stuck(5, 3), true, "control: stands")
+	eq(stuck(120, 5), false, "control: advances")
+	eq(stuck(5, 120, {task = "fight"}), false, "control: fighting")
+	eq(stuck(5, 120, {backstage_since = 1}), false, "control: open exit")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("run memory storage and movement checks OK")

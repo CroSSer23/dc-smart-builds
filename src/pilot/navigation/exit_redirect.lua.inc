@@ -107,7 +107,13 @@ walk_to = function(goal, attack_move)
 	elseif t - w.t > 1.05 then
 		local moved = math.sqrt((pos.x - w.x) ^ 2 + (pos.y - w.y) ^ 2)
 		local holding = t < (run.hazard_hold or 0) + 1 or t < (shared.dodge_until or 0) + 1
-		if moved < 26 and not holding and not NPC.IsStunned(hero) and (goal - pos):Length2D() > 140 then
+		local slide = false
+		if run.task == "to_exit" and not run.backstage_since and w.next and moved >= 26 and moved < 165 then
+			local remaining = (w.next - pos):Length2D()
+			local gained = math.sqrt((w.next.x - w.x) ^ 2 + (w.next.y - w.y) ^ 2) - remaining
+			slide = remaining > 180 and gained < math.min(40, moved * 0.35)
+		end
+		if (moved < 26 or slide) and not holding and not NPC.IsStunned(hero) and (goal - pos):Length2D() > 140 then
 			w.stalls = (w.stalls or 0) + 1
 			run.nav_stick = nil
 			local ahead = w.next or goal
