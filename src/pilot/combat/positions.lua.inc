@@ -333,6 +333,7 @@ local function target_in_range(hero, units, hx, hy, range, z, no_box, shot_time)
 			run.jl("j_box", 2, string.format("hp %.0f d %.0f clowns %d me %.2f ok %s", box.hp or 0, fight.dist(hx, hy, box.x, box.y), clowns, hpf, tostring(box_ok)))
 		end
 	end
+	local cone = run.cleave and fight.tide_cone(hero, attack_point(hero))
 	local best, best_score
 	for _, u in ipairs(units) do
 		local dx, dy = hx - u.x, hy - u.y
@@ -345,6 +346,11 @@ local function target_in_range(hero, units, hx, hy, range, z, no_box, shot_time)
 			if preferred == u then score = score + 0.18 end
 			if shot_time and #units > 1 and TEAM.covered(u, shot_time) and TEAM.target_score(u) < 550 then score = score - 0.5 end
 			if run.snap_physical and run.snap_target == u.npc and not u.decoy and run.last_shot and t - run.last_shot >= 0 and t - run.last_shot < 0.85 then score = score + 0.9 end
+			if cone and u.prio_destroy then
+				score = score + 1000
+			elseif cone and score >= 0 and not run.guard_zone and not (preferred and preferred.prio_destroy) then
+				score = score + fight.cleave_score(cone, units, u, hx, hy) * 0.375
+			end
 			if box_ok and u == box then score = 1e9 end
 			if u.name == "npc_dota_creature_bonus_chicken" and ui.chicken and ui.chicken:Get() and not (fight.brawl or boss_on or run.survive_boss)
 				and Entity.GetHealth(hero) >= 0.55 * Entity.GetMaxHealth(hero) then score = 1e8 end

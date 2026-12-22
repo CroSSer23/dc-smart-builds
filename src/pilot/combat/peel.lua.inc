@@ -147,3 +147,85 @@ function spot.peel(hero, pos, units, near, t, hp, goal, retreat, gate, box_chase
 	end
 	return false
 end
+
+function spot.caltrops_step(hero, units, pos, t)
+	if not NPC.HasModifier(hero, "modifier_hoodwink_scurry_active") or not fight.has_relic(hero, "conifer_caltrops")
+		or NPC.HasModifier(hero, "modifier_item_satanic_unholy") or spot.point_hazard(pos.x, pos.y, t) >= 0.5 then
+		run.hw_arc = nil
+		return
+	end
+	local prev = run.hw_arc
+	if prev and (prev.hero ~= hero or t < prev.last or t - prev.last > 0.8) then prev = nil end
+	local speed = math.max(200, NPC.GetMoveSpeed(hero) or 350)
+	local travelled = prev and math.min(speed * (t - prev.last) + 30, fight.dist(prev.x, prev.y, pos.x, pos.y)) or 0
+	local path = (prev and prev.path or 0) + travelled
+	local upcoming = 400 - path % 400
+	local pack, nearest, d = {}, nil, math.huge
+	for _, u in ipairs(units) do
+		if u.npc and u.visible ~= false and not (u.decoy or u.immune or u.attack_only or u.prio_destroy)
+			and Entity.IsAlive(u.npc) and (u.hp or 0) > 0 then
+			local gap = fight.dist(pos.x, pos.y, u.x, u.y)
+			if gap < 1100 then pack[#pack + 1] = u end
+			if gap < d then d, nearest = gap, u end
+		end
+	end
+	if not nearest or d > 820 then run.hw_arc = nil return end
+	local function score(x, y)
+		local dest = Vector(x, y, pos.z)
+		if not clear_line(pos, dest) then return end
+		local length = fight.dist(pos.x, pos.y, x, y)
+		local total = 0
+		for i = 1, 4 do
+			local f = i == 4 and math.min(1, upcoming / length) or i / 3
+			local px, py = pos.x + (x - pos.x) * f, pos.y + (y - pos.y) * f
+			if not walkable(px, py, pos.z, pos.x, pos.y, t) or spot.point_hazard(px, py, t) >= 0.5
+				or spot.outside_penalty(px, py) > 0 then return end
+			local near, count = math.huge, 0
+			local delay = math.min(0.65, length * f / speed)
+			for _, u in ipairs(pack) do
+				local gap = fight.dist(px, py, u.x + (u.vx or 0) * delay, u.y + (u.vy or 0) * delay)
+				if gap < math.min(145, d * 0.85) or (gap < 850 and u.name and u.name:find("flamethrower", 1, true)
+					and spot.boss_front_dot(u.npc, px, py) > 0.75) then return end
+				if gap <= 490 then count = count + 1 end
+				near = math.min(near, gap)
+			end
+			if i == 3 and near > math.max(490, d - 100) then return end
+			total = total + (math.min(count, 4) * 0.45 - math.abs(near - 390) / 100 + (count > 0 and 2 or 0)) * (i == 4 and 1.5 or 1)
+		end
+		return total, dest
+	end
+	local stuck = prev and t - prev.at >= 0.26 and path - prev.base < 32
+	local dir = prev and prev.dir or 1
+	local dest
+	if prev and not stuck and t - prev.at < 0.72 and fight.dist(pos.x, pos.y, prev.tx, prev.ty) > 70 then
+		local _, safe = score(prev.tx, prev.ty)
+		if safe then dest = safe end
+	end
+	if not dest then
+		local angle = math.atan(pos.y - nearest.y, pos.x - nearest.x)
+		local best
+		for _, turn in ipairs({dir, -dir, dir * 0.55, -dir * 0.55, dir * 1.35, -dir * 1.35}) do
+			local a = angle + turn * (d > 510 and 0.4 or 0.7)
+			local x, y = nearest.x + 410 * math.cos(a), nearest.y + 410 * math.sin(a)
+			local sc, p = score(x, y)
+			if sc and (not stuck or fight.dist(x, y, prev.tx, prev.ty) > 115) then
+				sc = sc + (turn * dir > 0 and 2 or 0)
+				if not best or sc > best then best, dest = sc, p end
+			end
+		end
+		if not dest then
+			for i = 0, 9 do
+				local a = angle + i * math.pi / 5
+				local x, y = pos.x + 210 * math.cos(a), pos.y + 210 * math.sin(a)
+				local sc, p = score(x, y)
+				if sc and (not stuck or fight.dist(x, y, prev.tx, prev.ty) > 115) and (not best or sc > best) then best, dest = sc, p end
+			end
+		end
+		if not dest then run.hw_arc = nil return end
+		local cross = (pos.x - nearest.x) * (dest.y - nearest.y) - (pos.y - nearest.y) * (dest.x - nearest.x)
+		prev = {hero = hero, at = t, base = path, tx = dest.x, ty = dest.y, dir = cross >= 0 and 1 or -1}
+		run.hw_arc = prev
+	end
+	prev.x, prev.y, prev.last, prev.path = pos.x, pos.y, t, path
+	return dest
+end
