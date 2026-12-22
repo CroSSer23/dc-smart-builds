@@ -235,24 +235,11 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 	end
 	local dir = state and state.npc == b.npc and state.dir or 1
 	local reach = range + (b.hull or 24)
-	local radius = math.min(reach - 12, ranged and range * 0.94 or range + 10)
-	if radius < 60 then return end
 	local dx, dy = hx - b.x, hy - b.y
 	local dist = math.sqrt(dx * dx + dy * dy)
-	if not ranged then radius = math.max(radius, math.min(dist, reach)) end
-	local st, prof = b.boss_state, b.boss_prof or {}
-	local enraged = st and st.enraged and not (b.caster_boss or b.boss_style == "hybrid")
-	if enraged and ranged then
-		local pmin = math.max(prof.ranged_min or 0, st.extra_r or 0)
-		if prof.flank_heavy then
-			radius = math.max(radius, pmin, st.extra_r or 650)
-		else
-			local aoe = not b.ranged and (b.aoe_r or 0) > 0 and b.aoe_r + (b.hull or 48) + 55 or 0
-			radius = math.max(radius, range + 55, pmin, math.min(aoe, range + 80))
-		end
-	elseif enraged and prof.flank_heavy then
-		radius = math.max(radius, 560)
-	end
+	local radius, leave, hp = spot.boss_standoff(b, dist, range, ranged)
+	if radius < 60 then return end
+	leave = leave ~= nil and dist < leave
 	local fx, fy = 0, 0
 	local ok, rot = pcall(Entity.GetRotation, b.npc)
 	if ok and rot then
@@ -269,14 +256,11 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 	end
 	local close = ranged and (cog or not b.ranged) and math.min(dist, fight.dist(hx, hy, bx, by))
 		< (cog and radius * 0.72 or math.min(radius - 35, math.max(330, b.reach or 0)))
-		or (enraged and not ranged and prof.flank_heavy and dist < 540)
-	local front = dx * fx + dy * fy > 0.57 * dist
+		or leave
+	local cone = not (b.boss_prof and b.boss_prof.no_front_pen)
+	local front = cone and dx * fx + dy * fy > 0.57 * dist
 	if ready and not close and (ranged or not front or cog) then return end
-	if ready and close and ranged and not cog then
-		local me = Heroes.GetLocal()
-		local mh = me and Entity.GetMaxHealth(me) or 0
-		if mh > 0 and (Entity.GetHealth(me) or 0) / mh >= 0.5 then return end
-	end
+	if ready and close and ranged and not cog and not leave and Heroes.GetLocal() and hp >= 0.5 then return end
 	local ring = spot.active and spot.best and ui.spotlight and ui.spotlight:Get()
 	if ranged and not close and not front and dist <= reach and not (ring and not spot.point_inside(hx, hy, 35))
 		and not (cog and spot.in_hook({x = hx, y = hy}, t, 40)) and not (shared.danger_at and (shared.danger_at(hx, hy) or 0) > 0) then
@@ -288,8 +272,8 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 		local gap = math.min(d, fight.dist(x, y, bx, by))
 		return spot_cost(x, y, units, (buffer or 0) * 0.65, nil, 0, 0)
 			+ math.abs(radius - d) / 180 + math.max(0, radius - gap - 35) / 65
-			+ (ranged and 1.8 or 3.4) * math.max(0, dot - 0.57) / 0.43
-			- (dot < -0.34 and 0.6 or 0)
+			+ (cone and (ranged and 1.8 or 3.4) * math.max(0, dot - 0.57) / 0.43 or 0)
+			- (cone and dot < -0.34 and 0.6 or 0)
 	end
 	local angle = math.atan(dy, dx)
 	local best, ox, oy, side = score(hx, hy)
@@ -315,6 +299,46 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 	end
 	if ox then run.boss_orbit = {npc = b.npc, dir = side, t = t} end
 	return ox, oy
+end
+
+function spot.boss_standoff(b, dist, range, ranged)
+	local me = Heroes.GetLocal()
+	local mh = me and Entity.GetMaxHealth(me) or 0
+	local hp = mh > 0 and (Entity.GetHealth(me) or 0) / mh or 1
+	local body = me and NPC.GetHullRadius(me) or 24
+	local st, prof, hull = b.boss_state or {}, b.boss_prof or {}, b.hull or 48
+	local aura = st.aura_r or 0
+	if ranged and prof.smash_reach then return math.min(range - 20, prof.smash_reach + body + 30), nil, hp end
+	if b.caster_boss then
+		if ranged then
+			local r = math.max(320, math.min(range - 25, prof.pref_r or 500))
+			if aura <= 0 then return r, nil, hp end
+			return math.max(r, math.min(range - 10, aura + hull + 35)), math.min(range - 30, aura + hull + 20), hp
+		elseif aura > 0 and hp < 0.42 then
+			return aura + hull + 45, aura + 30, hp
+		end
+	elseif b.boss_style == "hybrid" then
+		if ranged then return math.max(380, math.min(range - 20, math.max(prof.ranged_min or 470, range * 0.86))), nil, hp end
+	elseif ranged then
+		local pmin = math.max(prof.ranged_min or 0, st.enraged and st.extra_r or 0)
+		local aoe = not b.ranged and (b.aoe_r or 0) > 0 and b.aoe_r + hull + 55 or 0
+		if st.enraged and prof.flank_heavy then
+			return math.max(330, math.min(range - 20, range * 0.9), pmin, st.extra_r or 650), nil, hp
+		elseif st.enraged or hp < 0.45 then
+			return math.max(330, range + (st.enraged and 55 or 30), pmin, math.min(aoe, range + 80)), nil, hp
+		elseif not (b.on_me or b.closing or (st.cast_r or 0) > 0 or aura > 0) then
+			return math.max(310, math.min(range - 25, range * 0.85)), nil, hp
+		end
+		return math.min(range - 12, math.max(330, range * 0.9, pmin, aoe)), nil, hp
+	elseif prof.cull_hp and hp < prof.cull_hp then
+		return prof.cull_r or 450, prof.cull_r or 450, hp
+	elseif aura > 0 and hp < 0.48 then
+		return aura + hull + 45, aura + 30, hp
+	elseif st.enraged and prof.flank_heavy then
+		return 560, 540, hp
+	end
+	local reach = range + (b.hull or 24)
+	return math.max(math.min(reach - 12, range + 10), math.min(dist, reach)), nil, hp
 end
 
 function spot.box_chaser(hero, units, pos, range)

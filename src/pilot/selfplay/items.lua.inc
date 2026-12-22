@@ -492,7 +492,7 @@ function ext.formation_focus(hero, units, pos, hp, t, rush, range)
 			and not NPC.HasModifier(hero, "modifier_legion_commander_gladiators_unite"))) then
 		fight.lc_arena, own = nil, nil
 	end
-	if not (ui.arena_tactics and ui.arena_tactics:Get()) or rush or hp < (own and 0.30 or 0.40) or fight.brawl or spot.active or run.in_airlock
+	if rush or hp < (own and 0.30 or 0.40) or fight.brawl or spot.active or run.in_airlock
 		or backstage_open() or (run.encounter or ""):find("^bonus_") then return nil end
 	local left = phase_left()
 	if left and left > 0 and left < (own and 3 or 8) then return nil end
@@ -507,6 +507,7 @@ function ext.formation_focus(hero, units, pos, hp, t, rush, range)
 		run.guard_zone = own
 		return victim
 	end
+	if not (ui.arena_tactics and ui.arena_tactics:Get()) then return nil end
 	run.frontline = run.frontline or ext.FRONTLINE[(hero_key(hero):gsub("_dc$", ""))] == true
 	local arena = ext.lc_arena(hero, t)
 	if arena and run.frontline and not run.guard_zone and fight.dist(pos.x, pos.y, arena.x, arena.y) <= arena.r + 320 then run.guard_zone = arena end

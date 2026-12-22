@@ -156,8 +156,8 @@
 	end
 	local min_chase_hp = nearest and nearest.caster_boss and threatened == 0 and here_haz < 0.8 and 0
 		or is_boss_stage and ranged and adjacent == 0 and boss_tgt and not (boss_tgt.on_me or boss_tgt.closing or (boss_tgt.boss_state and boss_tgt.boss_state.enraged)) and 0.12
-		or (threatened == 0 and (ranged or is_boss_stage)) and (ranged and 0.18 or 0.24)
-		or (is_boss_stage and not run.survive_boss and 0.32 or 0.42)
+		or (threatened == 0 and (ranged or is_boss_stage)) and ((ranged or has_sustain) and 0.14 or 0.20)
+		or (is_boss_stage and not run.survive_boss and 0.28 or 0.40)
 	if (not target or prio_chase) and nearest and hp >= min_chase_hp and not evade then
 		if spot.active and not spot.point_inside(nearest.x, nearest.y, 44) then
 			return step_into_spotlight()

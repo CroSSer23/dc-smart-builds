@@ -40,7 +40,7 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 	if not goal or #units < 4 or (hp > 0.85 and #units < 7) or slack < 0.7
 		or shared.dc_dodger_pending or spot.active or shared.dc_spotlight_active
 		or t < (shared.dodge_until or 0) or t < (shared.cog_until or 0) or hero_restricted(hero) or NPC.IsStunned(hero)
-		or NPC.IsChannellingAbility(hero) then return false end
+		or NPC.IsChannellingAbility(hero) or fight.busy(hero) then return false end
 	local dx, dy = goal.x - pos.x, goal.y - pos.y
 	local d = math.sqrt(dx * dx + dy * dy)
 	if d < 225 then return false end

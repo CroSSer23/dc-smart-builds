@@ -441,19 +441,20 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		buffer = math.max(buffer or 0, 85)
 	end
 	local late_crowd = (not boss_fight_mode) and (not easy_pack) and left ~= nil and left < 16
-		and hp < (careful and 0.78 or 0.68) and melee_near > limit * (careful and 2.0 or 2.4) * bold
-	local overwhelm = melee_near > limit * ((boss_fight_mode and (careful and 5.2 or 6.8)) or (careful and 3.6 or 4.6)) * bold
-		and (hp < (careful and 0.78 or 0.72) or adjacent >= limit * 0.85)
+		and hp < (careful and 0.78 or 0.76) and melee_near > limit * (careful and 2.0 or 2.1) * bold
+	local overwhelm = melee_near > limit * (careful and (boss_fight_mode and 5.2 or 3.6) or 3.8) * bold
+		and (hp < (careful and 0.78 or attack_buff_up(hero) and adjacent == 0 and 0.48 or 0.76) or adjacent >= limit * 0.85)
+	if boss_fight_mode and not careful then
+		overwhelm = melee_near > limit * 5.4 * bold and ((creep_n >= 4 and hp < (brawler and 0.52 or 0.65)) or hp < 0.34
+			or (adjacent >= limit * (brawler and 1.85 or 1.45) and hp < (brawler and 0.48 or 0.60)))
+	end
 	if steady then
 		late_crowd = not boss_fight_mode and not easy_pack and left ~= nil and left < 16
 			and hp < (brawler and 0.44 or 0.54) and melee_near > limit * (brawler and 3.4 or 2.8) * bold
-		if boss_fight_mode then
-			overwhelm = melee_near > limit * 5.4 * bold and ((creep_n >= 4 and hp < (brawler and 0.52 or 0.65)) or hp < 0.34
-				or (adjacent >= limit * (brawler and 1.85 or 1.45) and hp < (brawler and 0.48 or 0.60)))
-		elseif brawler then
+		if brawler and not boss_fight_mode then
 			overwhelm = melee_near > limit * 5.4 * bold and (hp < (has_sustain and 0.42 or 0.48)
 				or (adjacent >= limit * (has_sustain and 1.95 or 1.65) and hp < (has_sustain and 0.54 or 0.62)))
-		else
+		elseif not boss_fight_mode then
 			overwhelm = melee_near > limit * 4.6 * bold and (hp < 0.52 or (adjacent >= limit * 1.45 and hp < 0.72))
 		end
 	end
@@ -461,7 +462,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		or (not (exit_rush or is_rooted or is_tethered or run.guard_zone or prio_chase or target and target.prio_destroy or fight.brawl) and PILOT.clown_swarm(units, hx, hy, hp))
 	prio_chase = not evade and prio_chase
 	if evade then buffer = math.max(buffer or 0, (steady and 120 or 180) + 150 * (1 - hp)) end
-	local pinched = (adjacent >= (careful and 1.4 or 1.6) and hp < (careful and 0.58 or 0.52)) or (adjacent >= (careful and 2.1 or 2.3) and hp < (careful and 0.78 or 0.72)) or (close_melee > limit * 1.05 and hp < 0.30)
+	local pinched = (adjacent >= 1.4 and hp < 0.58) or (adjacent >= 2.1 and hp < (careful and 0.78 or 0.76)) or (close_melee > limit * 1.05 and hp < 0.30)
 	if steady then
 		pinched = (adjacent >= (brawler and 4.2 or 3.2) and hp < (brawler and 0.36 or 0.42)) or (adjacent >= (brawler and 6 or 4.6) and hp < (brawler and 0.46 or 0.54))
 			or (close_melee > limit * (brawler and 1.65 or 1.35) and hp < 0.28)

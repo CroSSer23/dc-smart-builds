@@ -129,7 +129,7 @@ end
 
 function plates.recheck_escape(hero, hx, hy, t)
 	local mv = run.mv
-	if not (mv and mv.escape and t >= mv.t + 0.27 and t < mv.t + 0.85) or NPC.IsStunned(hero) or hero_restricted(hero) then return false end
+	if not (mv and mv.escape and t >= mv.t + 0.27 and t < mv.t + 0.85) or NPC.IsStunned(hero) or hero_restricted(hero) or fight.busy(hero) then return false end
 	if (hx - mv.x) ^ 2 + (hy - mv.y) ^ 2 >= 23 ^ 2 then return false end
 	local dirs = {}
 	for _, d in ipairs(run.stuck_dirs or {}) do

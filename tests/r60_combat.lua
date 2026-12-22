@@ -438,6 +438,96 @@ check("the arena owner fights and stays inside the ring", function()
 	assert(env.fight.lc_arena == nil and env.run.why ~= "legion_arena", "failed arena cast still holds the owner")
 end)
 
+check("the arena owner stays in his own ring with the ally arena switch off", function()
+	local w, env = ring_env({x = 700})
+	env.ui.arena_tactics = {Get = no}
+	w.step({w.unit("inside", 800, 0), w.unit("outside", -130, 0)})
+	assert(w.last().kind == MOVE and w.last().pos.x > 300 and env.run.why == "legion_arena", "own arena ignored")
+	env.fight.lc_arena = nil
+	env.ext.lc_arena = function() return {x = 0, y = 0, r = 500} end
+	assert(env.ext.formation_focus("H", {w.unit("ally_prey", 120, 0)}, vec(0, 0), 1, 10, false, 174) == nil and env.run.guard_zone == nil,
+		"control: the switch no longer covers an ally arena")
+end)
+
+local function orbit_env(o)
+	local w, env = step_env({hero = o.ranged and "sniper" or "slark", ranged = o.ranged == true, hp = o.hp, wants = "DefeatBoss", limit = 40})
+	env.engage_limit = function() return 40 end
+	env.Engine = {IsInGame = yes, GetLevelNameShort = function() return "camp" end}
+	env.Entity.GetRotation = function() return {GetForward = function() return {x = o.front and -1 or 0, y = o.front and 0 or 1} end} end
+	fragment("function spot.boss_orbit_spot(", "function spot.box_chaser(", env)
+	fragment("function spot.boss_swing(", "function spot.resume_boss(", env)
+	env.fight.motion = function() return 0, 0, 0, 0 end
+	env.spot.is_stage_boss = yes
+	fragment("function ext.boss_attack_safe(", "function ext.kisses_active(", env)
+	env.run.anim = {t = o.shot or 5, point = 0.2}
+	local boss = {name = "npc_dota_boss_x", big = true, hull = 48, reach = 200, hits_to_kill = 90, boss_prof = o.prof, boss_state = o.state or {}}
+	for k, v in pairs(o.boss or {}) do boss[k] = v end
+	w.step({w.unit("boss", o.d, 0, boss)})
+	local last = w.last()
+	return last.kind == MOVE and d2(last.pos.x, last.pos.y, o.d, 0) or nil, last
+end
+
+check("a wounded melee hero leaves the execute range of a boss", function()
+	local prof = {style = "melee", cull_hp = 0.32, cull_r = 450}
+	local d, last = orbit_env({d = 170, hp = 0.3, prof = prof})
+	assert(d and d > 350, "stays at " .. tostring(d))
+	d, last = orbit_env({d = 170, hp = 0.5, prof = prof})
+	assert(last.kind == ATTACK, "control: a healthy hero stopped hitting")
+	d, last = orbit_env({d = 170, hp = 0.3, prof = {style = "melee"}})
+	assert(last.kind == ATTACK, "control: a boss without an execute is avoided")
+end)
+
+check("a hero steps out of the damaging circle around a boss", function()
+	local frost, caster = {aura_r = 420}, {boss_style = "caster", caster_boss = true, ranged = true}
+	local d = orbit_env({d = 170, hp = 0.4, prof = {pref_r = 540}, state = frost, boss = caster})
+	assert(d and d > 300, "wounded melee hero stays at " .. tostring(d))
+	d = orbit_env({d = 400, hp = 0.9, ranged = true, prof = {pref_r = 540}, state = frost, boss = caster})
+	assert(d and d > 470, "shooter stays at " .. tostring(d))
+	local _, last = orbit_env({d = 400, hp = 0.9, ranged = true, prof = {pref_r = 540}, boss = caster})
+	assert(last.kind == ATTACK, "control: no circle, no shot")
+end)
+
+check("a boss without a frontal attack is not circled between shots", function()
+	local caster = {boss_style = "caster", caster_boss = true, ranged = true}
+	local function front(plain)
+		return orbit_env({d = 520, hp = 0.29, ranged = true, front = true, shot = 9.6, prof = {pref_r = 520, no_front_pen = not plain}, boss = caster})
+	end
+	assert(front(false) == nil, "the shooter walks around a caster boss")
+	assert(front(true) ~= nil, "control: a frontal attack is not avoided")
+end)
+
+check("the distance to a boss follows its kind and what it is doing", function()
+	local function r(b, range, ranged, dist)
+		local env = {spot = {}, Heroes = {GetLocal = function() end}}
+		fragment("function spot.boss_standoff(", "function spot.box_chaser(", env)
+		return (env.spot.boss_standoff(b, dist or 500, range, ranged))
+	end
+	assert(r({caster_boss = true, boss_prof = {pref_r = 520}}, 650, true) == 520, "caster distance")
+	assert(r({caster_boss = true, boss_prof = {pref_r = 620}}, 500, true) == 475, "control: caster out of attack range")
+	assert(r({boss_style = "hybrid", boss_prof = {ranged_min = 470}}, 600, true) == 516, "hybrid distance")
+	assert(r({boss_prof = {smash_reach = 400}}, 600, true) == 454, "smash distance")
+	assert(r({boss_prof = {ranged_min = 445}}, 600, true) == 510, "calm melee boss distance")
+	assert(r({on_me = true, boss_prof = {ranged_min = 445}}, 600, true) == 540, "attacking melee boss distance")
+end)
+
+check("a shooter steps out of a pack earlier but keeps an active attack buff", function()
+	local function leaves(hp, threat, buff, careful)
+		local w, env = step_env({hp = hp, limit = 1, careful = careful})
+		env.attack_buff_up = function() return buff end
+		local pack = {}
+		for i = 1, 4 do pack[i] = w.unit("m" .. i, 340 * math.cos(i * 0.3), 340 * math.sin(i * 0.3), {reach = 100, hits_to_kill = 9, threat = threat}) end
+		w.step(pack)
+		return env.run.dbg:find("EVADE", 1, true) ~= nil
+	end
+	assert(leaves(0.70, 1.3), "stays in the pack at 70% health")
+	assert(leaves(0.75, 1.5), "stays in the heavy pack at 75% health")
+	assert(not leaves(0.70, 1), "control: leaves a light pack")
+	assert(not leaves(0.90, 1.5), "control: leaves the pack while healthy")
+	assert(not leaves(0.70, 1.3, true), "leaves the pack during an attack buff")
+	assert(leaves(0.40, 1.3, true), "control: the buff holds a dying hero")
+	assert(leaves(0.70, 1, false, true), "control: the careful style waits for a heavier pack")
+end)
+
 check("the arena prefers the enemy that dies first", function()
 	local w, env = ring_env({})
 	env.run.why = nil
@@ -567,6 +657,38 @@ check("a wounded hero takes a near heal before chasing a boss and still walks to
 	assert(env.run.task ~= "approach", "control: melee boss approached at low health")
 	w = low(0.5, "cube", true)
 	assert(#w.queue == 0 and w.last().kind == MOVE, "control: healthy hero detours for a heal")
+end)
+
+check("a wounded hero returns to a far boss from a lower health", function()
+	local function walks(hp, ranged, item)
+		local w, env = step_env({hp = hp, ranged = ranged, hero = ranged and "sniper" or "slark", wants = "DefeatBoss", limit = 40, items = item and {item_satanic = "satanic"}})
+		w.step({w.unit("far", 1500, 0, {name = "npc_dota_boss_x", big = true, on_me = true, threat = 0})})
+		return env.run.task == "approach"
+	end
+	assert(walks(0.15, true) and not walks(0.13, true), "ranged limit")
+	assert(walks(0.21, false) and not walks(0.19, false), "melee limit")
+	assert(walks(0.15, false, true) and not walks(0.13, false, true), "melee limit with life steal")
+end)
+
+check("a hero in the middle of a cast is not steered by the escape and exit helpers", function()
+	local busy = false
+	local env = {plates = {step_safe = yes, lane_gap = no}, spot = {}, shared = {}, run = {}, hero_restricted = no, Vector = vec, RING = {},
+		fight = {busy = function() return busy end, dist = d2},
+		NPC = {IsStunned = no, IsChannellingAbility = no, GetHullRadius = function() return 24 end, GetMoveSpeed = function() return 300 end}}
+	fragment("function plates.recheck_escape(", "function spot.cog_first(u)", env)
+	local function stuck()
+		env.run.mv = {escape = true, t = 9.5, x = 0, y = 0, a = 0}
+		return env.plates.recheck_escape("H", 5, 0, 10)
+	end
+	assert(stuck() == true, "control: a stuck escape is not noticed")
+	busy = true
+	assert(stuck() == false and env.run.mv ~= nil, "a cast counts as a stuck escape")
+	fragment("function plates.exit_lane_step(", "\nend\n", env, "\nend")
+	env.run = {encounter = "r", exit_side = {room = "r", at = 9.9, dest = vec(200, 0), pos = vec(0, 0), side = 1}}
+	local mobs = {{}, {}, {}, {}}
+	assert(env.plates.exit_lane_step("H", vec(0, 0), mobs, vec(900, 0), 10, 0.5, 3) == false, "a cast is walked over")
+	busy = false
+	assert(env.plates.exit_lane_step("H", vec(0, 0), mobs, vec(900, 0), 10, 0.5, 3) == true, "control: the running side step is lost")
 end)
 
 check("melee between two counterattack swings holds its ground", function()

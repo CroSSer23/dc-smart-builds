@@ -82,7 +82,7 @@ check("flamethrower casts register a static widening lane", function()
 	assert(active["cast:8"] and active["cast:8"].sh == "cone" and active["flame:8"] == nil, "other cones changed")
 end)
 
-local function orbit(st, prof, ranged, hx)
+local function orbit(st, prof, ranged, hx, on_me)
 	local spot = {active = false}
 	fragment("function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, ready)", "function spot.resume_window(hero, t)", {
 		spot = spot, run = {}, shared = {}, ui = {},
@@ -92,7 +92,7 @@ local function orbit(st, prof, ranged, hx)
 		spot_cost = zero, stuck_cost = zero, walkable = yes, Heroes = {GetLocal = function() return nil end},
 	})
 	local b = {npc = "boss", name = "npc_dota_sven_automaton", x = 0, y = 0, hull = 48, reach = 700, ranged = false,
-		boss_prof = prof, boss_state = st}
+		boss_prof = prof, boss_state = st, on_me = on_me}
 	local ox, oy = spot.boss_orbit_spot(b, hx, 0, 0, {}, 0, ranged and 624 or 174, ranged, 1, false)
 	return ox and d2(ox, oy, 0, 0)
 end
@@ -101,6 +101,8 @@ check("boss orbit keeps outside an enraged boss reach", function()
 	local d = orbit({enraged = true, extra_r = 670, aura_r = 0, cast_r = 0}, sven, true, 500)
 	assert(d and d > 640, "ranged orbit inside God's Strength reach " .. tostring(d))
 	d = orbit({enraged = false, extra_r = 0, aura_r = 0, cast_r = 0}, sven, true, 500)
+	assert(d == nil, "calm boss busy with somebody else moved the shooter " .. tostring(d))
+	d = orbit({enraged = false, extra_r = 0, aura_r = 0, cast_r = 0}, sven, true, 500, true)
 	assert(d and d < 600, "calm boss orbit pushed out " .. tostring(d))
 	d = orbit({enraged = true, extra_r = 670, aura_r = 0, cast_r = 0}, sven, false, 200)
 	assert(d and d > 400, "melee hero stays inside enraged cleave " .. tostring(d))
