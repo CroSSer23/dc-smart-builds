@@ -156,6 +156,12 @@ function H.flame_lane(npc, idx, p, t, channel)
 end
 
 local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
+	if anm == "dark_carnival_lich_automaton_impending_gaze" then
+		if not H.gaze_at or t < H.gaze_at - 4.4 or t > H.gaze_at + 2.1 then
+			H.gaze_at, H.gaze_source = t + (kv and kv.cp or 0.3) + (kv and kv.dly or 4), npc
+		end
+		return false
+	end
 	if anm == "dark_carnival_flamethrower" then return H.flame_lane(npc, idx, np, t, in_ch) end
 	if not (kv and kv.sh ~= "buff" and kv.sh ~= "passive" and kv.sh ~= "summon") then return false end
 	local ck = tostring(idx) .. ":" .. anm
