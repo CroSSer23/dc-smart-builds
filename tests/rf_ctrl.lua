@@ -360,5 +360,25 @@ check("walls forgotten at the airlock barrier no longer block routes", function(
 	assert(run.wall_version == version, "routes are thrown away on every tick at the barrier")
 end)
 
+check("the tree map is read from the game once per frame", function()
+	local frame, clock, reads, trees = 1, 10, 0, {}
+	local run, plates = {}, {}
+	fragment("function plates.refresh_trees()", "function plates.grid_ok(x, y, z)", {
+		run = run, plates = plates, GRID = 64, now = function() reads = reads + 1 return clock end,
+		cell_of = function(v) return math.floor(v / 64) end, grid_key = function(x, y) return x * 4096 + y end,
+		GlobalVars = {GetFrameCount = function() return frame end}, Heroes = {GetLocal = function() return "hero" end},
+		TempTrees = {GetAll = function() return trees end, Count = function() return #trees end},
+		Entity = {IsEntity = yes, GetAbsOrigin = function(e) return e == "hero" and vec(0, 0) or e end},
+	})
+	assert(not plates.tree_blocked_pt(300, 0), "negative: a tree out of nowhere")
+	local first = reads
+	for _ = 1, 50 do plates.tree_blocked_pt(300, 0) end
+	assert(reads == first, reads - first .. " more clock reads in the same frame")
+	trees[1], frame, clock = vec(300, 0), 2, 10.03
+	assert(plates.tree_blocked_pt(300, 0), "negative: a new tree is not seen on the next frame")
+	trees, frame, clock = {}, 3, 10.06
+	assert(not plates.tree_blocked_pt(300, 0), "negative: a cut tree still blocks on the next frame")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("rf ctrl OK")
