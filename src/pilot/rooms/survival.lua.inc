@@ -39,6 +39,9 @@
 			local overwhelmed = (hp_now < 0.72 and cw > lim_s * 1.45) or cw > lim_s * 2.25
 			local in_danger = hp_now < 0.44 or overwhelmed
 			local buf = in_danger and 10 or (corridor and 8 or 5)
+			local lead = (shared.memory_level and shared.memory_level("exit") or 0)
+			if lead > 0 and not (run.guard_zone or run.interaction or run.dialog or run.minigame or wants("StandOnPressurePlate")
+				or carrying_crystal(hero) or spot.escort_active(hero)) then buf = buf + 1.25 * lead else lead = 0 end
 			greedy_stay = greedy and not in_danger
 			local in_win = plates.exit_window(left, travel, buf)
 			free_wave = not exit_priority and not in_win
@@ -118,7 +121,7 @@
 			if not free_wave and not carrying_crystal(hero) and plates.exit_late(hero, pos, hold, units, eff_d, left, travel, hp_now, cw, t_fl) then return true end
 			local escort_live = spot.escort_active(hero) ~= nil
 			if ui.optional:Get() and (carrying_crystal(hero) or escort_live) and optional_safe(hero) and optional_step(hero) then return true end
-			local opt_time_ok = not flood and left > travel + buf + 8
+			local opt_time_ok = not flood and left > travel + buf - 1.25 * lead + 8
 			if not unsafe_loot and opt_time_ok and ui.optional:Get() and optional_safe(hero) and optional_step(hero) then return true end
 			exit_priority = flood
 			local safe_roam = math.max(240, (left - (in_danger and 8 or 5)) * speed * 0.65)

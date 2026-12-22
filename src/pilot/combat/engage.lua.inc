@@ -496,7 +496,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		end
 	end
 	local pump = (fight.brawl and hp >= 0.55)
-		or (boss_fight_mode and hp >= 0.45
+		or (boss_fight_mode and hp >= 0.45 + 0.03 * (shared.memory_level and shared.memory_level("boss") or 0)
 			and (Entity.GetHealth(hero) or 0) > 1.6 * ((t - (run.burst_t or -99) < 10) and (run.burst_v or 0) or 0))
 	local pump_target = target
 	if pump_target and pump_target.decoy and boss_tgt and pump_target ~= run.coffin_tgt then pump_target = boss_tgt end
