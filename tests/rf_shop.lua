@@ -55,4 +55,27 @@ check("Gleipnir is rated by its own row for an extra charge and an active bonus"
 	assert(charge.item_manta == 77 and bonus.item_manta == 73, "control: other ratings changed")
 end)
 
+local function match_env(B, o)
+	local env = {B = B, build = {}, buyer = o.buyer or {}, shop = o.shop or {}, Config = {WriteString = none}}
+	B.wr_end, B.cancel_tool, B.unlock_parts = none, none, none
+	fragment("function build.OnGameEnd()", "\nreturn build\n", env)
+	return env.build.OnGameEnd
+end
+
+check("the socket grid of a finished match is not valued in the next one", function()
+	local live = {cells = {{slot = 0, sockets = {{index = 0, ability = "a", rarity = 3, lines = {}}}}}}
+	local grid = live
+	local B = {game_mode = none, block_auto_affix = no, is_other_hero_ability = no, keep_score = zero, owned_cap_count = zero,
+		AUG = {read_affix_manager = function() return {} end, classify = function() return "extra_charge" end}}
+	local env = {B = B, read_grid = function() return grid end, augment_worth = function() return 1000 end, Heroes = {GetLocal = function() return "hero" end},
+		NPC = {GetItemByIndex = function() return {} end}, Entities = {Contains = yes}, Ability = {GetName = function() return "item_x" end}, Entity = {GetIndex = function() return 7 end}}
+	fragment("function B.socket_value(", "\nfunction B.tool_panel(", env)
+	local value = function() return (B.socket_value("item_dark_carnival_socket_tool_upgrade", {}, nil, {}, 500)) end
+	local first = value()
+	grid = nil
+	assert(first > 0 and value() == first, "control: the last grid of this match is not reused")
+	match_env(B, {})()
+	assert(value() == 0, "a socket of the finished match is still valued at " .. value())
+end)
+
 if #failed > 0 then error(table.concat(failed, "\n")) end

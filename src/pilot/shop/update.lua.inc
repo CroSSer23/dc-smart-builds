@@ -329,7 +329,7 @@ function build.OnGameEnd()
 	B.cancel_tool()
 	B.cheats_state, B.extract_locks = nil, nil
 	B.room, B.cs_at = nil, nil
-	B._ally_aura_c, B._run_vec_c = nil, nil
+	B._ally_aura_c, B._run_vec_c, B._last_grid_snap = nil, nil, nil
 	B.income, B.departure, B.route, B._pair_log = nil, nil, nil, nil
 	dialog, shop.offers, shop.picked, shop.save_target, shop.state, shop.view = nil, {}, nil, nil, nil, nil
 	buyer.active, buyer.socket, buyer.done, buyer.gold, buyer.plan_logged = nil, nil, false, nil, false
