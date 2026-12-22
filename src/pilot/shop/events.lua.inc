@@ -1,54 +1,4 @@
-local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-local b64_index = {}
-for i = 1, #B64 do b64_index[B64:sub(i, i)] = i - 1 end
-
-local function from_base64(text)
-	local out, bits, count = {}, 0, 0
-	for ch in text:gmatch("[%w%+/]") do
-		bits = bits * 64 + b64_index[ch]
-		count = count + 6
-		if count >= 8 then
-			count = count - 8
-			local byte = math.floor(bits / 2 ^ count) % 256
-			out[#out + 1] = string.char(byte)
-			bits = bits % 2 ^ count
-		end
-	end
-	return table.concat(out)
-end
-
-local function read_kv(blob)
-	if blob:sub(1, 4) ~= "VBKV" then return nil end
-	local pos = 9
-	local function cstring()
-		local stop = blob:find("\0", pos, true)
-		if not stop then return nil end
-		local s = blob:sub(pos, stop - 1)
-		pos = stop + 1
-		return s
-	end
-	if blob:byte(pos) ~= 0 then return nil end
-	pos = pos + 1
-	cstring()
-	local out = {}
-	while pos <= #blob do
-		local kind = blob:byte(pos)
-		pos = pos + 1
-		if kind == 8 or kind == 11 then break end
-		local key = cstring()
-		if not key then break end
-		if kind == 1 then
-			out[key] = cstring()
-		elseif kind == 2 or kind == 3 then
-			local fmt = kind == 2 and "<i4" or "<f"
-			out[key] = string.unpack(fmt, blob, pos)
-			pos = pos + 4
-		else
-			break
-		end
-	end
-	return out
-end
+local net = __require("assets.dc_net")
 
 local B = {
 	_pvalid = function(p) return p ~= nil and (p:IsValid() and true or false) end,
@@ -160,7 +110,7 @@ function build.OnPostReceivedNetMessage(msg)
 	local name = js:match('"event_name":%s*"([^"]*)"')
 	if name == "on_affix_socket_changed" then
 		local data64 = js:match('"data":%s*"([^"]*)"')
-		local kv = data64 and read_kv(from_base64(data64))
+		local kv = data64 and net.read_kv(net.from_base64(data64))
 		if kv and foreign_event(kv) then return end
 		if B then
 			B.tool_revision = (B.tool_revision or 0) + 1
@@ -170,7 +120,7 @@ function build.OnPostReceivedNetMessage(msg)
 	end
 	if name ~= "interact_event_npc" and name ~= "interact_event_npc_response" then return end
 	local data64 = js:match('"data":%s*"([^"]*)"')
-	local kv = data64 and read_kv(from_base64(data64)) or {}
+	local kv = data64 and net.read_kv(net.from_base64(data64)) or {}
 	on_custom_event(name, kv)
 end
 

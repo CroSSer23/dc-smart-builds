@@ -78,4 +78,26 @@ check("the socket grid of a finished match is not valued in the next one", funct
 	assert(value() == 0, "a socket of the finished match is still valued at " .. value())
 end)
 
+check("a cut network message does not break the shop event handler", function()
+	local net = fragment("local net = {}\n", "\nfunction net.pick_option(", {__require = none}, "\nreturn net")
+	local js
+	local env = {build = {}, SHOPKEEPER = "shop", __require = function() return net end, protobuf = {decodeToJSONfromObject = function() return js end},
+		Heroes = {GetLocal = function() return "hero" end}, Entity = {GetIndex = function() return 7 end}, os = {clock = zero}, Config = {WriteString = none}}
+	local _, at = src:find('local SHOPKEEPER = "npc_dota_dark_carnival_funhouse_event_npc_funhouse_shopkeeper"\n', 1, true)
+	local stop = src:find("\nlocal function title_case(", at, true)
+	local B, talk = assert(load(src:sub(at + 1, stop) .. "\nreturn B, function() return dialog end", "events", "t", setmetatable(env, {__index = _G})))()
+	local function send(name, fields, cut)
+		local blob = net.encode(name, fields)
+		js = '{"event_name":"' .. name .. '","data":"' .. net.to_base64(blob:sub(1, cut or #blob)) .. '"}'
+		env.build.OnPostReceivedNetMessage({message_id = 148})
+	end
+	send("interact_event_npc", {{"event_npc_name", "shop"}, {"entindex_event_npc", 1234}})
+	assert(talk().npc == "shop" and talk().entindex == 1234, "control: a full message is not read")
+	send("on_affix_socket_changed", {{"entindex_hero", 8}})
+	assert(B.tool_revision == nil, "control: another hero's message was counted")
+	local whole = #net.encode("on_affix_socket_changed", {{"entindex_hero", 7}})
+	send("on_affix_socket_changed", {{"entindex_hero", 7}}, whole - 4)
+	assert(B.tool_revision == 1, "a cut socket message was lost")
+end)
+
 if #failed > 0 then error(table.concat(failed, "\n")) end
