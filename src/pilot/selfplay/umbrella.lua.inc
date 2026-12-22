@@ -44,6 +44,15 @@ function ext.umb_find(key)
 	return ext[key]
 end
 
+function shared.umbrella_dodger()
+	local w = ext.umb_find("umb_dodge")
+	if not w then
+		ext.probe_umbrella()
+		w = ext.umb_dodge
+	end
+	return w
+end
+
 function ext.running_dodger(t)
 	if ext.custom_live then return false end
 	if t < (ext.cb_dodger_next or 0) then return ext.cb_dodger_state end

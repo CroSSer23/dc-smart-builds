@@ -75,7 +75,7 @@ end)
 
 check("dodger-on proxy follows the custom dodger switch, not the mode", function()
 	local shared = {dodger_custom = no}
-	fragment("shared.auto_dodge_v4 = ", "\nlocal DODGE_PATHS", {shared = shared})
+	fragment("shared.auto_dodge_v4 = ", "\ndmode_w:SetCallback(function()", {shared = shared})
 	assert(shared.auto_dodge_v4:Get() == true, "Umbrella mode switched off the Arc double and the order filter")
 	shared.dodger_custom_off = true
 	assert(shared.auto_dodge_v4:Get() == false, "Restore Umbrella kept the native consumers")

@@ -327,5 +327,44 @@ for _, have in ipairs({0, 2, 3}) do
 	end)
 end
 
+check("the status window follows Umbrella's dodger switch without searching the menu every frame", function()
+	local W = world({})
+	local page = "Miscellaneous|Other|Dark Carnival|Main|Dodger|"
+	local on, finds, pressed, drawn = false, 0, false, {}
+	local function switch() return {Get = function() return on end, Set = function(_, v) on = v end} end
+	W.widgets[page .. "Enable Dodger"] = switch()
+	local find = W.env.Menu.Find
+	W.env.Menu.Find = function(...)
+		if select(6, ...) == "Enable Dodger" then finds = finds + 1 end
+		return find(...)
+	end
+	W.env.Render.Text = function(_, _, s) drawn[s] = true end
+	local key
+	for path, w in pairs(W.widgets) do if path:find("|Dodger Key", 1, true) then key = w end end
+	key.IsPressed = function() return pressed end
+	W.tick(10)
+	local function frame()
+		W.clock, drawn = W.clock + 0.01, {}
+		W.call("OnFrame")
+		return drawn["Dodger on"] and "on" or drawn["Dodger off"] and "off" or nil
+	end
+	for _ = 1, 60 do frame() end
+	assert(frame() == "off", "a switched off dodger is not shown")
+	finds = 0
+	for _ = 1, 100 do frame() end
+	assert(finds > 0 and finds <= 12, "menu searches in 100 frames: " .. finds)
+	pressed = true
+	assert(frame() == "on" and on, "the key does not show the new state at once")
+	pressed = false
+	W.widgets[page .. "Enable Dodger"] = switch()
+	on = false
+	for _ = 1, 60 do frame() end
+	assert(frame() == "off", "a rebuilt switch is not read")
+	W.widgets[page .. "Enable Dodger"] = nil
+	for _ = 1, 60 do frame() end
+	assert(frame() == nil, "a removed switch is still shown")
+	W.clean()
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("whole bundle: camp, menu and shop run without errors OK")

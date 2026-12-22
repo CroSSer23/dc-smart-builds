@@ -138,10 +138,9 @@ local function draw_hud()
 		text(F.w500, 12, T("В работе ", "Running ") .. string.format("%02d:%02d", math.floor(t / 60), t % 60), 16, fy, N.DIM)
 	end
 	local cm = dmode_w:Get() == 1
-	local dw = cm or dodger()
 	local don
-	if cm then don = not shared.dodger_custom_off else don = dw and dw:Get() end
-	if dw and (not don or os.clock() < (st.dodge_flash or 0)) then
+	if cm then don = not shared.dodger_custom_off else don = dstate_v == "on" end
+	if (cm or don or dstate_v == "off") and (not don or os.clock() < (st.dodge_flash or 0)) then
 		local dl = cm and (don and T("Свой доджер вкл", "Custom on") or T("Свой доджер выкл", "Custom off"))
 			or (don and T("Доджер вкл", "Dodger on") or T("Доджер выкл", "Dodger off"))
 		local dc = don and N.WIN or N.LOSE
@@ -157,7 +156,7 @@ end
 function window.OnFrame()
 	st.dt = math.min(0.2, math.max(0, GlobalVars.GetAbsFrameTime() or 0))
 	if dkey_w:IsPressed() and not Input.IsInputCaptured() then
-		local dw = dmode_w:Get() ~= 1 and dodger()
+		local dw = dmode_w:Get() ~= 1 and shared.umbrella_dodger()
 		if not dw and dmode_w:Get() == 1 then
 			shared.dodger_custom_off = not shared.dodger_custom_off or nil
 			st.dodge_flash = os.clock() + 2
@@ -165,6 +164,7 @@ function window.OnFrame()
 		elseif dw then
 			local on = not dw:Get()
 			dw:Set(on)
+			pcall(dodger_label)
 			st.dodge_flash = os.clock() + 2
 			Log.Write("[CarnivalPilot] dodger " .. (on and "on" or "off"))
 		end

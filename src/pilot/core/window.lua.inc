@@ -47,42 +47,17 @@ dmode_w:ToolTip(__tipwrap(T("Свой: бот сам уклоняется, до�
 shared.dodger_custom = function() return dmode_w:Get() == 1 and not shared.dodger_custom_off end
 shared.dodger_mode_ui = dmode_w
 shared.auto_dodge_v4 = {Get = function() return not shared.dodger_custom_off end}
-local DODGE_PATHS = {
-	{"Miscellaneous", "Other", "Dark Carnival", "Main", "Dodger", "Enable Dodger"},
-	{"Miscellaneous", "Other", "Dark Carnival", "", "Dodger", "Enable Dodger"},
-	{"Miscellaneous", "Other", "Dark Carnival", "", "Main", "Enable Dodger"},
-	{"Miscellaneous", "Dark Carnival", "", "", "Dodger", "Enable Dodger"},
-	{"Miscellaneous", "Dark Carnival", "", "", "Main", "Enable Dodger"},
-	{"Miscellaneous", "Dark Carnival", "Main", "", "Dodger", "Enable Dodger"},
-	{"Miscellaneous", "Other", "Abuse Mini Games", "Dark Carnival", "Dodger", "Enable Dodger"},
-}
-local dodge_path, dodge_retry = nil, 0
-local function dodger()
-	if dodge_path then
-		local ok, w = pcall(Menu.Find, table.unpack(dodge_path))
-		if ok and w and w.Get then return w end
-	end
-	if os.clock() < dodge_retry then return nil end
-	dodge_retry = os.clock() + 2
-	for _, p in ipairs(DODGE_PATHS) do
-		local ok, w = pcall(Menu.Find, table.unpack(p))
-		if ok and w and w.Get then
-			dodge_path = p
-			return w
-		end
-	end
-end
 dmode_w:SetCallback(function()
 	if dmode_w:Get() ~= 1 then
 		shared.dodger_custom_off = nil
-		local dw = dodger()
+		local dw = shared.umbrella_dodger()
 		if dw then pcall(dw.Set, dw, true) end
 	end
 end)
 local dstate_w = key_g:Find("Dodger State") or key_g:Label(T("Доджер: ищу…", "Dodger: looking…"))
 local dstate_v = nil
 local function dodger_label()
-	local dw = dmode_w:Get() ~= 1 and dodger()
+	local dw = dmode_w:Get() ~= 1 and shared.umbrella_dodger()
 	local v = "none"
 	if not dw and dmode_w:Get() == 1 then
 		v = shared.dodger_custom_off and "c_off" or "c_on"

@@ -97,12 +97,12 @@ check("the updater finds the running file under any name", function()
 end)
 
 check("the dodger key follows a rebuilt client menu", function()
-	local clock, page, live = 10, "Main", nil
+	local clock, page, live, shared = 10, "Main", nil, {}
 	local function widget(v) return {v = v, Get = function(self) return self.v end, Set = function(self, x) self.v = x end} end
-	local dodger = fragment("local DODGE_PATHS = {", "local dstate_w = key_g", {
-		os = {clock = function() return clock end}, shared = {}, dmode_w = {Get = function() return 0 end, SetCallback = noop},
+	local dodger = fragment("function ext.probe_umbrella()", "function ext.running_dodger(", {
+		os = {clock = function() return clock end}, shared = shared, ext = {},
 		Menu = {Find = function(_, b, c, d) return b == "Other" and c == "Dark Carnival" and d == page and live or nil end},
-	}, "\nreturn dodger")
+	}, "\nreturn shared.umbrella_dodger")
 	assert(dodger() == nil)
 	clock, live = 13, widget(true)
 	assert(dodger() == live, "switch not found")
