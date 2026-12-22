@@ -23,18 +23,11 @@ end
 function B.bp_slots(c, state, p, route, confidence, add)
 	local counts = state.counts
 	local branch = B.owned_boot_branch(counts)
-	local boots = {
-		item_dc_boots_of_bearing = "tranquil", item_boots_of_bearing = "tranquil",
-		item_guardian_greaves = "arcane", item_treads_of_ermacor = "treads",
-		item_berserkers_sabatons = "phase", item_power_treads = "treads",
-		item_phase_boots = "phase", item_arcane_boots = "arcane", item_tranquil_boots = "tranquil",
-		item_dc_tranquil_boots = "tranquil", item_dc_force_boots = "force",
-	}
 	local strength = confidence * (c.spike and 0.42 or c.hurt and 0.7 or 1)
 	local function allowed(id)
 		if not ITEM_DATA[id] or B.NEVER_BUY[id] then return false end
 		if branch and ITEM_DATA[id].boots and B.same_count(counts, id) == 0
-			and (branch == "t3_done" or (boots[id] and branch ~= boots[id])) then return false end
+			and (branch == "t3_done" or (B.BOOT_BRANCH[id] and branch ~= B.BOOT_BRANCH[id])) then return false end
 		return not B.is_wrong_boot_sibling(id, branch, counts)
 	end
 	local function boost(id, amount)

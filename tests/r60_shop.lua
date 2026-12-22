@@ -677,7 +677,7 @@ local function pair_env(hero, counts, blocked)
 		REMOVED_742 = {}, route_skip = no, same_item = function(a, b) return a == b end, recipe_parts = function(id) return REAL_DATA[id].parts end, is_part_of = no}
 	local env = {B = B, hero_key = function() return hero end, strip_dc = never, ITEM_DATA = REAL_DATA, plan = function() return {items = {}} end}
 	if src:find("function B.caster_pair(", 1, true) then fragment("function B.caster_pair(", "\nend\n", env, "\nend\n") end
-	fragment("function B.pair_upgrade_info(", "\nend\n", env, "\nend\n")
+	fragment("function B.owned_boots(", "\nfunction B.owned_pair_upgrade(", env)
 	fragment("function B.phase_sub_branch(", "\nend\n", env, "\nend\n")
 	return B
 end

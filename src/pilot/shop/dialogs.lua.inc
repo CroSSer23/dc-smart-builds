@@ -233,13 +233,7 @@ local function card_option(offer, prof, v, init_state)
 			end
 			local item_d = ITEM_DATA[offer.item]
 			if item_d and item_d.boots == true and (mult or 0) >= 1.25 and B.item_cost(offer.item, 0) >= 900 then
-				local cur_boot_c = 0
-				for on, cnt in pairs((state and state.counts) or {}) do
-					if cnt > 0 and ITEM_DATA[on] and ITEM_DATA[on].boots then
-						local oc = B.item_cost(on, 0)
-						if oc > cur_boot_c then cur_boot_c = oc end
-					end
-				end
+				local _, cur_boot_c = B.owned_boots(state and state.counts)
 				if cur_boot_c <= 550 then commit_bonus = commit_bonus + 520 end
 			end
 		end

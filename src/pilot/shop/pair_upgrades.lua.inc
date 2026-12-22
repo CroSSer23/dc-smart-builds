@@ -64,18 +64,7 @@ function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_co
 	if pair_auto_bm then is_upgrade = true end
 	local pidx = B.plan_index(name)
 	local is_core = false
-	local best_boot_c = 0
-
-	if counts then
-		for owned_name, cnt in pairs(counts) do
-			if cnt > 0 then
-				local od = ITEM_DATA[owned_name]
-				if od and od.boots then
-					best_boot_c = math.max(best_boot_c, B.item_cost(owned_name, 0))
-				end
-			end
-		end
-	end
+	local _, best_boot_c = B.owned_boots(counts)
 	if d and d.boots and best_boot_c >= 900 and not is_upgrade then
 		return 0.25, "dup_boots", false
 	end

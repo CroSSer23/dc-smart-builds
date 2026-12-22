@@ -75,6 +75,18 @@ function B.is_wrong_boot_sibling(name, branch, counts)
 	return false
 end
 
+function B.owned_boots(counts)
+	local id, cost = nil, 0
+	for on, cnt in pairs(counts or {}) do
+		local d = cnt > 0 and ITEM_DATA[on]
+		if d and d.boots then
+			local c = B.item_cost(on, 0)
+			if c > cost then id, cost = on, c end
+		end
+	end
+	return id, cost
+end
+
 function B.pair_upgrade_info(name, counts, v)
 	if not (name and counts) then return nil, false, nil, 0 end
 	if B.caster_pair(name, counts) then
@@ -87,16 +99,7 @@ function B.pair_upgrade_info(name, counts, v)
 	if is_raw and not (B.KEY_RAW_COMPONENTS and B.KEY_RAW_COMPONENTS[name]) and self_c < 650 then
 		return nil, false, nil, 0
 	end
-	local owned_boot, owned_boot_c = nil, 0
-	for on, cnt in pairs(counts) do
-		if cnt > 0 then
-			local od = ITEM_DATA[on]
-			if od and od.boots then
-				local oc = B.item_cost(on, 0)
-				if oc > owned_boot_c then owned_boot, owned_boot_c = on, oc end
-			end
-		end
-	end
+	local owned_boot, owned_boot_c = B.owned_boots(counts)
 	local function eval_parent(cname)
 		if not cname or B.NEVER_BUY[cname] or B.EARLY_JUNK[cname] or B.REMOVED_742[cname] then return false end
 		if B.route_skip({item = cname, part_item = name}, true) then return false end
