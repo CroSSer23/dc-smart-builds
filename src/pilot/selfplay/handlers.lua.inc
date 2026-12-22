@@ -301,6 +301,7 @@ function selfplay.OnGameEnd()
 	run.shop_premature, run.shop_retry_used, run.chest_detour, run.chest_loot_until, side.uni_watch = nil, nil, nil, nil, nil
 	run.boss_pickup_cd, run.opt_open_since, run.curtain_opened_at, run.chest_site, run.chest_opened, run.bex_check_at = nil, nil, nil, nil, nil, nil
 	run.airlock_clock_seen, run.airlock_open_at, run.shop_timeout_at, run.talk_retries, run.opt_yield_until = nil, nil, nil, nil, nil
+	run.outposts_cleared, run.outpost_room, run.obj_done = nil, nil, nil
 	ext.abyss_until, ext.abyss_probe, ext.kisses_stop_until, ext.kisses_next, ext.kisses_aim = nil, nil, nil, nil, nil
 	run.kisses_at, run.snap_shred_t, run.book_watch, fight.summon_focus = nil, nil, nil, nil
 	shared.dodge_until, shared.kiting_until, shared.goal, shared.cog_until, shared.ext_armlet_t, shared.ext_toggle_at = 0, 0, nil, 0, nil, nil

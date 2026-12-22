@@ -249,12 +249,12 @@ check("brain feeds the full exit context to the dodger", function()
 	assert(#calls == 2 and calls[2][3] == nil, "negative: closed gate still reports a door")
 end)
 
-local function vest_head()
+local function vest_head(live)
 	local route = {phase = "approach", goal = vec(1000, 0)}
 	local env = {
 		plates = {exit_plan = function() return route end, exit_dodge_ctx = function() end},
 		hero = "hero", exit_goal = vec(1000, 0), t_now = 10, run = {}, pos = vec(0, 0),
-		roshan_live = true, hp_frac = function() return 0.9 end, PILOT = {yielding = no},
+		roshan_live = live ~= false, hp_frac = function() return 0.9 end, PILOT = {yielding = no},
 	}
 	return fragment("local route = plates.exit_plan(hero, exit_goal, t_now)", "\t\tlocal past_threshold = route.phase", env,
 		"\nreturn route\nend", "return function()\n")()
@@ -277,7 +277,8 @@ local function cross_env(esc)
 end
 
 check("Roshan body goes to the exit brain only while the brain steers around him", function()
-	assert(vest_head().roshan_at == nil, "every exit tick hands Roshan to the brain")
+	assert(vest_head().roshan_at == 10, "live Roshan is not handed to the exit brain each tick")
+	assert(vest_head(false).roshan_at == nil, "negative: dead Roshan still handed to the exit brain")
 	local esc = vec(1700, -300)
 	local fn, env, moves = cross_env(esc)
 	assert(fn() == true and moves[1] == esc and env.route.roshan_at == 10, "crossing walks into Roshan without a steer")

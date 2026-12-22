@@ -69,7 +69,7 @@ local function optional_step(hero)
 			end
 		end
 	end
-	if #outposts > 0 and run.outposts_cleared ~= (run.encounter or "") .. "@" .. tostring(run.stage_start_at) then
+	if #outposts > 0 and not run.outposts_cleared then
 		local all_ops_done = true
 		for _, op in ipairs(outposts) do
 			if not outpost_done(op) then all_ops_done = false break end

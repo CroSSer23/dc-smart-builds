@@ -165,6 +165,7 @@ local function read_hud()
 		run.explore_steps, run.plate_settled, run.plate_recheck, run.plate_ready_cnt = 0, nil, nil, 0
 		run.plate_avoid, run.plate_entered_at, run.plate_overlap_since = nil, nil, nil
 		run.escort_vip, run.escort_since, run.escort_rocks, run.escort_watch, run.escort_roam, run.escort_waiting = nil, nil, nil, nil, nil, nil
+		run.hit_at, run.pressure, run.heavy_melee = nil, nil, nil
 		if run.side_reset then run.side_reset() end
 		if run.sready_reset then run.sready_reset(run.encounter or "") end
 		if plates.get_scene_lists then plates.get_scene_lists(true) end
@@ -221,6 +222,10 @@ local function read_hud()
 	end
 	if run.encounter ~= prev_enc then
 		fight.void_phase = nil
+		if run.encounter ~= "" and run.outpost_room ~= run.encounter then
+			run.outpost_room = run.encounter
+			run.outposts_cleared, run.obj_done = nil, nil
+		end
 		if run.encounter ~= "" then run.last_combat_room = run.encounter end
 		run.jr_room(prev_enc, run.encounter)
 		run.j_focus, run.j_focus_nm = nil, nil

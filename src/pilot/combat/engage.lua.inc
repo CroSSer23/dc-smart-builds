@@ -63,6 +63,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	end
 	local hp = hp_frac(hero)
 	local ranged = NPC.IsRanged(hero)
+	if hp < 0.39 and not fight.brawl then units = spot.guard_eggs(units, pos, hp) end
 	local careful = DC_COMBAT.careful() == true
 	run.standoff = ranged
 	run.snap_physical = ranged and not fight.brawl and hero_key(hero):gsub("_dc$", "") == "snapfire"

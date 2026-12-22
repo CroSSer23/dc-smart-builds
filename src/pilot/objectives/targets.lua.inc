@@ -150,7 +150,7 @@ local function first_modifier(npc)
 end
 
 local function outpost_done(npc)
-	if run.outposts_cleared == (run.encounter or "") .. "@" .. tostring(run.stage_start_at) then return true end
+	if run.outposts_cleared then return true end
 	if run.objectives then
 		for k, v in pairs(run.objectives) do
 			if v == true and type(k) == "string" and k:lower():find("outpost", 1, true) then

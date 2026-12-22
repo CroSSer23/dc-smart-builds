@@ -184,6 +184,17 @@
 		return true
 	end
 	if (not shield and attack_cast(nil, tide, volley, ready)) or pending_attack then return true end
+	if not (exit_rush or is_rooted or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED) or NPC.HasModifier(hero, "modifier_tidehunter_dead_in_the_water")
+		or shield or (target and target.prio_destroy))
+		and (spot.burst_pressure(t, hp) or (not trapped and (hp < 0.49 or run.peel or box_chaser)))
+		and spot.peel(hero, pos, units, close_u, t, hp, goal or anchor or goal_final or retreat_hint, retreat_hint ~= nil, nil,
+			not trapped and box_chaser or nil) then return true end
+	if run._is_largo and not (shield or exit_rush or door_left or trapped or run.guard_zone or fight.brawl or shared.dc_dodger_pending
+		or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED) or NPC.HasModifier(hero, "modifier_tidehunter_dead_in_the_water")
+		or NPC.IsStunned(hero) or (target and target.prio_destroy))
+		and close_melee > 0 and (hp < 0.50 or (close_melee >= 2.5 and hp < 0.80) or (not ready and close_melee >= 2))
+		and (hp < 0.50 or not ready or not target or fight.dist(hx, hy, target.x, target.y) > range + (target.hull or 24))
+		and spot.largo_position(hero, units, pos, nil, anchor, t, hp, true) then return true end
 	if shared.dc_dodger_native_active and shared.dc_spotlight_active and run._dodger then
 		local dd = run._dodger
 		local focus_sp = (not (target and target.prio_destroy) and boss_tgt and fight.volley_target(boss_tgt, true) and boss_tgt) or target or boss_tgt or nearest
