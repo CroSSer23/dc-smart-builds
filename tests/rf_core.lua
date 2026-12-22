@@ -168,4 +168,27 @@ check("trimming the run journal never loses it", function()
 	assert(files.runs == kept, "interrupted trim not finished")
 end)
 
+check("a finished run survives a locked journal", function()
+	local files, opt = {ckpt = "{old}", runs = "{before}\n"}, {locked = "runs"}
+	local io, os = disk(files, opt)
+	local noted, sent, store = {}, {}, {}
+	local env = {file = "runs", ckpt = "ckpt", io = io, os = os, history = {}, rotate = noop, refresh = noop, enabled = {Get = yes}, Log = {Write = noop},
+		current = {hero = "npc_dota_hero_axe", started = 7, result = "active", deaths = {}},
+		json = {encode = function(_, t) local c = {} for k, v in pairs(t) do c[k] = v end store[#store + 1] = c return "{" .. #store .. "}" end,
+			decode = function(_, s) return store[tonumber(s:match("%d+"))] end},
+		memory = {end_run = noop, note_run = function(r) noted[#noted + 1] = r.result end},
+		shared = {report_note = noop, enqueue_report = function(r) sent[#sent + 1] = r.result end}}
+	fragment("local function checkpoint()", "local function recover()", env, "\n_ENV.checkpoint, _ENV.clear_checkpoint = checkpoint, clear_checkpoint")
+	local finish = fragment("local function finish(reason)", "local function post_result(late)", env, "\nreturn finish")
+	finish("win")
+	assert(env.current == nil and table.concat(noted, ",") == "win" and table.concat(sent, ",") == "win", "result lost: " .. #noted .. " learned, " .. #sent .. " sent")
+	opt.locked = nil
+	fragment("local function recover()", "local function restore()", env, "\nreturn recover")()
+	local row = files.runs:match("\n(.-)\n$")
+	assert(row and store[tonumber(row:match("%d+"))].result == "win" and files.ckpt == "", "journal row not recovered")
+	env.current = {hero = "npc_dota_hero_axe", started = 8, result = "active", deaths = {}}
+	finish("loss")
+	assert(noted[#noted] == "loss" and sent[#sent] == "loss" and files.ckpt == "", "normal finish changed")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
