@@ -140,7 +140,7 @@ local function boot(w)
 	local function open(path, mode)
 		w.opened = w.opened + 1
 		if w.io_error then error("disk") end
-		if mode:find("r") and w.files[path] == nil then return nil end
+		if mode:find("r") and w.files[path] == nil then return nil, path .. ": No such file or directory", 2 end
 		if mode:find("w") or w.files[path] == nil then w.files[path] = "" end
 		local pos = 0
 		return {
