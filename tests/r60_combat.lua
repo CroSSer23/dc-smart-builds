@@ -276,7 +276,7 @@ local function step_env(o)
 	env.RING = {cos = {}, sin = {}}
 	for i = 1, 16 do env.RING.cos[i], env.RING.sin[i] = math.cos(i * math.pi / 8), math.sin(i * math.pi / 8) end
 	env.HERO_PLAN, env.PLATE = {[name] = {attacker = true}}, "plate"
-	env.DC_COMBAT = {careful = no}
+	env.DC_COMBAT = {careful = function() return o.careful == true end}
 	env.hero_key = function() return name end
 	env.hp_frac = function() return hp end
 	env.wants = function(k) return o.wants == k end
@@ -315,7 +315,7 @@ local function step_env(o)
 	for k, v in pairs({loaded = yes, visible = function(u) return u.visible ~= false end, yielding = no, clown_swarm = function(_, _, _, h) return o.swarm == true and h < 2 end}) do env.PILOT[k] = v end
 	for k, v in pairs({grid_ok = yes, tree_blocked_pt = no, clear_line_wide = yes, breakout_lane = function() return 200 end, breakout_safe = yes, breakout_step = no,
 		pressure_ring = function() return o.close or {}, o.press or 0 end, approach_pickup = function() w.queue[#w.queue + 1] = {"heal"} return true end}) do env.plates[k] = v end
-	for k, v in pairs({diff_cfg = function() return {engage = 1, buffer = 1, diff = 3} end, boss_attack_safe = function() return o.unsafe ~= true end, enabled = yes}) do env.ext[k] = v end
+	for k, v in pairs({DIFF_TABLE = {{engage = 1, buffer = 1, tank_ehp = 1800, tank_run = 0.34}}, diff_cfg = function() return {engage = 1, buffer = 1, diff = 3} end, boss_attack_safe = function() return o.unsafe ~= true end, enabled = yes}) do env.ext[k] = v end
 	env.ui = setmetatable({items = {Get = yes}, fight = {Get = yes}, arena_tactics = {Get = yes}, ported_extra = {Get = yes}}, {__index = function() return {Get = no} end})
 	fragment("function ext.tide_swing(", "\nfunction ext.book_order(", env)
 	fragment("ext.TRUE_TANKS = {", "function ext.attackable(target)", env)
@@ -944,6 +944,32 @@ check("a boss that only casts does not make a route crowded", function()
 	assert(env.plates.crowded_route(vec(0, 0), {a, b}, vec(600, 0), 0.4), "control: blocked route is free")
 	a.caster_boss = true
 	assert(not env.plates.crowded_route(vec(0, 0), {a, b}, vec(600, 0), 0.4), "caster boss blocks the route")
+end)
+
+check("a sturdy melee hero keeps hitting a pack that makes a frail one step out", function()
+	local function fights(hero, careful)
+		local w = step_env({hero = hero, ranged = false, hp = 0.5, limit = 3.5, careful = careful})
+		local pack = {}
+		for i = 1, 5 do pack[i] = w.unit("m" .. i, 100 * math.cos(i * 1.25), 100 * math.sin(i * 1.25)) end
+		w.step(pack)
+		return w.sent[1] ~= nil and w.sent[1].kind == ATTACK
+	end
+	assert(fights("axe"), "Axe left the pack at half health")
+	assert(not fights("ursa"), "control: a frail melee hero stays in the pack")
+	assert(not fights("axe", true), "control: the careful style no longer pulls back")
+end)
+
+check("a melee tank is measured by health, armor, level and difficulty", function()
+	local armor, level = 0, 20
+	local env = {ext = {}, hero_key = function(h) return h end, STATS = {}, Entity = {GetMaxHealth = function() return 1700 end},
+		NPC = {IsRanged = no, GetPhysicalArmorValue = function() return armor end, GetCurrentLevel = function() return level end}}
+	fragment("ext.DIFF_TABLE = {", "function ext.attackable(target)", env)
+	local tank, tiers = env.ext.is_true_tank, env.ext.DIFF_TABLE
+	assert(not tank("axe", tiers[1]), "bare health is enough")
+	armor = 10
+	assert(tank("axe", tiers[1]) and not tank("axe", tiers[5]) and not tank("ursa", tiers[1]), "armor or difficulty ignored")
+	level = 1
+	assert(tank("axe", tiers[3]), "early levels use the late threshold")
 end)
 
 if #failed > 0 then error(#failed .. " failed:\n" .. table.concat(failed, "\n")) end

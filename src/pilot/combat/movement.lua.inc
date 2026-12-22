@@ -28,7 +28,7 @@
 		or (hp >= (careful and 0.82 or 0.78) and (careful and 1.15 or 1.30))
 		or (hp >= 0.45 and (careful and 0.92 or 1.04))
 		or (careful and 0.78 or (ranged or hp < 0.40) and 0.58 or 0.92)
-	if has_sustain and hp >= 0.42 then allow_mul = allow_mul + 0.22 end
+	if has_sustain and hp >= 0.42 then allow_mul = allow_mul + (steady and 0.38 or 0.22) end
 	local allowance = limit * allow_mul * bold
 	run.care = (shared.memory_level and shared.memory_level("crowd") or 0)
 	if run.care > 0 and (goal or exit_rush or door_left or run.guard_zone or run.minigame or run.survive_boss or fight.brawl
@@ -595,6 +595,8 @@
 			if ready and target and adjacent == 0 and threatened <= math.max(1.5, limit * 0.25) then return shoot() end
 		elseif ready and target and blocked < 9 and not hold_fire and (orb and (adjacent == 0 or threatened <= allowance * 0.6 or one_hit) or not orb and (threatened <= allowance or (adjacent <= 2.2 and hp >= 0.4)
 			or easy_pack
+			or (steady and hp >= 0.36 and adjacent < limit * (brawler and 1.55 or 1.15))
+			or (steady and brawler and has_sustain and hp >= 0.48 and adjacent < limit * 2.15)
 			or (hp >= 0.56 and adjacent < limit * 0.65)
 			or (hp >= 0.4 and adjacent < limit * (ext.is_melee_brawler(hero) and 1.85 or 0.85) and attack_buff_up(hero)))) then return shoot() end
 	end

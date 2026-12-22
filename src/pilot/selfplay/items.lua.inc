@@ -142,11 +142,11 @@ function ext.pt_tick(hero)
 end
 
 ext.DIFF_TABLE = {
-	{engage = 1, buffer = 1, danger = 1},
-	{engage = 1, buffer = 1, danger = 1},
-	{engage = 0.78, buffer = 1.25, danger = 1.35},
-	{engage = 0.62, buffer = 1.45, danger = 1.65},
-	{engage = 0.52, buffer = 1.60, danger = 1.90},
+	{engage = 1, buffer = 1, danger = 1, tank_ehp = 1800, tank_run = 0.34},
+	{engage = 1, buffer = 1, danger = 1, tank_ehp = 1800, tank_run = 0.34},
+	{engage = 0.78, buffer = 1.25, danger = 1.35, tank_ehp = 2800, tank_run = 0.34},
+	{engage = 0.62, buffer = 1.45, danger = 1.65, tank_ehp = 4200, tank_run = 0.42},
+	{engage = 0.52, buffer = 1.60, danger = 1.90, tank_ehp = 6200, tank_run = 0.42},
 }
 
 function ext.diff_cfg()
@@ -164,6 +164,13 @@ function ext.is_melee_brawler(hero)
 		if hk == k or hk:find(k, 1, true) then return true end
 	end
 	return false
+end
+
+function ext.is_true_tank(hero, cfg)
+	if not ext.is_melee_brawler(hero) then return false end
+	local armor = NPC.GetPhysicalArmorValue and NPC.GetPhysicalArmorValue(hero, false) or 0
+	local ehp = Entity.GetMaxHealth(hero) * (armor >= 0 and 1 + 0.06 * armor or 1 / (1 - 0.06 * armor))
+	return ehp >= cfg.tank_ehp * math.min(1, 0.24 + (NPC.GetCurrentLevel(hero) or 1) * 0.045)
 end
 
 function ext.attackable(target)
