@@ -146,6 +146,13 @@ do
 		ui.hearts_boss = life_gear:Find("Hearts Boss") or life_gear:Slider("Hearts Boss", 0, 4, 4, "%d")
 		ui.hearts_boss:ForceLocalization(language_code == "ru" and "Сердец перед боссом" or "Hearts before a boss")
 		ui.hearts_boss:ToolTip(__tipwrap(language_code == "ru" and "То же для лавки перед боссом" or "Same for the shop before a boss"))
+		if Config.ReadInt("dc_menu", "hearts", 0) == 0 then
+			if ui.hearts_regular:Get() == 0 and ui.hearts_boss:Get() == 0 then
+				ui.hearts_regular:Set(2)
+				ui.hearts_boss:Set(4)
+			end
+			Config.WriteInt("dc_menu", "hearts", 1)
+		end
 		local old_bl = life_gear:Find("Lives Only Before Boss")
 		if old_bl and old_bl.Visible then pcall(old_bl.Visible, old_bl, false) end
 		ui.final_hearts = life_gear:Find("Spend spare gold on final lives") or life_gear:Switch("Spend spare gold on final lives", true)

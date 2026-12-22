@@ -265,8 +265,8 @@ local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn, for
 	if Log and Log.Write and (t - last_move_log_t >= 0.30) then
 		last_move_log_t = t
 		local d = (hx and hy) and math.sqrt((pt.x - hx) ^ 2 + (pt.y - hy) ^ 2) or 0
-		Log.Write(string.format("[DC-Dodger] STEP (%.0f,%.0f)->(%.0f,%.0f) d=%.0f run=%s why=%s",
-			hx or 0, hy or 0, pt.x, pt.y, d, running and "1" or "0", tostring(why or "")))
+		Log.Write(string.format("[DC-Dodger] STEP t=%.2f hp=%.0f (%.0f,%.0f)->(%.0f,%.0f) d=%.0f run=%s why=%s",
+			t, Entity.GetHealth(hero) or 0, hx or 0, hy or 0, pt.x, pt.y, d, running and "1" or "0", tostring(why or "")))
 	end
 	return true
 end

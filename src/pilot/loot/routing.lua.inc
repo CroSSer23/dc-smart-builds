@@ -76,7 +76,7 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 
 	local pw = run.pickup_watch
 	if not pw or pw.idx ~= idx or t - (pw.seen or t) > 1.0 then
-		pw = {idx = idx, started = t, arrived = nil, clicked = 0, last_pos = pos, move_t = t}
+		pw = {idx = idx, started = t, arrived = nil, clicked = 0, last_pos = pos, move_t = t, limit = max_walk_s or 4.0}
 		run.pickup_watch = pw
 	end
 	pw.seen = t
@@ -103,7 +103,7 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 			run.pickup_watch = nil
 			return false
 		end
-	elseif (t - pw.started > (max_walk_s or 4.0)) or (t - pw.move_t > 2.0 and not NPC.IsStunned(hero)) then
+	elseif (t - pw.started > pw.limit) or (t - pw.move_t > 2.0 and not NPC.IsStunned(hero)) then
 		run.pickup_skip_temp[idx] = t + (is_rune and 3 or 10.0)
 		run.pickup_watch = nil
 		log("pickup: skipping unreachable drop", kind, idx)
@@ -251,7 +251,7 @@ function ext.airlock_hud(raw)
 		run.al_wave, run.al_suspect, run.al_calm, run.al_poll = nil, nil, nil, nil
 	end
 	if not run.al_suspect then return true end
-	if t > run.al_suspect or t < run.al_suspect - 16 then
+	if t > run.al_suspect or t < run.al_suspect - 46 then
 		run.al_suspect = nil
 		return true
 	end

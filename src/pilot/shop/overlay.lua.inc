@@ -147,7 +147,7 @@ local function card_souvenir(card)
 		local item = not relic and (item_by_title(title) or item_by_title(text))
 		if item and item:find("^item_dark_carnival_relic_") then relic = item:gsub("^item_dark_carnival_relic_", "") end
 	end)
-	return has_picture and (relic or src_relic) or nil
+	return has_picture and (relic or src_relic) or nil, has_picture
 end
 
 do

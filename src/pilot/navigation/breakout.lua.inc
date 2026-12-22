@@ -21,7 +21,7 @@ function plates.breakout_step(hero, pos, near, t, goal, press, can_hold)
 		run.breakout_try, tr = nil, nil
 	end
 	if tr and tr.hold and t >= tr.hold then run.breakout_try, tr = nil, nil end
-	if tr and not tr.hold and not (old and old.wait) and t - tr.t >= 1.2 then
+	if tr and not tr.hold and not (old and old.wait) and (t - tr.t >= 1.2 or (tr.stuck or 0) >= 2) then
 		tr.hold = t + 1.6
 		run.breakout, old = nil, nil
 	end
@@ -70,6 +70,7 @@ function plates.breakout_step(hero, pos, near, t, goal, press, can_hold)
 			return send(old.dest)
 		end
 		if stuck then
+			if tr then tr.stuck = (tr.stuck or 0) + 1 end
 			avoid = math.atan(old.dest.y - pos.y, old.dest.x - pos.x)
 			old = {avoid = avoid, until_t = t + 0.40, room = run.encounter}
 		end

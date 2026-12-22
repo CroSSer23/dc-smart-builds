@@ -333,4 +333,16 @@ local TITLE_OF_ITEM = {}
 for title, item in pairs(ITEM_BY_TITLE) do
 	if not title:find("[\128-\255]") then TITLE_OF_ITEM[item] = title_case(title) end
 end
+do
+	local names = {}
+	for _, item in pairs(ITEM_BY_TITLE) do
+		if item:find("^item_dark_carnival_relic_") then names[item] = true end
+	end
+	for item in pairs(names) do
+		local ok, title = pcall(function() return GameLocalizer.FindItem(item) end)
+		if ok and type(title) == "string" and title ~= "" and title ~= item then
+			for _, key in ipairs({title, upper(title)}) do ITEM_BY_TITLE[key] = ITEM_BY_TITLE[key] or item end
+		end
+	end
+end
 

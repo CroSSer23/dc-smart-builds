@@ -463,7 +463,19 @@ function H.on_entity_hurt(data)
 	if not ring or (#ring > 0 and ring[#ring].time > t) then ring = {}; shared.hazard_hits = ring end
 	if #ring >= 24 then table.remove(ring, 1) end
 	local dd = shared.dc_dodger_native_active and __require("assets.dc_dodger")
-	ring[#ring + 1] = {time = t, spell = name, damage = data.damage, lead = lead,
+	local place
+	if name:find("wheel", 1, true) then
+		local parts = {string.format("at=%.0f,%.0f", hero_x, hero_y)}
+		local c = dd and dd.commit
+		if c and c.x and c.y then parts[2] = string.format("to=%.0f,%.0f", c.x, c.y) end
+		for _, hz in pairs(active) do
+			if hz.wheel and hz.x and hz.y and #parts < 6 and (hz.x - hero_x) ^ 2 + (hz.y - hero_y) ^ 2 < 900 ^ 2 then
+				parts[#parts + 1] = string.format("w=%.0f,%.0f", hz.x, hz.y) .. (hz.ax and hz.ay and string.format("/%.2f,%.2f", hz.ax, hz.ay) or "")
+			end
+		end
+		place = table.concat(parts, " ")
+	end
+	ring[#ring + 1] = {place = place, time = t, spell = name, damage = data.damage, lead = lead,
 		detection = not lead and "unseen" or (lead < 0.10 and "late" or "seen"),
 		state = dd and dd.state or "inactive", reason = dd and dd.last_reason or nil,
 		sent = dd and dd.issued_step or false}

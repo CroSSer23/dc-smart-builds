@@ -256,8 +256,18 @@ local function kidnap_env()
 		Ability = {GetLevel = function() return 1 end, GetCooldown = function() return 0 end}}
 	fragment("function E.sample_motion(h,p,t)", "\nend\n", env, "\nend\n")
 	fragment("function H.kidnap_reach(hero, npc, idx, p, hpos, t, npcs)", "\nend\n", env, "\nend\n")
-	return env.H, active
+	return env.H, active, env
 end
+
+check("the Kidnap ring appears early enough to walk out", function()
+	local H, active, env = kidnap_env()
+	env.Ability.GetCooldown = function() return 0.8 end
+	H.kidnap_reach("hero", "brood", 2, vec(0, 0), vec(400, 0), 10, {})
+	assert(active["kidnap:2"], "no ring 0.8 s before Kidnap")
+	env.Ability.GetCooldown = function() return 1.2 end
+	H.kidnap_reach("hero", "brood", 2, vec(0, 0), vec(400, 0), 10.1, {})
+	assert(active["kidnap:2"] == nil, "negative: ring while Kidnap is far away")
+end)
 
 check("Kidnap reach leads a walking Broodmother", function()
 	local H, active = kidnap_env()

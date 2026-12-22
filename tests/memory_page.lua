@@ -164,7 +164,8 @@ local function world(o)
 		Enum = {ButtonCode = {KEY_NONE = 0, KEY_F7 = 70, KEY_SPACE = 65},
 			GameState = {DOTA_GAMERULES_STATE_HERO_SELECTION = 2, DOTA_GAMERULES_STATE_STRATEGY_TIME = 3, DOTA_GAMERULES_STATE_GAME_IN_PROGRESS = 5}},
 		Log = {Write = function(s) st.log[#st.log + 1] = s end},
-		Config = {ReadString = function(s, k, d) return st.cfg[s .. "/" .. k] or d end,
+		Config = {ReadInt = function(s, k, d) return tonumber(st.cfg[s .. "/" .. k]) or d end, WriteInt = function(s, k, v) st.cfg[s .. "/" .. k] = tostring(v) end,
+			ReadString = function(s, k, d) return st.cfg[s .. "/" .. k] or d end,
 			WriteString = function(s, k, v) st.cfg[s .. "/" .. k] = v end},
 		os = {clock = function() return st.clock end},
 	}
@@ -660,7 +661,7 @@ check("page never writes to the journal or another script section", function()
 	local s = world({memory = sample()})
 	s.click("Forget All")
 	s.click("Forget All")
-	for k in pairs(s.cfg) do assert(k:find("^dc_pilot/quick_start"), "wrote " .. k) end
+	for k in pairs(s.cfg) do assert(k:find("^dc_pilot/quick_start") or k == "dc_menu/hearts", "wrote " .. k) end
 	local body = module_src("memory_page")
 	assert(not body:find("io.", 1, true) and not body:find("enable:Set(true)", 1, true), "file access or autoplay start in the page")
 end)

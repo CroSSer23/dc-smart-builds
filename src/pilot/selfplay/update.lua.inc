@@ -511,6 +511,7 @@ local function selfplay_on_update_body()
 		ext.chg_dodger(false)
 		ext.wr_post = nil
 		ext.leave_countdown_at = nil
+		run.next_order = math.max(run.next_order or 0, t + 0.35)
 		set_task("paused")
 		return
 	end

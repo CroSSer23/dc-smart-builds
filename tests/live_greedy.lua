@@ -66,7 +66,7 @@ check("closed pocket: stops pacing and fights", function()
 		end
 	end
 	assert(still >= 70, "stood and fought " .. still .. " of 160 ticks")
-	assert(turns <= 12, "turned around " .. turns .. " times")
+	assert(turns <= 8, "turned around " .. turns .. " times")
 end)
 
 check("open lane: runs all the way without pausing", function()
@@ -118,15 +118,17 @@ check("greedy: leaves later than the other styles", function()
 		env.run.hold = {}
 		for left = 40, 0, -1 do if go(greedy, left, travel, 5) then return left end end
 	end
-	assert(first(false, 13) == 22 and first(true, 13) == 12, "far from the door")
-	assert(first(false, 1) == 12 and first(true, 1) == 2, "next to the door")
-	assert(first(true, 30) == 25, "a long way back still starts early")
+	assert(first(false, 13) == 22 and first(true, 13) == 22, "far from the door")
+	assert(first(false, 1) == 12 and first(true, 1) == 3, "next to the door")
+	assert(first(true, 30) == 35, "a long way back still starts early")
 	env.run.hold = {}
-	assert(go(false, 14, 8, 10), "danger starts the exit")
+	assert(go(true, 18, 12, 5), "four thousand units away with 18 s left it is time to go")
+	env.run.hold = {}
+	assert(go(false, 14, 2, 10), "danger starts the exit")
 	env.run.exit_commit_until = 54
-	assert(go(true, 14, 8, 5), "a safe tick does not cancel it")
+	assert(go(true, 14, 2, 5), "a safe tick does not cancel it")
 	env.run.exit_commit_until = 49
-	assert(not go(true, 14, 8, 5), "goes back to the fight once the commit is over")
+	assert(not go(true, 14, 2, 5), "goes back to the fight once the commit is over")
 end)
 
 local stage = "return function(hero, pos, exit_goal, fleft, roshan_live, roshan, roshan_pos, roshan_dist)\nlocal t_now, boss_just_died = now(), false\n"

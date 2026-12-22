@@ -35,9 +35,10 @@ end
 function ext.shop_reviewing(hero, d)
 	run.shop_premature = nil
 	if d.review == nil then
-		d.review = (run.in_airlock and NPC.HasModifier(hero, PLATE) and (run.shop_finishes and run.shop_finishes[d.entindex] or 0) > 0) or false
+		d.review = (run.in_airlock and (d.manual or NPC.HasModifier(hero, PLATE)) and (run.shop_finishes and run.shop_finishes[d.entindex] or 0) > 0) or false
 		if d.review then log("shop: player reopened finished shop, leaving it open", d.entindex) end
 	end
+	if d.review and d.manual and not NPC.HasModifier(hero, PLATE) and ((phase_left() or 99) <= 15 or now() - (d.opened or now()) > 45) then d.review = false end
 	if d.review then set_task("shop", "player") end
 	return d.review
 end

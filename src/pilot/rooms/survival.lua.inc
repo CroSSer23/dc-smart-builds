@@ -45,7 +45,7 @@
 			greedy_stay = greedy and not in_danger
 			early_exit = lead > 0 and not exit_priority and left >= travel + buf - 1.25 * lead
 			local committed = run.exit_commit_until and now() < run.exit_commit_until
-			local in_win = plates.exit_window(greedy_stay and not committed and left + 10 or left, travel, buf)
+			local in_win = plates.exit_window(left + (greedy_stay and not committed and math.max(0, 10 - travel) or 0), travel, buf)
 			free_wave = not exit_priority and not in_win
 			if free_wave and hp_now < 0.49 and overwhelmed and left <= 42 and eff_d > 460 then
 				retreat_hint = bend or (corridor and waypoint(pos, hold)) or hold

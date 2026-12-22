@@ -210,6 +210,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	end
 	local prio_chase = not (goal or exit_rush or drain or run.survive_boss or run.coffin_tgt or fight.brawl) and hp >= 0.28
 		and spot.prio_out(units, target, hx, hy, range, t) or nil
+	if prio_chase and prio_chase.name == "npc_dota_pugna_nether_ward" and target and target == boss_tgt and (target.name or ""):find("pugna", 1, true) then target, target_ir = nil, nil end
 	if boss_tgt and target ~= boss_tgt and not run.coffin_tgt and not drain then
 		local adds_in = 0
 		if target and fight.dist(hx, hy, boss_tgt.x, boss_tgt.y) > range + (boss_tgt.hull or 24) + 400 then
@@ -255,6 +256,17 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	if pf then
 		focus = pf
 		if fight.dist(hx, hy, pf.x, pf.y) <= range + (pf.hull or 24) + 20 then target = pf elseif not target then nearest = pf end
+	end
+	local pick = run.hand_target
+	if pick and (t < pick.t or t - pick.t > 3) then run.hand_target, pick = nil, nil end
+	if pick and not (goal or exit_rush or drain or run.survive_boss or fight.brawl or prio_chase or finish or (target and target.prio_destroy)) and hp >= 0.45 then
+		for _, u in ipairs(units) do
+			if u.npc == pick.npc and not u.decoy and PILOT.visible(u) and fight.hittable(u.npc)
+				and fight.dist(hx, hy, u.x, u.y) <= range + (u.hull or 24) and clear_line(pos, Vector(u.x, u.y, u.z or pos.z)) then
+				target, focus, boss_chase = u, u, nil
+				break
+			end
+		end
 	end
 	local enc_t = run.encounter or ""
 	local cog_t = enc_t == "combat_15_cogliacci" or enc_t == "combat_16_cogliacci_transformed" or enc_t:find("ringmaster", 1, true) ~= nil
@@ -347,6 +359,27 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 
 	local left = phase_left()
 	local limit = engage_limit(hero, hp)
+	if not (exit_rush or drain or is_tethered or shared.dc_dodger_pending or spot.active or shared.dc_spotlight_active or door_left
+		or (goal and (pull or 0) >= 1.4) or run.guard_zone or run.minigame or run.survive_boss or fight.brawl)
+		and hp >= (close_melee > 0 and 0.5 or 0.35) and t >= (shared.dodge_until or 0)
+		and not NPC.IsStunned(hero) and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) and not fight.busy(hero)
+		and spot.point_hazard(hx, hy, t) < 0.8 and (not shared.danger_at or (shared.danger_at(hx, hy) or 0) < 0.8) then
+		local ally, ally_hp = spot.hammer_ally(hero, pos, range, t)
+		if ally and swinging and run.swing and run.swing.target == ally then return true end
+		if ally and ready and not swinging then
+			local summons = fight.summon_focus
+			local issued, _, redirected = ext.swing_order(hero, ally, t, point)
+			fight.summon_focus = summons
+			if issued == true and not redirected then
+				fight.spear_order(hero, nil, t, 0)
+				run.hammer.shots = run.hammer.shots + 1
+				run.breakout = nil
+				set_task("fight", "hammer_heal")
+				log("hammer heal", NPC.GetUnitName(ally), string.format("hp %.2f charges %d", ally_hp, run.hammer.n))
+				return true
+			end
+		end
+	end
 	local hlvl = NPC.GetCurrentLevel(hero) or 1
 	local bold = careful and 0.98 or 1.24
 	local has_sustain = (NPC.GetItem(hero, "item_bloodstone", true) ~= nil)

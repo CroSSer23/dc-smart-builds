@@ -99,6 +99,7 @@ function ext.on_order(src, data)
 			if stream > 0.4 and Entity.GetHealth(hero) < 0.4 * math.max(1, Entity.GetMaxHealth(hero))
 				and #fight.enemies(hero, Entity.GetAbsOrigin(hero), 900) > 0 then return end
 			is_manual = true
+			if data.target and (attack or ord == ORDER.DOTA_UNIT_ORDER_CAST_TARGET) then run.hand_target = {npc = data.target, t = t} end
 		else
 			if not ext.yield_orders[ord] then return end
 		end

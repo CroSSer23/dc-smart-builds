@@ -42,6 +42,9 @@ function plates.skill_open(hero, key, lvl, t)
 			or (has(hero, "miniature_igloo") and first("frostbite"))
 			or first("crystal_nova") or first("frostbite") or first("brilliance_aura")
 		if ab then return ab, "cm_open" end
+	elseif key == "mirana" and lvl >= 3 then
+		local leap = first("leap")
+		if leap and not (lvl >= 6 and any("solar_flare")) then return leap, "early leap" end
 	elseif key == "gyrocopter" then
 		local radio = has(hero, "aviators_radio")
 		local ab = ((radio or has(hero, "wingmans_badge")) and first("call_down")) or (radio and first("homing_missile"))

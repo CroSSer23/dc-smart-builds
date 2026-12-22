@@ -449,7 +449,10 @@ local function optional_safe(hero)
 		run.opt_yield_until = t_os + 3.0
 		return false
 	end
-	if not TEAM.optional_group_ok(hero, pos) then return false end
+	if not TEAM.optional_group_ok(hero, pos) then
+		run.opt_yield_until = t_os + 3.0
+		return false
+	end
 	local lim_os = engage_limit(hero, hp)
 	local near = fight.enemies(hero, pos, near_hold and 520 or 680)
 	local cw_mul = near_hold and 2.25 or 1.15

@@ -158,7 +158,7 @@ function H.kidnap_reach(hero, npc, idx, p, hpos, t, npcs)
 	local ab = NPC.GetAbility(npc, "dark_carnival_broodmother_kidnap")
 	if (p.x - hpos.x) ^ 2 + (p.y - hpos.y) ^ 2 > 710 ^ 2 or not (ab and Entity.IsAbility(ab))
 		or NPC.IsStunned(npc) or NPC.HasState(npc, Enum.ModifierState.MODIFIER_STATE_SILENCED)
-		or (Ability.GetLevel(ab) or 0) < 1 or (Ability.GetCooldown(ab) or 0) > 0.22 then
+		or (Ability.GetLevel(ab) or 0) < 1 or (Ability.GetCooldown(ab) or 0) > 0.9 then
 		active[key] = nil
 		return
 	end

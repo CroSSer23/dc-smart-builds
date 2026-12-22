@@ -64,6 +64,7 @@ local function on_event(name, data)
 	elseif name == "interact_event_npc" and mine then
 		local idx = data.entindex_event_npc or -1
 		local npc_name = data.event_npc_name or ""
+		local manual_click
 		if npc_name == SHOPKEEPER then
 			local ui_root = hud_panel("CustomUIRoot")
 			local ok_so, shop_vis = false, false
@@ -72,7 +73,7 @@ local function on_event(name, data)
 				local on_plate_now = hero and NPC.HasModifier(hero, PLATE)
 				local already_done = run.shop_finishes and (run.shop_finishes[idx] or 0) > 0
 				local recent_click = (now() - (run.shop_click_at or -99)) <= 3.8
-				local manual_click = not recent_click and now() - (ext.last_manual_prep or -99) <= 10
+				manual_click = not recent_click and now() - (ext.last_manual_prep or -99) <= 10
 				local near_shop = false
 				if hero and ((recent_click and not on_plate_now and not already_done) or manual_click) then
 					local hpos = Entity.GetAbsOrigin(hero)
@@ -90,7 +91,7 @@ local function on_event(name, data)
 			Config.WriteString("dc_shared", "shop_done", "")
 		end
 		run.talk_watch = nil
-		run.dialog = {npc = npc_name, entindex = idx, opened = now(), visit = (run.visits[idx] or 0) + 1}
+		run.dialog = {npc = npc_name, entindex = idx, opened = now(), visit = (run.visits[idx] or 0) + 1, manual = manual_click}
 		run.visits[idx] = run.dialog.visit
 	elseif name == "interact_event_npc_response" and mine then
 		local is_dismiss = (data.dismiss or 0) == 1 or (data.event_npc_response or 0) == 0
@@ -137,6 +138,7 @@ local function on_event(name, data)
 		local prev_exit = run.exit_last or (run.exit_cache and run.exit_cache.pos) or run.last_al_pos or (hero and Entity.GetAbsOrigin(hero) or nil)
 		if prev_exit then run.prev_room_pos = Vector(prev_exit.x, prev_exit.y, prev_exit.z or 0) end
 		plates.retire_airlock()
+		if run.in_airlock then run.al_suspect, run._obj_hud_next = now() + 45, 0 end
 		run.backstage_open, run.backstage_event, run.ten_left, run.exit_cache, run.walls, run.stuck_dirs, run.ground = false, false, nil, nil, nil, nil, nil
 		run.exit_push, run.exit_push_ban = nil, nil
 		run.route_grid, run.bad_targets, run.route_deadline = nil, nil, nil

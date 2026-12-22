@@ -174,6 +174,7 @@ do
 				lost = math.max(lost, physical_hit(u, attack_damage(hero)) * aps * cp)
 			end
 			held = held or scope and d <= max_d and fight.captain(u) and can_shoot(u)
+				and (cp > 0.72 or (Entity.GetHealth(u.npc) or 0) <= 0.5 * math.max(1, Entity.GetMaxHealth(u.npc) or 1))
 		end
 		local pick, best, limit, is_boss, credit
 		for _, u in ipairs(ctx.units) do
@@ -187,9 +188,9 @@ do
 					local own = d <= reach + (u.hull or 24) and (ctx.captains_only or ctx.focus and ctx.focus.npc == u.npc)
 						and physical_hit(u, attack_damage(hero)) * (aps + 1.25) or 0
 					local safe = scope and not boss and safe_finish(hero, u, raw, eta, own)
-					local pays = (not scope or (not held and (ctx.hp or 0) >= 0.7)) and hb.magic_hit(hero, u, raw) > lost
+					local pays = (not scope or (not held and (ctx.hp or 0) >= 0.7)) and hb.magic_hit(hero, u, raw) + (scope and physical_hit(u, attack_damage(hero)) or 0) > lost
 						and fight.expected_health(u, Entity.GetHealth(u.npc) or 0, GameRules.GetGameTime(), eta) > 0
-					if captain and safe or pays and (not scope or boss or safe) then
+					if captain and safe or pays and (not scope or boss or safe or cp <= 0.72) then
 						local score = (boss and 10 or captain and 5 or 1) - d / math.max(1, max_d)
 						if not best or score > best then pick, best, limit, is_boss, credit = u, score, safe, boss, own end
 					end

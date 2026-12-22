@@ -89,6 +89,19 @@ local function souvenir_npc()
 	return npc:find("door_prize", 1, true) or npc:find("crumpy", 1, true) or npc:find("souvenir_dealer", 1, true)
 end
 
+function B.unknown_prize(panel)
+	local found
+	each_child(panel, function(p)
+		if found ~= nil or not p:IsVisible() then return false end
+		local idx = tonumber((p:GetID() or ""):match("^EventOption(%d+)$"))
+		if not idx then return end
+		local relic, picture = card_souvenir(p)
+		if picture and not relic then found = idx end
+		return false
+	end)
+	return found
+end
+
 local published = nil
 local publish_next = 0
 function B.safe_dismiss_index(panel, explicit_only)
@@ -173,7 +186,8 @@ local function publish_npc_pick()
 				text = string.format("%d:%d", dialog.entindex or -1, index)
 			elseif souvenir_npc() then
 				if now - (dialog.opened or now) > 1.8 then
-					text = string.format("%d:%d", dialog.entindex or -1, B.safe_dismiss_index(panel, true))
+					text = string.format("%d:%d", dialog.entindex or -1,
+						npc_name:find("door_prize", 1, true) and B.unknown_prize(panel) or B.safe_dismiss_index(panel, true))
 				end
 			elseif npc_name:find("augment_tuner", 1, true) and (now - (dialog.opened or now)) >= 0.65 then
 				text = string.format("%d:%d", dialog.entindex or -1, B.safe_dismiss_index(panel))

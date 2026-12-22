@@ -6,6 +6,21 @@ function plates.combat_move_active(hero, last, dest, t)
 end
 
 function plates.exit_unjam(hero, pos, units, goal, t)
+	local function crowd()
+		local close = {}
+		for _, u in ipairs(units) do
+			if u.visible ~= false and not (u.decoy or u.attack_only) and (u.hp or 1) > 0
+				and (pos.x - u.x) ^ 2 + (pos.y - u.y) ^ 2 <= 290 ^ 2 then close[#close + 1] = u end
+		end
+		return close
+	end
+	local held = NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) or shared.dc_spotlight_active or shared.dc_dodger_pending
+	local act = run.breakout
+	if act and act.dest and act.t and act.room == run.encounter and t >= act.t and t < act.until_t and not held
+		and (act.dest - pos):Length2D() > 45 then
+		local close = crowd()
+		if #close >= 2 and plates.breakout_step(hero, pos, close, t, goal, #close) then return true end
+	end
 	local watch = run.exit_jam
 	if not watch or watch.room ~= run.encounter or t < watch.last or t - watch.last > 0.65
 		or (watch.pos - pos):Length2D() > 62 then
@@ -13,13 +28,8 @@ function plates.exit_unjam(hero, pos, units, goal, t)
 		return false
 	end
 	watch.last = t
-	if t - watch.since < 0.40 or t < (watch.next_try or 0) or NPC.IsStunned(hero)
-		or NPC.IsChannellingAbility(hero) or shared.dc_spotlight_active or shared.dc_dodger_pending then return false end
-	local close = {}
-	for _, u in ipairs(units) do
-		if u.visible ~= false and not (u.decoy or u.attack_only) and (u.hp or 1) > 0
-			and (pos.x - u.x) ^ 2 + (pos.y - u.y) ^ 2 <= 290 ^ 2 then close[#close + 1] = u end
-	end
+	if t - watch.since < 0.40 or t < (watch.next_try or 0) or held then return false end
+	local close = crowd()
 	if #close < 2 then return false end
 	watch.next_try = t + 0.38
 	if plates.breakout_step(hero, pos, close, t, goal, #close) then
@@ -490,10 +500,10 @@ function plates.exit_late(hero, pos, hold, units, dist, left, travel, hp, cw, t)
 	if plates.exit_pressure(pos, units, dist, left, travel) then h.crowd_approach = t end
 	local late = plates.exit_deadline(left, travel, dist, hp, cw)
 	if not late and not (h.crowd_approach and not stalled(pos, hold, 1.1)) then return false end
-	set_task("to_exit", late and "deadline" or "pack")
 	local via = waypoint(pos, hold) or hold
 	shared.goal = {x = via.x, y = via.y, until_t = t + 0.65}
 	if late and ui.fight:Get() and cw >= 2 and plates.exit_unjam(hero, pos, units, via, t) then return true end
+	set_task("to_exit", late and "deadline" or "pack")
 	if not late and ui.fight:Get() and cw >= 2 and plates.arc_cover(hero, units, t, left - travel, hp, false) then return true end
 	walk_to(hold, false)
 	return true

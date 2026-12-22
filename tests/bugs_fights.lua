@@ -286,7 +286,7 @@ check("Training Scope: the shot is kept for captains", function()
 		local W = world("sniper")
 		W.hero.hp = o.hp or 2000
 		W.relic("training_scope")
-		W.ability("sniper_assassinate_dc", bits.UNIT, 100, 3000, {damage = 400, projectile_speed = 2500}, 2)
+		W.ability("sniper_assassinate_dc", bits.UNIT, 100, 3000, {damage = 400, projectile_speed = 2500}, o.cp or 2)
 		W.env.NPC.GetMinDamage = function() return 300 end
 		for _, u in ipairs(o) do W.unit(u) end
 		local ctx = W.context("dc_selfplay")
@@ -310,6 +310,11 @@ check("Training Scope: the shot is kept for captains", function()
 	assert(at == W.units[2], "captain finish comes first")
 	at, W = shot({rate = 150, {x = 550, hp = 300, elite = true}})
 	assert(at == W.units[1], "own attacks do not block the finish")
+	at, W = shot({cp = 0.5, boss(550)})
+	assert(at == W.units[1], "a quick aim pays on a boss in attack range")
+	at, W = shot({cp = 0.5, {x = 1200, hp = 1900, elite = true}})
+	assert(at == W.units[1], "a quick aim is used on a healthy captain")
+	assert(shot({cp = 0.5, boss(1500), {x = 1200, hp = 900, elite = true}}) == nil, "kept while a captain is nearly dead")
 	assert(shot({rate = 5000, {x = 550, hp = 300, elite = true}}) == nil, "allies will kill it first")
 end)
 

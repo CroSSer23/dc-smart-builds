@@ -85,7 +85,7 @@ local function read_log()
 	if hits and #hits > 0 then
 		local hl = {}
 		for _, h in ipairs(hits) do
-			hl[#hl + 1] = string.format("t=%.1f %s dmg=%.0f lead=%s %s state=%s reason=%s sent=%s", tonumber(h.time) or 0, tostring(h.spell), tonumber(h.damage) or 0, h.lead and string.format("%.2f", h.lead) or "-", tostring(h.detection), tostring(h.state), tostring(h.reason or "-"), tostring(h.sent))
+			hl[#hl + 1] = string.format("t=%.1f %s dmg=%.0f lead=%s %s state=%s reason=%s sent=%s", tonumber(h.time) or 0, tostring(h.spell), tonumber(h.damage) or 0, h.lead and string.format("%.2f", h.lead) or "-", tostring(h.detection), tostring(h.state), tostring(h.reason or "-"), tostring(h.sent)) .. (h.place and " " .. h.place or "")
 		end
 		text = text .. "\n\n===== HAZARD HITS =====\n" .. table.concat(hl, "\n")
 	end

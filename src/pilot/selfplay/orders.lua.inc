@@ -73,7 +73,7 @@ local function order(kind, target, pos, ability, skip_clip)
 				run.hazard_hold = t + 0.15
 				pcall(Player.PrepareUnitOrders, player, ORDER.DOTA_UNIT_ORDER_HOLD_POSITION, nil, Vector(0, 0, 0), nil, ISSUER, hero, false, false, true, true, TAG)
 			end
-			run.last_move, run.redirect_move, shared.goal = nil, nil, nil
+			run.last_move, run.redirect_move, run.mv, shared.goal = nil, nil, nil, nil
 			run.next_order = t + 0.06
 			return false, nil, false, "blocked"
 		elseif act == "redirect" and np then

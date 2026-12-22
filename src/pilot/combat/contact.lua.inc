@@ -78,6 +78,44 @@ function spot.shield_hit(hero, pos, u, inside, range, t, ready, point, move)
 	return true
 end
 
+function spot.hammer_charges(hero)
+	if not fight.has_relic(hero, "healing_hammer") then return 0 end
+	local n = 0
+	for _, m in ipairs(NPC.GetModifiers(hero) or {}) do
+		if (Modifier.GetName(m) or ""):find("healing_hammer", 1, true) then n = math.max(n, Modifier.GetStackCount(m) or 0) end
+	end
+	return n
+end
+
+function spot.hammer_ally(hero, pos, range, t)
+	local n = spot.hammer_charges(hero)
+	local st = run.hammer
+	if not st or n < st.n or t < st.t then
+		st = {n = n, t = t, shots = 0}
+		run.hammer = st
+	end
+	st.n = n
+	if n <= 0 or (st.pause and t < st.pause) then return nil end
+	if st.shots >= 5 then
+		st.shots, st.pause = 0, t + 20
+		log("hammer: hits on allies spend no charges, pausing")
+		return nil
+	end
+	local ms = Enum.ModifierState
+	local best, low = nil, 0.6
+	for _, a in ipairs(fight.heroes()) do
+		if a ~= hero and Entity.IsEntity(a) and Entity.IsAlive(a) and not Entity.IsDormant(a) and Entity.GetTeamNum(a) == Entity.GetTeamNum(hero)
+			and not NPC.IsIllusion(a) and not NPC.HasState(a, ms.MODIFIER_STATE_INVULNERABLE) and not NPC.HasState(a, ms.MODIFIER_STATE_OUT_OF_GAME)
+			and not NPC.HasState(a, ms.MODIFIER_STATE_ATTACK_IMMUNE) then
+			local p = Entity.GetAbsOrigin(a)
+			local h = (Entity.GetHealth(a) or 0) / math.max(1, Entity.GetMaxHealth(a) or 1)
+			local d = p and fight.dist(pos.x, pos.y, p.x, p.y) or math.huge
+			if h > 0 and h < low and d <= range + (NPC.GetHullRadius(a) or 24) and (d <= 185 or clear_line(pos, p)) then best, low = a, h end
+		end
+	end
+	return best, low
+end
+
 function spot.spire_shot(hero, pos, units, t, point)
 	local best, score
 	for _, u in ipairs(units) do

@@ -199,7 +199,7 @@ function team.regroup(hero, pos, exit, left, stage, t)
 		end
 	end
 	if not best or best.d <= (rally and 790 or (NPC.IsRanged(hero) and 1440 or 1720))
-		or left < 5 + 1.23 * (math.max(0, best.d - 650) + best.gate) / speed then
+		or (left <= 40 and best.gate > gate) or left < 5 + 1.23 * (math.max(0, best.d - 650) + best.gate) / speed then
 		rally = nil
 		return
 	end
