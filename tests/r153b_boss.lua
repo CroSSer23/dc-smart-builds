@@ -61,9 +61,9 @@ end)
 
 check("flamethrower casts register a static widening lane", function()
 	local active = {}
-	local reg = fragment("local function cast_spec(anm, ab)", "function H.on_unit_animation(data)", {
+	local reg = fragment("local function cast_spec(anm, ab, npc)", "function H.on_unit_animation(data)", {
 		H = {}, active = active, cast_seen = {}, TIER_LETHAL = 3, TIER_HEAVY = 2, MORPH = "dc_morph_", SONG = "dc_song",
-		CAST_SKIP = {}, is_morph_spell = no, short_label = function(a) return a end,
+		CAST_SKIP = {}, is_morph_spell = no, short_label = function(a) return a end, morph_points = {}, morph_series = {},
 		ent_forward = function() return 0, 1, true end,
 		KV_ABILITIES = {
 			dark_carnival_flamethrower = {t = 1, sh = "cone", dt = "magic", cp = 1, ch = 2, ang = 0.45, r = 750, dmax = 175},

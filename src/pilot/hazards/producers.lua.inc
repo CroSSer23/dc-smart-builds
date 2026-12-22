@@ -1,5 +1,4 @@
 H.BACKSTROKE="dark_carnival_tidehunter_automaton_backstroke"
-H.wounds="dark_carnival_life_stealer_automaton_open_wounds"
 H.leaps={}
 
 function H.lich_shield(ent)

@@ -503,7 +503,7 @@ end)
 
 check("Chain Frost hazards carry the chain_frost flag", function()
 	local active = {}
-	local env = {is_morph_spell = no, ent_forward = function() return 1, 0, true end, short_label = function(a) return a end}
+	local env = {is_morph_spell = no, ent_forward = function() return 1, 0, true end, short_label = function(a) return a end, cast_seen = {}, morph_series = {}}
 	local fn = fragment("\t\tlocal bomb = anm == \"dark_carnival_lich_automaton_icicle_bomb\"", "\telseif sh == \"donut\" then", env,
 		"\nend", "return function(anm, kv, npc, np, t, t0, cp, r, in_ch, exact_cast, active, id, idx)\n")
 	local kv = {t = 3, d = 3000, w = 75, spd = 700, dmax = 1550}

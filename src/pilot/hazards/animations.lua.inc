@@ -6,7 +6,8 @@ function H.on_unit_animation(data)
 	local ok_p, np = pcall(Entity.GetAbsOrigin, npc)
 	if not (ok_p and np) then return end
 	local dx, dy = np.x - hero_x, np.y - hero_y
-	local scan_range = safe_uname(npc)=="npc_dota_morphling_automaton" and 3200 or 1900
+	local un=safe_uname(npc)
+	local scan_range = (un=="npc_dota_morphling_automaton" or un=="npc_dota_lich_automaton") and 3200 or 1900
 	if dx * dx + dy * dy > scan_range^2 then return end
 	local idx = Entity.GetIndex(npc)
 	local t = gt_now()
@@ -18,7 +19,14 @@ function H.on_unit_animation(data)
 			local ok_ch, in_ch = pcall(Ability.IsChannelling, ab)
 			if (ok_ph and in_ph) or (ok_ch and in_ch) then
 				local ok_an, anm = pcall(Ability.GetName, ab)
-				local kv = ok_an and cast_spec(anm, ab)
+				if ok_an and anm==H.wounds and un=="npc_dota_life_stealer_automaton" then
+					H.escape.leap(H,active,npc,idx,np,t,true)
+				end
+				if hero_ref and (un=="npc_dota_boss_cogliacci" or un=="npc_dota_practice_cogliacci")
+					and (anm=="dark_carnival_cogliacci_wheel_of_wonder" or anm=="dark_carnival_cogliacci_bounce_attack") then
+					H.finale_clearance(hero_ref,npc,idx,np,t)
+				end
+				local kv = ok_an and cast_spec(anm, ab, npc)
 				if kv and register_cast_hazard(npc, idx, np, anm, kv, ok_ch and in_ch, t) then
 					return
 				end
@@ -27,12 +35,31 @@ function H.on_unit_animation(data)
 	end
 end
 
+function H.release_icicle(idx,t)
+	local key="cast:"..idx
+	local h=active[key]
+	if not (h and h.ice_direct) then return end
+	active[key]=nil
+	if t<h.launch-0.11 or t>h.launch+0.38 or not Entity.IsEntity(h.src_ent)
+		or not Entity.IsAlive(h.src_ent) or t-(cast_seen["lich_shot:"..idx] or -99)<0.25 then return end
+	h.id,h.layer="ice_lane:"..idx,"predict"
+	h.vx,h.vy=h.ux*h.spd,h.uy*h.spd
+	h.radial_ray=true
+	h.t_hit,h.t_exp=0,h.launch+h.dist/math.max(h.spd,1)+0.1
+	h.src_ent=nil
+	active[h.id]=h
+end
+
 function H.on_unit_animation_end(data)
 	if not (data and data.unit) then return end
 	local u = data.unit
 	local ok_i, idx = pcall(Entity.GetIndex, u)
 	if not (ok_i and idx) then return end
+	if moving_ents[idx] and moving_ents[idx].ent~=u then return end
 	local exact_id = "cast:" .. tostring(idx)
+	local slide=active["slide:"..tostring(idx)]
+	if slide and not slide.moved and gt_now()<slide.launch-0.1 then active[slide.id]=nil end
+	local release_ice=false
 	local pref = exact_id .. ":"
 	for id, hz in pairs(active) do
 		if hz.layer == "cast" and (id == exact_id or id:sub(1, #pref) == pref) then
@@ -48,9 +75,13 @@ function H.on_unit_animation_end(data)
 					end
 				end
 			end
-			if not still_busy and not (hz.sh=="donut" and gt_now()>=hz.t0-0.05) then active[id] = nil end
+			if not still_busy and hz.series_until and gt_now()>=hz.t_hit-0.06 then
+				hz.t_exp=hz.series_until
+			elseif not still_busy and hz.ice_direct then release_ice=true
+			elseif not still_busy and not ((hz.sh=="donut" or hz.ability_name==RAVAGE) and gt_now()>=hz.t0-0.05) then active[id] = nil end
 		end
 	end
+	if release_ice then H.release_icicle(idx,gt_now()) end
 end
 
 function H.on_npc_dying(npc)
@@ -58,6 +89,9 @@ function H.on_npc_dying(npc)
 	local ok_i, idx = pcall(Entity.GetIndex, npc)
 	if not (ok_i and idx) then return end
 	elite_death(npc, idx)
+	if H.leaps[idx] and H.leaps[idx].unit==npc then H.leaps[idx]=nil end
+	if moving_ents[idx] and moving_ents[idx].ent~=npc then return end
+	if recent_area and recent_area.idx==idx then recent_area=nil end
 	if safe_uname(npc)=="npc_dota_dark_carnival_cosmic_jelly" and not is_ally_npc(npc) then
 		local ok,p=pcall(Entity.GetAbsOrigin,npc)
 		if ok and p then
@@ -76,6 +110,7 @@ function H.on_npc_dying(npc)
 	active["unit:" .. tostring(idx)] = nil
 	active["aura:" .. tostring(idx)] = nil
 	active["song:"..tostring(idx)]=nil
+	active["kidnap:"..idx],active["flame:"..idx],active["onslaught:"..idx]=nil,nil,nil
 	active["infest:" .. tostring(idx)] = nil
 	active["drain:" .. tostring(idx)] = nil
 	local exact_id = "cast:" .. tostring(idx)

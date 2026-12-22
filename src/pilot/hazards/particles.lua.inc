@@ -3,8 +3,24 @@ function H.on_particle_update_ent(data)
 	local hz = active["pt:" .. tostring(data.index)]
 	if not hz then return end
 	if data.entity and Entity.IsEntity(data.entity) then
+		if hz.cog_speed or hz.bike_spawn or hz.wheel_ring then
+			local cp = tonumber(data.controlPoint) or 0
+			local thinker = safe_uname(data.entity) == "npc_dota_thinker"
+			if cp==0 and not hz.world_origin and thinker then
+				local p = Entity.GetAbsOrigin(data.entity)
+				if p then hz.x,hz.y,hz.z = p.x,p.y,p.z or 0 end
+			elseif cp==1 and hz.cog_speed and not hz.world_end and thinker then
+				local p = Entity.GetAbsOrigin(data.entity)
+				if p then hz.ex,hz.ey = p.x,p.y end
+			end
+			if hz.cog_speed then H.update_beam(hz) end
+			return
+		end
 		if hz.wheel then return end
-		if hz.bounce or hz.ability_name == "dark_carnival_cogliacci_bounce_attack"
+		if hz.landing=="marker" and safe_uname(data.entity)=="npc_dota_cogliacci_bounce_ball" then
+			hz.ball_index = Entity.GetIndex(data.entity)
+		end
+		if hz.morph_mark or hz.bounce or hz.ability_name == "dark_carnival_cogliacci_bounce_attack"
 			or (hz.landing == "marker" and (in_cogliacci() or safe_uname(data.entity)=="npc_dota_cogliacci_bounce_ball")) then
 
 			if not hz.x and (tonumber(data.controlPoint) or 0)==0 and safe_uname(data.entity)=="npc_dota_thinker" then
@@ -13,7 +29,8 @@ function H.on_particle_update_ent(data)
 			end
 			return
 		end
-		if hz.landing == "pie" then
+		if hz.rolling and (tonumber(data.controlPoint) or 0) ~= 0 then return end
+		if hz.rock or hz.landing == "pie" then
 			local ok, p = pcall(Entity.GetAbsOrigin, data.entity)
 			if ok and p then update_landing(hz, tonumber(data.controlPoint) or 0, p) end
 			return
@@ -42,7 +59,7 @@ function H.on_particle_update_ent(data)
 		if hz.pending_shrapnel and (is_th or (safe_uname(data.entity) or ""):find("morphling_automaton", 1, true)) then
 			hz.pending_shrapnel = nil
 		end
-		if hz.ground_effect and not is_th then
+		if hz.ground_effect and not is_th and not (hz.revenant and (safe_uname(data.entity) or ""):find("revenant", 1, true)) then
 			hz.src_ent = nil
 			return
 		end
@@ -66,23 +83,9 @@ end
 function H.on_particle_destroy(data)
 	if not (data and data.index) then return end
 	local idx_s = tostring(data.index)
-	local hz = active["pt:" .. idx_s]
-	local t = gt_now()
-	retain_strike(hz, t)
-	retain_landing(hz, t)
-	if hz and hz.linger and hz.x and hz.y then
-		local lid = "linger:" .. idx_s
-		hz.id = lid
-		hz.t_exp = hz.pugna_warning and math.min(hz.t_exp,t+hz.linger) or t+hz.linger
-		hz.linger = nil
-		active[lid] = hz
-	end
-	if hz and hz.sh == "spotlight_arena" then
-		if H.pending_light == hz then H.pending_light = nil end
-		local pref = "sp:" .. idx_s .. ":"
-		for k = 1, 6 do active[pref .. k] = nil end
-	end
-	active["pt:" .. idx_s] = nil
+	local hz, ice = active["pt:" .. idx_s], H.ice_index[idx_s]
+	if ice then ice.removed, H.ice_index[idx_s] = gt_now(), nil end
+	if hz then release_particle(idx_s, hz, gt_now()) end
 end
 
 local smash_by_unit = {
@@ -120,7 +123,7 @@ local function thinker_rule(mod,mn)
 	local ok,ab=pcall(Modifier.GetAbility,mod)
 	if not ok or not ab then return end
 	local named,name=pcall(Ability.GetName,ab)
-	if named and type(name)=="string" and is_morph_spell(name) then
+	if named and type(name)=="string" and (is_morph_spell(name) or name==H.wounds) then
 		for _,spec in ipairs(THINKER_MOD_RULES) do
 			if spec.ability==name then return spec end
 		end
@@ -204,6 +207,19 @@ end
 
 function H.on_modifier_create(npc, mod, updating)
 	if not (npc and mod) or shared.in_airlock then return end
+	if not updating then
+		local ok,name=pcall(Modifier.GetName,mod)
+		if ok and (name==H.hw_wind or name==H.hw_aim) and safe_uname(npc)=="npc_dota_morphling_automaton" then
+			H.hw_lane(npc,Entity.GetIndex(npc),Entity.GetAbsOrigin(npc),gt_now(),name==H.hw_wind and mod or nil)
+			next_scan_t=0
+			return
+		end
+		if ok and type(name)=="string" and name:find("infest",1,true) then H.infest_next=0 end
+		if ok and type(name)=="string" and (name:find("primal_beast_boss_onslaught_",1,true)
+			or name=="modifier_primal_beast_trample" or name=="modifier_dark_carnival_primal_beast_trample") then
+			next_scan_t=0
+		end
+	end
 	if npc==hero_ref then
 		local ok,name=pcall(Modifier.GetName,mod)
 		if ok and type(name)=="string" and (name:find("siphon",1,true) or name:find("life_drain",1,true)) then
@@ -254,7 +270,7 @@ function H.on_modifier_create(npc, mod, updating)
 	if not (ok_m and type(mn) == "string" and mn ~= "") then return end
 	if mn == H.wheel_marker then H.note_anchor(npc, gt_now()) return end
 	local rule = thinker_rule(mod,mn)
-	if not rule then return end
+	if not rule or (rule.pat=="shrapnel" and H.allied_shrapnel_thinker(npc)) then return end
 
 	local caster = nil
 	if Modifier.GetCaster then
@@ -268,8 +284,9 @@ function H.on_modifier_create(npc, mod, updating)
 		local is_hero_caster = (ok_h and is_h == true) or (cu ~= nil and cu:find("^npc_dota_hero_") ~= nil)
 		if (is_hero_caster or is_morph_spell(rule.ability)) and is_ally_npc(caster) then return end
 	elseif rule.enemy_only then
-		if not shared.boss_active_name then return end
-		if rule.ally_hero and team_has_hero(rule.ally_hero) then return end
+		local copied = mn:find(MORPH,1,true)
+		if not shared.boss_active_name and not (rule.pat=="shrapnel" and copied and H.morph_room()) then return end
+		if rule.ally_hero and team_has_hero(rule.ally_hero) and not copied then return end
 	end
 	local ok_p, p = pcall(Entity.GetAbsOrigin, npc)
 	if not (ok_p and p) then return end
@@ -292,9 +309,16 @@ function H.on_modifier_create(npc, mod, updating)
 		merge_blast(active[id])
 		return
 	end
-	if is_morph_spell(rule.ability) then
+	local wound=rule.ability==H.wounds
+	if is_morph_spell(rule.ability) or wound then
+		if wound and (caster and (safe_uname(caster)~="npc_dota_life_stealer_automaton" or is_ally_npc(caster))
+			or (not caster and not tostring(shared.boss_active_name or shared.run_stage or ""):find("life_stealer_automaton",1,true))) then return end
 		local id="th:"..tostring(Entity.GetIndex(npc))..":"..rule.pat
 		local old=active[id]
+		if old and old.mod~=mod then
+			if updating then return end
+			old=nil
+		end
 		local zone=rule.sh=="zone"
 		if updating and not old and not zone then return end
 		local start=old and old.t0 or t
@@ -304,29 +328,59 @@ function H.on_modifier_create(npc, mod, updating)
 		active[id]={id=id,layer="think",sh=rule.sh,t=rule.t,dt=rule.dt,bkb=rule.bkb,cc=rule.cc,
 			dmax=rule.dmax or 800,r=rule.r,x=p.x,y=p.y,z=p.z or 0,t0=start,
 			t_hit=zone and 0 or deadline,t_exp=deadline+(zone and 0 or 0.1),exact_tti=false,
-			label=rule.pat,ability_name=rule.ability,source_idx=caster and Entity.GetIndex(caster) or nil}
+			guarded=wound or rule.guarded,mod=mod,open_wounds=wound,
+			label=wound and "wounds_ground" or rule.pat,ability_name=rule.ability,source_idx=caster and Entity.GetIndex(caster) or nil}
+		if wound then
+			for key,h in pairs(active) do
+				if h.wound_trace and (h.x-p.x)^2+(h.y-p.y)^2<=rule.r^2 then active[key]=nil end
+			end
+		end
 		return
 	end
 	local smash, radius = H.smash_info(mod, mn)
+	if rule.pat=="giga_clown_jump_smash" then smash,radius=rule.pat,rule.r end
 	if smash then
+		if smash=="giant_clown_melee_smash" and caster then active["smash_ready:"..Entity.GetIndex(caster)]=nil end
 
 		local id = "th:" .. tostring(Entity.GetIndex(npc)) .. ":" .. rule.pat
-		local impact = has_die and die_t or (t + 1.0)
+		local old = updating and active[id]
+		if updating and not old then return end
+		local start = old and old.t0 or t
+		local impact = has_die and die_t or (old and old.t_hit or start + 1.0)
 		active[id] = {
-			id=id, layer="think", sh="circle", t=TIER_HEAVY, dt="phys", bkb=true, cc=true,
-			x=p.x, y=p.y, z=p.z or 0, r=radius, t0=t, t_hit=impact, t_exp=impact+0.15,
+			id=id, layer="think", sh="circle", t=rule.t or TIER_HEAVY, dt="phys", bkb=true, cc=true,
+			x=p.x, y=p.y, z=p.z or 0, r=radius, t0=start, t_hit=impact, t_exp=impact+0.15,
 			exact_tti=false, landing="smash", guarded=true, eta=impact, label=smash, ability_name=smash, source_idx=caster and Entity.GetIndex(caster) or nil,
 		}
 		return
 	end
+	local id = "th:" .. tostring(Entity.GetIndex(npc)) .. ":" .. rule.pat
 	local exp = has_die and die_t or (t + (rule.dly or 5.0))
 	local t_hit = (rule.sh == "circle") and (has_die and math.min(exp, t + (rule.dly or 1.6)) or (t + (rule.dly or 1.1))) or 0
 
-	if rule.sh == "circle" then
+	if rule.pat=="elite_meteoric" then
+		local closest,d2=nil,48*48
+		for _,mark in pairs(active) do
+			if mark.label=="elite_meteoric_target" and mark.x and mark.y and t<mark.t_exp then
+				if mark.thinker_key==id then closest=mark break end
+				local dist=(mark.x-p.x)^2+(mark.y-p.y)^2
+				if not mark.thinker_key and dist<=d2 then closest,d2=mark,dist end
+			end
+		end
+		if closest then
+			bind_meteor(closest,{id=id,t_hit=has_die and t_hit,exact_tti=has_die and exp-t>=0.85,
+				source_idx=caster and Entity.GetIndex(caster)})
+			return
+		end
+	elseif rule.sh == "circle" then
 		for _, hz in pairs(active) do
-			if hz.layer == "pt" and hz.sh == "circle" and not hz.nether_pre and hz.landing ~= "pie" and hz.x and hz.y then
+			local same = (hz.label == "calldown_marker" and not hz.ability_name) or (hz.ability_name and hz.ability_name == rule.ability)
+			if (hz.thinker_key == id or (not hz.thinker_key and hz.layer == "pt" and same))
+				and hz.sh == "circle" and not hz.nether_pre and hz.landing ~= "pie" and hz.x and hz.y then
 				local dx, dy = hz.x - p.x, hz.y - p.y
 				if dx * dx + dy * dy <= 48 * 48 then
+					hz.thinker_key = id
+					active[id] = nil
 					if has_die then
 
 						local merge_exp = math.min(exp, t + (rule.dly or 2.0) + 0.50)
@@ -350,8 +404,6 @@ function H.on_modifier_create(npc, mod, updating)
 		end
 	end
 
-	local idx = Entity.GetIndex(npc)
-	local id = "th:" .. tostring(idx) .. ":" .. rule.pat
 	active[id] = {
 		id = id, layer = "think", sh = rule.sh, meteor=rule.pat=="elite_meteoric",
 		t = rule.t, dt = rule.dt or "magic",

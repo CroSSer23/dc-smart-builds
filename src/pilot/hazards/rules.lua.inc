@@ -116,7 +116,7 @@ end
 local function short_label(s)
 	if not s or s == "" then return "?" end
 	local tail = s:match("([^/]+)$") or s
-	tail = tail:gsub("%.vpcf$", ""):gsub("^dark_carnival_", ""):gsub("^cogliacci_", "cog_"):gsub("^morphling_automaton_", "morph_")
+	tail = tail:gsub("%.vpcf_c$", ""):gsub("%.vpcf$", ""):gsub("^dark_carnival_", ""):gsub("^cogliacci_", "cog_"):gsub("^morphling_automaton_", "morph_")
 	if #tail > 22 then tail = tail:sub(1, 22) end
 	return tail
 end
@@ -152,6 +152,23 @@ local function rebuild_dense(t)
 				hz.updated, hz.impact = t, t + (d - step) / hz.spd
 			end
 		end
+		if hz.ability_name==RAVAGE and hz.layer~="lin" then
+			local wave=H.last_ravage
+			if wave and t>=wave.t and t-wave.t<2 and ((wave.source and wave.source==hz.src_ent)
+				or (hz.x and hz.y and (hz.x-wave.x)^2+(hz.y-wave.y)^2<=300^2)) then
+				hz.t_exp=t
+			elseif hz.layer=="cast" and hz.sh=="circle" and t>=hz.t0 then
+				hz.sh,hz.r,hz.t_hit="donut",20000,0
+			end
+		end
+		if hz.layer=="cast" and hz.ice_aim and hz.ability_name=="dark_carnival_lich_automaton_icicle_bomb" then
+			for _,mark in pairs(active) do
+				if mark.icicle_warning and mark.x and mark.y and mark.t_exp>t and mark.t0>=hz.t0-1 then
+					hz.t_exp=t
+					break
+				end
+			end
+		end
 		if hz.t_exp and t >= hz.t_exp then
 			active[id] = nil
 		elseif hz.pending_shrapnel or (hz.shrapnel_end and H.shrapnel_ground(hz, t)) then
@@ -179,6 +196,7 @@ local function rebuild_dense(t)
 		else
 			n = n + 1
 			active_list[n] = hz
+			if hz.morph_mark then hz.marker_seen=true end
 			if hz.wheel and hz.sh=="capsule" and hz.x then
 				if hz.layer=="lin" then wheel_shot=true elseif hz.layer=="pt" then wheel_fx=true end
 			end
@@ -196,19 +214,22 @@ end
 local linear_seq = 0
 
 local WHOOPIE = "dark_carnival_whoopie_blast"
-local function whoopie_shot(src,rule,x,y,ux,uy,t)
+local function whoopie_shot(src,rule,x,y,ux,uy,t,spd)
 	local caster = src and safe_uname(src) == "npc_dota_dark_carnival_whoopie_clown"
-	if not caster and not (rule and rule.whoopie) then return false end
+	local known = caster or (rule and rule.whoopie)
+	if not known and (rule or src or math.abs(spd-600)>22) then return false end
 	local idx = caster and Entity.GetIndex(src)
 	if not idx then
 		local best = 260^2
 		for _,h in pairs(active) do
-			if h.whoopie and h.layer=="cast" and h.ux*ux+h.uy*uy>0.85 then
+			if h.whoopie and h.layer=="cast" and h.ux*ux+h.uy*uy>(known and 0.85 or 0.95)
+				and (known or math.abs(t-h.launch)<0.32) then
 				local d2=(h.x-x)^2+(h.y-y)^2
 				if d2<best then best,idx=d2,h.caster_idx end
 			end
 		end
 	end
+	if not known and not idx then return false end
 	if idx then
 		local id="cast:"..tostring(idx)
 		if active[id] and active[id].whoopie then active[id]=nil end
@@ -217,10 +238,72 @@ local function whoopie_shot(src,rule,x,y,ux,uy,t)
 	return true
 end
 
-local recent_adaptive
+local recent_area
 local MORPH = "dark_carnival_morphling_automaton_"
 local function is_morph_spell(name)
 	return name and name:sub(1,#MORPH)==MORPH
+end
+
+local morph_points={
+	[MORPH.."spirit_breaker_nether_strike"]={delay=1.2,window=1.45,label="morph_nether_strike"},
+	[MORPH.."ursa_earthshock"]={delay=1.5,window=1.75,label="morph_earthshock"},
+	[MORPH.."techies_suicide"]={delay=1.2,window=2.3,label="morph_suicide"},
+}
+local morph_series={
+	[MORPH.."kez_raptor_dance"]=0.75,
+	[MORPH.."dawnbreaker_starbreaker"]=1.1,
+}
+
+function H.release_form(npc)
+	if safe_uname(npc)~="npc_dota_morphling_automaton" then return end
+	local idx=Entity.GetIndex(npc)
+	active["song:"..idx],active["hw_aim:"..idx]=nil,nil
+	if recent_area and recent_area.idx==idx then recent_area=nil end
+	for id,h in pairs(active) do
+		if h.src_ent==npc and is_morph_spell(h.ability_name) and (h.layer=="cast"
+			or (h.follow_ent and h.sh=="zone" and h.ability_name==MORPH.."crystal_maiden_freezing_field")) then
+			active[id]=nil
+		end
+	end
+end
+
+H.hw_aim="modifier_"..MORPH.."morph_hoodwink_sharpshooter_aim"
+H.hw_wind="modifier_"..MORPH.."sharpshooter_windup"
+function H.hw_lane(npc,idx,p,t,observed)
+	local id="hw_aim:"..idx
+	if is_ally_npc(npc) or safe_uname(npc)~="npc_dota_morphling_automaton" then return end
+	local charging=NPC.HasModifier(npc,H.hw_wind)
+	local aiming=NPC.HasModifier(npc,H.hw_aim)
+	if not (charging or aiming or observed) then active[id]=nil return end
+	local object=(NPC.GetModifier and NPC.GetModifier(npc,H.hw_wind)) or observed
+	local made=object and Modifier.GetCreationTime and Modifier.GetCreationTime(object)
+	local fx,fy,known=ent_forward(npc)
+	if not known then return end
+	local h=active[id]
+	if H.hw_launched and H.hw_launched.idx==idx and t>=H.hw_launched.t and t-H.hw_launched.t<1.5
+		and (not made or made<=H.hw_launched.t) then return end
+	if not h then
+		local name=MORPH.."hoodwink_sharpshooter"
+		local spec=KV_ABILITIES[name]
+		h={id=id,layer="aim",sh="capsule",windup=true,hw_aim=true,src_ent=npc,
+			source_idx=idx,label="morph_sharpshooter_aim",ability_name=name,
+			t=TIER_LETHAL,dt=spec.dt,spd=spec.spd,dist=spec.d,w=175,dmax=spec.dmax,launch=t}
+		active[id]=h
+	end
+	if made and made>0 and made<=t and t-made<=5 then h.launch=made+3 end
+	h.x,h.y,h.z,h.ux,h.uy=p.x,p.y,p.z,fx,fy
+	h.t0,h.t_hit,h.t_exp=math.max(t,h.launch),h.launch,t+0.20
+end
+
+function H.hw_handoff(source,start,t)
+	local idx=source and Entity.IsEntity(source) and Entity.GetIndex(source)
+	for id,h in pairs(active) do
+		if h.hw_aim and (idx==h.source_idx or (not idx and (start.x-h.x)^2+(start.y-h.y)^2<=200^2)) then
+			active[id]=nil
+			H.hw_launched={idx=h.source_idx,t=t}
+			break
+		end
+	end
 end
 
 local SONG = MORPH.."largo_bullbelly_blitz"
@@ -240,13 +323,35 @@ function H.on_start_sound(data)
 	if not data or shared.in_airlock or not data.source then return end
 	if data.name==H.SONG_SOUND then
 		morph_song(data.source,gt_now())
-	elseif data.name=="Hero_Morphling.ReplicateEnd" and safe_uname(data.source)=="npc_dota_morphling_automaton" then
-		active["song:"..tostring(Entity.GetIndex(data.source))]=nil
+	elseif data.name=="Hero_Morphling.ReplicateEnd" then
+		H.release_form(data.source)
 	end
 end
 
 local WHOOPIE_RULE = match_rule(LINEAR_RULES, "whoopie_blast")
+local RANGED_ATTACK = "ranged_clown_attack"
 local RANGED_RULE = match_rule(LINEAR_RULES, "ranged_tower_good_linear")
+local function handoff_ranged(source, rule, src, start, ux, uy, speed, t)
+	local named = rule and rule.ability==RANGED_ATTACK
+	if not named and (rule or math.abs(speed-950)>35) then return false end
+	local idx = source=="npc_dota_ranged_clown" and Entity.GetIndex(src)
+	if not idx and (named or not src) then
+		local best = 155^2
+		for _,h in pairs(active) do
+			if h.windup and h.ability_name==RANGED_ATTACK and h.ux*ux+h.uy*uy>0.90
+				and t>=h.launch-0.3 and t<=h.launch+0.2 then
+				local dist=(h.x-start.x)^2+(h.y-start.y)^2
+				if dist<best then best,idx=dist,h.caster_idx end
+			end
+		end
+	end
+	if idx then
+		local id="cast:"..tostring(idx)
+		if active[id] and active[id].ability_name==RANGED_ATTACK then active[id]=nil end
+		cast_seen["shot:"..tostring(idx)]=t
+	end
+	return named or idx~=nil and idx~=false
+end
 local GUSH = "dark_carnival_tidehunter_automaton_gush"
 do
 	local ability="dark_carnival_frogmen_tendrils_of_the_deep"
@@ -324,16 +429,37 @@ local function refine_waveform(h,data)
 	local form=waveform_form(data,tostring(data.fullName or data.name or ""):lower(),false)
 	if not form then return end
 	local rule=match_rule(LINEAR_RULES,form)
+	if not rule then return end
 	h.pending_wave,h.ability_name,h.r,h.w=nil,rule.ability,rule.w,rule.w
 	h.range=linear_range(data.distance) or linear_range(data.max_dist) or rule.d
+end
+
+function H.burn_lane(h,t)
+	if not h or h.layer~="lin" or h.ability_name~=MORPH.."lina_dragon_slave" or not h.ox then return end
+	local distance=math.min(h.range,math.max(0,(h.x-h.ox)*h.ux+(h.y-h.oy)*h.uy+(t-h.t0)*h.spd))
+	local step=125
+	local start=math.max(h.next_fire or 0,math.floor((distance-h.spd*3)/step)*step)
+	for d=start,distance,step do
+		local born=t-(distance-d)/h.spd
+		if born+3>t then
+			local id="burn:"..h.id..":"..tostring(h.launch)..":"..tostring(d)
+			active[id]={id=id,layer="ground",sh="zone",t=TIER_HEAVY,dt="magic",dmax=1050,
+				x=h.ox+h.ux*d,y=h.oy+h.uy*d,z=h.z,r=250,t0=born,t_hit=0,t_exp=born+3,
+				label="dragon_slave_trail",source_idx=h.source_idx,ability_name=h.ability_name}
+		end
+		h.next_fire=d+step
+	end
 end
 
 local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, name, previous)
 	local low = name:lower()
 	local rule = match_rule(LINEAR_RULES, low)
 	local source = safe_uname(data.source) or ""
+	local reported = linear_range(data.distance) or linear_range(data.max_dist)
+	local boss = tostring(shared.boss_active_name or "")
 	if not rule and source == "npc_dota_lich_automaton" and math.abs(spd - 1200) <= 15 then
-		local precursor = active["cast:" .. Entity.GetIndex(data.source)]
+		local src = Entity.GetIndex(data.source)
+		local precursor = active["cast:" .. src] or active["ice_lane:" .. src]
 		if precursor and precursor.ice_direct and (precursor.x - start.x) ^ 2 + (precursor.y - start.y) ^ 2 <= 180 ^ 2 then
 			rule = match_rule(LINEAR_RULES, "lich_icicle")
 		end
@@ -344,10 +470,17 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 	if not rule and source == "npc_dota_dark_carnival_nyx_assassin" and math.abs(spd - 500) <= 12 then
 		rule = match_rule(LINEAR_RULES, "nyx_assassin_impale")
 	end
+	if (not rule or rule.pat == "waveform") and math.abs(spd - 400) <= 16
+		and (source:find("morphling_automaton", 1, true) or (not data.source and reported and math.abs(reported - 2000) < 50
+			and boss:find("morphling", 1, true))) then
+		rule = match_rule(LINEAR_RULES, "tidal_wave")
+	end
 	if not rule and source == "npc_dota_dark_carnival_morphling_venomancer_plague_ward" and math.abs(spd - 1200) <= 15 then
 		rule = match_rule(LINEAR_RULES, "venomous_gale")
 	end
 	local pending_wave
+	if rule and rule.pat=="dragon_slave" and not data.source and not low:find("morphling",1,true)
+		and not boss:find("morphling",1,true) then rule=nil end
 	if rule and rule.pat=="waveform" then
 		local form=waveform_form(data,low,true)
 		if form then rule=match_rule(LINEAR_RULES,form) else pending_wave=true end
@@ -358,14 +491,16 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 		return
 	end
 	local ux, uy = vx/spd, vy/spd
+	if rule and rule.ability==MORPH.."hoodwink_sharpshooter" then H.hw_handoff(data.source,start,t) end
 	if not rule or rule.ability=="dark_carnival_frogmen_tendrils_of_the_deep" or rule.ability=="dark_carnival_frog_shaman_fish_hex" then
 		rule=H.tendrils_shot(safe_uname(data.source),data.source,rule and rule.ability,start,ux,uy,spd,t) or rule
 	end
-	local whoopie = whoopie_shot(data.source, rule, start.x, start.y, ux, uy, t)
-	if whoopie then rule = WHOOPIE_RULE end
+	local whoopie = (previous and previous.whoopie and not rule and math.abs(spd-600)<=22)
+		or whoopie_shot(data.source, rule, start.x, start.y, ux, uy, t, spd)
+	if whoopie then rule = WHOOPIE_RULE
+	elseif handoff_ranged(source,rule,data.source,start,ux,uy,spd,t) then rule = RANGED_RULE end
 	local fow = data.fowRadius or data.fow_radius
 	local w = (rule and rule.w) or (type(fow)=="number" and fow>=50 and fow<=350 and fow) or 115
-	local reported = linear_range(data.distance) or linear_range(data.max_dist)
 	local range = reported or (rule and rule.d) or (rule and rule.wheel and rule.ttl*spd) or 1400
 	local dist = math.max(0,range-traveled)
 	if rule and rule.wheel then wheel_until = t + 1.25 end
@@ -384,11 +519,62 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 			source_idx = previous.source_idx
 		end
 	end
+	if rule and rule.pat=="chain_frost" and source=="npc_dota_lich_automaton" and t-launch<0.62 then
+		local aim=active["cast:"..source_idx]
+		if aim and aim.chain_frost then active[aim.id]=nil end
+		cast_seen["lich_wave:"..source_idx]=launch
+	end
+	if rule and (rule.pat=="lich_icicle" or rule.pat=="icicle_bomb")
+		and H.confirm_ice(start,ux,uy,spd,reported,launch,t,rule.pat=="icicle_bomb") then
+		rule=match_rule(LINEAR_RULES,"icicle_bomb")
+		range=reported or rule.d
+		dist=math.max(0,range-traveled)
+	end
+	if rule and rule.pat=="lich_icicle" and not previous then
+		local best,d=nil,180^2
+		for k,v in pairs(active) do
+			if v.ice_direct and (not source_idx or source_idx==v.source_idx) and math.abs(launch-v.launch)<0.48 then
+				local gap=(v.x-start.x)^2+(v.y-start.y)^2
+				if gap<d and (source_idx or v.ux*ux+v.uy*uy>0.88) then best,d=k,gap end
+			end
+		end
+		if best then
+			cast_seen["lich_shot:"..active[best].source_idx]=t
+			active[best]=nil
+		elseif source_idx and source=="npc_dota_lich_automaton" then cast_seen["lich_shot:"..source_idx]=t end
+	end
+	if rule and rule.nyx then
+		local src=source_idx
+		local best,d=nil,160^2
+		for k,v in pairs(active) do
+			if v.nyx_aim and math.abs(t-v.launch)<0.48 then
+				if src and src==v.source_idx then best=k break end
+				if not src and v.ux*ux+v.uy*uy>0.75 then
+					local gap=(v.x-start.x)^2+(v.y-start.y)^2
+					if gap<d then best,d=k,gap end
+				end
+			end
+		end
+		if best then
+			src=active[best].source_idx
+			active[best]=nil
+		end
+		if src then cast_seen["impale:"..src]=t end
+	end
+	if rule and rule.ability=="dark_carnival_sven_automaton_cleave_wave" then
+		for k,v in pairs(active) do
+			if v.sven_wave and math.abs(t-v.launch)<0.40 and v.ux*ux+v.uy*uy>0.75
+				and (v.x-start.x)^2+(v.y-start.y)^2<425^2 then active[k]=nil end
+		end
+	end
+	if rule and rule.ability==RAVAGE then
+		H.last_ravage={t=t,x=start.x,y=start.y,source=data.source}
+	end
 	active[id] = {
-		id=id, layer="lin", sh="capsule", handle=data.handle, wheel=rule and rule.wheel,
+		id=id, layer="lin", sh="capsule", unknown_range=rule and rule.wheel and not reported, ravage=rule and rule.ability==RAVAGE, handle=data.handle, wheel=rule and rule.wheel,
 		whoopie=whoopie, ranged_shot=rule==RANGED_RULE, barrage=rule and rule.barrage==true, radial_ray=rule and rule.radial_ray, chain_frost=rule and rule.pat=="chain_frost" or nil,
 		frog_fan=rule and rule.ability=="dark_carnival_frogmen_tendrils_of_the_deep",
-		ice_shot=rule and (rule.pat=="icicle_bomb" or rule.pat=="lich_icicle"),ice_aim=rule and rule.pat=="lich_icicle",volley=rule and rule.volley, gush=rule and rule.ability==GUSH, guarded=rule and (rule.nyx or rule.ability==GUSH or rule.ability=="dark_carnival_sven_automaton_cleave_wave" or rule==RANGED_RULE or rule.volley or rule.whoopie or rule.pat=="hex_shockwave" or rule.ability=="dark_carnival_frogmen_tendrils_of_the_deep" or rule.pat=="mini_rosh_fire" or rule.pat=="chain_frost" or rule.pat=="icicle_bomb" or rule.pat=="lich_icicle"),
+		ice_shot=rule and (rule.pat=="icicle_bomb" or rule.pat=="lich_icicle"),ice_aim=rule and rule.pat=="lich_icicle",volley=rule and rule.volley, gush=rule and rule.ability==GUSH, guarded=rule and (rule.nyx or rule.ability==RAVAGE or rule.ability==GUSH or rule.ability=="dark_carnival_sven_automaton_cleave_wave" or rule==RANGED_RULE or rule.volley or rule.whoopie or rule.pat=="hex_shockwave" or rule.ability=="dark_carnival_frogmen_tendrils_of_the_deep" or rule.pat=="mini_rosh_fire" or rule.pat=="chain_frost" or rule.pat=="icicle_bomb" or rule.pat=="lich_icicle"),
 		launch=launch, ox=start.x, oy=start.y, range=range, classified=rule~=nil, pending_wave=pending_wave,
 		t=(rule and rule.t) or TIER_HEAVY, dt=(rule and rule.dt) or "magic",
 		bkb=rule and rule.bkb==true or false, cc=rule and rule.cc==true or false,
@@ -396,7 +582,7 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 		hp_pct=rule and rule.hp_pct, blocked_by_immunity=rule and rule.blocked_by_immunity,
 		x=p.x, y=p.y, z=p.z or 0, ux=ux, uy=uy, vx=vx, vy=vy, spd=spd, dist=dist,
 		w=w, ew=rule and rule.ew, depth=rule and rule.depth, r=w, exact_tti=true, source_idx=source_idx,
-		t0=t, t_hit=0, t_exp=t+math.min(12,dist/spd+0.45), label=short_label(name),
+		t0=t, t_hit=0, t_exp=t+math.min(12,dist/spd+0.45), label=whoopie and "whoopie_blast" or (rule and rule.pat=="chain_frost") and "lich_chain_frost" or short_label(name),
 	}
 end
 
@@ -452,6 +638,7 @@ function H.on_linear_create(data)
 				if prev.pending_wave then refine_waveform(prev,data) end
 				local elapsed=math.sqrt((prev.x-p.x)^2+(prev.y-p.y)^2)
 				prev.no_start,prev.ox,prev.oy=nil,p.x,p.y
+				if linear_range(data.distance) then prev.unknown_range=nil end
 				prev.range=linear_range(data.distance) or prev.range
 				prev.dist=math.max(0,prev.range-elapsed)
 				prev.launch=math.min(prev.launch,prev.t0-elapsed/spd)

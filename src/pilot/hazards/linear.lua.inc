@@ -1,6 +1,7 @@
 function H.on_linear_destroy(data)
 	if not (data and data.handle) then return end
 	local id = "lin:"..tostring(data.handle)
+	H.burn_lane(active[id],gt_now())
 	active[id], ignored_linear[id] = nil, nil
 end
 
@@ -42,6 +43,7 @@ local function sync_linear_projectiles(t)
 					end
 					cur.vx,cur.vy,cur.ux,cur.uy,cur.spd = vx,vy,vx/spd,vy/spd,spd
 					if cur.pending_wave then refine_waveform(cur,pr) end
+					if linear_range(pr.max_dist) then cur.unknown_range=nil end
 					cur.range = linear_range(pr.max_dist) or cur.range
 					cur.dist = math.max(0,cur.range-traveled)
 					cur.t0 = t
@@ -138,6 +140,62 @@ local LANDING_PAD = 0.30
 local landing_seq = 0
 local wheel_batch
 
+H.ice_index={}
+H.ice_rows={}
+function H.confirm_ice(start,ux,uy,speed,length,launch,t,explicit)
+	if math.abs(speed-1200)>=100 or (length and math.abs(length-1500)>=50) then return end
+	local h,cost
+	for _,mark in pairs(active) do
+		if mark.icicle_warning and mark.x and t<=mark.t_exp and launch>=mark.t0-0.02 then
+			local d2=(start.x-mark.x)^2+(start.y-mark.y)^2
+			local eta=mark.ice_start or mark.removed or mark.ice_eta or mark.marker_eta
+			local dt=eta and math.abs(launch-eta)
+			if d2<=48^2 and (length or explicit or (dt and dt<0.18)
+				or (not dt and mark.ice_cp5 and d2<=8^2)) and (not mark.ice_start or dt<0.16) then
+				local score=d2+((dt or 0.30)*160)^2
+				if not cost or score<cost then h,cost=mark,score end
+			end
+		end
+	end
+	if not h then return end
+	if not h.ice_start then
+		landing_seq=landing_seq+1
+		h.ice_start,h.icicle_burst,h.r,h.t_exp=launch,true,275,math.min(h.t_exp,t+0.25)
+		h.ice_axis,h.ice_seen=math.atan(uy,ux),{}
+		h.ice_id="ice:"..landing_seq..":"
+		H.ice_rows[h.ice_id]=h
+	end
+	local slot=(math.atan(uy,ux)-h.ice_axis)/(math.pi*0.25)
+	local nearest=math.floor(slot+0.5)
+	if math.abs(slot-nearest)>0.12 then
+		for k=0,7 do active[h.ice_id..k]=nil end
+		H.ice_rows[h.ice_id]=nil
+		return true
+	end
+	local k=nearest%8
+	h.ice_seen[k]=true
+	active[h.ice_id..k]=nil
+	return true
+end
+
+function H.fill_ice(t)
+	for prefix,h in pairs(H.ice_rows) do
+		H.ice_rows[prefix]=nil
+		for i=0,7 do
+			if not h.ice_seen[i] and t<h.ice_start+1.25 then
+				local a=h.ice_axis+i*math.pi*0.25
+				local ux,uy=math.cos(a),math.sin(a)
+				local id=prefix..i
+				active[id]={id=id,layer="lin",sh="capsule",label="ice_spread",predicted=true,
+					radial_ray=true,guarded=true,precaution=true,ability_name=h.ability_name,t=TIER_LETHAL,dt="magic",
+					x=h.x,y=h.y,z=h.z,ox=h.x,oy=h.y,w=100,r=100,dist=1500,range=1500,
+					ux=ux,uy=uy,vx=ux*1200,vy=uy*1200,spd=1200,source_idx=h.source_idx,
+					t0=h.ice_start,t_hit=0,t_exp=h.ice_start+1.25,launch=h.ice_start,exact_tti=false}
+			end
+		end
+	end
+end
+
 local function observe_release(h,t,vx,vy,speed)
 	local batch=h.batch
 	if not batch or not h.x or not h.y then return end
@@ -225,6 +283,19 @@ local function merge_blast(h)
 end
 
 local function retain_strike(h, t)
+	if h and h.cog_speed then
+		if not h.beam_ready or t<h.t_hit-0.18 then return end
+		local fired=math.min(t,h.t_hit)
+		local deadline=fired+h.dist/h.cog_speed
+		if t>=deadline then return end
+		landing_seq=landing_seq+1
+		h.id,h.layer,h.pt_idx,h.src_ent="charge:"..landing_seq,"guard",nil,nil
+		h.t0,h.t_hit,h.t_exp=fired,0,deadline+0.12
+		h.static_beam,h.spd,h.predicted=false,h.cog_speed,true
+		h.vx,h.vy=h.ux*h.spd,h.uy*h.spd
+		active[h.id]=h
+		return
+	end
 	if h and h.nether_pre and h.x and h.y then
 
 		landing_seq = landing_seq + 1
@@ -233,20 +304,20 @@ local function retain_strike(h, t)
 		return
 	end
 
-	if not h or h.landing or not h.guarded or not h.x or not h.y then return end
+	if not h or h.ground_effect or h.landing or not h.guarded or not h.x or not h.y then return end
 	landing_seq = landing_seq + 1
 	h.id, h.pt_idx, h.src_ent = "strike:" .. landing_seq, nil, nil
 	h.layer = "guard"
 
 	if not h.series_end then h.t_hit = math.min(h.t_hit, t) end
-	h.t_exp = h.series_end or (t + (h.whip and 0.50 or 0.18))
+	h.t_exp = h.burn and math.max(t+0.18,h.t0+3.50) or h.series_end or (t + (h.whip and 0.50 or 0.18))
 	if h.t_exp > t then active[h.id] = h end
 end
 local pie_catapult_seen_t = -999
 local scanned_live = false
 
 local function is_pie_marker(hz, t)
-	if not hz or hz.open_wounds then return false end
+	if not hz or hz.open_wounds or hz.lob or hz.hammer then return false end
 	if hz.landing == "pie" then return true end
 	if math.abs((hz.r or 0) - PIE_RADIUS) > 2 then return false end
 
@@ -258,7 +329,28 @@ local function is_pie_marker(hz, t)
 	return true
 end
 
+local function rock_landing(hz, cp, p)
+	if cp == 0 then
+		hz.sx, hz.sy = hz.sx or p.x, hz.sy or p.y
+		if hz.landing == "frog" and not hz.has_end then hz.x,hz.y,hz.z = p.x,p.y,p.z end
+	elseif cp == 1 then
+		hz.x,hz.y,hz.z,hz.has_end = p.x,p.y,p.z or 0,true
+	elseif cp == 2 and p.x and p.x >= 0.3 and p.x <= 4 and math.abs(p.y or 0) <= 0.01 and math.abs(p.z or 0) <= 0.01 then
+		hz.flight = p.x
+	end
+	local flight = hz.flight
+	if not flight and hz.sx and hz.has_end then
+		local d = math.sqrt((hz.x-hz.sx)^2+(hz.y-hz.sy)^2)
+		if hz.landing == "cluster" then flight = math.max(0.8, math.min(4, d/700))
+		elseif hz.landing == "frog" then flight = 0.65 + 1.1 * math.max(0,math.min(1,(d-550)/700))
+		else flight = math.max(0.8, math.min(2, 0.8+(d-600)/1000)) end
+	end
+	hz.eta = hz.t0 + (flight or (hz.landing=="frog" and 1.75 or 2))
+	hz.t_hit, hz.t_exp = hz.eta, hz.eta + LANDING_PAD
+end
+
 local function update_landing(hz, cp, p)
+	if hz.rock then return rock_landing(hz, cp, p) end
 	local t = gt_now()
 	if hz.landing == "pie" then
 		pie_catapult_seen_t = t
@@ -278,29 +370,34 @@ local function update_landing(hz, cp, p)
 
 		local d = p.x or 0
 		if d >= 0.1 and d <= 6 and math.abs(p.y or 0) <= 2 and math.abs(p.z or 0) <= 2 then
-			hz.eta = math.max(hz.eta or 0, hz.t0 + d)
+			hz.marker_eta = hz.t0 + d
+			if hz.hammer then
+				hz.eta = math.min(hz.eta or hz.marker_eta, hz.marker_eta)
+				hz.t_hit = hz.eta
+			else hz.eta = math.max(hz.eta or 0, hz.marker_eta) end
 		end
 	end
-	if hz.landing=="marker" and cp==1 and tostring(shared.boss_active_name or ""):find("life_stealer_automaton",1,true) then
-		local ability="dark_carnival_life_stealer_automaton_open_wounds"
+	if hz.landing=="marker" and cp==1 then H.sven_mark(hz,t) end
+	if hz.landing=="marker" and cp==1 and (tostring(shared.boss_active_name or ""):find("life_stealer_automaton",1,true)
+		or tostring(shared.run_stage or ""):find("life_stealer_automaton",1,true)) then
+		local ability=H.wounds
 		local kv=KV_ABILITIES[ability]
 		if math.abs(hz.r-kv.w)<=2 then
 			hz.open_wounds,hz.guarded,hz.cc=true,true,true
 			hz.ability_name,hz.label,hz.dmax=ability,"open_wounds",kv.dmax
 		end
 	end
-	if hz.landing=="marker" and cp==1 and tostring(shared.boss_active_name or ""):find("morphling",1,true) then
-
-		local recent=recent_adaptive
-		if recent and t>=recent.t and t-recent.t<2.8 and math.abs(hz.r-recent.r)<=2 then
-			hz.ability_name,hz.source_idx=recent.name,recent.idx
-			hz.cc,hz.t,hz.guarded=true,TIER_LETHAL,true
-		end
+	if hz.landing=="marker" and cp==1 and hz.measured_radius and (hz.morph_mark or H.morph_room()) then H.morph_mark(hz,t) end
+	if hz.morph_delay then
+		hz.eta=hz.marker_eta or hz.t0+hz.morph_delay
+		hz.t_hit,hz.t_exp=hz.eta,hz.eta+0.18
+		return
 	end
 	hz.pie_size = is_pie_marker(hz, t)
 	if hz.eta then
 
-		hz.t_exp = hz.eta + LANDING_PAD
+		if hz.shrapnel_end then H.shrapnel_warning(hz)
+		else hz.t_exp = hz.eta + LANDING_PAD end
 	else
 		local timeout = hz.pie_size and MAX_FLIGHT or 2.2
 		hz.t_exp = hz.t0 + timeout + LANDING_PAD
