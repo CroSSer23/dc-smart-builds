@@ -212,7 +212,13 @@ local function room(make, left, o)
 		fight = {combat_health = function(_, hp) return hp end, enemies = function() return {} end}, spot = {escort_active = function() return o.escort end},
 		plates = {exit_bend = noop, grapple_exit = no, exit_late = no, evade_at_gate = no, defend_exit = no},
 		walk_to = function() got.walks = got.walks + 1 end, order = function(kind) assert(kind == 10) got.holds = got.holds + 1 end,
-		set_task = function(name) run.task = name end}
+		set_task = function(name) run.task = name end, unsafe_loot = o.unsafe,
+		nearest_pickup = function(_, radius, q)
+			eq(radius, 460) eq(q.safe_only, true) eq(q.exit_pos, door) assert(q.exit_left <= 14)
+			return o.coin and "coin" or nil, {}
+		end}
+	env.plates.mana_frac = function() return 1 end
+	env.plates.approach_pickup = function(_, drop) assert(drop == "coin") got.coins = (got.coins or 0) + 1 return o.coin ~= "blocked" end
 	compile("local plates = plates\n" .. WINDOW, env)()
 	local step = compile("return function()\n" .. ROOM .. "\nend", env)()
 	for _ = 1, o.ticks or 1 do step() end
@@ -244,6 +250,19 @@ check("an exit lesson does not wander at the closed door", function()
 	local got, run = room(at(3), 8, {dist = 100, ticks = 20})
 	eq(got.walks, 0) eq(got.holds, 1, "one hold order") eq(run.task, "hold")
 	eq(room(plain, 8, {dist = 100, ticks = 20}).holds, 0, "today the hero still fights here")
+end)
+
+check("an exit lesson still picks up what lies next to the door", function()
+	local base = 1.45 * 100 / 300 + 5
+	for level = 1, 3 do
+		local got = room(at(level), base + 1.25 * level - 0.1, {dist = 100, coin = true})
+		eq(got.coins, 1, "level " .. level) eq(got.holds, 0, "level " .. level)
+		eq(room(at(level), base - 0.1, {dist = 100, coin = true}).coins, nil, "as today in the last seconds, level " .. level)
+	end
+	eq(room(plain, base - 0.1, {dist = 100, coin = true}).coins, nil, "today")
+	local got = room(at(3), base + 1, {dist = 100, coin = "blocked"})
+	eq(got.coins, 1) eq(got.holds, 1, "waits when the pickup is not reachable")
+	eq(room(at(3), base + 1, {dist = 100, coin = true, unsafe = true}).coins, nil, "enemies near the loot")
 end)
 
 check("after an emergency stop no helper takes over", function()

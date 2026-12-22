@@ -164,6 +164,11 @@
 	end
 	if exit_priority and not spot.active and (hold or run.survive_boss) then
 		if sustain(hero) then return true end
+		if early_exit and ui.fight:Get() and not unsafe_loot then
+			local drop, dinfo = nearest_pickup(hero, 460, {safe_only = true, include_physical = true,
+				coins_only = hp_frac(hero) >= 0.72 and plates.mana_frac(hero) >= 0.50, exit_pos = hold, exit_left = math.min(hold_left, 14)})
+			if drop and plates.approach_pickup(hero, drop, dinfo, 3.0) then return true end
+		end
 		local dest = (open and hold_left and hold_left <= 6 and hold_exit) or hold
 		if dest and (dest - pos):Length2D() > 160 then
 			set_task("to_exit")

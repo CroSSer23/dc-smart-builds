@@ -261,6 +261,23 @@ check("deaths under player control and in minigames do not teach", function()
 	eq(m.profile(AXE, 5).deaths, 5, "total deaths") eq(m.profile(AXE, 5).causes.crowd, 1)
 end)
 
+check("old minigame deaths are recognised by their room", function()
+	local m = boot()
+	local r = row(1)
+	r.deaths = {{context = "crowd", room = "bonus_brawl"}, {context = "crowd", room = "sideshow_rope"}, {context = "unknown", room = "minigame_cannon"},
+		{context = "combat", room = "bonus_brawl"}, {context = "crowd", room = "combat_4_bonus_room"}, 7}
+	m.note_run(r)
+	eq(levels(m), "000") eq(m.totals().deaths, 1) eq(m.totals().causes.crowd, 1) eq(m.totals().causes.unknown, 0)
+end)
+
+check("a run started before the import ends uses no levels", function()
+	local m, w = boot({cfg = {}, on = true, files = {[RUNS] = journal(1, 3, function(i) return row(i, 3) end) .. journal(4, 6, function(i) return row(i) end)}})
+	for _ = 1, 3 do w.clk = w.clk + 1 m.OnFrame() end
+	eq(m.ready(), false) eq(encode(m.start_run(AXE, "5")), '{"boss":0,"crowd":0,"exit":0}', "partial history")
+	eq(m.start_run(AXE, "5", {crowd = 2}).crowd, 2, "a resumed run keeps its levels")
+	import(m, w) eq(levels(m), "000")
+end)
+
 check("a partly driven run may raise but never lower", function()
 	local m = boot()
 	m.note_run(row(1, 2, 2, 2)) m.note_run(row(2, 2, 2, 2)) eq(levels(m), "222")
@@ -431,7 +448,7 @@ check("history is imported once, a line per step and never in a match", function
 	w3.cfg.imported = nil
 	eq(reboot(w3).ready(), true, "lost flag must not double the runs")
 	local none, w4 = boot({cfg = {}})
-	eq(import(none, w4), 1, "no journal") eq(none.totals().runs, 0) eq(w4.cfg.imported, "1")
+	eq(import(none, w4), 5, "no journal") eq(none.totals().runs, 0) eq(w4.cfg.imported, "1")
 end)
 
 check("runs finished during the import wait and are not doubled", function()
@@ -452,6 +469,14 @@ check("a shortened or unreadable journal cannot double or block the import", fun
 	eq(m.totals().runs, 61)
 	m, w = boot({cfg = {}, files = {[RUNS] = journal(1, 5)}, io_error = true})
 	eq(import(m, w), 5, "permanent read error")
+	local text = journal(1, 9)
+	m, w = boot({cfg = {}, files = {[RUNS] = text}})
+	for _ = 1, 3 do w.clk = w.clk + 1 m.OnFrame() end
+	w.files[RUNS] = nil
+	for _ = 1, 4 do w.clk = w.clk + 1 m.OnFrame() end
+	eq(m.ready(), false, "a short file lock ends the import") w.files[RUNS] = text
+	import(m, w)
+	eq(m.totals().runs, 9, "all rows after a short file lock")
 	m, w = boot({cfg = {}, files = {[RUNS] = journal(1, 2) .. '[1,2,"result":"win"\n' .. journal(3, 4)}})
 	import(m, w)
 	eq(m.totals().runs, 4, "only the broken line is skipped")

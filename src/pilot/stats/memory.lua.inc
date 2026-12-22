@@ -10,6 +10,7 @@ local MAX = {deaths = 9999, round = 999, duration = 86400, finish = 9999999999}
 local profiles, seen, pending, frozen = {}, {}, {}, {}
 local imported, offset, next_step, last_size, fails, known = false, 0, 0, 0, 0, {}
 function M.enabled() return false end
+function M.recording() return true end
 
 local function clamp(v, hi)
 	v = tonumber(v)
@@ -122,7 +123,9 @@ local function digest(record)
 	r.used = clamp(m.crowd, 3) .. clamp(m.exit, 3) .. clamp(m.boss, 3)
 	for _, c in ipairs(CAUSES) do r[c] = 0 end
 	for _, d in ipairs(record.deaths) do
-		if type(d) == "table" and not d.minigame and d.context ~= "minigame" and r.deaths < MAX.deaths then
+		local room = type(d) == "table" and tostring(d.room or "") or "minigame_"
+		local minigame = room:find("^bonus_") or room:find("^sideshow_") or room:find("^minigame_")
+		if not minigame and not d.minigame and d.context ~= "minigame" and r.deaths < MAX.deaths then
 			r.deaths = r.deaths + 1
 			if d.task ~= "paused" and d.task ~= "dodge_manual" and r[d.context] and MAX[d.context] == nil then r[d.context] = r[d.context] + 1 end
 		end
@@ -182,7 +185,7 @@ function M.start_run(hero, difficulty, saved)
 	if type(source) ~= "table" then
 		if not M.enabled() then return nil end
 		local p = profiles[key_of(hero, difficulty) or ""]
-		source = p and p.levels or {}
+		source = imported and p and p.levels or {}
 	end
 	for _, c in ipairs(LEARNED) do frozen[c] = clamp(source[c], 3) end
 	return {crowd = frozen.crowd, exit = frozen.exit, boss = frozen.boss}
@@ -261,8 +264,7 @@ local function finish_import()
 	M.revision = M.revision + 1
 end
 local function import_step()
-	local f = io and io.open and io.open(Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\dc_pilot_runs.jsonl", "rb")
-	if not f then return finish_import() end
+	local f = assert(io.open(Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\dc_pilot_runs.jsonl", "rb"))
 	local size = f:seek("end") or 0
 	if size < last_size then offset = 0 end
 	last_size = size

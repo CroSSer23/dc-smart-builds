@@ -1,4 +1,4 @@
-	local hold, hold_exit, hold_left, hunt_reach, corridor_goal, anchor_pull, free_wave, retreat_hint, greedy_stay
+	local hold, hold_exit, hold_left, hunt_reach, corridor_goal, anchor_pull, free_wave, retreat_hint, greedy_stay, early_exit
 	local exit_priority = want_exit or roshan_live
 	local is_bonus_closed = (not open) and (run.encounter or ""):lower():find("^bonus_") ~= nil
 	local wave_exit
@@ -43,6 +43,7 @@
 			if lead > 0 and not (run.guard_zone or run.interaction or run.dialog or run.minigame or wants("StandOnPressurePlate")
 				or carrying_crystal(hero) or spot.escort_active(hero)) then buf = buf + 1.25 * lead else lead = 0 end
 			greedy_stay = greedy and not in_danger
+			early_exit = lead > 0 and not exit_priority and left >= travel + buf - 1.25 * lead
 			local in_win = plates.exit_window(left, travel, buf)
 			free_wave = not exit_priority and not in_win
 			if free_wave and hp_now < 0.49 and overwhelmed and left <= 42 and eff_d > 460 then

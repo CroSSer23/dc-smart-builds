@@ -38,7 +38,7 @@ local function __tipwrap(s)
 	local out = {}
 	for line in (s .. "\n"):gmatch("(.-)\n") do
 		local cur, n = {}, 0
-		for w in line:gmatch("%S+") do
+		for w in line:gmatch("[^ \t\r]+") do
 			local wl = utf8.len(w) or #w
 			if n > 0 and n + 1 + wl > 70 then
 				out[#out + 1] = table.concat(cur, " ")

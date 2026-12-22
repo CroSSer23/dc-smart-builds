@@ -266,7 +266,8 @@ local function refresh()
 		mode = (playing() and tr("Бот включён", "Bot on") or tr("Пауза", "Paused")) .. " · " .. mode
 	else
 		mode = tr("Бот выключен", "Bot off")
-		if bot.manual_dodge:Get() and dmode:Get() == 1 then mode = tr("Ручная игра · доджер", "Manual · dodger") end
+		if shared.halted then mode = tr("Остановлено клавишей", "Stopped by key")
+		elseif bot.manual_dodge:Get() and dmode:Get() == 1 then mode = tr("Ручная игра · доджер", "Manual · dodger") end
 	end
 	if old_state ~= mode then old_state = mode state:ForceLocalization(mode) end
 	local text = tr("Пауза ", "Pause ") .. binding(bot.key) .. tr(" · Комбо ", " · Combo ") .. binding(combo.key)

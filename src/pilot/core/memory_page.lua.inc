@@ -49,7 +49,10 @@ memory.enabled = function() return switch:Get() == true end
 local status, effect = label(lessons, "Memory Status"), label(lessons, "Memory Effect")
 local FORGET, ERASE = tr("Забыть уроки этого героя", "Forget lessons for this hero"), tr("Стереть всю память и статистику", "Erase all memory and statistics")
 local AGAIN = tr("Нажмите ещё раз, чтобы подтвердить", "Click again to confirm")
-local READING = tr("Читаю старые игры. Нужно выйти в меню Dota", "Reading old runs. Go to the Dota main menu")
+local function reading()
+	return Engine.IsInGame() and tr("Читаю старые игры. Нужно выйти в меню Dota", "Reading old runs. Go to the Dota main menu")
+		or tr("Читаю старые игры…", "Reading old runs…")
+end
 local EMPTY = tr("Игр пока нет", "No runs yet")
 local pending, undo, refresh
 
@@ -77,7 +80,7 @@ local forget = button(lessons, "Forget Hero", "\u{f2ea}", FORGET,
 		"Clears lessons for the shown hero and difficulty. Statistics stay. The current run finishes as it started."), function()
 		local hero, difficulty, p = subject()
 		if not memory.ready() or not p then
-			pending = {id = "hero", until_t = os.clock() + 4, title = memory.ready() and EMPTY or READING}
+			pending = {id = "hero", until_t = os.clock() + 4, title = memory.ready() and EMPTY or reading()}
 			return refresh()
 		end
 		confirm("hero", hero_name(hero, difficulty), function() memory.reset(hero, difficulty) end)
@@ -99,8 +102,10 @@ local top, last_runs = {}, {}
 for i = 1, 5 do top[i] = label(stats, "Top Hero " .. i) end
 for i = 1, 5 do last_runs[i] = label(stats, "Last Run " .. i) end
 
+local function greedy() return bot.fight_style ~= nil and bot.fight_style:Get() == 2 end
 local function effect_text(p)
 	if not memory.enabled() then return tr("Память выключена, бот играет как обычно", "Memory is off, the bot plays as usual") end
+	if not memory.recording() then return tr("Включите «Записывать забеги», без этого память не работает", "Turn on \"Record runs\", memory does not work without it") end
 	local now, parts = memory.active(), {}
 	local l = now or p and p.levels or {}
 	local crowd, exit, boss = l.crowd or 0, l.exit or 0, l.boss or 0
@@ -109,6 +114,7 @@ local function effect_text(p)
 		local lead = string.format("%g", 1.25 * exit)
 		if ru then lead = lead:gsub("%.", ",") end
 		parts[#parts + 1] = string.format(tr("идёт к выходу раньше на %s с", "heads to the exit %s s earlier"), lead)
+			.. (greedy() and tr(" (в стиле «Жадина» почти без изменений)", " (barely changes in Greedy style)") or "")
 	end
 	if boss > 0 then parts[#parts + 1] = string.format(tr("с боссом осторожничает ниже %d%% здоровья", "plays the boss safer below %d%% HP"), 45 + 3 * boss) end
 	if #parts == 0 then return tr("Менять нечего, бот играет как обычно", "Nothing to change, the bot plays as usual") end
@@ -117,7 +123,7 @@ end
 local function draw_lessons()
 	local hero, difficulty, p = subject()
 	if not memory.ready() then
-		text(status, READING)
+		text(status, reading())
 	elseif not hero then
 		text(status, EMPTY)
 	else
@@ -133,7 +139,7 @@ end
 local function draw_stats()
 	local t = memory.totals()
 	local any = memory.ready() and t.runs > 0
-	text(total, not memory.ready() and READING or not any and EMPTY
+	text(total, not memory.ready() and reading() or not any and EMPTY
 		or string.format(tr("Игр %d · побед %d · поражений %d · %d%% побед", "%s · %d won · %d lost · %d%% won"),
 			ru and t.runs or runs_word(t.runs), t.wins, t.losses, percent(t)))
 	local main
@@ -174,8 +180,8 @@ end
 
 local style = group("Play Style", tr("Стиль игры", "Play style"))
 local STYLES = tr({"Осторожный", "Обычный", "Напористый"}, {"Careful", "Balanced", "Push"})
-local STYLE_TIP = tr("Меняет стиль боя, фарм у открытых ворот, дополнительные задания, живучие предметы и число сердец. Обычный возвращает исходные значения скрипта. Мини-игры и быстрый старт не меняет.",
-	"Changes combat style, farming at the open gate, optional objectives, tank items and heart targets. Balanced restores the script defaults. Leaves minigames and Quick start alone.")
+local STYLE_TIP = tr("Меняет стиль боя, фарм у открытых ворот, дополнительные задания, живучие предметы и число сердец. Любой стиль включает покупку жизней и «Сердца только перед боссом». Обычный возвращает исходные значения скрипта. Мини-игры и быстрый старт не меняет.",
+	"Changes combat style, farming at the open gate, optional objectives, tank items and heart targets. Every style turns on buying lives and \"Hearts only before a boss\". Balanced restores the script defaults. Leaves minigames and Quick start alone.")
 local preset = style:Find("Style Preset") or style:Combo("Style Preset", STYLES, 1)
 pcall(preset.Icon, preset, "\u{f1de}")
 preset:ForceLocalization(tr("Стиль", "Style"))
@@ -284,8 +290,8 @@ text(result, tr("Выберите стиль и нажмите «Примени�
 local stop = group("Emergency Stop", tr("Аварийная остановка", "Emergency stop"))
 local key = stop:Find("Emergency Stop Key") or stop:Bind("Emergency Stop Key", Enum.ButtonCode.KEY_NONE, "\u{f256}")
 key:ForceLocalization(tr("Клавиша остановки", "Stop key"))
-key:ToolTip(__tipwrap(tr("Сразу выключает автоигру, управление остаётся у вас. Ничего не включает. Не срабатывает, пока вы пишете в чат. Чтобы продолжить, включите автоигру в меню.",
-	"Turns autoplay off at once and leaves you in control. Never turns anything on. Ignored while you type in chat. Enable autoplay in the menu to continue.")))
+key:ToolTip(__tipwrap(tr("Сразу выключает автоигру, управление остаётся у вас. Ничего не включает. Не срабатывает, пока открыт чат, магазин или консоль. Чтобы продолжить, включите автоигру в меню. Ручной доджер тоже выключается, его вернёт «Ручная игра» в быстром старте.",
+	"Turns autoplay off at once and leaves you in control. Never turns anything on. Ignored while chat, shop or console is open. Enable autoplay in the menu to continue. The manual dodger stops too, Manual play in Quick start turns it back on.")))
 local function halt()
 	if bot.enable:Get() then
 		bot.enable:Set(false)
@@ -299,7 +305,7 @@ end
 local shown, next_check
 function refresh()
 	if pending and os.clock() >= pending.until_t then pending = nil end
-	local state = table.concat({memory.revision, tostring(memory.ready()), tostring(memory.enabled()), filter:Get(),
+	local state = table.concat({memory.revision, tostring(memory.ready() or Engine.IsInGame()), tostring(memory.enabled()), tostring(memory.recording()), tostring(greedy()), filter:Get(),
 		tostring(memory.active() ~= nil), pending and pending.id .. pending.title or "", tostring(undo ~= nil)}, "|")
 	if state == shown then return end
 	shown = state
@@ -309,7 +315,7 @@ function refresh()
 end
 refresh()
 function M.OnFrame()
-	if key:IsPressed() and not ((Input.IsInputCaptured and Input.IsInputCaptured()) or (Input.IsPopupOpen and Input.IsPopupOpen())) then halt() end
+	if key:IsPressed() and not (Input.IsInputCaptured and Input.IsInputCaptured()) then halt() end
 	if not Menu.Opened() then return end
 	local t = os.clock()
 	if next_check and t < next_check then return end

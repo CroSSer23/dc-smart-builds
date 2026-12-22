@@ -12,6 +12,7 @@ local enabled = group:Find("Local Run History") or group:Switch("Local Run Histo
 enabled:ForceLocalization(ru and "Записывать забеги" or "Record runs")
 enabled:ToolTip(__tipwrap(ru and "Локальный журнал dc_pilot_runs.jsonl. Причина смерти оценивается по последним событиям."
 	or "Local dc_pilot_runs.jsonl history. Death context is estimated from recent events."))
+if memory then memory.recording = function() return enabled:Get() == true end end
 local journal = group:Find("Verbose Journal") or group:Switch("Verbose Journal", true)
 journal:ForceLocalization(ru and "Подробный журнал решений" or "Verbose decision journal")
 journal:ToolTip(__tipwrap(ru and "Пишет в dc_selfplay_trace.log цели, решения у выхода, итоги комнат и лавок."

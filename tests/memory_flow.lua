@@ -67,7 +67,7 @@ local function world(files, cfg, store)
 	local group = {Find = function(_, id) return w.items[id] end, Switch = make, Input = make, Bind = make, Label = function(_, id) return widget(id) end,
 		Button = function(_, id) return widget(id) end, Combo = function(_, id, _, v) return widget(id, v) end, ForceLocalization = noop}
 	local menu = {main = "Autoplay", service = "Leave & Service", memory = "Memory & Stats", is_ru = false, group = function() return group end,
-		bot_ui = {enable = widget("Enable", true)}, shop_ui = {}}
+		bot_ui = {enable = widget("Enable", true), fight_style = widget("Combat Style", 0)}, shop_ui = {}}
 	local codec = {}
 	function codec.encode(_, v)
 		if type(v) ~= "table" then return tostring(v) end
@@ -167,7 +167,7 @@ local function start(on)
 	add("5", AXE, "crash", {"crowd", "crowd", "crowd"})
 	local w = world({[RUNS] = table.concat(lines)}, {}, store)
 	eq(w.items["Learn From Runs"].v, false, "memory default")
-	eq(w.text("Memory Status"), "Reading old runs. Go to the Dota main menu")
+	eq(w.text("Memory Status"), "Reading old runs…")
 	w.tick(12)
 	eq(w.run_memory.ready(), true, "import")
 	eq(w.text("Memory Status"), "Axe D5: crowd 1/3, exit 1/3, boss 1/3 · 2 runs")
@@ -209,6 +209,10 @@ w.items["Learn From Runs"]:Set(false) w.tick()
 eq(decide(w.shared), TODAY, "switched off in the run") eq(w.text("Memory Effect"), "Memory is off, the bot plays as usual")
 w.items["Learn From Runs"]:Set(true) w.tick()
 eq(decide(w.shared), LEVEL2, "switched back on")
+w.items["Local Run History"]:Set(false) w.tick(2)
+eq(decide(w.shared), TODAY, "recording off") eq(w.text("Memory Effect"), "Turn on \"Record runs\", memory does not work without it")
+w.items["Local Run History"]:Set(true)
+w = start(true) hard_run(w, 101, LEVEL1) w.begin(102)
 local second = w.lose()
 eq(used(second), "222") eq(w.levels(), "112", "a clean run lowers crowd and exit, no boss was met")
 eq(w.text("Memory Status"), "Axe D5: crowd 1/3, exit 1/3, boss 2/3 · 4 runs")

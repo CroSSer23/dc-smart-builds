@@ -37,6 +37,7 @@ local function stub(list)
 	local m = {revision = 0, list = list or {}, loaded = true, resets = {}}
 	local function short(h) return (h:gsub("^npc_dota_hero_", ""):gsub("_dc$", "")) end
 	function m.enabled() return false end
+	function m.recording() return m.unrecorded ~= true end
 	function m.ready() return m.loaded end
 	function m.active() return m.enabled() and m.frozen or nil end
 	function m.profile(hero, difficulty)
@@ -124,6 +125,7 @@ function new_group(name)
 	function g:Slider(id, _, _, v) return add("slider", id, v) end
 	function g:Bind(id, v) return add("bind", id, v) end
 	function g:ForceLocalization(s) self.text = s end
+	function g:Open() self.opened = true end
 	return g
 end
 
@@ -225,6 +227,9 @@ check("page, navigation and texts in English", function()
 	eq(s.P.memory, "Memory & Stats", "page name")
 	local nav = s.groups[s.P.main .. "/Navigation"].items["Go to memory"]
 	assert(nav and nav.text == "Memory & stats", "navigation link missing")
+	nav.cb()
+	eq(s.groups[s.P.memory .. "/Run Memory"].opened, true, "navigation target")
+	assert(s.w("Learn From Runs").tip:gsub("%s+", " "):find("The changes are small.", 1, true), "memory tooltip")
 	eq(s.w("Learn From Runs").default, false, "memory default")
 	eq(s.w("Memory Status").text, "Muerta D5: crowd 2/3, exit 1/3, boss 0/3 · 5 runs")
 	eq(s.w("Memory Effect").text, "Memory is off, the bot plays as usual")
@@ -253,9 +258,17 @@ check("texts in Russian with plurals", function()
 	eq(s.w("Stats Deaths").text, "Смертей 31 · чаще всего: окружение")
 	eq(s.w("Last Run 1").text, "Invoker D5 · поражение · раунд 15 · смертей 10 · 28 мин")
 	eq(s.w("Last Run 2").text, "Muerta D5 · победа · раунд 15 · смертей 14 · 28 мин")
+	assert(s.w("Learn From Runs").tip:gsub("%s+", " "):find("Изменения небольшие.", 1, true), "memory tooltip")
 	s.w("Learn From Runs").v = true
 	s.frame()
 	eq(s.w("Memory Effect").text, "Со следующей игры: берёт толпу меньше на 18%; идёт к выходу раньше на 3,75 с")
+	s.P.bot_ui.fight_style.v = 2
+	s.frame()
+	eq(s.w("Memory Effect").text, "Со следующей игры: берёт толпу меньше на 18%; идёт к выходу раньше на 3,75 с (в стиле «Жадина» почти без изменений)")
+	m.unrecorded = true
+	s.frame()
+	eq(s.w("Memory Effect").text, "Включите «Записывать забеги», без этого память не работает")
+	m.unrecorded = nil
 	for n, word in pairs({[1] = "1 игра", [2] = "2 игры", [5] = "5 игр", [11] = "11 игр", [14] = "14 игр", [21] = "21 игра", [22] = "22 игры", [112] = "112 игр"}) do
 		m.list = {profile("lina", 5, n, 0, {0, 0, 2}, {}, {run_row("win", 5, 0, 60, 1)})}
 		m.revision = m.revision + 1
@@ -320,6 +333,10 @@ check("no history and unfinished import", function()
 	eq(s.w("Forget Hero").text, "Reading old runs. Go to the Dota main menu")
 	s.click("Forget Hero")
 	eq(#m.resets, 0, "reset during import")
+	s.ingame = false
+	s.frame()
+	eq(s.w("Memory Status").text, "Reading old runs…", "in the main menu")
+	eq(s.w("Stats Total").text, "Reading old runs…", "in the main menu")
 	m.loaded = true
 	s.frame(5)
 	eq(s.w("Forget Hero").text, "Forget lessons for this hero")
@@ -456,6 +473,7 @@ check("styles write real widgets and Balanced equals the script defaults", funct
 	s.click("Apply Style")
 	eq(values(s.P), defaults, "Balanced")
 	eq(s.P.bot_ui.enable:Get(), false, "a style must not enable autoplay")
+	for _, id in ipairs({"Style Preset", "Apply Style"}) do assert(s.w(id).tip:gsub("%s+", " "):find("Every style turns on buying lives", 1, true), id) end
 end)
 
 check("undo restores exact values, also after a reload", function()
@@ -491,9 +509,9 @@ check("a failed or impossible write leaves settings alone", function()
 	eq(values(s.P), before, "not rolled back")
 	eq(s.w("Style Result").text, "Не удалось применить, настройки возвращены")
 	eq(s.w("Undo Style").visible, false, "undo after a failed apply")
-	for _, how in ipairs({"missing", "type"}) do
+	for _, how in ipairs({"missing", "type", "style"}) do
 		s = world({memory = sample(), before = function(P)
-			if how == "missing" then P.shop_ui.hearts_boss = nil else P.shop_ui.hearts_boss.v = true end
+			if how == "missing" then P.shop_ui.hearts_boss = nil elseif how == "style" then P.bot_ui.fight_style = nil else P.shop_ui.hearts_boss.v = true end
 		end})
 		s.w("Style Preset").v = 0
 		s.click("Apply Style")
@@ -571,11 +589,13 @@ check("emergency stop guards", function()
 	s.captured = true
 	press(s)
 	eq(s.P.bot_ui.enable:Get(), true, "fired while typing")
+	eq(s.shared.halted, nil, "halted without a stop")
 	s.captured, s.popup = false, true
 	press(s)
-	eq(s.P.bot_ui.enable:Get(), true, "fired with a popup")
-	eq(s.shared.halted, nil, "halted without a stop")
-	s.popup, s.ingame = false, false
+	eq(s.P.bot_ui.enable:Get(), false, "a popup blocks the stop")
+	eq(s.shared.halted, true, "stop with a popup")
+	for _, word in ipairs({"chat", "shop", "console", "Manual play"}) do assert(s.w("Emergency Stop Key").tip:gsub("%s+", " "):find(word, 1, true), "tooltip without " .. word) end
+	s.P.bot_ui.enable.v, s.shared.halted, s.popup, s.ingame = true, nil, false, false
 	press(s)
 	eq(s.P.bot_ui.enable:Get(), false, "stop in the main menu")
 	eq(s.shared.halted, nil, "a stop outside a match must not mute the next one")
@@ -597,10 +617,17 @@ check("quick start releases the manual setup after a stop", function()
 		hero_setup = function() end, display_name = function() end})
 	setup(true)
 	eq(synced, 1, "control: manual setup")
+	local shown = s.groups[s.P.main .. "/Quick start"].items["Run status"]
+	s.quick.OnFrame()
+	eq(shown.text, "Manual · dodger", "control: status")
 	s.shared.halted = true
 	setup(true)
 	eq(synced, 0, "manual setup kept after a stop")
+	s.clock = s.clock + 1
+	s.quick.OnFrame()
+	eq(shown.text, "Stopped by key", "status after a stop")
 	s.groups[s.P.main .. "/Quick start"].items["Manual run"].cb()
+	eq(shown.text, "Manual · dodger", "status after Manual play")
 	eq(s.shared.halted, nil, "Manual play must wake the dodger again")
 end)
 
