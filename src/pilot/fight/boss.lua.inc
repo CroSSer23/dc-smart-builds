@@ -41,6 +41,12 @@ function fight.elite(u)
 		or (u.npc ~= nil and NPC.IsConsideredHero ~= nil and NPC.IsConsideredHero(u.npc) == true)
 end
 
+function fight.captain(u)
+	if not fight.elite(u) or u.big or u.hero then return false end
+	local name = u.name or ""
+	return not (name:find("boss", 1, true) or name:find("automaton", 1, true) or name:find("roshan", 1, true))
+end
+
 function fight.boss_available(u)
 	if not u or u.hero or u.decoy or u.prio_destroy or u.attack_only or u.visible == false
 		or (u.hp or 1) <= 0 or not u.npc or not u.x or not u.y then return false end

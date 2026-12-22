@@ -15,6 +15,7 @@ do
 		legion_commander_press_the_attack = true, dark_seer_surge = true,
 		dawnbreaker_solar_guardian = true, troll_warlord_battle_trance = true,
 	}
+	fight.WARD_EXPENDABLE = {gyrocopter_flak_cannon = true, mirana_celestial_quiver = true, snapfire_lil_shredder = true}
 
 	function fight.has_scepter(hero)
 		return (NPC.HasScepter and NPC.HasScepter(hero)) or NPC.HasModifier(hero, "modifier_item_ultimate_scepter_consumed")
@@ -83,12 +84,14 @@ do
 	end
 
 	function fight.ward_hold(ab, ctx)
-		if not ctx or not ab or ctx.dodge_only then return false end
+		if not ctx or not ab then return false end
+		if (ctx.dodge_only or ctx.tag ~= "dc_selfplay") and ctx.hero and ctx.tag and fight.nether_ward(ctx.hero, nil, ab) then return true end
 		if not ctx.ward_response or ctx.ward_response <= 0 then return false end
 		local cost = Ability.GetManaCost(ab) or 0
 		if cost <= 0 then return false end
 		local name = Ability.GetName(ab) or ""
 		if name:find("^item_") or name:find("_release$") or name:find("_stop$") then return false end
+		if ctx.dodge_only then return fight.WARD_EXPENDABLE[(name:gsub("_dc$", ""))] == true end
 		local after = (ctx.ward_hp or 0) - (123 + cost) * ctx.ward_response
 		if after <= 0 then return true end
 		if fight.I3_WARD_FREE[(name:gsub("_dc$", ""))] then return false end

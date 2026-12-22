@@ -320,6 +320,39 @@ function hb.magic_hit(hero, u, raw)
 	if math.abs(amp) > 1 then amp = amp / 100 end
 	return math.floor(raw * math.max(0, 1 + amp) * (1 - mr))
 end
+function hb.barriers(npc)
+	if not NPC.GetBarriers then return 0 end
+	local ok, bar = pcall(NPC.GetBarriers, npc)
+	if not ok then return math.huge end
+	local sum = 0
+	for _, kind in ipairs({"physical", "magic", "all"}) do
+		local b = type(bar) == "table" and bar[kind]
+		sum = sum + (b and tonumber(b.current) or 0)
+	end
+	return sum
+end
+function hb.listed_damage(ab, keys)
+	local v = special(ab, keys)
+	if v > 0 then return v end
+	local ok, d = pcall(Ability.GetDamage, ab)
+	return ok and tonumber(d) or 0
+end
+function hb.ahead(ctx, u, x, y, width, prep, speed, only)
+	local hx, hy = origin(ctx.hero)
+	local length = math.max(1, dist(hx, hy, x, y))
+	local nx, ny = (x - hx) / length, (y - hy) / length
+	local n = 0
+	for _, v in ipairs(ctx.units) do
+		if v.npc ~= u.npc and (not only or only(v)) then
+			local dx, dy = v.x - hx, v.y - hy
+			local lead = prep + math.max(0, dx * nx + dy * ny) / speed
+			dx, dy = dx + (v.vx or 0) * lead, dy + (v.vy or 0) * lead
+			local along = dx * nx + dy * ny
+			if along > 0 and along < length and math.abs(dx * ny - dy * nx) <= width + (v.hull or 0) * 0.5 then n = n + 1 end
+		end
+	end
+	return n
+end
 function hb.magic_finish(hero, u, raw, eta)
 	local hp = u and u.npc and Entity.GetHealth(u.npc)
 	if not hp or hp <= 0 or raw <= 0 or fight.expected_health(u, hp, GameRules.GetGameTime(), eta) <= 0 then return false end

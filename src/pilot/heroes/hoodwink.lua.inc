@@ -138,9 +138,17 @@ function hw_fn.acorn(hero, ctx, s, q, w, wr, r, t, net)
 	return ok, cp, inst
 end
 function hw_fn.captain(u)
-	local name = u.name or NPC.GetUnitName(u.npc) or ""
-	return not (name:find("boss", 1, true) or name:find("automaton", 1, true) or name:find("roshan", 1, true))
-		and (name:find("captain", 1, true) or (NPC.IsConsideredHero and NPC.IsConsideredHero(u.npc) and not NPC.IsHero(u.npc)))
+	return fight.captain(u)
+end
+function hw_fn.certain(hero, ctx, ss, u, speed)
+	if not fight.captain_prey(u) then return false end
+	local hx, hy = origin(hero)
+	local prep = (Ability.GetCastPoint(ss, false) or 0.2) + hw_fn.value(ss, "max_charge_time", 3)
+	local eta = prep + dist(hx, hy, u.x, u.y) / speed
+	local x, y = hw_fn.projected(u, eta)
+	local ahead = hb.ahead(ctx, u, x, y, hw_fn.value(ss, "arrow_width", 125), prep, speed, fight.elite)
+	local pierce = 1 - hw_fn.value(ss, "pierce_hero_damage_reduction_pct", 15) / 100
+	return hb.magic_finish(hero, u, special(ss, {"max_damage"}) * pierce ^ ahead, eta)
 end
 function hw_fn.shoot(hero, ctx, s, ss, t, lens)
 	if not hb.can_channel(ctx, 440) or ctx.hp < 0.48 then return false end
@@ -151,8 +159,10 @@ function hw_fn.shoot(hero, ctx, s, ss, t, lens)
 	local best, pick
 	for _, u in ipairs(ctx.units) do
 		if hw_fn.live(u) and not hw_fn.doomed(s, u, t) and dist(hx, hy, u.x, u.y) <= range then
-			local execute = lens and hw_fn.captain(u) and (u.hp or math.huge) <= hb.magic_hit(hero, u, damage)
-			if execute or ((u.big or u.hero) and precious_ok(ctx)) then
+			local execute
+			if ctx.captains_only then execute = hw_fn.certain(hero, ctx, ss, u, speed)
+			else execute = lens and hw_fn.captain(u) and (u.hp or math.huge) <= hb.magic_hit(hero, u, damage) end
+			if execute or (not ctx.captains_only and (u.big or u.hero) and precious_ok(ctx)) then
 				local score = (execute and 100 or 0) + (u.weight or 1) - dist(hx, hy, u.x, u.y) / range
 				if not best or score > best then best, pick = score, u end
 			end
@@ -183,15 +193,25 @@ function hw_fn.shoot(hero, ctx, s, ss, t, lens)
 	end
 	return ok, cp, inst
 end
-function hb.hoodwink(hero, ctx, allow_fn)
-	fight.i3_ctx(ctx)
-	local t = GameRules.GetGameTime()
+function hw_fn.memory(hero, t)
 	local s = hb.hw
 	if not s or s.hero ~= hero or s.t > t then
 		s = {hero = hero}
 		hb.hw = s
 	end
 	s.t = t
+	return s
+end
+function fight.finish_hoodwink(hero, ctx)
+	local ss = hw_fn.skill(hero, "sharpshooter")
+	if not ss or not hb.ready_ok(hero, ss, ctx) then return false end
+	local t = GameRules.GetGameTime()
+	return hw_fn.shoot(hero, ctx, hw_fn.memory(hero, t), ss, t, true)
+end
+function hb.hoodwink(hero, ctx, allow_fn)
+	fight.i3_ctx(ctx)
+	local t = GameRules.GetGameTime()
+	local s = hw_fn.memory(hero, t)
 	local hx, hy = origin(hero)
 	local units = ctx.units
 	local calt = fight.has_relic(hero, "conifer_caltrops")
