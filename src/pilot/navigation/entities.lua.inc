@@ -146,8 +146,8 @@ function plates.find_cluster(hero, prefer_pos, max_dist, avoid_pos, avoid_r)
 					local any_path = true
 					if not skip and not has_ready then
 						local old_r = run.in_airlock and 290 or ((not backstage_open()) and 520 or 0)
-						if old_r > 0 and plates.is_old_point and plates.is_old_point(cvec, old_r) then skip = true end
-						if not skip and run.in_airlock and plates.path_ok then
+						if old_r > 0 and plates.is_old_point(cvec, old_r) then skip = true end
+						if not skip and run.in_airlock then
 							any_path = false
 							for _, pt in ipairs(pts) do
 								if plates.path_ok(hpos, pt) then any_path = true break end

@@ -71,12 +71,12 @@ function plates.clear_nav_cache()
 	run.temp_trees, run.roshan_steer = nil, nil
 	run.wall_cells, run.wall_version = nil, (run.wall_version or 0) + 1
 	run.ent_cache = nil
-	if plates.get_scene_lists then plates.get_scene_lists(true) end
+	plates.get_scene_lists(true)
 end
 
 function plates.start_is_old()
 	if not run.stage_start_pos then return false end
-	if plates.is_old_point and plates.is_old_point(run.stage_start_pos, 650) then return true end
+	if plates.is_old_point(run.stage_start_pos, 650) then return true end
 	return not run.stage_teleported
 end
 
@@ -88,7 +88,7 @@ function plates.ally_info(hero)
 	local tp_fresh = skip_entry and run.stage_teleported and (now() - (run.stage_start_at or 0)) < 2.5
 	local function at_old_start(p)
 		if not skip_entry or not p then return false end
-		if plates.is_old_point and plates.is_old_point(p, 520) then return true end
+		if plates.is_old_point(p, 520) then return true end
 		if start_old and run.stage_start_pos and (p - run.stage_start_pos):Length2D() < 560 then return true end
 		if tp_fresh and run.stage_start_pos and (p - run.stage_start_pos):Length2D() < 260 then return true end
 		return false

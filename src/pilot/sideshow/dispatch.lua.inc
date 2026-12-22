@@ -194,7 +194,7 @@ local function sideshow_step(hero, forced_kind)
 			rope.prev_scan_pos, rope.finished, rope.bad_ents, rope.tgt = nil, false, {}, nil
 			rope.mount_id, rope.mount_since, rope.mount_flip, rope.mount_step_t, rope.fwd_next = nil, nil, 0, 0, 0
 			rope.dir, rope.dir_confirmed, rope.cliff_x, rope.entry_airlock, rope.entry_door_x = nil, false, nil, nil, nil
-			rope.block, rope.detour, rope.detour_after, rope.stall_cleared, run.wall_cells = nil, nil, nil, nil, nil
+			rope.block, rope.detour, rope.detour_after, rope.stall_cleared = nil, nil, nil, nil
 			rope.last_nav_clear, rope.ally_ready_cleared, rope.open_t = 0, false, nil
 			plates.clear_nav_cache()
 		end

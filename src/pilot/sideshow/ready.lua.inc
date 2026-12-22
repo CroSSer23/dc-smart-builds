@@ -203,7 +203,7 @@ function sready.advance_into_room(hero, label, opts)
 	local function is_old(pt)
 		if not pt then return true end
 		if start_p and (pt - start_p):Length2D() < (is_rope and 560 or (is_near and 180 or 560)) then return true end
-		if plates.is_old_point and plates.is_old_point(pt, is_rope and 560 or (is_mys and 430 or (is_near and 240 or (start_p and 520 or 320)))) then return true end
+		if plates.is_old_point(pt, is_rope and 560 or (is_mys and 430 or (is_near and 240 or (start_p and 520 or 320)))) then return true end
 		return false
 	end
 	local dest = nil

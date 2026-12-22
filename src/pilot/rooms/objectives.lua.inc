@@ -116,7 +116,7 @@
 		if is_boss_stage and live_boss and not is_brawl and not run.survive_boss
 			and ui.exp_tactics:Get() and spot.follow_cog(hero, live_boss, live_boss_inv, raw_units, pos, now()) then return true end
 		local units, has_reach = spot.filter_reachable(pos, raw_units, now(), hero)
-		if (ui.ported_extra == nil or ui.ported_extra:Get()) then units = spot.phase_targets(units, now()) end
+		units = spot.phase_targets(units, now())
 		run.team_goal = nil
 		if free_wave and not (push_goal or is_boss_stage or is_brawl or open or run.minigame
 			or run.in_airlock or run.guard_zone or run.survive_boss or fight.lc_duel_live(hero, now()) or carrying_crystal(hero))

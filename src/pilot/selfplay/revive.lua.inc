@@ -244,7 +244,7 @@ function side.uni_unstick(hero, t)
 	local w = side.uni_watch
 	if not w then return false end
 	if t < w.last or t - w.last > 1.4 or run.in_airlock or side.uni_done
-		or not ui.sideshows:Get() or (ui.uni_unstick and not ui.uni_unstick:Get()) or (ui.ported_extra and not ui.ported_extra:Get())
+		or not ui.sideshows:Get() or (ui.uni_unstick and not ui.uni_unstick:Get())
 		or not Entity.IsAlive(hero) or hero_restricted(hero)
 		or Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE1) or Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE2) then
 		side.uni_watch = nil

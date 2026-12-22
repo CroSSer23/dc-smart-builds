@@ -113,7 +113,7 @@
 			end
 		end
 		if is_boss_stage and not spot.active then
-			if (ui.ported_extra == nil or ui.ported_extra:Get()) and spot.transition_wait(hero, now(), live_boss) and not (live_boss and not live_boss_inv and Entity.GetHealth(live_boss) > 1) then
+			if spot.transition_wait(hero, now(), live_boss) and not (live_boss and not live_boss_inv and Entity.GetHealth(live_boss) > 1) then
 				if run._is_largo and not shared.dc_dodger_pending and not (Enum.ModifierState.MODIFIER_STATE_ROOTED and NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_ROOTED))
 					and not NPC.IsStunned(hero) and not fight.largo_hold(hero, t_now)
 					and spot.largo_position(hero, {}, pos, nil, nil, t_now, hp) then return true end
@@ -273,7 +273,7 @@
 								local du = fight.dist(pos.x, pos.y, u.x, u.y)
 								if du < prey_d and fight.dist(u.x, u.y, hold.x, hold.y) <= reach_h then
 									local up = Vector(u.x, u.y, pos.z)
-									if (not plates.path_ok) or plates.path_ok(pos, up) then prey, prey_d = up, du end
+									if plates.path_ok(pos, up) then prey, prey_d = up, du end
 								end
 							end
 							hc = {pos = prey, until_t = t_h + 0.6}
@@ -291,7 +291,7 @@
 					end
 				end
 			end
-			if free_wave and (ui.ported_extra == nil or ui.ported_extra:Get()) then return plates.wave_search(hero, pos, wave_exit) end
+			if free_wave then return plates.wave_search(hero, pos, wave_exit) end
 			local wait_pt = (open and hold_left and hold_left <= 6 and hold_exit) or hold
 			local tol = (hold_left and hold_left <= 8) and 130 or 200
 			if (hp >= 0.45 or (hold_left and hold_left <= 12)) and (wait_pt - pos):Length2D() > tol then
@@ -302,7 +302,7 @@
 			end
 			return true
 		end
-		if free_wave and (ui.ported_extra == nil or ui.ported_extra:Get()) then return plates.wave_search(hero, pos, wave_exit) end
+		if free_wave then return plates.wave_search(hero, pos, wave_exit) end
 		local ally_lead = nil
 		if open then
 			local _, rpeers_g = plates.ally_info(hero)

@@ -39,7 +39,7 @@ local function exit_spot(hero, allow_fallback)
 		local ao = Entity.GetAbsOrigin(al)
 		if ao and not plates.is_old_point(ao, 420)
 			and (not run.safe or (ao - run.safe):Length2D() > 500)
-			and (not plates.near_path_ok or plates.near_path_ok(hpos, ao, 160)) then
+			and plates.near_path_ok(hpos, ao, 160) then
 			return ao
 		end
 	end
@@ -50,21 +50,21 @@ local function exit_spot(hero, allow_fallback)
 		if not is_room then return false end
 		local no = Entity.GetAbsOrigin(n)
 		if plates.is_old_point(no, 420) then return false end
-		return (not plates.near_path_ok) or plates.near_path_ok(hpos, no, 160)
+		return plates.near_path_ok(hpos, no, 160)
 	end, 4800)
 	if next_npc then
 		return Entity.GetAbsOrigin(next_npc)
 	end
 	if team_c and (team_c - hpos):Length2D() > 300 and not plates.is_old_point(team_c, 420)
 		and ((not run.safe) or (team_c - run.safe):Length2D() > (hpos - run.safe):Length2D() + 140)
-		and ((not plates.near_path_ok) or plates.near_path_ok(hpos, team_c, 160)) then
+		and plates.near_path_ok(hpos, team_c, 160) then
 		return team_c
 	end
 	local lead_p, lead_d = nil, (run.safe and (hpos - run.safe):Length2D() + 180 or 320)
 	for _, pe in ipairs(peers) do
 		if pe.pos and not plates.is_old_point(pe.pos, 420) and (pe.pos - hpos):Length2D() > 300 then
 			local pd = run.safe and (pe.pos - run.safe):Length2D() or (pe.pos - hpos):Length2D()
-			if pd > lead_d and ((not plates.near_path_ok) or plates.near_path_ok(hpos, pe.pos, 160)) then
+			if pd > lead_d and plates.near_path_ok(hpos, pe.pos, 160) then
 				lead_p, lead_d = pe.pos, pd
 			end
 		end

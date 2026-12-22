@@ -46,7 +46,7 @@ local function on_event(name, data)
 				run.backstage_open = true
 				run.backstage_event = true
 				if run.had_boss_obj or run.objectives.DefeatBoss ~= nil then run.boss_killed = true end
-				if plates.clear_nav_cache then plates.clear_nav_cache() end
+				plates.clear_nav_cache()
 			end
 		end
 	elseif name == "dark_carnival_hide_airlock_arrow" then
@@ -125,7 +125,7 @@ local function on_event(name, data)
 			if run.brawl_state then run.brawl_state.done = true end
 		end
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule = nil, nil, nil, nil
-		if plates.clear_nav_cache then plates.clear_nav_cache() else run.wall_cells, run.path, run.last_move = nil, nil, nil end
+		plates.clear_nav_cache()
 		run.last_move = nil
 		if run.had_boss_obj or run.objectives.DefeatBoss ~= nil then
 			if not run.boss_killed then run.boss_killed_at = now() end
@@ -137,11 +137,11 @@ local function on_event(name, data)
 	elseif name == "ui_notification" and data.notification_type == 0 then
 		local prev_exit = run.exit_last or (run.exit_cache and run.exit_cache.pos) or run.last_al_pos or (hero and Entity.GetAbsOrigin(hero) or nil)
 		if prev_exit then run.prev_room_pos = Vector(prev_exit.x, prev_exit.y, prev_exit.z or 0) end
-		if plates.retire_airlock then plates.retire_airlock() end
+		plates.retire_airlock()
 		run.backstage_open, run.backstage_event, run.ten_left, run.exit_cache, run.walls, run.stuck_dirs, run.ground = false, false, nil, nil, nil, nil, nil
 		run.exit_push, run.exit_push_ban = nil, nil
 		run.route_grid, run.bad_targets, run.route_deadline = nil, nil, nil
-		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until, run.wall_cells, run.path = nil, nil, nil, nil, nil, nil, nil
+		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until = nil, nil, nil, nil, nil
 		run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
 		run.chest_stick = nil
 		run.nav_stick = nil
@@ -175,7 +175,7 @@ local function on_event(name, data)
 		run.stage_start_at = now()
 		run.curtain_opened_at = run.stage_start_at
 		run.stage_start_pos = hero and Entity.GetAbsOrigin(hero) or run.stage_start_pos
-		if run.stage_start_pos and plates.is_old_point and plates.is_old_point(run.stage_start_pos, 650) then
+		if run.stage_start_pos and plates.is_old_point(run.stage_start_pos, 650) then
 			run.stage_teleported = false
 		end
 		run.mbox_picking = false
@@ -196,7 +196,7 @@ local function on_event(name, data)
 			if run.side_reset then run.side_reset() end
 			if run.sready_reset then run.sready_reset(run.encounter or "") end
 		end
-		if plates.clear_nav_cache then plates.clear_nav_cache() elseif plates.get_scene_lists then plates.get_scene_lists(true) end
+		plates.clear_nav_cache()
 	elseif name == "ui_notification" and data.notification_type == 18 then
 		run.mbox_picking = false
 		if run.mbox_on_notif then run.mbox_on_notif() end

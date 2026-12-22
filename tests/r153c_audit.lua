@@ -223,7 +223,7 @@ check("think holds on the final quiet and the update publishes the boss", functi
 	local published
 	local u = {hero = "hero", t = 7, run = {}, Entity = {IsAlive = no}, shared = {},
 		spot = {scan = function() end, publish_boss = function(t) published = t end}}
-	fragment("	if Entity.IsAlive(hero) then spot.scan(hero, t) else spot.active, spot.aim, spot.best = false, nil, nil end\n", "	if ext.enabled() then\n		ext.tick(hero, t)", u)
+	fragment("	if Entity.IsAlive(hero) then spot.scan(hero, t) else spot.active, spot.aim, spot.best = false, nil, nil end\n", "	ext.tick(hero, t)", u)
 	assert(published == 7, "update does not publish through spot.publish_boss")
 end)
 

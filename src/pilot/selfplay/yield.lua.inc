@@ -36,7 +36,7 @@
 			ext.stuck_pos = nil
 		end
 		if not broke_stuck then
-			local dtask = ext.enabled() and (ext.reason == "manual" and "dodge_manual" or "dodge_ext") or "dodge"
+			local dtask = ext.reason == "manual" and "dodge_manual" or "dodge_ext"
 			if run.task ~= dtask then log("yield to dodger", dtask) end
 			run.last_move = nil
 			set_task(dtask)

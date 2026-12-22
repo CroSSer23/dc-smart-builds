@@ -273,10 +273,6 @@ do
 	end
 end
 
-function ext.mode()
-	return 0
-end
-
 function ext.enabled()
 	return true
 end

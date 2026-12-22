@@ -37,7 +37,7 @@
 		end
 		if #free_crystals > 0 and (not run.crystal_yield_until or t_cr >= run.crystal_yield_until or #carriers == 0) then
 			local cwt = run.crystal_wait
-			local paused_c = (ui.ported_extra == nil or ui.ported_extra:Get()) and cwt and cwt.room == run.encounter and t_cr >= cwt.at and t_cr < cwt.until_t
+			local paused_c = cwt and cwt.room == run.encounter and t_cr >= cwt.at and t_cr < cwt.until_t
 			local vip_c, exit_c = crystal_vip(hero), exit_spot(hero)
 			local dest_c = vip_c and Entity.GetAbsOrigin(vip_c)
 			local left_c, hp_c = phase_left(), hp_frac(hero)
@@ -46,7 +46,6 @@
 			local speed_c, reserve_c = ext.crystal_budget(hero, t_cr, left_c, NPC.GetMoveSpeed(hero))
 			local why_c
 			local function bad_route(npc)
-				if not (ui.ported_extra == nil or ui.ported_extra:Get()) then return false end
 				local ok, why = ext.crystal_route(pos, Entity.GetAbsOrigin(npc), dest_c, exit_c, left_c, speed_c, hp_c, foes_c, lim_c, reserve_c)
 				if not ok and why_c ~= "clock" then why_c = why end
 				return not ok
@@ -57,7 +56,7 @@
 				end
 				return bad_route(npc)
 			end) or closest(hero, free_crystals, bad_route))
-			if not crystal and not paused_c and why_c and (ui.ported_extra == nil or ui.ported_extra:Get()) then ext.pause_crystal(t_cr, why_c, speed_c) end
+			if not crystal and not paused_c and why_c then ext.pause_crystal(t_cr, why_c, speed_c) end
 			if crystal and run.crystal_budget then run.crystal_budget.cap = nil end
 			if crystal then
 				set_task("optional", "crystal")

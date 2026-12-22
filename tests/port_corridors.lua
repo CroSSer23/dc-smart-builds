@@ -101,7 +101,7 @@ env.set_task = function(label) task = label end
 env.move_to = function(dest) moved = dest end
 env.walk_to = function(dest) walked = dest end
 env.sustain, env.stalled = no, no
-plates.clear_line_wide, plates.door_boost = no, no
+plates.clear_line_wide, plates.door_boost, plates.clear_nav_cache = no, no, idle
 plates.door_through_pt = function(_, dest) return dest end
 plates.exit_lane_step = function(_, _, _, via) assert(via == turn) return false end
 plates.bex_exit_cover, plates.grapple_exit, plates.arc_cover = no, no, no

@@ -25,7 +25,7 @@ function ext.release_dodge()
 end
 
 function ext.on_order(src, data)
-	if not ext.enabled() or not data or not in_mode() then return end
+	if not data or not in_mode() then return end
 	local id = type(data.identifier) == "string" and data.identifier or ""
 	local hero = Heroes.GetLocal()
 	if not hero or not Entity.IsAlive(hero) then return end
@@ -201,7 +201,6 @@ function ext.post_dodge(hero, t, locked)
 end
 
 function ext.tick(hero, t)
-	if not ext.enabled() then return end
 	ext.chg_dodger(ext.charging(hero, t) or ext.custom_live or ext.custom())
 	if not Entity.IsAlive(hero) then
 		ext.prev_pos = nil

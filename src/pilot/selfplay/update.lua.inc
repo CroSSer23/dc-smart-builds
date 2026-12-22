@@ -379,7 +379,7 @@ local function selfplay_on_update_body()
 						order(dd.step_order or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dd.step_dest, nil, true)
 					end
 					ext.dodge_step(t, dd.issued_step)
-					if (dd.issued_step or NPC.IsRunning(hero)) and (ui.ported_extra == nil or ui.ported_extra:Get()) then ext.abyss_step(hero, t, dd.issued_step) end
+					if (dd.issued_step or NPC.IsRunning(hero)) then ext.abyss_step(hero, t, dd.issued_step) end
 					if not run._was_dc_dodge then run.next_dodge_cast = math.max(run.next_dodge_cast or 0, t + 0.12) end
 					run._was_dc_dodge = true
 					set_task("dodge", dd.last_reason)
@@ -412,9 +412,7 @@ local function selfplay_on_update_body()
 		end
 		ext.port_clock(t)
 		if not yld and ui.fight:Get() and not run.in_airlock and not run.dialog then
-			if (ui.ported_extra == nil or ui.ported_extra:Get()) then
-				ext.abyss_step(hero, t, false)
-			end
+			ext.abyss_step(hero, t, false)
 		end
 		if run._is_snapfire and run.kisses_at and ext.kisses_step(hero, t, run.in_airlock or backstage_open() or not ui.fight:Get()) then return end
 		if not yld and ui.fight:Get() and not run.in_airlock and not run.dialog then
@@ -520,15 +518,13 @@ local function selfplay_on_update_body()
 	if ext.check_auto_leave(hero, t) then return end
 	if run.hud_polled ~= t then read_hud() end
 	survey_optional(hero)
-	if (ui.ported_extra == nil or ui.ported_extra:Get()) and ext.supernova_wait(hero, t) then return end
+	if ext.supernova_wait(hero, t) then return end
 	if side.uni_unstick(hero, t) then return end
 	if Entity.IsAlive(hero) then spot.scan(hero, t) else spot.active, spot.aim, spot.best = false, nil, nil end
 	spot.publish_boss(t)
-	if ext.enabled() then
-		ext.tick(hero, t)
-		if globe or not alive then ext.wr_post = nil
-		else ext.post_dodge(hero, t, wheels or t < (shared.dodge_until or 0)) end
-	end
+	ext.tick(hero, t)
+	if globe or not alive then ext.wr_post = nil
+	else ext.post_dodge(hero, t, wheels or t < (shared.dodge_until or 0)) end
 	if ui.debug:Get() and t >= (run.next_beat or 0) and Entity.IsAlive(hero) then
 		run.next_beat = t + 1
 		local hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))

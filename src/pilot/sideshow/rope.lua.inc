@@ -67,7 +67,7 @@ function sready.rope_mount(hero)
 	local t = now()
 	rope.bad_ents = rope.bad_ents or {}
 	local allies = sready.mount_allies(hero, {rope = true})
-	if (ui.ported_extra == nil or ui.ported_extra:Get()) and sready.rope_bypass(hero, pos, allies, t) then return true end
+	if sready.rope_bypass(hero, pos, allies, t) then return true end
 	local room_o_pre = sready.find_room_origin(hero, "rope")
 	local dir = sready.rope_dir(hero, pos, rope.entry_airlock)
 	local al = rope.entry_airlock
