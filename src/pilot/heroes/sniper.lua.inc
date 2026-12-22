@@ -59,10 +59,10 @@ do
 		end
 		return false
 	end
-	local function safe_finish(hero, u, raw, eta)
+	local function safe_finish(hero, u, raw, eta, own)
 		local npc = u.npc
 		local hp = Entity.GetHealth(npc)
-		if not hp or hp <= 0 or raw <= 0 or fight.expected_health(u, hp, GameRules.GetGameTime(), eta) <= 0 then return end
+		if not hp or hp <= 0 or raw <= 0 or fight.expected_health(u, hp + (own or 0) * eta, GameRules.GetGameTime(), eta) <= 0 then return end
 		local armor = NPC.GetPhysicalArmorValue and NPC.GetPhysicalArmorValue(npc, false)
 		local factor = type(armor) == "number" and 1 - 0.06 * armor / (1 + 0.06 * math.abs(armor))
 			or (NPC.GetArmorDamageMultiplier and NPC.GetArmorDamageMultiplier(npc)) or 0
@@ -142,7 +142,7 @@ do
 		if cast.sure then
 			local a, b = Entity.GetAbsOrigin(hero), Entity.GetAbsOrigin(u.npc)
 			local eta = math.max(0, cast.release - t) + (b - a):Length2D() / cast.speed
-			if not safe_finish(hero, u, cast.raw, eta) then return cancel_aim(hero, t, tag, "nonlethal") end
+			if not safe_finish(hero, u, cast.raw, eta, cast.own) then return cancel_aim(hero, t, tag, "nonlethal") end
 		end
 		return false
 	end
@@ -166,15 +166,16 @@ do
 		local speed = special(ab, {"projectile_speed"})
 		if speed <= 0 then speed = 2500 end
 		local reach = (NPC.GetAttackRange(hero) or 550) + (NPC.GetAttackRangeBonus(hero) or 0)
-		local lost = 0
-		if not scope then
-			for _, u in ipairs(ctx.units) do
-				if fight.volley_target(u, true) and dist(hx, hy, u.x, u.y) <= reach + (u.hull or 24) then
-					lost = math.max(lost, physical_hit(u, attack_damage(hero)) * (NPC.GetAttacksPerSecond(hero) or 1) * cp)
-				end
+		local aps = NPC.GetAttacksPerSecond(hero) or 1
+		local lost, held = 0, false
+		for _, u in ipairs(ctx.units) do
+			local d = dist(hx, hy, u.x, u.y)
+			if fight.volley_target(u, true) and d <= reach + (u.hull or 24) then
+				lost = math.max(lost, physical_hit(u, attack_damage(hero)) * aps * cp)
 			end
+			held = held or scope and d <= max_d and fight.captain(u) and can_shoot(u)
 		end
-		local pick, best, limit, is_boss
+		local pick, best, limit, is_boss, credit
 		for _, u in ipairs(ctx.units) do
 			local d = dist(hx, hy, u.x, u.y)
 			if d <= max_d and (not ctx.wave_left or ctx.wave_left > cp + d / speed + 0.35) and can_shoot(u) then
@@ -183,12 +184,14 @@ do
 				local captain = fight.captain(u)
 				if boss or captain or (not ctx.captains_only and fight.elite(u)) then
 					local eta = cp + d / speed
-					local safe = scope and not boss and safe_finish(hero, u, raw, eta)
-					local pays = not scope and hb.magic_hit(hero, u, raw) > lost
+					local own = d <= reach + (u.hull or 24) and (ctx.captains_only or ctx.focus and ctx.focus.npc == u.npc)
+						and physical_hit(u, attack_damage(hero)) * (aps + 1.25) or 0
+					local safe = scope and not boss and safe_finish(hero, u, raw, eta, own)
+					local pays = (not scope or (not held and (ctx.hp or 0) >= 0.7)) and hb.magic_hit(hero, u, raw) > lost
 						and fight.expected_health(u, Entity.GetHealth(u.npc) or 0, GameRules.GetGameTime(), eta) > 0
-					if scope and boss or safe or pays then
+					if captain and safe or pays and (not scope or boss or safe) then
 						local score = (boss and 10 or captain and 5 or 1) - d / math.max(1, max_d)
-						if not best or score > best then pick, best, limit, is_boss = u, score, safe, boss end
+						if not best or score > best then pick, best, limit, is_boss, credit = u, score, safe, boss, own end
 					end
 				end
 			end
@@ -196,11 +199,11 @@ do
 		if not pick or not can_shoot(pick) then return false end
 		local hp = Entity.GetHealth(pick.npc)
 		if not hp or hp <= 0 or (limit and hp > limit) then return false end
-		ctx.aim_log = string.format("assassinate hp=%.0f safe=%.0f boss=%d cp=%.2f", hp, limit or 0, is_boss and 1 or 0, cp)
+		ctx.aim_log = string.format("assassinate hp=%.0f safe=%.0f boss=%d captain=%d cp=%.2f", hp, limit or 0, is_boss and 1 or 0, fight.captain(pick) and 1 or 0, cp)
 		local ok, delay, instant = hb.cast_tgt(ab, pick.npc, ctx)
 		if ok and cp > 0.03 and (ctx.tag == "dc_selfplay" or ctx.tag == "dc_sniper") then
 			local t = GameRules.GetGameTime()
-			hb.sniper_aim = {hero = hero, tag = ctx.tag, ability = ab, target = pick, sure = limit and true, raw = raw, speed = speed,
+			hb.sniper_aim = {hero = hero, tag = ctx.tag, ability = ab, target = pick, sure = limit and true, own = credit, raw = raw, speed = speed,
 				at = t, release = t + cp, end_at = t + cp + 0.38, check = t + 0.07}
 		end
 		return ok, delay, instant

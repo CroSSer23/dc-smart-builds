@@ -281,6 +281,38 @@ check("Sniper fires Assassinate without Training Scope when it is safe and worth
 	assert(bot_sniper({relic = "training_scope", {x = 1500, hp = 300, elite = true}}) == "sniper_assassinate_dc", "Training Scope kill")
 end)
 
+check("Training Scope: the shot is kept for captains", function()
+	local function shot(o)
+		local W = world("sniper")
+		W.hero.hp = o.hp or 2000
+		W.relic("training_scope")
+		W.ability("sniper_assassinate_dc", bits.UNIT, 100, 3000, {damage = 400, projectile_speed = 2500}, 2)
+		W.env.NPC.GetMinDamage = function() return 300 end
+		for _, u in ipairs(o) do W.unit(u) end
+		local ctx = W.context("dc_selfplay")
+		ctx.stage_test = function(npc) return npc.boss == true end
+		for _, u in ipairs(ctx.units) do
+			if u.npc == W.units[1] then
+				ctx.focus = u
+				if o.rate then u.track = {npc = u.npc, hp_t = W.t, hp_seen = u.npc.hp, hp_rate = o.rate} end
+			end
+		end
+		W.fight.sniper_autocast(W.hero, ctx)
+		return W.orders[1] and W.orders[1].at, W
+	end
+	local function boss(x) return {x = x, hp = 20000, max = 20000, boss = true, name = "npc_dota_boss_test"} end
+	assert(shot({boss(550)}) == nil, "a boss in attack range is better attacked")
+	local at, W = shot({boss(1500)})
+	assert(at == W.units[1], "a boss out of attack range is still shot")
+	assert(shot({hp = 1000, boss(1500)}) == nil, "boss while hurt")
+	assert(shot({boss(1500), {x = 1200, hp = 1900, elite = true}}) == nil, "a captain nearby keeps the shot")
+	at, W = shot({boss(1500), {x = 1200, hp = 300, elite = true}})
+	assert(at == W.units[2], "captain finish comes first")
+	at, W = shot({rate = 150, {x = 550, hp = 300, elite = true}})
+	assert(at == W.units[1], "own attacks do not block the finish")
+	assert(shot({rate = 5000, {x = 550, hp = 300, elite = true}}) == nil, "allies will kill it first")
+end)
+
 check("Sniper keeps aiming at a healthy elite and stops when the target is gone", function()
 	local _, W = bot_sniper({{x = 1500, hp = 1800, elite = true}})
 	local ult = W.hero.abs.sniper_assassinate_dc
