@@ -133,26 +133,14 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 			return true
 		end
 		local brooch = inv["item_revenants_brooch"]
-		if brooch and Ability.GetToggleState(brooch) and (#units == 0 or mana_frac < 0.12) then
-			local last_b = sent[Entity.GetIndex(brooch)]
-			if not last_b or t - last_b >= 0.5 then
-				Ability.Toggle(brooch, false, push, true, tag)
-				mark(brooch)
-				return true
-			end
-		end
+		if brooch and Ability.GetToggleState(brooch) and (#units == 0 or mana_frac < 0.12)
+			and rd.toggle(brooch, t, push, tag) then return true end
 	end
 	if not self_stun and not self_hex and not self_sil and ((#units == 0 and self_hp > 0.92 and min_ally_hp > 0.90) or mana_frac < 0.08) then
 		local spells_v = rd.get_spells(hero)
 		local voodoo = rd.find_spell(spells_v, "voodoo_restoration")
-		if voodoo and Ability.GetLevel(voodoo) > 0 and Ability.GetToggleState(voodoo) then
-			local last_v = sent[Entity.GetIndex(voodoo)]
-			if not last_v or t - last_v >= 0.5 then
-				Ability.Toggle(voodoo, false, push, true, tag)
-				mark(voodoo)
-				return true
-			end
-		end
+		if voodoo and Ability.GetLevel(voodoo) > 0 and Ability.GetToggleState(voodoo)
+			and rd.toggle(voodoo, t, push, tag) then return true end
 	end
 
 	if in_airlock then return false end
@@ -284,14 +272,10 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 			end
 			if mana_frac >= 0.12 then
 				local voodoo = rd.find_spell(spells, "voodoo_restoration")
-				if voodoo and Ability.GetLevel(voodoo) > 0 and not Ability.GetToggleState(voodoo) then
-					local last_v = sent[Entity.GetIndex(voodoo)]
-					if not last_v or t - last_v >= 0.5 then
-						Ability.Toggle(voodoo, false, push, true, tag)
-						mark(voodoo)
-						log("reactive", reason, Ability.GetName(voodoo))
-						return true
-					end
+				if voodoo and Ability.GetLevel(voodoo) > 0 and not Ability.GetToggleState(voodoo)
+					and rd.toggle(voodoo, t, push, tag) then
+					log("reactive", reason, Ability.GetName(voodoo))
+					return true
 				end
 			end
 		end
@@ -346,14 +330,10 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 							local ab = rd.find_spell(spells, kw)
 							if ab then
 								if kw == "voodoo_restoration" then
-									if a.d <= 650 and mana_frac >= 0.12 and Ability.GetLevel(ab) > 0 and not Ability.GetToggleState(ab) then
-										local last_v = sent[Entity.GetIndex(ab)]
-										if not last_v or t - last_v >= 0.5 then
-											Ability.Toggle(ab, false, push, true, tag)
-											mark(ab)
-											log("reactive", treason, Ability.GetName(ab))
-											return true
-										end
+									if a.d <= 650 and mana_frac >= 0.12 and Ability.GetLevel(ab) > 0 and not Ability.GetToggleState(ab)
+										and rd.toggle(ab, t, push, tag) then
+										log("reactive", treason, Ability.GetName(ab))
+										return true
 									end
 								elseif kw == "solar_guardian" then
 									if not channeling and self_hp > 0.35 and not (rd.shared and (rd.shared.dc_dodger_pending or rd.shared.in_airlock)) and not (opts and opts.minigame) and (not opts or not opts.enabled or opts.enabled(ab)) and fight.solar_guardian(hero, ab, {hero = hero, tag = tag, push = push, units = units, hp = self_hp, danger_fn = rd.shared and rd.shared.danger_at}, a) then

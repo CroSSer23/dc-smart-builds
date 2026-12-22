@@ -1,3 +1,10 @@
+function rd.toggle(ability, t, push, tag)
+	local last = sent[Entity.GetIndex(ability)]
+	if last and t >= last and t - last < 0.5 or Ability.Toggle(ability, false, push, true, tag) == false then return false end
+	mark(ability)
+	return true
+end
+
 function rd.armlet_toggle(arm, t, push, tag)
 	if Ability.Toggle(arm, false, push, true, tag) == false then return false end
 	mark(arm)
