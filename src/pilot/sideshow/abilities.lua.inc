@@ -199,16 +199,16 @@ function sready.was_tried(pt, radius)
 	for _, cd in ipairs(sready.cooldown or {}) do
 		if t < cd.until_t then
 			keep[#keep + 1] = cd
-			if (cd.pos - pt):Length2D() < r then hit = true end
+			if (cd.pos - pt):Length2D() < (cd.r or r) then hit = true end
 		end
 	end
 	sready.cooldown = keep
 	return hit
 end
 
-function sready.mark_cooldown(pt, ttl)
+function sready.mark_cooldown(pt, ttl, rad)
 	sready.cooldown = sready.cooldown or {}
-	sready.cooldown[#sready.cooldown + 1] = {pos = Vector(pt.x, pt.y, pt.z), until_t = now() + (ttl or 6.0)}
+	sready.cooldown[#sready.cooldown + 1] = {pos = Vector(pt.x, pt.y, pt.z), until_t = now() + (ttl or 6.0), r = rad}
 end
 
 function sready.occupied(others, pt, radius)
@@ -300,7 +300,7 @@ function sready.push_pt(out, pt, prio, npc, click, min_sep, pad_ok)
 		if not vis then
 			local is_mbox_btn = sready.mystery_mode and prio <= 0.90
 			if not is_mbox_btn and run.stage_start_pos and (pt - run.stage_start_pos):Length2D() < 680 then return false end
-			prio = prio + (is_mbox_btn and 0.3 or 6.5)
+			prio = prio + (sready.mystery_mode and prio <= 0.60 and 0.05 or is_mbox_btn and 0.3 or 6.5)
 		end
 	end
 	if sready.is_bad_wall(pt) then return false end

@@ -4,7 +4,7 @@ local function revive_goal(hero)
 	local exit = exit_spot(hero)
 	if exit then
 		if backstage_open() then return exit, true end
-		return hold_spot(exit), false
+		return run.hold and run.hold.pos or hold_spot(exit) or exit, false
 	end
 	if run.hold and run.hold.pos then return run.hold.pos, false end
 	local hint = hint_spot(hero)
@@ -346,14 +346,19 @@ local function think(hero)
 		set_task("hold", "final result")
 		return
 	end
-	if Entity.IsAlive(hero) and not run.in_airlock and not run.in_vestibule and not backstage_open() and ui.fight:Get() and wants("DefeatBoss") and not run.survive_boss
-		and (now() - (run.last_order_t or 0)) > 4.0 and #fight.enemies(hero, Entity.GetAbsOrigin(hero), 3400) == 0 then
+	if Entity.IsAlive(hero) and not run.in_airlock and not run.in_vestibule and not run.backstage_since and not run.boss_killed and not backstage_open()
+		and ui.fight:Get() and not run.survive_boss
+		and (wants("DefeatBoss") or next(run.objectives or {}) == nil or (shared.round_num or 0) >= 13)
+		and now() - (run.last_order_t or 0) > 2 and not side.detect_kind(hero) and not sready.has_ready_mod(hero)
+		and not spot.active and not shared.dc_spotlight_active and not spot.transition_wait(hero, now())
+		and #fight.enemies(hero, Entity.GetAbsOrigin(hero), 3400) == 0 then
 		local pos_w = Entity.GetAbsOrigin(hero)
 		local step_w = spot.arena_center(hero, pos_w) or hint_spot(hero)
 		if step_w and (step_w - pos_w):Length2D() > 120 then
-			log("anti-afk watchdog: 4s without orders on a quiet boss room, stepping in")
+			log("anti-afk watchdog: 2s without orders on a quiet boss room, stepping in")
 			set_task("approach")
 			walk_to(step_w, false)
+			return
 		end
 	end
 	if run.in_airlock then

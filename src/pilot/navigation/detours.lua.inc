@@ -18,6 +18,7 @@ end
 local pick_skirt_detour
 
 local function waypoint(pos, goal)
+	plates.refresh_trees()
 	local t = now()
 	local wd_act = run.walk_detour
 	if wd_act and t < wd_act.until_t and (wd_act.goal - goal):Length2D() < 340

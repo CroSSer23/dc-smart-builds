@@ -18,13 +18,15 @@ local function closest(hero, list, skip)
 	return pick, best
 end
 
-local function held(npc, radius, me)
+local function held(npc, radius, me, need)
 	me = me or Heroes.GetLocal()
 	if not me then return false end
+	need = need or 1
 	local allies = Heroes.InRadius(Entity.GetAbsOrigin(npc), radius, Entity.GetTeamNum(me), Enum.TeamType.TEAM_FRIEND, true, true) or {}
 	for _, a in ipairs(allies) do
 		if a ~= me and Entity.IsAlive(a) and not NPC.IsIllusion(a) then
-			return true
+			need = need - 1
+			if need == 0 then return true end
 		end
 	end
 	return false
@@ -122,7 +124,8 @@ local function objective_walk(hero, obj_pt, close_enough, opts)
 		local units = fight.enemies(hero, pos, scan_r)
 		if #units > 0 then
 			local min_sm_hp = (opts and opts.min_smooth_hp) or 0.42
-			if opts and opts.smooth_walk and d > close_enough and hp >= min_sm_hp then
+			if opts and opts.smooth_walk and d > close_enough and hp >= min_sm_hp and not (run.flee_lock and now() < run.flee_lock.t)
+				and crowd_weight(hero, units, 540) <= engage_limit(hero, hp) * 0.95 then
 				if fight_step(hero, units, true, true, {kiting = true, max_cp = (opts and opts.max_cp) or 0.18}) then return end
 				local blk = fight.nearest(pos.x, pos.y, units)
 				if blk and fight.dist(pos.x, pos.y, blk.x, blk.y) < 175 and stalled(pos, obj_pt, 1.5) then

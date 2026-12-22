@@ -35,7 +35,8 @@ function sready.step(hero, label, anchor, opts)
 		local r_peers, r_ready = sready.update_peers(hero, t, opts)
 		local sharer, individual = nil, false
 		for _, pe in ipairs(r_peers) do
-			if (pe.pos - pos):Length2D() < 116 and math.abs(pe.pos.z - pos.z) <= 65 then
+			if (pe.pos - pos):Length2D() < 116 and math.abs(pe.pos.z - pos.z) <= 65
+				and (not (opts and opts.rope) or (sready.has_ready_mod(pe.unit, opts) and Entity.GetIndex(pe.unit) < Entity.GetIndex(hero))) then
 				sharer = pe
 				break
 			end
@@ -60,7 +61,7 @@ function sready.step(hero, label, anchor, opts)
 			local my_id = Entity.GetIndex(hero)
 			local s_id = Entity.GetIndex(sharer.unit)
 			local ov = t - sready.overlap_since
-			if (my_id > s_id and ov >= 0.7) or ov >= 2.0 then
+			if (my_id > s_id and ov >= 0.7) or (not (opts and opts.rope) and ov >= 2.0) then
 				sready.tried[#sready.tried + 1] = Vector(pos.x, pos.y, pos.z)
 				sready.cur, sready.arrived, sready.clicked = nil, nil, false
 				sready.overlap_since, sready.ready_since = nil, nil
@@ -128,7 +129,7 @@ function sready.step(hero, label, anchor, opts)
 		end
 		local hit_wall = d > 95 and stalled(pos, cur.pos, 3.4)
 		local hold_lim = (opts and opts.brawl and cur.prio <= 2.85) and 3.6
-			or ((opts and opts.mystery and cur.prio <= 2.5) and 2.4 or 0.95)
+			or ((opts and opts.mystery and cur.prio <= 2.5) and 1.6 or 0.95)
 		local expired = (taken and (d > 85 or (sready.arrived and t - sready.arrived > 0.55)))
 			or (sready.arrived and t - sready.arrived > hold_lim)
 			or hit_wall
@@ -140,6 +141,12 @@ function sready.step(hero, label, anchor, opts)
 			elseif taken then
 				sready.mark_cooldown(cur.pos, 6.5)
 				log("sready: yielding start pad (teammate claimed it)", string.format("%.0f,%.0f", cur.pos.x, cur.pos.y))
+			elseif opts and opts.mystery and sready.arrived then
+				local _, _, team_c = plates.ally_info(hero)
+				if team_c and (team_c - cur.pos):Length2D() > 850 then
+					sready.mark_cooldown(cur.pos, 10.0, 820)
+					log("sready: skipping inactive mystery airlock row", string.format("%.0f,%.0f", cur.pos.x, cur.pos.y))
+				end
 			end
 			sready.tried[#sready.tried + 1] = cur.pos
 			sready.cur, sready.arrived, sready.clicked = nil, nil, false
@@ -149,8 +156,8 @@ function sready.step(hero, label, anchor, opts)
 	if not sready.cur then
 		local cands, found, _, ready_peers = sready.gather(hero, pos, anchor, opts)
 		if #cands == 0 then
-			if not (opts and opts.strict) and #sready.tried > 0 then
-				sready.tried = {}
+			if not (opts and opts.strict) and (#sready.tried > 0 or #(sready.cooldown or {}) > 0) then
+				sready.tried, sready.cooldown = {}, {}
 				cands, found, _, ready_peers = sready.gather(hero, pos, anchor, opts)
 			end
 			if #cands == 0 then
@@ -185,7 +192,7 @@ function sready.advance_into_room(hero, label, opts)
 	local t = now()
 	local peers, ready_peers = sready.update_peers(hero, t, opts)
 	local rope_from_old = (opts and opts.rope) and run.stage_start_pos ~= nil and plates.is_old_point(run.stage_start_pos, 650)
-	local start_p = (not run.in_airlock and not backstage_open() and (rope_from_old or (not (opts and opts.rope) and plates.start_is_old()))) and run.stage_start_pos or nil
+	local start_p = (not run.in_airlock and not backstage_open() and (rope_from_old or plates.start_is_old())) and run.stage_start_pos or nil
 	local my_from_start = start_p and (pos - start_p):Length2D() or 0
 	local is_mys = opts and opts.mystery
 	local is_brawl = opts and opts.brawl

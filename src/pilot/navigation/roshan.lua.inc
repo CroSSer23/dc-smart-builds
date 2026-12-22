@@ -30,7 +30,10 @@ function plates.find_roshan(hero)
 end
 
 function plates.roshan_escape_pt(pos, goal, rpos)
-	if not (pos and rpos) then return nil end
+	if not (pos and rpos) then
+		run.roshan_steer = nil
+		return nil
+	end
 	local rdist = (rpos - pos):Length2D()
 	if rdist >= (goal and 920 or 760) then
 		run.roshan_steer = nil
@@ -75,7 +78,7 @@ function plates.roshan_escape_pt(pos, goal, rpos)
 		return nil
 	end
 	local st = run.roshan_steer
-	if st and (st.stage ~= run.stage_start_at or t < (st.last_t or 0)) then st = nil end
+	if st and (st.stage ~= run.stage_start_at or st.room ~= run.encounter or t < (st.last_t or 0)) then st = nil end
 	if st and st.pt and t < st.until_t then
 		local sdx, sdy = st.pt.x - pos.x, st.pt.y - pos.y
 		local sdist = math.sqrt(sdx * sdx + sdy * sdy)
@@ -137,7 +140,7 @@ function plates.roshan_escape_pt(pos, goal, rpos)
 	end
 	local final_pt = plates.nudge_center(best_pt) or best_pt
 	if (final_pt - rpos):Length2D() < 460 or (final_pt - best_pt):Length2D() > 75 then final_pt = best_pt end
-	run.roshan_steer = {stage = run.stage_start_at, pt = final_pt, dx = best_ca, dy = best_sa, until_t = t + 0.55, last_t = t}
+	run.roshan_steer = {stage = run.stage_start_at, room = run.encounter, pt = final_pt, dx = best_ca, dy = best_sa, until_t = t + 0.55, last_t = t}
 	return final_pt
 end
 

@@ -451,7 +451,7 @@ end)
 local function path_env(o)
 	local env = {
 		now = function() return 5 end, run = {backstage_since = o.exiting and 1 or nil, last_exit_goal = o.last},
-		plates = {route_scale = function() return 0 end, path_hits_walls = no},
+		plates = {route_scale = function() return 0 end, path_hits_walls = no, refresh_trees = function() return {} end},
 		GridNav = {BuildPath = function(_, g) return o.paths(g) end},
 		snap_goal_traversable = function(_, g) return g end,
 	}

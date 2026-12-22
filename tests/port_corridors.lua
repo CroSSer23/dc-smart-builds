@@ -18,6 +18,7 @@ local clock, builds, hot, wall = 0, 0, false, false
 local run = {encounter = "combat_2_cosmic_siphon", stage_start_at = 225, hold = {}}
 local plates = {
 	route_scale = function() return 1 end,
+	refresh_trees = function() return {} end,
 	hot_segment = function() return hot end,
 	path_hits_walls = function() return wall end,
 	simplify_path = function(a, path) return {path[#path]}, (path[#path] - a):Length2D() end,

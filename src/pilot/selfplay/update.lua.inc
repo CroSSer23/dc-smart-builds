@@ -1,3 +1,78 @@
+local function connection_banner()
+	local ok, hud = pcall(Panorama.GetPanelByName, "DotaHud", false)
+	if not ok or not hud then return false end
+	local ach = __require("assets.dc_ach")
+	local function get(fn, ...)
+		local got, r = pcall(fn, ...)
+		if got then return r end
+	end
+	local seen, nodes = {}, 0
+	local function walk(p, depth)
+		if not p or depth > 9 or seen[p] or nodes > 260 then return false end
+		seen[p], nodes = true, nodes + 1
+		if not get(p.IsValid, p) or get(p.IsVisible, p) == false then return false end
+		local id, hit = (get(p.GetID, p) or ""):lower(), false
+		for _, part in ipairs({"connectionproblem", "disconnectwarning", "autodisconnect", "netdisconnect"}) do
+			hit = hit or id:find(part, 1, true) ~= nil
+		end
+		if not hit and get(p.GetPanelType, p) == "Label" then
+			local text = get(p.GetText, p)
+			if type(text) == "string" and #text >= 8 and #text <= 140 then
+				text = ach.utf8_lower(text)
+				local function has(s) return text:find(s, 1, true) ~= nil end
+				hit = has("auto-disconnect") or has("connection problem") or has("автоотключ")
+					or (has("проблем") and has("соедин")) or (has("отключ") and has("сек"))
+			end
+		end
+		if hit then
+			local b = get(p.GetBounds, p)
+			if not b or ((b.w or 0) >= 10 and (b.h or 0) >= 10) then return true end
+		end
+		for i = 0, (get(p.GetChildCount, p) or 0) - 1 do
+			if walk(get(p.GetChild, p, i), depth + 1) then return true end
+		end
+		return false
+	end
+	return walk(hud, 0)
+end
+
+function ext.check_connection(rt)
+	local f = ext.freeze
+	if not (ui.auto_reconnect:Get() and ui.enable:Get() and run.on and in_mode())
+		or GameRules.GetGameState() ~= Enum.GameState.DOTA_GAMERULES_STATE_GAME_IN_PROGRESS or GameRules.IsPaused() then
+		ext.freeze = nil
+		return false
+	end
+	if not f or rt < f.last or rt - f.last > 3 then f = {} ext.freeze = f end
+	f.last = rt
+	if rt < (ext.freeze_retry or 0) then return false end
+	local gt = GameRules.GetGameTime()
+	if gt <= 10 then ext.freeze = nil return false end
+	if not f.gt or math.abs(gt - f.gt) > 0.02 then f.gt, f.gt_at = gt, rt end
+	if rt >= (f.scan_at or 0) then
+		f.scan_at = rt + 2
+		f.banner = connection_banner()
+	end
+	local hero = Heroes.GetLocal()
+	if f.banner and hero and Entity.IsEntity(hero) and Entity.IsAlive(hero) and not run.in_airlock and not run.dialog and not run.minigame
+		and not sready.has_ready_mod(hero) and not hero_restricted(hero) and not NPC.IsAttacking(hero)
+		and run.task ~= "plate" and run.task ~= "hold" and run.task ~= "backstage" then
+		local pos = Entity.GetAbsOrigin(hero)
+		if not f.pos or (pos - f.pos):Length2D() > 32 then f.pos, f.pos_at = pos, rt end
+	else
+		f.pos = nil
+	end
+	local why = rt - f.gt_at >= 10 and "game time" or f.pos and rt - f.pos_at >= 10 and "hero" or nil
+	if not why then return false end
+	ext.freeze, ext.freeze_retry = nil, rt + 45
+	ext.sess_was_dc, ext.sess_next_reconn = true, 0
+	ext.leave_countdown_at, ext.sess_want_leave = nil, false
+	Log.Write("[SelfPlay session] Связь зависла (" .. why .. ") — переподключаемся.")
+	pcall(Engine.ExecuteCommand, "disconnect")
+	ext.set_session_status(S.sess.reconnecting)
+	return true
+end
+
 function selfplay.OnUpdateEx()
 	ext.tick_session()
 end

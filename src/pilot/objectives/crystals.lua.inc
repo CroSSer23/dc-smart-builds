@@ -64,7 +64,7 @@
 				local crp = Entity.GetAbsOrigin(crystal)
 				local crd = (crp - pos):Length2D()
 				if crd > 210 then
-					objective_walk(hero, crp, 155, {smooth_walk = true, min_smooth_hp = 0.30, max_cp = 0.08, pull = 2.4})
+					objective_walk(hero, crp, 155, {smooth_walk = true, min_smooth_hp = 0.30, max_cp = 0.08, pull = 1.95})
 				elseif t_cr >= (run.crystal_click_t or 0) then
 					run.crystal_click_t = t_cr + 0.75
 					talk_to(crystal)

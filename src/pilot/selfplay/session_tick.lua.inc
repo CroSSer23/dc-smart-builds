@@ -13,6 +13,7 @@ function ext.tick_session()
 			ext.set_session_status(S.sess.leaving)
 			return
 		end
+		if ext.check_connection(rt) then return end
 		ext.set_session_status((in_mode() and ext.sess_safe) and S.sess.in_safe or S.sess.in_match)
 		return
 	end

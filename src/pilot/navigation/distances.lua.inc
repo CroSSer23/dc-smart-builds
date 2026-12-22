@@ -14,24 +14,26 @@ path_length = function(pos, goal)
 	for i = idx + 1, #points do
 		sum = sum + (points[i] - points[i - 1]):Length2D()
 	end
-	return sum + (points[#points] - goal):Length2D()
+	return math.max((goal - pos):Length2D(), sum + (points[#points] - goal):Length2D())
 end
 
 function plates.path_ok(from, to)
 	if not from or not to then return false, math.huge, false end
 	local d = (to - from):Length2D()
 	local t = now()
+	plates.refresh_trees()
 	if d <= 180 and not plates.path_hits_walls({to}, t, from) then return true, d, false end
 	local cache = run.path_ok_cache
-	if not cache or (cache._n or 0) > 220 or cache.walls ~= run.wall_version then
-		cache = {_n = 0, walls = run.wall_version}
+	if not cache or (cache._n or 0) > 220 or cache.walls ~= run.wall_version
+		or cache.stage ~= run.stage_start_at or cache.room ~= run.encounter or cache.exit ~= run.backstage_since then
+		cache = {_n = 0, walls = run.wall_version, stage = run.stage_start_at, room = run.encounter, exit = run.backstage_since}
 		run.path_ok_cache = cache
 	end
 	local key = string.format("%d:%d:%d:%d",
 		math.floor(from.x / 128), math.floor(from.y / 128),
 		math.floor(to.x / 128), math.floor(to.y / 128))
 	local hit = cache[key]
-	if hit and t < hit.until_t then
+	if hit and t >= hit.at and t < hit.until_t then
 		return hit.ok, hit.len, hit.ex
 	end
 	local ok, len, ex = false, math.huge, false
@@ -43,14 +45,14 @@ function plates.path_ok(from, to)
 			sum = sum + (bp[i] - prev):Length2D()
 			prev = bp[i]
 		end
-		ok, len, ex = true, sum, false
+		ok, len, ex = true, math.max(d, sum + (prev - to):Length2D()), false
 	else
 		local pts, plen, ex2 = find_path(from, to, 0, true, 650, 18, 0.0025)
 		ok = pts ~= nil and (pts[#pts] - to):Length2D() <= 220 and (pts[#pts] - from):Length2D() >= 40
-		len = ok and (plen or d) or math.huge
+		len = ok and math.max(d, plen or d) or math.huge
 		ex = ex2 == true
 	end
-	cache[key] = {ok = ok, len = len, ex = ex, until_t = t + (ok and 3.5 or 2.8)}
+	cache[key] = {at = t, ok = ok, len = len, ex = ex, until_t = t + (ok and 3.5 or 2.8)}
 	cache._n = (cache._n or 0) + 1
 	return ok, len, ex
 end
@@ -92,6 +94,10 @@ function plates.watch_approach(hero, npc, label)
 		aw.best_t = t
 		return true
 	end
+	if run.in_airlock and phase_left() == nil and (label == "shopkeeper" or label == SHOPKEEPER or wants("GoShopping")) and t - aw.started < 55 then
+		aw.best_t = t
+		return true
+	end
 	if run.in_airlock and d > 215 and t - aw.best_t >= 3.2 then
 		local vis_close = d <= 900 and plates.point_visible(npos) ~= false
 		if d > 420 then
@@ -119,7 +125,7 @@ function plates.barrier_wait_spot(hero, entry_ref)
 	local t = now()
 	local pos = Entity.GetAbsOrigin(hero)
 	local cache = run.barrier_cache
-	if cache and t < cache.until_t and (cache.from - pos):Length2D() < 260 then
+	if cache and cache.pos and t < cache.until_t and (cache.from - pos):Length2D() < 260 then
 		return cache.pos
 	end
 	local z = pos.z
@@ -226,7 +232,6 @@ function plates.barrier_wait_spot(hero, entry_ref)
 		run.barrier_cache = {pos = best_pt, from = pos, until_t = t + 0.30}
 		return best_pt
 	end
-	run.barrier_cache = {pos = nil, from = pos, until_t = t + 0.30}
 	return nil
 end
 

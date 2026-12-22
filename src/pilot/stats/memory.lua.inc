@@ -8,7 +8,8 @@ local LEARNED = {"crowd", "exit", "boss"}
 local RUN = {"deaths", "crowd", "exit", "boss", "blocked", "combat", "unknown", "round", "duration", "finish"}
 local MAX = {deaths = 9999, round = 999, duration = 86400, finish = 9999999999}
 local profiles, seen, pending, frozen = {}, {}, {}, {}
-local imported, offset, next_step, last_size, fails, known = false, 0, 0, 0, 0, {}
+local imported, offset, next_step, last_size, fails, gone, known = false, 0, 0, 0, 0, 0, {}
+local complete, stored, resets, dirty, unsaved, next_flush = false, nil, {}, {}, false, 0
 function M.enabled() return false end
 function M.recording() return true end
 
@@ -31,7 +32,12 @@ local function read(name, limit)
 	local ok, s = pcall(Config.ReadString, SECTION, name, "")
 	return ok and type(s) == "string" and #s <= limit and s or ""
 end
-local function write(name, value) pcall(Config.WriteString, SECTION, name, value) end
+local function write(name, value)
+	local ok, done = pcall(Config.WriteString, SECTION, name, value)
+	if not ok or done == false then return false end
+	local read_ok, s = pcall(Config.ReadString, SECTION, name, "\0")
+	return read_ok and s == value
+end
 local function key_of(hero, difficulty)
 	local name = type(hero) == "string" and hero:gsub("^npc_dota_hero_", ""):gsub("_dc$", "") or ""
 	local d = math.tointeger(tonumber(difficulty))
@@ -86,14 +92,28 @@ local function decode(key, raw)
 	end
 	return p
 end
-local function save_index()
+local function names(t)
 	local keys = {}
-	for k in pairs(profiles) do keys[#keys + 1] = k end
+	for k in pairs(t) do keys[#keys + 1] = k end
 	table.sort(keys)
-	write("index", table.concat(keys, ","))
-	write("seen", table.concat(seen, ","))
+	return table.concat(keys, ",")
 end
-local function save(p) write(p.key, encode(p)) end
+local function flush()
+	unsaved = true
+	local flag, blocked = read("imported", 8), false
+	if flag ~= "0" and not (complete and flag == "1") and not write("imported", "0") then return end
+	for key in pairs(dirty) do
+		local p = profiles[key]
+		if write(key, p and encode(p) or "") then dirty[key] = nil
+		elseif p then blocked = true end
+	end
+	if blocked or not (write("index", names(profiles)) and write("resets", names(resets)) and write("seen", table.concat(seen, ","))) then return end
+	unsaved = next(dirty) ~= nil or (complete and not write("imported", "1"))
+end
+local function save(p)
+	dirty[p.key] = true
+	flush()
+end
 local function last_finish(p)
 	local r = p.runs[#p.runs]
 	return r and r.finish or 0
@@ -106,7 +126,7 @@ local function trim()
 	end
 	if n > MAX_PROFILES then
 		profiles[oldest.key] = nil
-		if imported then write(oldest.key, "") end
+		dirty[oldest.key] = true
 	end
 end
 
@@ -146,9 +166,8 @@ local function learn(p, r, met, partial)
 		end
 	end
 end
-local function add(record)
-	local key, hero, difficulty, r, met, partial = digest(record)
-	if not key or (known and known[r.id]) then return false end
+local function add_run(key, hero, difficulty, r, met, partial)
+	if known and known[r.id] then return false end
 	for _, id in ipairs(seen) do if id == r.id then return false end end
 	local p = profiles[key] or blank(key, hero, difficulty)
 	for _, old in ipairs(p.runs) do if old.id == r.id then return false end end
@@ -165,6 +184,10 @@ local function add(record)
 	trim()
 	return p
 end
+local function add(record)
+	local key, hero, difficulty, r, met, partial = digest(record)
+	return key and add_run(key, hero, difficulty, r, met, partial)
+end
 
 function M.note_run(record)
 	if not imported then
@@ -174,7 +197,6 @@ function M.note_run(record)
 	local p = add(record)
 	if not p then return end
 	save(p)
-	save_index()
 	M.revision = M.revision + 1
 end
 function M.start_run(hero, difficulty, saved)
@@ -241,37 +263,61 @@ function M.reset(hero, difficulty)
 	local p = M.profile(hero, difficulty)
 	if not imported or not p then return false end
 	for _, c in ipairs(LEARNED) do p.levels[c] = 0 end
+	if not complete then resets[p.key] = true end
 	save(p)
 	M.revision = M.revision + 1
 	return true
 end
 function M.reset_all()
-	for k in pairs(profiles) do write(k, "") end
-	profiles, pending, imported, known = {}, {}, true, nil
-	save_index()
-	write("imported", "1")
+	for k in pairs(profiles) do dirty[k] = true end
+	for k in pairs(stored and stored.profiles or {}) do dirty[k] = true end
+	profiles, pending, resets, stored, imported, complete, known = {}, {}, {}, nil, true, true, nil
+	flush()
 	M.revision = M.revision + 1
 	return true
 end
 
-local function finish_import()
-	imported = true
+local function merge_stored()
+	for key, old in pairs(stored.profiles) do
+		for _, r in ipairs(old.runs) do add_run(key, old.hero, old.difficulty, r, r.boss > 0 or r.round >= 4, true) end
+		local p = profiles[key]
+		if p then
+			for _, n in ipairs({"wins", "losses", "deaths", "best_round"}) do p[n] = math.max(p[n], old[n]) end
+			for _, c in ipairs(CAUSES) do p.causes[c] = math.max(p.causes[c], old.causes[c]) end
+			if resets[key] then p.levels = old.levels end
+		else
+			profiles[key] = old
+			trim()
+		end
+	end
+end
+local function finish_import(confirmed)
+	complete = confirmed
+	if confirmed then
+		merge_stored()
+		resets = {}
+	elseif next(stored.profiles) ~= nil then
+		profiles, seen, known = stored.profiles, stored.seen, nil
+	end
 	for _, record in ipairs(pending) do add(record) end
-	pending, known = {}, nil
-	for _, p in pairs(profiles) do save(p) end
-	save_index()
-	write("imported", "1")
+	pending, stored, known, imported = {}, nil, nil, true
+	for key in pairs(profiles) do dirty[key] = true end
+	flush()
 	M.revision = M.revision + 1
 end
 local function import_step()
-	local f = assert(io.open(Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\dc_pilot_runs.jsonl", "rb"))
+	local f, why, code = io.open(Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\dc_pilot_runs.jsonl", "rb")
+	if not f then
+		if code == 2 or tostring(why):find("No such file", 1, true) then gone = gone + 1 end
+		error("journal")
+	end
 	local size = f:seek("end") or 0
 	if size < last_size then offset = 0 end
 	last_size = size
 	f:seek("set", offset)
 	local line = f:read("L")
 	f:close()
-	if not line then return finish_import() end
+	if not line then return finish_import(true) end
 	offset = offset + #line
 	if line:find('"result":"win"', 1, true) or line:find('"result":"loss"', 1, true) then
 		local ok, record = pcall(json.decode, json, line)
@@ -279,15 +325,22 @@ local function import_step()
 	end
 end
 function M.OnFrame()
-	if imported then return end
 	local t = os.clock()
+	if imported then
+		if unsaved and t >= next_flush then
+			next_flush = t + 5
+			flush()
+		end
+		return
+	end
 	if t < next_step then return end
 	next_step = t + 0.1
 	local ok, ingame = pcall(Engine.IsInGame)
 	if not ok or ingame then return end
-	local before = offset
+	local before, missing = offset, gone
 	fails = (pcall(import_step) or offset > before) and 0 or fails + 1
-	if fails >= 5 and not imported then finish_import() end
+	if gone == missing then gone = 0 end
+	if fails >= 5 and not imported then finish_import(gone >= 5 and last_size == 0) end
 end
 
 for key in read("index", 8192):gmatch("[^,]+") do
@@ -297,8 +350,11 @@ end
 for id in read("seen", 1024):gmatch("%w+") do
 	if #seen < MAX_SEEN then seen[#seen + 1] = id end
 end
-imported = read("imported", 8) == "1" or next(profiles) ~= nil
-if imported then known = nil end
+for key in read("resets", 8192):gmatch("[^,]+") do resets[key] = true end
+complete = read("imported", 8) == "1" or read("imported", 8) ~= "0" and next(profiles) ~= nil
+imported = complete
+if complete then known, resets = nil, {}
+else stored, profiles, seen = {profiles = profiles, seen = seen}, {}, {} end
 shared.run_memory, shared.memory_level = M, M.level
 return M
 end)()}

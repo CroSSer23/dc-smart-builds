@@ -25,7 +25,7 @@ function ext.reset()
 	ext.stuck_since = 0
 	ext.leave_seen_allies = {}
 	ext.leave_dc_since = {}
-	ext.leave_start_t = nil
+	ext.leave_start_t, ext.freeze = nil, nil
 	ext.leave_countdown_at = nil
 	ext.leave_next_poll = 0
 	ext.leave_source, ext.sess_safe, ext.sess_safe_reason = nil, false, nil

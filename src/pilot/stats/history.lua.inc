@@ -176,9 +176,10 @@ local function recover()
 		end
 		local ok_e, line = pcall(json.encode, json, saved)
 		local out = ok_e and line and io.open(file, "ab")
+		if ok_e and not out then return end
 		if out then
-			out:write(line, "\n")
-			out:close()
+			local wrote = out:write(line, "\n")
+			if not (out:close() and wrote) then return end
 			if memory then pcall(memory.note_run, saved) end
 			pcall(rotate)
 			if not pcall(shared.enqueue_report, saved, line, 0) then shared.report_note("QUEUE_ERROR") end
