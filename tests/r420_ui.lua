@@ -172,6 +172,7 @@ local function quick(o)
 		Menu = {Find = function(...) return umb[table.concat({...}, "|")] end, Opened = yes},
 		Engine = {IsInGame = function() return st.ingame end, GetLevelNameShort = function() return st.level end},
 		GameRules = {GetGameState = function() return st.state end},
+		Heroes = {GetLocal = function() return nil end},
 		Enum = {GameState = {DOTA_GAMERULES_STATE_HERO_SELECTION = 2, DOTA_GAMERULES_STATE_STRATEGY_TIME = 3, DOTA_GAMERULES_STATE_GAME_IN_PROGRESS = 5},
 			ButtonCode = {KEY_F7 = 70, KEY_SPACE = 65, KEY_FIRST = 0}},
 		Log = {Write = function(s) st.logs[#st.logs + 1] = s end},
