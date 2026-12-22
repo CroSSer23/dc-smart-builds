@@ -136,4 +136,3 @@ function D.cookie_save(hero, pos, def, q, ctx, lat)
 	D.last_preview = {hx = pos.x, hy = pos.y, hz = pos.z, gx = best.x, gy = best.y, gz = pos.z, tag = D.last_reason, col = COL_ESC, t = t}
 	return true
 end
-
