@@ -253,7 +253,7 @@ function sready.cannon_mount(hero, only_reachable)
 		end
 		for _, npc in ipairs(fight.world()) do
 			if npc ~= hero and Entity.IsAlive(npc) and not Entity.IsDormant(npc) and not NPC.IsHero(npc) and not plates.is_old_npc(npc) then
-				if scan(npc) and not sready.npc_is_occupied(hero, npc, allies, 135) then
+				if scan(npc) and not sready.npc_is_occupied(npc, allies, 135) then
 					add_cand(Entity.GetIndex(npc), npc, Entity.GetAbsOrigin(npc), 2.5)
 				end
 			end

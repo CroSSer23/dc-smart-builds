@@ -235,7 +235,7 @@ function sready.rope_mount(hero)
 					and not ln:find("dagger", 1, true) and not ln:find("thinker", 1, true)
 					and not ln:find("target", 1, true) and not ln:find("dummy", 1, true)
 					and (ln:find("tight_rope", 1, true) or ln:find("rope", 1, true))
-					and not sready.npc_is_occupied(hero, n, allies, 110) then
+					and not sready.npc_is_occupied(n, allies, 110) then
 					add_cand(Entity.GetIndex(n), n, Entity.GetAbsOrigin(n), 1.8, true)
 				end
 			end

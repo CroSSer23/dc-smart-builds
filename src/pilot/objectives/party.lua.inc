@@ -15,7 +15,6 @@ function spot.party_allies(hero, center, radius)
 					hp = cur / mx,
 					max_hp = mx,
 					melee = (NPC.GetAttackRange(h) or 150) <= 260,
-					is_me = (h == hero),
 				}
 			end
 		end
@@ -132,7 +131,7 @@ function spot.ring_role(hero, center, hold_r)
 			+ math.min(400, ae.max_hp * 0.08)
 			+ ae.hp * 320
 			- da * 0.55
-		scored[#scored + 1] = {ae = ae, sc = sc, bad = ae_bad, in_ring = in_ring}
+		scored[#scored + 1] = {ae = ae, sc = sc, bad = ae_bad}
 	end
 	table.sort(scored, function(a, b)
 		if math.abs(a.sc - b.sc) > 18 then return a.sc > b.sc end

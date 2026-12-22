@@ -154,11 +154,11 @@ function sready.step(hero, label, anchor, opts)
 	end
 
 	if not sready.cur then
-		local cands, found, _, ready_peers = sready.gather(hero, pos, anchor, opts)
+		local cands, _, _, ready_peers = sready.gather(hero, pos, anchor, opts)
 		if #cands == 0 then
 			if not (opts and opts.strict) and (#sready.tried > 0 or #(sready.cooldown or {}) > 0) then
 				sready.tried, sready.cooldown = {}, {}
-				cands, found, _, ready_peers = sready.gather(hero, pos, anchor, opts)
+				cands, _, _, ready_peers = sready.gather(hero, pos, anchor, opts)
 			end
 			if #cands == 0 then
 				if not (opts and opts.strict) and t - sready.started > 4 then

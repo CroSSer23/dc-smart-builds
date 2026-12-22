@@ -129,7 +129,6 @@ end
 local function order_interact(target)
 	local hero, player = hero_and_player()
 	if not hero or not player or not target then return false end
-	local t = now()
 	local cb = ext.enabled()
 	run.last_move = nil
 	ext.last_cmd = nil

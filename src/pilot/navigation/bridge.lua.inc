@@ -129,7 +129,7 @@ end
 
 local function avoid(h) return h.sh ~= "tracking" end
 
-local function safe(hero, pos, t, b, opts)
+local function safe(pos, t, b, opts)
 	local x, y = b.x, b.y
 	local def = {manual_roshan = opts.rosh, ms = opts.ms, hull = opts.hull}
 	if not opts.driver.roshan_path(def, pos.x, pos.y, x, y) then return false end
@@ -203,7 +203,7 @@ local function plan(hero, pos, t, a, claw, opts, best)
 		if best and best.score >= score then return end
 		local b = {target = target, point = p, tree = tree, x = x, y = y, length = length, ab = a, claw = claw,
 			cast = cast, start = start, travel = travel, eta = eta, gain = gain, score = score}
-		if safe(hero, pos, t, b, opts) then best = b end
+		if safe(pos, t, b, opts) then best = b end
 	end
 	local mask = Ability.GetTargetType and Ability.GetTargetType(a)
 	if not mask or mask == 0 or (mask & 64) ~= 0 then

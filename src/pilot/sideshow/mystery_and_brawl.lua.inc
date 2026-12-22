@@ -48,7 +48,7 @@
 		local t_in = t - bs.entered
 		local cur_left = phase_left()
 		local me_ready = sready.has_ready_mod(hero, {brawl = true})
-		local peers, ready_peers = sready.update_peers(hero, t, {brawl = true})
+		local _, ready_peers = sready.update_peers(hero, t, {brawl = true})
 		local any_hurt, any_dead, any_real_enemy = false, false, false
 		local dmg_n = 0
 		local inv_st = Enum.ModifierState and Enum.ModifierState.MODIFIER_STATE_INVULNERABLE or 8
