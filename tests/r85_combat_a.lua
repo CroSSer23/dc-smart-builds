@@ -136,7 +136,7 @@ local function tir_env(o)
 			pressure = function() return 0, 0, 0 end, rank = function(_, u) return u.rank or 0.5 end, yielding = no},
 		spot = {is_boss_unit = no},
 		hb = {find_ab = function() return "tide" end, kv = function(_, _, base) return base end},
-		fight = {brawl = false, dist = d2, elite = no},
+		fight = {brawl = false, dist = d2, elite = no, spear_focus = function() return nil end},
 		origin = function() return 0, 0 end,
 	}
 	fragment("function fight.tide_cone(hero, point)", "function fight.cast_tide(hero, target, units, tag, allow, point, urgent)", env)

@@ -291,6 +291,9 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		local mcp = cap and math.min(cap, cast_max_cp or cap) or cast_max_cp
 		local snap = snap_physical and target ~= nil and hp >= 0.58 and not (exit_rush or kiting_now or shared.dc_dodger_pending
 			or shared.dc_spotlight_active or spot.active or run.survive_boss) and now() >= (shared.dodge_until or 0) and spot.point_hazard(hx, hy) < 0.7
+		if snap and not ready_now and run.anim then
+			mcp = math.min(mcp or 2, math.max(0, run.anim.t + attack_interval(hero) - t - 0.15))
+		end
 		local teth = Enum.ModifierState.MODIFIER_STATE_TETHERED
 		local solo = not (exit_rush or trapped or spot.active or (teth and NPC.HasState(hero, teth))) and #units == 1
 			and ext.boss_attack_safe(hero, target, pos, hp, ranged) and spot.point_hazard(hx, hy) < 0.8

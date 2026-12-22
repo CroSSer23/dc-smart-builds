@@ -253,22 +253,22 @@ local PILOT
 function ext.elite_finish(hero, units, pos, range)
 	local best, rank, dmg
 	local st = Enum.ModifierState
-	local t = now()
 	for _, u in ipairs(units) do
 		local n = u.npc
 		if u.prio_destroy and not u.decoy and u.visible ~= false and (u.hp or 0) > 0 then return end
-		if n and u.visible ~= false and not (u.decoy or u.attack_only)
+		if n and u.elite ~= false and u.visible ~= false and not (u.decoy or u.attack_only)
 			and (pos.x - u.x) ^ 2 + (pos.y - u.y) ^ 2 <= math.max(0, range + (u.hull or 24) - 16) ^ 2
-			and Entity.IsEntity(n) and Entity.IsAlive(n) and not Entity.IsDormant(n) and PILOT.unit_stat(n, t).elite then
+			and Entity.IsEntity(n) and Entity.IsAlive(n) and not Entity.IsDormant(n)
+			and (u.elite or NPC.HasModifier(n, "modifier_dark_carnival_elite")) then
 			dmg = dmg or math.max(1, (NPC.GetMinDamage(hero) or 0) + (NPC.GetBonusDamage(hero) or 0))
 			local hp = Entity.GetHealth(n)
-			local frac = hp / math.max(1, Entity.GetMaxHealth(n))
+			local frac = hp / math.max(1, u.max_hp or Entity.GetMaxHealth(n))
 			if hp > 0 and (hp <= dmg * 1.6 or (frac <= 0.16 and hp <= dmg * 4))
 				and not NPC.HasState(n, st.MODIFIER_STATE_INVULNERABLE)
 				and not (st.MODIFIER_STATE_ATTACK_IMMUNE and NPC.HasState(n, st.MODIFIER_STATE_ATTACK_IMMUNE))
 				and not NPC.HasState(n, st.MODIFIER_STATE_OUT_OF_GAME)
 				and clear_line(pos, Vector(u.x, u.y, u.z or pos.z)) then
-				local cost = hp / dmg + frac
+				local cost = hp / dmg + frac + face_time(hero, n)
 				if not rank or cost < rank then best, rank = u, cost end
 			end
 		end
@@ -302,6 +302,9 @@ local function target_in_range(hero, units, hx, hy, range, z, no_box, shot_time)
 	local t = now()
 	local tm = PILOT.team(hero, hx, hy, t)
 	local preferred = not fight.brawl and #tm.list > 0 and TEAM.priority_target(units, shot_time)
+	local spear = fight.spear_focus(hero, t)
+	local spear_prio = spear and not fight.brawl and TEAM.priority_target(units, shot_time)
+	local spear_dmg = spear and math.max(1, (NPC.GetMinDamage(hero) or 0) + (NPC.GetBonusDamage(hero) or 0))
 	local ranged = NPC.IsRanged(hero)
 	local origin = z and Vector(hx, hy, z) or nil
 	local boss_on, has_real = wants("DefeatBoss"), false
@@ -351,6 +354,8 @@ local function target_in_range(hero, units, hx, hy, range, z, no_box, shot_time)
 			elseif cone and score >= 0 and not run.guard_zone and not (preferred and preferred.prio_destroy) then
 				score = score + fight.cleave_score(cone, units, u, hx, hy) * 0.375
 			end
+			if spear == u.npc and not (u.decoy or u.prio_destroy or run.guard_zone) and (not spear_prio or spear_prio.npc == u.npc)
+				and ((u.hp or 0) >= spear_dmg * 2 or u.big or u.hero) then score = score + 1.25 end
 			if box_ok and u == box then score = 1e9 end
 			if u.name == "npc_dota_creature_bonus_chicken" and ui.chicken and ui.chicken:Get() and not (fight.brawl or boss_on or run.survive_boss)
 				and Entity.GetHealth(hero) >= 0.55 * Entity.GetMaxHealth(hero) then score = 1e8 end
