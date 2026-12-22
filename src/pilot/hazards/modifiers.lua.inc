@@ -213,6 +213,20 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 		end
 		return true
 	end
+	local kick=anm=="dark_carnival_undead_tusk_walrus_kick"
+	if kick or anm=="dark_carnival_undying_clown_zombie_bite" then
+		local fx,fy,known=ent_forward(npc)
+		local offset=kv.offset or 150
+		local step=known and offset or 0
+		local hit=t0+cp
+		active[id]={id=id,layer="cast",sh="circle",bite=not kick,kick=kick,guarded=true,
+			x=np.x+fx*step,y=np.y+fy*step,z=np.z or 0,r=r+offset-step+25,
+			t=kv.t,dt=kv.dt,dmax=kv.dmax,src_ent=npc,source_idx=idx,
+			label=kick and "walrus_kick" or "zombie_bite",ability_name=anm,exact_tti=false,
+			cc=kv.cc,bkb=kv.bkb,
+			t0=t0,t_hit=hit,t_exp=math.min(t+0.36,hit+0.14)}
+		return true
+	end
 	local exact_cast = (not in_ch) and (not kv.no_lazy) and ((dly >= 1.1) or (cp >= 1.1))
 	if sh == "cone" then
 
@@ -249,6 +263,10 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 			return true
 		end
 		if anm==H.BACKSTROKE then return H.tide_slide(npc,idx,np,t,true) end
+		if anm=="dark_carnival_frogmen_tendrils_of_the_deep" or anm=="dark_carnival_frog_shaman_fish_hex" then
+			local fx,fy,known=ent_forward(npc)
+			return H.tendrils_aim(idx,np,fx,fy,known,kv,t,anm)
+		end
 
 		local dist = (kv.d and kv.d >= 120) and math.min(kv.d, is_morph_spell(anm) and 3000 or 1800) or (r >= 120 and r or 750)
 		local fx, fy, known = ent_forward(npc)

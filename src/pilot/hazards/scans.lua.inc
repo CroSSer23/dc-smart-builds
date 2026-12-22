@@ -61,6 +61,7 @@ local function scan_casts_and_units(hero, t)
 				if un_s=="npc_dota_giant_melee_clown" and not is_ally_npc(npc) then H.giant_ready(hero,npc,idx,np,hpos,t,cast_hit) end
 				if un_s=="npc_dota_giga_melee_clown" and not is_ally_npc(npc) then H.clown_ready(hero,npc,idx,np,hpos,t,cast_hit) end
 				if un_s=="npc_dota_sven_automaton" and not is_ally_npc(npc) then H.sven_ready(hero,npc,idx,np,hpos,t,cast_hit) end
+				if not cast_hit and (un_s=="npc_dota_dark_carnival_stun_frog" or un_s=="npc_dota_dark_carnival_frog_shaman") then H.clear_tendrils(idx) end
 				if not cast_hit and un_s=="npc_dota_dark_carnival_whoopie_clown" then
 					local cid="cast:"..tostring(idx)
 					if active[cid] and active[cid].whoopie then active[cid]=nil end
