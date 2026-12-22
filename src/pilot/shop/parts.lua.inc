@@ -157,7 +157,7 @@ function B.pick_partial_craft(money)
 	local best_offer, best_part, best_score
 	for _, o in ipairs(shop.offers or {}) do
 		local k = (o.item or "?") .. ":" .. tostring(o.slot or 0)
-		if not o.defer and o.parts and #o.parts >= 2 and o.slot ~= nil and not buyer.skip[k] and not B.excluded(o.item) and not B.already_owned(o)
+		if not o.defer and o.parts and #o.parts >= 2 and o.slot ~= nil and not buyer.skip[k] and not B.already_owned(o)
 			and B.partial_useful(shop.strategy, o, money, final_s) and B.can_reserve_part(o, final_s)
 			and not B.purchase_block(o.item) and B.allow_partial_aura(o, money) then
 			local owned_n, owned_real, _, non_rec_miss = B.card_part_counts(o)
@@ -195,7 +195,7 @@ function B.pick_partial_craft(money)
 				local slot_ok = (non_rec_miss == 1 and owned_n > 0) or (is_relic and o.is_ach_relic) or (free_tot >= 2)
 				if slot_ok then
 					local pt = B.next_unowned_part(o, nil, money)
-					if pt and not pt.recipe and (pt.price or 0) > 0 and (pt.price or 0) <= money and not B.excluded(pt.item) and not B.NEVER_BUY[pt.item]
+					if pt and not pt.recipe and (pt.price or 0) > 0 and (pt.price or 0) <= money and not B.NEVER_BUY[pt.item]
 						and B.spend_allowed(shop.strategy, o, money, pt.price) then
 						local pk = k .. ":p" .. tostring(pt.index)
 						if not buyer.skip[pk] and B.can_start_part(o, pt, owned_real, cur_cap, cap, free_tot, money, need_all, st_item, final_s) then
@@ -220,57 +220,3 @@ function B.pick_partial_craft(money)
 	return best_offer, best_part
 end
 
-function B.slot_aug_worth(slot, nm, v)
-	local gview = B.read_grid and B.read_grid(true) or nil
-	local best = 0
-	for _, cell in ipairs(gview and gview.cells or {}) do
-		if cell.slot == slot then
-			for _, sock in ipairs(cell.sockets or {}) do
-				if not sock.empty then
-					best = math.max(best, (augment_worth({ability = sock.ability or "", title = sock.title, rarity = sock.rarity or 1, lines = sock.lines or {}}, nm, hero_profile(v), v)))
-				end
-			end
-		end
-	end
-	return best
-end
-
-function B.finish_cost(tgt, nm)
-	local inside = {}
-	for _, p in ipairs((ITEM_DATA[nm] or {}).parts or {}) do inside[p] = true end
-	local cost = 0
-	for _, p in ipairs((ITEM_DATA[tgt] or {}).parts or {}) do
-		if not inside[p] and B.count_owned(p) == 0 and (p:find("^item_recipe_") or B.missing_parts(tgt, nm) > 0) then cost = cost + ((ITEM_DATA[p] or {}).c or 0) end
-	end
-	return cost
-end
-
-function B.missing_parts(tgt, nm)
-	local inside = {}
-	for _, p in ipairs((ITEM_DATA[nm] or {}).parts or {}) do inside[p] = true end
-	local hero = Heroes.GetLocal()
-	local seen_self = false
-	for slot = 0, 8 do
-		local it = hero and NPC.GetItemByIndex(hero, slot)
-		local on = it and Ability.GetName(it)
-		if on == nm and not seen_self then seen_self = true
-		elseif on then
-			inside[on] = true
-			if B.DUAL_SWORDS[on] then
-				for _, p in ipairs((ITEM_DATA[on] or {}).parts or {}) do inside[p] = true end
-			end
-		end
-	end
-	local n = 0
-	for _, p in ipairs((ITEM_DATA[tgt] or {}).parts or {}) do
-		if not inside[p] and not p:find("^item_recipe_") then n = n + 1 end
-	end
-	return n
-end
-
-function B.recipe_owned(tgt)
-	for _, p in ipairs((ITEM_DATA[tgt] or {}).parts or {}) do
-		if p:find("^item_recipe_") and B.count_owned(p) == 0 then return false end
-	end
-	return true
-end

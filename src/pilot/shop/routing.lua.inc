@@ -144,7 +144,7 @@ end
 function B.late_mask(c, o, money, counts)
 	local p = c and c.six
 	if o.item ~= "item_satanic" or not (p and p.flexible and p.meta.item_satanic == 2) or (c.round or 0) < 12
-		or B.sustain_conflict(p, o.item, counts or p.counts) or B.excluded("item_lifesteal") or B.purchase_block(o.item) or B.excluded(o.item) then return nil end
+		or B.sustain_conflict(p, o.item, counts or p.counts) or B.excluded("item_lifesteal") or B.purchase_block(o.item) then return nil end
 	counts = counts or p.counts
 	if B.same_count(counts, "item_lifesteal") > 0 or B.same_count(counts, o.item) > 0 then return nil end
 	for _, part in ipairs(o.parts or {}) do
@@ -249,7 +249,7 @@ function B.conflicting_boot(id, counts)
 	return branch == "t3_done" or (B.BOOT_BRANCH[id] ~= nil and B.BOOT_BRANCH[id] ~= branch) or B.is_wrong_boot_sibling(id, branch, counts)
 end
 
-function B.route_meta(c, state, p, route)
+function B.route_meta(state, p, route)
 	local counts = state.counts
 	p.meta, p.required, p.counts, p.parents = {}, {}, {}, {}
 	for k, n in pairs(counts) do p.counts[k] = n end
@@ -292,7 +292,7 @@ function B.route_meta(c, state, p, route)
 	local function target(id)
 		if not id or not ITEM_DATA[id] then return end
 		local owned = B.same_count(counts, id) > 0
-		if (B.sustain_conflict(p, id, counts) and not owned) or B.excluded(id) or B.is_banned_item(id, c.view)
+		if (B.sustain_conflict(p, id, counts) and not owned) or B.is_banned_item(id)
 			or (not owned and B.conflicting_boot(id, counts)) then return end
 		for key, n in pairs(counts) do
 			if n > 0 and key ~= id and B.is_part_of(id, key) then return end

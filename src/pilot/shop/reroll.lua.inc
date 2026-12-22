@@ -190,7 +190,7 @@ function B.close_socket_grid(force_hide)
 		end
 	end
 	sockets.next = 0
-	B._inv_grid_c, B._emp_sock_sig = nil, nil
+	B._emp_sock_sig = nil
 	return true
 end
 

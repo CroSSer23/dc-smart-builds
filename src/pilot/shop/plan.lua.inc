@@ -117,12 +117,12 @@ local function plan_shop(options, money, inventory, prof)
 				if CASTER_ONLY[iname] then g = g * 0.62 end
 			end
 		end
-		local ok_s, g_s = pcall(B.strategy_score, o, g or 0, rep, ctx, st, prof or {})
+		local ok_s, g_s = pcall(B.strategy_score, o, g or 0, rep, ctx, st)
 		if ok_s then g = g_s end
 		o.gain, o.replaced, o.net = g or 0, rep, nil
 	end
 	for _, o in ipairs(options) do
-		o.order, o.replaced_then, o.part_net = nil, nil, nil
+		o.order, o.part_net = nil, nil
 		score(o)
 	end
 	local reserve = B.finish_reserve(ctx, options, money, final_s)
@@ -246,7 +246,7 @@ local function plan_shop(options, money, inventory, prof)
 			o.gain, o.net = -9999, -9999
 			return false
 		end
-		o.order, o.replaced_then = #picked + 1, o.replaced
+		o.order = #picked + 1
 		picked[#picked + 1] = o
 		money = money - o.cost
 		state.money = money
@@ -338,6 +338,6 @@ local function plan_shop(options, money, inventory, prof)
 	for o, row in pairs(live) do
 		if not o.order then o.gain, o.replaced = row[1], row[2] end
 	end
-	return picked, money, lambda
+	return picked, lambda
 end
 

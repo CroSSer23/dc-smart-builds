@@ -30,7 +30,7 @@ function B.release_extracted(t, handles)
 			hosts[id], B.freed_affixes[id] = nil, row.ent
 			if B.slotted_affixes then B.slotted_affixes[id] = nil end
 			if B.filled_socks then B.filled_socks[row.index .. ":" .. row.socket] = nil end
-			B.sockets_full_sig, B._inv_grid_c = nil, nil
+			B.sockets_full_sig = nil
 			B.shop_new_affixes = B.shop_new_affixes or {}
 			B.shop_new_affixes[#B.shop_new_affixes + 1] = id
 			Log.Write("[Build] Affix left its socket, free to place again: " .. tostring(Ability.GetName(row.ent)))

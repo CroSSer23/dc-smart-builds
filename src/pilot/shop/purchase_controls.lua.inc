@@ -57,6 +57,19 @@ function B.card_part_counts(offer)
 	return owned_all, owned_real, missing_n, non_rec_miss
 end
 
+function B.settle_started(offer, counts, now)
+	local started = B.crafted_items
+	if not (started and started[offer.item]) or #(offer.parts or {}) == 0 then return end
+	B.crafted_gone = B.crafted_gone or {}
+	if B.effective_owned_parts(offer, counts) > 0 then
+		B.crafted_gone[offer.item] = nil
+	elseif not B.crafted_gone[offer.item] then
+		B.crafted_gone[offer.item] = now
+	elseif now - B.crafted_gone[offer.item] >= 2.5 then
+		started[offer.item], B.crafted_gone[offer.item] = nil, nil
+	end
+end
+
 function B.send_lock_item(slot_idx, item_name, want_lock)
 	if slot_idx == nil then return false end
 	local idx = math.floor(slot_idx)
@@ -106,7 +119,7 @@ function B.boot_step(c, o, counts)
 	local branch = B.owned_boot_branch(counts)
 	if B.same_count(counts, boot) > 0 or B.same_count(counts, id) > 0 or branch == "t3_done"
 		or B.has_finished_parent_of(id, counts) or B.is_wrong_boot_sibling(id, branch, counts)
-		or B.NEVER_BUY[id] or B.excluded(id) or B.excluded(boot) then return false end
+		or B.NEVER_BUY[id] or B.excluded(boot) then return false end
 	return B.pin_affixes_ok(o)
 end
 
@@ -127,7 +140,7 @@ function B.priority_part(c, o, counts)
 	local id = o and o.item
 	if not (id and p and p.core and p.path and B.adaptive_on()) or B.is_raw_component(id) then return nil end
 	if B.boot_step(c, o, counts) then return B.route_boot(c) end
-	if p.core[id] or o.aug_fit == "curse" or B.NEVER_BUY[id] or B.excluded(id) then return nil end
+	if p.core[id] or o.aug_fit == "curse" or B.NEVER_BUY[id] then return nil end
 	counts = counts or shop.counts or {}
 	if B.same_count(counts, id) > 0 or B.has_finished_parent_of(id, counts) or B.sustain_conflict(p, id, counts) then return nil end
 	local row = p.path[id]
@@ -158,7 +171,6 @@ function B.manage_pins(money, review)
 	local t = os.clock()
 	if t < (buyer.pin_next or 0) then return false end
 	buyer.pin_tries = buyer.pin_tries or {}
-	buyer.crafted_items = buyer.crafted_items or {}
 	local save_it = shop.save_target and shop.save_target.kind ~= "craft" and shop.save_target.item or nil
 	local counts = shop.counts or {}
 	local v = shop.view
@@ -174,7 +186,7 @@ function B.manage_pins(money, review)
 			local eff_owned = math.max(owned_all, B.effective_owned_parts(o, counts))
 			local already_have = B.already_owned(o) or B.flexible_covered(ctx, o, counts)
 			local boot_br, od = B.owned_boot_branch(counts), ITEM_DATA[o.item]
-			local is_banned = B.NEVER_BUY[o.item] == true or B.excluded(o.item) or o.defer ~= nil
+			local is_banned = B.NEVER_BUY[o.item] == true or o.defer ~= nil
 				or (boot_br ~= nil and ((od and od.boots and not o.is_boots_upgrade) or B.is_wrong_boot_sibling(o.item, boot_br, counts)))
 				or not B.allow_partial_aura(o, money) or not B.plan_allows(ctx, o, counts) or (final_s and (o.cost or 0) > money)
 			local is_curse_noncore = (o.aug_fit == "curse") and not o.is_core
@@ -202,7 +214,7 @@ function B.manage_pins(money, review)
 				and (o.cost or 0) <= money + math.min(3, six.visits or 0) * (ctx.income or 1800)
 			local step = prism or primary_part or wind or sword
 			local premium = not final_s and not already_have and route_finish or not final_s and not already_have and step and cap_ok
-				and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and (o.defer == nil or o.defer == "branch" or o.defer == "timing")
+				and not B.NEVER_BUY[o.item] and (o.defer == nil or o.defer == "branch" or o.defer == "timing")
 				and (o.aug_fit ~= "curse" or prism or boot_part) and (wind or sword or o.pinned or started_craft or (o.cost or 0) > money)
 				and (o.cost or 0) <= money + math.min(primary_part and 2 or 3, six and six.visits or 0) * (ctx and ctx.income or 1800)
 			meta[o] = {
@@ -310,14 +322,13 @@ function B.manage_pins(money, review)
 			local m = meta[o]
 			if m and o.item and o.slot ~= nil and not B.keep_pin(o) then
 				local want_pin = want_map[o] == true
-				local bot_pin = (B.bot_pins ~= nil and B.bot_pins[o.item] == true) or not B.keep_pin(o)
 				local group = B.pin_group(ctx, o.item)
-				local conflict = bot_pin and not want_pin and group ~= nil and reserved[group] == true and not m.started_craft and not m.ach_keep
+				local conflict = not want_pin and group ~= nil and reserved[group] == true and not m.started_craft and not m.ach_keep
 				local hard_invalid = m.already_have or m.is_banned or conflict
 				local unpin_why = nil
 				if o.pinned and not review and conflict then
 					unpin_why = "закреплён другой предмет группы " .. group
-				elseif o.pinned and not review and not (want_pin and m.premium) and (bot_pin or m.already_have) and not (m.is_save and not m.already_have) then
+				elseif o.pinned and not review and not (want_pin and m.premium) and not (m.is_save and not m.already_have) then
 					if m.already_have then unpin_why = "уже куплен"
 					elseif m.is_banned then unpin_why = (o.defer == "covered" and "уже выбран другой источник вампиризма") or ((o.defer ~= nil and o.defer ~= "user_ban") and "не подходит для этого этапа") or "в бане"
 					elseif m.is_curse_noncore then unpin_why = "проклятье"
@@ -332,7 +343,7 @@ function B.manage_pins(money, review)
 					want_unpin = false
 				end
 				local pk = string.format("slot:%d:%s:%s", math.floor(o.slot), o.item, want_pin and "1" or "0")
-				if (pass == 2 and want_pin and not o.pinned) or (pass == 1 and want_unpin) then
+				if (pass == 2 and want_pin and not o.pinned and not o.released) or (pass == 1 and want_unpin) then
 					local tries = buyer.pin_tries[pk] or 0
 					if tries < 1 then
 						buyer.pin_tries[pk] = 1

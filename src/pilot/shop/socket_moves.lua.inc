@@ -64,7 +64,7 @@ function B.check_socket_moves(t)
 		if state == "landed" or state == "elsewhere" or state == "lost" or state == "recycled" then B.final_unplaced = nil
 		else B.final_unplaced = {idx = move.idx, hero = hero, at = t} end
 	end
-	B._inv_grid_c, B._emp_sock_sig = nil, nil
+	B._emp_sock_sig = nil
 	if buyer.socket == move.job then buyer.socket = nil end
 	if move.idx then
 		Log.Write(string.format("[Build] Loose affix sockets: before %d, after %d, result %s",

@@ -61,7 +61,6 @@ B.IMMOBILE_HEROES = {
 	largo = true, dark_seer = true, kunkka = true, snapfire = true,
 }
 B.LARGO_CRITS = {"item_lesser_crit", "item_greater_crit", "item_dc_imp_claw", "item_imp_claw", "item_dc_khanda", "item_khanda"}
-B.MOM_ITEMS = {"item_mask_of_madness", "item_dc_mask_of_madness", "item_slippers_of_the_abyss", "item_dc_slippers_of_the_abyss"}
 B.AURA_FAMILY = {
 	item_vladmir = "vladmir", item_ristuls_devotion = "vladmir", item_wraith_pact = "vladmir",
 	item_mekansm = "greaves", item_guardian_greaves = "greaves",
@@ -149,7 +148,7 @@ end
 function B.souvenir_fit(key, prof)
 	if B.skip_souvenir(key) or B.held_relics()[key] then return 0 end
 	if key == "kraken_shell" and B.kunkka_sabre() then return 1.45 end
-	if not prof then return 1 end
+	if not prof or not B.item_rules_on() then return 1 end
 	local hero = Heroes.GetLocal()
 	local primary = prof.primary or (hero and ATTRIBUTE[Hero.GetPrimaryAttribute(hero)])
 	local role = (B.pve_profiles[prof.hero or strip_dc(hero_key())] or {})[1]
@@ -190,7 +189,8 @@ function B.aura_family(name)
 end
 
 function B.purchase_block(name, refresh)
-	if B.largo_crit(name) then return "largo_crit" end
+	local rules = B.item_rules_on()
+	if rules and B.largo_crit(name) then return "largo_crit" end
 	if type(name) ~= "string" then return end
 	if name:sub(1, 12) == "item_recipe_" then name = "item_" .. name:sub(13) end
 	if B.excluded(name) then return "user_ban" end
@@ -199,6 +199,7 @@ function B.purchase_block(name, refresh)
 		if name == "item_echo_sabre" and B.count_owned("item_dragon_lance") > 0 then return "lance_owned" end
 	end
 	if B.skip_souvenir(name) then return "skip_souvenir" end
+	if not rules then return end
 	if name == "item_mask_of_madness" or name == "item_dc_mask_of_madness"
 		or name == "item_slippers_of_the_abyss" or name == "item_dc_slippers_of_the_abyss" then
 		local key = strip_dc(hero_key())
@@ -213,10 +214,8 @@ function B.purchase_block(name, refresh)
 	end
 end
 
-function B.is_banned_item(name, v)
-	if not name then return true end
-	if B.purchase_block(name) then return true end
-	return B.NEVER_BUY[name] == true
+function B.is_banned_item(name)
+	return not name or B.NEVER_BUY[name] == true
 end
 
 function B.mobility_ok(target, v, key)
@@ -289,48 +288,6 @@ function B.dyn_bans()
 			set[name] = true
 		end
 	end
-	if not hero or not B.item_rules_on() then return set end
-	local function started(name)
-		local direct = 0
-		for _, part in ipairs((ITEM_DATA[name] or {}).parts or {}) do
-			if not part:find("^item_recipe_") and B.count_owned(part) > 0 then direct = direct + 1 end
-		end
-		if direct >= 2 then return true end
-		for _, part in ipairs(B.all_parts(name)) do
-			local d = ITEM_DATA[part]
-			if d and d.parts and #d.parts > 0 and not d.boots and not B.SEMI_COMPONENTS[part] and B.count_owned(part) > 0 then return true end
-		end
-		return false
-	end
-	local function ban(name)
-		if B.count_owned(name) == 0 and not B.plan_index(name) and not B.path_step(v, name) and not started(name) then
-			set[name] = true
-			set[name:gsub("^item_", "item_recipe_")] = true
-		end
-	end
-	if key == "largo" then
-		for _, name in ipairs(B.LARGO_CRITS) do ban(name) end
-	end
-	if (key == "venomancer" or key == "snapfire") and not B.safe_slippers() then
-		for _, name in ipairs(B.MOM_ITEMS) do ban(name) end
-	end
-	local has, size = B.scan_ally_auras()
-	if size >= 2 then
-		local groups = {}
-		for name in pairs(has) do
-			local g = B.AURA_FAMILY[name]
-			if g then groups[g] = true end
-		end
-		if next(groups) then
-			local mine = {}
-			for name, g in pairs(B.AURA_FAMILY) do
-				if B.count_owned(name) > 0 then mine[g] = true end
-			end
-			for name, g in pairs(B.AURA_FAMILY) do
-				if groups[g] and not mine[g] and not ACH.is_target_relic(name) then ban(name) end
-			end
-		end
-	end
 	return set
 end
 
@@ -360,16 +317,6 @@ function B.utility_loss(ctx, o, state, replaced)
 		or (kind == "heal" and ctx.team) or (kind == "escape" and (ctx.boss or ctx.hurt))
 		or (kind == "area" and (ctx.wave or ctx.crowd) and not ctx.boss)
 	return need and -0.08 or 0
-end
-
-function B.scroll_s_tier(aug, v, top, main)
-	local wr_d = 0
-	if v and v.scrolls and v.data and v.data.wr then
-		local m = STATS.match_augment(v, B.affix_name(aug) or aug.ability, aug.lines or {})
-		local row = m and v.scrolls[m]
-		if row and row.wr then wr_d = row.wr - v.data.wr end
-	end
-	return (top and wr_d >= 0.03) or (main and (aug.rarity or 1) >= 3 and wr_d >= -0.005) or false
 end
 
 function B.charge_room(state, id)

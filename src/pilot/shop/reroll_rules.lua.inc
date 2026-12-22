@@ -10,7 +10,7 @@ function B.free_search_ok(sp, st, can_socket, search_build)
 		if not id then return false end
 		if not o.pinned then
 			open = true
-			if not B.excluded(id) and not B.is_banned_item(id, shop.view) and not B.already_owned(o) then
+			if not B.is_banned_item(id) and not B.already_owned(o) then
 				if B.wanted(id) or B.target_relic(id) or o.is_ach_relic or o.is_ach_relic_part then return false end
 				if not o.defer and B.plan_allows(c, o) and o.aug_fit ~= "curse" and not B.route_blocked(c, o, shop.counts)
 					and (B.plan_rank(c, o) > 0 or ((not c.six or not c.six.strict) and (o.is_core or o.is_upgrade)) or id == c.finish or (not c.six and c.targets and c.targets[id])
@@ -111,7 +111,6 @@ function B.can_reroll(money, life, want_max_life)
 	end
 	local aug_pinned = sp.aug_pinned == true
 	if cost == 0 then
-		if (buyer.free_rerolls or 0) >= 6 then return false, nil end
 		local search_build = not final_s and B.underbuilt(money)
 		if not final_s and (ui.roll_payment:Get() == 0 or search_build) then
 			if B.free_search_ok(sp, st, has_open_sockets, search_build) then return true, 0 end
@@ -134,7 +133,6 @@ function B.can_reroll(money, life, want_max_life)
 		if has_good_unpinned and not final_s then return false, nil end
 		return true, 0
 	end
-	buyer.visit_money = buyer.visit_money or money
 	local reserve = 0
 	if life and life.price and B.life_urgent(life) then reserve = life.price end
 	if not final_s and shop.strategy and shop.strategy.six then
@@ -179,7 +177,7 @@ function B.can_reroll(money, life, want_max_life)
 		end
 	end
 	if final_s then
-		if money >= 650 and cost <= money * 0.45 and money - cost >= 400 then
+		if cost <= money * 0.45 then
 			return true, cost
 		end
 		return false, nil

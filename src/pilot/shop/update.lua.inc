@@ -14,12 +14,7 @@ local function refresh_shop()
 		B._craft_box_c, B._craft_scan_next = nil, nil
 	end
 	if now < shop.next then return end
-	if shop.read_t and now - shop.read_t < 0.2 then return end
-	shop.read_t = now
-	shop.next = now + 1.0
-	local profile_started = shop.profile_start()
-	read_shop(buyer.skip["life:0"])
-	shop.profile_finish("read", profile_started)
+	force_read_shop(now)
 end
 
 function B.cancel_tool()
@@ -75,6 +70,7 @@ function build.OnUpdate()
 	end
 	if buying then
 		if buyer.visit ~= dialog.opened then
+			B.settle_extract_locks()
 			buyer.life_job, buyer.life_blocked = nil, nil
 			B._life_visit_id, B._life_visit_floor = dialog.opened, 0
 			buyer.visit, buyer.done, buyer.gold, buyer.key, buyer.misses, buyer.way, buyer.skip = dialog.opened, false, nil, nil, 0, 1, {}
@@ -119,19 +115,19 @@ end
 
 B.TEAM = __require("assets.dc_team")
 B.TEAM_AURAS = {
-	item_pipe = {dup = 0.55, need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true, non_attacker = true},
-	item_crimson_guard = {dup = 0.55, need_role = "TANK_AURA", also_role = "SUPPORT_HEAL", core_diff3 = true, non_attacker = true},
-	item_vladmir = {dup = 0.56, need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true, non_attacker = true},
-	item_guardian_greaves = {dup = 0.58, need_role = "SUPPORT_HEAL", core_diff3 = true, boots = true},
-	item_assault = {dup = 0.62, need_role = "TANK_AURA", also_role = "CARRY_BOSS", core_diff3 = true, debuff_round = 8},
-	item_shivas_guard = {dup = 0.66, need_role = "TANK_AURA", also_role = "SUPPORT_HEAL", debuff_round = 8},
+	item_pipe = {need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true, non_attacker = true},
+	item_crimson_guard = {need_role = "TANK_AURA", also_role = "SUPPORT_HEAL", core_diff3 = true, non_attacker = true},
+	item_vladmir = {need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true, non_attacker = true},
+	item_guardian_greaves = {need_role = "SUPPORT_HEAL", core_diff3 = true, boots = true},
+	item_assault = {need_role = "TANK_AURA", also_role = "CARRY_BOSS", core_diff3 = true, debuff_round = 8},
+	item_shivas_guard = {need_role = "TANK_AURA", also_role = "SUPPORT_HEAL", debuff_round = 8},
 	item_veil_of_discord = {dup = 0.60, part_exempt = "item_bloodstone"},
 	item_desolator = {dup = 0.64, need_role = "CARRY_BOSS", also_role = "TANK_AURA", debuff_round = 8, physical = true},
 	item_bloodthorn = {dup = 0.72, need_role = "CARRY_BOSS", also_role = "CARRY_AOE", debuff_round = 8},
-	item_ristuls_devotion = {dup = 0.64},
-	item_boots_of_bearing = {dup = 0.62, family = "bearing"},
-	item_dc_boots_of_bearing = {dup = 0.62, family = "bearing"},
-	item_wraith_pact = {dup = 0.56, need_role = "SUPPORT_HEAL"},
+	item_ristuls_devotion = {},
+	item_boots_of_bearing = {},
+	item_dc_boots_of_bearing = {},
+	item_wraith_pact = {need_role = "SUPPORT_HEAL"},
 }
 B.SYNERGY_ITEMS = {
 	spell = {
@@ -181,15 +177,9 @@ function B.scan_ally_auras(refresh)
 				local item = NPC.GetItemByIndex(ally, slot)
 				if item and Entities.Contains(item) then
 					local name = Ability.GetName(item)
-					local spec = B.TEAM_AURAS[name]
-					if spec then has[name] = true end
+					if B.TEAM_AURAS[name] then has[name] = true end
 					local group = B.aura_family(name)
 					if group then has[group] = true end
-					if spec and spec.family == "bearing" then
-						has.item_boots_of_bearing, has.item_dc_boots_of_bearing = true, true
-					elseif name == "item_mekansm" then
-						has.item_guardian_greaves = true
-					end
 				end
 			end
 		end
@@ -233,8 +223,9 @@ function B.team_aura_adjust(name, mult, tag, core, parent, prof, counts)
 	if spec then
 		local has, size = B.scan_ally_auras()
 		if size < 2 then return mult, tag, core end
-		if has[B.aura_family(name) or ""] then return 0, "ally_aura", false end
-		if has[name] then
+		local dup = B.item_rules_on() and has or {}
+		if dup[B.aura_family(name) or ""] then return 0, "ally_aura", false end
+		if dup[name] then
 			if not spec.part_exempt or parent ~= spec.part_exempt then
 				return mult * spec.dup, tag .. "+ally_dup", false
 			end
@@ -328,7 +319,7 @@ function build.OnGameEnd()
 	B.cancel_tool()
 	B.cheats_state, B.extract_locks = nil, nil
 	B.room, B.cs_at = nil, nil
-	B._ally_aura_c, B._run_vec_c = nil, nil
+	B._ally_aura_c, B._run_vec_c, B._last_grid_snap = nil, nil, nil
 	B.income, B.departure, B.route, B._pair_log = nil, nil, nil, nil
 	dialog, shop.offers, shop.picked, shop.save_target, shop.state, shop.view = nil, {}, nil, nil, nil, nil
 	buyer.active, buyer.socket, buyer.done, buyer.gold, buyer.plan_logged = nil, nil, false, nil, false
@@ -336,7 +327,7 @@ function build.OnGameEnd()
 	buyer.reroll_round, buyer.reroll_spent, buyer.visit_money, buyer.cleanse_paid = nil, 0, nil, nil
 	buyer.direct_parts, buyer.before_offer, buyer.review_seen = nil, nil, nil
 	B.shop_rerolls_done = 0
-	B.swap_tried, B.swap_disabled, B.swap_fails, B.pending_swap, B.sockets_full_sig = {}, false, 0, nil, nil
+	B.swap_tried, B.swap_fails, B.pending_swap, B.sockets_full_sig = {}, 0, nil, nil
 	B.deferred_loose, B.last_inv_sig, B.inv_sig_changed_at = {}, nil, nil
 	B.shop_done_at, B.shard_bought_at = nil, nil
 	B._in_mode_t, B._recover_next, B._upd_next, B._find_next = nil, nil, nil, nil
@@ -344,7 +335,7 @@ function build.OnGameEnd()
 	guide_cache = {at = 0}
 	npc_view = {at = 0, cards = {}}
 	B.seen_affixes, B.loose_queue, B.loose_grid_since, B.loose_next = nil, nil, nil, 0
-	B.loose_open_tries, B.loose_open_next, B.close_grid_plan, B.match_seen_at = {}, 0, nil, nil
+	B.loose_open_tries, B.loose_open_next, B.close_grid_plan = {}, 0, nil
 	B.slotted_affixes, B.shop_new_affixes = {}, {}
 	B.affix_hosts, B.freed_affixes = nil, nil
 	B.loose_miss = {}
@@ -353,14 +344,14 @@ function build.OnGameEnd()
 	B.unlock_parts(true)
 	buyer.life_job, buyer.life_blocked = nil, nil
 	B._life_visit_id, B._life_visit_floor, B._life_log_sig = nil, nil, nil
-	B.locked_slots = {}
+	B.locked_slots, B.pin_shown = {}, nil
 	B.bot_pins = {}
 	B.bot_aug_pin = nil
 	B.lock_pending = {}
 	B._gold_panel, B._craft_box_c, B._craft_scan_next, B._last_upd_t = nil, nil, nil, nil
-	B._gold_zero_until, B._inv_grid_c, B._emp_sock_sig = nil, nil, nil
+	B._gold_zero_until, B._emp_sock_sig = nil, nil
 	B._npc_bg, B._npc_bg_t = nil, nil
-	buyer.crafted_items, buyer.unlock, buyer.disasm = {}, nil, nil
+	buyer.crafted_items = {}
 	local cf = nil
 	for k, n in pairs(B.craft_fail or {}) do
 		if not tostring(k):find("^item_dc_craft_") and not (B.craft_ok and B.craft_ok[k]) then
@@ -371,7 +362,7 @@ function build.OnGameEnd()
 	B.craft_fail = cf
 	B.filled_socks, B.loose_fail, B.sock_hide_until, B.affix_rows_logged = nil, nil, nil, nil
 	buyer.sale, buyer.sale_blocked = nil, nil
-	B.crafted_items = buyer.crafted_items
+	B.crafted_items, B.crafted_gone = buyer.crafted_items, nil
 	B._gm, B._plan_pref_hk, B._plan_prefs = nil, nil, nil
 	B.bp_cache = nil
 	Config.WriteString("dc_shared", "shop_done", "")

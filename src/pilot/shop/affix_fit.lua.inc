@@ -222,16 +222,6 @@ end
 
 B.DUAL_SWORDS = {item_yasha_and_kaya = true, item_kaya_and_sange = true, item_sange_and_yasha = true}
 
-function B.part_wanted(name)
-	for _, id in ipairs(plan().items or {}) do
-		if B.same_item(id, name) then return true end
-		for _, p in ipairs(B.recipe_parts(id, nil, name)) do
-			if p == name then return true end
-		end
-	end
-	return false
-end
-
 function B.plan_index(name)
 	local list = plan().items or {}
 	for i, it in ipairs(list) do
@@ -300,16 +290,7 @@ end
 function B.core_part_of(name, v, counts)
 	if B.caster_pair(name, counts) then return "item_kaya_and_sange", 0.5, 1, false end
 	local best_parent, best_share, best_depth, best_boot = nil, 0, 99, false
-	local owned_boot_name, owned_boot_c = nil, 0
-	for on, cnt in pairs(counts or {}) do
-		if cnt > 0 then
-			local od = ITEM_DATA[on]
-			if od and od.boots then
-				local oc = B.item_cost(on, 0)
-				if oc > owned_boot_c then owned_boot_name, owned_boot_c = on, oc end
-			end
-		end
-	end
+	local owned_boot_name, owned_boot_c = B.owned_boots(counts)
 	local function consider(cname, sh)
 		if B.same_count(counts, cname) > 0 or B.dazzle_crit(cname) then return end
 		if B.route_skip({item = cname, part_item = name}, true) then return end

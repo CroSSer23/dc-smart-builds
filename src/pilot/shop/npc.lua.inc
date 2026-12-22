@@ -314,8 +314,6 @@ local function draw_npc()
 	end
 end
 
-local net = __require("assets.dc_net")
-
 local buyer = {next = 0, gold = nil, key = nil, misses = 0, way = 1, done = false, visit = nil, skip = {}, bought_at = {}, crafted_items = {}}
 B.crafted_items = buyer.crafted_items
 

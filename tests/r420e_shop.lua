@@ -388,7 +388,7 @@ local function tool_env(manager, sockets, rarity_paid)
 		Entities = {Contains = yes}, Ability = {GetName = function() return "item_blink" end}, Entity = {GetIndex = function() return 7 end},
 		augment_worth = function() return 100, false, false end,
 		read_grid = function() return {cells = {{slot = 0, sockets = sockets}}} end}
-	fragment("function B.cleanse_target(state)", "function B.prepare_tool(pick)", env)
+	fragment("function B.cleanse_target(", "function B.prepare_tool(pick)", env)
 	return B
 end
 
@@ -437,7 +437,7 @@ check("item 18: room profile feeds pressure, dry and the hero role into souvenir
 	assert(prof.pressure == false and prof.dry == false, "negative: stale room used")
 	assert(src:find("\tB.room_profile(prof)\n\tfor _, entry in ipairs(specials.crafts", 1, true), "shop plan does not read the room profile")
 	local hk = "axe"
-	local SB = {skip_souvenir = no, held_relics = function() return {} end, kunkka_sabre = no, RELIC_ROLE = {},
+	local SB = {skip_souvenir = no, held_relics = function() return {} end, kunkka_sabre = no, item_rules_on = yes, RELIC_ROLE = {},
 		run_vector = function() return {} end, current_round = function() return 5 end}
 	local senv = {B = SB, Heroes = {GetLocal = function() return "hero" end}, Hero = {GetPrimaryAttribute = function() return 2 end},
 		ATTRIBUTE = {[0] = "str", [1] = "agi", [2] = "int"}, hero_key = function() return hk end, strip_dc = function(s) return s end}
@@ -513,7 +513,7 @@ end)
 check("purchase_block reports ally_aura from a refreshed team scan", function()
 	local scans = {}
 	local has = {}
-	local B = {AURA_FAMILY = {item_vladmir = "vladmir", item_pipe = "pipe"}, largo_crit = no, excluded = no, kunkka_sabre = no,
+	local B = {AURA_FAMILY = {item_vladmir = "vladmir", item_pipe = "pipe"}, largo_crit = no, excluded = no, kunkka_sabre = no, item_rules_on = yes,
 		skip_souvenir = no, count_owned = zero, safe_slippers = yes,
 		scan_ally_auras = function(refresh) scans[#scans + 1] = refresh return has end}
 	local env = {B = B, hero_key = function() return "sven" end, strip_dc = function(s) return s end}

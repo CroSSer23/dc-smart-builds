@@ -33,7 +33,7 @@ function B.active_affix(name, id)
 	return not B.TOGGLE_ONLY_ACT[name] or (name == "item_treads_of_ermacor" and id:find("active_bonus", 1, true) ~= nil)
 end
 function B.keep_score(name, prof, v, aug)
-	if not name or B.is_banned_item(name, v) then return 0 end
+	if not name or B.is_banned_item(name) then return 0 end
 	local c = B.item_cost(name, 1500)
 	local bw, st, ef = item_worth(name, prof, 0, c)
 	local score = bw or c

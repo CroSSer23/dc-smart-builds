@@ -125,7 +125,7 @@ function B.wr_dispatch(pick, way, forced_part)
 		return true, nil
 	elseif pick.kind == "scroll" and pick.index ~= nil then
 		if pick.needs_active or pick.needs_neighbors then
-			B._inv_grid_c, B._emp_sock_sig = nil, nil
+			B._emp_sock_sig = nil
 			local pst = inventory_state(shop.prof, shop.view)
 			if not B.scroll_fits(pick, pst) then
 				Log.Write("[Build] Пропуск свитка: нет свободного гнезда в активном предмете")
@@ -193,7 +193,7 @@ local function finish_shopping(reason)
 	B.shop_finish_why = reason
 	pcall(B.history_note)
 	local sh = __require("assets.dc_shared")
-	if sh and sh.shop_work then sh.shop_work.done, sh.shop_work.completed = true, true end
+	if sh and sh.shop_work then sh.shop_work.done = true end
 	local eid = (dialog and dialog.entindex) or (sh and sh.shop_entindex) or -1
 	Config.WriteString("dc_shared", "shop_done", tostring(eid))
 	local extra = reason and (" (" .. reason .. ")") or ""

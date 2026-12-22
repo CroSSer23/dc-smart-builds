@@ -5,7 +5,6 @@
 	if buyer.active then
 		local act = buyer.active
 		local function pin_partial(offer)
-			buyer.crafted_items = buyer.crafted_items or {}
 			buyer.crafted_items[act.item] = true
 			if not (ui.auto_pin and ui.auto_pin:Get() and not offer.pinned and offer.slot ~= nil) then return false end
 			if not B.send_lock_item(offer.slot, offer.item, true) then return false end
@@ -230,7 +229,7 @@
 		local best_pin, best_pm
 		for _, o in ipairs(shop.offers or {}) do
 			local k = pick_key(o)
-			if not o.defer and o.item and o.parts and o.slot ~= nil and not buyer.skip[k] and B.plan_allows(shop.strategy, o) and not B.purchase_block(o.item) and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and not B.already_owned(o) then
+			if not o.defer and o.item and o.parts and o.slot ~= nil and not buyer.skip[k] and B.plan_allows(shop.strategy, o) and not B.NEVER_BUY[o.item] and not B.already_owned(o) then
 				local owned_all, owned_real = B.card_part_counts(o)
 				local eff_owned = math.max(owned_all, B.effective_owned_parts(o, shop.counts))
 				local started = owned_real > 0 or (buyer.crafted_items and buyer.crafted_items[o.item] == true)

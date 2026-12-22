@@ -37,6 +37,16 @@ function B.extract_destination(hero, source, view, counts, ids)
 	end
 end
 
+function B.settle_extract_locks()
+	if not (B.extract_locks and next(B.extract_locks)) then return end
+	local _, _, _, ids = B.AUG.read_affix_manager(B.game_mode())
+	for idx, lock in pairs(B.extract_locks) do
+		for _, aff in pairs(ids[idx] or {}) do
+			if aff == lock.aff_idx then B.extract_locks[idx] = nil end
+		end
+	end
+end
+
 function B.extract_step(job, t)
 	local hero = Heroes.GetLocal()
 	local item = hero and NPC.GetItemByIndex(hero, job.extract_slot)
@@ -91,6 +101,6 @@ function B.extract_tool_step(job, t)
 	end
 	local ok, result = pcall(Engine.RunScript, B.CLICK_SOCKET_JS, target.panel)
 	if not ok or result == false then return end
-	job.clicked, job.clicked_at = true, t
+	job.clicked = true
 	B.sockets_full_sig = nil
 end

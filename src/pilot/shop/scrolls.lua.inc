@@ -90,9 +90,9 @@ local function lto_option(entry, prof, v, is_bot)
 	entry.cost = entry.price
 	local item = entry.item
 	if item == "item_aghanims_shard" then
-		local worth, note, ability = shard_worth()
+		local worth, note = shard_worth()
 		if worth > 0 and B.plan_index(item) then worth = math.max(worth, 1750) end
-		entry.note, entry.shard_ability, entry.tag = note, ability, "shard"
+		entry.note, entry.tag = note, "shard"
 		entry.worth = function() return worth end
 		entry.apply = function() end
 	elseif item:find("^item_dark_carnival_relic_") then

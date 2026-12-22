@@ -27,22 +27,34 @@ local function read_shop(skip_life, light)
 			B.lock_pending = B.lock_pending or {}
 			local tracked = B.locked_slots[i]
 			local pend = B.lock_pending[i]
+			B.pin_shown = B.pin_shown or {}
+			local shown = B.pin_shown[i]
+			if shown and shown.item ~= offer.item then shown = nil end
 			if pend and os.clock() >= (pend.until_t or 0) then
 				B.lock_pending[i] = nil
 				pend = nil
 			end
 			if B.bot_pins and type(tracked) == "string" and tracked ~= offer.item then B.bot_pins[tracked] = nil end
 			if offer.item then
+				B.settle_started(offer, state.counts, os.clock())
 				if pend and pend.item == offer.item then
 					offer.pinned = pend.want
+					if shown then shown.gone = nil end
 					if pend.want then B.locked_slots[i] = offer.item else B.locked_slots[i] = nil end
 				elseif offer.pinned then
-					B.locked_slots[i] = offer.item
+					B.locked_slots[i], shown = offer.item, {item = offer.item}
 				elseif tracked == offer.item then
-					offer.pinned = true
+					if shown then shown.gone = shown.gone or os.clock() end
+					if shown and os.clock() - shown.gone >= 0.5 then
+						B.locked_slots[i], shown.released = nil, true
+						if B.bot_pins then B.bot_pins[offer.item] = nil end
+					else
+						offer.pinned = true
+					end
 				elseif tracked ~= nil and tracked ~= offer.item then
 					B.locked_slots[i] = nil
 				end
+				B.pin_shown[i], offer.released = shown, shown and shown.released
 				if not pend then B.remember_pin(i, offer.pinned and offer.item) end
 				offer.manual_pin = offer.pinned == true and not (B.bot_pins and B.bot_pins[offer.item])
 				offers[#offers + 1] = card_option(offer, prof, v, state)
@@ -58,13 +70,13 @@ local function read_shop(skip_life, light)
 	end
 	local specials = read_specials(state.counts)
 	B.room_profile(prof)
-	for _, entry in ipairs(specials.crafts or {}) do options[#options + 1] = B.craft_option(entry, prof, v, state) end
+	for _, entry in ipairs(specials.crafts or {}) do options[#options + 1] = B.craft_option(entry, prof, v) end
 	for _, entry in ipairs(specials.scrolls) do options[#options + 1] = scroll_option(entry, prof, v, state) end
 	for _, entry in ipairs(specials.offers) do options[#options + 1] = lto_option(entry, prof, v, is_bot) end
 	if specials.life and is_bot and not skip_life and (ui.max_lives:Get() or B.boss_lives_only()) then options[#options + 1] = life_option(specials.life) end
 
-	local picked, left, lam = plan_shop(options, shop.money, state, prof)
-	shop.offers, shop.specials, shop.picked, shop.left, shop.lambda = offers, specials, picked, left, lam
+	local picked, lam = plan_shop(options, shop.money, state, prof)
+	shop.offers, shop.specials, shop.picked, shop.lambda = offers, specials, picked, lam
 end
 
 local GOOD, BAD, GOLD = Color(110, 210, 110, 255), Color(230, 85, 80, 255), Color(255, 200, 90, 255)
@@ -111,13 +123,6 @@ local function draw_image(handle, x, y, w, h, alpha, gray)
 	if not handle then return end
 	Render.Image(handle, Vec2(x, y), Vec2(w, h), Color(255, 255, 255, alpha or (gray and 215) or 255), 4,
 		Enum.DrawFlags.RoundCornersAll, Vec2(0, 0), Vec2(1, 1), false)
-end
-
-local function fmt(n)
-	local s = tostring(round(n))
-	local sign, digits = s:match("^(-?)(%d+)$")
-	if not digits then return s end
-	return sign .. digits:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", "")
 end
 
 local function fill(x, y, w, h, color, r)
@@ -197,10 +202,7 @@ local function ribbon(r, label)
 	Render.Text(font, 12, label, Vec2(x + 10, y + 4), Color(30, 22, 10, 255))
 end
 
-local function stats_view()
-	local hero = Heroes.GetLocal()
-	return hero and STATS.view(NPC.GetUnitName(hero)) or nil
-end
+local stats_view = B.stats_view
 
 local SCALE = {
 	Color(95, 215, 105, 255), Color(170, 225, 120, 255), Color(235, 235, 240, 255), Color(240, 170, 90, 255), Color(235, 95, 90, 255),

@@ -23,18 +23,11 @@ end
 function B.bp_slots(c, state, p, route, confidence, add)
 	local counts = state.counts
 	local branch = B.owned_boot_branch(counts)
-	local boots = {
-		item_dc_boots_of_bearing = "tranquil", item_boots_of_bearing = "tranquil",
-		item_guardian_greaves = "arcane", item_treads_of_ermacor = "treads",
-		item_berserkers_sabatons = "phase", item_power_treads = "treads",
-		item_phase_boots = "phase", item_arcane_boots = "arcane", item_tranquil_boots = "tranquil",
-		item_dc_tranquil_boots = "tranquil", item_dc_force_boots = "force",
-	}
 	local strength = confidence * (c.spike and 0.42 or c.hurt and 0.7 or 1)
 	local function allowed(id)
-		if not ITEM_DATA[id] or B.NEVER_BUY[id] or B.excluded(id) then return false end
+		if not ITEM_DATA[id] or B.NEVER_BUY[id] then return false end
 		if branch and ITEM_DATA[id].boots and B.same_count(counts, id) == 0
-			and (branch == "t3_done" or (boots[id] and branch ~= boots[id])) then return false end
+			and (branch == "t3_done" or (B.BOOT_BRANCH[id] and branch ~= B.BOOT_BRANCH[id])) then return false end
 		return not B.is_wrong_boot_sibling(id, branch, counts)
 	end
 	local function boost(id, amount)
@@ -93,7 +86,7 @@ function B.plan_six(c, state, options, money)
 	end
 	if on_route then
 		p.sustain_pair = B.route_sustain(build_plan.bp_route)
-		if p.flexible then B.route_meta(c, state, p, build_plan.bp_route) end
+		if p.flexible then B.route_meta(state, p, build_plan.bp_route) end
 	end
 	local boot_branch = B.owned_boot_branch(state.counts)
 	local pool, by = {}, {}
@@ -248,21 +241,18 @@ function B.plan_gain(o, g, rep, c, state)
 		if row == p.next then mult = mult + (flex and 0.28 or 0.14) end
 		if row.paid > 0 and main then mult = mult + (flex and 0.12 or 0.06) end
 		if c.spike and row.reason ~= "health" and row.reason ~= "dodge" then mult = 1 + (mult - 1) * 0.20 end
-		o.plan_reason = row.reason
 	elseif flex and B.meta_grade(c, o) == 2 then
-		mult, o.plan_reason = 1.48, "meta"
+		mult = 1.48
 	elseif p.open and p.open[id] and (flex or not c.spike and not c.hurt) then
-		mult, o.plan_reason = 1.20, "opening"
+		mult = 1.20
 	elseif flex and p.meta[id] == 1 and not B.is_raw_component(id) then
-		mult, o.plan_reason = 1.08, "meta_part"
+		mult = 1.08
 	elseif not o.is_upgrade and not o.pinned and not o.signature_aug and not B.wanted(id) and not c.spike and not c.hurt and not c.dry
 		and p.visits > 0 and B.is_cap_item(id) and not c.plan[id] then
 		mult = flex and (p.alternatives[id] and 0.91 or 0.72) or 0.86
-		o.plan_reason = "alternative"
 		if p.reserve > 0 and p.next and (not flex or B.same_count(state.counts, p.next.id) == 0) and (state.money or 0) - (o.cost or 0) < p.reserve
 			and (o.cost or 0) > math.max(900, (state.money or 0) * 0.35) then
 			mult = mult * (flex and 0.52 or 0.6)
-			o.plan_reason = "reserve"
 		end
 	end
 	local after, base = o.projection, c.baseline
@@ -330,7 +320,7 @@ function B.strategy_veto(o, c, state)
 	return nil
 end
 
-function B.strategy_bonus(o, g, rep, c, state, prof)
+function B.strategy_bonus(o, g, rep, c, state)
 	local id = o.item
 	local d = id and ITEM_DATA[id]
 	if not d or o.kind == "craft" or o.kind == "part" or (o.kind and o.kind ~= "offer") or not B.is_cap_item(id) or TOOL_GOLD[id] then return g end
@@ -339,7 +329,7 @@ function B.strategy_bonus(o, g, rep, c, state, prof)
 	local price = o.cost or 0
 	if c.six and c.six.flexible and c.preferred and g > 0 then
 		local gain = B.utility_bonus(o, g, c, state)
-		if rep == nil and (state.free or 0) > 0 and B.late_fill(id, c, prof, state, price) and gain < price then
+		if rep == nil and (state.free or 0) > 0 and B.late_fill(id, c, state, price) and gain < price then
 			gain, o.strategy = price, "late_fill"
 		end
 		return gain
@@ -368,7 +358,7 @@ function B.strategy_bonus(o, g, rep, c, state, prof)
 	if not upgrade and not d.boots and not emergency and typical and c.round < 10 and typical - c.round >= 3 then
 		gain = gain * (1 - math.min(0.34, (typical - c.round) * 0.041))
 	end
-	if rep == nil and (state.free or 0) > 0 and B.late_fill(id, c, prof, state, price) then
+	if rep == nil and (state.free or 0) > 0 and B.late_fill(id, c, state, price) then
 		gain = math.max(gain, price)
 		o.strategy = "late_fill"
 	end
@@ -387,7 +377,7 @@ function B.route_floor(o, g, rep, c, state)
 	local p = c.six
 	local id, price = o.item, o.cost or 0
 	if not (p and p.flexible) or rep or g <= -5000 or not id or price <= 0 or price > (state.money or 0) or (state.free or 0) < 1
-		or o.is_ach_relic or o.is_ach_relic_part or o.aug_fit == "curse" or B.is_banned_item(id, c.view) then return nil end
+		or o.is_ach_relic or o.is_ach_relic_part or o.aug_fit == "curse" or B.is_banned_item(id) then return nil end
 	local grade, counts, fair = p.meta[id], state.counts, B.item_cost(id, price)
 	if o.kind and not (o.kind == "offer" and (grade or B.wind_step(c, o, counts))) then return nil end
 	if B.needs_copy(c, id, counts) and g >= 0 then return math.min(fair, price) * 1.15, "upgrade" end
@@ -419,9 +409,9 @@ function B.route_floor(o, g, rep, c, state)
 	return nil
 end
 
-function B.strategy_score(o, g, rep, c, state, prof)
+function B.strategy_score(o, g, rep, c, state)
 	if o.kind == "life" or g <= -9999 then return g end
-	o.defer, o.strategy, o.plan_reason = nil, nil, nil
+	o.defer, o.strategy = nil, nil
 	local id = o.parent_item or o.item
 	if id and (B.excluded(id) or (o.part_item and B.excluded(o.part_item))) then
 		o.defer = "user_ban"
@@ -457,7 +447,7 @@ function B.strategy_score(o, g, rep, c, state, prof)
 		end
 		local floor, source = B.route_floor(o, g, rep, c, state)
 		if g > 0 or floor then
-			g = B.strategy_bonus(o, g, rep, c, state, prof)
+			g = B.strategy_bonus(o, g, rep, c, state)
 			if floor and g < floor then g, o.strategy = floor, source end
 			g = B.adaptive_gain(o, g, rep, c, state)
 			g = B.plan_gain(o, g, rep, c, state)
@@ -568,7 +558,7 @@ function B.strategy_prepare(ctx, state, options, money, prof)
 	if not (c.spike or c.dry or (eq.cores == 0 and not eq.boots)) then
 		local route, best = B.route, 0
 		local function allowed(id)
-			return id and B.same_count(state.counts, id) == 0 and not B.excluded(id) and not B.NEVER_BUY[id] and not B.strat_unsupported(id, c)
+			return id and B.same_count(state.counts, id) == 0 and not B.NEVER_BUY[id] and not B.strat_unsupported(id, c)
 		end
 		for _, e in ipairs(state.equipped or {}) do
 			if not B.is_raw_component(e.name) then

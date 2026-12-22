@@ -76,9 +76,8 @@ local function life_option(life)
 	return life
 end
 
-function B.craft_option(entry, prof, v, init_state)
+function B.craft_option(entry, prof, v)
 	entry.cost = entry.price
-	entry.is_craft = true
 	entry.is_upgrade = true
 	local item = entry.item
 	local consumed = entry.consumed or {}
@@ -331,9 +330,5 @@ function B.shop_adjust(ctx, have, o, state, prof, view, replaced)
 	end
 	if o.is_upgrade and o.cost and o.cost <= state.money then bonus = bonus + 0.04 end
 	return 1 + B.clamp(bonus + B.utility_loss(ctx, o, state, replaced), -0.12, 0.12)
-end
-
-function B.before_life(p)
-	return p.is_core and p.kind ~= "part" and not p.unknown_craft and p.aug_fit ~= "curse" and not p.is_curse
 end
 
