@@ -285,14 +285,6 @@ function fight.check_channel_stop(hero, tag, push, danger_fn, allow_fn)
 	end
 	return false
 end
-function fight.micro_summons(hero, ctx)
-	if fight.minions_enabled and not fight.minions_enabled() then return false end
-	if not hero or not Entities.Contains(hero) or not ctx then return false end
-	if (NPC.GetUnitName(hero) or ""):lower():find("arc_warden", 1, true) and hb.arc_warden_micro_clone then
-		hb.arc_warden_micro_clone(hero, ctx)
-	end
-	return false
-end
 function fight.hero_brain_step(hero, ctx, allow_fn)
 	if not hero or not Entities.Contains(hero) or not Entity.IsAlive(hero) or NPC.HasState(hero, SILENCED) or #ctx.units == 0 then
 		return false, 0, false

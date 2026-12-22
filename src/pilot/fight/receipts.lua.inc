@@ -148,6 +148,44 @@ function fight.meteor_wait(hero, t)
 	return false
 end
 
+function fight.observe_meteor(hero, t, report)
+	local a = fight.meteor_watch
+	if not a then return end
+	local age = t - a.at
+	local function finish(msg)
+		fight.meteor_watch = nil
+		if report and msg then report("ITEM", "meteor_result:" .. a.name, a.name .. " | " .. msg, 0) end
+	end
+	if a.hero ~= hero or age < 0 or age > a.channel + a.fall + 1.5 then return finish() end
+	local active = NPC.IsChannellingAbility(hero)
+	if not a.start then
+		if not active then
+			if age > 0.38 then return finish("channel not confirmed") end
+			return
+		end
+		if age > 0.45 then return finish() end
+		a.start = t
+	end
+	if not a.impact then
+		if active and Entity.IsAlive(hero) then return end
+		local elapsed = t - a.start
+		if elapsed < a.channel - 0.18 then
+			return finish(string.format("channel broken after %.2f s", elapsed))
+		end
+		a.impact = math.min(t, a.start + a.channel) + a.fall
+	end
+	local left = a.impact - t
+	if left > 0.12 then return end
+	if left <= 0 then return finish("no frame before impact") end
+	local n, hp = 0, 0
+	for _, u in ipairs(fight.enemies(hero, a, a.radius)) do
+		if u.visible ~= false and not (u.decoy or u.attack_only or u.immune) and u.hp > 0 then
+			n, hp = n + 1, hp + u.hp
+		end
+	end
+	return finish(string.format("%.0f ms before impact %d alive in circle, ~%.0f HP, forecast %d", left * 1000, n, hp, a.hits))
+end
+
 function fight.meteor_cast(item, ctx, range)
 	local hero = ctx.hero
 	local t = GameRules.GetGameTime()
@@ -217,6 +255,11 @@ function fight.meteor_cast(item, ctx, range)
 	end
 	if not cast_point(item, x, y, ctx) then return false end
 	fight.meteor = {hero = hero, at = t, until_t = t + channel + 0.55}
+	if ctx.tag == "dc_selfplay" then
+		local _, mname = fight.item_spec(item)
+		fight.meteor_watch = {hero = hero, name = mname, at = t, channel = channel, fall = delay - channel,
+			x = x, y = y, radius = radius, hits = hits}
+	end
 	ctx.meteor_hits, ctx.meteor_delay, ctx.meteor_hp, ctx.meteor_x, ctx.meteor_y = hits, delay, total, x, y
 	return true
 

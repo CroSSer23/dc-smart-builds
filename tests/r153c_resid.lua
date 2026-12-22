@@ -235,7 +235,7 @@ local function satanic_env()
 	local orders = {}
 	local P = {enemy = vec(300, 0), dead = vec(300, 0), far = vec(5000, 0)}
 	local target = {npc = "enemy", x = 300, y = 0, hp = 100}
-	local env = {ext = {in_main_slots = yes, kisses_active = no, satanic_step = function() end},
+	local env = {ext = {in_main_slots = yes, kisses_active = no, satanic_step = function() end, swing_note = function() end},
 		NPC = {HasModifier = no, GetItem = function() return "satanic" end, GetMana = function() return 100 end, HasState = no, IsStunned = no,
 			IsChannellingAbility = no, GetAttackRange = function() return 600 end, GetAttackRangeBonus = zero, IsRanged = yes,
 			GetHullRadius = function() return 24 end, IsAttacking = no},
@@ -387,7 +387,7 @@ local function manual_gate(o)
 		shared = {player_driving = function() return o.driving == true end},
 		set_task = function(name) s.task = name end,
 		plates = {interact = {cancel = function() s.cancel = s.cancel + 1 end}},
-		__require = function() return {cancel = function() s.grapple = s.grapple + 1 end} end}
+		__require = function() return {cancel = function() s.grapple = s.grapple + 1 end} end, ext = {book_probe = function() end}}
 	s.out = fragment("\tif t < (run.manual_until or 0) or shared.player_driving(hero, t) then\n\t\tfight.void_phase = nil", "\tif t >= (run.next_think or 0) and (not run._was_dc_dodge or os.clock() >= (run._obj_hud_next or 0)) then\n",
 		env, "return 'past'\nend", HEAD)()
 	s.phase = env.fight.void_phase

@@ -66,6 +66,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local careful = DC_COMBAT.careful() == true
 	run.standoff = ranged
 	run.snap_physical = ranged and not fight.brawl and hero_key(hero):gsub("_dc$", "") == "snapfire"
+	run.cleave = hero_key(hero):find("kunkka", 1, true) ~= nil and not exit_rush and not fight.brawl
 	local range = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0) + (NPC.GetHullRadius(hero) or 24)
 	size_up(units, hero)
 	local ally = ally_anchor(hero, hx, hy)
@@ -139,7 +140,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	if drain then finish = drain end
 	local shot_time = not (exit_rush or door_left or run.guard_zone or run.minigame or fight.brawl or wants("DefeatBoss")
 		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or (goal and (pull or 0) >= 1.4)
-		or run.swing or run._is_bex or run.snap_physical or run._is_sniper or run.survive_boss) and t or nil
+		or run.swing or run._is_bex or run.cleave or run.snap_physical or run._is_sniper or run.survive_boss) and t or nil
 	local target = finish or target_in_range(hero, units, hx, hy, range, pos.z, goal or exit_rush, shot_time)
 	local boss_tgt, boss_chase, target_ir = nil, nil, target
 	do
@@ -284,7 +285,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	if kiting_now and not exit_rush and not box_chaser and hp >= 0.35 and fight.aw_hold and fight.aw_hold(hero, units) and not (shared.danger_at and (shared.danger_at(hx, hy) or 0) > 0) then kiting_now = false end
 	local cast_max_cp = exit_rush and 0.22 or ((kiting_now and close_melee >= 2.5 and hp < 0.50) and 0.28 or nil)
 	local snap_physical = run.snap_physical
-	local function attack_cast(cap)
+	local function attack_cast(cap, tide, volley, ready_now)
 		local mv = kiting_now or cap ~= nil
 		local mcp = cap and math.min(cap, cast_max_cp or cap) or cast_max_cp
 		local snap = snap_physical and target ~= nil and hp >= 0.58 and not (exit_rush or kiting_now or shared.dc_dodger_pending
@@ -294,7 +295,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			and ext.boss_attack_safe(hero, target, pos, hp, ranged) and spot.point_hazard(hx, hy) < 0.8
 		return fight_step(hero, units, mv, true, {kiting = mv, max_cp = mcp, exit_rush = exit_rush, trapped = trapped, no_dash = trapped, chain_escape = mv and not spot.active,
 			boss_uptime = solo, next_attack_in = solo and run.anim and math.max(0, run.anim.t + attack_interval(hero) - t) or 0,
-			snap_in_range = snap or nil, snap_shot = (snap and (mcp or 2) < 0.10) or nil})
+			snap_in_range = snap or nil, snap_shot = (snap and (ready_now or volley or (mcp or 2) < 0.10)) or nil,
+			snap_volley = volley or nil, tide = tide or nil})
 	end
 
 	if run._is_largo and fight.largo_active(hero) then
@@ -328,6 +330,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, drain.npc)
 			if issued == true and not redirected then
 				run.swing = {target = drain.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, drain.npc) + point + 0.05}
+				ext.swing_note(hero, drain.npc, t)
 				run.last_shot, run.breakout = t, nil
 				set_task("fight", "interrupt_drain")
 				log("interrupt drain", drain.name, "hp", Entity.GetHealth(drain.npc), "d", math.floor(fight.dist(hx, hy, drain.x, drain.y)))

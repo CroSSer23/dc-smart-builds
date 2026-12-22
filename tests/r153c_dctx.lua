@@ -135,7 +135,7 @@ end)
 check("light satanic attacks only well inside the light", function()
 	local orders, steps = {}, 0
 	local target = {npc = "enemy", x = 300, y = 0, hp = 100}
-	local env = {ext = {in_main_slots = yes, kisses_active = no, satanic_step = function() steps = steps + 1 end},
+	local env = {ext = {in_main_slots = yes, kisses_active = no, satanic_step = function() steps = steps + 1 end, swing_note = function() end},
 		NPC = {HasModifier = no, GetItem = function() return "satanic" end, GetMana = function() return 100 end, HasState = no, IsStunned = no,
 			IsChannellingAbility = no, GetAttackRange = function() return 600 end, GetAttackRangeBonus = zero, IsRanged = yes, GetHullRadius = function() return 24 end},
 		Ability = {IsCastable = yes}, Enum = {ModifierState = {}}, hp_frac = function() return 0.4 end, ui = {items = {Get = yes}},

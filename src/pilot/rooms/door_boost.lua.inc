@@ -157,6 +157,7 @@ function plates.exit_farm(hero, route, roshan, rpos, t, left)
 		local ack = t + face_time(hero, best) + 0.18
 		run.swing = {target = best, t = t, in_range = true, ack = ack, release = ack + point}
 		run.last_shot, run.last_move = t, nil
+		ext.swing_note(hero, best, t)
 	elseif not swinging and NPC.IsRunning(hero) then
 		return false
 	end

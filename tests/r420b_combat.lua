@@ -64,7 +64,7 @@ end
 check("Refresher needs a follow-up ult the user allows", function()
 	local worth = refresh_env()
 	assert(worth("hero", "refresher", {hero = "hero", units = {}, allow_spell = yes}) == true, "control: allowed ult refused")
-	assert(worth("hero", "refresher", {hero = "hero", units = {}, allow_spell = function(ab) return ab ~= ULT end}) == false,
+	assert(worth("hero", "refresher", {hero = "hero", units = {}, allow_spell = function(ab) return ab ~= ULT end, enabled = function(ab) return ab ~= ULT end}) == false,
 		"Refresher spent while the follow-up ult is switched off in the spell list")
 	assert(worth("hero", "refresher", {hero = "hero", units = {}, kiting = true, allow_spell = yes}) == true,
 		"outside a boss fight kiting does not hold Refresher")
@@ -206,26 +206,28 @@ check("Arc Warden clone keeps boss gating", function()
 	local calls = {}
 	local S = {run = {encounter = "combat_7_clockwerk_automaton", objectives = {Survive = false}}}
 	local env = {
-		rd = {shared = S}, hb = {clone_micro_t = -99, arc_warden_micro_clone = function(_, ctx) return ctx end},
+		rd = {shared = S}, hb = {clone_micro_t = -99, summon_micro_t = -99, arc_warden_micro_clone = function(_, ctx) return ctx end},
+		golem = {}, Players = {GetLocal = function() return "player" end},
 		GameRules = {GetGameTime = function() return 10 end}, Entities = {Contains = yes},
-		NPC = {GetUnitName = function() return "npc_dota_hero_arc_warden" end},
-		Entity = {GetAbsOrigin = function() return vec(0, 0) end},
-		fight = {enemies = function() return {} end, pick_summon_focus = function() end,
+		NPC = {GetUnitName = function() return "npc_dota_hero_arc_warden" end, GetMana = function() return 100 end, GetMaxMana = function() return 100 end},
+		Entity = {GetAbsOrigin = function() return vec(0, 0) end, IsAlive = yes, GetHealth = function() return 100 end, GetMaxHealth = function() return 100 end},
+		fight = {enemies = function() return {} end, pick_summon_focus = function() end, summon_ui = {enable = toggle(true)},
 			context = function() return {} end,
 			set_combo_boss = function(ctx, cached, objective, room) calls[#calls + 1] = {objective, room} ctx.boss_fight = true end},
 	}
-	fragment("function fight.aw_clone_tick(", "function hb.aw_safe_spawn_pos(", env)
-	local ctx = env.fight.aw_clone_tick("hero", "dc_selfplay", false, yes, yes)
+	env.fight.micro_summons = function(h, ctx) return env.hb.arc_warden_micro_clone(h, ctx) end
+	fragment("\tfunction fight.micro_summons_tick(", "\nend\n", env)
+	local ctx = env.fight.micro_summons_tick("hero", "dc_selfplay", false, nil, true, S.run, yes, yes)
 	assert(#calls == 0 and not ctx.boss_fight, "clone boss mode during Survive")
 	S.run.objectives = {DefeatBoss = false}
 	env.hb.aw_tick_t = nil
 	env.GameRules.GetGameTime = function() return 11 end
-	ctx = env.fight.aw_clone_tick("hero", "dc_selfplay", false, yes, yes)
+	ctx = env.fight.micro_summons_tick("hero", "dc_selfplay", false, nil, true, S.run, yes, yes)
 	assert(#calls == 1 and calls[1][1] == true and calls[1][2] == "combat_7_clockwerk_automaton" and ctx.boss_fight,
 		"clone lost boss mode with a pending boss objective")
 	S.run.in_airlock = true
 	env.GameRules.GetGameTime = function() return 12 end
-	ctx = env.fight.aw_clone_tick("hero", "dc_selfplay", false, yes, yes)
+	ctx = env.fight.micro_summons_tick("hero", "dc_selfplay", false, nil, true, S.run, yes, yes)
 	assert(#calls == 1 and not ctx.boss_fight, "clone boss mode in the airlock")
 end)
 
@@ -234,26 +236,26 @@ check("Forge Spirits get Pilot orders only while Self-Play runs", function()
 		local orders = {}
 		local spirit = "spirit"
 		local env = {
-			st = {next_tick = 0, orders = {}, sp = nil}, ui = {enable = toggle(true), focus = toggle(2), evade = toggle(false)},
-			os = {clock = function() return 5 end}, Engine = {GetLevelNameShort = function() return "camp" end},
-			PAGES = {main = {}, find = function() return toggle(sp) end}, shared = {globe_active = no},
-			Heroes = {GetLocal = function() return "hero" end}, Players = {GetLocal = function() return "player" end},
-			Player = {GetPlayerID = zero, AttackTarget = function(_, u, target) orders[#orders + 1] = {u, target} end},
-			Entity = {IsAlive = yes, GetAbsOrigin = function(u) return u == spirit and setmetatable({x = 100, y = 0},
-				{__sub = function(a, b) return {Length2D = function() return d2(a.x, a.y, b.x, b.y) end} end})
-				or setmetatable({x = 0, y = 0}, {__sub = function(a, b) return {Length2D = function() return d2(a.x, a.y, b.x, b.y) end} end}) end,
-				GetIndex = function() return 7 end},
-			NPC = {MoveTo = function() end},
-			my_units = function() return {spirit} end, captain = no, hero_focus = no,
-			minions = {evade = no}, LEASH = 1200, SEARCH = 900, NEAR = 700, FOLLOW = 400, TAG = "dc_minions",
-			fight = {nothl_recent = no, enemies = function() return {{npc = "mob", x = 200, y = 0}} end,
-				dist = d2, nearest = function(_, _, list) return list[1] end},
+			hb = {summon_micro_t = -99, summon_target = {}}, golem = {is = no, refresh = function() end, reset = function() end},
+			GameRules = {GetGameTime = function() return 5 end}, Players = {GetLocal = function() return "player" end},
+			Player = {GetPlayerID = zero, AttackTarget = function(_, u, target) orders[#orders + 1] = {u, target} return true end},
+			Entity = {GetAbsOrigin = function(u) return u == spirit and vec(100, 0) or vec(0, 0) end, GetIndex = function(u) return u == spirit and 7 or 8 end},
+			NPC = {GetUnitName = function(u) return u == spirit and "npc_dota_invoker_forged_spirit" or "npc_dota_hero_invoker" end, IsAttacking = no, IsIllusion = no},
+			origin = function(u) return u == spirit and 100 or 0, 0 end, dist = d2, spear_victim = function() end,
+			fight = {world = function() return {"hero", spirit} end, is_my_summon = function(_, u) return u == spirit end,
+				enemies = function() return {{npc = "mob", x = 200, y = 0}} end, summon_ui = {enable = toggle(true), focus = toggle(0)},
+				pick_summon_focus = function(_, _, list) return list[1] end, spear_focus = function() end},
 		}
-		fragment("function minions.OnUpdate()", "function minions.OnPrepareUnitOrders(", env)
-		env.minions.OnUpdate()
-		return orders
+		fragment("\tfunction fight.micro_summons(hero, ctx)", "\tfunction fight.micro_summons_tick(", env)
+		local i = assert(src:find("\tif not run.on or not in_mode() then", 1, true), "Self-Play gate")
+		local first = src:find("fight.micro_summons_tick(hero, TAG", 1, true)
+		local again = first and src:find("fight.micro_summons_tick(hero, TAG", first + 1, true)
+		local owner_ok = first ~= nil and again == nil and first > i and not src:find("function minions.OnUpdate", 1, true)
+		if sp and owner_ok then env.fight.micro_summons("hero", {player = "player", units = {}, tag = "dc_selfplay"}) end
+		return orders, owner_ok
 	end
-	assert(#tick(false) == 0, "Pilot ordered summons with Self-Play off; the summons controller only runs inside Self-Play")
+	local off, owner_ok = tick(false)
+	assert(#off == 0 and owner_ok, "Pilot ordered summons with Self-Play off; the summons controller only runs inside Self-Play")
 	local on = tick(true)
 	assert(#on == 1 and on[1][1] == "spirit" and on[1][2] == "mob", "control: Self-Play on must command Forge Spirits")
 end)

@@ -375,6 +375,7 @@ function spot.boss_swing(hero, u, t, point)
 	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, u.npc)
 	if issued ~= true or redirected then return false end
 	run.swing = {target = u.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, u.npc) + point + 0.05}
+	ext.swing_note(hero, u.npc, t)
 	run.last_shot, run.spot, run.mv = t, nil, nil
 	return true
 end
@@ -460,6 +461,7 @@ function spot.wave_recover(hero, units, pos, target, t, hp, press, standing, swi
 	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, hit.npc)
 	if issued ~= true or redirected then return false end
 	run.swing = {target = hit.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, hit.npc) + attack_point(hero) + 0.05}
+	ext.swing_note(hero, hit.npc, t)
 	run.last_shot, run.spot, run.mv, run.focus = t, nil, nil, hit.npc
 	set_task("fight", "resume")
 	return true

@@ -1,4 +1,5 @@
 fight._reset_brains = function()
+	fight.meteor, fight.meteor_watch = nil, nil
 	inv_reset_mem(0)
 	bex_mem.last_seen, bex_mem.engorge_spit_at, bex_mem.shriek_t, bex_mem.shriek_dx, bex_mem.shriek_dy, bex_mem.shriek_mass = 0, 0, 0, 0, 0, false
 	shell_mem.self_at, shell_mem.ally, shell_mem.last_seen = -99, {}, 0
@@ -6,7 +7,7 @@ end
 
 function fight.refresh_followup(ctx, ab)
 	if not ctx then return true end
-	if ctx.allow_spell and not ctx.allow_spell(ab) then return false end
+	if ctx.enabled and not ctx.enabled(ab) then return false end
 	if ctx.boss_fight and not fight.boss_available(ctx.boss_u) then return false end
 	if not ctx.refresh_boss then return true end
 	if ctx.free_window then return false end

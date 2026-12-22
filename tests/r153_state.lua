@@ -92,7 +92,7 @@ bspot.boss_context(c4, true, 0.4)
 assert(c4.boss_fight == nil and not c4.boss_uptime, "survive stage skips the boss context")
 
 local seen
-local ac = fragment("	local function attack_cast(cap)", "	local spa, point = attack_interval(hero), attack_point(hero)", {
+local ac = fragment("	local function attack_cast(cap, tide, volley, ready_now)", "	local spa, point = attack_interval(hero), attack_point(hero)", {
 	kiting_now = false, cast_max_cp = 0.3, snap_physical = false, target = nil, hp = 1, exit_rush = false, trapped = false,
 	shared = {}, spot = {active = false, point_hazard = zero}, run = {anim = {t = 10}}, now = function() return 10.2 end,
 	hx = 0, hy = 0, hero = hero, units = {{}}, t = 10.2, attack_interval = function() return 1.0 end, pos = pt(0, 0), ranged = true,

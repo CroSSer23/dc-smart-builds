@@ -115,6 +115,7 @@ local function selfplay_on_update_body()
 		run._is_hoodwink = hkl:find("hoodwink", 1, true) ~= nil
 		run._is_snapfire = hkl:find("snapfire", 1, true) ~= nil
 	end
+	if fight.meteor_watch then fight.observe_meteor(hero, t, function(_, _, msg) log("meteor_result", msg) end) end
 	if t < (run.manual_until or 0) or shared.player_driving(hero, t) then
 		fight.void_phase = nil
 		if run._dodger and run._dodger.running then run._dodger.reset() run._was_dc_dodge = false end
@@ -123,6 +124,7 @@ local function selfplay_on_update_body()
 		set_task("dodge_manual")
 		return
 	end
+	ext.book_probe(hero, t)
 	if t >= (run.next_think or 0) and (not run._was_dc_dodge or os.clock() >= (run._obj_hud_next or 0)) then
 		run.hud_polled = t
 		read_hud()
@@ -200,6 +202,10 @@ local function selfplay_on_update_body()
 		run.next_think, run.next_order = t, t
 		set_task("dodge", "box_cyclone")
 		return
+	end
+	if not combo_held() and ui.fight:Get() and not run.in_airlock then
+		fight.micro_summons_tick(hero, TAG, false, shared.danger_at, ui.items:Get() and not run.minigame and not run.in_vestibule, run,
+			PILOT.spell_ok, PILOT.brain_item_ok)
 	end
 	ext.pt_tick(hero)
 	if alive and not globe and not wheels and not combo_held() then
@@ -293,8 +299,8 @@ local function selfplay_on_update_body()
 						run.next_dodge_cast = t + 0.25
 					end
 					if run._is_cm and dd.issued_step and not fight.cm_field_active(hero) then fight.cm_clear_field(t, true) end
-					local shot_out = dd.issued_step and dd.step_dest and ext.kisses_stop(hero, t)
-					if shot_out then
+					local shot_out = run._is_snapfire and run.kisses_at and dd.issued_step and ext.kisses_stop(hero, t)
+					if shot_out and dd.step_dest then
 						order(dd.step_order or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dd.step_dest, nil, true)
 					end
 					ext.dodge_step(t, dd.issued_step)
@@ -322,9 +328,6 @@ local function selfplay_on_update_body()
 				elseif dd.last_reason == "disabled" and ext.control_locked(hero) then
 					run.swing, run.last_move, run.cog_chase = nil, nil, nil
 					run.next_think = t
-					if fight.aw_clone_tick and not run.in_airlock and ui.fight:Get() then
-						fight.aw_clone_tick(hero, TAG, ext.enabled(), PILOT.spell_ok, PILOT.brain_item_ok)
-					end
 					set_task("dodge", "control")
 					return
 				elseif run._was_dc_dodge then
@@ -336,9 +339,9 @@ local function selfplay_on_update_body()
 		if not yld and ui.fight:Get() and not run.in_airlock and not run.dialog then
 			if (ui.ported_extra == nil or ui.ported_extra:Get()) then
 				ext.abyss_step(hero, t, false)
-				if ext.kisses_step(hero, t) then return end
 			end
 		end
+		if run._is_snapfire and run.kisses_at and ext.kisses_step(hero, t, run.in_airlock or backstage_open() or not ui.fight:Get()) then return end
 		if not yld and ui.fight:Get() and not run.in_airlock and not run.dialog then
 			if fight.hw_charge(hero, t, TAG, spell_user_enabled, shared.danger_at) then return end
 			if fight.sniper_recheck(hero, t, TAG) then
@@ -370,9 +373,6 @@ local function selfplay_on_update_body()
 	end
 	if alive and not globe and not wheels and not combo_held() and ui.fight:Get() and t >= (run.next_order or 0) and not PILOT.yielding(t)
 		and NPC.GetUnitName(hero):find("crystal_maiden", 1, true) and ui.exp_tactics:Get() and plates.cm_cycle(hero, t) then return end
-	if fight.aw_clone_tick and not globe and not run.in_airlock and not combo_held() and ui.fight:Get() then
-		fight.aw_clone_tick(hero, TAG, ext.enabled(), PILOT.spell_ok, PILOT.brain_item_ok)
-	end
 	if fight.meteor_wait(hero, t) and not (run.in_airlock or backstage_open()) then shared.boss_active_at = os.clock() return end
 	if t < run.next_think then return end
 	run.next_think = t + 0.1
