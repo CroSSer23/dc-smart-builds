@@ -335,8 +335,10 @@ function H.on_modifier_create(npc, mod, updating)
 		t0 = t, t_hit = has_die and t_hit or 0, t_exp = exp,
 
 		acid_pool = rule.pat == "cosmic_jelly_acid_pool",
-		label = rule.pat == "cosmic_jelly_acid_pool" and rule.pat or short_label(mn), ability_name = rule.ability,
+		guarded = rule.acid or rule.time_field, acid=rule.acid,time_field=rule.time_field,
+		label = rule.time_field and "time_zone" or rule.pat == "cosmic_jelly_acid_pool" and rule.pat or short_label(mn), ability_name = rule.ability,
 		source_idx = caster and Entity.GetIndex(caster) or nil,
 	}
+	if rule.acid then H.escape.pool(active,active[id]) end
 end
 

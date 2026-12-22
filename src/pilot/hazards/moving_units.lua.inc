@@ -9,10 +9,17 @@ local function update_moving_units(t)
 			local ok_p, p = pcall(Entity.GetAbsOrigin, ent)
 			if ok_p and p then
 				local dt = t - (m.pt or t)
-				if dt >= 0.04 then
+				local riding=m.spec.unicycle and NPC.HasModifier(ent,"modifier_dark_carnival_cogliacci_unicycle_move")
+				if m.spec.unicycle then
+					if riding then H.escape.ride(active,m,p,t,ent_forward(ent))
+					else m.ride,m.vx,m.vy=nil,0,0 end
+					m.px,m.py,m.pt=p.x,p.y,t
+				elseif dt >= 0.04 then
 					local vx = (p.x - m.px) / dt
 					local vy = (p.y - m.py) / dt
-					if vx * vx + vy * vy < 3000 * 3000 then
+					if m.spec.ground_only then
+						m.airborne=H.escape.ball_landing(m,p,hero_z,t,dt,vx,vy)
+					elseif vx * vx + vy * vy < 3000 * 3000 then
 						m.vx = m.vx * 0.35 + vx * 0.65
 						m.vy = m.vy * 0.35 + vy * 0.65
 					else
@@ -22,25 +29,24 @@ local function update_moving_units(t)
 				end
 				local sp = m.spec
 				local spd2 = m.vx * m.vx + m.vy * m.vy
-				local suppress = false
+				local suppress = ((sp.spire or sp.frost_aura) and not H.lich_shield(ent))
+				or (sp.unicycle and not riding)
 				if sp.ground_only then
-
-					local z = p.z or 0
-					if math.abs(z-hero_z) > 70 or spd2 < 100^2 then
-						m.ground_since = nil
-					elseif not m.ground_since or math.abs(z-m.ground_z) > 12 then
-						m.ground_since, m.ground_z = t,z
-					end
-					suppress = not m.ground_since or t-m.ground_since < 0.22
+					suppress = not m.ground_since or spd2<100^2 or math.abs((p.z or 0)-hero_z)>38
+						or t-m.ground_since < (spd2>=300^2 and 0.085 or 0.22)
 				end
-
 				if sp.move_min and spd2 < (sp.move_min * sp.move_min) then
 					suppress = true
 				end
 				if suppress then
-					active[id] = nil
+					local falling=m.airborne
+					if falling and t<falling.t_exp and t>=falling.t0 then
+						falling.id,falling.source_idx=id,idx
+						active[id]=falling
+					else
+						active[id]=nil
+					end
 				elseif sp.watch then
-
 					local fx,fy,known=ent_forward(ent)
 					active[id]={id=id,layer="unit",sh=known and "capsule" or "zone",
 						static_beam=true,ux=fx,uy=fy,dist=sp.d,w=sp.r,r=sp.r,
@@ -57,7 +63,8 @@ local function update_moving_units(t)
 						r = sp.r or 180,
 						src_ent = ent,
 						t0 = t, t_hit = 0, t_exp = t + 0.5,
-						label = short_label(m.name), bounce = sp.ground_only,
+						unicycle=sp.unicycle,label = sp.unicycle and "cog_unicycle" or (sp.spire or sp.frost_aura) and "lich_frost_shield" or short_label(m.name), bounce = sp.ground_only,
+						spire=sp.spire, frost_aura=sp.frost_aura, source_idx=idx, guarded=sp.spire or sp.frost_aura or sp.ground_only or sp.unicycle, roshan_body=sp.roshan_body,
 						ability_name = sp.ability, roshan = m.name == "npc_dota_cosmic_roshan",
 					}
 				end
@@ -160,6 +167,8 @@ function H.tick(hero)
 
 	if shared.in_airlock then
 		recent_adaptive=nil
+		if next(H.fire_tracks) then H.fire_tracks={} end
+		if next(H.leaps) then H.leaps={} end
 		H.chain_hold, H.gaze_at, H.gaze_source = nil, nil, nil
 		if next(active) ~= nil then
 			active = {}
@@ -178,7 +187,17 @@ function H.tick(hero)
 	update_moving_units(t)
 
 	for id, hz in pairs(active) do
-		if hz.layer=="song" then
+		if hz.siphon or hz.kidnap then
+			local src=hz.src_ent
+			local p=Entity.IsEntity(src) and Entity.IsAlive(src) and not is_ally_npc(src) and Entity.GetAbsOrigin(src)
+			if not p or (hz.siphon and (not Entity.IsAlive(hero) or (p.x-hero_x)^2+(p.y-hero_y)^2>680^2)) then
+				active[id]=nil
+			else
+				hz.x,hz.y,hz.z=p.x,p.y,p.z
+				if hz.kidnap then hz.t0=t end
+			end
+		elseif hz.slide then H.track_slide(hz,t)
+		elseif hz.layer=="song" then
 			if Entity.IsEntity(hz.src_ent) and Entity.IsAlive(hz.src_ent) and not Entity.IsDormant(hz.src_ent) then
 				local p=Entity.GetAbsOrigin(hz.src_ent)
 				if p then hz.x,hz.y,hz.z=p.x,p.y,p.z end
@@ -203,6 +222,9 @@ function H.tick(hero)
 	if t >= next_scan_t then
 		next_scan_t = t + 0.05
 		scan_casts_and_units(hero, t)
+		for id,trail in pairs(H.fire_tracks) do
+			if t<trail.last or t-trail.last>4 then H.fire_tracks[id]=nil end
+		end
 	end
 
 	rebuild_dense(t)
@@ -341,6 +363,14 @@ end
 
 function H.hurt_hooks(data, name, t)
 	local src = data.source
+	if name=="dark_carnival_primal_beast_pulverize" and safe_uname(src)=="npc_dota_creature_primal_beast"
+		and not is_ally_npc(src) and Entity.IsAlive(src) and NPC.IsChannellingAbility(src) then
+		local p=Entity.GetAbsOrigin(src)
+		local idx=Entity.GetIndex(src)
+		if p and H.escape.pulverize(active,src,idx,p,t,true) then
+			active["grab:"..idx].slam_at=t
+		end
+	end
 	if not (src and Entity.IsEntity(src) and Entity.IsAlive(src) and not is_ally_npc(src) and Entity.IsAlive(hero_ref)) then return end
 	if name == "dark_carnival_cogliacci_wheel_of_wonder" or name == "dark_carnival_cogliacci_bounce_attack" then
 		local p = Entity.GetAbsOrigin(src)
@@ -417,6 +447,7 @@ function H.reset()
 	H.cov = {seen = 0, late = 0, unseen = 0, by = {}}
 	H.series = {}
 	H.infest_zones, H.infest_gen, H.infest_next = nil, nil, nil
+	H.leaps, H.fire_tracks = {}, {}
 end
 
 H.WHEEL_PAD = 34

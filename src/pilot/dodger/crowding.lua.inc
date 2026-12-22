@@ -106,24 +106,6 @@ local function segment_bodyblocked(hx, hy, cx, cy, hero_hull, blockers)
 	return false
 end
 
-local function crossing_cost(blockers, x, y, dx, dy, walk, delay, hull)
-	if not blockers or walk < 0.04 or delay >= 0.45 then return 0 end
-	local stop = math.min(walk, 0.45 - delay)
-	for i = 1, #blockers do
-		local b = blockers[i]
-		if b.vx * b.vx + b.vy * b.vy > 80 ^ 2 then
-			local rx, ry = b.x - x + b.vx * delay, b.y - y + b.vy * delay
-			local vx, vy = b.vx - dx / walk, b.vy - dy / walk
-			local tc = -(rx * vx + ry * vy) / math.max(1, vx * vx + vy * vy)
-			if tc > 0 then
-				tc = math.min(stop, tc)
-				if (rx + tc * vx) ^ 2 + (ry + tc * vy) ^ 2 < (hull + b.r + 8) ^ 2 then return 1250 end
-			end
-		end
-	end
-	return 0
-end
-
 local function nearest_spotlight(hx, hy)
 	local szs = HAZ.safe_zones and HAZ.safe_zones() or nil
 	if not (szs and #szs > 0) then return nil, 99999 end
@@ -155,92 +137,5 @@ local function light_core(sz,hero)
 	end
 	if hp>=0.58 and (sz.vx or 0)^2+(sz.vy or 0)^2<=45^2 then return math.max(45,(sz.r or 305)-math.max(92,(NPC.GetHullRadius(hero) or 24)+68)) end
 	return math.max(45,math.min(100,(sz.r or 305)*0.32))
-end
-
-local function spotlight_lead(sz)
-	local sr = math.max(65, (sz.r or 305) - 54)
-	local ox, oy = (sz.vx or 0) * 0.28, (sz.vy or 0) * 0.28
-	local ol = math.sqrt(ox * ox + oy * oy)
-	local cap = sr * 0.42
-	if ol > cap and ol > 0.001 then
-		ox, oy = ox * (cap / ol), oy * (cap / ol)
-	end
-	return sz.x + ox, sz.y + oy, sr
-end
-
-local function pugna_gaps(add,hx,hy,hull,t,pri)
-	local waves = {}
-	for _,h in ipairs(HAZ.active_list()) do
-		if h.pugna_ray then
-			local wave
-			for _,g in ipairs(waves) do
-				if math.abs(g.t-h.launch)<0.20 and (g.x-h.ox)^2+(g.y-h.oy)^2<100^2 then wave=g; break end
-			end
-			if not wave then
-				wave={x=h.ox,y=h.oy,t=h.launch,w=h.w,speed=h.spd}
-				waves[#waves+1]=wave
-			end
-			wave[#wave+1]=math.atan(h.uy,h.ux)
-		end
-	end
-
-	local count=#waves
-	local sampled_x,sampled_y
-	for i=1,count do
-		local a=waves[i]
-		for k=i+1,count do
-			local b=waves[k]
-			if (a.x-b.x)^2+(a.y-b.y)^2<48^2 and math.abs(a.t-b.t)<1.9 then
-				local pair={x=a.x,y=a.y,t=math.min(a.t,b.t),w=math.max(a.w,b.w),speed=a.speed,pair=true}
-				for _,angle in ipairs(a) do pair[#pair+1]=angle end
-				for _,angle in ipairs(b) do pair[#pair+1]=angle end
-				waves[#waves+1]=pair
-			end
-		end
-	end
-	for _,g in ipairs(waves) do
-		local dx,dy=hx-g.x,hy-g.y
-		local d=math.sqrt(dx*dx+dy*dy)
-		if #g>=2 and (t-g.t)*g.speed<d+g.w+hull+90 then
-			table.sort(g)
-			if d>1 and not g.pair and (g.x~=sampled_x or g.y~=sampled_y) then
-				sampled_x,sampled_y=g.x,g.y
-				for _,side in ipairs({-1,1}) do
-					for _,step in ipairs({90,165,255}) do
-						add(hx-side*step*dy/d,hy+side*step*dx/d,260)
-					end
-				end
-				for _,dr in ipairs({-240,-110,120,320}) do
-					add(hx+dr*dx/d,hy+dr*dy/d,100)
-				end
-			end
-			for i,a in ipairs(g) do
-				local b=g[i+1] or g[1]+2*math.pi
-				local half=math.min(math.pi/2,(b-a)/2)
-				if g.pair and half>0.15 then
-					local mid=(a+b)/2
-					local r=math.max(d,(g.w+hull+31)/math.sin(half))
-					local x,y=g.x+r*math.cos(mid),g.y+r*math.sin(mid)
-					if (x-hx)^2+(y-hy)^2<=650^2 then add(x,y,940) end
-				elseif not g.pair and half>0.08 then
-					local clear=g.w+hull+18
-					local r=math.max(d,(clear+36)/math.sin(half))
-					if pri.pugna_warning then r=math.max(r,pri.r+hull+54) end
-					local mid=(a+b)/2
-					local bearing=math.atan(dy,dx)
-					local delta=math.atan(math.sin(bearing-mid),math.cos(bearing-mid))
-					local slack=math.max(0,(b-a)/2-math.asin((clear+34)/r))
-					local near=mid+math.max(-slack,math.min(slack,delta))
-					for _,angle in ipairs({mid,near}) do
-						local x,y=g.x+r*math.cos(angle),g.y+r*math.sin(angle)
-						if (x-hx)^2+(y-hy)^2<=700^2 then
-							add(x,y,880)
-							add(x+240*math.cos(angle),y+240*math.sin(angle),320)
-						end
-					end
-				end
-			end
-		end
-	end
 end
 

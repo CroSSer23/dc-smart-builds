@@ -2,7 +2,9 @@ local function scan_casts_and_units(hero, t)
 	if not (hero and Entity.IsEntity(hero)) then return end
 	local ok_hp, hpos = pcall(Entity.GetAbsOrigin, hero)
 	if not (ok_hp and hpos) then return end
-	local scan_range = tostring(shared.boss_active_name or ""):find("morphling",1,true) and 3200 or 1850
+	local boss=tostring(shared.boss_active_name or "").." "..tostring(shared.run_stage or "")
+	local lich_room=boss:find("lich_automaton",1,true)
+	local scan_range = (lich_room or boss:find("primal_beast",1,true) or boss:find("morphling",1,true) or boss:find("tidehunter",1,true)) and 3300 or 1850
 	local ok_n, npcs = pcall(NPCs.InRadius, hpos, scan_range, hero_team or 2, Enum.TeamType.TEAM_ENEMY)
 	if not (ok_n and type(npcs)=="table") then npcs={} end
 	if #npcs > 0 then scanned_live = true end
@@ -11,14 +13,23 @@ local function scan_casts_and_units(hero, t)
 		local npc = npcs[i]
 		if npc and Entity.IsEntity(npc) and Entity.IsAlive(npc) and not Entity.IsDormant(npc) then
 			local idx = Entity.GetIndex(npc)
-			if not moving_ents[idx] then
+			local moving=moving_ents[idx]
+			if not moving or moving.ent~=npc then
+				if moving then moving_ents[idx],active["unit:"..idx]=nil,nil end
 				local _, sp = match_moving_spec(npc)
-				if sp then register_moving_ent(npc) end
+				if sp then register_moving_ent(npc)
+				elseif lich_room and H.lich_shield(npc) then register_moving_ent(npc,true) end
 			end
 			local ok_p, np = pcall(Entity.GetAbsOrigin, npc)
 			if ok_p and np then
 				local cast_hit = false
 				local un_s = safe_uname(npc)
+				H.elite_fire(npc,idx,np,t)
+				local wounds
+				if un_s=="npc_dota_tidehunter_automaton" then H.tide_slide(npc,idx,np,t,false) end
+				if un_s=="npc_dota_morphling_automaton" and NPC.HasModifier(npc,"modifier_dark_carnival_morphling_automaton_freezing_field") then
+					cast_hit=H.morph_field(npc,idx,np,t)
+				end
 				H.precaution(hero, npc, idx, np, un_s, hpos, t, npcs)
 				local slots = slot_abilities(npc, t)
 				for si = 1, #slots do
@@ -28,6 +39,7 @@ local function scan_casts_and_units(hero, t)
 						local ok_ch, in_ch = pcall(Ability.IsChannelling, ab)
 						if (ok_ph and in_ph) or (ok_ch and in_ch) then
 							local ok_an, anm = pcall(Ability.GetName, ab)
+							if ok_an and anm==H.wounds then wounds=true end
 							local kv = ok_an and cast_spec(anm, ab)
 							if kv and register_cast_hazard(npc, idx, np, anm, kv, ok_ch and in_ch, t) then
 								cast_hit = true
@@ -37,6 +49,9 @@ local function scan_casts_and_units(hero, t)
 					end
 				end
 
+				if un_s=="npc_dota_life_stealer_automaton" and not is_ally_npc(npc) then
+					H.escape.leap(H,active,npc,idx,np,t,wounds)
+				end
 				if not cast_hit and un_s=="npc_dota_dark_carnival_whoopie_clown" then
 					local cid="cast:"..tostring(idx)
 					if active[cid] and active[cid].whoopie then active[cid]=nil end
@@ -96,35 +111,31 @@ local function scan_casts_and_units(hero, t)
 						t0 = prev and prev.t0 or t, t_hit = (prev and prev.t0 or t) + 1.25, t_exp = t + 0.35,
 						label = "mars_soldier_spear", ability_name="dark_carnival_morphling_automaton_mars_soldier_spear", source_idx=idx,
 					}
-				elseif un_s == "npc_dota_lich_automaton" or NPC.HasModifier(npc, "modifier_lich_frost_shield") or NPC.HasModifier(npc, "modifier_dark_carnival_lich_automaton_lich_frost_shield") then
-
-					if NPC.HasModifier(npc, "modifier_lich_frost_shield") or NPC.HasModifier(npc, "modifier_dark_carnival_lich_automaton_lich_frost_shield") then
-						local id = "aura:" .. tostring(idx)
-						active[id] = {
-							id = id, layer = "cast", sh = "zone",
-							t = TIER_HEAVY, dt = "magic", bkb = false, cc = false,
-							dmax = 275,
-							x = np.x, y = np.y, z = np.z or 0,
-							r = 415, src_ent = npc,
-							exact_tti = false,
-							t0 = t, t_hit = 0, t_exp = t + 0.35,
-							label = "lich_frost_shield", ability_name="dark_carnival_lich_automaton_lich_frost_shield", source_idx=idx,
-						}
+				elseif un_s=="npc_dota_dark_carnival_gaoler" and not cast_hit then
+					local id="cast:"..idx
+					if NPC.IsChannellingAbility(npc) and NPC.GetAbility(npc,"dark_carnival_gaoler_shock") then
+						H.escape.shock(active,npc,idx,np,t,true)
+					elseif active[id] and active[id].gaoler then
+						active[id]=nil
+					end
+				elseif un_s=="npc_dota_dark_carnival_bubble_frog" then
+					if not cast_hit then
+						if NPC.IsChannellingAbility(npc) then H.bubble_lane(npc,idx,np,t,true)
+						else active["bubble_lane:"..idx]=nil end
+					end
+				elseif un_s=="npc_dota_jester_archer" then
+					if not cast_hit then
+						if NPC.IsChannellingAbility(npc) then H.archer_lane(npc,idx,np,t,true)
+						else active["archer:"..idx]=nil end
 					end
 				elseif un_s == "npc_dota_creature_primal_beast" then
-
-					if NPC.HasModifier(npc, "modifier_primal_beast_trample") or NPC.HasModifier(npc, "modifier_dark_carnival_primal_beast_trample") then
-						local id = "aura:" .. tostring(idx)
-						active[id] = {
-							id = id, layer = "cast", sh = "zone",
-							t = TIER_HEAVY, dt = "magic", bkb = false, cc = false,
-							dmax = 510,
-							x = np.x, y = np.y, z = np.z or 0,
-							r = 340, src_ent = npc,
-							exact_tti = false,
-							t0 = t, t_hit = 0, t_exp = t + 0.35,
-							label = "primal_trample", ability_name="dark_carnival_primal_beast_trample", source_idx=idx,
-						}
+					H.onslaught(npc,idx,np,t)
+					H.escape.trample(active,npc,idx,np,t,false)
+					local grab=active["grab:"..idx]
+					if not (cast_hit and grab and grab.t0==t) then
+						local observed=grab and grab.src_ent==npc and grab.slam_at and t>=grab.slam_at
+							and t-grab.slam_at<=0.91 and NPC.IsChannellingAbility(npc)
+						H.escape.pulverize(active,npc,idx,np,t,observed)
 					end
 				end
 

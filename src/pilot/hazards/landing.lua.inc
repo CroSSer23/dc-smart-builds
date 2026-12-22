@@ -90,8 +90,9 @@ function H.on_particle_create(data)
 	active[id] = {
 		id = id, pt_idx = tostring(data.index), layer = "pt", sh = rule.sh,
 		ability_name = rule.ability,
-		guarded = rule.whip or rule.guarded, whip = rule.whip, series_end = series_end,
-		nether_pre = rule.nether_pre, pugna_warning = rule.pugna_warning, landing = rule.landing, wheel = (rule.sh == "wheel_proj") or (rule.wheel == true),
+		burn = rule.pat=="cogliacci_bounce_burn", acid=rule.acid,
+		guarded = rule.whip or rule.guarded or rule.pat=="cogliacci_bounce_burn", whip = rule.whip, series_end = series_end,
+		icicle_warning=rule.icicle_warning, nether_pre = rule.nether_pre, pugna_warning = rule.pugna_warning, landing = rule.landing, wheel = (rule.sh == "wheel_proj") or (rule.wheel == true),
 		t = is_cog_marker and TIER_LETHAL or rule.t, dt = rule.dt or "magic",
 		bkb = rule.bkb == true, cc = is_cog_marker or (rule.cc == true),
 		dmax = is_cog_marker and 2500 or (rule.dmax or 800),
@@ -256,6 +257,7 @@ local function on_pt_cp(data)
 
 	if cp == (hz.cp_pos or 0) then
 		hz.x, hz.y, hz.z = p.x, p.y, p.z or hz.z or 0
+		if hz.acid then H.escape.pool(active,hz) end
 		if hz.nether_pre then merge_blast(hz) end
 
 		if hz.merge_calldown then

@@ -58,6 +58,20 @@ function H.on_npc_dying(npc)
 	local ok_i, idx = pcall(Entity.GetIndex, npc)
 	if not (ok_i and idx) then return end
 	elite_death(npc, idx)
+	if safe_uname(npc)=="npc_dota_dark_carnival_cosmic_jelly" and not is_ally_npc(npc) then
+		local ok,p=pcall(Entity.GetAbsOrigin,npc)
+		if ok and p then
+			local got,ab=pcall(NPC.GetAbility,npc,"dark_carnival_cosmic_jelly_acid_burst")
+			local radius,delay
+			if got and ab then
+				local read,v=pcall(Ability.GetLevelSpecialValueFor,ab,"radius")
+				if read then radius=v end
+				read,v=pcall(Ability.GetLevelSpecialValueFor,ab,"min_delay_time")
+				if read then delay=v end
+			end
+			H.escape.jelly(active,idx,p,gt_now(),radius,delay)
+		end
+	end
 	moving_ents[idx] = nil
 	active["unit:" .. tostring(idx)] = nil
 	active["aura:" .. tostring(idx)] = nil
@@ -135,25 +149,10 @@ function H.kidnap_reach(hero, npc, idx, p, hpos, t, npcs)
 		active[key] = h
 	end
 	if not h.sample then h.vx, h.vy, h.sx, h.sy, h.sample = 0, 0, p.x, p.y, t
-	else H.sample_motion(h, p, t) end
+	else H.escape.sample_motion(h, p, t) end
 	h.sh, h.lead, h.t0 = "moving_unit", 0.34, t
 	h.r = melee and 348 or 288
 	h.x, h.y, h.z, h.t_exp = p.x, p.y, p.z or 0, t + 0.17
-end
-
-function H.sample_motion(h, p, t)
-	local dt = t - h.sample
-	if (h.trample or h.pulverize or h.kidnap) and dt < 0.105 and p.x == h.sx and p.y == h.sy then return end
-	if dt >= 0.033 then
-		local vx, vy = (p.x - h.sx) / dt, (p.y - h.sy) / dt
-		local speed2 = vx * vx + vy * vy
-		if dt > 0.22 or speed2 > 850 ^ 2 or speed2 < 45 ^ 2 then
-			vx, vy = 0, 0
-		elseif h.vx * vx + h.vy * vy > 0 then
-			vx, vy = 0.75 * vx + 0.25 * h.vx, 0.75 * vy + 0.25 * h.vy
-		end
-		h.vx, h.vy, h.sx, h.sy, h.sample = vx, vy, p.x, p.y, t
-	end
 end
 
 function H.siphon(src, idx, p, t, hit)

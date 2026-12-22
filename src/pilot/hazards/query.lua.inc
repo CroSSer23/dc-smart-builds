@@ -23,7 +23,7 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 			if (not filter_fn) or filter_fn(hz, tti) then
 				count = count + 1
 				if not hz.precaution then prec_only = false end
-				if H.escape_urgent(hz) then escape = hz end
+				if H.escape.urgent(hz) then escape = hz end
 
 				if (hz.acid_pool or hz.roshan or hz.label=="gaoler_shock")
 					and (not live_area or (hz.r or 0) > (live_area.r or 0)) then live_area=hz end
@@ -86,17 +86,6 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 	}
 end
 
-function H.escape_urgent(h)
-	return h and (h.smash_ready or h.ice_aim or h.frog_fan or h.landing=="frog" or h.frost_aura or h.finale_center or h.siphon_reach or h.siphon or h.kidnap or h.swipe_reach or h.trample or h.pulverize or h.kick or h.flop_ready or h.flop or h.volley or h.burn or h.bounce or h.hammer or h.lob or h.acid or h.gaoler or h.flame or h.time_field)
-end
-
-function H.escape_cleave(h)
-	return h and h.sh=="cone" and (h.label=="cleave_warning" or h.cleave_ready
-		or h.ability_name=="dark_carnival_sven_automaton_cleaving_strike"
-		or h.ability_name=="dark_carnival_life_stealer_automaton_swipe"
-		or h.ability_name=="dark_carnival_frog_shaman_swing")
-end
-
 local function clip_axis(p,v,r,lo,hi)
 	if math.abs(v)<0.0001 then
 		if math.abs(p)<=r then return lo,hi end
@@ -107,7 +96,8 @@ local function clip_axis(p,v,r,lo,hi)
 	if lo<=hi then return lo,hi end
 end
 
-local function phase_contact(h,x,y,vx,vy,radius,duration,growth)
+local function phase_contact(h,x,y,vx,vy,radius,duration,growth,cap)
+	if cap then return ball_contact(x,y,vx,vy,radius,duration,cap) end
 	if not h.depth then return contact(x,y,vx,vy,radius,duration,growth) end
 	local ux,uy=h.ux,h.uy
 	local a,b=clip_axis(x*ux+y*uy,vx*ux+vy*uy,radius-h.w+h.depth,0,duration)
@@ -117,22 +107,25 @@ end
 local function moving_contact_at(h, x, y, dx, dy, vx, vy, age, radius, life, turn, walk, settle)
 	if life <= 0 then return nil end
 	local rx, ry = x - h.x - vx*age, y - h.y - vy*age
-	local growth
-	if h.ew then
+	local growth,cap
+	if h.rolling then
+		growth,cap=25,radius+math.max(0,320-(h.r or 220))
+		radius=radius+age*growth
+	elseif h.ew then
 		growth=(h.ew-h.w)*h.spd/(h.range or h.dist)
 		radius=radius-h.w+H.line_radius(h,h.spd*age)
 	end
-	local hit = phase_contact(h,rx,ry,-vx,-vy,radius,math.min(turn,life),growth)
+	local hit = phase_contact(h,rx,ry,-vx,-vy,radius,math.min(turn,life),growth,cap)
 	if hit then return hit end
 	if life <= turn then return nil end
 	rx, ry = rx - vx*turn, ry - vy*turn
 	if walk > 0 then
-		hit = phase_contact(h,rx,ry,dx/walk-vx,dy/walk-vy,radius+(growth or 0)*turn,math.min(walk,life-turn),growth)
+		hit = phase_contact(h,rx,ry,dx/walk-vx,dy/walk-vy,radius+(growth or 0)*turn,math.min(walk,life-turn),growth,cap)
 		if hit then return turn + hit end
 	end
 	local arrive = turn + walk
 	if life <= arrive then return nil end
-	hit = phase_contact(h,rx+dx-vx*walk,ry+dy-vy*walk,-vx,-vy,radius+(growth or 0)*arrive,math.min(settle,life-arrive),growth)
+	hit = phase_contact(h,rx+dx-vx*walk,ry+dy-vy*walk,-vx,-vy,radius+(growth or 0)*arrive,math.min(settle,life-arrive),growth,cap)
 	if hit then return arrive + hit end
 	return nil
 end
@@ -147,14 +140,21 @@ local function moving_contact(h, x, y, dx, dy, t, turn, walk, hull, lag)
 	local total_t = linear and ((h.dist or 1200) / math.max(1, speed)) or nil
 	local life = linear and (total_t - age) or math.max(0.5, h.lead or 0)
 	local settle = (linear and lag and lag > 0) and ((speed <= 500) and 1.35 or 0.90) or 0.50
-
-	if h.bounce and not linear then
-		life,settle = math.max(life,turn+walk+1.15),1.15
+	if h.rolling then
+		life=math.min(h.lead or 1.25, (h.t_exp or t+1.25)-t)
+		settle=life
 	end
-	if h.pugna_ray and lag then settle = 2.8 end
+	if h.bounce and not linear then
+		life=math.max(0,(h.lead or 0.85)-age)
+		settle=life
+	end
+	if h.hook then
+		settle=math.max(settle,math.min(2.4,life))
+		lag=math.max(lag or 0,0.12)
+	end
+	if h.radial_ray and lag then settle = 2.8 end
 	if h.depth then settle=2.0 end
-
-	if h.whoopie and h.layer=="cast" and t<h.launch then
+	if (h.slide or h.windup or (h.whoopie and h.layer=="cast")) and t<h.launch then
 		local delay=h.launch-t
 		local walked=math.min(walk,math.max(0,delay-turn))
 		local f=walk>0 and walked/walk or 0
@@ -166,15 +166,14 @@ local function moving_contact(h, x, y, dx, dy, t, turn, walk, hull, lag)
 		return nil
 	end
 	local hit = moving_contact_at(h, x, y, dx, dy, vx, vy, age, radius, life, turn, walk, settle)
-	if (h.pugna_ray or h.depth or h.ew) and lag and lag > 0 then
+	if (h.radial_ray or h.depth or h.ew or h.hook or h.rolling or h.bounce) and lag and lag > 0 then
 		local late = moving_contact_at(h,x,y,dx,dy,vx,vy,age,radius,life,turn+lag,walk,settle)
 		if late and (not hit or late<hit) then hit = late end
 	end
 	if linear and not h.wheel and lag and lag > 0 then
 		local lag_s = math.min(0.20, lag)
-
-		if h.pugna_ray then lag_s = math.max(lag_s,0.16) end
-		local age_back = math.max(h.pugna_ray and h.launch and h.launch-h.t0 or 0, age - lag_s)
+		if h.radial_ray then lag_s = math.max(lag_s,0.16) end
+		local age_back = math.max(h.radial_ray and h.launch and h.launch-h.t0 or 0, age - lag_s)
 		if age_back < age - 0.001 then
 			local hit_back = moving_contact_at(h, x, y, dx, dy, vx, vy, age_back, radius, total_t - age_back, turn, walk, settle)
 			if hit_back and (not hit or hit_back < hit) then hit = hit_back end
@@ -244,20 +243,25 @@ function H.wheel_impact(x,y,t,hull,vx,vy,horizon,delay,run,overlap)
 	return earliest,blade
 end
 
-function H.pugna_step_gap(x,y,dx,dy,t,turn,walk,hull,lag)
+function H.radial_step_gap(x,y,dx,dy,t,turn,walk,hull,lag,horizon)
+	horizon=horizon or 0.90
 	local best=1000
 	for _,h in ipairs(active_list) do
-		if h.pugna_ray then
+		if h.radial_ray then
 			local r=h.w+hull+18
 			local rx,ry=x-h.x,y-h.y
 			local side=rx*h.uy-ry*h.ux
 			local last=side+dx*h.uy-dy*h.ux
 			local reach=r+35
-			if math.min(side,last)<reach and math.max(side,last)>-reach then
+			local along=rx*h.ux+ry*h.uy-(t-h.t0)*h.spd
+			local finish=along+dx*h.ux+dy*h.uy
+			if math.min(side,last)<reach and math.max(side,last)>-reach
+				and math.min(along,finish)<reach+horizon*h.spd
+				and math.max(along,finish)>-reach-0.16*h.spd then
 				for i=1,3 do
 					local age=t-h.t0
-					if i==3 then age=math.max(h.launch-h.t0,age-0.16) end
-					local life=math.min(0.9,h.dist/h.spd-age)
+					if i==3 then age=math.max((h.launch or h.t0)-h.t0,age-0.16) end
+					local life=math.min(horizon,h.dist/h.spd-age)
 					if life>0 then
 						local d2=wheel_path(x-h.x-h.vx*age,y-h.y-h.vy*age,h.vx,h.vy,dx,dy,r,
 							life,turn+(i==2 and lag or 0),walk,life)
@@ -270,51 +274,97 @@ function H.pugna_step_gap(x,y,dx,dy,t,turn,walk,hull,lag)
 	return best
 end
 
-local function wheel_contact(h,x,y,dx,dy,t,turn,walk,hull,lag,look)
+
+local function clip_time(lo,hi,offset,slope,upper)
+	if math.abs(slope)<1e-10 then
+		if offset>=0 and offset<=upper then return lo,hi end
+		return
+	end
+	local a,b=-offset/slope,(upper-offset)/slope
+	if slope<0 then a,b=b,a end
+	lo,hi=math.max(lo,a),math.min(hi,b)
+	if lo<=hi then return lo,hi end
+end
+
+
+local function wheel_interior(x,y,vx,vy,dx,dy,r,length2,turn,walk,lag,life)
+	local a,b=-(x*dx+y*dy)/length2,(vx*dx+vy*dy)/length2
+	local lo,hi=clip_time(math.max(0,turn),math.min(life,turn+walk+lag),a,b,1)
+	if not lo then return end
+	lo,hi=clip_time(lo,hi,-turn-a*walk,1-b*walk,lag)
+	if not lo then return end
+	local side,rate=x*dy-y*dx,vy*dx-vx*dy
+	local at=rate~=0 and math.max(lo,math.min(hi,-side/rate)) or lo
+	local d=side+rate*at
+	local d2=d*d/length2
+	if d2>r*r then return d2 end
+	local bound=r*math.sqrt(length2)
+	local start=side+rate*lo
+	if math.abs(start)<=bound or rate==0 then return d2,lo end
+	return d2,((start>0 and bound or -bound)-side)/rate
+end
+
+local function wheel_contact(h,x,y,dx,dy,t,turn,walk,hull,lag,look,transit)
 	local age = math.max(0,t-h.t0)
 	local life = h.dist/h.spd-age
 	if life <= 0 then return end
 	local rx,ry = x-h.x-h.vx*age,y-h.y-h.vy*age
 	local r = h.w+hull+H.WHEEL_PAD
 	local reach = r+H.WHEEL_GAP
-
 	local side = ry*h.ux-rx*h.uy
 	local last = side+dy*h.ux-dx*h.uy
 	if (side > reach and last > reach) or (side < -reach and last < -reach) then return end
-	local finish = math.max(look or H.WHEEL_LOOK,turn+lag+walk+0.55)
+	local finish = transit and turn+lag+walk+0.11 or math.max(look or H.WHEEL_LOOK,turn+lag+walk+0.55)
 	local front = rx*h.ux+ry*h.uy
 	local back = front+dx*h.ux+dy*h.uy
 	if math.max(front,back) < -reach or math.min(front,back) > h.spd*math.min(life,finish)+reach then return end
 	local d2,hit = wheel_path(rx,ry,h.vx,h.vy,dx,dy,r,life,turn,walk,finish)
-
-	if lag > 0 and walk > 0 and d2 <= (reach+lag*math.sqrt(dx*dx+dy*dy)/walk)^2 then
-		for i=1,2 do
-			local late,dt = wheel_path(rx,ry,h.vx,h.vy,dx,dy,r,life,turn+lag*i/2,walk,finish)
-			d2 = math.min(d2,late)
-			if dt and (not hit or dt < hit) then hit = dt end
+	if lag>0 and walk>0 and d2<=(reach+lag*math.sqrt(dx*dx+dy*dy)/walk)^2 then
+		local late,dt=wheel_path(rx,ry,h.vx,h.vy,dx,dy,r,life,turn+lag,walk,finish)
+		d2=math.min(d2,late)
+		if dt and (not hit or dt<hit) then hit=dt end
+		local length2=dx*dx+dy*dy
+		if length2>0 and life>turn and (not hit or hit>turn or d2>0) then
+			local inner,eta=wheel_interior(rx,ry,h.vx,h.vy,dx,dy,r,length2,turn,walk,lag,math.min(life,finish))
+			if inner and inner<d2 then d2=inner end
+			if eta and (not hit or eta<hit) then hit=eta end
 		end
 	end
 	if d2 < reach*reach then return hit,math.sqrt(d2)-r end
 end
 
-function H.forecast_crossing(h,x,y,dx,dy,t,turn,walk,hull,lag,settle)
+function H.forecast_crossing(h,x,y,dx,dy,t,turn,walk,hull,lag,hold)
 	local wait = h.t0-t
-	if walk <= 0 and settle then walk,dx,dy = 0.001,0,0 end
-	if walk <= 0 or wait >= turn+walk+lag+(settle or 0) then return false end
-	for i=0,2 do
-		local start = turn+lag*i/2
-		local f = math.max(0,(wait-start)/walk)
-		if f < 1 and wheel_contact(h,x+dx*f,y+dy*f,dx*(1-f),dy*(1-f),h.t0,
-			math.max(0,start-wait),walk*(1-f),hull,0,0) then return true end
-		if f>=1 and settle and wait<start+walk+settle and
-			wheel_contact(h,x+dx,y+dy,0,0,h.t0,0,0,hull,0,start+walk+settle-wait) then return true end
+	if hold and hold>0 then
+		local start=math.max(turn+walk,wait)
+		local finish=math.min(turn+walk+lag+hold,wait+h.dist/h.spd)
+		if finish>=start then
+			local _,hit=wheel_phase(x+dx-h.x-h.vx*(start-wait),y+dy-h.y-h.vy*(start-wait),
+				-h.vx,-h.vy,h.w+hull+H.WHEEL_PAD,finish-start)
+			if hit then return true end
+		end
 	end
-	return false
+	if walk <= 0 or wait >= turn+walk+lag then return false end
+	if wait<=turn then
+		return wheel_contact(h,x,y,dx,dy,math.max(t,h.t0),turn-math.max(0,wait),walk,hull,lag,0)~=nil
+	end
+	for i=0,(lag>0 and 1 or 0) do
+		local start=turn+lag*i-wait
+		local f=math.min(1,math.max(0,-start/walk))
+		if wheel_contact(h,x+dx*f,y+dy*f,dx*(1-f),dy*(1-f),h.t0,
+			math.max(0,start),walk*(1-f),hull,0,0) then return true end
+	end
+	local length2=dx*dx+dy*dy
+	if lag<=0 or length2==0 then return false end
+	local _,eta=wheel_interior(x-h.x,y-h.y,h.vx,h.vy,dx,dy,h.w+hull+H.WHEEL_PAD,
+		length2,turn-wait,walk,lag,h.dist/h.spd)
+	return eta~=nil
 end
 
 local function area_contact(h,x,y,dx,dy,t,turn,walk,hull,lag)
 	local rx,ry = x-h.x,y-h.y
-	local radius = (h.r or 200)+hull+(h.wheel and H.WHEEL_PAD or 0)
+	local meteor=H.is_meteor(h)
+	local radius = (h.r or 200)+hull+(h.wheel and H.WHEEL_PAD or 0)+(meteor and 26 or 0)
 	local a,b,c = dx*dx+dy*dy,rx*dx+ry*dy,rx*rx+ry*ry-radius*radius
 	local enter,leave = 0,1
 	if a < 0.001 then
@@ -326,19 +376,31 @@ local function area_contact(h,x,y,dx,dy,t,turn,walk,hull,lag)
 		enter,leave = math.max(0,(-b-root)/a),math.min(1,(-b+root)/a)
 		if enter >= leave then return end
 	end
-
+	if h.jelly and h.t_hit and t<h.t_hit then
+		local finish=turn+walk*leave
+		local reaction=0.07
+		if GlobalVars and GlobalVars.GetAbsFrameTime then
+			local ok,dt=pcall(GlobalVars.GetAbsFrameTime)
+			if ok and type(dt)=="number" and dt>0 then reaction=math.max(reaction,2*dt) end
+		end
+		local slack=h.t_hit-t-finish-math.max(0.09,lag)-reaction
+		if leave<1 and slack>0 then return nil,false,nil,slack end
+		return math.max(0,h.t_hit-t),leave==1
+	end
 	if h.guarded and c >= 0 and (not h.t_exp or t < h.t_exp) then
 		return turn+walk*enter, leave == 1
 	end
 	local start = c < 0 and 0 or turn+walk*enter
 	local finish = turn+walk*leave
 	local delay = (h.sh == "zone" or h.landing) and 0 or math.max(0,(h.t_hit or 0)-t)
-
 	local expires = not h.roshan and h.layer ~= "cast" and h.t_exp and h.t_exp-t or math.huge
-
 	if h.landing and t < h.t_exp then expires = math.huge end
+	if delay>0 and (meteor or h.whip) and leave<1 and start<=delay and delay<expires then
+		local budget=lag+(meteor and 0.09 or 0.03)
+		if delay<=finish+budget then return math.min(finish,delay),false end
+		return
+	end
 	if h.nether_pre then
-
 		if start>=expires then return end
 		if leave==1 then return math.max(start,delay),true end
 		local spare=delay-finish-lag-0.03
@@ -351,7 +413,6 @@ local function area_contact(h,x,y,dx,dy,t,turn,walk,hull,lag)
 	end
 	local hit = math.max(start,delay)
 	if hit >= expires then return end
-
 	if leave == 1 then return hit,true end
 	if hit < finish then return hit,false end
 end

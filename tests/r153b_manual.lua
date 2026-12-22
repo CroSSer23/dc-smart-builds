@@ -209,7 +209,7 @@ check("escape search adds outward steps and rejects paths through Roshan", funct
 	local rosh = {x = 0, y = 0, r = 540}
 	local def = {manual_roshan = rosh, hull = 24, ms = 300}
 	local cands = {}
-	run_code(between("\t\tcur_ux, cur_uy = hero_forward(hero)\n\tend\n\n", "\tlocal best, best_sc, best_t_reach"), {def = def, hx = 600, hy = 0, cands = cands})
+	run_code("\tif def.manual_roshan then\n" .. between("\tif def.manual_roshan then\n", "\tlocal best, best_sc, best_t_reach"), {def = def, hx = 600, hy = 0, cands = cands})
 	assert(#cands == 5, "outward candidates " .. #cands)
 	for _, c in ipairs(cands) do assert(d2(c.x, c.y, 0, 0) > 600 and c.bonus == 250, "candidate toward Roshan") end
 	local leash = "local in_leash" .. between("\t\tlocal in_leash", "\n") .. "\nreturn in_leash, roshan_bonus or 0"

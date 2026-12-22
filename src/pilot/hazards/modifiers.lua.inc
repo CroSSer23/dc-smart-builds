@@ -65,10 +65,11 @@ local function match_moving_spec(ent)
 	return nil, nil
 end
 
-local function register_moving_ent(ent)
+local function register_moving_ent(ent,shield)
 	if not (ent and Entity.IsEntity(ent) and Entity.IsNPC(ent)) then return end
 	if is_ally_npc(ent) then return end
 	local un, spec = match_moving_spec(ent)
+	if not spec and shield then un,spec=safe_uname(ent),MOVING_UNITS.npc_dota_lich_automaton end
 	if not spec then return end
 	local idx = Entity.GetIndex(ent)
 	local ok_p, p = pcall(Entity.GetAbsOrigin, ent)
@@ -76,7 +77,7 @@ local function register_moving_ent(ent)
 	local t = gt_now()
 	moving_ents[idx] = {
 		ent = ent, spec = spec, name = un,
-		px = p.x, py = p.y, pt = t,
+		px = p.x, py = p.y, pt = t, ball_z=spec.ground_only and p.z or nil,
 		vx = 0, vy = 0,
 	}
 end
@@ -105,12 +106,17 @@ function H.on_entity_destroy(ent)
 	if not (ent and Entity.IsEntity(ent)) then return end
 	local ok_i, idx = pcall(Entity.GetIndex, ent)
 	if not ok_i or not idx then return end
+	if H.leaps[idx] and H.leaps[idx].unit==ent then H.leaps[idx]=nil end
+	if moving_ents[idx] and moving_ents[idx].ent~=ent then return end
 	if moving_ents[idx] then
 		moving_ents[idx] = nil
 		active["unit:" .. tostring(idx)] = nil
 	end
 	active["cast:" .. tostring(idx)] = nil
+	active["aura:"..tostring(idx)]=nil
 	active["song:"..tostring(idx)]=nil
+	active["drain:"..idx],active["kidnap:"..idx]=nil,nil
+	active["flame:"..idx],active["onslaught:"..idx]=nil,nil
 end
 
 function H.barrel_radius(ab)
@@ -162,6 +168,15 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 		end
 		return false
 	end
+	if anm==MORPH.."crystal_maiden_freezing_field" then return H.morph_field(npc,idx,np,t) end
+	if anm=="dark_carnival_primal_beast_pulverize" then
+		return H.escape.pulverize(active,npc,idx,np,t,in_ch)
+	end
+	if anm=="dark_carnival_primal_beast_trample" then
+		return H.escape.trample(active,npc,idx,np,t,true)
+	end
+	if anm=="dark_carnival_bubble_cannon" then return H.bubble_lane(npc,idx,np,t,in_ch) end
+	if anm=="jester_arrow_barrage" then return H.archer_lane(npc,idx,np,t,in_ch) end
 	if anm == "dark_carnival_flamethrower" then return H.flame_lane(npc, idx, np, t, in_ch) end
 	if not (kv and kv.sh ~= "buff" and kv.sh ~= "passive" and kv.sh ~= "summon") then return false end
 	local ck = tostring(idx) .. ":" .. anm
@@ -233,6 +248,7 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 				t_exp=math.min(t+0.18,launch+0.2),exact_tti=false,label="whoopie_blast",ability_name=anm,source_idx=idx}
 			return true
 		end
+		if anm==H.BACKSTROKE then return H.tide_slide(npc,idx,np,t,true) end
 
 		local dist = (kv.d and kv.d >= 120) and math.min(kv.d, is_morph_spell(anm) and 3000 or 1800) or (r >= 120 and r or 750)
 		local fx, fy, known = ent_forward(npc)
@@ -280,33 +296,7 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 	elseif kv.pbaoe and ((r >= 120 and r <= 1100) or anm=="aghsfort_explosive_barrel") then
 
 		if anm == "dark_carnival_gaoler_shock" then
-
-			local g_r = 425
-			local g_sh = "circle"
-			local g_hit = t0 + 1.5
-			local g_exact = true
-			local ch_t0
-			if in_ch then
-
-				ch_t0 = last and last.ability_name==anm and last.src_ent==npc
-					and last.t_exp>t and last.sh=="zone" and last.channel_start or t
-				local pulse = math.floor(math.max(0, t - ch_t0) / 0.7) + 1
-				g_r = math.min(945, 300 + (pulse + 1) * 80 + 45)
-				g_sh = "zone"
-				g_hit = 0
-				g_exact = false
-			end
-			active[id] = {
-				id = id, layer = "cast", sh = g_sh,
-				t = TIER_LETHAL, dt = "magic",
-				bkb = false, cc = false, dmax = 1274,
-				x = np.x, y = np.y, z = np.z or 0,
-				r = g_r, src_ent = npc,
-				exact_tti = g_exact, channel_start = ch_t0,
-				t0 = t0, t_hit = g_hit, t_exp = t + 0.55,
-				label = "gaoler_shock", ability_name = anm, source_idx = idx,
-			}
-			return true
+			return H.escape.shock(active,npc,idx,np,t,in_ch)
 		end
 		local is_zone = (sh == "zone") or (in_ch and ch >= 3.0 and dly == 0)
 		local hit_delay = (dly > 0) and dly or ((ch > 0 and ch <= 2.5) and ch or math.max(0.25, cp))

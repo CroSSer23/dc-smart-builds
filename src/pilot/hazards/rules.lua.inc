@@ -123,6 +123,7 @@ end
 
 local function rebuild_dense(t)
 	local n, sn, has_particle_light = 0, 0, false
+	local wheel_shot, wheel_fx, estimates, markers
 	for id, hz in pairs(active) do
 
 		local hit_key = hz.ability_name or (hz.whip and "dark_carnival_cogliacci_whip") or (hz.wheel and "dark_carnival_cogliacci_wheel_of_wonder")
@@ -167,11 +168,21 @@ local function rebuild_dense(t)
 				sn = sn + 1
 				safe_zones[sn] = hz
 			end
+		elseif hz.label=="razor_plasmafield" and H.escape.shock_ring(active,hz,t) then
+		elseif hz.cog_speed and not hz.beam_ready then
 		else
 			n = n + 1
 			active_list[n] = hz
+			if hz.wheel and hz.sh=="capsule" and hz.x then
+				if hz.layer=="lin" then wheel_shot=true elseif hz.layer=="pt" then wheel_fx=true end
+			end
+			if hz.bounce and hz.landing=="marker" and hz.eta then
+				if hz.layer=="unit" then estimates=true else markers=true end
+			end
 		end
 	end
+	if estimates and markers then n=H.escape.merge_landings(active_list,n) end
+	if wheel_fx and wheel_shot then n=H.escape.merge_wheels(active_list,n,t) end
 	for i = n + 1, #active_list do active_list[i] = nil end
 	for i = sn + 1, #safe_zones do safe_zones[i] = nil end
 end
@@ -292,7 +303,7 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 	end
 	active[id] = {
 		id=id, layer="lin", sh="capsule", handle=data.handle, wheel=rule and rule.wheel,
-		whoopie=whoopie, barrage=rule and rule.barrage==true, pugna_ray=rule and rule.pugna_ray, chain_frost=rule and rule.pat=="chain_frost" or nil,
+		whoopie=whoopie, barrage=rule and rule.barrage==true, radial_ray=rule and rule.radial_ray, chain_frost=rule and rule.pat=="chain_frost" or nil,
 		launch=launch, ox=start.x, oy=start.y, range=range, classified=rule~=nil, pending_wave=pending_wave,
 		t=(rule and rule.t) or TIER_HEAVY, dt=(rule and rule.dt) or "magic",
 		bkb=rule and rule.bkb==true or false, cc=rule and rule.cc==true or false,
