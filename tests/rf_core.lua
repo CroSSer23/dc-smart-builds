@@ -96,4 +96,22 @@ check("the updater finds the running file under any name", function()
 	assert(path_of("=script") == "C:\\u\\scripts\\carnival_pilot.lua", "default name lost")
 end)
 
+check("the dodger key follows a rebuilt client menu", function()
+	local clock, page, live = 10, "Main", nil
+	local function widget(v) return {v = v, Get = function(self) return self.v end, Set = function(self, x) self.v = x end} end
+	local dodger = fragment("local DODGE_PATHS = {", "local dstate_w = key_g", {
+		os = {clock = function() return clock end}, shared = {}, dmode_w = {Get = function() return 0 end, SetCallback = noop},
+		Menu = {Find = function(_, b, c, d) return b == "Other" and c == "Dark Carnival" and d == page and live or nil end},
+	}, "\nreturn dodger")
+	assert(dodger() == nil)
+	clock, live = 13, widget(true)
+	assert(dodger() == live, "switch not found")
+	live = widget(true)
+	assert(dodger() == live, "replaced switch still cached")
+	clock, page = 16, ""
+	assert(dodger() == live, "moved switch not found")
+	live = nil
+	assert(dodger() == nil, "removed switch still used")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))

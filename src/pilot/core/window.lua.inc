@@ -60,19 +60,21 @@ local DODGE_PATHS = {
 	{"Miscellaneous", "Dark Carnival", "Main", "", "Dodger", "Enable Dodger"},
 	{"Miscellaneous", "Other", "Abuse Mini Games", "Dark Carnival", "Dodger", "Enable Dodger"},
 }
-local dodge_sw, dodge_retry = nil, 0
+local dodge_path, dodge_retry = nil, 0
 local function dodger()
-	if dodge_sw then return dodge_sw end
+	if dodge_path then
+		local ok, w = pcall(Menu.Find, table.unpack(dodge_path))
+		if ok and w and w.Get then return w end
+	end
 	if os.clock() < dodge_retry then return nil end
 	dodge_retry = os.clock() + 2
 	for _, p in ipairs(DODGE_PATHS) do
 		local ok, w = pcall(Menu.Find, table.unpack(p))
 		if ok and w and w.Get then
-			dodge_sw = w
-			break
+			dodge_path = p
+			return w
 		end
 	end
-	return dodge_sw
 end
 dmode_w:SetCallback(function()
 	if dmode_w:Get() ~= 1 then
