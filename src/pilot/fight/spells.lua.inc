@@ -92,7 +92,6 @@ function fight.cast_spell(ability, ctx)
 	local ab_nm_chk = Ability.GetName(ability) or ""
 	if ctx.tag == "dc_selfplay" and (fight.managed_spell(ab_nm_chk) or fight.hold_damage(ability, ctx)) then return false end
 	if fight.ward_hold(ability, ctx) then return false end
-	if ctx.tag == "dc_selfplay" and (ab_nm_chk:match("^snapfire_firesnap_cookie") or ab_nm_chk:match("^snapfire_lil_shredder")) then return false end
 	if fight.GENERIC_BLOCK[ab_nm_chk] then return false end
 	local info = fight.spell_info(ability)
 	if not info and Ability.IsUltimate(ability) then
@@ -340,10 +339,6 @@ function fight.cast_spell(ability, ctx)
 	elseif info.kind == "around" then
 		if info.radius > 0 and info.radius <= 500
 			and fight.contact_targets(ability, units, hx, hy, info.radius) == 0 then return false end
-		local ab_nm = (Ability.GetName(ability) or ""):lower()
-		if ab_nm:find("freezing_field", 1, true) and ctx.hp < 0.34 and not NPC.HasState(hero, MAGIC_IMMUNE) then
-			return false
-		end
 		local score, hits = circle_score(units, hx, hy, info.radius, info.delay)
 		local burn = hp_in(units, function(u) return dist(hx, hy, u.x, u.y) <= info.radius end, hero)
 		if not worth(score, hits, ctx, ability) or not spell_worth(ability, ctx, score, burn) then return false end

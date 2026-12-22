@@ -81,9 +81,8 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 			local ap = Entity.GetAbsOrigin(a)
 			local d = dist(hx, hy, ap.x, ap.y)
 			if d <= 1150 then
-				local aidx = Entity.GetIndex(a)
 				local ahp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
-				local aburst, attk = rd.sample(aidx, t, ahp, false)
+				local aburst = rd.sample(Entity.GetIndex(a), t, ahp, false)
 				if ahp < min_ally_hp then min_ally_hp = ahp end
 				local astun = NPC.IsStunned(a)
 				local ahex = NPC.HasState(a, HEXED)
@@ -95,8 +94,7 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 				if apanic then any_ally_panic = true end
 				if acc then any_ally_cc = true end
 				allies[#allies + 1] = {
-					npc = a, idx = aidx, d = d, hp = ahp, burst = aburst, ttk = attk,
-					stunned = astun, hexed = ahex, rooted = aroot, silenced = asil,
+					npc = a, d = d, hp = ahp, burst = aburst,
 					panic = apanic, cc = acc,
 				}
 			end
@@ -143,8 +141,6 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 			and rd.toggle(voodoo, t, push, tag) then return true end
 	end
 
-	if in_airlock then return false end
-
 	local self_root = NPC.HasState(hero, rd.ROOTED)
 	local self_disarm = NPC.HasState(hero, rd.DISARMED)
 	local self_cc = (enemies_950 >= 1) and (self_root or self_sil or (self_disarm and (self_hp < 0.72 or adj_threat >= 2)))
@@ -164,7 +160,6 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 	end
 
 	local spells = rd.get_spells(hero)
-	if allow_items and not inv and not self_muted then inv = rd.scan_inv(hero) end
 
 	if self_stun or self_hex then
 		if self_panic and not self_sil and NPC.HasScepter(hero) then
@@ -179,8 +174,6 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 
 	local channeling = __hero_channel_like(hero)
 	local magic_imm = NPC.HasState(hero, MAGIC_IMMUNE)
-	local atk_imm = NPC.HasState(hero, rd.ATTACK_IMMUNE)
-	local untarget = NPC.HasState(hero, UNTARGETABLE)
 
 	if self_cc then
 		if not self_sil and not channeling then
@@ -192,16 +185,10 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 				end
 			end
 		end
-		if allow_items and inv and not self_muted then
+		if inv then
 			if rd.try_item_self(hero, inv, "item_lotus_orb", t, mana, tag, push, "self_dispel") then return true end
 			if rd.try_item_self(hero, inv, "item_disperser", t, mana, tag, push, "self_dispel") then return true end
 			if rd.try_item_self(hero, inv, "item_guardian_greaves", t, mana, tag, push, "self_dispel") then return true end
-			if rd.try_item_self(hero, inv, "item_manta", t, mana, tag, push, "self_dispel") then return true end
-			if not self_only and rd.try_item_self(hero, inv, "item_dc_force_boots", t, mana, tag, push, "self_dispel") then return true end
-			if not self_only and rd.try_item_self(hero, inv, "item_force_boots", t, mana, tag, push, "self_dispel") then return true end
-			if not magic_imm and (self_hp < 0.58 or adj_threat >= 2 or self_burst >= 0.15) then
-				if rd.try_item_self(hero, inv, "item_black_king_bar", t, mana, tag, push, "self_dispel_bkb") then return true end
-			end
 		end
 	end
 
@@ -218,7 +205,7 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 						end
 					end
 				end
-				if allow_items and inv and not self_muted then
+				if inv then
 					if rd.try_item_ally(hero, inv, "item_lotus_orb", a, t, mana, tag, push, "ally_dispel") then return true end
 					if rd.try_item_ally(hero, inv, "item_disperser", a, t, mana, tag, push, "ally_dispel") then return true end
 				end
@@ -228,7 +215,7 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 
 	if self_panic then
 		local reason = string.format("self_panic hp=%.2f b=%.2f ttk=%.1f adj=%d", self_hp, self_burst, self_ttk, adj_threat)
-		if allow_items and inv and not self_muted then
+		if inv then
 			if rd.try_item_self(hero, inv, "item_faerie_fire", t, mana, tag, push, reason) then return true end
 			if rd.try_item_self(hero, inv, "item_greater_faerie_fire", t, mana, tag, push, reason) then return true end
 			local wand_min = (self_hp < 0.22) and 3 or 5
@@ -246,9 +233,6 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 			end
 			if enemies_950 > 0 and not NPC.HasModifier(hero, "modifier_item_bloodstone_active") and fight.need_bloodstone(hero, units) then
 				if rd.try_item_self(hero, inv, "item_bloodstone", t, mana, tag, push, reason) then return true end
-			end
-			if not magic_imm and (self_hp < 0.40 or self_burst >= 0.20 or self_ttk < 1.5) then
-				if rd.try_item_self(hero, inv, "item_black_king_bar", t, mana, tag, push, reason) then return true end
 			end
 		end
 		if not self_sil then
@@ -279,7 +263,7 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 				end
 			end
 		end
-		if allow_items and inv and not self_muted then
+		if inv then
 			if tag ~= "dc_selfplay" and rd.try_item_self(hero, inv, "item_crimson_guard", t, mana, tag, push, reason) then return true end
 			if tag ~= "dc_selfplay" and rd.try_item_self(hero, inv, "item_pipe", t, mana, tag, push, reason) then return true end
 			if rd.try_item_self(hero, inv, "item_guardian_greaves", t, mana, tag, push, reason) then return true end
@@ -288,17 +272,6 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 			if self_hp < 0.34 or self_ttk < 1.2 or self_burst >= 0.22 then
 				if not self_only and rd.shukuchi_ready(hero, inv["item_dark_carnival_souvenir_activator"], t) then
 					if rd.try_item_self(hero, inv, "item_dark_carnival_souvenir_activator", t, mana, tag, push, reason .. " shukuchi") then return true end
-				end
-				if not self_only and rd.try_item_self(hero, inv, "item_dc_force_boots", t, mana, tag, push, reason) then return true end
-				if not self_only and rd.try_item_self(hero, inv, "item_force_boots", t, mana, tag, push, reason) then return true end
-				if not magic_imm and not atk_imm then
-					if rd.try_item_self(hero, inv, "item_ghost", t, mana, tag, push, reason) then return true end
-				end
-				if not untarget then
-					if rd.try_item_self(hero, inv, "item_book_of_shadows", t, mana, tag, push, reason) then return true end
-				end
-				if not self_only and (self_hp < 0.30 or self_ttk < 1.0) then
-					if rd.try_item_self(hero, inv, "item_wind_waker", t, mana, tag, push, reason) then return true end
 				end
 			end
 		end
@@ -315,7 +288,7 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 		end
 		if top_a then
 			local treason = string.format("team_save ally_hp=%.2f b=%.2f d=%.0f", top_a.hp, top_a.burst, top_a.d)
-			if allow_items and inv and not self_muted then
+			if inv then
 				if tag ~= "dc_selfplay" and rd.try_item_self(hero, inv, "item_crimson_guard", t, mana, tag, push, treason) then return true end
 				if tag ~= "dc_selfplay" and rd.try_item_self(hero, inv, "item_pipe", t, mana, tag, push, treason) then return true end
 				if rd.try_item_self(hero, inv, "item_guardian_greaves", t, mana, tag, push, treason) then return true end
@@ -361,12 +334,9 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 					end
 				end
 			end
-			if allow_items and inv and not self_muted then
+			if inv then
 				for _, a in ipairs(allies) do
 					if a.panic and (enemies_950 > 0 or a.burst >= 0.22) then
-						if a.hp < 0.26 and not NPC.HasState(a.npc, UNTARGETABLE) then
-							if rd.try_item_ally(hero, inv, "item_book_of_shadows", a, t, mana, tag, push, treason) then return true end
-						end
 						if rd.try_item_ally(hero, inv, "item_glimmer_cape", a, t, mana, tag, push, treason) then return true end
 						if rd.try_item_ally(hero, inv, "item_pavise", a, t, mana, tag, push, treason) then return true end
 						if rd.try_item_ally(hero, inv, "item_solar_crest", a, t, mana, tag, push, treason) then return true end
