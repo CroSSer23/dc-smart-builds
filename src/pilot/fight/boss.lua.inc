@@ -236,12 +236,20 @@ function fight.live_target(hero, target)
 	return true
 end
 
-function fight.order_mana(hero)
+function fight.order_mana(hero, ctx)
 	local live = NPC.GetMana(hero) or 0
+	if ctx and ctx.burst_owner == hero and ctx.burst_at == GameRules.GetGameTime() then live = math.min(live, ctx.burst_left) end
 	local om = fight._om
 	if om and om.f == cur_frame() and om.owner == hero then return math.min(live, om.left) end
 	return live
 end
+
+function fight.burst_spent(hero, ctx, item, before)
+	local left = math.max(0, before - math.max(0, Ability.GetManaCost(item) or 0))
+	ctx.burst_owner, ctx.burst_at, ctx.burst_left = hero, GameRules.GetGameTime(), left
+	return math.min(left, NPC.GetMana(hero) or 0)
+end
+
 
 function fight.lethal_eta(a, diff)
 	if fight.brawl or not a then return nil end

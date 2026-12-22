@@ -18,7 +18,14 @@ function fight.items_in_order(hero, allowed)
 	return out
 end
 
+fight.COMBO_DEBUFFS = {
+	"maledict", "ancient_seal", "vacuum", "hunters_boomerang", "venomous_gale", "noxious_plague", "gladiators_unite",
+	"berserkers_call", "lil_shredder", "solar_flare", "the_calling", "spectral_blast", "amplify_damage", "decrepify",
+	"radiant_bind", "cosmic_horrors",
+}
+
 function fight.combo_order(hero)
+
 	local idx = Entity.GetIndex(hero)
 	local tc = os.clock()
 	local c = fight._combo_order
@@ -29,21 +36,26 @@ function fight.combo_order(hero)
 		local summon = clone_spell(ab)
 		local info = fight.spell_info(ab)
 		local kind = info and info.kind or nil
+		local ab_nm = (Ability.GetName(ab) or ""):lower()
+		local is_debuff = false
+		for _, key in ipairs(fight.COMBO_DEBUFFS) do
+			if ab_nm:find(key, 1, true) then is_debuff = true break end
+		end
 		local phase
 		if summon then
 			phase = 2
 		elseif kind == "save" or kind == "self" or kind == "buff" or kind == "shell" or kind == "toggle" or kind == "chakra" then
 			phase = 3
+		elseif is_debuff then
+			phase = 4
 		elseif kind == "unit" or kind == "edict" or kind == "flames" then
 			phase = 5
 		elseif kind == "around" or kind == "ground" or kind == "line" then
 			phase = 6
 		else
-			phase = 4
+			phase = 5
 		end
-		local ab_nm = (Ability.GetName(ab) or ""):lower()
-		if Ability.IsUltimate(ab) and not summon and kind ~= "buff" then phase = phase + 2 end
-		if ab_nm:find("radiant_bind", 1, true) or ab_nm:find("cosmic_horrors", 1, true) then phase = 4 end
+		if Ability.IsUltimate(ab) and not summon and kind ~= "buff" and not is_debuff then phase = phase + 2 end
 		scored[#scored + 1] = {ab = ab, phase = phase, i = i}
 	end
 	table.sort(scored, function(a, b)

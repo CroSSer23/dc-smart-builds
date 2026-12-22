@@ -147,9 +147,9 @@ local function try_spells(ctx)
 		if fired then return cp end
 		if sniper or squirrel or fight.kk_ship_pending(ctx.hero, TAG) then return nil end
 	end
-	for _, ab in ipairs(fight.combo_order(ctx.hero)) do
+	for _, ab in ipairs(fight.hero_spells(ctx.hero)) do
 		if ui.abilities:Get(Ability.GetName(ab)) and fight.cast_spell(ab, ctx) then
-			return fight.cast_delay(ab, 0)
+			return Ability.GetCastPoint(ab, true) or 0
 		end
 	end
 	return nil
@@ -162,6 +162,7 @@ end
 local function keep_attacking(ctx, now, cursor)
 	if now < state.next_attack then return end
 	local hero, player = ctx.hero, ctx.player
+	if fight.largo_active(hero) then state.attack_target = nil return end
 	local target = ctx.focus
 	if target then
 		if state.attack_target ~= target.npc or not NPC.IsAttacking(hero) then
@@ -200,6 +201,10 @@ function combo.OnUpdate()
 	if now >= state.next_list then
 		state.next_list = now + 1
 		refresh_abilities(hero)
+	end
+	if shared.player_driving and shared.player_driving(hero) then
+		state.attack_target = nil
+		return
 	end
 	local push = true
 	local hname_l = (NPC.GetUnitName(hero) or ""):lower()
@@ -245,7 +250,7 @@ function combo.OnUpdate()
 	local ctx = fight.context(hero, units, focus, TAG, push)
 
 	if #units > 0 then
-		if try_items(ctx, true) then
+		if not fight.kk_ship_pending(hero, TAG) and try_items(ctx, true) then
 			state.next_action = now + 0.1
 			return
 		end
@@ -271,7 +276,9 @@ function combo.OnUpdate()
 				return
 			end
 		end
+		if fight.kk_ship_pending(hero, TAG) then return end
 		if try_items(ctx, false) then
+
 			state.next_action = now + 0.1
 			return
 		end

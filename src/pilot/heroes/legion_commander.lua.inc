@@ -24,6 +24,7 @@ function hb.legion_items(hero, ctx, allow_fn)
 	if hb.enemies_in(units, hx, hy, 950) == 0 and d_foc > 1150 then return 0 end
 	local hp = ctx.hp or 1
 	local fired, first_nm = 0, nil
+	local mana = fight.order_mana(hero, ctx)
 	local function usable(iname, panic)
 		local it = NPC.GetItem(hero, iname, true)
 		if not it then return nil end
@@ -31,7 +32,8 @@ function hb.legion_items(hero, ctx, allow_fn)
 			local spec = fight.item_spec(it)
 			if not (spec and (spec.panic_save or spec.dodge)) or (fight.brain_item_enabled and not fight.brain_item_enabled(iname)) then return nil end
 		elseif not ctx.allow_item(it) then return nil end
-		if not ready(hero, it) or fight.item_buff_active(hero, it) or (Ability.IsPassive and Ability.IsPassive(it)) then return nil end
+		if not ready(hero, it, ctx) or fight.item_buff_active(hero, it) or (Ability.IsPassive and Ability.IsPassive(it)) then return nil end
+
 		return it
 	end
 	local function fire_nt(iname, panic)
@@ -39,6 +41,7 @@ function hb.legion_items(hero, ctx, allow_fn)
 		local it = usable(iname, panic)
 		if not it or Ability.CastNoTarget(it, false, ctx.push == true, true, ctx.tag) == false then return false end
 		mark(it)
+		mana = fight.burst_spent(hero, ctx, it, mana)
 		fired = fired + 1
 		first_nm = first_nm or iname
 		return true
@@ -50,6 +53,7 @@ function hb.legion_items(hero, ctx, allow_fn)
 		if not it or (Ability.GetToggleState and Ability.GetToggleState(it)) then return false end
 		if Ability.Toggle(it, false, ctx.push == true, true, ctx.tag) == false then return false end
 		mark(it)
+		mana = fight.burst_spent(hero, ctx, it, mana)
 		fired = fired + 1
 		first_nm = first_nm or iname
 		return true
@@ -82,7 +86,10 @@ function hb.legion_items(hero, ctx, allow_fn)
 		local harp = usable("item_harpoon")
 		if harp and d_foc <= hb.ab_range(hero, harp, 720) and fight.cast_route_ok(ctx.tag, harp, Entity.GetAbsOrigin(focus.npc))
 			and fight.target_order(ctx, harp, focus.npc) ~= false then
+			mark(harp)
+			mana = fight.burst_spent(hero, ctx, harp, mana)
 			fired = fired + 1
+
 			first_nm = first_nm or "item_harpoon"
 		end
 	end

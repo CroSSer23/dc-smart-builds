@@ -1097,7 +1097,7 @@ function fight.arc_warden_burst_items(hero, ctx)
 		end
 	end
 	if not next(inv) then return 0 end
-	local units, t, mana = ctx.units, GameRules.GetGameTime(), fight.order_mana(hero)
+	local units, t, mana = ctx.units, GameRules.GetGameTime(), fight.order_mana(hero, ctx)
 	local hp = ctx.hp or (Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero)))
 	local hx, hy = origin(hero)
 	local near = fight.nearest(hx, hy, units)
@@ -1105,10 +1105,11 @@ function fight.arc_warden_burst_items(hero, ctx)
 	local d = dist(hx, hy, near.x, near.y)
 	local fired, first = 0, nil
 	local function note(it)
-		mana = fight.order_mana(hero)
+		mana = fight.burst_spent(hero, ctx, it, mana)
 		fired = fired + 1
 		first = first or Ability.GetName(it)
 	end
+
 	local function available(it)
 		return it and fired < 3 and hb.aw_item_ready(hero, it, mana, t)
 	end
@@ -1130,8 +1131,10 @@ function fight.arc_warden_burst_items(hero, ctx)
 		if available(it) then
 			local rng = hb.ab_range(hero, it, 850)
 			local u = hb.aw_pick_debuff_target(hx, hy, units, rng, focus, hb.AW_DEBUFF_MODS[name], t, hero, ctx, name)
-			if u and (u.big or u.hero or #units >= 2) and fight.target_order(ctx, it, u.npc) then
+			if u and (u.big or u.hero or #units >= 2) and fight.target_order(ctx, it, u.npc) ~= false then
+				mark(it)
 				note(it)
+
 				hb.aw_debuff_sent(name, u.npc, t)
 			end
 		end
@@ -1157,7 +1160,11 @@ function fight.arc_warden_burst_items(hero, ctx)
 	end
 	return fired, first
 end
+function fight.aw_field_cast(hero, units, ab, ctx)
+	return hb.aw_main_field(hero, hb.aw_find_clones(hero)[1], units, ab, ctx, GameRules.GetGameTime())
+end
 function fight.aw_overlap(hero, ctx, allow_fn)
+
 	if not hb.aw_mf_info(hero) or not fight.has_relic(hero, "double_bubble") then return false end
 	if ctx.danger_fn == nil then ctx.danger_fn = rd.shared.danger_at end
 	local mf = hb.find_ab(hero, {"arc_warden_magnetic_field_dc", "arc_warden_magnetic_field"}, allow_fn)

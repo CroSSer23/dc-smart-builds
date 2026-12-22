@@ -77,11 +77,12 @@ function fight.spell_silenced(hero)
 	return NPC.HasState(hero, SILENCED) or NPC.HasModifier(hero, "modifier_item_mask_of_madness_berserk")
 end
 
-local function ready(hero, ability)
+local function ready(hero, ability, ctx)
 	if not ability or Ability.GetLevel(ability) <= 0 or Ability.IsHidden(ability) or fight.nothl_on(hero) then return false end
 	if not (Ability.GetName(ability) or ""):find("^item_") and fight.spell_silenced(hero) then return false end
 	if fight.channel_unsafe(hero) and has(Ability.GetBehavior(ability) or 0, 128) then return false end
-	if not Ability.IsCastable(ability, fight.order_mana(hero)) then return false end
+	if not Ability.IsCastable(ability, fight.order_mana(hero, ctx)) then return false end
+
 	local idx = Entity.GetIndex(ability)
 	local last = sent[idx]
 	if last then

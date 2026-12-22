@@ -511,7 +511,7 @@ local function selfplay_on_update_body()
 			run.next_order = math.max(run.next_order or 0, defensive_until)
 		end
 	end
-	if t < run.next_order then return end
+	if ext.book_pending(hero, t) or t < run.next_order then return end
 	local xr = Entity.IsAlive(hero) and ext.reason ~= "manual" and t >= (shared.cog_until or 0)
 		and t >= (run.greedy_until or 0)
 		and (run.backstage_since ~= nil or run.backstage_open or run.arrow ~= nil) and backstage_open()

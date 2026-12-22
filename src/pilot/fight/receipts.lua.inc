@@ -151,8 +151,9 @@ end
 function fight.meteor_cast(item, ctx, range)
 	local hero = ctx.hero
 	local t = GameRules.GetGameTime()
-	if ctx.dodge_only or ctx.kiting or ctx.trapped or ctx.exit_rush or (ctx.hp or 1) < 0.43
-		or fight.meteor_wait(hero, t) or fight.busy(hero) or fight.largo_active(hero) then return false end
+	if ctx.dodge_only or ctx.dodge_pending or ctx.trapped or ctx.kiting or ctx.exit_rush or ctx.skip_solar
+		or ctx.meteor_block or (ctx.hp or 1) < 0.43 or fight.meteor_wait(hero, t) or fight.busy(hero)
+		or (fight.cm_field_active and fight.cm_field_active(hero)) or fight.largo_active(hero) then return false end
 	local channel = special(item, {"max_duration"})
 	if channel <= 0 or channel > 4 then channel = 2 end
 	if ctx.max_cast_point and ctx.max_cast_point < channel then return false end
@@ -169,7 +170,7 @@ function fight.meteor_cast(item, ctx, range)
 	local atk = attack_damage(hero)
 	for _, u in ipairs(ctx.units) do
 		local n = u.npc
-		if u.visible ~= false and not u.attack_only and (u.hp or 1) > 0 and n and Entity.IsEntity(n)
+		if u.visible ~= false and not (u.decoy or u.attack_only) and (u.hp or 1) > 0 and n and Entity.IsEntity(n)
 			and Entity.IsAlive(n) and not Entity.IsDormant(n) and NPC.IsVisible(n) then
 			local p = Entity.GetAbsOrigin(n)
 			local rooted = disabled(n) or NPC.HasState(n, Enum.ModifierState.MODIFIER_STATE_ROOTED)
@@ -182,21 +183,27 @@ function fight.meteor_cast(item, ctx, range)
 			if not rooted and (dx + near * vx) ^ 2 + (dy + near * vy) ^ 2 < contact * contact then return false end
 			local hp = Entity.GetHealth(n)
 			local after = (fight.expected_health and fight.expected_health(u, hp, t, delay)) or hp
-			local heavy = u.big or u.hero
-			local enough = after > math.max(120, atk * (heavy and 1.3 or 1.65)) and (heavy or after > Entity.GetMaxHealth(n) * 0.20)
+			local heavy = u.big or u.hero or u.elite
+			local track = u.track
+			local observed = not track or not track.hp_observed
+				or (track.npc == n and t - track.hp_observed >= 0.18 and t - (track.hp_t or -99) <= 0.38)
+			local turning = not rooted and track and track.raw_x and track.raw_y
+				and ((track.raw_x - vx) ^ 2 + (track.raw_y - vy) ^ 2) * delay ^ 2 > (radius * 0.6) ^ 2
+			local enough = observed and not turning and after > math.max(120, atk * (heavy and 1.3 or 1.65))
+				and (heavy or after > Entity.GetMaxHealth(n) * 0.20)
 			if enough and not u.immune and not NPC.HasState(n, INVULNERABLE) and speed2 <= (radius * 0.68) ^ 2
 				and (dx + vx * delay) ^ 2 + (dy + vy * delay) ^ 2 <= (reach + radius - 25) ^ 2 then
-				pool[#pool + 1] = {npc = n, x = p.x, y = p.y, vx = vx, vy = vy, hull = u.hull or 24, weight = heavy and 4 or 1, strong = heavy}
+				pool[#pool + 1] = {npc = n, x = p.x, y = p.y, vx = vx, vy = vy, hull = u.hull or 24, weight = heavy and 4 or 1, strong = heavy, after = after}
 			end
 		end
 	end
 	if #pool == 0 then return false end
-	local x, y = fight.best_circle(hx, hy, pool, math.max(80, radius - 45), reach, delay, nil)
+	local x, y = fight.best_circle(hx, hy, pool, math.max(80, radius - 45), reach, delay, nil, false, delay)
 	if not x or dist(hx, hy, x, y) > reach + 1 then return false end
-	local hits, heavy = 0, false
+	local hits, heavy, total = 0, false, 0
 	for _, u in ipairs(pool) do
 		if dist(x, y, u.x + u.vx * delay, u.y + u.vy * delay) <= radius - 20 then
-			hits, heavy = hits + 1, heavy or u.strong
+			hits, heavy, total = hits + 1, heavy or u.strong, total + u.after
 		end
 	end
 	if not heavy and hits < 3 then return false end
@@ -211,7 +218,9 @@ function fight.meteor_cast(item, ctx, range)
 	end
 	if not cast_point(item, x, y, ctx) then return false end
 	fight.meteor = {hero = hero, at = t, until_t = t + channel + 0.55}
+	ctx.meteor_hits, ctx.meteor_delay, ctx.meteor_hp, ctx.meteor_x, ctx.meteor_y = hits, delay, total, x, y
 	return true
+
 end
 
 function fight.use_item(item, ctx)

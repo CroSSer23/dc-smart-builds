@@ -158,31 +158,34 @@ function hb.line_hits(ctx, x, y, width, delay, speed)
 end
 function hb.cast_pos(ab, x, y, ctx)
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
-	if not cast_point(ab, x, y, ctx) then return false end
+	if not cast_point(ab, x, y, ctx) then return hb.reject(ab, ctx) end
+	ctx.cast_name = Ability.GetName(ab)
 	return true, cp, false
 end
 function hb.cast_vec(ab, sx, sy, ex, ey, ctx)
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	if cast_vector(ab, sx, sy, ex, ey, ctx) then
+		ctx.cast_name = Ability.GetName(ab)
 		return true, cp, false
 	end
-	return false
+	return hb.reject(ab, ctx)
 end
 fight.cast_vector = cast_vector
 function hb.cast_vec_tgt(ab, tgt, ex, ey, ctx)
 	local player = ctx.player or Players.GetLocal()
-	if not player or not (tgt and Entities.Contains(tgt)) then return false end
+	if not player or not fight.live_target(ctx.hero, tgt) or not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt)) then return hb.reject(ab, ctx) end
 	local cp = fight.cast_delay(ab, 0)
 	local ep = Vector(ex, ey, Entity.GetAbsOrigin(ctx.hero).z)
 	local push = ctx.push == true
 	local v_ord = (Enum and Enum.UnitOrder and Enum.UnitOrder.DOTA_UNIT_ORDER_VECTOR_TARGET_POSITION) or 30
 	local ok1, r1 = pcall(Player.PrepareUnitOrders, player, v_ord, nil, ep, ab,
 		Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, ctx.hero, false, false, push, true, ctx.tag)
-	if not ok1 or r1 == false then return false end
+	if not ok1 or r1 == false then return hb.reject(ab, ctx) end
 	local ok2, r2 = pcall(Player.PrepareUnitOrders, player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET, tgt, Vector(0, 0, 0), ab,
 		Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, ctx.hero, false, false, push, true, ctx.tag)
-	if not ok2 or r2 == false then return false end
+	if not ok2 or r2 == false then return hb.reject(ab, ctx) end
 	mark(ab)
+	ctx.cast_name = Ability.GetName(ab)
 	return true, cp, false
 end
 fight.cast_vec_tgt = hb.cast_vec_tgt
@@ -193,6 +196,7 @@ hb.SKIP_AUTOCAST = {
 	techies_suicide = true, techies_suicide_launch = true,
 }
 function fight.ensure_autocasts(hero, ctx, allow_fn)
+	if ctx and (ctx.dodge_only or ctx.dodge_pending) then return false end
 	if not hero or not Entities.Contains(hero) or not Entity.IsAlive(hero) or NPC.HasState(hero, SILENCED) then return false end
 	local t = GameRules.GetGameTime()
 	if t < hb.last_ac_t then hb.last_ac_t = -99 end
@@ -204,7 +208,9 @@ function fight.ensure_autocasts(hero, ctx, allow_fn)
 		local ab = NPC.GetAbilityByIndex(hero, i)
 		if hb.valid_ab(ab) and (Ability.GetLevel(ab) or 0) > 0 and not Ability.IsHidden(ab) then
 			local beh = hb.ab_beh(ab)
-			if type(B_AUTOCAST) == "number" and B_AUTOCAST > 0 and has(beh, B_AUTOCAST) then
+			if type(B_AUTOCAST) == "number" and B_AUTOCAST > 0 and has(beh, B_AUTOCAST)
+				and (not Ability.IsActivated or Ability.IsActivated(ab) ~= false)
+				and (not allow_fn or allow_fn(ab) ~= false) then
 				local ok_n, an = pcall(Ability.GetName, ab)
 				local skip = ok_n and type(an) == "string" and hb.SKIP_AUTOCAST[(an:lower():gsub("_dc$", ""))]
 				local ok_s, st = pcall(Ability.GetAutoCastState, ab)
@@ -214,7 +220,7 @@ function fight.ensure_autocasts(hero, ctx, allow_fn)
 						log("autocast off", an)
 						return true
 					end
-				elseif ok_s and not st and (not allow_fn or allow_fn(ab)) then
+				elseif ok_s and not st then
 					pcall(Ability.ToggleMod, ab, false, ctx and ctx.push == true or false, true, (ctx and ctx.tag) or "dc_ac")
 					return true
 				end
@@ -291,15 +297,15 @@ function fight.hero_brain_step(hero, ctx, allow_fn)
 	if not hero or not Entities.Contains(hero) or not Entity.IsAlive(hero) or NPC.HasState(hero, SILENCED) or #ctx.units == 0 then
 		return false, 0, false
 	end
+	ctx.rejected, ctx.cast_name, ctx.aim_log = nil, nil, nil
+	fight.ensure_autocasts(hero, ctx, allow_fn)
 	local hname = (NPC.GetUnitName(hero) or ""):lower()
 	local key = hname:gsub("^npc_dota_hero_", ""):gsub("_dc$", "")
 	local fn = hb.DISPATCH[key]
 	if not fn then return false, 0, false end
-	fight.ensure_autocasts(hero, ctx, allow_fn)
-	ctx._brain_declined = nil
 	local fired, cp, inst = fn(hero, ctx, allow_fn)
-	ctx._brain_declined = not fired
 	if fired then
+
 		return true, cp or 0.15, inst == true
 	end
 	return false, 0, false

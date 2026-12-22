@@ -164,31 +164,39 @@ function hb.hero_forward(hero)
 	if fl < 0.001 then return nil, nil end
 	return fwd.x / fl, fwd.y / fl
 end
+function hb.reject(ab, ctx)
+	ctx.rejected = ctx.rejected or {}
+	ctx.rejected[ab] = true
+	return false
+end
 function hb.cast_nt(ab, ctx)
-	if ctx.free_window and not fight.fits_before_dodge(ctx.hero, ab, ctx.free_window) then return false end
+	if ctx.free_window and not fight.fits_before_dodge(ctx.hero, ab, ctx.free_window) then return hb.reject(ab, ctx) end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	local flags = hb.ab_beh(ab)
-	if Ability.CastNoTarget(ab, false, ctx.push == true, true, ctx.tag) == false then return false end
+	if Ability.CastNoTarget(ab, false, ctx.push == true, true, ctx.tag) == false then return hb.reject(ab, ctx) end
 	mark(ab)
+	ctx.cast_name = Ability.GetName(ab)
 	return true, cp, (cp <= 0.03 and has(flags, B_NO_TARGET) and not has(flags, 128))
 end
 function hb.cast_tgt(ab, tgt, ctx)
 	if not (tgt and Entities.Contains(tgt)) or not fight.target_ready(ctx, ab, tgt)
-		or not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt)) then return false end
+		or not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt)) then return hb.reject(ab, ctx) end
 	if ctx.hero and tgt ~= ctx.hero and Entity.GetTeamNum(tgt) ~= Entity.GetTeamNum(ctx.hero) then
-		if Entity.IsNPC(tgt) and (NPC.HasModifier(tgt, "modifier_dark_carnival_elite_shell_counterspell") or not fight.hittable(tgt)) then return false end
+		if Entity.IsNPC(tgt) and (NPC.HasModifier(tgt, "modifier_dark_carnival_elite_shell_counterspell") or not fight.hittable(tgt)) then return hb.reject(ab, ctx) end
 		local r = hb.ab_range(ctx.hero, ab, 0)
 		if r > 0 then
 			local hx, hy = origin(ctx.hero)
 			local tx, ty = origin(tgt)
-			if dist(hx, hy, tx, ty) > math.max(r, 150) + 150 then return false end
+			if dist(hx, hy, tx, ty) > math.max(r, 150) + 150 then return hb.reject(ab, ctx) end
 		end
 	end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
-	if Ability.CastTarget(ab, tgt, false, ctx.push == true, true, ctx.tag) == false then return false end
+	if Ability.CastTarget(ab, tgt, false, ctx.push == true, true, ctx.tag) == false then return hb.reject(ab, ctx) end
 	mark(ab)
+	ctx.cast_name = Ability.GetName(ab)
 	return true, cp, false
 end
+
 function hb.promised(a)
 	return hb.has_mod(a, "modifier_oracle_false_promise_timer_dc") or hb.has_mod(a, "modifier_oracle_false_promise_timer")
 		or hb.has_mod(a, "modifier_oracle_false_promise_dc") or hb.has_mod(a, "modifier_oracle_false_promise")

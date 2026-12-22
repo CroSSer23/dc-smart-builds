@@ -2,10 +2,11 @@ local function leaves_ult_mana(hero, ability, ctx)
 	if not ctx.big then return true end
 	for i = 0, 15 do
 		local ult = NPC.GetAbilityByIndex(hero, i)
-		if ult and ult ~= ability and fight.is_ab(ult)
-			and Ability.IsUltimate(ult) and Ability.GetLevel(ult) > 0 and Ability.GetCooldown(ult) < 3 and not Ability.IsHidden(ult)
-			and fight.spell_on(Ability.GetName(ult) or "") then
-			if fight.order_mana(hero) - (Ability.GetManaCost(ability) or 0) < (Ability.GetManaCost(ult) or 0) then return false end
+		if ult and ult ~= ability and fight.is_ab(ult) and Entities.Contains(ult)
+			and Ability.IsUltimate(ult) and Ability.GetLevel(ult) > 0 and not Ability.IsHidden(ult) and Ability.GetCooldown(ult) < 3
+			and (not Ability.IsActivated or Ability.IsActivated(ult) ~= false)
+			and (not ctx.enabled or ctx.enabled(ult)) then
+			if fight.order_mana(hero, ctx) - (Ability.GetManaCost(ability) or 0) < (Ability.GetManaCost(ult) or 0) then return false end
 		end
 	end
 	return true
@@ -51,11 +52,33 @@ end
 
 local shell_mem = {self_at = -99, ally = {}, last_seen = 0}
 
+fight.GENERIC_BLOCK = {
+	snapfire_scatterblast = true, snapfire_scatterblast_dc = true, snapfire_mortimer_kisses = true, snapfire_mortimer_kisses_dc = true,
+	mars_gods_rebuke = true, mars_gods_rebuke_dc = true, shredder_whirling_death = true, shredder_whirling_death_dc = true,
+	sniper_shrapnel = true, sniper_shrapnel_dc = true, sniper_assassinate = true, sniper_assassinate_dc = true,
+	crystal_maiden_freezing_field = true, crystal_maiden_freezing_field_dc = true, crystal_maiden_brilliance_aura_dc = true,
+	axe_counter_helix = true, axe_counter_helix_dc = true,
+	legion_commander_overwhelming_odds = true, legion_commander_overwhelming_odds_dc = true,
+	legion_commander_press_the_attack = true, legion_commander_press_the_attack_dc = true,
+	legion_commander_gladiators_unite = true, legion_commander_gladiators_unite_dc = true, legion_commander_duel = true,
+	shredder_chakram = true, shredder_chakram_2 = true, shredder_twisted_chakram = true,
+}
+
+local function target_cast(ability, tgt, ctx, skip_route)
+	if not skip_route and not fight.cast_route_ok(ctx.tag, ability, Entity.GetAbsOrigin(tgt)) then return false end
+	if fight.target_order(ctx, ability, tgt) == false then return false end
+	mark(ability)
+	return true
+end
+
 function fight.cast_spell(ability, ctx)
+	if ctx.rejected and ctx.rejected[ability] then return false end
 	if ctx._kite_miss and ctx._kite_miss[ability] and ctx.tag == "dc_selfplay"
 		and ctx.kiting == true and not ctx.dodge_only then return false end
 	local hero = ctx.hero
-	if not ready(hero, ability) or NPC.HasState(hero, SILENCED) or #ctx.units == 0 then return false end
+	if not ready(hero, ability, ctx) or NPC.HasState(hero, SILENCED) or #ctx.units == 0 then return false end
+
+	if (ctx.boss_fight or ctx.free_window) and not fight.cast_window(ability, ctx) then return false end
 	local blk = ctx.tag == "dc_selfplay" and fight.ab_block and fight.ab_block[Entity.GetIndex(ability)]
 	if blk and blk > GameRules.GetGameTime() and blk - GameRules.GetGameTime() <= 3 then return false end
 	if ctx.dodge_only then
@@ -66,8 +89,10 @@ function fight.cast_spell(ability, ctx)
 	if ctx.tag == "dc_selfplay" and (Ability.GetName(ability) or ""):find("^largo_") then return false end
 	if (Ability.GetName(ability) or ""):find("^kunkka_") and (fight.managed_spell(Ability.GetName(ability)) or (fight.kk_ship_pending and fight.kk_ship_pending(hero, ctx.tag))
 		or ((Ability.GetName(ability) or ""):find("^kunkka_tidal_wave") and fight.kk_wave_blocked and fight.kk_wave_blocked(hero))) then return false end
-	if ctx.tag == "dc_selfplay" and ((ctx._brain_declined and fight.managed_spell(Ability.GetName(ability) or "") and fight.opt_on("dc_brain_only_ui")) or fight.hold_damage(ability, ctx)) then return false end
-	if ctx.boss_fight and not fight.boss_spell_ok(ctx, ability, fight.cast_delay(ability, 0)) then return false end
+	local ab_nm_chk = Ability.GetName(ability) or ""
+	if ctx.tag == "dc_selfplay" and (fight.managed_spell(ab_nm_chk) or fight.hold_damage(ability, ctx)) then return false end
+	if ctx.tag == "dc_selfplay" and (ab_nm_chk:match("^snapfire_firesnap_cookie") or ab_nm_chk:match("^snapfire_lil_shredder")) then return false end
+	if fight.GENERIC_BLOCK[ab_nm_chk] then return false end
 	local info = fight.spell_info(ability)
 	if not info and Ability.IsUltimate(ability) then
 		local b = (Ability.GetBehavior and (Ability.GetBehavior(ability, true) or Ability.GetBehavior(ability, false))) or 0
@@ -88,8 +113,7 @@ function fight.cast_spell(ability, ctx)
 		end
 	end
 	if not info then return false end
-	local keep_nm = Ability.GetName(ability) or ""
-	if (keep_nm:find("ursa_enrage", 1, true) or keep_nm:find("battle_trance", 1, true)) and ctx.hp >= 0.54 and not ctx.big then return false end
+	local keep_nm = ab_nm_chk
 	if ctx.max_cast_point and (info.delay or 0) > ctx.max_cast_point then return false end
 	local hx, hy = origin(hero)
 	local range = info.range + NPC.GetCastRangeBonus(hero)
@@ -136,6 +160,7 @@ function fight.cast_spell(ability, ctx)
 			mark(ability)
 			return true
 		elseif has(beh, B_POINT) and not has(beh, B_UNIT) then
+			if ab_nm:find("solar_guardian", 1, true) then return fight.solar_guardian(hero, ability, ctx) == true end
 			if ctx.dodge_only or ctx.kiting then return false end
 			if ctx.hp <= 0.58 and near_d <= 950 then return cast_point(ability, hx, hy, ctx) end
 			if au and ahp <= 0.55 then
@@ -153,9 +178,7 @@ function fight.cast_spell(ability, ctx)
 		local ally_thr = strong and 0.32 or (wave and 0.65 or 0.58)
 		if hard_save and au and fight.save_protected(au) then au = nil end
 		local function send(tgt)
-			if not fight.live_target(hero, tgt) or Ability.CastTarget(ability, tgt, false, ctx.push == true, true, ctx.tag) == false then return false end
-			mark(ability)
-			return true
+			return target_cast(ability, tgt, ctx, tgt == hero)
 		end
 		if ab_nm:find("bodyguard", 1, true) then
 			if au then
@@ -203,9 +226,7 @@ function fight.cast_spell(ability, ctx)
 			end
 		end
 		if not tgt then return false end
-		Ability.CastTarget(ability, tgt, false, ctx.push == true, true, ctx.tag)
-		mark(ability)
-		return true
+		return target_cast(ability, tgt, ctx)
 	elseif info.kind == "edict" then
 		local tteam = (Ability.GetTargetTeam and Ability.GetTargetTeam(ability)) or 0
 		if has(tteam, 1) and not has(tteam, TEAM_ENEMY_BIT) then
@@ -218,16 +239,12 @@ function fight.cast_spell(ability, ctx)
 				if range <= 0 or dist(hx, hy, ap.x, ap.y) <= range + 60 then tgt = au end
 			end
 			if not tgt and (ctx.hp < 0.74 or (near_d <= 480 and (ctx.big or #units >= 2))) then tgt = hero end
-			if not tgt or not fight.live_target(hero, tgt) then return false end
-			if Ability.CastTarget(ability, tgt, false, ctx.push == true, true, ctx.tag) == false then return false end
-			mark(ability)
-			return true
+			if not tgt then return false end
+			return target_cast(ability, tgt, ctx)
 		end
 		local u = fight.best_unit(hx, hy, units, strict_unit and range or math.max(range, 850), 0, ctx.focus, true, strict_unit)
-		if not u or not (u.big or u.hero or u.hp > 600) or not fight.target_ready(ctx, ability, u.npc) then return false end
-		Ability.CastTarget(ability, u.npc, false, ctx.push == true, true, ctx.tag)
-		mark(ability)
-		return true
+		if not u or not (u.big or u.hero or u.hp > 600) then return false end
+		return target_cast(ability, u.npc, ctx)
 	elseif info.kind == "flames" then
 		local team = Entity.GetTeamNum(hero)
 		local ok_r, allies = pcall(Heroes.InRadius, Vector(hx, hy, 0), math.max(range, 850) + 60, team, Enum.TeamType.TEAM_FRIEND, true, true)
@@ -246,16 +263,10 @@ function fight.cast_spell(ability, ctx)
 				end
 			end
 		end
-		if heal_t then
-			Ability.CastTarget(ability, heal_t, false, ctx.push == true, true, ctx.tag)
-			mark(ability)
-			return true
-		end
+		if heal_t then return target_cast(ability, heal_t, ctx) end
 		local u = fight.best_unit(hx, hy, units, strict_unit and range or math.max(range, 850), 0, ctx.focus, true, strict_unit)
-		if not u or not fight.target_ready(ctx, ability, u.npc) then return false end
-		Ability.CastTarget(ability, u.npc, false, ctx.push == true, true, ctx.tag)
-		mark(ability)
-		return true
+		if not u then return false end
+		return target_cast(ability, u.npc, ctx)
 	elseif info.kind == "shell" then
 		local t = GameRules.GetGameTime()
 		if (shell_mem.last_seen or 0) > t + 30 then shell_mem.self_at, shell_mem.ally = -99, {} end
@@ -287,8 +298,7 @@ function fight.cast_spell(ability, ctx)
 			end
 		end
 		if not best or (shell_cd <= 10 and best_n <= 0 and not ctx.big) then return false end
-		Ability.CastTarget(ability, best, false, ctx.push == true, true, ctx.tag)
-		mark(ability)
+		if not target_cast(ability, best, ctx) then return false end
 		if best == hero then
 			shell_mem.self_at = t
 		else
@@ -298,7 +308,7 @@ function fight.cast_spell(ability, ctx)
 		return true
 	elseif info.kind == "toggle" then
 		if Ability.GetToggleState(ability) then return false end
-		Ability.Toggle(ability, false, ctx.push == true, true, ctx.tag)
+		if Ability.Toggle(ability, false, ctx.push == true, true, ctx.tag) == false then return false end
 		mark(ability)
 		return true
 	elseif info.kind == "buff" or info.kind == "self" then
@@ -321,14 +331,14 @@ function fight.cast_spell(ability, ctx)
 				local thp = tgt == hero and ctx.hp or ahp
 				if thp >= 0.65 or (tgt == hero and thp >= 0.30 and NPC.HasModifier(hero, "modifier_item_bloodstone_active")) then return false end
 			end
-			Ability.CastTarget(ability, tgt, false, ctx.push == true, true, ctx.tag)
-			mark(ability)
-		else
-			Ability.CastNoTarget(ability, false, ctx.push == true, true, ctx.tag)
-			mark(ability)
+			return target_cast(ability, tgt, ctx)
 		end
+		if Ability.CastNoTarget(ability, false, ctx.push == true, true, ctx.tag) == false then return false end
+		mark(ability)
 		return true
 	elseif info.kind == "around" then
+		if info.radius > 0 and info.radius <= 500
+			and fight.contact_targets(ability, units, hx, hy, info.radius) == 0 then return false end
 		local ab_nm = (Ability.GetName(ability) or ""):lower()
 		if ab_nm:find("freezing_field", 1, true) and ctx.hp < 0.34 and not NPC.HasState(hero, MAGIC_IMMUNE) then
 			return false
@@ -336,7 +346,7 @@ function fight.cast_spell(ability, ctx)
 		local score, hits = circle_score(units, hx, hy, info.radius, info.delay)
 		local burn = hp_in(units, function(u) return dist(hx, hy, u.x, u.y) <= info.radius end, hero)
 		if not worth(score, hits, ctx, ability) or not spell_worth(ability, ctx, score, burn) then return false end
-		Ability.CastNoTarget(ability, false, ctx.push == true, true, ctx.tag)
+		if Ability.CastNoTarget(ability, false, ctx.push == true, true, ctx.tag) == false then return false end
 		mark(ability)
 		return true
 	elseif info.kind == "unit" then
@@ -356,9 +366,7 @@ function fight.cast_spell(ability, ctx)
 			burn = hp_in(units, function(o) return dist(u.x, u.y, o.x, o.y) <= info.radius end, hero)
 		end
 		if not spell_worth(ability, ctx, score, burn) then return false end
-		Ability.CastTarget(ability, u.npc, false, ctx.push == true, true, ctx.tag)
-		mark(ability)
-		return true
+		return target_cast(ability, u.npc, ctx)
 	elseif info.kind == "ground" then
 		local radius = math.max(info.radius, 150)
 		local x, y, score, hits = fight.best_circle(hx, hy, units, radius, math.max(range, 200), info.delay, ctx.focus)
@@ -376,6 +384,7 @@ function fight.cast_spell(ability, ctx)
 		local near = fight.nearest(hx, hy, units)
 		if not near or dist(hx, hy, near.x, near.y) > math.max(fighting_range(ctx), 950) then return false end
 		local ab_nm = (Ability.GetName(ability) or ""):lower()
+		if ab_nm:find("magnetic_field", 1, true) then return fight.aw_field_cast(hero, units, ability, ctx) end
 		if ab_nm:find("nothl_projection", 1, true) and not (ctx.big or #units >= 3 or ctx.hp < 0.55) then return false end
 		local off, px, py = info.self_offset or 0, hx, hy
 		if off > 0 then
@@ -389,19 +398,15 @@ function fight.cast_spell(ability, ctx)
 		return cast_point(ability, px, py, ctx)
 	elseif info.kind == "focusfire" then
 		local can_whirl = has(Ability.GetTargetTeam(ability) or 0, 1) or NPC.HasModifier(hero, "modifier_item_dark_carnival_relic_scattering_prism")
-		if can_whirl and #units >= 3 then
+		if can_whirl and #units >= 3 and not (ctx.focus and ctx.focus.big and #units <= 2) then
 			local near = fight.nearest(hx, hy, units)
-			if near and dist(hx, hy, near.x, near.y) <= fighting_range(ctx) + 120 then
-				if Ability.CastTarget(ability, hero, false, ctx.push == true, true, ctx.tag) == false then return false end
-				mark(ability)
-				return true
-			end
+			if near and dist(hx, hy, near.x, near.y) <= fighting_range(ctx) + 120 then return target_cast(ability, hero, ctx, true) end
+
 		end
 		local u = fight.best_unit(hx, hy, units, strict_unit and range or math.max(range, 600), 0, ctx.focus, false, strict_unit)
-		if not u or (not u.big and not u.hero and (u.hp or 0) < attack_damage(hero) * 3.0) or not fight.target_ready(ctx, ability, u.npc) then return false end
-		if Ability.CastTarget(ability, u.npc, false, ctx.push == true, true, ctx.tag) == false then return false end
-		mark(ability)
-		return true
+		if not u or (not u.big and not u.hero and (u.hp or 0) < attack_damage(hero) * 3.0) then return false end
+		return target_cast(ability, u.npc, ctx)
+
 	elseif info.kind == "vector" and fight.cast_vector then
 		local ab_nm = (Ability.GetName(ability) or ""):lower()
 		local x, y, score, hits = fight.best_circle(hx, hy, units, math.max(info.radius, 260), math.max(range, 700), info.delay, ctx.focus)

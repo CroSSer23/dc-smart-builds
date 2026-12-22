@@ -142,7 +142,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		ctx.exit_rush = ctx.exit_rush or run.task == "to_exit" or run.task == "backstage"
 		ctx.reserve_jump = wants("Survive") and (phase_left() or 90) <= 7
 	end
-	ctx.auto_cycle = hkl:find("crystal_maiden", 1, true) ~= nil and ui.items:Get() and ui.exp_tactics:Get() and not fight.has_relic(hero, "arctic_coat") and not ctx.exit_rush and not ctx.dodge_pending
+	ctx.auto_cycle = run._is_cm and ui.items:Get() and not ctx.skip_solar and not run.minigame
 	if run._is_cm then
 		local gate, haz = run.cm_gate, __require("assets.dc_hazard")
 		if gate and gate.room == run.encounter and now() >= gate.at and now() - gate.at < 0.7 then ctx.cm_gate_left = gate.left end
@@ -166,7 +166,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		end
 		if survive_only then ctx.wave_left = phase_left() end
 	end
-	ctx.allow_spell, ctx.allow_item = spell_user_enabled, PILOT.brain_item_ok
+	ctx.allow_spell, ctx.allow_item, ctx.enabled = spell_user_enabled, PILOT.brain_item_ok, spell_user_enabled
 	if not (opts.breakout or opts.local_defense) then fight.micro_summons(hero, ctx) end
 	ctx.breakout = opts.breakout == true or nil
 	if hkl:find("largo", 1, true) or hkl:find("venomancer", 1, true) then
@@ -203,6 +203,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	local is_invoker = hkl:find("invoker", 1, true) ~= nil
 	local is_bex = hkl:find("bex", 1, true) ~= nil
 	local is_arc = hkl:find("arc_warden", 1, true) ~= nil
+	local is_lc = hkl:find("legion_commander", 1, true) ~= nil
 	local ship = fight.kk_ship_pending(hero, TAG)
 	if is_invoker and fight.invoker_step then
 		local inv_state, inv_cp = fight.invoker_step(hero, ctx)
@@ -222,16 +223,28 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	if ui.items:Get() then
 		for _, item in ipairs(fight.items_in_order(hero, allowed_item)) do
 			local spec, iname = fight.item_spec(item)
-			local role = spec and not (is_arc and fight.aw_item_managed(iname)) and (not ship or spec.role == "heal") and spec.role
-			local early = role == "heal" or role == "blink" or role == "toggle" or role == "buff" or role == "self" or role == "disable"
+			local role = spec and spec.role
+			if spec and spec.meteor then
+				local left = phase_left()
+				ctx.meteor_block = on_the_move or run.in_airlock or run.minigame or shared.dc_spotlight_active
+					or spot.active or run.guard_zone or opts.snap_volley or (left and left <= 4)
+					or run.backstage_since ~= nil or now() < (shared.dodge_until or 0)
+			end
+			local early = spec and spec.meteor or is_arc and (role == "heal" or role == "blink")
+				or (not is_arc and (role == "heal" or role == "blink" or role == "toggle" or role == "buff" or role == "self" or role == "disable"
+					or iname == "item_veil_of_discord" or iname == "item_shivas_guard" or iname == "item_crellas_crozier"))
 			local move_ok = role == "heal" or role == "buff" or role == "self"
-				or iname == "item_shivas_guard" or iname == "item_phase_boots" or iname == "item_blade_mail"
-				or iname == "item_crimson_guard" or iname == "item_pipe"
-			if role and early and (not on_the_move or move_ok) and fight.use_item(item, ctx) then
+				or iname == "item_shivas_guard" or iname == "item_veil_of_discord" or iname == "item_crellas_crozier"
+				or iname == "item_phase_boots" or iname == "item_blade_mail"
+			local aw_skip = (is_arc and fight.aw_item_managed(iname)) or (is_lc and fight.lc_item_managed(item, ctx))
+			if role and early and not aw_skip and (role == "heal" or not ship) and (not on_the_move or move_ok) and fight.use_item(item, ctx) then
 				log("item", iname)
-				if on_the_move and move_ok then
-					break
+				if spec.when == "necronomicon" then ext.book_order(iname) return true end
+				if spec.meteor then
+					run.next_order, run.swing, run.last_move = now() + 0.22, nil, nil
+					return true
 				end
+				if (on_the_move or shared.dc_dodger_native_active) and move_ok then break end
 				run.next_order = now() + 0.08
 				return true
 			end
@@ -239,6 +252,9 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	end
 	if is_bex and fight.bex_step then
 		ctx.pressure = run.pressure and run.pressure.room == run.encounter and now() < (run.pressure.until_t or 0)
+		ctx.exit_rush = opts.exit_rush or run.task == "backstage" or run.task == "to_exit"
+		ctx.breakout = opts.breakout
+		ctx.spotlight = spot.active or shared.dc_spotlight_active
 		if ctx.spotlight and run._dodger and run._dodger.recentering then return false end
 		local bex_state, bex_cp = fight.bex_step(hero, ctx)
 		if bex_state == "cast" then
@@ -261,6 +277,10 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	end
 	if hb_fired then
 		log("brain", hkl, fight.last_cast_nm or "-", "units", #units, opts.kiting and "(kite)" or "")
+		local cnm = fight.last_cast_nm or ""
+		if cnm:find("snapfire_mortimer_kisses", 1, true) then run.kisses_at = now() end
+		if cnm:find("snapfire_lil_shredder", 1, true) then run.snap_shred_t = now() end
+
 		ext.pt_on_cast(hero, hb_cp or 0)
 		if hb_inst and (on_the_move or opts.kiting or opts.boss_uptime) then return false end
 		run.next_order = now() + math.max(0.04, hb_cp + (is_arc and 0.03 or (on_the_move and 0.06 or 0.10)))
@@ -271,7 +291,11 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	end
 	for _, ab in ipairs(fight.combo_order(hero)) do
 		if ctx.snap_in_range then break end
-		if PILOT.combat_spell_ok(ab) and not (fight.hb_owned and fight.hb_owned[Ability.GetName(ab) or ""]) and fight.cast_spell(ab, ctx) then
+		local anm = Ability.GetName(ab) or ""
+		if is_arc and anm:lower():find("arc_warden_", 1, true) then ab = nil end
+		if ab and ctx.formation and fight.tactical_spells[(anm:gsub("_dc$", ""))] then ab = nil end
+		if ab and PILOT.combat_spell_ok(ab) and not (fight.hb_owned and fight.hb_owned[anm]) and fight.cast_spell(ab, ctx) then
+			if anm:find("snapfire_mortimer_kisses", 1, true) then run.kisses_at = now() end
 			local cp = fight.cast_delay(ab, 0)
 			ext.pt_on_cast(hero, cp)
 			local flags = Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab, true) or 0
@@ -292,14 +316,15 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	if ui.items:Get() then
 		for _, item in ipairs(fight.items_in_order(hero, allowed_item)) do
 			local spec, iname = fight.item_spec(item)
-			local role = spec and not (is_arc and fight.aw_item_managed(iname)) and (not ship or spec.role == "heal") and spec.role
+			local role = spec and spec.role
 			local is_instant_aoe = role == "heal" or role == "buff" or role == "self"
-				or iname == "item_shivas_guard" or iname == "item_blade_mail"
-				or iname == "item_crimson_guard" or iname == "item_pipe" or iname == "item_guardian_greaves"
+				or iname == "item_shivas_guard" or iname == "item_blade_mail" or iname == "item_guardian_greaves"
 				or iname == "item_veil_of_discord" or iname == "item_crellas_crozier"
-			if role and (not on_the_move or is_instant_aoe) and fight.use_item(item, ctx) then
+			local aw_skip = (is_arc and fight.aw_item_managed(iname)) or (is_lc and fight.lc_item_managed(item, ctx))
+			if role and not spec.meteor and not aw_skip and (role == "heal" or not ship) and (not on_the_move or is_instant_aoe) and fight.use_item(item, ctx) then
 				log("item", iname)
-				if on_the_move and is_instant_aoe then return false end
+				if spec.when == "necronomicon" then ext.book_order(iname) return true end
+				if (on_the_move or shared.dc_dodger_native_active) and is_instant_aoe then break end
 				run.next_order = now() + 0.08
 				return true
 			end
@@ -318,14 +343,30 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	return false
 end
 
+function ext.book_order(name)
+	run.book_order = {name = name, at = now()}
+end
+
+function ext.book_pending(hero, t)
+	local job = run.book_order
+	if not job then return false end
+	local age = t - job.at
+	local item = NPC.GetItem(hero, job.name, false)
+	if age < 0 or not item then run.book_order = nil return false end
+	if (Ability.GetCooldown(item) or 0) > 0 then
+		run.book_order = nil
+		return false
+	end
+	if age >= 0.45 then run.book_order = nil end
+	return age < 0.16
+end
+
 function fight.defensive_pass(hero, ctx)
 	if ui.items:Get() then
 		for _, item in ipairs(fight.items_in_order(hero, allowed_item)) do
 			local spec, iname = fight.item_spec(item)
 			local role = spec and spec.role
-			local dodge_ok = role == "heal" or role == "buff" or role == "self"
-				or iname == "item_shivas_guard" or iname == "item_veil_of_discord" or iname == "item_crellas_crozier"
-			if dodge_ok and fight.use_item(item, ctx) then
+			if (role == "heal" or role == "buff") and fight.use_item(item, ctx) then
 				log("item", iname, "while dodging")
 				return true
 			end
@@ -333,7 +374,7 @@ function fight.defensive_pass(hero, ctx)
 	end
 
 	for _, ab in ipairs(fight.hero_spells(hero)) do
-		if not PILOT.combat_spell_ok(ab) then goto continue end
+		if not spell_user_enabled(ab) then goto continue end
 		local flags = Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab, true) or 0
 		if has_flag(flags, 128) then goto continue end
 		local info = fight.spell_info(ab)
@@ -409,7 +450,7 @@ local function dodge_cast(hero)
 		if fight.kotl_check_release and fight.kotl_check_release(hero, fight.enemies(hero, pos_c, 500), TAG, ext.enabled(), shared.danger_at) then
 			return
 		end
-		if ui.fight:Get() and fight.check_channel_stop(hero, TAG, ext.enabled(), shared.danger_at, spell_user_enabled) then return end
+		if fight.check_channel_stop(hero, TAG, ext.enabled(), shared.danger_at, spell_user_enabled) then return end
 	end
 	if fight.busy(hero) then return end
 	if run.finale_commit_until and now() < run.finale_commit_until then return end
@@ -462,38 +503,27 @@ local function dodge_cast(hero)
 		if inv_s then return end
 	end
 
-	if fight.defensive_pass(hero, ctx) then return end
-
-	if not ext.enabled() and hp > 0.30 and t >= (run.next_fast_dodge_cast or 0) then
-		local standing_danger = shared.danger_at and (shared.danger_at(hx, hy) or 0) or 0
-		if standing_danger <= 0.1 then
-			local adj = 0
-			for _, u in ipairs(units) do
-				if not u.ranged and fight.dist(hx, hy, u.x, u.y) < u.reach + 45 then adj = adj + u.threat end
-			end
-			if adj <= (is_caster and 3.0 or 1.8) then
-				ctx.max_cast_point = is_caster and 0.30 or 0.20
-				for _, ab in ipairs(fight.hero_spells(hero)) do
-					if PILOT.combat_spell_ok(ab) and not (fight.hb_owned and fight.hb_owned[Ability.GetName(ab) or ""]) and fight.cast_spell(ab, ctx) then
-						run.next_fast_dodge_cast = t + 0.55
-						log("cast", Ability.GetName(ab), "on the run")
-						return
-					end
-				end
-			end
-		end
-	end
+	fight.defensive_pass(hero, ctx)
 end
 
 function sustain(hero)
 	local hkl = hero_key(hero):lower()
 	if hkl:find("largo", 1, true) ~= nil then
-		if ui.fight:Get() and not fight.largo_between_rounds(run) and not run.dialog and not fight.busy(hero) and not NPC.IsStunned(hero)
+		if ui.fight:Get() and not fight.largo_between_rounds(run) and not run.dialog and (not run.minigame or run.encounter == "bonus_player_battle")
+			and not fight.busy(hero) and not NPC.IsStunned(hero)
 			and not fight.largo_active(hero) and fight.largo_idle(hero, TAG, ext.enabled(), true, spell_user_enabled) then
 			run.next_order = now() + 0.08
 			return true
 		end
+	elseif hkl:find("arc_warden", 1, true) and ui.fight:Get() and not (run.dialog or run.in_airlock or run.minigame
+		or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active) and now() >= (shared.dodge_until or 0)
+		and not fight.busy(hero) and not hero_restricted(hero) then
+		local actx = fight.context(hero, {}, nil, TAG, false)
+		actx.danger_fn = shared.danger_at
+		local ok, cp = fight.aw_heal(hero, actx, PILOT.combat_spell_ok)
+		if ok then run.next_order = now() + (cp or 0) + 0.10 return true end
 	elseif hkl:find("invoker", 1, true) ~= nil and fight.invoker_auto_orbs then
+
 		fight.invoker_auto_orbs(hero, TAG, ext.enabled())
 	end
 	local t_sup = now()

@@ -37,11 +37,10 @@ do
 	end
 
 	function fight.target_order(ctx, ab, target)
-		if not fight.live_target(ctx.hero, target) then return false end
-		if Ability.CastTarget(ab, target, false, ctx.push == true, true, ctx.tag) == false then return false end
-		mark(ab)
-		return true
+		if not fight.target_ready(ctx, ab, target) then return false end
+		return Ability.CastTarget(ab, target, false, ctx.push == true, true, ctx.tag)
 	end
+
 
 	function fight.fits_before_dodge(hero, ab, window, pos)
 		if not window then return true end
