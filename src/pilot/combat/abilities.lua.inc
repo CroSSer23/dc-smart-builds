@@ -37,6 +37,22 @@ function PILOT.brain_item_ok(item)
 	return name and allowed_item(name, spec) and (not fight.brain_item_enabled or fight.brain_item_enabled(name))
 end
 
+function spot.refresh_boss(ctx, ult)
+	local hero = ctx.hero
+	local here = Entity.GetAbsOrigin(hero)
+	local range = Ability.GetCastRange(ult) or 0
+	if range > 0 then range = range + (NPC.GetCastRangeBonus(hero) or 0)
+	else range = (NPC.GetAttackRange(hero) or 0) + (NPC.GetAttackRangeBonus(hero) or 0) end
+	for _, u in ipairs(ctx.units) do
+		if fight.room_boss(u.name, run.encounter) and fight.stage_name(u.name) and not u.immune
+			and fight.boss_available(u) and fight.live_target(hero, u.npc) then
+			local p = Entity.GetAbsOrigin(u.npc)
+			if p and here and (p.x - here.x) ^ 2 + (p.y - here.y) ^ 2 <= range ^ 2 then return true end
+		end
+	end
+	return false
+end
+
 function spot.boss_context(ctx, uptime, remaining)
 	ctx.landing_safe = spot.landing_safe
 	if fight.brawl or run.minigame or run.in_airlock or run.survive_boss or wants("Survive")
@@ -46,6 +62,7 @@ function spot.boss_context(ctx, uptime, remaining)
 		or run.last_combat_room == "combat_16_cogliacci_transformed") then room = run.last_combat_room end
 	fight.set_combo_boss(ctx, spot.boss, wants("DefeatBoss"), room)
 	if not ctx.boss_fight then return end
+	ctx.refresh_boss = spot.refresh_boss
 	ctx.boss_uptime = uptime == true and not ctx.ward_response and ctx.boss_u ~= nil
 	ctx.next_attack_in = ctx.boss_uptime and (remaining or 0) or nil
 end
@@ -408,7 +425,18 @@ local function dodge_cast(hero)
 	local hp = hp_frac(hero)
 	local plan_entry = HERO_PLAN[hero_key(hero)]
 	local is_caster = not (plan_entry and plan_entry.attacker)
-	local ctx = fight.context(hero, units, fight.nearest(hx, hy, units), TAG, ext.enabled())
+	local reach = fight.engage_radius[(NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")] or 700
+	local focus, best, valid = nil, -math.huge, {}
+	for _, u in ipairs(units) do
+		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
+			valid[#valid + 1] = u
+			local d = fight.dist(hx, hy, u.x, u.y)
+			local close = d <= reach and fight.dist(hx, hy, u.x + (u.vx or 0) * 0.25, u.y + (u.vy or 0) * 0.25) <= reach + 60
+			local score = (u.weight or 1) + (u.hero and 2 or 0) + (close and 3 or 0) - d / reach
+			if score > best then best, focus = score, u end
+		end
+	end
+	local ctx = fight.context(hero, valid, focus, TAG, ext.enabled(), units)
 	ctx.diff = STATS.read_difficulty()
 	ctx.caster = is_caster
 	ctx.kiting = true
@@ -425,7 +453,7 @@ local function dodge_cast(hero)
 	end
 
 	if hero_key(hero):lower():find("largo", 1, true) ~= nil and fight.largo_step and not fight.largo_between_rounds(run) then
-		ctx.enabled, ctx.max_cast_point = spell_user_enabled, 0.03
+		ctx.allow_spell, ctx.max_cast_point = spell_user_enabled, 0.03
 		local ls = fight.largo_step(hero, ctx)
 		if ls == "song" then return end
 	end

@@ -6,17 +6,22 @@ end
 
 function fight.refresh_followup(ctx, ab)
 	if not ctx then return true end
-	if type(ctx.enabled) == "function" and not ctx.enabled(ab) then return false end
-	if ctx.boss_fight and ctx.boss_u and fight.boss_available and not fight.boss_available(ctx.boss_u) then return false end
-	return not (ctx.kiting or ctx.exit_rush or ctx.dodge_only)
+	if ctx.allow_spell and not ctx.allow_spell(ab) then return false end
+	if ctx.boss_fight and not fight.boss_available(ctx.boss_u) then return false end
+	if not ctx.refresh_boss then return true end
+	if ctx.free_window then return false end
+	return not (ctx.kiting or ctx.exit_rush or ctx.spotlight or ctx.dodge_only or ctx.dodge_pending)
+		and ctx.refresh_boss(ctx, ab)
 end
 
 local function refresh_worth(hero, item, ctx)
-	local left = (NPC.GetMana(hero) or 0) - (item and Ability.GetManaCost(item) or 0)
+	local left = fight.order_mana(hero) - (item and Ability.GetManaCost(item) or 0)
 	for i = 0, 5 do
 		local ab = NPC.GetAbilityByIndex(hero, i)
-		if ab and Ability.IsUltimate(ab) and Ability.GetLevel(ab) > 0 and not Ability.IsHidden(ab) and Ability.GetCooldown(ab) > 10
-			and left >= (Ability.GetManaCost(ab) or 0) and fight.refresh_followup(ctx, ab) then return true end
+		if ab and Entities.Contains(ab) and fight.is_ab(ab) and Ability.IsUltimate(ab) and Ability.GetLevel(ab) > 0
+			and not Ability.IsHidden(ab) and (not Ability.IsActivated or Ability.IsActivated(ab) ~= false)
+			and Ability.GetCooldown(ab) > 10 and left >= (Ability.GetManaCost(ab) or 0)
+			and fight.refresh_followup(ctx, ab) then return true end
 	end
 	return false
 end
