@@ -371,13 +371,13 @@ do
 		for _, u in ipairs(ctx.units) do
 			if fight.boss_target(ctx, u) and fight.volley_target(u, true) and dist(hx, hy, u.x, u.y) <= rng + radius + 150 then
 				local dt = 0.1 + math.min(rng, dist(hx, hy, u.x, u.y)) / speed
-				local hp = fight.expected_health(u, Entity.GetHealth(u.npc), t, dt)
+				local now_hp = Entity.GetHealth(u.npc)
+				local regen = math.max(0, NPC.GetHealthRegen and NPC.GetHealthRegen(u.npc) or 0) * dt
+				local hp = fight.expected_health(u, now_hp, t, dt)
 				if hp > 0 then
 					active[#active + 1] = u
-					if ctx.captains_only then
-						local regen = NPC.GetHealthRegen and NPC.GetHealthRegen(u.npc) or 0
-						hp = Entity.GetHealth(u.npc) + hb.barriers(u.npc) + math.max(0, regen) * dt
-					end
+					if ctx.captains_only then hp = now_hp + hb.barriers(u.npc) + regen
+					elseif hp >= now_hp then hp = hp + regen end
 					local boss = boss_unit(u)
 					local captain = u.elite or (u.name or ""):find("captain", 1, true) or fight.captain(u)
 					if (captain and not boss and hp * 100 <= Entity.GetMaxHealth(u.npc) * execute)

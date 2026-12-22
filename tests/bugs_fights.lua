@@ -459,6 +459,17 @@ check("autoplay Culling Blade executes a captain known by hero status", function
 	end
 end)
 
+check("autoplay Culling Blade waits when the captain regenerates out of the kill", function()
+	for _, regen in ipairs({0, 50}) do
+		local W = world("axe")
+		kits.axe.make(W)
+		local target = W.unit({x = 400, hp = 299, elite = true})
+		W.env.NPC.GetHealthRegen = function(n) return n == target and regen or 0 end
+		W.fight.hero_brain_step(W.hero, W.context("dc_selfplay"))
+		assert(#W.orders == (regen == 0 and 1 or 0), "regen " .. regen .. ": " .. #W.orders .. " orders")
+	end
+end)
+
 local function charge(delay, change)
 	local W = finisher("hoodwink")
 	local ss = W.hero.abs.hoodwink_sharpshooter
