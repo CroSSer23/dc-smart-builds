@@ -309,17 +309,20 @@ local function in_match()
 	return Heroes.GetLocal() ~= nil
 end
 
-local function step(now)
-	if Engine.CanAcceptMatch and Engine.CanAcceptMatch() then
-		if ui.accept:Get() and now >= st.next_accept then
-			local ok_a, err_a = pcall(Engine.AcceptMatch, 1)
-			st.next_accept = now + 3
-			log(ok_a and "match accepted" or ("accept failed: " .. tostring(err_a)))
-		end
-		st.pending_until, st.searching, st.owned, st.next_queue = nil, false, false, now + 20
-		set_status(ui.accept:Get() and S.st.accepted or S.st.found)
-		return
+local function accept_match(now)
+	if not (Engine.CanAcceptMatch and Engine.CanAcceptMatch()) then return false end
+	local wanted = ui.accept:Get() and now >= (shared.accept_pause_until or 0)
+	if wanted and now >= st.next_accept then
+		local ok_a, err_a = pcall(Engine.AcceptMatch, 1)
+		st.next_accept = now + 3
+		log(ok_a and "match accepted" or ("accept failed: " .. tostring(err_a)))
 	end
+	st.pending_until, st.searching, st.owned, st.next_queue = nil, false, false, now + 20
+	set_status(wanted and S.st.accepted or S.st.found)
+	return true
+end
+
+local function step(now)
 	if in_match() then
 		st.pending_until, st.searching, st.owned, st.next_queue = nil, false, false, now + 10
 		set_status(S.st.in_match)
@@ -414,12 +417,15 @@ function queue.OnFrame()
 	end
 	if now < st.next_tick then return end
 	st.next_tick = now + 0.5
-	if enabled and shared.tg_party_on then
-		drop_search()
-	elseif enabled then
-		step(now)
-	elseif st.pending_until and now >= st.pending_until then
-		st.pending_until = nil
+	if not enabled then
+		if st.pending_until and now >= st.pending_until then st.pending_until = nil end
+	elseif not accept_match(now) then
+		if shared.tg_party_on then
+			drop_search()
+			set_status(in_match() and S.st.in_match or S.st.waiting)
+		else
+			step(now)
+		end
 	end
 	local shown = S.status .. st.status
 	if shown ~= st.shown then

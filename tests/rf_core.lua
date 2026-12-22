@@ -1,0 +1,81 @@
+local f = assert(io.open(assert(arg[1]), "rb"))
+local src = f:read("a"):gsub("\r\n", "\n")
+f:close()
+local function fragment(first, last, env, tail)
+	local i = assert(src:find(first, 1, true), first)
+	local j = assert(src:find(last, i + #first, true), last)
+	return assert(load(src:sub(i, j - 1) .. (tail or ""), "=core", "t", setmetatable(env, {__index = _G})))()
+end
+local failed = {}
+local function check(name, fn)
+	local ok, err = pcall(fn)
+	if ok then print("ok   " .. name) else print("FAIL " .. name) failed[#failed + 1] = name .. ": " .. tostring(err) end
+end
+local function noop() end
+local function yes() return true end
+
+local function queue_module(shared, live)
+	local widgets = {}
+	local function widget(id, value)
+		local w = {value = value}
+		function w:Get(key) if key then return self.value[key] == true end return self.value end
+		function w:List() return {} end
+		function w:ListEnabled() return {} end
+		w.Icon, w.ForceLocalization, w.ToolTip, w.Update = noop, function(self, s) self.text = s end, noop, noop
+		widgets[id] = w
+		return w
+	end
+	local group = {Find = function() end, ForceLocalization = noop, Switch = function(_, id, v) return widget(id, v) end,
+		MultiCombo = function(_, id) return widget(id, {}) end, Label = function(_, id) return widget(id) end}
+	local pages = setmetatable({find = noop}, {__index = function() return function() return group end end})
+	local queue = fragment("local queue = {}\n", "\nreturn queue\nend)()}", {
+		os = {clock = function() return live.clock end}, io = {open = noop}, __tipwrap = function(s) return s end,
+		__require = function(name) return name == "assets.dc_shared" and shared or name == "assets.dc_menu" and pages or {encode = noop, decode = noop} end,
+		Menu = {Find = noop, Create = function() return group end}, Log = {Write = noop}, GC = {},
+		Config = {ReadString = function(_, _, d) return d end, ReadInt = function(_, _, d) return d end, WriteString = noop, WriteInt = noop},
+		Engine = {GetCheatDirectory = function() return "C:" end, IsInGame = function() return live.in_game end,
+			CanAcceptMatch = function() return live.found end, AcceptMatch = function() live.accepts = live.accepts + 1 end},
+		Heroes = {GetLocal = noop}, Panorama = {GetPanelByName = noop},
+	}, "\nreturn queue")
+	widgets.Enable.value = true
+	return queue, widgets
+end
+
+check("a found match is accepted while party search is on and never during the party pause", function()
+	local shared, live = {tg_party_on = true}, {clock = 100, found = true, accepts = 0}
+	local queue, widgets = queue_module(shared, live)
+	local function play(seconds)
+		live.accepts = 0
+		for _ = 1, seconds do live.clock = live.clock + 1 queue.OnFrame() end
+		return live.accepts
+	end
+	assert(play(9) == 3, "party match not accepted")
+	live.found, live.in_game = false, true
+	play(1)
+	assert(widgets.Status.text:find("in a match", 1, true), widgets.Status.text)
+	live.found, live.in_game, shared.accept_pause_until = true, false, live.clock + 15
+	assert(play(14) == 0, "accepted the match the party is leaving")
+	shared.tg_party_on = false
+	shared.accept_pause_until = live.clock + 15
+	assert(play(14) == 0, "pause ignored without queue management")
+	assert(play(9) > 0, "accept never came back")
+	widgets["Auto Accept"].value = false
+	assert(play(9) == 0, "option off")
+end)
+
+check("the party pause holds without the client accept option and ends in time", function()
+	local shared, clock, gc = {}, 50, {}
+	fragment("local function accept_widget()", "function tg.OnPreReload()", {shared = shared, gc_party = gc, aq_state = {},
+		os = {clock = function() return clock end}, Menu = {Find = noop}, Log = {Write = noop}})
+	gc.pause_auto_accept("test")
+	assert(shared.accept_pause_until == 65, "no shared pause")
+	gc.tick_auto_accept_restore(60)
+	assert(shared.accept_pause_until == 65, "pause dropped early")
+	gc.tick_auto_accept_restore(65)
+	assert(shared.accept_pause_until == nil, "pause kept")
+	gc.pause_auto_accept("test")
+	gc.tick_auto_accept_restore(math.huge)
+	assert(shared.accept_pause_until == nil, "pause survives a disconnect")
+end)
+
+assert(#failed == 0, "\n" .. table.concat(failed, "\n"))

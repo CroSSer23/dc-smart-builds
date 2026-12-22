@@ -4,6 +4,7 @@ local function accept_widget()
 end
 
 function gc_party.pause_auto_accept(reason)
+	shared.accept_pause_until=os.clock()+15
 	local w=accept_widget()
 	if not w then return end
 	local ok,cur=pcall(w.Get,w)
@@ -20,6 +21,7 @@ function gc_party.pause_auto_accept(reason)
 end
 
 function gc_party.tick_auto_accept_restore(t)
+	if t>=(shared.accept_pause_until or 0) then shared.accept_pause_until=nil end
 	if not aq_state.restore_accept_at or t<aq_state.restore_accept_at then return end
 	local w=accept_widget()
 	aq_state.restore_accept_at=os.clock()+1

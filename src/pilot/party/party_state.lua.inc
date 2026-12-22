@@ -257,6 +257,7 @@ local function decode_so_object(type_id, obj_data, is_remove, owner)
 				if gc_party.is_auto_party_active and gc_party.is_auto_party_active() then
 					local bad_l, bad_ldesc = gc_party.check_lobby_mode(parsed)
 					if bad_l then
+						shared.accept_pause_until = os.clock() + 15
 						gc_party.pending_wrong_action = {
 							mode = bad_ldesc or "non-Event lobby",
 							leader = tostring(gc_party.leader_id or ""),
