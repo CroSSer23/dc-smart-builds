@@ -93,8 +93,10 @@ hazards/particles.lua.inc
 hazards/modifiers.lua.inc
 hazards/producers.lua.inc
 hazards/animations.lua.inc
+hazards/boss_ready.lua.inc
 hazards/scans.lua.inc
 hazards/moving_units.lua.inc
+hazards/shrapnel_light.lua.inc
 hazards/contact.lua.inc
 hazards/query.lua.inc
 hazards/light.lua.inc

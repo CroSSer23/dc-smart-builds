@@ -216,7 +216,36 @@ function B.souvenir_reward_kind(card)
 	if rarity and not card:HasClass("Disabled") and not card:HasClass("CannotAfford") then return rarity end
 end
 
+function B.meta_rank(prof, key)
+	local route = prof and prof.bias and prof.bias.meta
+	if route then
+		for i, id in ipairs(route.relics) do if id == key then return i end end
+	end
+end
+
+function B.prefer_augment(prof, rarity, key, fit, extra, st)
+	local bias = prof and prof.bias
+	if not (rarity and bias and bias.meta) then return false end
+	local n, sum = 0, 0
+	for id, owned in pairs(bias.held or {}) do
+		if owned then
+			n = n + 1
+			local rank = B.meta_rank(prof, id)
+			if not B.skip_souvenir(id) then sum = sum + (rank == 1 and 1 or rank and 0.8 or 0.35) end
+		end
+	end
+	if n == 0 or sum == 0 then return false end
+	if not key then return true end
+	local rank = B.meta_rank(prof, key)
+	if rank == 1 or (key == "kraken_shell" and B.kunkka_sabre()) then return false end
+	local quality = rank and (rank == 2 and 0.92 or 0.77) or (TIER_POINTS[SOUVENIR_TIER[key]] or 2) * 0.14
+	local stats = st and st.pick and math.min(0.15, st.pick * 0.15) or 0
+	local gain = (rarity == 2 and 0.54 or 0.19) + (sum / n) * 0.45
+	return gain > quality * (fit or 1) + math.min(0.20, (extra or 0) * 0.15) + stats
+end
+
 local function best_souvenir(dialog_panel, npc)
+	local upgrade, rarity, best_fit, best_extra, best_stats
 	local crumpy = npc and (npc:find("crumpy", 1, true) or npc:find("souvenir_dealer", 1, true))
 	local best, best_points, best_panel
 	local best_new, best_new_points, best_new_panel
@@ -227,7 +256,13 @@ local function best_souvenir(dialog_panel, npc)
 	each_child(dialog_panel, function(p)
 		if not p:IsValid() or not p:IsVisible() then return false end
 		if not (p:GetID() or ""):match("^EventOption%d+$") then return end
-		if crumpy and B.souvenir_reward_kind(p) then return false end
+		if crumpy then
+			local kind = B.souvenir_reward_kind(p)
+			if kind then
+				if kind > 0 and kind > (rarity or 0) then upgrade, rarity = p, kind end
+				return false
+			end
+		end
 		local relic = card_souvenir(p)
 		local fit = relic and B.souvenir_fit(relic, prof) or 0
 		if fit <= 0 then return false end
@@ -255,13 +290,21 @@ local function best_souvenir(dialog_panel, npc)
 		local bp_rank = B.bp_souv(relic)
 		if bp_rank then points = points + 3 - bp_rank * 0.5 end
 		if relic == "kraken_shell" and B.kunkka_sabre() then points = points + 20 end
-		if not best_points or points > best_points then best, best_points, best_panel = relic, points, p end
+		local rank = B.meta_rank(prof, relic)
+		if rank and fit >= 0.9 then points = points + (rank == 1 and 17 or 7 / rank) * prof.bias.confidence end
+		if not best_points or points > best_points then
+			best, best_points, best_panel = relic, points, p
+			best_fit, best_extra, best_stats = fit, extra, st
+		end
 		if ach_sv and not ACH.has_souvenir(relic) and (not best_new_points or points > best_new_points) then
 			best_new, best_new_points, best_new_panel = relic, points, p
 		end
 		return false
 	end)
 	if ach_sv and best_new then return best_new, best_new_points, best_new_panel end
+	if upgrade and B.prefer_augment(prof, rarity, best, best_fit, best_extra, best_stats) then
+		return nil, nil, upgrade, rarity
+	end
 	return best, best_points, best_panel
 end
 

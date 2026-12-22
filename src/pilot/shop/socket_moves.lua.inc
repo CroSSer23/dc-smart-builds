@@ -60,6 +60,10 @@ function B.check_socket_moves(t)
 	end
 	if not state and not expired then return end
 	B.socket_move = nil
+	if move.job and move.job.final then
+		if state == "landed" or state == "elsewhere" or state == "lost" or state == "recycled" then B.final_unplaced = nil
+		else B.final_unplaced = {idx = move.idx, hero = hero, at = t} end
+	end
 	B._inv_grid_c, B._emp_sock_sig = nil, nil
 	if buyer.socket == move.job then buyer.socket = nil end
 	if move.idx then
@@ -192,6 +196,7 @@ local function socket_step()
 	if B.socket_move or (not job.ui_only and t < (B.socket_retry_at or 0)) then job.until_t = math.max(job.until_t, t + 2.8) return end
 	if t > job.until_t then
 		Log.Write("[Build] Scroll placement deferred: " .. (job.why or "identity unavailable"))
+		if job.final then B.final_unplaced = {hero = Heroes.GetLocal(), at = t} end
 		if job.ui_key and grid_open() and not B.close_grid_plan then B.schedule_close_grid(t, 0.15) end
 		buyer.socket = nil
 		return

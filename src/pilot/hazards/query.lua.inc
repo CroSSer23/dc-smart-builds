@@ -3,7 +3,7 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 	local hull = (radius or hero_hull or 24) + (extra_pad or 0)
 	local danger, max_tier, min_tti, max_dout = 0, 0, 99, 0
 	local primary, has_cc, count, wheel_count = nil, false, 0, 0
-	local tracking_soon, live_area, escape = nil,nil,nil
+	local tracking_soon, escape = nil,nil
 	local all_exact_tti = true
 	local prec_only = true
 
@@ -25,8 +25,6 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 				if not hz.precaution then prec_only = false end
 				if H.escape.urgent(hz) then escape = hz end
 
-				if (hz.acid_pool or hz.roshan or hz.label=="gaoler_shock")
-					and (not live_area or (hz.r or 0) > (live_area.r or 0)) then live_area=hz end
 				if hz.wheel and hz.sh == "capsule" then wheel_count = wheel_count+1 end
 				if not (hz.exact_tti == true and tti > 0) then
 					all_exact_tti = false
@@ -78,7 +76,7 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 		max_dout = max_dout,
 		primary = primary,
 		count = count, wheel_count = wheel_count,
-		has_cc = has_cc, live_area = live_area,
+		has_cc = has_cc,
 		outside_safe = outside_safe,
 		precaution_only = count > 0 and prec_only and not outside_safe,
 		safe_zone = best_sz,
@@ -418,3 +416,21 @@ local function area_contact(h,x,y,dx,dy,t,turn,walk,hull,lag)
 end
 
 function H.is_active(h) return h and h.id and active[h.id]==h end
+
+function H.clown_volley(px,py,t,hull)
+	local times,owners={},{}
+	for i=1,#active_list do
+		local h=active_list[i]
+		if h.ranged_shot then
+			local hit,tti=eval_one(h,px,py,t,hull or 24)
+			if hit and tti<=1.35 then
+				local id=h.source_idx or h.caster_idx or h
+				for j,dt in ipairs(times) do
+					if owners[j]~=id and math.abs(dt-tti)<=0.50 then return true end
+				end
+				times[#times+1],owners[#owners+1]=tti,id
+			end
+		end
+	end
+	return false
+end

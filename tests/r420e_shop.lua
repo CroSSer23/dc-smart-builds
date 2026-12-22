@@ -480,5 +480,130 @@ check("item 2: Crumpy never reads a trade or upgrade card as a souvenir pick", f
 	assert(B.souvenir_reward_kind(legend) == nil, "negative: disabled upgrade classified")
 end)
 
+check("send_purchase refuses route-blocked, plan-rejected, ally-aura and partial-aura picks before any click", function()
+	local sent, logs = {}, {}
+	local route, plan, block, partial = false, true, {}, true
+	local B = {plan_allows = function() return plan end, route_blocked = function() return route end,
+		purchase_block = function(name, refresh) assert(refresh == true, "purchase_block not refreshed") return block[name] end,
+		allow_partial_aura = function() return partial end, protect_part = yes,
+		wr_begin = function() end, wr_end = function() end, next_unowned_part = none, count_owned = zero,
+		wr_dispatch = function(pick) sent[#sent + 1] = pick.item return true, {item = pick.item}, 1 end}
+	local env = {B = B, ui = {protect = toggle(false)}, shop = {strategy = {}, counts = {}, money = 900}, buyer = {},
+		Log = {Write = function(s) logs[#logs + 1] = s end}}
+	local send = fragment("local function send_purchase(pick, way, forced_part)", "\nend\n", env, "\nend\nreturn send_purchase")
+	assert(send({item = "item_trident_part", kind = "card"}, 1) == true and #sent == 1, "control: clean pick not dispatched")
+	route = true
+	assert(send({item = "item_trident_part", kind = "card", manual_pin = true}, 1) == false and #sent == 1, "route-blocked manual pin was bought")
+	route, plan = false, false
+	assert(send({item = "item_x", kind = "card"}, 1) == false and #sent == 1, "plan-rejected pick was bought")
+	plan, block = true, {item_pipe = "ally_aura"}
+	assert(send({item = "item_pipe", kind = "card"}, 1) == false and #sent == 1, "ally aura pick was bought")
+	assert(#logs == 1 and logs[1]:find("item_pipe", 1, true), "ally_aura cancel not logged")
+	block = {item_ring = "user_ban"}
+	assert(send({item = "item_vladmir", kind = "card"}, 1, {item = "item_ring"}) == false and #sent == 1, "blocked forced part was bought")
+	assert(#logs == 1, "negative: a non-aura block logged as ally_aura")
+	block, partial = {}, false
+	assert(send({item = "item_vladmir", kind = "part"}, 1) == false and #sent == 1, "partial aura part was bought")
+	assert(send({item = "item_vladmir", kind = "card"}, 1) == true and #sent == 2, "negative: allow_partial_aura gated a full card")
+end)
+
+check("purchase_block reports ally_aura from a refreshed team scan", function()
+	local scans = {}
+	local has = {}
+	local B = {AURA_FAMILY = {item_vladmir = "vladmir", item_pipe = "pipe"}, largo_crit = no, excluded = no, kunkka_sabre = no,
+		skip_souvenir = no, count_owned = zero, safe_slippers = yes,
+		scan_ally_auras = function(refresh) scans[#scans + 1] = refresh return has end}
+	local env = {B = B, hero_key = function() return "sven" end, strip_dc = function(s) return s end}
+	fragment("function B.aura_family(name)", "\nfunction B.is_banned_item(", env)
+	assert(B.purchase_block("item_pipe", true) == nil and scans[1] == true, "control: free aura blocked")
+	has = {pipe = true}
+	assert(B.purchase_block("item_pipe", true) == "ally_aura", "ally pipe not reported")
+	assert(B.purchase_block("item_dc_pipe") == "ally_aura", "dc variant not normalised")
+	assert(B.purchase_block("item_vladmir") == nil, "negative: other family blocked")
+	has = {vladmir = true}
+	B.count_owned = function(n) return n == "item_lifesteal" and 1 or 0 end
+	assert(B.purchase_block("item_dc_craft_3") == "unverified_aura", "unverified craft aura not blocked")
+	assert(B.purchase_block("item_harpoon") == nil, "negative: non-aura item blocked")
+end)
+
+
+check("item 7: a final-shop scroll whose placement timed out blocks a second scroll purchase", function()
+	local function run(state_landed)
+		local B = {socket_move = {job = {final = true}, idx = 77, affix = "scroll", item = "host", index = 1, until_t = 5, emp0 = 1, rev0 = 0},
+			live_affix = function() return "scroll" end, grid_empty_sockets = function() return state_landed and 0 or 1 end,
+			prune_socket_queue = function() end, slotted_affixes = {}, tool_revision = 0, same_augment = no}
+		local buyer = {skip = {}}
+		local env = {B = B, buyer = buyer, Log = LOG, os = {clock = function() return 6 end},
+			Heroes = {GetLocal = function() return "hero" end}, Entities = {Contains = yes},
+			Entity = {Get = function() return "scroll" end, GetOwner = function() return state_landed and "host" or "hero" end, GetIndex = function() return 3 end},
+			NPC = {GetItemByIndex = function() return nil end}, Ability = {GetName = function() return "item_host" end},
+			read_grid = function() return {cells = {}} end, selfplay_on = no, grid_open = no}
+		fragment("function B.check_socket_moves(t)", "\nend\n", env, "\nend\n")
+		B.check_socket_moves(6)
+		local scroll = {index = 2, price = 300, aug = {worth = 50, fit = "good"}}
+		local shop = {specials = {scrolls = {scroll}}, state = {}}
+		local fenv = {B = B, buyer = buyer, shop = shop, Heroes = {GetLocal = function() return "hero" end},
+			Entity = {IsAlive = yes}, __require = function() return {} end}
+		B.grid_empty_sockets, B.scroll_fits = function() return 1 end, yes
+		fragment("function B.final_step(t, money, key)", "\nend\n", fenv, "\nend\n")
+		local busy, pick = B.final_step(7, 1000, function(p) return "s" .. p.index end)
+		return B, busy, pick
+	end
+	local B, busy, pick = run(false)
+	assert(B.final_unplaced and B.final_unplaced.idx == 77, "an unconfirmed final placement was not remembered")
+	assert(not busy and pick == nil, "a second scroll was bought while the first paid scroll is unplaced")
+	B.slotted_affixes[77] = true
+	busy, pick = B.final_step(7.5, 1000, function(p) return "s" .. p.index end)
+	assert(pick and pick.index == 2 and B.final_unplaced == nil, "control: the scroll was not offered once the unplaced one landed")
+	B, busy, pick = run(true)
+	assert(B.final_unplaced == nil and pick and pick.index == 2, "negative: a landed placement blocked the next scroll")
+	B.final_unplaced = {idx = 77, hero = "hero", at = 1}
+	busy, pick = B.final_step(40, 1000, function(p) return "s" .. p.index end)
+	assert(pick and B.final_unplaced == nil, "negative: a stale unplaced marker past 35 s still blocked the scroll")
+end)
+
+check("item 7: checkout runs the final step before the chest and shop reads while a final scroll is pending", function()
+	local head = "\tlocal cur_sig = B.inv_signature()\n\tlocal final_s = B.is_final_shop()\n"
+	local i = assert(src:find(head, 1, true))
+	local j = i + #head
+	local k = src:find("\n", j, true)
+	local line = src:sub(j, k - 1)
+	assert(line:find("if final_s and (buyer.socket or B.socket_move or B.final_unplaced) and B.final_step(t, money, pick_key) then return end", 1, true),
+		"no early final step right after final_s: " .. line)
+end)
+
+
+check("item 8: Crumpy takes the souvenir augment upgrade when the held meta souvenirs outweigh a weak new one", function()
+	local function panel(id, kind, relic)
+		return {kind = kind, relic = relic, IsValid = yes, IsVisible = yes, GetID = function() return id end, kids = {}}
+	end
+	local prof = {bias = {confidence = 1, meta = {relics = {"a_rel", "b_rel"}}, held = {a_rel = true, b_rel = true}}}
+	local B = {room_profile = function() end, skip_souvenir = no, kunkka_sabre = no, bp_souv = none, block_auto_card = no,
+		souvenir_fit = function() return 1 end}
+	B.souvenir_reward_kind = function(p) return p.kind end
+	local env = {B = B, TIER_POINTS = {S = 6, A = 4, B = 2, C = 1}, SOUVENIR_TIER = {weak_rel = "C", strong_rel = "S"},
+		stats_view = function() return {} end, hero_profile = function() return prof end,
+		ACH = {souvenir_mode = no}, souvenir_stats = none, read_augment = none, augment_worth = zero,
+		card_souvenir = function(p) return p.relic end,
+		each_child = function(parent, fn) for _, c in ipairs(parent.kids or {}) do fn(c) end end}
+	local best = fragment("function B.meta_rank(prof, key)", "\nlocal function option_panel(", env, "\nreturn best_souvenir")
+	local up = panel("EventOption1", 2)
+	local weak = panel("EventOption2", nil, "weak_rel")
+	local dlg = {kids = {up, weak}}
+	local relic, points, card, rarity = best(dlg, "npc_dota_crumpy")
+	assert(relic == nil and points == nil and card == up and rarity == 2, "Crumpy ignored a legendary augment upgrade for the held meta souvenirs")
+	assert(B.meta_rank(prof, "b_rel") == 2 and B.meta_rank(prof, "x") == nil, "meta_rank does not read the meta route order")
+	dlg.kids = {up, panel("EventOption3", nil, "a_rel")}
+	relic, points, card, rarity = best(dlg, "npc_dota_crumpy")
+	assert(relic == "a_rel" and card ~= up and rarity == nil, "negative: the top meta souvenir lost to the upgrade")
+	dlg.kids = {up, weak}
+	relic, points, card, rarity = best(dlg, "npc_dota_door_prize")
+	assert(relic == "weak_rel" and rarity == nil, "negative: a non-Crumpy dialog took the upgrade")
+	prof.bias = nil
+	relic, points, card, rarity = best({kids = {up, weak}}, "npc_dota_crumpy")
+	assert(relic == "weak_rel" and rarity == nil, "negative: no meta route still preferred the upgrade")
+	assert(B.prefer_augment(nil, 2) == false, "negative: prefer_augment without profile")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("r420e shop OK")

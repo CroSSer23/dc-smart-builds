@@ -26,9 +26,15 @@ local function scan_casts_and_units(hero, t)
 				local un_s = safe_uname(npc)
 				H.elite_fire(npc,idx,np,t)
 				local wounds
-				if un_s=="npc_dota_tidehunter_automaton" then H.tide_slide(npc,idx,np,t,false) end
+				if un_s=="npc_dota_tidehunter_automaton" then H.tide_slide(npc,idx,np,t,false)
+				elseif un_s=="npc_dota_dark_carnival_undead_tusk" or un_s=="npc_dota_undead_tusk" then
+					H.tusk_windup(npc,idx,np,t)
+				end
 				if un_s=="npc_dota_morphling_automaton" and NPC.HasModifier(npc,"modifier_dark_carnival_morphling_automaton_freezing_field") then
 					cast_hit=H.morph_field(npc,idx,np,t)
+				end
+				if un_s=="npc_dota_life_stealer_automaton" and not is_ally_npc(npc) then
+					H.swipe_reach(hero,npc,idx,np,hpos,t)
 				end
 				H.precaution(hero, npc, idx, np, un_s, hpos, t, npcs)
 				local slots = slot_abilities(npc, t)
@@ -52,6 +58,9 @@ local function scan_casts_and_units(hero, t)
 				if un_s=="npc_dota_life_stealer_automaton" and not is_ally_npc(npc) then
 					H.escape.leap(H,active,npc,idx,np,t,wounds)
 				end
+				if un_s=="npc_dota_giant_melee_clown" and not is_ally_npc(npc) then H.giant_ready(hero,npc,idx,np,hpos,t,cast_hit) end
+				if un_s=="npc_dota_giga_melee_clown" and not is_ally_npc(npc) then H.clown_ready(hero,npc,idx,np,hpos,t,cast_hit) end
+				if un_s=="npc_dota_sven_automaton" and not is_ally_npc(npc) then H.sven_ready(hero,npc,idx,np,hpos,t,cast_hit) end
 				if not cast_hit and un_s=="npc_dota_dark_carnival_whoopie_clown" then
 					local cid="cast:"..tostring(idx)
 					if active[cid] and active[cid].whoopie then active[cid]=nil end
@@ -61,6 +70,9 @@ local function scan_casts_and_units(hero, t)
 				end
 				if un_s == "npc_dota_pie_catapult" then
 					pie_catapult_seen_t = t
+				elseif cast_hit and un_s == "npc_dota_dark_carnival_undead_ogre_seal" and active["cast:"..idx]
+					and active["cast:"..idx].ability_name=="dark_carnival_undead_ogre_seal_flop" then
+					H.track_flop(npc,idx,np,t,true)
 				elseif not cast_hit and un_s == "npc_dota_dark_carnival_undead_ogre_seal" then
 					local flopping = false
 					local recent_c = cast_seen[tostring(idx) .. ":dark_carnival_undead_ogre_seal_flop"]
@@ -93,6 +105,9 @@ local function scan_casts_and_units(hero, t)
 							t0 = t, t_hit = t + 0.35, t_exp = t + 0.40,
 							label = "ogre_seal_flop", ability_name="dark_carnival_undead_ogre_seal_flop", source_idx=idx,
 						}
+						H.track_flop(npc,idx,np,t,false)
+					else
+						H.flop_ready(npc,idx,np,hpos,t)
 					end
 				elseif un_s == "npc_dota_dark_carnival_morphling_mars_soldier" then
 

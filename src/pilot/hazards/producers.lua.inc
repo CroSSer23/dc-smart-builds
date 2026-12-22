@@ -161,6 +161,3 @@ function H.morph_field(npc,idx,np,t)
 	h.x,h.y,h.z,h.t_exp=np.x,np.y,np.z or 0,t+0.20
 	return true
 end
-
-
-

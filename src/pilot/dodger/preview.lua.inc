@@ -275,7 +275,7 @@ function D.harpoon_escape(hero, pos, def, q, lat, walk, walk_time)
 	if not ab or not can_cast_ab(ab, NPC.GetMana(hero), clock) then return false end
 	local eta = q.min_tti or 0
 	if h.landing and h.eta and q.count == 1 then eta = math.max(eta, h.eta - t) end
-	local field = h.sh == "zone" or h.acid_pool or h.burn or h.ability_name == "dark_carnival_flamethrower"
+	local field = h.sh=="zone" or h.trample or h.burn or h.flame or h.acid
 	if not field and (eta < lat + 0.12 or eta > 1.8) then return false end
 	local stuck = stall_streak.n > 0 and clock - stall_streak.last_t < 0.45
 	if not stuck and walk and walk.safe and (walk_time or 99) + lat + 0.08 <= (eta > 0 and eta or 0.62) then return false end

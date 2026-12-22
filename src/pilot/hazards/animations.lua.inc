@@ -312,3 +312,23 @@ function H.infest_party(hero, t)
 	H.infest_next = t + ((mine or seen or encounter) and 0.045 or 0.24)
 end
 
+function H.infest_exits(add, x, y, hull, cosines, sines)
+	local zones = H.infest_zones or {}
+	for i = 1, #cosines do
+		local dx, dy = cosines[i], sines[i]
+		local leave = 0
+		for _, z in pairs(zones) do
+			local rx, ry = x - z.x, y - z.y
+			local r = z.r + hull + 32
+			local c = rx * rx + ry * ry - r * r
+			if c < 0 then
+				local dot = rx * dx + ry * dy
+				leave = math.max(leave, math.sqrt(dot * dot - c) - dot)
+			end
+		end
+		if leave > 0 and leave <= 1050 then
+			add(x + dx * leave, y + dy * leave, 600)
+		end
+	end
+end
+

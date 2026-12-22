@@ -28,7 +28,7 @@ function H.on_particle_update_ent(data)
 			end
 			return
 		end
-		if is_ally_npc(data.entity) then
+		if is_ally_npc(data.entity) or (hz.ability_name == MORPH .. "sniper_shrapnel" and H.allied_shrapnel_thinker(data.entity)) then
 			active[hz.id] = nil
 			return
 		end
@@ -39,6 +39,13 @@ function H.on_particle_update_ent(data)
 		end
 		hz.src_ent = data.entity
 		local is_th = (safe_uname(data.entity) == "npc_dota_thinker")
+		if hz.pending_shrapnel and (is_th or (safe_uname(data.entity) or ""):find("morphling_automaton", 1, true)) then
+			hz.pending_shrapnel = nil
+		end
+		if hz.ground_effect and not is_th then
+			hz.src_ent = nil
+			return
+		end
 		if is_th then hz.src_is_thinker = true end
 		local cp = tonumber(data.controlPoint) or 0
 		if cp == (hz.cp_pos or 0) then
@@ -132,6 +139,17 @@ local function remember_elite(npc, kind)
 	return flags
 end
 
+function H.death_key(kind,idx,npc)
+	local id="elite:"..kind..":"..idx
+	local h=active[id]
+	if h and h.owner~=npc then
+		landing_seq=landing_seq+1
+		h.id="death:"..landing_seq
+		active[h.id],active[id]=h,nil
+	end
+	return id
+end
+
 local function elite_death(npc, idx)
 	if shared.in_airlock or not hero_team or not Entity.IsEntity(npc) then return end
 	local ok, team = pcall(Entity.GetTeamNum, npc)
@@ -153,17 +171,17 @@ local function elite_death(npc, idx)
 	if not (explosive or shock) then return end
 	local ok_p, p = pcall(Entity.GetAbsOrigin, npc)
 	if not ok_p or not p or not p.x or not p.y then return end
-	local key = "death:" .. tostring(idx) .. ":"
-	local function place(kind, r, delay, life, wave)
-		local id = key .. kind
-		if active[id] then return end
-		active[id] = {id = id, layer = "death", sh = wave and "donut" or "circle", x = p.x, y = p.y, z = p.z or 0,
-			elite = true, label = "elite_" .. kind, r = r, t = TIER_LETHAL, dt = "magic", cc = wave,
-			t0 = wave and t + delay or t, t_hit = t + delay, t_exp = t + life,
-			spd = wave and 467 or nil, band = wave and 120 or nil, source_idx = idx}
+	if explosive then
+		local id=H.death_key("blast",idx,npc)
+		active[id]=active[id] or {id=id,owner=npc,layer="think",label="elite_explosive_death",sh="circle",
+			t=TIER_HEAVY,dt="none",x=p.x,y=p.y,z=p.z or 0,r=400,hp_pct=40,t0=t,t_hit=t+1.5,t_exp=t+1.6}
 	end
-	if explosive then place("explosive", 400, 1.5, 1.6, false) end
-	if shock then place("shock", 550, 0.65, 2.04, true) end
+	if shock then
+		local id=H.death_key("shock",idx,npc)
+		active[id]=active[id] or {id=id,owner=npc,layer="think",label="elite_shock_death",sh="donut",
+			t=TIER_HEAVY,dt="none",x=p.x,y=p.y,z=p.z or 0,r=550,spd=467,band=0,cc=true,dmax=34,
+			t0=t+1,t_hit=0,t_exp=t+1+550/467+0.1}
+	end
 end
 
 function H.elite_threat(npc)
@@ -201,6 +219,17 @@ function H.on_modifier_create(npc, mod, updating)
 		return
 	end
 	local un = safe_uname(npc)
+	if un=="npc_dota_giga_melee_clown" and not is_ally_npc(npc) then
+		if ok_m and type(mn)=="string" and mn:find("giga_clown_jump_smash",1,true)
+			and not mn:find("cooldown",1,true) and not mn:find("passive",1,true) then
+			local t=gt_now()
+			local got,expiry=pcall(Modifier.GetDieTime,mod)
+			if got and type(expiry)=="number" and expiry>t and expiry<=t+1.6 then
+				H.clown_jump(npc,Entity.GetIndex(npc),Entity.GetAbsOrigin(npc),t,t,expiry)
+			end
+		end
+		return
+	end
 	if un ~= "npc_dota_thinker" and un ~= "npc_dota_explosive_barrel" then return end
 	if ok_m and type(mn)=="string" and mn:find("explosive_barrel",1,true)
 		and not mn:find("cooldown",1,true) and not mn:find("passive",1,true) then
@@ -324,7 +353,7 @@ function H.on_modifier_create(npc, mod, updating)
 	local idx = Entity.GetIndex(npc)
 	local id = "th:" .. tostring(idx) .. ":" .. rule.pat
 	active[id] = {
-		id = id, layer = "think", sh = rule.sh,
+		id = id, layer = "think", sh = rule.sh, meteor=rule.pat=="elite_meteoric",
 		t = rule.t, dt = rule.dt or "magic",
 		bkb = rule.bkb == true, cc = rule.cc == true,
 		dmax = rule.dmax or 800,
@@ -332,11 +361,9 @@ function H.on_modifier_create(npc, mod, updating)
 		r = rule.r or 260,
 		exact_tti = has_die and (exp - t) >= 0.85,
 		src_ent = npc,
-		t0 = t, t_hit = has_die and t_hit or 0, t_exp = exp,
-
-		acid_pool = rule.pat == "cosmic_jelly_acid_pool",
-		guarded = rule.acid or rule.time_field, acid=rule.acid,time_field=rule.time_field,
-		label = rule.time_field and "time_zone" or rule.pat == "cosmic_jelly_acid_pool" and rule.pat or short_label(mn), ability_name = rule.ability,
+		t0 = t, t_hit = (has_die or is_morph_spell(rule.ability)) and t_hit or 0, t_exp = exp,
+		guarded = rule.acid or rule.time_field or is_morph_spell(rule.ability), acid=rule.acid,time_field=rule.time_field,
+		label = rule.time_field and "time_zone" or rule.pat=="elite_meteoric" and rule.pat or short_label(mn), ability_name = rule.ability,
 		source_idx = caster and Entity.GetIndex(caster) or nil,
 	}
 	if rule.acid then H.escape.pool(active,active[id]) end

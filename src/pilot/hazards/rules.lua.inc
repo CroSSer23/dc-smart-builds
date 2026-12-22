@@ -122,7 +122,7 @@ local function short_label(s)
 end
 
 local function rebuild_dense(t)
-	local n, sn, has_particle_light = 0, 0, false
+	local n, sn, light_rank = 0, 0, 0
 	local wheel_shot, wheel_fx, estimates, markers
 	for id, hz in pairs(active) do
 
@@ -154,17 +154,23 @@ local function rebuild_dense(t)
 		end
 		if hz.t_exp and t >= hz.t_exp then
 			active[id] = nil
+		elseif hz.pending_shrapnel or (hz.shrapnel_end and H.shrapnel_ground(hz, t)) then
 		elseif hz.sharp_warning and not (hz.x and hz.y and hz.ex and hz.ey
 			and (hz.ex-hz.x)^2+(hz.ey-hz.y)^2>25^2) then
 
 		elseif hz.sh == "spotlight_arena" then
 
 		elseif hz.sh == "safe_zone" then
-
-			if hz.layer=="pt" and not has_particle_light then
-				has_particle_light,sn=true,0
+			local rank = hz.arena_slot and 3 or (hz.layer == "pt" and 2 or 1)
+			local retry = H.light_retry
+			if retry and t < retry.expires and t >= retry.at and hz.x and hz.y then
+				local suspect = (hz.x - retry.x) ^ 2 + (hz.y - retry.y) ^ 2 <= retry.radius ^ 2
+				if suspect then rank = 0
+				elseif hz.layer == "think" and hz.t_exp and hz.t_exp - t > 0.39 then rank = 4 end
 			end
-			if hz.x and hz.y and (not has_particle_light or hz.layer=="pt") then
+			if hz.x and hz.y and rank >= light_rank then
+				if rank > light_rank then light_rank, sn = rank, 0 end
+				if hz.vt and t - hz.vt > 0.20 then hz.vx, hz.vy = 0, 0 end
 				sn = sn + 1
 				safe_zones[sn] = hz
 			end

@@ -7,6 +7,12 @@ function B.final_step(t, money, key)
 		buyer.next = t + 0.18
 		return true
 	end
+	local unplaced = B.final_unplaced
+	if unplaced and (unplaced.hero ~= hero or t < unplaced.at or t - unplaced.at > 35
+		or (unplaced.idx and B.slotted_affixes and B.slotted_affixes[unplaced.idx])) then
+		B.final_unplaced, unplaced = nil, nil
+	end
+	if unplaced then return false end
 	if B.grid_empty_sockets() <= 0 then return false end
 	B.sockets_full_sig = nil
 	local best, score

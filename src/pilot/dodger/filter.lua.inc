@@ -11,9 +11,7 @@ function D.filter_order_core(hero, kind, target, pos, diff, context, active)
 	local b_mult = count_nearby_barrage(hx, hy)
 	local function filter_fn(hz, tti)
 		if hz.sh == "tracking" then return false end
-		if D.engage_shield(hz,context,def) then return false end
 		local want = should_dodge(hz, tti, def, diff or 3, rush_door, b_mult, context)
-		if want and hz.precaution then D.prec_hit = true end
 		return want
 	end
 
@@ -45,10 +43,6 @@ function D.filter_order_core(hero, kind, target, pos, diff, context, active)
 		return "allow", pos
 	end
 
-	local cog=tostring((context and context.encounter) or shared.run_stage):find("cogliacci",1,true)
-	if inside.danger<=0 and not rush_door and not (context and (context.exit_x or (context.kiting and kind~=ORDER_ATK))) then
-		if (cog or (context and context.is_boss)) and wheel_barrage(hx,hy,def.gt) then D.why = "wheel" return "block",nil end
-	end
 	if not rush_door and D.returns_to_hazard(hero,hpos,dest_x,dest_y,def,filter_fn) then return "block",nil end
 	if (kind==ORDER_ATK or kind==ORDER_AMOVE) and HAZ.ball_ahead(hx,hy,dest_x,dest_y,def.gt,def.ms,
 		def.hull,face_time(hero,dest_x,dest_y,hz_z),WHEEL_ORDER.lag) then return "block",nil end
@@ -67,36 +61,26 @@ function D.filter_order_core(hero, kind, target, pos, diff, context, active)
 	if inside.danger > 0 then
 
 		if kind == ORDER_ATK then D.why = "atk" return "block", nil end
-		if not inside.live_area and not (inside.primary and (inside.primary.wheel or inside.primary.nether_pre or inside.primary.guarded or inside.primary.pie_size or inside.primary.whoopie or inside.primary.ranged_shot)) then return "allow", pos end
+		if not (inside.primary and (inside.primary.wheel or inside.primary.nether_pre or inside.primary.guarded or inside.primary.pie_size or inside.primary.whoopie or inside.primary.ranged_shot)) then return "allow", pos end
 	end
 	local dx, dy = dest_x - hx, dest_y - hy
 	local dl = math.sqrt(dx * dx + dy * dy)
 	if dl < 1 then return "allow", pos end
 
 	local check_d = math.min(dl, kind == ORDER_ATK and 1200 or math.max(200, math.min(480, def.ms*0.75)))
+	if HAZ.infest_zones and next(HAZ.infest_zones) then check_d=math.min(dl,1200) end
 	if inside.primary and (inside.primary.nether_pre or inside.primary.landing == "smash" or inside.primary.pie_size) then
-
 		check_d = math.min(dl,math.max(check_d,2*(inside.primary.r+def.hull)+1))
 	end
-	if HAZ.infest_zones and next(HAZ.infest_zones) then check_d=math.min(dl,1200) end
-	if inside.live_area then
-		check_d=math.min(dl,math.max(check_d,2*((inside.live_area.r or 0)+def.hull)+1))
-	end
 	local cx, cy = hx + (dx / dl) * check_d, hy + (dy / dl) * check_d
-	local seg = order_segment(hx,hy,cx,cy,def,filter_fn,face_time(hero,cx,cy,hz_z))
-	local imminent = seg.live_area or seg.blast_hit or (kind == ORDER_ATK and seg.other_hit) or seg.bounce or seg.guarded or seg.wheel_hits or seg.outside_safe or seg.imminent_mid or (seg.end_danger > 0 and (seg.end_tti or 0) <= 0.55)
+	local seg = HAZ.eval_segment(hx, hy, cx, cy, def.gt, def.ms, filter_fn, face_time(hero,cx,cy,hz_z), WHEEL_ORDER)
+	local imminent = seg.blast_hit or (kind == ORDER_ATK and seg.other_hit) or seg.bounce or seg.guarded or seg.wheel_hits or seg.outside_safe or seg.imminent_mid or (seg.end_danger > 0 and (seg.end_tti or 0) <= 0.55)
 	if seg.jelly_slack then
 		if kind~=ORDER_MOVE then return "block",nil end
 		if not imminent and not D.jelly_path(hero,hpos,dest_x,dest_y,def,filter_fn) then return "block",nil end
 	end
 
-	local unsafe_return = false
-	if #stall_dirs>0 and not rush_door and not light and inside.danger<=0 and not inside.outside_safe
-		and seg.max_tier>=TIER_HEAVY and (seg.imminent_mid or seg.end_danger>0) then
-		local _,back = stall_lane(hx,hy,cx-hx,cy-hy,check_d,os.clock())
-		unsafe_return = back
-	end
-	if not unsafe_return and (not imminent or (kind ~= ORDER_ATK and dl < 30 and not seg.live_area and not seg.blast_hit and not seg.bounce and not seg.guarded and not seg.landing and not seg.wheel_hits)) then
+	if not imminent or (kind ~= ORDER_ATK and dl < 30 and not seg.blast_hit and not seg.bounce and not seg.guarded and not seg.landing and not seg.wheel_hits) then
 		return "allow", pos
 	end
 	if kind==ORDER_MOVE and seg.first_hit and seg.first_hit.jelly and not light and
@@ -124,7 +108,7 @@ function D.filter_order_core(hero, kind, target, pos, diff, context, active)
 		local sx, sy = hx + rx * step, hy + ry * step
 		local ok_d, ok_l = check_walkable(hx, hy, sx, sy, hz_z)
 		if ok_d and ok_l and not segment_bodyblocked(hx,hy,sx,sy,def.hull,blockers) then
-			local sseg = order_segment(hx,hy,sx,sy,def,filter_fn,face_time(hero,sx,sy,hz_z))
+			local sseg = HAZ.eval_segment(hx, hy, sx, sy, def.gt, def.ms, filter_fn, face_time(hero,sx,sy,hz_z), WHEEL_ORDER)
 			if not (sseg.guarded or sseg.wheel_hits or sseg.blast_hit or sseg.bounce or sseg.imminent_mid or sseg.outside_safe) and sseg.end_danger==0
 				and not (D.chain_exit and not rush_door and D.chain_return(hero,hpos,sx,sy,def,filter_fn)) then
 				local cpen = seg.wheel_hits and D.melee_pressure(sx,sy,enemies,def.hp_frac)
@@ -146,14 +130,14 @@ function D.filter_order_core(hero, kind, target, pos, diff, context, active)
 	end
 	if best_sx then
 
-		if best_sc < -420 and kind ~= ORDER_ATK and not seg.live_area and not seg.blast_hit and not seg.guarded and seg.max_tier < TIER_LETHAL and not seg.wheel_hits and not seg.landing then
+		if best_sc < -420 and kind ~= ORDER_ATK and not seg.blast_hit and not seg.guarded and seg.max_tier < TIER_LETHAL and not seg.wheel_hits and not seg.landing then
 			return "allow", pos
 		end
 		detour_side, detour_until = best_side, def.gt + 0.38
 		return "redirect", Vector(best_sx, best_sy, dest_z)
 	end
 
-	if seg.live_area or unsafe_return or seg.blast_hit or seg.bounce or seg.guarded or seg.outside_safe or (kind == ORDER_ATK and seg.other_hit) then return "block", nil end
+	if seg.blast_hit or seg.bounce or seg.guarded or seg.outside_safe or (kind == ORDER_ATK and seg.other_hit) then return "block", nil end
 	if (seg.landing or seg.wheel_hits or (seg.imminent_mid and seg.max_tier >= TIER_HEAVY))
 		and not rush_door and (seg.wheel_hits or (close_melee or 0) < 2) then
 		return "block", nil
@@ -183,7 +167,7 @@ function D.force_escape(hero, pos, def, q, lat, walk, walk_time, field)
 	local start = lat + math.max(0, Ability.GetCastPoint(staff, false) or 0)
 	local eta = q.min_tti or 0
 	if h.landing and h.eta and q.count == 1 then eta = math.max(eta, h.eta - def.gt) end
-	local dot = h.sh == "zone" or h.acid_pool or h.burn or h.ability_name == "dark_carnival_flamethrower"
+	local dot = h.sh=="zone" or h.trample or h.burn or h.flame or h.acid
 	if not dot and (eta <= start + 0.035 or eta > 1.35) then return false end
 	local stuck = stall_streak.n > 0 and t - stall_streak.last_t < 0.45
 	if not stuck and walk and walk.safe and (walk_time or 99) + lat + 0.08 <= (eta > 0 and eta or flight) then return false end
@@ -272,7 +256,7 @@ function D.mirana_escape(hero, pos, def, q, lat, walk, walk_time, allow)
 	if len < 100 or len > 1800 or flight < 0.05 or flight > 1.3 then return false end
 	local eta = q.min_tti or 0
 	if h.landing and h.eta and q.count == 1 then eta = math.max(eta, h.eta - def.gt) end
-	local dot = h.sh == "zone" or h.acid_pool or h.burn or h.ability_name == "dark_carnival_flamethrower"
+	local dot = h.sh=="zone" or h.trample or h.burn or h.flame or h.acid
 	if not dot and (eta <= start or eta > 1.35) then return false end
 	local stalled = stall_streak.n > 0 and t - stall_streak.last_t < 0.45
 	if walk and walk.safe and not stalled and (walk_time or 99) + lat + 0.10 < (eta > 0 and eta or flight) then return false end

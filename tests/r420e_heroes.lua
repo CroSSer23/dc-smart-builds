@@ -384,5 +384,59 @@ check("Lil' Shredder volley reads run.snap_shred_t", function()
 	assert(src:find("snap_shot = (snap and (ready_now or volley or (mcp or 2) < 0.10)) or nil,", 1, true), "snap_shot ignores the volley")
 end)
 
+check("item 9: between-wave support uses in_combat_tick (1200 or a boss), not a 1300 enemy gate", function()
+	local function run_case(enemy_d, boss, wanted)
+		local casts = 0
+		local fight = {brawl = false, busy = no}
+		fight.enemies = function(hero, p, r) return enemy_d and enemy_d <= r and {{}} or {} end
+		fight.context = function() return {units = {}} end
+		local hb = {SUPPORT = {oracle = function() casts = casts + 1 return true, 0.2 end}, observe_team = function() end}
+		local env = {fight = fight, hb = hb, SILENCED = 1,
+			Entity = {IsAlive = yes, GetAbsOrigin = function() return {x = 0, y = 0} end},
+			NPC = {HasState = no, IsStunned = no, IsChannellingAbility = no, GetUnitName = function() return "npc_dota_hero_oracle" end}}
+		fragment("function fight.support_idle(hero, ctx, allow_fn)", "\nfunction fight.aw_hold(", env)
+		local run = {}
+		local senv = {fight = fight, run = run, spot = {boss = boss}, wants = function(w) return wanted == w end,
+			now = function() return 50 end, ui = {fight = toggle(true), items = toggle(false)},
+			ext = {safe_no_dodge = no, enabled = no, pt_on_cast = function() end}, backstage_open = no,
+			shared = {dodge_until = 0}, hero_restricted = no, TAG = "t", STATS = {read_difficulty = zero},
+			PILOT = {}, spell_user_enabled = yes, log = function() end,
+			Entity = {IsAlive = yes, GetAbsOrigin = function() return {x = 0, y = 0} end}}
+		local body = fragment("\tlocal t_sup = now()\n", "\tif not ui.items:Get() then return false end", senv,
+			"\treturn false\nend", "return function(hero)\n")
+		return body("hero"), casts
+	end
+	local ok, n = run_case(1250)
+	assert(ok == true and n == 1, "an enemy at 1250 still blocked the idle support")
+	ok, n = run_case(800)
+	assert(not ok and n == 0, "negative: an enemy at 800 allowed the idle support")
+	ok, n = run_case(nil, "boss")
+	assert(not ok and n == 0, "negative: a live boss allowed the idle support")
+	ok, n = run_case(nil, nil, "DefeatBoss")
+	assert(not ok and n == 0, "negative: a DefeatBoss objective allowed the idle support")
+	ok, n = run_case(nil)
+	assert(ok == true and n == 1, "control: an empty room did not run the support")
+end)
+
+check("item 9: combo refreshes the ability list every game second while the key is up", function()
+	local refreshes, enabled, t = 0, true, 0
+	local state = {next_action = 0, next_attack = 0, next_list = 0}
+	local env = {ui = {enable = {Get = function() return enabled end}}, in_mode = yes, state = state, os = {clock = zero},
+		Heroes = {GetLocal = function() return "hero" end}, GameRules = {GetGameTime = function() return t end},
+		refresh_abilities = function() refreshes = refreshes + 1 end, shared = {combo_down = no}, combo = {}}
+	fragment("function combo.OnUpdate()", "\tlocal push = true\n", env, "end\n")
+	env.combo.OnUpdate()
+	t = 1.05
+	env.combo.OnUpdate()
+	assert(refreshes == 2, "idle refresh was throttled beyond 1 s: " .. refreshes)
+	assert(state.attack_target == nil, "key-up did not drop the attack target")
+	t = 1.5
+	env.combo.OnUpdate()
+	assert(refreshes == 2, "negative: refreshed twice inside one second")
+	enabled, t = false, 5
+	env.combo.OnUpdate()
+	assert(refreshes == 2, "negative: refreshed with the combo disabled")
+end)
+
 if #failed > 0 then error(#failed .. " failed:\n" .. table.concat(failed, "\n")) end
 print("r420e heroes: refresh ctx.enabled, meteor_watch, book probe, golem, summons owner, Arc tick, spear, tide swing, kisses_at, snap volley OK")

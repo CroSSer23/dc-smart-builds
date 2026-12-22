@@ -1,7 +1,7 @@
 	local clock_tick = os.clock()
 
 	local primary = q.primary
-	local immediate = primary and (primary.elite or primary.whip or primary.roshan or primary.acid_pool
+	local immediate = primary and (primary.elite or primary.whip or primary.roshan
 		or primary.ability_name=="dark_carnival_morphling_automaton_hoodwink_sharpshooter"
 		or primary.sharp_warning or primary.label == "gaoler_shock"
 		or (primary.ability_name or ""):find("lich_automaton_icicle", 1, true))
@@ -137,11 +137,6 @@
 						local score = wheel_future_risk(D.commit.x,D.commit.y,def.gt+ft+cd/def.ms,def.gt,
 							def.hull,lanes,spawns,ax,ay,hx,hy,ft,lag)
 						replan = replan or score >= 1800
-						if ax and wheel_phase(ctx)==2 and not spot_sz then
-							local before=(hx-ax)^2+(hy-ay)^2
-							local after=(D.commit.x-ax)^2+(D.commit.y-ay)^2
-							if after>510^2 and after>before+120^2 then replan=true end
-						end
 					end
 					if (q.primary and q.primary.frog_fan and cseg.fan_gap and cseg.fan_gap<22)
 						or (cseg.bounce_gap and cseg.bounce_gap<0) or (cseg.bounce_slack and cseg.bounce_slack<0)
@@ -188,7 +183,7 @@
 		end
 	end
 
-	if not def.manual_roshan and predictive_intercept and q.primary and (q.primary.roshan or q.primary.acid_pool or q.primary.label=="gaoler_shock" or q.primary.nether_pre or q.primary.guarded or q.primary.bounce or q.primary.landing or q.primary.wheel or (q.primary.sh == "capsule" and q.primary.t >= TIER_HEAVY))
+	if not def.manual_roshan and predictive_intercept and q.primary and (q.primary.roshan or q.primary.label=="gaoler_shock" or q.primary.nether_pre or q.primary.guarded or q.primary.bounce or q.primary.landing or q.primary.wheel or (q.primary.sh == "capsule" and q.primary.t >= TIER_HEAVY))
 		and not spotlight_drift and (not best_pt or not best_pt.safe) then
 		local stay = HAZ.eval_segment(hx,hy,hx,hy,def.gt,def.ms,filter_fn)
 		if not stay.outside_safe and not stay.imminent_mid and stay.end_danger == 0 then
@@ -236,11 +231,13 @@
 	local t_escape = t_reach + margin_s
 
 	local incoming_ray = q.primary and q.primary.radial_ray and q.min_tti<3.3
-	local allow_lazy = q.all_exact_tti and not incoming_ray and not (q.primary and q.primary.wheel)
+	local urgent_shot = q.escape or HAZ.escape.urgent(q.primary) or q.primary and (q.primary.hook or q.primary.bone_windup or q.primary.rolling or q.primary.slide or q.primary.gush or q.primary.flame or q.primary.charge
+		or (q.primary.ranged_shot and q.min_tti <= 0.85))
+	local allow_lazy = not meteor(q.primary) and q.all_exact_tti and not incoming_ray and not urgent_shot and not (q.primary and q.primary.wheel)
 	local swing_rem = (ctx and tonumber(ctx.swing_rem)) or 0
-	local finish_swing = not incoming_ray and (swing_rem > 0 and swing_rem <= 0.18) and not (q.primary and q.primary.wheel)
+	local finish_swing = not meteor(q.primary) and not urgent_shot and not incoming_ray and (swing_rem > 0 and swing_rem <= 0.18) and not (q.primary and q.primary.wheel)
 		and q.min_tti > 0 and q.min_tti > t_escape + swing_rem + 0.04
-	if not immediate and (allow_lazy or finish_swing) and not D.commit and not q.spread and can_walk and best_pt and best_pt.safe
+	if (allow_lazy or finish_swing) and not D.commit and not q.spread and can_walk and best_pt and best_pt.safe
 		and not q.outside_safe and not spotlight_drift and not finishing_commit and not predictive_intercept
 		and q.min_tti > 0 and q.min_tti < 10 and (finish_swing or q.min_tti > t_escape + 0.14) then
 		local fw = math.max(0.02, q.min_tti - t_escape)
@@ -265,6 +262,7 @@
 		or (q.all_exact_tti and not (has_walk_out and q.primary and q.primary.wheel) and q.min_tti > 0 and q.min_tti <= 0.38 and t_escape > q.min_tti + 0.02)
 
 	if walk_too_late and q.danger > 0 and not finishing_commit and not predictive_intercept
+		and not (q.primary and q.primary.self_host)
 		and (q.max_tier >= TIER_HEAVY or q.has_cc or q.outside_safe or not can_walk) then
 		local used, esc_name = try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
 		if used then

@@ -173,7 +173,7 @@ check("item 3: amplifier compatibility is rechecked right before paying", functi
 	local function dispatch_env(state)
 		local sent = {}
 		local env = {B = {run_shop_script = no, charge_room = env0.B.charge_room, scroll_fits = env0.B.scroll_fits,
-			affix_name = env0.B.affix_name, TOGGLE_ONLY_ACT = env0.B.TOGGLE_ONLY_ACT, kunkka_sabre = no},
+			affix_name = env0.B.affix_name, TOGGLE_ONLY_ACT = env0.B.TOGGLE_ONLY_ACT, kunkka_sabre = no, is_final_shop = no},
 			buyer = {}, shop = {prof = PROF, view = nil}, ITEM_DATA = ITEM_DATA,
 			net = {send = function(name, args) sent[#sent + 1] = {name = name, args = args} return true end},
 			affix_set = function() return {} end, Log = {Write = function() end},
@@ -269,7 +269,7 @@ check("item 18: souvenir fit and purchase blocks", function()
 	assert(B.souvenir_fit("veil_of_avernus", {pressure = true}) == 0.80, "pressured Veil fit")
 	local kunkka = false
 	local penv = {B = {LARGO_CRITS = {"item_greater_crit"}, excluded = no, kunkka_sabre = function() return kunkka end,
-		count_owned = function() return 0 end, skip_souvenir = no, safe_slippers = no},
+		count_owned = function() return 0 end, skip_souvenir = no, safe_slippers = no, AURA_FAMILY = {}, scan_ally_auras = function() return {} end},
 		strip_dc = function(s) return s end, hero_key = function() return kunkka and "kunkka" or "axe" end}
 	fragment("function B.largo_crit(name)", "\nfunction B.is_banned_item(", penv)
 	assert(penv.B.purchase_block("item_harpoon") == nil, "control: harpoon free without sabre plan")

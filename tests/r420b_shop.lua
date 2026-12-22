@@ -167,7 +167,7 @@ end)
 
 local function dispatch_env(state)
 	local sent = {}
-	local env = {B = {run_shop_script = no}, buyer = {}, shop = {prof = PROF, view = nil},
+	local env = {B = {run_shop_script = no, is_final_shop = no}, buyer = {}, shop = {prof = PROF, view = nil},
 		net = {send = function(name, args) sent[#sent + 1] = {name = name, args = args} return true end},
 		affix_set = function() return {} end, Log = {Write = function() end},
 		inventory_state = function() return state end, TOOL_GOLD = {}, ITEM_IDS = {}}

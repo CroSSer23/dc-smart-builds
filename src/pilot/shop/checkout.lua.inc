@@ -110,6 +110,7 @@
 
 	local cur_sig = B.inv_signature()
 	local final_s = B.is_final_shop()
+	if final_s and (buyer.socket or B.socket_move or B.final_unplaced) and B.final_step(t, money, pick_key) then return end
 	local sh_act = __require("assets.dc_shared")
 	local life = shop.specials and shop.specials.life
 	if life and type(life.filled) == "number" then

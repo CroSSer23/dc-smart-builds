@@ -204,7 +204,8 @@ local function hurt_env(o)
 		H = {repeated_hit = no, cov_add = function() end,
 			siphon = function(src, idx, p, t, hit) calls[#calls + 1] = {"siphon", hit} end,
 			finale_clearance = function(hero, npc, idx, p, t, spell, hit) calls[#calls + 1] = {"finale", spell, hit} end},
-		seen_hits = {}, KV_ABILITIES = {}, CAST_SKIP = {}, __require = function() return nil end}
+		seen_hits = {}, KV_ABILITIES = {}, CAST_SKIP = {}, __require = function() return nil end,
+		MORPH = "dark_carnival_morphling_automaton_"}
 	fragment("function H.hurt_hooks(data, name, t)", "\nend\n", env, "\nend\n")
 	fragment("function H.on_entity_hurt(data)", "\nend\n", env, "\nend\n")
 	return env, calls

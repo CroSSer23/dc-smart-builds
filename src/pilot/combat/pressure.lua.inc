@@ -467,3 +467,22 @@ function spot.wave_recover(hero, units, pos, target, t, hp, press, standing, swi
 	return true
 end
 
+
+function spot.boss_ranged_gap(boss_tgt, hx, hy, hp, reach)
+	local d = fight.dist(hx, hy, boss_tgt.x, boss_tgt.y)
+	local bst = boss_tgt.boss_state or {}
+	local prof = boss_tgt.boss_prof or {}
+	local hazard = math.max(bst.aura_r or 0, bst.cast_r or 0)
+	local avoid = not boss_tgt.ranged and not boss_tgt.caster_boss and (boss_tgt.on_me or boss_tgt.closing)
+	local near = avoid and ((NPC.GetAttackRange(boss_tgt.npc) or 150) + (boss_tgt.hull or 48) + 122) or 0
+	if prof.life_stealer and spot.boss_front_dot(boss_tgt.npc, hx, hy) > 0.62 then near = math.max(near, (prof.aoe_r or 460) + 95) end
+	local walk = d > reach and reach - 35 >= near and (hazard <= 0 or reach > hazard + 110)
+		and not (prof.cull_hp and hp < prof.cull_hp and reach - 35 < (prof.cull_r or 450))
+	return d, near, walk
+end
+
+function spot.boss_ranged_close(boss_tgt, hx, hy, hp, range, hero)
+	local reach = math.max(1, range - (NPC.GetHullRadius(hero) or 24) - 8)
+	local d, near = spot.boss_ranged_gap(boss_tgt, hx, hy, hp, reach)
+	return d <= reach and d < near
+end

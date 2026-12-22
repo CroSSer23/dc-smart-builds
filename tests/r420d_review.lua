@@ -40,6 +40,7 @@ local function shop_world(items, cells)
 		return ab and ("item_dark_carnival_affix_" .. ab:gsub("^item_dark_carnival_affix_", "")) or nil
 	end
 	B.is_banned_item = function(name) return B.NEVER_BUY[name] == true end
+	B.is_final_shop = function() return false end
 	local env = {B = B, ITEM_DATA = ITEM_DATA,
 		Heroes = {GetLocal = function() return hero end},
 		NPC = {GetItemByIndex = function(_, slot) return items[slot] end},

@@ -44,13 +44,30 @@ function H.on_particle_create(data)
 	end
 	local ent = data.entity or data.entityForModifiers
 	if ent and is_ally_npc(ent) then return end
+	local shrapnel = rule.pat == "sniper_shrapnel"
+	local pending_shrapnel
+	if shrapnel then
+		local owner = data.entityForModifiers
+		if is_ally_npc(owner) or H.allied_shrapnel_thinker(owner) or H.allied_shrapnel_thinker(ent) then return end
+		if low:find("shrapnel_launch", 1, true) then
+			if (safe_uname(ent) or ""):find("morphling_automaton", 1, true)
+				or (safe_uname(owner) or ""):find("morphling_automaton", 1, true) then H.shrapnel_launch(gt_now()) end
+			return
+		end
+		if low:find("shrapnel_slow", 1, true) or low:find("shrapnel_impact", 1, true) then return end
+		if not ent and team_has_hero("sniper") and not H.shrapnel_recent(gt_now())
+			and not (safe_uname(owner) or ""):find("morphling_automaton", 1, true) then
+			if not H.morph_room() then return end
+			pending_shrapnel = true
+		end
+	end
 	if rule.enemy_only then
 		if ent then
 			if is_ally_npc(ent) then return end
 		else
 
 			if rule.ally_hero then
-				if team_has_hero(rule.ally_hero) and not shared.boss_active_name then return end
+				if team_has_hero(rule.ally_hero) and not shared.boss_active_name and not shrapnel then return end
 			elseif not shared.boss_active_name then
 				return
 			end
@@ -122,6 +139,16 @@ function H.on_particle_create(data)
 		linger = rule.linger,
 		label = short_label(fn),
 	}
+	if shrapnel then
+		local a = active[id]
+		a.ground_effect, a.pending_shrapnel = true, pending_shrapnel
+		a.follow_ent = safe_uname(ent) == "npc_dota_thinker"
+		if not a.follow_ent then
+			local p = data.position
+			a.x, a.y, a.src_ent = nil, nil, nil
+			if p and (p.x ~= 0 or p.y ~= 0) then a.x, a.y, a.z = p.x, p.y, p.z or 0 end
+		end
+	end
 	if active[id].wheel then wheel_until = t + 1.25 end
 	if rule.sh == "wheel_proj" then
 		if not wheel_batch or t-wheel_batch.spawn > 0.10 then

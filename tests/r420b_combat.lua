@@ -260,5 +260,60 @@ check("Forge Spirits get Pilot orders only while Self-Play runs", function()
 	assert(#on == 1 and on[1][1] == "spirit" and on[1][2] == "mob", "control: Self-Play on must command Forge Spirits")
 end)
 
+check("Forge Spirits: the real Self-Play gate stops the summon tick, and the brain call sits in fight_step only", function()
+	local function run_update(on, mode)
+		local orders, ticks = {}, 0
+		local spirit = "spirit"
+		local fight = {world = function() return {"hero", spirit} end, is_my_summon = function(_, u) return u == spirit end,
+			enemies = function() return {{npc = "mob", x = 200, y = 0}} end, summon_ui = {enable = toggle(true), focus = toggle(0)},
+			pick_summon_focus = function(_, _, list) return list[1] end, spear_focus = function() end}
+		local env = {
+			hb = {summon_micro_t = -99, summon_target = {}}, golem = {is = no, refresh = function() end, reset = function() end, pulse = function() end},
+			GameRules = {GetGameTime = function() return 5 end}, Players = {GetLocal = function() return "player" end},
+			Player = {GetPlayerID = zero, AttackTarget = function(_, u, target) orders[#orders + 1] = {u, target} return true end},
+			Entity = {GetAbsOrigin = function(u) return u == spirit and vec(100, 0) or vec(0, 0) end, GetIndex = function(u) return u == spirit and 7 or 8 end,
+				IsAlive = yes, GetHealth = function() return 900 end, GetMaxHealth = function() return 1000 end},
+			NPC = {GetUnitName = function(u) return u == spirit and "npc_dota_invoker_forged_spirit" or "npc_dota_hero_invoker" end, IsAttacking = no, IsIllusion = no,
+				GetMana = function() return 100 end, GetMaxMana = function() return 100 end},
+			origin = function(u) return u == spirit and 100 or 0, 0 end, dist = d2, spear_victim = function() end, rd = {shared = {}},
+			fight = fight,
+		}
+		fragment("\tfunction fight.micro_summons(hero, ctx)", "\tfunction fight.micro_summons_tick(", env)
+		fragment("\tfunction fight.micro_summons_tick(", "\n\tend\n", env, "\n\tend\n")
+		local real_tick = fight.micro_summons_tick
+		fight.micro_summons_tick = function(...) ticks = ticks + 1 return real_tick(...) end
+		local uenv = {run = {on = on}, in_mode = function() return mode end, fight = fight, plates = {interact = {cancel = function() end}},
+			ext = {release_dodge = function() end, chg_dodger = function() end}, set_task = function() end,
+			combo_held = no, ui = {fight = toggle(true), items = toggle(true)}, shared = {}, TAG = "dc_selfplay", PILOT = {}}
+		local i = assert(src:find("\tif not run.on or not in_mode() then", 1, true))
+		local j = assert(src:find("\tlocal hero = Heroes.GetLocal()", i, true))
+		local a = assert(src:find("\tif not combo_held() and ui.fight:Get() and not run.in_airlock then\n\t\tfight.micro_summons_tick(", 1, true), "summon tick call")
+		local b = assert(src:find("\text.pt_tick(hero)", a, true))
+		local body = "return function()\n" .. src:sub(i, j - 1) .. "\tlocal hero = 'hero'\n" .. src:sub(a, b - 1) .. "end\n"
+		assert(load(body, "gate", "t", setmetatable(uenv, {__index = _G})))()()
+		return orders, ticks
+	end
+	local o, n = run_update(false, true)
+	assert(#o == 0 and n == 0, "Self-Play paused still ticked summons")
+	o, n = run_update(true, false)
+	assert(#o == 0 and n == 0, "outside the Dark Carnival mode the summon tick ran")
+	o, n = run_update(true, true)
+	assert(n == 1 and #o == 1 and o[1][1] == "spirit" and o[1][2] == "mob", "control: Self-Play on must command Forge Spirits")
+	local fs = assert(src:find("\nfunction fight_step(hero, units, on_the_move, no_attack, opts)", 1, true), "fight_step")
+	local fe = assert(src:find("\nend\n", fs + 10, true))
+	local calls, inside = 0, 0
+	local k = src:find("fight.micro_summons(hero, ctx)", 1, true)
+	while k do
+		if src:sub(k - 9, k - 1) ~= "function " then
+			calls = calls + 1
+			if k > fs and k < fe then inside = inside + 1 end
+		end
+		k = src:find("fight.micro_summons(hero, ctx)", k + 1, true)
+	end
+	assert(calls == 2 and inside == 1, "micro_summons call sites " .. calls .. "/" .. inside)
+	assert(src:find("\nlocal fight_step\n", 1, true) or src:find("local fight_step,", 1, true) or src:find(", fight_step\n", 1, true), "fight_step is not a selfplay-local")
+	assert(not src:find("minions[^\n]*fight_step") and not src:find("fight_step[^\n]*minions"), "fight_step reachable from team/minions")
+end)
+
 if #failed > 0 then error(#failed .. " failed:\n" .. table.concat(failed, "\n")) end
 print("r420b combat: refresher follow-up, boss refresher range, Invoker dodge filter, boss exclusions, AW clone gating, Forge Spirits gating OK")

@@ -244,15 +244,39 @@
 	end
 	if boss_fight_mode and boss_tgt and target == boss_tgt and not evade and not pinched
 		and spot.point_hazard(hx, hy) < 0.8 and add_threat <= limit * 0.75
-		and ext.boss_attack_safe(hero, target, pos, hp, ranged) then
-		local reach = ranged and math.max(1, range - (NPC.GetHullRadius(hero) or 24) - 8) or range + (boss_tgt.hull or 24) - 8
-		if shared.dc_dodger_native_active and run._dodger and run._dodger.boss_approach and not shared.dc_dodger_pending
-			and fight.dist(hx, hy, boss_tgt.x, boss_tgt.y) > reach then
-			local dest, turn = run._dodger.boss_approach(hero, boss_tgt, reach, run.boss_path)
-			if dest and clear_line(pos, dest) and walkable(dest.x, dest.y, pos.z, hx, hy, t)
-				and spot.point_hazard(dest.x, dest.y, t) < 0.8 then
-				run.focus, run.boss_path = boss_tgt.npc, turn
-				return move(dest.x, dest.y, "approach")
+		and ext.boss_attack_safe(hero, target, pos, hp, ranged)
+		and not (ranged and spot.boss_ranged_close(boss_tgt, hx, hy, hp, range, hero)) then
+		local native = shared.dc_dodger_native_active and run._dodger and run._dodger.boss_approach and not shared.dc_dodger_pending
+		if ranged then
+			local reach = math.max(1, range - (NPC.GetHullRadius(hero) or 24) - 8)
+			local d, near, walk = spot.boss_ranged_gap(boss_tgt, hx, hy, hp, reach)
+			if native and walk then
+				local dest, turn = run._dodger.boss_approach(hero, boss_tgt, reach, run.boss_path)
+				if dest and clear_line(pos, dest) and walkable(dest.x, dest.y, pos.z, hx, hy, t)
+					and spot.point_hazard(dest.x, dest.y, t) < 0.8 then
+					run.focus, run.boss_path = boss_tgt.npc, turn
+					return move(dest.x, dest.y, "approach")
+				end
+			end
+		else
+			local dx, dy = boss_tgt.x - hx, boss_tgt.y - hy
+			local d = math.sqrt(dx * dx + dy * dy)
+			local reach = range + (boss_tgt.hull or 24) - 8
+			if d > reach then
+				local dest
+				if native then
+					local turn
+					dest, turn = run._dodger.boss_approach(hero, boss_tgt, reach, run.boss_path)
+					if turn then run.boss_path = turn end
+				else
+					local step = math.min(280, d - reach + 35)
+					dest = Vector(hx + dx * step / d, hy + dy * step / d, pos.z)
+				end
+				if dest and clear_line(pos, dest) and walkable(dest.x, dest.y, pos.z, hx, hy, t)
+					and spot.point_hazard(dest.x, dest.y, t) < 0.8 then
+					run.focus = boss_tgt.npc
+					return move(dest.x, dest.y, "approach")
+				end
 			end
 		end
 		if ready then

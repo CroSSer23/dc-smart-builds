@@ -233,22 +233,72 @@ function D.tick(hero, ctx)
 	end
 
 	local predictive_intercept = false
+	do
+		local c = D.commit
+		local resume
+		if c and c.continuation and can_walk and not (rush_door or track or spot_sz or q.outside_safe or q.spread)
+			and (q.danger <= 0 or (q.primary and q.primary.wheel)) then
+			resume = D.follow_wheel(hero, hpos, def, filter_fn, c)
+			if not resume then c.continuation = nil
+			elseif q.danger <= 0 then
+				if not q.primary then
+					local lanes = collect_wheels(def.gt)
+					q.primary = lanes[1]
+				end
+				q.min_tti, q.danger, q.max_tier, q.all_exact_tti = resume.t_reach, 3, TIER_LETHAL, false
+				finishing_commit = true
+			end
+		end
+		if not resume and c and c.wheel_until and c.sent and def.gt < c.wheel_until and can_walk and not rush_door
+			and not spot_sz and not track and q.danger <= 0 and not q.outside_safe and NPC.IsRunning(hero) then
+			local left = (c.x - hx) ^ 2 + (c.y - hy) ^ 2
+			if left > 38 ^ 2 and left < (c.remaining + 20) ^ 2 then
+				local ft, lag = D.wheel_delay(c, hero, def.gt, face_time(hero, c.x, c.y, hz_z), WHEEL_ORDER.lag)
+				local path = HAZ.eval_segment(hx, hy, c.x, c.y, def.gt, def.ms, filter_fn, ft,
+					{lag = lag, other_ms = def.other_ms, forecast_hold = 0.55})
+				if path.wheel_hits and path.first_hit and path.first_hit.wheel then
+					q.primary, q.min_tti, q.danger = path.first_hit, path.min_tti, path.max_danger
+					q.max_tier, q.all_exact_tti, predictive_intercept = path.max_tier, false, true
+				elseif not path.outside_safe and not path.imminent_mid and path.end_danger == 0
+					and not path.other_hit and not path.wheel_hits and (not path.wheel_gap or path.wheel_gap >= 12) then
+					local lanes, spawns = collect_wheels(def.gt)
+					local score = wheel_future_risk(c.x, c.y, def.gt + ft + math.sqrt(left) / def.ms, def.gt,
+						def.hull, lanes, spawns, nil, nil, hx, hy, ft, lag)
+					if score < 1800 then
+						D.active, D.state, D.last_reason = true, "step", "wheel_finish"
+						return true
+					end
+					c.wheel_until = nil
+				end
+			end
+		end
+	end
 	if q.danger <= 0 and not q.outside_safe and can_walk and NPC.IsRunning(hero) then
 		local fx, fy = hero_forward(hero)
 		if fx and fy then
 			local look_d = math.min(130, def.ms * 0.24)
 			local route = HAZ.eval_segment(hx,hy,hx+fx*look_d,hy+fy*look_d,def.gt,def.ms,filter_fn,0,WHEEL_ORDER)
 			local hit = route.first_hit
-			local is_soft_zone = not route.live_area and hit and hit.sh == "zone" and hit.t < TIER_LETHAL and not hit.cc
-			local tti_lim = (hit and (hit.nether_pre or hit.wheel or hit.bounce or hit.pie_size or hit.whoopie)) and 0.85 or ((hit and hit.layer == "lin" and hit.t >= TIER_LETHAL) and 0.75 or 0.45)
-
+			local is_soft_zone = hit and hit.sh == "zone" and hit.t < TIER_LETHAL and not hit.cc and not hit.burn
+			local tti_lim = (hit and (hit.nether_pre or hit.wheel or HAZ.escape.urgent(hit) or hit.pie_size or hit.whoopie or hit.ranged_shot)) and 0.85 or ((hit and hit.layer == "lin" and hit.t >= TIER_LETHAL) and 0.75 or 0.45)
 			if hit and not is_soft_zone and route.min_tti <= tti_lim
-				and (route.live_area or hit.t >= TIER_HEAVY or hit.cc or hit.wheel or hit.landing or hit.layer == "lin")
-				and not (rush_door and not route.live_area and hit.t < TIER_LETHAL and hit.landing ~= "smash") then
+				and (hit.t >= TIER_HEAVY or hit.cc or hit.wheel or hit.landing or hit.ranged_shot or hit.layer == "lin")
+				and not (rush_door and hit.t < TIER_LETHAL and hit.landing ~= "smash" and not HAZ.escape.urgent(hit)) then
 				q.primary, q.min_tti, q.danger = hit, route.min_tti, route.max_danger
 				q.max_tier, q.has_cc, q.all_exact_tti = route.max_tier, hit.cc, false
 				predictive_intercept = true
 			end
+		end
+	end
+	if can_walk and not (track or spot_sz or q.outside_safe or q.spread) and q.primary and q.primary.jelly
+		and shared.goal and shared.goal.until_t and shared.goal.until_t >= def.gt and NPC.IsRunning(hero) then
+		local goal = shared.goal
+		local dx, dy = goal.x - hx, goal.y - hy
+		local fx, fy = hero_forward(hero)
+		if fx and dx * fx + dy * fy > 0.94 * math.sqrt(dx * dx + dy * dy)
+			and D.jelly_path(hero, hpos, goal.x, goal.y, def, filter_fn) then
+			D.commit, D.active, D.state, D.last_reason = nil, true, "step", "jelly_cross"
+			return true
 		end
 	end
 
@@ -314,11 +364,9 @@ function D.tick(hero, ctx)
 				if near_d2>=310^2 and #flying_w==0 then q.precaution_only=true end
 			else
 				local cur_wrisk, incoming = wheel_future_risk(hx, hy, def.gt, def.gt, def.hull, flying_w, spawn_w, w_ax, w_ay)
-				local rim2=w_ax and ((hx-w_ax)^2+(hy-w_ay)^2)
-				local phase2=wheel_phase(ctx)==2
-				local rim_out=rim2 and rim2<=3600^2 and rim2>(phase2 and 510 or 620)^2
-				local incoming_side=rim_out and phase2 and #flying_w>=3 and wheel_barrage(hx,hy,def.gt,WHEEL_HORIZON)
-				if cur_wrisk >= 460 or (rim_out and (#spawn_w>0 or incoming_side)) then
+				local arrival = D.wheel_arrival(incoming, hx, hy, def.gt, def.hull)
+				if arrival and ((arrival < 2.25 and (cur_wrisk >= 460 or (not incoming.predicted and cur_wrisk >= 275)))
+					or (arrival < 3.10 and #flying_w >= 3 and not incoming.predicted and cur_wrisk >= 225)) then
 					local ref_w = flying_w[1] or spawn_w[1]
 					q.primary = incoming or {
 						sh = "wheel_proj", wheel = true,
@@ -326,7 +374,7 @@ function D.tick(hero, ctx)
 						t = TIER_LETHAL, dt = "pure", bkb = true, dmax = 2000,
 						label = "wheel_pocket",
 					}
-					q.danger, q.max_tier, q.min_tti, q.all_exact_tti = 2.5, TIER_LETHAL, 0.55, false
+					q.danger, q.max_tier, q.min_tti, q.all_exact_tti = 2.5, TIER_LETHAL, arrival or 0.55, false
 					q.wheel_count = #flying_w
 				end
 			end

@@ -5,7 +5,9 @@ local function npc_target(panel)
 	if safe_dismiss then return nil, hint, true end
 	local relic, points, souvenir_panel
 	if dnpc:find("door_prize", 1, true) or dnpc:find("crumpy", 1, true) or dnpc:find("souvenir_dealer", 1, true) then
-		relic, points, souvenir_panel = best_souvenir(panel, dnpc)
+		local rarity
+		relic, points, souvenir_panel, rarity = best_souvenir(panel, dnpc)
+		if rarity then return souvenir_panel, language_code == "ru" and "Улучшить сувенир" or "Upgrade souvenir", false end
 	end
 	if relic and points and points > 0 then
 		local tier = SOUVENIR_TIER[relic]

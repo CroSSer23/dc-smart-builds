@@ -60,7 +60,7 @@ local function build_candidates(hx, hy, hull, q, ctx, spot_sz, t, tether_anchor,
 			add(pri.x+RAY_COS[i]*edge,pri.y+RAY_SIN[i]*edge,540)
 		end
 	end
-	if pri and pri.infest then HAZ.infest.exits(add,hx,hy,hull,RAY_COS,RAY_SIN) end
+	if pri and pri.infest then HAZ.infest_exits(add,hx,hy,hull,RAY_COS,RAY_SIN) end
 	if pri and (pri.radial_ray or pri.pugna_warning or pri.icicle_warning) then radial_gaps(add,hx,hy,hull,t,pri) end
 	local d_out = math.max(64, (q.max_dout or 120) + 40)
 	if q.spread then

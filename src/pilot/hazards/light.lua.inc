@@ -212,7 +212,6 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 				end
 			end
 			if impact and relevant then
-				if h.roshan or h.acid_pool or h.label=="gaoler_shock" then seg.live_area=true end
 				if h.label=="elite_meteoric_target" or h.label=="elite_meteoric" then seg.meteor_late=true end
 				if h.landing then seg.landing = true end
 				if h.nether_pre then seg.blast_hit = true end

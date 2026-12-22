@@ -34,9 +34,10 @@ local function dodge_fn()
 	return fragment("local function should_dodge(hz, tti, def, diff, rush_door, barrage_mult", "\nend\n", {
 		TIER_LETHAL = 3, TIER_HEAVY = 2, TIER_CHIP = 0, CHIP_THRESH = {},
 		all_barrier = function() return 0 end,
+		HAZ = {escape = {urgent = fragment("function E.urgent(h)", "\nend\n", {}, "\nend\nreturn E.urgent", "local E = {}\n")}},
 	}, "\nend\nreturn should_dodge")
 end
-local function body() return {roshan = true, t = 3, dt = "phys", bkb = true, cc = true, r = 540, dmax = 3500} end
+local function body() return {roshan_body = true, t = 3, dt = "phys", bkb = true, cc = true, r = 540, dmax = 3500} end
 local function siphon() return {sh = "circle", t = 1, dt = "magic", precaution = true, siphon_reach = true, label = "siphon_range"} end
 
 check("exit run hands Roshan and the siphon reach to the exit brain", function()
@@ -490,10 +491,13 @@ check("room changes drop the previous door goal and route", function()
 	assert(src:find("run.exit_route, run.finale_commit_until, run.last_exit_goal = nil, nil, nil", 1, true), "closed gate keeps the last exit goal")
 end)
 
-check("no dead exit_reach clause or never-set lane flags", function()
+check("exit_reach keeps the exit run past a ready reach, and no never-set lane flags", function()
 	local sd = dodge_fn()
 	local reach = {sh = "circle", t = 3, dt = "magic", precaution = true, pulverize = true}
-	assert(select(2, sd(reach, 0.3, DEF, 3, false, 1, {exit_run = true})) ~= "exit_reach", "exit_reach claims producers that do not exist")
+	assert(select(2, sd(reach, 0.3, DEF, 3, false, 1, {exit_run = true})) == "exit_reach", "exit run reversed for a pulverize reach (escape.lua.inc produces it)")
+	assert(select(2, sd(reach, 0.3, DEF, 3, false, 1)) ~= "exit_reach", "negative: exit_reach outside an exit run")
+	reach.precaution = nil
+	assert(select(2, sd(reach, 0.3, DEF, 3, false, 1, {exit_run = true})) ~= "exit_reach", "negative: a live pulverize channel skipped on the exit run")
 	assert(not src:find("h.bubble_lane or h.ranged_shot", 1, true), "lane_volley keeps never-set flags")
 end)
 

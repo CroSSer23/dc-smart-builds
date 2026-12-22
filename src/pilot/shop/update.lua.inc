@@ -183,10 +183,10 @@ function B.match_difficulty()
 	return tonumber(STATS.read_difficulty()) or 1
 end
 
-function B.scan_ally_auras()
+function B.scan_ally_auras(refresh)
 	local hero, now = Heroes.GetLocal(), os.clock()
 	local cache = B._ally_aura_c
-	if cache and cache.hero == hero and now < cache.expires then return cache.has, cache.size end
+	if not refresh and cache and cache.hero == hero and now < cache.expires then return cache.has, cache.size end
 	local has, size = {}, 1
 	if not hero or not Entity.IsEntity(hero) then return has, size end
 	local team = Entity.GetTeamNum(hero)
@@ -199,6 +199,8 @@ function B.scan_ally_auras()
 					local name = Ability.GetName(item)
 					local spec = B.TEAM_AURAS[name]
 					if spec then has[name] = true end
+					local group = B.aura_family(name)
+					if group then has[group] = true end
 					if spec and spec.family == "bearing" then
 						has.item_boots_of_bearing, has.item_dc_boots_of_bearing = true, true
 					elseif name == "item_mekansm" then
@@ -340,6 +342,7 @@ function build.OnGameEnd()
 	B.slotted_affixes, B.shop_new_affixes = {}, {}
 	B.loose_miss = {}
 	B.socket_move, B.socket_check_at, B.socket_retry_at = nil, nil, nil
+	B.final_unplaced = nil
 	B.unlock_parts(true)
 	buyer.life_job, buyer.life_blocked = nil, nil
 	B._life_visit_id, B._life_visit_floor, B._life_log_sig = nil, nil, nil

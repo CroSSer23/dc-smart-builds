@@ -1,4 +1,12 @@
 local function send_purchase(pick, way, forced_part)
+	if not B.plan_allows(shop.strategy, pick, shop.counts) then return false end
+	if B.route_blocked(shop.strategy, pick, shop.counts, pick.kind == "part" or (forced_part and pick.cost and shop.money and pick.cost > shop.money)) then return false end
+	local blocked = B.purchase_block(pick.item, true) or (forced_part and B.purchase_block(forced_part.item, true))
+	if not blocked and pick.kind == "part" and not B.allow_partial_aura(pick, shop.money) then return false end
+	if blocked then
+		if blocked == "ally_aura" then Log.Write("[Build] Покупка отменена, аура уже у союзника: " .. tostring(pick.item)) end
+		return false
+	end
 	if ui.protect:Get() and (forced_part or pick.item) then
 		local ready = B.protect_part(pick, forced_part, shop.view, shop.counts)
 		if ready == false then return false, nil, "wait_lock" end
@@ -128,7 +136,7 @@ function B.wr_dispatch(pick, way, forced_part)
 				return false, "нет соседнего гнезда для усилителя"
 			end
 		end
-		local job = {before = affix_set(), until_t = os.clock() + 2.8, aug = pick.aug}
+		local job = {before = affix_set(), until_t = os.clock() + 2.8, aug = pick.aug, final = B.is_final_shop()}
 		if click_panel() then buyer.socket = job return true, nil end
 		local ok, sent = pcall(net.send, "dark_carnival_purchase_enchantment_scroll", {{"purchase_index", pick.index}})
 		if not ok or sent == false then return false, nil end

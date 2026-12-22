@@ -125,7 +125,7 @@ function fight.support_idle(hero, ctx, allow_fn)
 	ctx.idle_support = true
 	local key = (NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")
 	local fn = hb.SUPPORT[key]
-	if not fn or #fight.enemies(hero, Entity.GetAbsOrigin(hero), 1300) > 0 then return false end
+	if not fn then return false end
 	hb.observe_team(hero)
 	return fn(hero, ctx, allow_fn)
 end

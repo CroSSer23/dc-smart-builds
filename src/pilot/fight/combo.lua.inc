@@ -183,17 +183,6 @@ local function keep_attacking(ctx, now, cursor)
 end
 
 function combo.OnUpdate()
-	local down = shared.combo_down()
-	local tc = os.clock()
-	if not down then
-		state.attack_target = nil
-		if tc < (state._idle_next or 0) then return end
-		state._idle_next = tc + 2.0
-		if not ui.enable:Get() or not in_mode() then return end
-		local hero = Heroes.GetLocal()
-		if hero then refresh_abilities(hero) end
-		return
-	end
 	if not ui.enable:Get() or not in_mode() then return end
 	local hero = Heroes.GetLocal()
 	if not hero then return end
@@ -202,7 +191,7 @@ function combo.OnUpdate()
 		state.next_list = now + 1
 		refresh_abilities(hero)
 	end
-	if shared.player_driving and shared.player_driving(hero) then
+	if not shared.combo_down() or (shared.player_driving and shared.player_driving(hero)) then
 		state.attack_target = nil
 		return
 	end

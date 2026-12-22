@@ -90,7 +90,7 @@ local KV_ABILITIES = {
 	["dark_carnival_morphling_automaton_muerta_the_calling"] = {t=3, sh="zone", dt="magic", cc=true, cp=0.1, r=150, d=400, dur=8, dmin=500, dmax=700},
 	["dark_carnival_morphling_automaton_oracle_fortunes_end"] = {t=2, sh="capsule", dt="magic", cc=true, ch=2.5, w=100, d=2000, spd=1200, dmax=840},
 	["dark_carnival_morphling_automaton_snapfire_scatterblast"] = {t=3, sh="capsule", dt="magic", cp=0.4, w=300, ew=700, d=1400, spd=3000, dmax=1680, no_lazy=true},
-	["dark_carnival_morphling_automaton_sniper_shrapnel"] = {t=1, sh="zone", dt="magic", cp=0.4, dly=0.8, r=300, dur=8, dmin=300, dmax=420},
+	["dark_carnival_morphling_automaton_sniper_shrapnel"] = {t=2, sh="zone", dt="magic", cp=0.4, dly=1.2, r=300, dur=8, dmin=300, dmax=420},
 	["dark_carnival_morphling_automaton_spirit_breaker_nether_strike"] = {t=3, sh="circle", dt="magic", pbaoe=true, cc=true, cp=1.2, r=350, dmax=2100},
 	["dark_carnival_morphling_automaton_str_adaptive_strike"] = {t=2, sh="circle", dt="magic", pbaoe=true, cc=true, cp=0.2, dly=1.4, r=450, dur=3.6},
 	["dark_carnival_morphling_automaton_str_waveform"] = {t=2, sh="capsule", dt="magic", cp=1.2, w=250, d=2000, spd=1250, dmax=800},

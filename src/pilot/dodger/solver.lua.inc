@@ -146,7 +146,7 @@ local function hero_defenses(hero)
 		or NPC.HasModifier(hero, "modifier_tidehunter_dead_in_the_water")
 		or false
 	local d = {
-		gt = gt,
+		gt = gt, hero=hero,
 		cur_hp = cur_hp, max_hp = max_hp, hp_frac = cur_hp / max_hp,
 		magic_res = mr, phys_red = phys_red,
 		bkb_rem = bkb_rem, eth_rem = eth_rem,
@@ -330,8 +330,11 @@ local function should_dodge(hz, tti, def, diff, rush_door, barrage_mult, ctx)
 		if hz.siphon and ctx.exit_swarm then return false, "exit_swarm" end
 	end
 	if ctx and ctx.exit_run then
-		if ctx.exit_roshan and hz.roshan then return false, "exit_steer" end
+		if hz.precaution and (hz.pulverize or hz.swipe_reach or hz.flop_ready or hz.jump_ready or hz.smash_ready) then return false, "exit_reach" end
+		if ctx.exit_roshan and hz.roshan_body then return false, "exit_steer" end
 	end
+	if hz.finale_center and #HAZ.safe_zones() > 0 then return false, "keep_spotlight" end
+	if hz.infest then return true, "infest" end
 	if hz.sh == "safe_zone" then return true, "spotlight" end
 	local t_in = tonumber(tti) or 0
 	if hz.landing and hz.eta then t_in = math.max(t_in, hz.eta - def.gt) end
@@ -344,13 +347,30 @@ local function should_dodge(hz, tti, def, diff, rush_door, barrage_mult, ctx)
 		return false, "ethereal"
 	end
 
-	if hz.precaution then
-		if rush_door then return false, "rush_door" end
-		return true, "precaution"
-	end
+	if hz.jump_ready then return true,"jump_ready" end
+	if hz.gush then return true,"gush" end
+	if HAZ.escape.urgent(hz) then return true,"escape" end
 	local d_idx = math.max(1, math.min(5, tonumber(diff) or 3))
 	local mult = (hz.barrage and barrage_mult and barrage_mult > 1) and barrage_mult or 1
-	local raw = (tonumber(hz.dmax) or 650) * (0.55 + d_idx * 0.10) * mult
+	local avoid_clown=false
+	if hz.ranged_shot then
+		if def.clown_guard==nil then
+			local name=def.hero and NPC.GetUnitName(def.hero)
+			local stage=tonumber(tostring((ctx and ctx.encounter) or shared.run_stage or ""):match("combat_(%d+)")) or 0
+			def.clown_guard=stage>=10 or name=="npc_dota_hero_sniper" or name=="npc_dota_hero_sniper_dc"
+		end
+		avoid_clown=d_idx>=4 or def.clown_guard
+	end
+	local scaled=hz.ranged_shot and d_idx>=4
+	local raw = math.max(tonumber(hz.dmax) or 650,scaled and 630 or 0) * (0.55 + d_idx * 0.10) * mult
+	if hz.ranged_shot then
+		if def.clown_pair==nil and def.hero then
+			local p=Entity.GetAbsOrigin(def.hero)
+			def.clown_pair=p and HAZ.clown_volley(p.x,p.y,def.gt,def.hull) or false
+		end
+		avoid_clown=avoid_clown or def.clown_pair
+		raw=math.max(raw,avoid_clown and 630 or 275)*(def.clown_pair and 2 or 1)
+	end
 	if hz.hp_pct then raw = math.ceil(def.max_hp * hz.hp_pct / 100) end
 	local post = raw
 	local shield = all_barrier(def, t_in)
@@ -361,8 +381,6 @@ local function should_dodge(hz, tti, def, diff, rush_door, barrage_mult, ctx)
 		post = raw * (1 - def.phys_red)
 		shield = shield + (def.bar_phys or 0)
 	end
-
-	if hz.acid_pool and not rush_door then return true, "acid_pool" end
 
 	if not hz.cc and not hz.pie_size and hz.t < TIER_LETHAL and shield > 0 then
 		if shield >= post + 35 then
@@ -378,6 +396,7 @@ local function should_dodge(hz, tti, def, diff, rush_door, barrage_mult, ctx)
 		end
 	end
 
+	if avoid_clown and def.grave_rem<=t_in+0.30 then return true, "clown_volley" end
 	if hz.whoopie then return true, "whoopie" end
 	if hz.pie_size then
 		return true, "landing"
@@ -407,7 +426,6 @@ local function should_dodge(hz, tti, def, diff, rush_door, barrage_mult, ctx)
 end
 
 local function should_break_channel(q, def)
-	if q.precaution_only and q.primary and q.primary.precaution then return false end
 	if q.outside_safe or q.has_cc or q.max_tier >= TIER_LETHAL then return true end
 	if q.max_tier >= TIER_HEAVY and def.hp_frac < 0.55 then return true end
 	return false

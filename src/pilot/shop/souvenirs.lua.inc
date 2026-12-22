@@ -183,7 +183,13 @@ function B.largo_crit(name)
 	return crit and strip_dc(hero_key()) == "largo"
 end
 
-function B.purchase_block(name)
+function B.aura_family(name)
+	if type(name) ~= "string" then return end
+	if name:sub(1, 8) == "item_dc_" then name = "item_" .. name:sub(9) end
+	return B.AURA_FAMILY[name] or B.AURA_FAMILY[(name:gsub("_dc$", ""))]
+end
+
+function B.purchase_block(name, refresh)
 	if B.largo_crit(name) then return "largo_crit" end
 	if type(name) ~= "string" then return end
 	if name:sub(1, 12) == "item_recipe_" then name = "item_" .. name:sub(13) end
@@ -198,6 +204,12 @@ function B.purchase_block(name)
 		local key = strip_dc(hero_key())
 		local reason = key == "venomancer" and "veno_mom" or (key == "snapfire" and "snap_mom")
 		if reason and not B.safe_slippers() then return reason end
+	end
+	local group = B.aura_family(name)
+	if group and B.scan_ally_auras(refresh)[group] then return "ally_aura" end
+	if name:find("^item_dc_craft_%d+$") and B.scan_ally_auras(refresh).vladmir
+		and (B.count_owned("item_lifesteal") > 0 or B.count_owned("item_buckler") > 0 or B.count_owned("item_vladmir") > 0) then
+		return "unverified_aura"
 	end
 end
 

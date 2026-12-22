@@ -153,7 +153,7 @@ check("ranged hero keeps Rage flank distance from a melee boss", function()
 end)
 
 check("Harpoon treats burn fields as fields", function()
-	assert(fragment('	local field = h.sh == "zone"', "	if not field and (eta", {h = {burn = true}}, "\nreturn field"))
+	assert(fragment('	local field = h.sh=="zone"', "	if not field and (eta", {h = {burn = true}}, "\nreturn field"))
 end)
 
 check("final shop finishes a started craft at mult 0.60", function()

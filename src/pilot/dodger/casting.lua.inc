@@ -93,7 +93,7 @@ local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
 					local x,y=hpos.x-pri.ux*d,hpos.y-pri.uy*d
 					if D.roshan_path(def,hpos.x,hpos.y,x,y) and check_walkable(hpos.x,hpos.y,x,y,hpos.z or 0) then
 						local s=HAZ.eval_segment(x,y,x,y,def.gt,def.ms,nil,0,{look=WHEEL_HORIZON})
-						if s.end_danger==0 and not (s.outside_safe or s.imminent_mid or s.other_hit or s.guarded or s.wheel_hits)
+						if s.end_danger==0 and not (s.outside_safe or s.imminent_mid or s.other_hit or s.guarded or s.wheel_now or s.wheel_direct)
 							and wheel_future_risk(x,y,def.gt,def.gt,def.hull,lanes,spawns)<100
 							and cast(ab,Ability.CastPosition,Vector(x,y,hpos.z)) then
 							__require("assets.dc_fight").note_blink(hero,x,y)
@@ -287,24 +287,6 @@ local function count_nearby_barrage(hx, hy)
 	return n
 end
 
-local function wheel_barrage(hx,hy,t,horizon)
-	local count=0
-	for _,h in ipairs(HAZ.active_list()) do
-		if h.wheel and h.x then
-			local pending=h.sh=="wheel_proj" and h.t0 and t-h.t0<2.8
-			if h.sh=="capsule" and h.spd and h.t0 then
-				local front=(hx-h.x)*h.ux+(hy-h.y)*h.uy-(t-h.t0)*h.spd
-				pending=front>=-160 and front<=h.spd*(horizon or 2.15)
-			end
-			if pending then
-				count=count+1
-				if count>=3 then return true end
-			end
-		end
-	end
-	return false
-end
-
 function D.forecast_veto(hx,hy,x,y,t,ms,hull,filter,turn,lag)
 	local dx,dy=x-hx,y-hy
 	for _,h in ipairs(HAZ.active_list()) do
@@ -480,18 +462,7 @@ function D.lich_step(hero, p, def, ctx, filter)
 end
 
 function D.filter_order(hero, kind, target, pos, diff, context, active)
-	D.prec_hit, D.why = false, nil
-	local act, np = D.filter_order_core(hero, kind, target, pos, diff, context, active)
-	if kind == ORDER_ATK then
-		local now = gt_now()
-		if act == "block" and D.prec_hit then
-			if not D.prec_block_t or now - (D.prec_last or now) > 0.6 then D.prec_block_t = now end
-			D.prec_last = now
-			if now - D.prec_block_t >= 2.5 then D.prec_free_until, D.prec_block_t = now + 3.0, nil end
-		elseif act ~= "block" then
-			D.prec_block_t = nil
-		end
-	end
-	return act, np
+	D.why = nil
+	return D.filter_order_core(hero, kind, target, pos, diff, context, active)
 end
 

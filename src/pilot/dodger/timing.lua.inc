@@ -10,12 +10,6 @@ local function remaining_delay(turn, lag, t, hero)
 	return math.max(0,turn-elapsed),math.min(lag,math.max(0.06,turn+lag-elapsed))
 end
 
-local function wheel_phase(ctx)
-	local name=tostring((ctx and ctx.encounter) or shared.run_stage)
-	if name:find("cogliacci_transformed",1,true) then return 2 end
-	if name:find("cogliacci",1,true) then return 1 end
-end
-
 local function volley_window(q)
 	if q.primary and q.primary.wheel then
         return math.min(WHEEL_HORIZON,math.max(HAZ.WHEEL_LOOK,(q.min_tti or 0)+0.96))

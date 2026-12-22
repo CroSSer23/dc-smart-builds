@@ -76,8 +76,8 @@ end
 local next_sp_scan_t = 0
 local function scan_spotlight_thinkers(hero, t)
 	local has_dark = hero and NPC.HasModifier and NPC.HasModifier(hero, "modifier_dark_carnival_cogliacci_spotlight_darkness")
-	if not has_dark and not in_cogliacci() then return end
-	if t < next_sp_scan_t then return end
+	if not has_dark and not in_cogliacci() and not (H.light_retry and t < H.light_retry.expires) then return end
+	if t < next_sp_scan_t and not (has_dark and #safe_zones == 0) then return end
 	next_sp_scan_t = t + 0.05
 	local fight = __require("assets.dc_fight")
 	local ok_all, all_npcs = pcall(fight.world)
@@ -167,6 +167,7 @@ function H.tick(hero)
 
 	if shared.in_airlock then
 		recent_adaptive=nil
+		H.light_retry, H.light_damage, H.light_note, H.last_shrapnel = nil, nil, nil, nil
 		if next(H.fire_tracks) then H.fire_tracks={} end
 		if next(H.leaps) then H.leaps={} end
 		H.chain_hold, H.gaze_at, H.gaze_source = nil, nil, nil
@@ -180,7 +181,7 @@ function H.tick(hero)
 
 	sync_linear_projectiles(t)
 
-	if #safe_zones == 0 or safe_zones[1].layer == "think" then
+	if #safe_zones == 0 or safe_zones[1].layer == "think" or (H.light_retry and t < H.light_retry.expires) then
 		scan_spotlight_thinkers(hero, t)
 	end
 
@@ -371,6 +372,8 @@ function H.hurt_hooks(data, name, t)
 			active["grab:"..idx].slam_at=t
 		end
 	end
+	if name == MORPH .. "sniper_shrapnel" then H.shrapnel_confirm(t) end
+	if name == "dark_carnival_cogliacci_spotlight" then H.check_light(hero_ref, t, data.damage) end
 	if not (src and Entity.IsEntity(src) and Entity.IsAlive(src) and not is_ally_npc(src) and Entity.IsAlive(hero_ref)) then return end
 	if name == "dark_carnival_cogliacci_wheel_of_wonder" or name == "dark_carnival_cogliacci_bounce_attack" then
 		local p = Entity.GetAbsOrigin(src)
@@ -385,7 +388,9 @@ function H.hurt_hooks(data, name, t)
 end
 
 function H.on_entity_hurt(data)
-	if not (hero_ref and data and data.target == hero_ref and data.ability and (data.damage or 0) > 0) or shared.in_airlock then return end
+	if not (hero_ref and data and data.target and data.ability and (data.damage or 0) > 0) or shared.in_airlock then return end
+	if data.target ~= hero_ref and not (Entity.IsEntity(data.target) and Entity.IsEntity(hero_ref)
+		and Entity.GetIndex(data.target) == Entity.GetIndex(hero_ref)) then return end
 	local ok, name = pcall(Ability.GetName, data.ability)
 	if not (ok and type(name) == "string" and name ~= "") then return end
 	local t = gt_now()
@@ -419,6 +424,7 @@ function H.light_handoff(t)
 end
 
 function H.reset()
+	H.light_retry, H.light_damage, H.light_note, H.last_shrapnel = nil, nil, nil, nil
 	H.chain_hold, H.gaze_at, H.gaze_source = nil, nil, nil
 	H.pending_light = nil
 	H.wheel_anchors = {}
