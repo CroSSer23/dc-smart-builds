@@ -125,4 +125,47 @@ check("the boss log line has no counters that nothing measures", function()
 	for _, k in ipairs({"hazard_detected", "hazard_missed", "hazard_late", "hazard_ambiguous"}) do assert(rec[k] == 0, k .. " left the report") end
 end)
 
+local function disk(files, opt)
+	opt = opt or {}
+	local io = {open = function(path, mode)
+		if opt.locked == path and mode ~= "rb" then return nil, "locked" end
+		if mode == "rb" and not files[path] then return nil, "missing" end
+		if mode == "wb" or not files[path] then files[path] = "" end
+		local pos = 0
+		return {
+			seek = function(_, whence, n) pos = whence == "end" and #files[path] or n or 0 return pos end,
+			read = function() return files[path]:sub(pos + 1) end,
+			write = function(self, ...) if opt.full then return nil, "disk full" end files[path] = files[path] .. table.concat({...}) return self end,
+			close = yes,
+		}
+	end}
+	local os = {clock = os.clock, time = os.time,
+		remove = function(path) if opt.busy or not files[path] then return nil end files[path] = nil return true end,
+		rename = function(a, b) if opt.no_rename or files[b] or not files[a] then return nil end files[a], files[b] = nil, files[a] return true end}
+	return io, os
+end
+
+check("trimming the run journal never loses it", function()
+	local row = ("x"):rep(99) .. "\n"
+	local full = row:rep(25000)
+	local kept = full:sub(-1048576):gsub("^[^\n]*\n", "", 1)
+	local function trim(opt)
+		local files = {runs = full}
+		local io, os = disk(files, opt)
+		fragment("local function rotate()", "local function probe()", {file = "runs", io = io, os = os, put = src:find("local function put(path, text)", 1, true)
+			and fragment("local function put(path, text)", "local function rotate()", {io = io}, "\nreturn put")}, "\nreturn rotate")()
+		return files
+	end
+	assert(trim({full = true}).runs == full, "a full disk emptied the journal")
+	assert(trim({busy = true}).runs == full, "a busy journal changed")
+	for _, opt in ipairs({{}, {no_rename = true}}) do
+		local files = trim(opt)
+		assert(files.runs == kept and files["runs.tmp"] == nil, "wrong tail")
+	end
+	local files = {["runs.tmp"] = kept}
+	local io, os = disk(files)
+	fragment("local function probe()", "local function checkpoint()", {file = "runs", io = io, os = os, rotate = noop, Log = {Write = noop}}, "\nreturn probe")()
+	assert(files.runs == kept, "interrupted trim not finished")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
