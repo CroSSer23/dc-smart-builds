@@ -459,5 +459,7 @@ function B.strategy_prepare(ctx, state, options, money, prof)
 	end
 	c.six = B.plan_six(c, state, options, money)
 	c.mode, c.strat = mode, true
+	local route = plan().bp_route
+	if c.six and route and B.adaptive_on() then B.route_meta(c, state, c.six, route) end
 end
 

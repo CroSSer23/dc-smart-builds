@@ -114,8 +114,10 @@ check("Ermacor room counts its free sockets, not the item", function()
 	st.ermacor_sockets = nil
 	assert(B.charge_room(st, AB) == 0, "unknown Ermacor sockets fell back to the item (fails closed)")
 	st.ermacor_sockets = 2
-	assert(B.charge_room(st, AB) == 1, "two sockets on one Ermacor counted twice")
+	assert(B.charge_room(st, AB) == 2, "two free Ermacor sockets must give two Active Bonus rooms")
 	st.ermacor_used = 1
+	assert(B.charge_room(st, AB) == 1, "used Ermacor room counted again")
+	st.ermacor_used = 2
 	assert(B.charge_room(st, AB) == 0, "used Ermacor room counted again")
 	local env = {B = {socket_host = function(n) return n ~= "item_branches" end, orb_on = no, game_mode = function() end, curse_id = no,
 		kunkka_sabre = no, active_affix = function(n, id) return n == "item_treads_of_ermacor" and id:find("active_bonus", 1, true) ~= nil end},

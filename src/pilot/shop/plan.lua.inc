@@ -10,6 +10,7 @@ local function plan_shop(options, money, inventory, prof)
 	local ctx = B.shop_context(B.current_round())
 	local final_s, late_s = ctx.round >= 13, ctx.round >= 10
 	pcall(B.strategy_prepare, ctx, state, options, money, prof or {})
+	pcall(B.route_targets, ctx, state)
 	shop.strategy = ctx
 	local have = B.shop_coverage(ctx, state)
 	for name, count in pairs(state.counts or {}) do

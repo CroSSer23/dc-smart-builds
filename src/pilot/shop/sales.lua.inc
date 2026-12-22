@@ -52,7 +52,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 	if buyer.tool_job or buyer.socket then return false end
 	local relic_mode_on = ACH and ACH.relic_mode and ACH.relic_mode()
 	local ctx = shop.strategy
-	local targets = hero_key() == "oracle" and B.oracle_core or ctx and ctx.targets
+	local targets = hero_key() == "oracle" and B.oracle_core or ctx and ctx.hero == hero_key() and ctx.targets
 	local late = targets and B.is_late_shop() and not final_s and not relic_mode_on
 	local min_gold = relic_mode_on and 2400 or (final_s and 4000 or (late and 3800 or 6500))
 	if (money or 0) < min_gold then return false end
