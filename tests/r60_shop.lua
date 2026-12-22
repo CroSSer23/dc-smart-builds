@@ -337,6 +337,7 @@ local function prepare(mode, counts, opts)
 	B.max_items_cap, B.owned_cap_count = function() return 6 end, function(st) return 6 - (st.free or 0) end
 	B.is_cap_item, B.all_parts_buyable, B.allow_partial_aura, B.pin_affixes_ok = yes, yes, yes, yes
 	B.path_step, B.core_part_of = none, none
+	B.TEAM_AURAS, B.SYNERGY_ITEMS, B.item_stat = {}, {}, none
 	B.run_vector = function() return {spell = 0, phys = 0} end
 	B.strat_metrics, B.strat_estimate = none, function() return {mana = 0} end
 	B.life_urgent, B.drain_block = no, no
@@ -351,6 +352,7 @@ local function prepare(mode, counts, opts)
 	end
 	if src:find("function B.route_floor(", 1, true) then
 		fragment("function B.route_floor(", "\nend\n", env, "\nend\n")
+		fragment("function B.route_profile(", "\nfunction B.strat_unsupported(", env)
 		fragment("function B.save_delay(", "\nend\n", env, "\nend\n")
 		fragment("function B.finish_value(", "local function plan_shop(", env)
 	end
@@ -457,5 +459,85 @@ check("hybrid route items stay allowed for a pure caster only in route modes", f
 		assert(B.route_skip({item = "item_monkey_king_bar"}) == expected, mode .. " hybrid core item")
 		assert(B.route_skip({item = "item_desolator"}) == true, mode .. " control: off-route attack item")
 	end
+end)
+
+local function pins(mode, owned, offers, opts)
+	opts = opts or {}
+	local _, c, env, B = buy(mode, owned, {}, opts)
+	local sent = {}
+	env.ui.auto_pin, env.ui.manual_pin = {Get = yes}, {Get = yes}
+	B.effective_owned_parts, B.owned_boot_branch, B.is_wrong_boot_sibling, B.owned_pair_upgrade = function() return 0 end, none, no, none
+	B.cap_allows, B.target_relic_part, B.REPEAT_CRAFT, B.bot_pins = yes, none, {}, {}
+	B.is_final_shop = opts.final and yes or no
+	B.keep_pin = function(o) return o.pinned == true and not B.bot_pins[o.item] end
+	B.send_lock_item = function(_, id, want) sent[#sent + 1] = id .. (want and "+" or "-") return true end
+	env.Log = {Write = none}
+	fragment("function B.pin_affixes_ok(", "\nend\n", env, "\nend\n")
+	fragment("function B.pin_group(", "function B.review_shop_pins(", env)
+	fragment("function B.manage_pins(", "function B.direct_parts(", env)
+	env.shop.offers, env.shop.strategy, env.shop.money = offers, c, opts.money or 1000
+	for i, o in ipairs(offers) do
+		o.slot = i
+		if o.bot then B.bot_pins[o.item] = true end
+	end
+	B.manage_pins(env.shop.money)
+	return sent
+end
+
+check("route steps are pinned for the next visit and off-route cards are not", function()
+	for _, mode in ipairs({"strict", "adaptive"}) do
+		local got = pins(mode, {"item_kaya", "item_sange"}, {offer("item_yasha", 2100)})
+		assert(got[1] == "item_yasha+", mode .. " last Trident sword not pinned")
+		got = pins(mode, {}, {offer("item_heart", 5200, {is_core = true, mult = 1.4})})
+		assert(#got == 0, mode .. " pinned an off-route card")
+	end
+	local got = pins("survival", {}, {offer("item_heart", 5200, {is_core = true, mult = 1.4})})
+	assert(got[1] == "item_heart+", "control: core card not pinned outside the route modes")
+end)
+
+check("the last shop does not keep cards that cannot be paid", function()
+	local core = function(extra) return offer("item_octarine_core", 5200, extra or {is_core = true, mult = 1.4}) end
+	assert(#pins("strict", {}, {core()}, {final = true}) == 0, "unaffordable card pinned in the last shop")
+	assert(pins("strict", {}, {core({is_core = true, mult = 1.4, pinned = true, bot = true})}, {final = true})[1] == "item_octarine_core-", "own pin kept in the last shop")
+	assert(#pins("strict", {}, {core({is_core = true, mult = 1.4, pinned = true})}, {final = true}) == 0, "manual pin removed")
+	assert(pins("strict", {}, {core()})[1] == "item_octarine_core+", "control: route card not pinned before the last shop")
+end)
+
+local function mult(mode, id, opts)
+	opts = opts or {}
+	local _, c, env, B = buy(mode, opts.owned or {}, {}, opts)
+	local prof = {attacker = opts.attacker}
+	if B.route_profile then B.route_profile(c, prof) end
+	B.best_t3_boot_wr, B.plan_index, B.smart_step, B.game_mode = none, none, none, none
+	B.dazzle_crit, B.SUPPORT_AURA, B.SURVIVAL = no, B.SUPPORT_AURA or {}, {}
+	B.team_aura_wanted, B.scan_ally_auras = no, function() return {} end
+	B.team_aura_adjust = function(_, m, t, core) return m, t, core end
+	B.ehp_survival_boost = function(_, m, t) return m, t end
+	B.run_synergy_mult = function(_, m) return m end
+	B.route_mult = function(_, m, t) return m, t end
+	B.history_mult = B.route_mult
+	B.owned_pair_upgrade, B.owned_boot_branch, B.phase_sub_branch, B.is_wrong_boot_sibling = none, none, none, no
+	fragment("function B.build_mult(", "\nend\n", env, "\nend\n")
+	return B.build_mult(id, nil, env.shop.counts, 6, 0, prof, nil)
+end
+
+check("route items keep a working value without statistics", function()
+	for _, mode in ipairs({"strict", "adaptive"}) do
+		local m, tag = mult(mode, "item_dc_trickster_cloak")
+		assert(m >= 1.08, mode .. " route item " .. tostring(m) .. " " .. tostring(tag))
+		assert(mult(mode, "item_desolator") < 1.08, mode .. " control: off-route item raised")
+	end
+	assert(mult("survival", "item_dc_trickster_cloak") < 1.08, "control: value raised outside the route modes")
+end)
+
+check("a route plan weighs what the hero lacks", function()
+	local function score(id, opts)
+		local _, c, env, B = buy("strict", {}, {}, opts)
+		if not B.utility_bonus then return 0 end
+		c.dry = opts.dry
+		return B.strategy_bonus(offer(id, 4900), 4000, nil, c, {counts = {}, equipped = {}, free = 5, money = 6000}, {attacker = false})
+	end
+	assert(score("item_octarine_core", {dry = true}) > score("item_octarine_core", {dry = false}) + 700, "mana shortage ignored")
+	assert(score("item_heart", {dry = true}) == score("item_heart", {dry = false}), "control: mana shortage raised an item without mana")
 end)
 if #failed > 0 then error(table.concat(failed, "\n"), 0) end

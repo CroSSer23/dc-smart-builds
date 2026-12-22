@@ -301,7 +301,8 @@ function B.strategy_veto(o, c, state)
 	if B.strat_unsupported(id, c) and not o.is_upgrade and not o.pinned and not B.trident_part(c, o, state.counts) then return "branch" end
 	local upgrade = o.is_upgrade and price <= cost * 0.60
 	local standout = o.aug_fit == "great" or (price <= cost * 0.65 and not o.is_upgrade)
-	local fit = c.plan[id] or c.need[id] or (c.six and c.six.by[id])
+	local fit = c.preferred and c.preferred[id]
+	if not c.preferred then fit = c.plan[id] or c.need[id] or (c.six and c.six.by[id]) end
 	local emergency = c.hurt and (S.defense[id] or (d.s and (d.s.armor or 0) >= 5) or id == "item_bloodstone")
 	local early = c.round <= 3 and eq.cores < 2
 	local fresh = eq.cores == 0 and c.round < 7
@@ -336,6 +337,13 @@ function B.strategy_bonus(o, g, rep, c, state, prof)
 	local S, eq = B.STRAT, c.eq
 	local s = d.s or {}
 	local price = o.cost or 0
+	if c.six and c.six.flexible and c.preferred and g > 0 then
+		local gain = B.utility_bonus(o, g, c, state)
+		if rep == nil and (state.free or 0) > 0 and B.late_fill(id, c, prof, state, price) and gain < price then
+			gain, o.strategy = price, "late_fill"
+		end
+		return gain
+	end
 	local cost = B.item_cost(id, price)
 	local upgrade = o.is_upgrade and price <= cost * 0.60
 	local emergency = c.hurt and (S.defense[id] or (s.armor or 0) >= 5 or id == "item_bloodstone")
@@ -417,6 +425,12 @@ function B.strategy_score(o, g, rep, c, state, prof)
 	end
 	if c.strat then
 		local veto = B.strategy_veto(o, c, state)
+		if not veto and (id == "item_mask_of_madness" or id == "item_dc_mask_of_madness") then
+			local hk = strip_dc(hero_key())
+			if (hk == "snapfire" or hk == "venomancer") and (c.hurt or o.aug_fit == "curse" or (state.free or 0) < 1
+				or (o.cost or 0) > (state.money or 0) or (state.counts.item_armlet or 0) > 0
+				or (B.is_final_shop() and B.count_owned("item_talisman_of_evasion") == 0)) then veto = "relic_delay" end
+		end
 		if veto then
 			o.defer = veto
 			return -9999
@@ -473,6 +487,7 @@ function B.strategy_prepare(ctx, state, options, money, prof)
 		end
 		if (s.attack_speed or 0) >= 15 or (s.agi or 0) >= 15 then eq.speed = true end
 		if (s.lifesteal or 0) > 0 then eq.drain = true end
+		if (s.spell_lifesteal or 0) > 0 then eq.spell_drain = true end
 		if S.spell[e.name] then eq.spell = true end
 	end
 	c.eq = eq
@@ -488,7 +503,9 @@ function B.strategy_prepare(ctx, state, options, money, prof)
 	c.primary = hero and ATTRIBUTE[Hero.GetPrimaryAttribute(hero)] or nil
 	c.income = B.shop_budget(c.round, money)
 	c.edges = {}
-	c.gem = B.held_relics().gorgons_gem ~= nil
+	local held = B.held_relics()
+	c.gem = held.gorgons_gem ~= nil
+	if held.jaw_of_the_vile then eq.drain = true end
 	local need = {}
 	if c.round <= 6 and (state.real_items or 0) < 2 and (state.free or 0) >= 2 and ((c.attack and not eq.damage) or (not c.attack and not eq.spell)) then
 		for id in pairs(B.item_set(c.attack and (c.ranged and S.alt_ranged or S.alt_melee) or S.alt_magic)) do need[id] = true end

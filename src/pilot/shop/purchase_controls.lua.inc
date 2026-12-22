@@ -172,11 +172,11 @@ function B.manage_pins(money, review)
 		if o.item and o.slot ~= nil then
 			local owned_all, owned_real, missing_n = B.card_part_counts(o)
 			local eff_owned = math.max(owned_all, B.effective_owned_parts(o, counts))
-			local already_have = B.count_owned(o.item) > 0
+			local already_have = B.already_owned(o) or B.flexible_covered(ctx, o, counts)
 			local boot_br, od = B.owned_boot_branch(counts), ITEM_DATA[o.item]
 			local is_banned = B.NEVER_BUY[o.item] == true or B.excluded(o.item) or o.defer ~= nil
 				or (boot_br ~= nil and ((od and od.boots and not o.is_boots_upgrade) or B.is_wrong_boot_sibling(o.item, boot_br, counts)))
-				or not B.allow_partial_aura(o, money)
+				or not B.allow_partial_aura(o, money) or not B.plan_allows(ctx, o, counts) or (final_s and (o.cost or 0) > money)
 			local is_curse_noncore = (o.aug_fit == "curse") and not o.is_core
 			local c_parent, _, c_depth, c_boot_p = B.core_part_of(o.item, v, counts)
 			local c_pair = B.owned_pair_upgrade(o.item, counts, v)
@@ -192,12 +192,18 @@ function B.manage_pins(money, review)
 			end
 			local is_ach_part = ach_rp_pin ~= nil
 			local prism = B.prism_step(ctx, o, counts)
-			local primary_part = not prism and B.priority_part(ctx, o, counts)
+			local wind = B.wind_step(ctx, o, counts)
+			local sword = B.trident_part(ctx, o, counts)
+			local primary_part = not (prism or wind or sword) and B.priority_part(ctx, o, counts)
 			local boot_part = primary_part and ITEM_DATA[primary_part] and ITEM_DATA[primary_part].boots
-			local finish = started_craft and six and six.core and six.core[o.item] ~= nil and B.pin_affixes_ok(o)
-			local premium = not final_s and not already_have and (prism or primary_part) and cap_ok
+			local finish = started_craft and six and ((six.core and six.core[o.item] ~= nil) or (six.flexible and six.meta[o.item] == 2)) and B.pin_affixes_ok(o)
+			local route_finish = finish and six.flexible and six.meta[o.item] == 2 and (o.defer == nil or o.defer == "horizon")
+				and not B.route_blocked(ctx, o, counts) and (o.pinned or (o.cost or 0) > money)
+				and (o.cost or 0) <= money + math.min(3, six.visits or 0) * (ctx.income or 1800)
+			local step = prism or primary_part or wind or sword
+			local premium = not final_s and not already_have and route_finish or not final_s and not already_have and step and cap_ok
 				and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and (o.defer == nil or o.defer == "branch" or o.defer == "timing")
-				and (o.aug_fit ~= "curse" or prism or boot_part) and (o.pinned or started_craft or (o.cost or 0) > money)
+				and (o.aug_fit ~= "curse" or prism or boot_part) and (wind or sword or o.pinned or started_craft or (o.cost or 0) > money)
 				and (o.cost or 0) <= money + math.min(primary_part and 2 or 3, six and six.visits or 0) * (ctx and ctx.income or 1800)
 			meta[o] = {
 				already_have = already_have, is_banned = is_banned, is_curse_noncore = is_curse_noncore,
@@ -205,17 +211,23 @@ function B.manage_pins(money, review)
 				ach_keep = (not already_have) and o.aug_fit ~= "curse" and (is_ach_relic or is_ach_part),
 				why_pin = (started_craft and "начатый крафт") or (is_save and "копим") or (o.is_core and "кор") or "билд",
 			}
-			if review and (o.pinned or review[o.slot] == o.item or (o.cost or 0) <= money or not (finish or prism or primary_part)) then
+			local rank = B.plan_rank(ctx, o)
+			local paid = buyer.crafted_items[o.item] and owned_real > 0
+			if review and (o.pinned or review[o.slot] == o.item or (o.cost or 0) <= money or not (finish or step)) then
 				meta[o].reviewed = true
 			elseif premium then
-				meta[o].why_pin = prism and "компонент Spell Prism" or ("компонент " .. (tostring(primary_part):gsub("^item_", "")))
-				cands[#cands + 1] = {o = o, pri = (started_craft and 5000 or 0) + (prism and 3200 or boot_part and 3550 or (six.by[primary_part] and 3300) or 2200), premium = true}
+				meta[o].why_pin = route_finish and "начатый предмет Battlepass" or wind and "Eul’s для Wind Waker" or prism and "компонент Spell Prism"
+					or sword and "компонент Trident" or ("компонент " .. (tostring(primary_part):gsub("^item_", "")))
+				cands[#cands + 1] = {o = o, pri = (paid and 12000 or 0) + (route_finish and 8500 + rank * 260
+					or (started_craft and 5000 or 0) + (wind and 3500 or prism and 3200 or sword and (sword == "finish" and 4200 or 2600)
+						or boot_part and 3550 or (six.by[primary_part] and 3300) or 2200)), premium = true}
 			elseif (not already_have) and (not is_banned) and (not is_curse_noncore) and (missing_n > 0 or is_save)
 				and (started_craft or cap_ok or is_save or is_ach_relic or is_ach_part) and ((o.cost or 0) > money or o.pinned) then
 				local gain_ok = started_craft or (o.gain == nil) or (o.gain > 0)
 				local is_good_part = c_parent ~= nil and c_depth == 1 and (o.mult or 0) >= 0.90 and not B.is_raw_component(o.item)
 				local is_good_upg = (o.is_upgrade and owned_real > 0 and (o.mult or 0) >= 0.85) or is_guided_boot
 				local is_wanted = started_craft
+					or (gain_ok and (rank > 0 or B.wanted(o.item)))
 					or is_ach_relic
 					or is_ach_part
 					or (gain_ok and (
@@ -227,7 +239,8 @@ function B.manage_pins(money, review)
 						or (o.pinned and (o.mult or 0) >= 0.84)
 					))
 				if is_wanted then
-					local pri = (started_craft and 5000 or 0)
+					local pri = (started_craft and 5000 or 0) + (paid and 12000 or 0) + rank * 260
+						+ (B.wanted(o.item) and 4200 or 0)
 						+ (is_ach_relic and 4200 or 0)
 						+ (is_ach_part and (ach_rp_sib_pin > 0 and 2700 or 1900) or 0)
 						+ (o.is_core and 2900 or 0)
@@ -346,7 +359,7 @@ function B.manage_pins(money, review)
 	if sp and sp.aug_pin_panel then
 		local emp = st and (st.empty_sockets or 0) or 1
 		local want_aug_pin, all_weak_or_curse = false, true
-		for _, sc in ipairs(sp.scrolls or {}) do
+		for _, sc in ipairs(final_s and {} or sp.scrolls or {}) do
 			if not sc.is_curse and sc.price and sc.price > 0 and B.scroll_fits(sc, st) then
 				local strong = sc.top_scroll or (sc.aug and (sc.aug.worth or 0) >= sc.price * 1.05)
 				if strong and emp > 0 and sc.price > money then

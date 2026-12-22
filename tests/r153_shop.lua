@@ -176,7 +176,8 @@ case("conflicting pins are released before new ones", function()
 	local B = {bot_pins = {}, NEVER_BUY = {}, excluded = no, is_final_shop = no, count_owned = zero, effective_owned_parts = zero,
 		owned_boot_branch = none, is_wrong_boot_sibling = no, allow_partial_aura = yes, core_part_of = none,
 		owned_pair_upgrade = none, cap_allows = yes, target_relic_part = none, prism_step = no, priority_part = none,
-		pin_affixes_ok = yes, is_raw_component = no, REPEAT_CRAFT = {}}
+		pin_affixes_ok = yes, is_raw_component = no, REPEAT_CRAFT = {}, already_owned = no, flexible_covered = no, plan_allows = yes,
+		wind_step = no, trident_part = none, plan_rank = zero, wanted = no}
 	function B.keep_pin(o) return o.pinned == true and not B.bot_pins[o.item] end
 	B.card_part_counts = fragment("function B.card_part_counts(", "function B.send_lock_item(", {B = {}}, "return B.card_part_counts")
 	function B.send_lock_item(slot, item, want)
