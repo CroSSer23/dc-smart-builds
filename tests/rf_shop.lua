@@ -100,4 +100,25 @@ check("a cut network message does not break the shop event handler", function()
 	assert(B.tool_revision == 1, "a cut socket message was lost")
 end)
 
+check("an item kept for a failed extraction is free again on the next visit", function()
+	local ids = {[17] = {[0] = 555}, [30] = {}, [40] = {}}
+	local B = {AUG = {read_affix_manager = function() return {}, {}, {}, ids end}, game_mode = none, extract_locks = {[17] = {item_idx = 17, aff_idx = 555}, [40] = {item_idx = 40, aff_idx = 777}}}
+	local opened, clock = 1, 10
+	local buyer = {visit = 1, skip = {}}
+	local ui = setmetatable({}, {__index = function() return {Get = function() return true end} end})
+	for _, k in ipairs({"wr_end", "unlock_parts", "observe_combat", "local_cheats_apply", "tick_close_grid", "check_socket_moves", "reroll_visit", "review_shop_pins", "try_auto_socket_loose"}) do B[k] = none end
+	B.current_round = zero
+	local env = {B = B, buyer = buyer, build = {}, shop = {}, ui = ui, in_mode = yes, os = {clock = function() clock = clock + 1 return clock end}, dialog = {opened = opened, npc = "s"}, SHOPKEEPER = "s",
+		__require = function() return {} end, recover_dialog = none, update_sockets = none, shop_open = yes, selfplay_on = yes, refresh_shop = none, auto_buy = none, publish_npc_pick = none, socket_step = none,
+		Heroes = {GetLocal = function() return "hero" end}, GameRules = {GetGameTime = zero}, Config = {WriteString = none}}
+	if src:find("function B.settle_extract_locks(", 1, true) then fragment("function B.settle_extract_locks(", "\nfunction B.extract_step(", env) end
+	fragment("function build.OnUpdate()\n\tlocal cheats_on", "\nfunction build.OnDraw()\n\tif not ui.enable:Get() or not in_mode()", env)
+	env.build.OnUpdate()
+	assert(B.extract_locks[17], "unlocked in the same visit, a second tool could be bought")
+	env.dialog.opened = 2
+	env.build.OnUpdate()
+	assert(buyer.visit == 2 and B.extract_locks[17] == nil, "the lock outlives the visit although the affix never left the item")
+	assert(B.extract_locks[40], "control: an item whose affix is out was unlocked")
+end)
+
 if #failed > 0 then error(table.concat(failed, "\n")) end

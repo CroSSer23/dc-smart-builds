@@ -75,6 +75,7 @@ function build.OnUpdate()
 	end
 	if buying then
 		if buyer.visit ~= dialog.opened then
+			B.settle_extract_locks()
 			buyer.life_job, buyer.life_blocked = nil, nil
 			B._life_visit_id, B._life_visit_floor = dialog.opened, 0
 			buyer.visit, buyer.done, buyer.gold, buyer.key, buyer.misses, buyer.way, buyer.skip = dialog.opened, false, nil, nil, 0, 1, {}
