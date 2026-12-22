@@ -14,6 +14,7 @@ augment_worth = function(aug, host, prof, v, state)
 end
 
 local function shard_worth()
+	if B.shard_bought_at then return 0, S.why_have_shard end
 	local hero = Heroes.GetLocal()
 	if hero and (NPC.GetItem(hero, "item_aghanims_shard", true) or NPC.GetItem(hero, "item_aghanims_shard_roshan", true)
 		or (NPC.HasShard and NPC.HasShard(hero)) or NPC.HasModifier(hero, "modifier_item_aghanims_shard")
@@ -240,12 +241,16 @@ function B.relic_part_map()
 		local rd = ITEM_DATA[relic]
 		if rd and type(rd.parts) == "table" then
 			local seen_p = {}
-			for _, p in ipairs(rd.parts) do
-				if not p:find("^item_recipe_") and not seen_p[p] then
-					seen_p[p] = true
-					local lst = map[p]
-					if not lst then lst = {}; map[p] = lst end
-					lst[#lst + 1] = relic
+			local rows = {rd.parts}
+			for _, row in pairs(B.RECIPE_VARIANTS[relic] or {}) do rows[#rows + 1] = row end
+			for _, row in ipairs(rows) do
+				for _, p in ipairs(row) do
+					if not p:find("^item_recipe_") and not seen_p[p] then
+						seen_p[p] = true
+						local lst = map[p]
+						if not lst then lst = {}; map[p] = lst end
+						lst[#lst + 1] = relic
+					end
 				end
 			end
 		end
@@ -256,7 +261,7 @@ end
 
 function B.target_relic_part(item, counts)
 	if not (ACH.relic_mode() and item) then return nil, 0, 0 end
-	if item:find("^item_recipe_") or B.NEVER_BUY[item] then return nil, 0, 0 end
+	if item:find("^item_recipe_") or B.NEVER_BUY[item] or B.purchase_block(item) then return nil, 0, 0 end
 	local rmap = B.relic_part_map()
 	local rel_list = rmap[item]
 	if not rel_list then
@@ -270,7 +275,7 @@ function B.target_relic_part(item, counts)
 		local rd = ITEM_DATA[relic]
 		if ACH.is_target_relic(relic) and not owned_rel and rd and type(rd.parts) == "table" then
 			local need_this, sib_owned, non_rec = 0, 0, 0
-			for _, p in ipairs(rd.parts) do
+			for _, p in ipairs(B.recipe_parts(relic, counts, item)) do
 				if not p:find("^item_recipe_") then
 					non_rec = non_rec + 1
 					if B.same_item(p, item) then
@@ -283,7 +288,8 @@ function B.target_relic_part(item, counts)
 			local have_this = counts and B.same_count(counts, item) or B.count_owned(item)
 			if need_this > 0 and have_this < need_this
 				and (B.item_cost(item, 0) >= 600 or item:find("^item_dc_") or sib_owned > 0)
-				and (sib_owned > best_sib or (sib_owned == best_sib and non_rec < best_tot)) then
+				and (sib_owned > best_sib or (sib_owned == best_sib and (non_rec < best_tot
+					or (non_rec == best_tot and B.item_cost(relic, 0) < B.item_cost(best_relic, 0))))) then
 				best_relic, best_sib, best_tot = relic, sib_owned, non_rec
 			end
 		end

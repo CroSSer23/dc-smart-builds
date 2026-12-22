@@ -90,7 +90,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 				and not B.purchase_block(o.item) and not B.excluded(o.item) and (shop.state.free or 0) == 0
 			local qual_ok = is_ach_r or (full_c >= 3800 and mult >= (final_s and 0.95 or 1.05)
 				and (money >= (final_s and 4000 or 6500) or route_upgrade))
-			if (not is_dup_boot) and (not curse_bad) and qual_ok and need_g > 0 and money >= need_g and B.all_parts_buyable(o) then
+			if (not is_dup_boot) and (not curse_bad) and qual_ok and need_g > 0 and money >= need_g and B.spend_allowed(shop.strategy, o, money, need_g) and B.all_parts_buyable(o) then
 				local _, _, _, non_rec_miss = B.card_part_counts(o)
 				local req_slots = math.max(1, non_rec_miss or 1)
 				if (free_now + 1) >= req_slots then
@@ -212,7 +212,8 @@ function B.try_swap_weak_slot(money, final_s, t)
 		if not aff_idx or v_mrar == 99 or not (shop.specials and shop.specials.offers) then return false end
 		if not B.extract_destination(hero, idx, gview, counts, ids) then return false end
 		for _, lto in ipairs(shop.specials.offers) do
-			if lto.item == "item_dark_carnival_socket_tool_extract" and lto.price and money >= lto.price + math.max(best_card.cost or 0, best_card.parts_sum or 0) then
+			if lto.item == "item_dark_carnival_socket_tool_extract" and lto.price and money >= lto.price + math.max(best_card.cost or 0, best_card.parts_sum or 0)
+				and B.spend_allowed(ctx, lto, money, lto.price) and B.spend_allowed(ctx, best_card, money - lto.price, math.max(best_card.cost or 0, best_card.parts_sum or 0)) then
 				if ui.auto_pin and ui.auto_pin:Get() and not best_card.pinned and best_card.slot ~= nil then
 					if B.send_lock_item(best_card.slot, best_card.item, true) then best_card.pinned = true end
 				end

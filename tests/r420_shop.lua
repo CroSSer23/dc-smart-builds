@@ -138,7 +138,8 @@ local function socket_env()
 	env.SOUVENIR_TIER = {gatling_core = "A", moon_glaive = "B"}
 	env.ITEM_IDS = {}
 	fragment("function B.augment_relic(id)", "\nfunction B.held_relics(", env)
-	fragment("function B.socket_score(keep, aug, sockets, target", "\nlocal function socket_advice(", env)
+	B.kunkka_sabre, B.curse_id = no, no
+	fragment("function B.kind_score(", "\nlocal function socket_advice(", env)
 	ITEM_DATA.item_big = {c = 5000}
 	return B
 end

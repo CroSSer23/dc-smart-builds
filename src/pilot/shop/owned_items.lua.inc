@@ -95,6 +95,8 @@ end
 function B.next_unowned_part(offer, skip_idx, max_price)
 	local best, best_sc
 	local any_non_recipe = false
+	local six = shop.strategy and shop.strategy.six
+	local opening = six and six.flexible and six.meta[offer.item] and six.open
 	local bought_at = (buyer and buyer.bought_at) or nil
 	for _, part in ipairs(offer.parts or {}) do
 		local bought_recently = bought_at and part.item and bought_at[part.item] and (os.clock() - bought_at[part.item]) < 2.6
@@ -105,6 +107,7 @@ function B.next_unowned_part(offer, skip_idx, max_price)
 				local p = part.price or 0
 				if can_buy and part.index ~= skip_idx and not part.disabled and (not max_price or (p > 0 and p <= max_price)) then
 					local sc = B.part_priority(part)
+					if opening and opening[part.item] then sc = sc + 500 - 75 * opening[part.item] end
 					if not best or sc > best_sc then best, best_sc = part, sc end
 				end
 			end

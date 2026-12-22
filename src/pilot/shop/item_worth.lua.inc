@@ -248,7 +248,7 @@ local function augment_worth(aug, host, prof, v, state)
 		return 0, false, false
 	end
 
-	local factor, main = ability_factor(id)
+	local factor, main = ability_factor((id:gsub("^hoodwink_bushwack", "hoodwink_bushwhack")))
 	aug.is_main = main == true
 	local kinds = 0
 	for _, line in ipairs(aug.lines) do

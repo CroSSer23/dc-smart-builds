@@ -91,36 +91,43 @@ local function lto_option(entry, prof, v, is_bot)
 	local item = entry.item
 	if item == "item_aghanims_shard" then
 		local worth, note, ability = shard_worth()
-		if B.plan_index(item) then worth = math.max(worth, 1750) end
+		if worth > 0 and B.plan_index(item) then worth = math.max(worth, 1750) end
 		entry.note, entry.shard_ability, entry.tag = note, ability, "shard"
 		entry.worth = function() return worth end
 		entry.apply = function() end
 	elseif item:find("^item_dark_carnival_relic_") then
 		local relic = item:gsub("^item_dark_carnival_relic_", "")
 		local tier = SOUVENIR_TIER[relic] or "C"
-		local val = TIER_GOLD[tier] or 900
-		if v and v.souvenirs and v.souvenirs[relic] and (v.souvenirs[relic].n or 0) >= 8 and v.souvenirs[relic].wr then
+		local val, proven = TIER_GOLD[tier] or 1900, false
+		if v and v.souvenirs and v.souvenirs[relic] and (v.souvenirs[relic].n or 0) >= 6 and v.souvenirs[relic].wr then
 			local sv = v.souvenirs[relic]
-			local delta = (sv.wr - (v.data.wr or 0.5)) * (sv.n / (sv.n + 25))
-			val = val * B.clamp(1 + delta * 3.0, 0.55, 1.55)
+			local base = v.data.wr or 0.5
+			local delta = (sv.wr - base) * (sv.n / (sv.n + 20))
+			val = val * B.clamp(1 + delta * 3.4, 0.50, 1.65)
+			proven = sv.wr >= base - 0.015
+			if proven then val = math.max(val, (entry.price or 0) * 1.18) end
+		else
+			val = math.max(val, (entry.price or 0) * (tier == "S" and 1.45 or tier == "A" and 1.28 or tier == "B" and 1.12 or 0))
 		end
 		local bp_rank = B.bp_souv(relic)
-		if bp_rank then val = val * (1.35 - bp_rank * 0.05) end
 		entry.note, entry.tag = string.format(S.why_tier, tier), "relic_" .. tier
 		local ach_sv = ACH.souvenir_mode() and not ACH.has_souvenir(relic) and not B.held_relics()[relic]
 		local fit, extra = ach_sv and 1 or B.souvenir_fit(relic, prof), 0
 		for _, aug in ipairs(entry.augments or {}) do
 			if fit <= 0 then break end
+			if not ach_sv and B.block_auto_card(aug, item) then fit = 0 break end
 			aug.lines = aug.lines or {}
 			local aw = augment_worth(aug, item, prof, v, nil)
 			aug.worth = aw
 			if aw >= 0 then extra = extra + aw elseif not ach_sv then fit = 0 end
 		end
+		if bp_rank and fit >= 0.9 then val = val * (1 + (bp_rank == 1 and 0.45 or 0.18) * (plan().confidence or 1)) end
+		entry.is_good_souvenir = fit >= 0.95 and (tier == "S" or tier == "A" or tier == "B" or proven or bp_rank == 1)
 		val = val * fit + math.min(val * 0.25, extra)
 		if fit <= 0 then entry.tag = "skip_souvenir" end
 		if fit > 0 and ACH.souvenir_mode() and not ACH.has_souvenir(relic) then
 			val = val + ((B.current_round() or 0) >= 4 and 4600 or 2800)
-			entry.tag = "ach_souvenir"
+			entry.tag, entry.is_good_souvenir = "ach_souvenir", true
 		end
 		entry.worth = function(st)
 			if fit <= 0 or B.souvenir_conflict(relic, st and st.relics) then return -9999 end
@@ -194,6 +201,8 @@ B.STRAT = {
 	late = B.item_set("greater_crit butterfly satanic skadi octarine_core heart mjollnir hydras_breath assault bloodthorn"),
 	defense = B.item_set("black_king_bar shivas_guard heart eternal_shroud pipe vanguard blade_mail crimson_guard sange kaya_and_sange"),
 	mana_branch = B.item_set("soul_booster octarine_core bloodstone tiara_of_selemene kaya"),
+	mana = B.item_set("arcane_boots guardian_greaves kaya soul_booster aether_lens octarine_core"),
+	tempo = B.item_set("maelstrom lesser_crit armlet echo_sabre dragon_lance yasha kaya veil_of_discord aether_lens sange phase_boots power_treads arcane_boots tranquil_boots"),
 	mana_parents = {
 		item_soul_booster = {"item_octarine_core", "item_bloodstone"},
 		item_tiara_of_selemene = {"item_octarine_core"},

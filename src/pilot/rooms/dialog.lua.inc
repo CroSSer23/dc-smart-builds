@@ -118,7 +118,9 @@ local function handle_dialog(hero)
 	local safe_only = d.npc:find("scrappy", 1, true) ~= nil or d.npc:find("life_broker", 1, true) ~= nil
 	local is_tuner = d.npc:find("augment_tuner", 1, true) ~= nil
 	local splashy = d.npc:find("splashy", 1, true) ~= nil
+	local souvenir = d.npc:find("door_prize", 1, true) or d.npc:find("crumpy", 1, true) or d.npc:find("souvenir_dealer", 1, true)
 	local pick = published_pick(d.entindex)
+	if not pick and souvenir and t - d.opened > 2.4 then pick = -1 end
 	if pick == -1 and t - d.opened > 0.55 then
 		log("pick safe walk-away", d.npc)
 		run.talked[d.entindex] = "walked"
@@ -132,15 +134,15 @@ local function handle_dialog(hero)
 		pick = 0
 	end
 	local need_talk = wants("TalkToEventNPC") or wants("ClaimDoorPrize")
-	if not pick and not safe_only and not splashy and (need_talk or is_tuner or d.visit > 1) and t - d.opened > 1.10 then
+	if not pick and not souvenir and not safe_only and not splashy and (need_talk or is_tuner or d.visit > 1) and t - d.opened > 1.10 then
 		pick = 0
 	end
-	if not pick and not safe_only then
+	if not pick and not souvenir and not safe_only then
 		local ln = d.npc:lower()
 		local free = ln:find("zappy", 1, true) or ln:find("tonko", 1, true) or ln:find("bashy", 1, true)
 			or ln:find("tubby", 1, true) or ln:find("ogre_magi", 1, true)
 			or ln:find("ditto", 1, true) or ln:find("doozy", 1, true) or ln:find("scroll_dealer", 1, true)
-			or ln:find("crumpy", 1, true) or ln:find("souvenir_dealer", 1, true) or ln:find("egg_keeper", 1, true) or ln:find("egg", 1, true)
+			or ln:find("egg_keeper", 1, true) or ln:find("egg", 1, true)
 		if free and t - d.opened > (d.visit > 1 and 1.0 or 1.35) then
 			pick = 0
 		end
@@ -153,7 +155,7 @@ local function handle_dialog(hero)
 		d.picked = t
 		run.talked[d.entindex] = ((safe_only or is_tuner) and pick == 0) and "dismiss" or true
 		run.last_dialog_end = t
-	elseif t - d.opened > 1.45 then
+	elseif not souvenir and t - d.opened > 1.45 then
 		if splashy or not need_talk then
 			run.talked[d.entindex] = "walked"
 		end

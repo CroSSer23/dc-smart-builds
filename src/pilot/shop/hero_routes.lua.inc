@@ -309,7 +309,8 @@ function B.route_mult(name, mult, tag, prof, counts)
 	if not name or mult <= 0 then return mult, tag end
 	local hk = strip_dc(hero_key())
 	if hk == "oracle" then
-		if B.adaptive_on() and B.word_set(B.ORACLE_ATTACK)[name] and not B.plan_index(name) then return 0, "oracle_attack" end
+		if B.adaptive_on() and B.word_set(B.ORACLE_ATTACK)[name] and not B.plan_index(name)
+			and not B.wanted(name) and not B.target_relic(name) and not (prof and prof.meta_plan and B.trident_part({six = prof.meta_plan}, {item = name}, counts) == "finish") then return 0, "oracle_attack" end
 		if B.item_rules_on() and B.word_set(B.ORACLE_CORE)[name] and mult >= 0.75 and not tag:find("^trap") then mult = math.max(mult, 1.10) end
 	elseif hk == "kunkka" and B.kunkka_sabre() then
 		if name == "item_harpoon" or name == "item_dragon_lance" then return 0, "keep_sabre" end

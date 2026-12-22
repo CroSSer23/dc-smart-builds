@@ -125,7 +125,7 @@ local function route_kit(opts)
 		all_parts = function() return {} end, pve_profiles = {}, boss_hint = function() end,
 		item_cost = function(n, fb) return REAL_DATA[n] and REAL_DATA[n].c or fb or 0 end,
 		clamp = function(x, a, b) return math.max(a, math.min(b, x)) end, count_owned = function() return 0 end}
-	local env = {B = B, ITEM_DATA = REAL_DATA, ui = ui, os = {clock = function() return now end},
+	local env = {B = B, ITEM_DATA = REAL_DATA, TOOL_GOLD = {}, ui = ui, os = {clock = function() return now end},
 		hero_key = function() return opts.hero or "venomancer" end, strip_dc = function(n) return (n:gsub("_dc$", "")) end,
 		plan = function() return {bp_route = VENO, confidence = 1, items = {}} end,
 		Heroes = {GetLocal = function() return hero end, GetAll = function() return {hero} end},

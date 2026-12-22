@@ -97,7 +97,7 @@ function B.check_socket_moves(t)
 		B.filled_socks = B.filled_socks or {}
 		B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = hold
 		Log.Write(string.format("[Build] Loose affix move unconfirmed (try %d), socket %d on %s", B.loose_miss[move.idx], move.index, Ability.GetName(move.item)))
-		if not move.job and not move.inv and selfplay_on() and not grid_open() then B.open_loose_ui("loose#" .. move.idx, t) end
+		if not move.job and not move.inv and selfplay_on() and not grid_open() and not shop_open() then B.open_loose_ui("loose#" .. move.idx, t) end
 	elseif state == "elsewhere" then
 		B.prune_socket_queue(hero, move.idx, affix)
 		Log.Write(string.format("[Build] Scroll went into another item, socket %d on %s stays free", move.index, Ability.GetName(move.item)))
@@ -189,6 +189,25 @@ function B.place_socket(job, aug, affix, item, sock, panel, t, js)
 	if job then job.sent, job.until_t = true, t + 5 end
 end
 
+function B.best_empty_socket(hero, view, aug, affix)
+	local v = B.stats_view()
+	local prof = hero_profile(v)
+	local best, best_keep, best_sock
+	for _, cell in ipairs(view.cells) do
+		local item = cell.slot <= 5 and NPC.GetItemByIndex(hero, cell.slot)
+		if item and item ~= affix and B.socket_host(Ability.GetName(item)) then
+			for _, sock in ipairs(cell.sockets) do
+				if sock.empty then
+					local keep = B.keep_score(Ability.GetName(item), prof, v, aug)
+					local score = B.socket_score(keep, aug, cell.sockets, sock, Ability.GetName(item), true, item)
+					if score and (not best or score > best_keep) then best, best_keep, best_sock = item, score, sock end
+				end
+			end
+		end
+	end
+	return best, best_sock
+end
+
 local function socket_step()
 	local job = buyer.socket
 	if not job then return end
@@ -226,23 +245,9 @@ local function socket_step()
 		if job.ui_key then B.open_loose_ui(job.ui_key, t) end
 		return
 	end
-	local v = B.stats_view()
-	local prof = hero_profile(v)
-	local best, best_keep
-	for _, cell in ipairs(view.cells) do
-		local item = cell.slot <= 5 and NPC.GetItemByIndex(hero, cell.slot)
-		if item and item ~= affix and B.socket_host(Ability.GetName(item)) then
-			for _, sock in ipairs(cell.sockets) do
-				if sock.empty then
-					local keep = B.keep_score(Ability.GetName(item), prof, v, job.aug)
-					local score = B.socket_score(keep, job.aug, cell.sockets, sock, Ability.GetName(item), true)
-					if score and (not best or score > best_keep) then best, best_keep = {item = item, sock = sock}, score end
-				end
-			end
-		end
-	end
+	local best, sock = B.best_empty_socket(hero, view, job.aug, affix)
 	if not best then job.why = "no available socket" return end
-	if open and not direct and not best.sock.panel then return end
-	B.place_socket(job, job.aug, affix, best.item, best.sock, open and not direct and best.sock.panel, t)
+	if open and not direct and not sock.panel then return end
+	B.place_socket(job, job.aug, affix, best, sock, open and not direct and sock.panel, t)
 end
 

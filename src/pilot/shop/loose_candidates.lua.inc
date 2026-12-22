@@ -101,7 +101,7 @@
 			if outside then
 				gen_out = gen_out + 1
 				local ok_own, pid = pcall(Item.GetPlayerOwnerID, ent)
-				own = ok_own and my_pid >= 0 and pid == my_pid
+				own = (ok_own and my_pid >= 0 and pid == my_pid) or (B.freed_affixes ~= nil and B.freed_affixes[idx] == ent)
 			end
 			if mgr_slotted[idx] or (outside and not (own and mgr_ok)) then settled[idx] = true end
 			if outside and not mgr_slotted[idx] and not (own and mgr_ok) then
@@ -143,6 +143,13 @@
 		if in_inv[af.idx] then any_inv = true break end
 	end
 	local target_aff = nil
+	local function placeable(aff)
+		local hint = {ability = aff.name}
+		for _, slot in ipairs(available) do
+			if slot.item ~= handles[aff.idx] and B.socket_score(0, hint, slot.sockets, slot.sock, Ability.GetName(slot.item), true, slot.item) then return true end
+		end
+		return false
+	end
 	if #hero_affs > 0 then
 		local ab_left = {}
 		for k, cnt in pairs(filled_by_ab) do ab_left[k] = cnt end
@@ -188,21 +195,16 @@
 			if a.queued ~= b.queued then return a.queued end
 			return a.idx < b.idx
 		end)
-		target_aff = unmatched[1]
+		for _, af in ipairs(unmatched) do
+			if placeable(af) then target_aff = af break end
+		end
 		if (not target_aff) and (any_inv or (gview and (#hero_affs + #hero_sock > filled_hero_total))) then
-			target_aff = fallback[1]
+			target_aff = fallback[1] and placeable(fallback[1]) and fallback[1] or nil
 		end
 	end
 	if not target_aff and #generic_affs > 0 then
 		for _, aff in ipairs(generic_affs) do
-			local hint = {ability = aff.name}
-			for _, slot in ipairs(available) do
-				if slot.item ~= handles[aff.idx] and B.socket_score(0, hint, slot.sockets, slot.sock) then
-					target_aff = aff
-					break
-				end
-			end
-			if target_aff then break end
+			if placeable(aff) then target_aff = aff break end
 		end
 	end
 
@@ -214,7 +216,7 @@
 		for _, candidate in ipairs(available) do
 			if candidate.item ~= handles[target_aff.idx] then
 				local keep = B.keep_score(Ability.GetName(candidate.item), prof, v, hint)
-				local score = B.socket_score(keep, hint, candidate.sockets, candidate.sock, Ability.GetName(candidate.item), true)
+				local score = B.socket_score(keep, hint, candidate.sockets, candidate.sock, Ability.GetName(candidate.item), true, candidate.item)
 				if score and (not best_sock or score > best_keep) then best_sock, best_keep = candidate, score end
 			end
 		end

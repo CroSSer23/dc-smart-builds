@@ -69,6 +69,15 @@ local function auto_buy()
 	if buyer.done or t < buyer.next then return end
 
 	local money = gold()
+	if money == 0 and B.last_gold_src == "none" and (buyer.gold ~= nil or buyer.reroll_wait) then
+		buyer.missing_balance = buyer.missing_balance or t
+		if t - buyer.missing_balance < 2.8 then buyer.next = t + 0.15 return end
+		B.wr_end("unverified", true)
+		buyer.gold, buyer.reroll_wait, buyer.craft_expect, buyer.pending_tool, buyer.missing_balance = nil, nil, nil, nil, nil
+		finish_shopping("не удалось подтвердить остаток золота")
+		return
+	end
+	buyer.missing_balance = nil
 	B.wr_settle()
 	if B.settle_life(t, money, work) then return end
 
@@ -107,7 +116,7 @@ local function auto_buy()
 			rw.way = 2
 			rw.until_t = t + 1.15
 			B.wr_end("unverified")
-			B.wr_reroll(2)
+			B.wr_reroll(2, rw.cost)
 			buyer.next = t + 0.65
 			return
 		else
@@ -219,6 +228,7 @@ local function auto_buy()
 				work.money = money
 				work.gear = true
 			end
+			if buyer.last_part_name == "item_aghanims_shard" then B.shard_bought_at = t end
 			if buyer.last_mode then B.preferred_buy_way = buyer.last_mode end
 			Log.Write(string.format("[Build] Куплено %s за %d (осталось %d%s)",
 				buyer.last_part_name or buyer.key or "?", math.floor(spent), math.floor(money),

@@ -1,5 +1,5 @@
 local function send_purchase(pick, way, forced_part)
-	if not B.plan_allows(shop.strategy, pick, shop.counts) then return false end
+	if not B.plan_allows(shop.strategy, pick, shop.counts) or not B.spend_allowed(shop.strategy, pick, shop.money, forced_part and forced_part.price, shop.counts) then return false end
 	if B.route_blocked(shop.strategy, pick, shop.counts, pick.kind == "part" or (forced_part and pick.cost and shop.money and pick.cost > shop.money)) then return false end
 	local blocked = B.purchase_block(pick.item, true) or (forced_part and B.purchase_block(forced_part.item, true))
 	if not blocked and pick.kind == "part" and not B.allow_partial_aura(pick, shop.money) then return false end

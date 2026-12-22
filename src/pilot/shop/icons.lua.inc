@@ -258,7 +258,42 @@ local function read_grid(force)
 end
 B.read_grid = read_grid
 
-function B.socket_score(keep, aug, sockets, target, host, equipped)
+function B.kind_score(kind, keep, sockets, target, host, equipped, item)
+	local lib = B.AUG
+	local reserve = lib.sabre_space(host, {slot = equipped and 0 or 9, sockets = sockets})
+	local charge = kind == "extra_charge"
+	if reserve == 1 and not charge then return false end
+	if (charge or kind == "active_bonus") and not (lib.active_host(host, item, ITEM_DATA, kind) or (charge and reserve > 0)) then return false end
+	if kind == "hero_ability" or kind == "curse" then return nil end
+	local all, near, charged, near_worth, worth = false, false, false, 0, 0
+	local prof, v
+	for _, other in ipairs(sockets) do
+		if other ~= target and not other.empty then
+			local other_kind = lib.socket_kind(other)
+			local adjacent = math.abs(other.index - target.index) == 1
+			if other_kind == "support_all" then all = true
+			elseif other_kind == "support_adjacent" then near = near or adjacent
+			elseif other_kind == "extra_charge" then charged = true end
+			if (kind == "support_all" or kind == "support_adjacent") and other_kind ~= "curse" and other_kind ~= "support_all" and other_kind ~= "support_adjacent" then
+				v = v or B.stats_view()
+				prof = prof or hero_profile(v)
+				local w = math.max(0, augment_worth({ability = other.ability or "", rarity = other.rarity or 1, lines = {}}, host, prof, v) or 450)
+				worth = worth + w
+				if adjacent then near_worth = near_worth + w end
+			end
+		end
+	end
+	if charge then
+		return math.min(500, math.max(0, keep) * 0.06) + lib.charge_priority(host, charged) * 100 + (all and 320 or 0) + (near and 250 or 0)
+	elseif kind == "active_bonus" then
+		return keep * 0.65 + (lib.ACTIVE_BONUS_SCORE[host] or 52) * 45 + (all and 900 or 0) + (near and 1200 or 0)
+	elseif kind == "stat_bonus" then
+		return keep * 0.85 + (lib.STAT_STICK_BONUS[host] or 0) + (all and 1100 or 0) + (near and 1400 or 0)
+	end
+	return nil, kind == "support_all" and worth * 1.35 or near_worth * 1.9
+end
+
+function B.socket_score(keep, aug, sockets, target, host, equipped, item)
 	local adjacent = "item_dark_carnival_affix_support_adjacent"
 	local universal = "item_dark_carnival_affix_support_all"
 	local name = B.affix_name(aug)
@@ -266,6 +301,12 @@ function B.socket_score(keep, aug, sockets, target, host, equipped)
 	local n, neighbors, boosted, all, edge = #sockets, 0, false, false, false
 	local matching, foreign = 0, 0
 	if n < 2 and (name == adjacent or name == universal) then return nil end
+	local boost = 0
+	if host then
+		local score, extra = B.kind_score(B.AUG.classify(aug, name), keep, sockets, target, host, equipped, item)
+		if score == false then return nil elseif score then return score end
+		boost = extra or 0
+	end
 	for i, other in ipairs(sockets) do
 		if other ~= target then
 			local near = math.abs(other.index - target.index) == 1
@@ -284,9 +325,9 @@ function B.socket_score(keep, aug, sockets, target, host, equipped)
 	end
 	if name == adjacent then
 		if neighbors == 0 then return nil end
-		return 0.60 * keep + (neighbors == 2 and 1500 or -500) + 280 * math.min(n, 4)
+		return 0.60 * keep + boost + (neighbors == 2 and 1500 or -500) + 280 * math.min(n, 4)
 	end
-	if name == universal then return 0.55 * keep + 580 * (n - 1) - (all and 1400 or 0) end
+	if name == universal then return 0.55 * keep + boost + 580 * (n - 1) - (all and 1400 or 0) end
 	if relic and equipped and n >= 3 and foreign == 0 then
 		local data = ITEM_DATA[host]
 		if data and (data.c or 0) >= 3800 then keep = keep + 800 + 1000 * matching end
@@ -310,7 +351,7 @@ local function socket_advice(view, prof)
 		cell.inactive = false
 		for _, sock in ipairs((not name or B.socket_host(name)) and cell.sockets or {}) do
 			if sock.empty then
-				local score = B.socket_score(keep, view.placing, cell.sockets, sock, name, equipped)
+				local score = B.socket_score(keep, view.placing, cell.sockets, sock, name, equipped, item)
 				if score and equipped and (not place or score > place_keep) then place, place_keep = {cell = cell, sock = sock}, score end
 				if score and not equipped and (not park or score > park_keep) then park, park_keep = {cell = cell, sock = sock}, score end
 			else

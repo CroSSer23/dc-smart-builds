@@ -32,16 +32,28 @@ end
 
 function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_cost, is_upgrade, consumed_max_c, base_worth)
 	if not name or B.NEVER_BUY[name] or B.dazzle_crit(name) then return 0, "banned", false end
-	if prof and not prof.attacker and (name == "item_mask_of_madness" or name == "item_morbid_mask") then
+	local route = prof and prof.meta_plan
+	local grade = route and route.meta[name]
+	local mask = grade == 2 and name == "item_mask_of_madness"
+	if prof and not prof.attacker and not mask and (name == "item_mask_of_madness" or name == "item_morbid_mask") then
 		return 0, "banned_caster", false end
 	if B.same_count(counts, name) > 0 and not B.repeat_part(name, counts) then return 0.25, "copy", false end
-	if B.sword_redundant(name, counts) then return 0, "dup_sword", false end
+	if name == "item_moon_shard" then
+		local hero = Heroes.GetLocal()
+		if hero and NPC.HasModifier(hero, "modifier_item_moon_shard_consumed") then return 0.15, "consumed", false end
+		local full = B.owned_cap_count(nil) >= B.max_items_cap()
+		if not full or B.has_pending_upgrades({counts = counts}, v) or gold() < (B.is_final_shop() and 5500 or 9000) then
+			return 0.25, "late_only", false
+		end
+	end
+	if B.sword_redundant(name, counts) and not (route and B.brine_kaya(route, name, counts)) then return 0, "dup_sword", false end
 	local d = ITEM_DATA[name]
 	local c = B.item_cost(name, fallback_cost)
 	local raw_comp = B.is_raw_component(name)
 	local parent, pshare, pdepth, is_boot_parent = B.core_part_of(name, v, counts)
 	local pair_parent, pair_auto_bm, pair_sib = B.owned_pair_upgrade(name, counts, v)
 	local dup_fin = B.has_finished_parent_of(name, counts)
+	if dup_fin and route and B.open_component(route, name, counts) then dup_fin = nil end
 	if dup_fin and not is_upgrade and not (pair_parent and pair_sib and not B.same_item(pair_parent, dup_fin)) then
 		return 0.30, "dup_base", false
 	end
@@ -75,13 +87,14 @@ function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_co
 	end
 	local boot_branch = B.owned_boot_branch(counts)
 	local phase_sub = B.phase_sub_branch(counts)
-	if B.is_wrong_boot_sibling(name, boot_branch, counts) then
+	local for_apex = name == "item_dc_vambrace" and route and route.meta.item_dc_apex == 2 and B.open_component(route, name, counts)
+	if B.is_wrong_boot_sibling(name, boot_branch, counts) and not (mask and boot_branch ~= "phase") and not for_apex then
 		return 0.34, "wrong_boot_part", false
 	end
 	if d and d.boots and best_boot_c <= 550 and c >= 900 and counts then
 		local has_drums = B.same_count(counts, "item_ancient_janggo") > 0
 		local has_mek = B.same_count(counts, "item_mekansm") > 0
-		local has_vam = B.same_count(counts, "item_dc_vambrace") > 0
+		local has_vam = B.same_count(counts, "item_dc_vambrace") > 0 and not (route and route.meta.item_dc_apex == 2)
 		if has_drums and name ~= "item_tranquil_boots" and name ~= "item_dc_tranquil_boots"
 			and name ~= "item_boots_of_bearing" and name ~= "item_dc_boots_of_bearing" then
 			return 0.45, "boot_vs_drums", false
@@ -89,7 +102,7 @@ function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_co
 			return 0.48, "boot_vs_mek", false
 		elseif has_vam and name ~= "item_power_treads" and name ~= "item_treads_of_ermacor" then
 			return 0.48, "boot_vs_vam", false
-		elseif phase_sub == "slippers" and name ~= "item_phase_boots" and name ~= "item_slippers_of_the_abyss" and not B.plan_index(name) then
+		elseif phase_sub == "slippers" and not (route and route.meta.item_mask_of_madness == 2) and name ~= "item_phase_boots" and name ~= "item_slippers_of_the_abyss" and not B.plan_index(name) then
 			return 0.46, "boot_vs_mom", false
 		elseif phase_sub == "sabatons" and name ~= "item_phase_boots" and name ~= "item_berserkers_sabatons" and not B.plan_index(name) then
 			return 0.46, "boot_vs_armlet", false
@@ -376,7 +389,7 @@ function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_co
 	if name == "item_black_king_bar" and pidx then
 		mult = math.max(mult, 1.05)
 	end
-	if B.SUPPORT_AURA[name] then
+	if B.SUPPORT_AURA[name] and not grade then
 		local in_replay_core = v and v.path and B.path_step(v, name) ~= nil
 		local is_part_of_core = parent ~= nil and pdepth == 1 and (
 			(v and v.path and B.path_step(v, parent) ~= nil)
@@ -391,8 +404,33 @@ function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_co
 			tag = tag .. "+supp"
 		end
 	end
+	if route and not raw_comp and not dup_fin and not B.EARLY_JUNK[name] and not tag:find("^trap") and not tag:find("^wrong_boot")
+		and not (d and d.boots) then
+		if prof.opening and prof.opening[name] and mult < 1.10 and c >= 1200 and c <= 3100 then
+			mult, tag = 1.10, "opening"
+		elseif mult < 1.03 and prof.need and prof.need[name] then
+			mult, tag = 1.03, "alternative"
+		end
+	end
+	if grade and not dup_fin and not raw_comp and mult > 0 and not tag:find("trap")
+		and (grade == 2 or ((free_slots or 0) >= 2 and route.visits > 0 and route.required[name])) then
+		local floor = grade == 2 and 1.08 or 0.96
+		if mult < floor then mult, tag = floor, grade == 2 and "meta" or "meta_part" end
+	end
 	mult, tag, is_core = B.team_aura_adjust(name, mult, tag, is_core, parent, prof, counts)
-	mult, tag = B.ehp_survival_boost(name, mult, tag, surv_owned)
+	local rank = 0
+	if name == "item_sange" and grade == 1 then
+		for i, core in ipairs((plan().bp_route or {}).core or {}) do
+			if core == "kaya_and_sange" then rank = i end
+		end
+	end
+	if rank > 3 and parent == "item_kaya_and_sange"
+		and not route.meta.item_dc_trident and not route.meta.item_sange_and_yasha
+		and B.same_count(counts, "item_kaya") == 0 and not B.wanted(name) then
+		mult, tag, is_core = math.min(mult, 1.0), "part->kaya_and_sange/optional", false
+	else
+		mult, tag = B.ehp_survival_boost(name, mult, tag, surv_owned)
+	end
 	mult = B.run_synergy_mult(name, mult)
 	mult, tag = B.route_mult(name, mult, tag, prof, counts)
 	local favor_surv = ui.survivability ~= nil and ui.survivability:Get() == true

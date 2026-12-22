@@ -107,6 +107,15 @@ function B.can_start_part(o, part, owned, used, cap, free, money, cost, target, 
 		and part.price >= 300 and B.part_priority(part) >= 0
 end
 
+function B.can_reserve_part(o, final_s)
+	if o.pinned or final_s or not (ui.auto_pin and ui.auto_pin:Get()) then return true end
+	local n = 0
+	for _, card in ipairs(shop.offers or {}) do
+		if card.slot ~= nil and card.pinned then n = n + 1 end
+	end
+	return n < 3
+end
+
 function B.pick_partial_craft(money)
 	local free_tot = B.free_total_slots()
 	if free_tot <= 0 then return nil, nil end
@@ -123,12 +132,13 @@ function B.pick_partial_craft(money)
 	end
 	local lam = shop.lambda or 0.90
 	local final_s = B.is_final_shop and B.is_final_shop() or false
+	if final_s and (shop.state and shop.state.free or 0) <= 0 then return nil, nil end
 	local st_item = shop.save_target and shop.save_target.kind ~= "craft" and shop.save_target.item or nil
 	local st_cost = shop.save_target and shop.save_target.cost or 0
 	local active_started, active_next_need = nil, 0
 	if not final_s then
 		for _, o in ipairs(shop.offers or {}) do
-			if o.item and o.parts and B.count_owned(o.item) == 0 then
+			if o.item and not o.defer and o.parts and B.plan_allows(shop.strategy, o) and not B.already_owned(o) then
 				local _, or_n, miss_n = B.card_part_counts(o)
 				local is_st = (or_n > 0) or (buyer.crafted_items ~= nil and buyer.crafted_items[o.item] == true)
 				local is_tgt = st_item ~= nil and o.item == st_item and (o.pinned or o.is_core or B.plan_index(o.item) ~= nil)
@@ -147,9 +157,12 @@ function B.pick_partial_craft(money)
 	local best_offer, best_part, best_score
 	for _, o in ipairs(shop.offers or {}) do
 		local k = (o.item or "?") .. ":" .. tostring(o.slot or 0)
-		if not o.defer and o.parts and #o.parts >= 2 and o.slot ~= nil and not buyer.skip[k] and not B.excluded(o.item) and B.count_owned(o.item) == 0 then
+		if not o.defer and o.parts and #o.parts >= 2 and o.slot ~= nil and not buyer.skip[k] and not B.excluded(o.item) and not B.already_owned(o)
+			and B.partial_useful(shop.strategy, o, money, final_s) and B.can_reserve_part(o, final_s)
+			and not B.purchase_block(o.item) and B.allow_partial_aura(o, money) then
 			local owned_n, owned_real, _, non_rec_miss = B.card_part_counts(o)
 			local is_curse_noncore = (o.aug_fit == "curse") and not o.is_core
+			local is_relic = o.aug_fit ~= "curse" and (o.is_ach_relic or o.is_ach_relic_part) or false
 			local is_save_card = (st_item ~= nil and o.item == st_item) or (active_started ~= nil and o.item == active_started.item)
 			if protect_save and not is_save_card and owned_real == 0 and not o.is_core
 				and not (o.is_ach_relic and not (shop.save_target and shop.save_target.is_ach_relic)) then
@@ -167,21 +180,27 @@ function B.pick_partial_craft(money)
 			local allowed_by_cap = ((cur_cap < cap) and fresh_5_ok)
 				or (owned_real > 0)
 				or (o.is_boots_upgrade and owned_n > 0)
+				or (is_relic and free_tot >= 1)
 			local worth_craft = allowed_by_cap and (not is_curse_noncore) and (
-				(owned_real > 0 and (o.mult or 0) >= 0.82)
+				is_relic
+				or (owned_real > 0 and (o.mult or 0) >= (final_s and 0.60 or 0.82))
 				or (cur_cap < cap and o.is_core)
 				or (cur_cap < cap - 1 and (o.mult or 0) >= 1.15 and (o.gain or 0) > lam * (o.cost or 0) * 0.95)
 				or (cur_cap < cap and is_save_card)
 			)
 			local need_all = math.max(o.cost or 0, o.parts_sum or 0)
-			if worth_craft and non_rec_miss > 0 and need_all > money then
-				local slot_ok = (non_rec_miss == 1 and owned_n > 0) or (free_tot >= 2)
+			local can_start = owned_real > 0 or is_relic or final_s or (o.part_net or 0) > 0
+				or (o.item == st_item and B.pinned_start(o, money, need_all, cur_cap, free_tot))
+			if can_start and worth_craft and non_rec_miss > 0 and need_all > money then
+				local slot_ok = (non_rec_miss == 1 and owned_n > 0) or (is_relic and o.is_ach_relic) or (free_tot >= 2)
 				if slot_ok then
 					local pt = B.next_unowned_part(o, nil, money)
-					if pt and not pt.recipe and (pt.price or 0) > 0 and (pt.price or 0) <= money and not B.excluded(pt.item) and not B.NEVER_BUY[pt.item] then
+					if pt and not pt.recipe and (pt.price or 0) > 0 and (pt.price or 0) <= money and not B.excluded(pt.item) and not B.NEVER_BUY[pt.item]
+						and B.spend_allowed(shop.strategy, o, money, pt.price) then
 						local pk = k .. ":p" .. tostring(pt.index)
 						if not buyer.skip[pk] and B.can_start_part(o, pt, owned_real, cur_cap, cap, free_tot, money, need_all, st_item, final_s) then
 							local sc = (is_save_card and 2600 or 0)
+								+ (is_relic and (o.is_ach_relic and 4200 or 1600) or 0)
 								+ (o.is_core and 2600 or 0)
 								+ (o.pinned and 1200 or 0)
 								+ owned_real * 1100 + owned_n * 400
