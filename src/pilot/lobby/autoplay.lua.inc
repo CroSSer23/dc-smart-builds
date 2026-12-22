@@ -22,7 +22,8 @@ local TEXT = {
 		unlock = "Unlock heroes", unlock_modes = {"Off", "Only for 5+", "All in list"},
 		unlock_tip = "Spends 100 Cogs per hero, cannot be refunded.\nOnly for 5+: when no free unlocked ticked hero without a Diff 5+ win is left, unlocks the next locked ticked one.\nWorks only in the 5+ pick modes and never for unticked heroes.\nAll in list: unlocks the locked ticked heroes from top to bottom.",
 		priority = "Pick Mode", priority_modes = {"List Order", "Diff 5+ Heroes", "Role-Balanced (Party)", "Rotate Checked", "Souvenirs", "Relics", "Souvenirs + Relics", "5+ List + Auto"},
-		priority_tip = "List Order: ticked heroes from top to bottom.\nDiff 5+ Heroes: ticked heroes without a Difficulty 5+ win go first. If none is free 15 s into hero selection, a cleared ticked hero is picked so the queue does not stall.\nRole-Balanced: ticked heroes ranked by the role your team lacks.\nRotate Checked: shuffles ticked heroes and avoids the last pick.\nSouvenirs: every unlocked hero missing a hero souvenir, ticks ignored, no Cogs spent.\nRelics: ticked heroes whose build fits missing relics.\nSouvenirs + Relics: both goals among ticked heroes.\n5+ List + Auto: ticked heroes first, then any free unlocked hero without a 5+ win. If none is free after 15 s, a cleared hero is picked.",
+		order_modes = {"List Order", "Diff 5+ From List", "Role-Balanced (Party)", "Rotate Checked", "Diff 5+ Any Hero", "For Farm Goals"},
+		priority_tip = "List Order: ticked heroes from top to bottom.\nDiff 5+ From List: ticked heroes without a Difficulty 5+ win go first. If none is free 15 s into hero selection, a cleared ticked hero is picked so the queue does not stall.\nRole-Balanced: ticked heroes ranked by the role your team lacks.\nRotate Checked: shuffles ticked heroes and avoids the last pick.\nFor Farm Goals: heroes that still miss what is turned on in Goals → Achievements. With souvenirs only, every unlocked hero counts and ticks are ignored.\nDiff 5+ Any Hero: ticked heroes first, then any free unlocked hero without a 5+ win. If none is free after 15 s, a cleared hero is picked.",
 		pick_delay = "Pick Delay", pick_delay_tip = "Waits this long after hero selection opens before the first pick.",
 		slot_stagger = "Party Slot Stagger", slot_stagger_tip = "Extra delay per team slot so teammates do not race for the same hero.",
 		pick_retry = "Retry Delay", pick_retry_tip = "Time to wait for a pick to register before trying the next hero.",
@@ -61,7 +62,8 @@ local TEXT = {
 		unlock = "Открывать героев", unlock_modes = {"Нет", "Только для 5+", "Все по списку"},
 		unlock_tip = "Тратит 100 шестерёнок на героя, не возвращаются.\nТолько для 5+: если свободных открытых отмеченных героев без победы на 5+ не осталось, открывает следующего закрытого отмеченного.\nРаботает только в режимах 5+ и никогда для неотмеченных героев.\nВсе по списку: открывает закрытых отмеченных героев сверху вниз.",
 		priority = "Порядок выбора", priority_modes = {"По списку", "Герои 5+ (ачивка)", "Ролевой (пати)", "Ротация из списка", "Сувениры", "Реликвии", "Сувениры + реликвии", "5+ Список + авто"},
-		priority_tip = "По списку: отмеченные герои сверху вниз.\nГерои 5+: сначала отмеченные герои без победы на 5+. Если через 15 с выбора свободных таких нет, берётся пройденный отмеченный, чтобы не стоять в лобби.\nРолевой: отмеченные герои по роли, которой не хватает команде.\nРотация: перемешивает отмеченных и не берёт прошлого героя.\nСувениры: все открытые герои без именного сувенира, отметки не нужны, шестерёнки не тратятся.\nРеликвии: отмеченные герои, чья сборка подходит под недостающие реликвии.\nСувениры + реликвии: обе цели среди отмеченных.\n5+ Список + авто: сначала отмеченные, затем любой свободный открытый герой без победы 5+. Если через 15 с таких нет, берётся пройденный.",
+		order_modes = {"По списку", "Герои 5+ из списка", "Ролевой (пати)", "Ротация из списка", "Герои 5+ любые", "Под цели фарма"},
+		priority_tip = "По списку: отмеченные герои сверху вниз.\nГерои 5+ из списка: сначала отмеченные герои без победы на 5+. Если через 15 с выбора свободных таких нет, берётся пройденный отмеченный, чтобы не стоять в лобби.\nРолевой: отмеченные герои по роли, которой не хватает команде.\nРотация: перемешивает отмеченных и не берёт прошлого героя.\nПод цели фарма: герои, которым не хватает того, что включено в «Цели → Ачивки». Если включены только сувениры, берутся все открытые герои, отметки не нужны.\nГерои 5+ любые: сначала отмеченные, затем любой свободный открытый герой без победы 5+. Если через 15 с таких нет, берётся пройденный.",
 		pick_delay = "Задержка пика", pick_delay_tip = "Ждёт столько после начала выбора героев перед первым пиком.",
 		slot_stagger = "Сдвиг по слоту", slot_stagger_tip = "Доп. задержка на каждый слот команды, чтобы союзники не брали одного героя.",
 		pick_retry = "Повтор пика", pick_retry_tip = "Сколько ждать подтверждения пика перед следующим героем.",
@@ -116,9 +118,29 @@ if ui.by_role:Get() then
 	ui.by_role:Set(false)
 end
 pcall(ui.by_role.Visible, ui.by_role, false)
-ui.priority:Icon("\u{f521}")
-ui.priority:ForceLocalization(S.priority)
-ui.priority:ToolTip(__tipwrap(S.priority_tip))
+pcall(ui.priority.Visible, ui.priority, false)
+ui.order = pick_group:Find("Hero Order") or pick_group:Combo("Hero Order", S.order_modes, 0)
+ui.order:Icon("\u{f521}")
+ui.order:ForceLocalization(S.priority)
+ui.order:ToolTip(__tipwrap(S.priority_tip))
+do
+	local GOALS = 5
+	local order_of, mode_of = {[0] = 0, 1, 2, 3, GOALS, GOALS, GOALS, 4}, {[0] = 0, 1, 2, 3, 7}
+	local seen
+	function PAGES.sync_order()
+		local a = PAGES.ach_ui
+		local known = a ~= nil and a.souvenirs ~= nil and a.relics ~= nil
+		local goal = known and (a.souvenirs:Get() and (a.relics:Get() and 6 or 4) or a.relics:Get() and 5) or nil
+		local mode, order = ui.priority:Get(), ui.order:Get()
+		if not seen or mode ~= seen.mode then
+			ui.order:Set(order_of[mode] or 0)
+		elseif order ~= seen.order or (order == GOALS and known and seen.known and goal ~= seen.goal) then
+			ui.priority:Set(mode_of[order] or goal or (mode >= 4 and mode <= 6 and mode) or 6)
+		end
+		seen = {mode = ui.priority:Get(), order = ui.order:Get(), goal = goal, known = known}
+	end
+	PAGES.moved[#PAGES.moved + 1] = PAGES.sync_order
+end
 do
 	local gear = ui.auto_pick:Gear("Pick Delay Settings")
 	ui.pick_delay = gear:Find("Pick Delay") or gear:Slider("Pick Delay", 0, 20, 0, "%ds")
@@ -162,6 +184,7 @@ ui.apply_now:ForceLocalization(S.apply_now)
 
 local warn_shown
 local function sync_priority()
+	PAGES.sync_order()
 	local mode = ui.priority:Get()
 	local d5 = mode == 1 or mode == 7
 	ACH.mode_diff5, ACH.mode_diff5_autobuy = d5, ui.unlock:Get() == 1

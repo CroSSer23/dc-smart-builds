@@ -224,26 +224,27 @@ local function press(q, id) q.panel.items[id].cb() end
 check("quick start panel shows status, binds and buttons", function()
 	local q = quick()
 	local items = q.panel.items
-	for _, id in ipairs({"Run status", "Current binds", "Normal run", "Collection goal", "Farm achievements", "Manual run", "Start tip", "Undo start", "Release controls"}) do
+	for _, id in ipairs({"Run status", "Current binds", "Normal run", "Farm achievements", "Manual run", "Start tip", "Undo start", "Release controls"}) do
 		assert(items[id], "missing " .. id)
 	end
 	assert(q.panel.text == "Quick start", "panel title")
 	assert(items["Undo start"].visible == false, "undo visible before any preset")
 	assert(items["Current binds"].text == "Pause F7 · Combo SPACE", "binds " .. tostring(items["Current binds"].text))
 	assert(items["Run status"].text == "Bot off", "status " .. tostring(items["Run status"].text))
-	assert(#items["Collection goal"].list == 4 and items["Collection goal"].v == 0, "goal combo")
+	assert(items["Collection goal"] == nil, "a second place to choose what to farm")
 end)
 
 check("farm preset writes our settings and undo restores them", function()
 	local q = quick()
 	local b, p, s, a = q.P.bot_ui, q.P.pick_ui, q.P.shop_ui, q.P.ach_ui
+	a.souvenirs.v = true
 	press(q, "Farm achievements")
 	assert(q.compat.items["Automatic setup"].v == true and q.shared.dodger_mode_ui.v == 1, "setup or dodger not enabled")
 	assert(b.enable.v and b.status.v and b.yield_manual.v and b.objectives.v and b.level.v and b.native_games.v, "bot switches")
 	assert(b.manual_dodge.v == false and q.P.combo_ui.enable.v == true, "manual dodge or combo")
 	assert(p.priority.v == 4 and p.auto_pick.v and p.ready.v and p.farm.v == false and p.unlock.v == 0, "pick settings")
 	assert(s.adaptive.v and s.bp_src.v == 1 and s.shop_mode.v == 2 and s.auto_pin.v, "shop settings")
-	assert(a.souvenirs.v == true and a.relics.v == true, "collection purchases")
+	assert(a.souvenirs.v == true and a.relics.v == false, "farm goals must stay as the player set them")
 	assert(q.panel.items["Start tip"].text == "Auto pick and ready enabled", tostring(q.panel.items["Start tip"].text))
 	assert(q.panel.items["Undo start"].visible == true, "undo hidden")
 	assert(q.panel.items["Run status"].text == "Bot on · Souvenirs", tostring(q.panel.items["Run status"].text))
@@ -253,26 +254,82 @@ check("farm preset writes our settings and undo restores them", function()
 	press(q, "Undo start")
 	assert(b.enable.v == false and b.manual_dodge.v == false and b.status.v == false and q.shared.dodger_mode_ui.v == 0, "bot not restored")
 	assert(p.priority.v == 3 and p.auto_pick.v == true and p.farm.v == true and p.unlock.v == 2, "pick not restored")
-	assert(s.adaptive.v == false and s.bp_src.v == 0 and s.shop_mode.v == 0 and a.relics.v == false and a.souvenirs.v == false, "shop not restored")
+	assert(s.adaptive.v == false and s.bp_src.v == 0 and s.shop_mode.v == 0 and a.relics.v == false and a.souvenirs.v == true, "shop not restored")
 	assert(q.compat.items["Automatic setup"].v == true, "control: switch keeps its own default")
 	assert(q.panel.items["Undo start"].visible == false and q.panel.items["Start tip"].text == "Settings restored", "undo state")
 end)
 
-check("heroes 5+ goal keeps collection purchases off", function()
+check("farm button follows the goals page and the chosen hero order", function()
 	local q = quick()
-	q.panel.items["Collection goal"].v = 3
 	press(q, "Farm achievements")
 	assert(q.P.pick_ui.priority.v == 7, "pick mode")
 	assert(q.P.ach_ui.relics.v == false and q.P.ach_ui.souvenirs.v == false, "collection enabled for 5+")
 	assert(q.panel.items["Start tip"].text == "Choose difficulty 5+ in game", "tip")
 	q = quick()
-	q.panel.items["Collection goal"].v = 1
+	q.P.ach_ui.relics.v = true
 	press(q, "Farm achievements")
 	assert(q.P.pick_ui.priority.v == 5 and q.P.ach_ui.relics.v == true and q.P.ach_ui.souvenirs.v == false, "relics goal")
+	q = quick()
+	q.P.ach_ui.relics.v, q.P.ach_ui.souvenirs.v = true, true
+	press(q, "Farm achievements")
+	assert(q.P.pick_ui.priority.v == 6, "both goals")
+	q = quick()
+	q.P.ach_ui.souvenirs.v, q.P.pick_ui.priority.v = true, 1
+	press(q, "Farm achievements")
+	assert(q.P.pick_ui.priority.v == 1 and q.P.ach_ui.souvenirs.v == true, "chosen 5+ order replaced")
+	assert(q.panel.items["Start tip"].text == "Choose difficulty 5+ in game", "5+ tip")
 	q = quick()
 	press(q, "Normal run")
 	assert(q.P.pick_ui.priority.v == 0 and q.P.pick_ui.auto_pick.v == false and q.P.pick_ui.ready.v == false, "normal run picks manually")
 	assert(q.P.ach_ui.relics.v == false and q.P.bot_ui.enable.v == true, "normal run")
+end)
+
+check("hero order and farm goals stay in step without changing saved settings", function()
+	local function order(mode, sv, rl)
+		local P = {ach_ui = nil, moved = {}}
+		local g = group("Hero Select")
+		g.items["Hero Priority Mode"] = widget("combo", "Hero Priority Mode", mode)
+		local ui = {priority = g.items["Hero Priority Mode"]}
+		local first = "pcall(ui.priority.Visible, ui.priority, false)"
+		run_chunk(region(first, first, 'do\n\tlocal gear = ui.auto_pick:Gear("Pick Delay Settings")'),
+			{ui = ui, PAGES = P, pick_group = g, S = {order_modes = {}, priority = "Pick Mode", priority_tip = ""}, __tipwrap = tostring})
+		P.sync_order()
+		P.ach_ui = {souvenirs = widget("switch", "", sv), relics = widget("switch", "", rl)}
+		P.sync_order()
+		return ui, P
+	end
+	for mode, shown in pairs({[0] = 0, 1, 2, 3, 5, 5, 5, 4}) do
+		local ui, P = order(mode, true, false)
+		assert(ui.priority.visible == false and ui.order.v == shown and ui.priority.v == mode, "saved order " .. mode .. " changed on load")
+		for _ = 1, 3 do P.sync_order() end
+		assert(ui.priority.v == mode and ui.order.v == shown, "order " .. mode .. " drifts")
+	end
+	local ui, P = order(1, true, false)
+	ui.order.v = 5 P.sync_order()
+	assert(ui.priority.v == 4, "souvenirs only")
+	P.ach_ui.relics.v = true P.sync_order()
+	assert(ui.priority.v == 6 and ui.order.v == 5, "both goals")
+	P.ach_ui.souvenirs.v = false P.sync_order()
+	assert(ui.priority.v == 5, "relics only")
+	P.ach_ui.relics.v = false P.sync_order()
+	assert(ui.priority.v == 5 and ui.order.v == 5, "order lost when the goals are off")
+	ui.order.v = 4 P.sync_order()
+	assert(ui.priority.v == 7, "any 5+ hero")
+	P.ach_ui.relics.v = true P.sync_order()
+	assert(ui.priority.v == 7, "a goal switch replaced the 5+ order")
+	ui.priority.v = 0 P.sync_order()
+	assert(ui.order.v == 0, "preset change is not shown")
+end)
+
+check("souvenirs and relics are switched only on the goals page", function()
+	local g = {}
+	local P = {goals = "Goals", shop = "Shop", group = function(page, name) local k = page .. "/" .. name g[k] = g[k] or group(name) return g[k] end}
+	local ui = {}
+	local first = 'ui.souvenirs = ach_group:Find("Farm Souvenirs")'
+	run_chunk(region(first, first, '\nif Config.ReadInt("dc_menu", "v2", 0)'), {ui = ui, PAGES = P, ach_group = P.group("Goals", "Achievements"),
+		S = {souvenirs = "Farm Souvenirs", relics = "Farm Relics", souvenirs_tip = "", relics_tip = ""}, __tipwrap = tostring})
+	assert(ui.relics == g["Goals/Achievements"].items["Farm Relics"] and ui.relics.visible == true and ui.relics.v == false, "relics are not on the goals page")
+	assert(g["Shop/Auto-Buy"] == nil and g["Goals/Achievements"].items["Relic Shop Hint"] == nil, "relics are still in the shop")
 end)
 
 check("release controls stops everything", function()
