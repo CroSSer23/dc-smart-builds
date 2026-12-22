@@ -111,6 +111,7 @@ local function sync_native(on, selecting)
 end
 local hero_names = {shredder = "Timbersaw", windrunner = "Windranger", zuus = "Zeus", skeleton_king = "Wraith King",
 	nevermore = "Shadow Fiend", furion = "Nature's Prophet", rattletrap = "Clockwerk", obsidian_destroyer = "Outworld Destroyer"}
+P.hero_names = hero_names
 local function display_name(hero)
 	local key = (NPC.GetUnitName(hero) or ""):match("^npc_dota_hero_(.+)$")
 	if not key then return nil end
@@ -191,7 +192,7 @@ local function setup(force)
 		return release_setup(on and (state == (gs.DOTA_GAMERULES_STATE_HERO_SELECTION or 2)
 			or state == (gs.DOTA_GAMERULES_STATE_STRATEGY_TIME or 3)))
 	end
-	local manual = not bot.enable:Get() and bot.manual_dodge:Get() and combo ~= nil and combo.enable:Get()
+	local manual = not bot.enable:Get() and not shared.halted and bot.manual_dodge:Get() and combo ~= nil and combo.enable:Get()
 	if not (on or manual) then return release_setup() end
 	sync_native(on, false)
 	local hero = Heroes.GetLocal()
@@ -347,6 +348,7 @@ local function apply(mode)
 		end
 	end
 	undo:Visible(saved ~= nil)
+	if mode == "manual" then shared.halted = nil end
 	result:ForceLocalization(restoring and tr("Настройки возвращены", "Settings restored")
 		or mode == "stop" and tr("Автоигра, автовыбор, комбо и доджер выключены", "Autoplay, auto pick, combo and dodger off")
 		or mode == 7 and tr("Выберите сложность 5+ в игре", "Choose difficulty 5+ in game")

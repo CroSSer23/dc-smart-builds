@@ -12,6 +12,7 @@ local M = {
 	pick = ru and "Лобби" or "Lobby",
 	service = ru and "Выход и сервис" or "Leave & Service",
 	goals = ru and "Цели" or "Goals",
+	memory = ru and "Память и статистика" or "Memory & Stats",
 	is_ru = ru,
 	folds = {},
 	moved = {},
@@ -80,6 +81,7 @@ pcall(function()
 		{"Go to party", "\u{f0c0}", ru and "Telegram и пати" or "Telegram & party", M.pick, "Telegram & Party"},
 		{"Go to leave", "\u{f2f5}", ru and "Выход и ливеры" or "Leave & leavers", M.service, "Auto-Leave"},
 		{"Go to goals", "\u{f091}", ru and "Цели: ачивки" or "Goals: achievements", M.goals, "Achievements"},
+		{"Go to memory", "\u{f1da}", ru and "Память и статистика" or "Memory & stats", M.memory, "Run Memory"},
 	}) do
 		M.link(nav, l[1], l[2], l[3], l[4], l[5])
 	end
