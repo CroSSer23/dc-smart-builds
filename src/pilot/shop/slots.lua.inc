@@ -86,7 +86,7 @@ function B.plan_six(c, state, options, money)
 	end
 	if on_route then
 		p.sustain_pair = B.route_sustain(build_plan.bp_route)
-		if p.flexible then B.route_meta(c, state, p, build_plan.bp_route) end
+		if p.flexible then B.route_meta(state, p, build_plan.bp_route) end
 	end
 	local boot_branch = B.owned_boot_branch(state.counts)
 	local pool, by = {}, {}
@@ -320,7 +320,7 @@ function B.strategy_veto(o, c, state)
 	return nil
 end
 
-function B.strategy_bonus(o, g, rep, c, state, prof)
+function B.strategy_bonus(o, g, rep, c, state)
 	local id = o.item
 	local d = id and ITEM_DATA[id]
 	if not d or o.kind == "craft" or o.kind == "part" or (o.kind and o.kind ~= "offer") or not B.is_cap_item(id) or TOOL_GOLD[id] then return g end
@@ -409,7 +409,7 @@ function B.route_floor(o, g, rep, c, state)
 	return nil
 end
 
-function B.strategy_score(o, g, rep, c, state, prof)
+function B.strategy_score(o, g, rep, c, state)
 	if o.kind == "life" or g <= -9999 then return g end
 	o.defer, o.strategy = nil, nil
 	local id = o.parent_item or o.item
@@ -447,7 +447,7 @@ function B.strategy_score(o, g, rep, c, state, prof)
 		end
 		local floor, source = B.route_floor(o, g, rep, c, state)
 		if g > 0 or floor then
-			g = B.strategy_bonus(o, g, rep, c, state, prof)
+			g = B.strategy_bonus(o, g, rep, c, state)
 			if floor and g < floor then g, o.strategy = floor, source end
 			g = B.adaptive_gain(o, g, rep, c, state)
 			g = B.plan_gain(o, g, rep, c, state)

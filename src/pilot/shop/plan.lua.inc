@@ -117,7 +117,7 @@ local function plan_shop(options, money, inventory, prof)
 				if CASTER_ONLY[iname] then g = g * 0.62 end
 			end
 		end
-		local ok_s, g_s = pcall(B.strategy_score, o, g or 0, rep, ctx, st, prof or {})
+		local ok_s, g_s = pcall(B.strategy_score, o, g or 0, rep, ctx, st)
 		if ok_s then g = g_s end
 		o.gain, o.replaced, o.net = g or 0, rep, nil
 	end

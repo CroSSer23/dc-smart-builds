@@ -388,7 +388,7 @@ local function tool_env(manager, sockets, rarity_paid)
 		Entities = {Contains = yes}, Ability = {GetName = function() return "item_blink" end}, Entity = {GetIndex = function() return 7 end},
 		augment_worth = function() return 100, false, false end,
 		read_grid = function() return {cells = {{slot = 0, sockets = sockets}}} end}
-	fragment("function B.cleanse_target(state)", "function B.prepare_tool(pick)", env)
+	fragment("function B.cleanse_target(", "function B.prepare_tool(pick)", env)
 	return B
 end
 

@@ -1,4 +1,4 @@
-function B.cleanse_target(state)
+function B.cleanse_target()
 	if not (ui.cleanse and ui.cleanse:Get()) then return end
 	local hero = Heroes.GetLocal()
 	if not hero then return end
@@ -27,7 +27,7 @@ end
 
 function B.socket_value(name, prof, v, state, price)
 	if name == "item_dark_carnival_socket_tool_cleanse" then
-		local job = price and price > 0 and B.cleanse_target(state)
+		local job = price and price > 0 and B.cleanse_target()
 		if not job then return 0 end
 		return (B.is_final_shop() and price + 1350 or 1050) + job.priority * 100, job
 	end

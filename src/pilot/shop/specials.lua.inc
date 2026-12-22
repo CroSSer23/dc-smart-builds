@@ -155,10 +155,6 @@ local LINE_STATS = {
 	{"gold_cost", {"COST", "СТОИМ", "ЦЕН"}},
 }
 
-local function round(x)
-	return math.floor(x + 0.5)
-end
-
 local function line_factor(line)
 	local up = upper(line)
 	local s = (up:match("(%-?)%d") == "-" and not (up:find("COOLDOWN", 1, true) or up:find("ПЕРЕЗАР", 1, true) or up:find("TICK", 1, true) or up:find("INTERVAL", 1, true) or up:find("ИНТЕРВАЛ", 1, true)

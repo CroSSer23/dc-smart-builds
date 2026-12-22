@@ -249,7 +249,7 @@ function B.conflicting_boot(id, counts)
 	return branch == "t3_done" or (B.BOOT_BRANCH[id] ~= nil and B.BOOT_BRANCH[id] ~= branch) or B.is_wrong_boot_sibling(id, branch, counts)
 end
 
-function B.route_meta(c, state, p, route)
+function B.route_meta(state, p, route)
 	local counts = state.counts
 	p.meta, p.required, p.counts, p.parents = {}, {}, {}, {}
 	for k, n in pairs(counts) do p.counts[k] = n end
