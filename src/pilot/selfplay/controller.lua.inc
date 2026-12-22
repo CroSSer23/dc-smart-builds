@@ -205,6 +205,10 @@ do
 		language_code == "ru" and "Если автоигра Umbrella на велике упёрлась в стену, бот на ~1 с сам уводит героя в сторону и придерживает её ордера. Выключи, чтобы велик полностью вела Umbrella"
 			or "When Umbrella's unicycle auto-play is stuck on a wall, the bot steers the hero aside for ~1 s and holds Umbrella's orders. Turn off to leave the unicycle entirely to Umbrella")
 	ui.spotlight = switch(objg, "Boss Spotlight", true, "\u{f185}", S.spotlight, S.spotlight_tip)
+	ui.exit_farm = switch(objg, "Farm Open Gate", true, "\u{f51e}",
+		language_code == "ru" and "Фарм у открытого выхода" or "Farm at the open exit",
+		language_code == "ru" and "Бьёт с места, пока хватает времени уйти от Рошана. Отступает при угрозе, здоровье ниже 75% или мане ниже 35%."
+		or "Attack in place while there is time to escape Roshan. Retreat under threat or below 75% health or 35% mana.")
 	ui.boss_coins = switch(objg, "Loot Boss Coins", true, "\u{f51e}", S.boss_coins, S.boss_coins_tip)
 	ui.save_coffins = switch(objg, "Cogliacci: Save Ally Coffins", true, "\u{f21e}",
 		language_code == "ru" and "Коляччи: спасать союзника из гроба" or "Cogliacci: Save Ally Coffins",

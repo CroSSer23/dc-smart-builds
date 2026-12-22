@@ -88,7 +88,7 @@ local function stage_step(hero)
 			end
 		end
 	end
-	local _, roshan_pos, roshan_dist = plates.find_roshan(hero)
+	local roshan, roshan_pos, roshan_dist = plates.find_roshan(hero)
 	local roshan_live = roshan_pos ~= nil
 	local want_exit = ui.objectives:Get() and (open or roshan_live)
 		and (roshan_live or wants("GetBackstage") or run.backstage_open or run.boss_killed

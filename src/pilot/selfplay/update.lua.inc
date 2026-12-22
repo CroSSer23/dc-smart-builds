@@ -149,6 +149,7 @@ local function selfplay_on_update_body()
 	end
 	local globe = alive and shared.globe_active(hero)
 	local wheels = alive and not globe and shared.cog_wheels(hero, t)
+	if not ui.native_games:Get() then side.sample_drift(hero, t) end
 	if wheels or globe or not alive then fight.void_phase = nil end
 	if (globe and true or false) ~= (run.globe_was == true) then
 		local gp = Entity.GetAbsOrigin(hero)
@@ -488,6 +489,10 @@ local function selfplay_on_update_body()
 			side.globe.open, side.globe.mounted_ever = true, true
 			local left = phase_left()
 			if left and left > 0 then side.globe.min_left = math.min(side.globe.min_left or left, left) end
+		end
+		if ui.sideshows:Get() and not ui.native_games:Get() and not run.in_airlock then
+			local ok_g, res_g = pcall(sideshow_step, hero, "globe")
+			if not ok_g then log("sideshow error", "globe", tostring(res_g)) end
 		end
 		set_task("sideshow", "globe")
 		return

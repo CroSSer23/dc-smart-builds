@@ -11,6 +11,7 @@ local side = {
 }
 
 function side.reset_fx()
+	if side.release_globe then side.release_globe() end
 	side.hazards, side.rewards, side.pads, side.projs, side.seen_fx = {}, {}, {}, {}, {}
 	side.pick_ents, side.prop_ents, side.next_ent_scan = {}, {}, 0
 	side.cannon_ready_since, side.rope_still_since, side.rope_last_pos, side.mbox_ready_since = nil, nil, nil, nil
@@ -114,6 +115,7 @@ function side.on_particle_create(data)
 		end
 	end
 	local is_gdrop = side_is_globe_drop_fx(nm)
+	if is_gdrop then side.hazards[data.index] = nil end
 	if enc == "bonus_player_battle" or enc == "bonus_mystery_box" then return end
 	if not enc:find("^bonus_") and not (is_gdrop and not run.in_airlock) then return end
 	if ui.debug:Get() and not side.seen_fx[nm] then
@@ -123,6 +125,11 @@ function side.on_particle_create(data)
 	local ent = side_resolve_ent(data.entity, data.entity_id) or side_resolve_ent(data.entityForModifiers, data.entity_for_modifiers_id)
 	local eid = data.entity_id or data.entity_for_modifiers_id
 	local init_pos = (data.position and (data.position.x ~= 0 or data.position.y ~= 0)) and Vector(data.position.x, data.position.y, data.position.z) or nil
+	if enc:find("rolling_globe", 1, true) and nm:find("calldown_marker", 1, true) then
+		side.rewards[data.index] = nil
+		side.hazards[data.index] = {pos = init_pos, r = 355, expires = t + 4.9, name = nm, globe_marker = true}
+		return
+	end
 	if side_is_reward_fx(nm) and not nm:find("bomb", 1, true) and not nm:find("hazard", 1, true) and not nm:find("trap", 1, true) then
 		local val = nm:find("life", 1, true) and 170
 			or (nm:find("tome", 1, true) and 125
@@ -170,6 +177,14 @@ function side.on_particle_update(data)
 	if cp ~= nil and cp ~= 0 and cp ~= 1 and cp ~= 2 then return end
 	local p = data.position
 	local h = side.hazards[data.index]
+	if h and h.globe_marker then
+		if cp == 0 and (p.x ~= 0 or p.y ~= 0 or p.z ~= 0) then
+			h.pos = Vector(p.x, p.y, p.z)
+		elseif cp == 1 and p.x >= 150 and p.x <= 440 and math.abs(p.y) <= p.x + 2 and math.abs(p.z) <= p.x + 2 then
+			h.r = math.max(355, p.x + 80)
+		end
+		return
+	end
 	if h then
 		if p.x == 0 and p.y == 0 and p.z == 0 then return end
 		if cp == 1 and p.x > 60 and p.x < 520 and p.y == 0 and p.z == 0 then
@@ -183,15 +198,22 @@ function side.on_particle_update(data)
 	if rw then
 		if cp == 2 and rw.is_globe_drop then
 			local val, lbl, bad = side_decode_globe_cp2(p)
+			if (run.encounter or ""):find("rolling_globe", 1, true) then
+				local ix = math.floor(p.x + 0.5)
+				local kind = math.abs(p.x - ix) <= 0.08 and ({[0] = "gold", "bomb", "tome", "life"})[ix] or nil
+				rw.kind = kind
+				val, lbl, bad = ({gold = 30, tome = 115, life = 175})[kind] or 0, kind, not kind or kind == "bomb"
+			end
 			rw.val, rw.bad = val, bad
 			if lbl then rw.name = "globe_drop:" .. lbl end
-			if ui.debug:Get() and bad then
+			if ui.debug:Get() and bad and rw.kind ~= "bomb" then
 				log("globe drop unknown cp2", string.format("x=%.2f y=%.2f z=%.2f", p.x, p.y, p.z))
 			end
 			return
 		end
 		if p.x == 0 and p.y == 0 and p.z == 0 then return end
 		if cp == 0 then
+			if rw.is_globe_drop then side.sample_drop(rw, p, now()) end
 			rw.pos = Vector(p.x, p.y, p.z)
 			rw.expires = now() + (rw.is_globe_drop and 35 or 18)
 		elseif cp == 1 and rw.is_globe_drop then
@@ -245,7 +267,17 @@ end
 
 function side.on_particle_destroy(data)
 	if not (data and data.index) then return end
-	side.hazards[data.index] = nil
+	local old = side.hazards[data.index]
+	if old and old.globe_marker and old.pos then
+		old.expires = math.min(old.expires, now() + 0.28)
+	else
+		side.hazards[data.index] = nil
+	end
+	local drop = side.rewards[data.index]
+	if drop and drop.kind == "bomb" and drop.pos and side.globe and side.globe.center
+		and drop.pos.z - side.globe.center.z <= 380 then
+		side.hazards[data.index] = {pos = drop.land_pos or drop.pos, r = 355, expires = now() + 0.40, name = "globe_impact"}
+	end
 	side.rewards[data.index] = nil
 	side.pads[data.index] = nil
 	if side.globe and side.globe.fx_spots then

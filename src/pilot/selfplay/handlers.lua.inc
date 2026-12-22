@@ -1,5 +1,13 @@
 function selfplay.OnUpdate()
+	side.retry_globe()
 	local ok, err = pcall(selfplay_on_update_body)
+	if side.globe.pilot then
+		local hero = Heroes.GetLocal()
+		if not ok or not run.on or not run.minigame or not ui.sideshows:Get() or ui.native_games:Get() or run.in_airlock
+			or not hero or not Entity.IsAlive(hero) or now() - side.globe.pilot.t > 0.65 then
+			side.release_globe()
+		end
+	end
 	if ok then
 		if run.err_since and os.clock() - (run.err_last or 0) > 1.0 then run.err_since = nil end
 		return
@@ -25,6 +33,7 @@ function selfplay.OnUpdate()
 end
 
 function selfplay.OnPrepareUnitOrders(data)
+	if in_mode() and side.block_dash(data) then return false end
 	if side.uni_block(data) then return false end
 	if data and data.order == ORDER.DOTA_UNIT_ORDER_CAST_POSITION and data.position and data.npc and data.ability
 		and in_mode()
@@ -308,6 +317,7 @@ function selfplay.OnPreReload()
 	pcall(ext.release_manual)
 	pcall(ext.release_dodge)
 	pcall(ext.chg_dodger, false)
+	pcall(side.release_globe)
 	if shared.dbg_ring then shared.dbg_ring.flush_at = 0 pcall(log, "trace flush: reload") end
 	ext.release_camera()
 end

@@ -440,7 +440,8 @@ end
 function plates.exit_dodge_ctx(ctx, hero, door, route, t)
 	ctx.rush_door, ctx.exit_x, ctx.exit_y, ctx.exit_run, ctx.exit_roshan = false, nil, nil, false, false
 	ctx.exit_lane, ctx.exit_swarm, ctx.exit_flow, ctx.exit_stalled = false, false, false, false
-	if not door or (route and (route.phase == "inside" or route.wait_inside)) then return end
+	if not door or (route and (route.phase == "inside" or route.wait_inside
+		or (route.farm_at and not route.farm_done))) then return end
 	local p = Entity.GetAbsOrigin(hero)
 	if not p then return end
 	local dist = (door - p):Length2D()
