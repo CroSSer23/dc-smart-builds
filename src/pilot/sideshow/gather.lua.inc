@@ -7,7 +7,7 @@ function sready.gather(hero, pos, anchor, opts)
 	sready.rope_mode = (opts and opts.rope) == true
 	sready.globe_mode = (opts and opts.globe) == true
 	local rope_from_old = (opts and opts.rope) and run.stage_start_pos ~= nil and plates.is_old_point(run.stage_start_pos, 650)
-	sready.exclude_start = (not run.in_airlock) and (not backstage_open()) and (rope_from_old or (not (opts and opts.rope) and plates.start_is_old()))
+	sready.exclude_start = (not run.in_airlock) and (not backstage_open()) and (rope_from_old or plates.start_is_old())
 	sready.max_dz = 520
 	local peers, ready_peers, still_peers = sready.update_peers(hero, t, opts)
 	local strict = opts and opts.strict
@@ -72,6 +72,7 @@ function sready.gather(hero, pos, anchor, opts)
 	end
 
 	local props = {}
+	local _, _, team_c = plates.ally_info(hero)
 	local all_props = plates.get_scene_lists()
 	for _, e in ipairs(all_props) do
 		if Entities.Contains(e) then
@@ -113,11 +114,22 @@ function sready.gather(hero, pos, anchor, opts)
 									b_prio = 0.75 + math.sqrt(min_d2) / 12000
 								end
 							end
-							if b_prio > 0.90 and #ready_peers > 0 then
+							if #ready_peers > 0 then
 								for _, rp in ipairs(ready_peers) do
 									if math.abs((o.z or rp.pos.z) - rp.pos.z) <= 65 and (o - rp.pos):Length2D() <= 950 then
-										b_prio = 0.85
+										b_prio = 0.40
 										break
+									end
+								end
+							elseif sready.mystery_mode and b_prio > 0.60 then
+								if team_c and #peers >= 2 and math.abs((o.z or team_c.z) - team_c.z) <= 85 and (o - team_c):Length2D() <= 950 then
+									b_prio = 0.55
+								else
+									for _, sp in ipairs(still_peers) do
+										if math.abs((o.z or sp.pos.z) - sp.pos.z) <= 65 and (o - sp.pos):Length2D() <= 950 then
+											b_prio = 0.55
+											break
+										end
 									end
 								end
 							end
@@ -321,7 +333,6 @@ function sready.gather(hero, pos, anchor, opts)
 		sready.add_line_extrapolation(out, ref_group, peers, line_prio)
 	end
 
-	local _, _, team_c = plates.ally_info(hero)
 	local cl_avoid = sready.exclude_start and run.stage_start_pos or nil
 	local cl_avoid_r = cl_avoid and (sready.mystery_mode and 220 or ((sready.brawl_mode or sready.rope_mode or sready.globe_mode) and 200 or 680)) or nil
 	local has_good_btn = false
@@ -395,12 +406,20 @@ function sready.gather(hero, pos, anchor, opts)
 		end
 	end
 
-	if opts and opts.rope and #ready_peers > 0 then
-		local filtered = {}
+	if opts and opts.rope and rope.dir_confirmed and rope.entry_airlock then
+		local ral, inside = rope.entry_airlock, {}
+		for _, c in ipairs(out) do
+			if (c.pos.x - ral.x) * (rope.dir or 1) >= 420 and math.abs(c.pos.y - ral.y) <= 460 then inside[#inside + 1] = c end
+		end
+		out = inside
+	end
+
+	if opts and (opts.rope or opts.mystery) and #ready_peers > 0 then
+		local filtered, max_rp_d = {}, opts.mystery and 1050 or 900
 		for _, c in ipairs(out) do
 			local near_rp = false
 			for _, rp in ipairs(ready_peers) do
-				if (c.pos - rp.pos):Length2D() <= 900 then near_rp = true break end
+				if (c.pos - rp.pos):Length2D() <= max_rp_d then near_rp = true break end
 			end
 			local stale_entry = run.stage_start_pos and (c.pos - run.stage_start_pos):Length2D() < 360
 				and (ready_peers[1].pos - run.stage_start_pos):Length2D() > 500
@@ -410,6 +429,7 @@ function sready.gather(hero, pos, anchor, opts)
 	end
 
 	table.sort(out, function(a, b)
+		if sready.mystery_mode and a.prio ~= b.prio then return a.prio < b.prio end
 		if (a.vis ~= false) ~= (b.vis ~= false) then return a.vis ~= false end
 		if math.abs(a.prio - b.prio) > 0.05 then return a.prio < b.prio end
 		return (a.pos - pos):Length2D() < (b.pos - pos):Length2D()

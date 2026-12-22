@@ -433,5 +433,210 @@ check("a third hero takes the free outpost or guards", function()
 	eq(W.log[1][2], a.pos, "control: one ally leaves room for a second")
 end)
 
+local ROPE_SRC = cut("function side.find_ability_matching(", "local rope = {") .. "\n"
+	.. cut("local rope = {", "function sready.prop_model(e)") .. cut("function sready.prop_model(e)", "function sready._find_room_origin_raw(")
+	.. cut("function sready._find_room_origin_raw(", "\n\tif kind == \"globe\" then") .. "\n" .. cut("\tif kind == \"rope\" then\n\t\tif rope.logic", "\telseif kind == \"cannon\" then")
+	.. "\nend\nend\n" .. cut("function sready.sticky_mount(", "\nfunction ") .. cut("function sready.mount_allies(", "function sready.npc_is_occupied(")
+	.. cut("function sready.rope_hold(", "function sready.log_once(hero") .. cut("function sready.step(hero", "function sready.advance_into_room(")
+	.. cut("function side.detect_kind(", "local function sideshow_dump(") .. "\nreturn {side = side, sready = sready, rope = rope}"
+local function bonus(floor)
+	local W = {t = 100, log = {}, allies = {}, props = {}, airlocks = {}, units = {}, enc = "bonus_tight_rope"}
+	local hero = {idx = 5, pos = vec(0, 0), mods = {}, name = "npc_dota_hero_axe", hero = true}
+	local function rec(name) return function(...) W.log[#W.log + 1] = {name, ...} end end
+	local run, plates = {encounter = W.enc}, {}
+	local env = setmetatable({
+		run = run, plates = plates, side = {pads = {}, prune_fx = noop, all_mods_str = function() return "" end, has_unicycle_race_mod = no}, Vector = vec, TAG = "t", PLATE = "plate",
+		SHOPKEEPER = "npc_dota_dark_carnival_shopkeeper", ui = setmetatable({}, {__index = function() return {Get = yes} end}), log = noop, now = function() return W.t end,
+		spot = {snap_walkable = function(p) return floor(p.x, p.y) and p or nil end}, exit_spot = noop, set_task = function(_, text) W.task = text end, walk_to = rec("walk"), move_to = rec("move"), order = rec("order"),
+		stalled = no, wants = no, talk_to = noop, learn_wall_cell = noop, backstage_open = no, find_airlock = noop,
+		fight = {world = function() return W.units end, heroes = function() return W.allies end, entities = function() return {} end},
+		GridNav = {IsTraversable = function(p) return floor(p.x, p.y) end}, Log = {Write = noop},
+		ORDER = setmetatable({}, {__index = function(_, k) return k end}), Modifier = {GetName = function(m) return m end},
+		Ability = {IsHidden = no, IsActivated = yes, GetName = function(a) return a end},
+		Entities = {Contains = yes}, NPC = {HasModifier = function(u, m) return u.mods ~= nil and u.mods[m] == true end, GetModifiers = function() return {} end, IsHero = function(u) return u.hero == true end, IsIllusion = no,
+			GetUnitName = function(u) return u.name end, IsRunning = no, GetAbility = noop, GetAbilityByIndex = noop},
+		Entity = {GetAbsOrigin = function(e) return e.pos end, GetIndex = function(e) return e.idx end, IsAlive = yes, IsEntity = yes, IsDormant = no, IsHero = no, GetTeamNum = function() return 2 end, GetClassName = function() return "x" end}
+	}, {__index = _G})
+	plates.get_scene_lists = function() return W.props, W.airlocks end
+	plates.prop_model = function(e) return e.model end
+	plates.entity_tag = function(e) return e.model or "" end
+	plates.is_button_model = function(m) return m == "button" end
+	plates.is_old_point, plates.is_old_npc, plates.near_path_ok, plates.point_visible, plates.clear_nav_cache = no, no, yes, yes, noop
+	plates.start_is_old = no
+	plates.assign_spot = function(_, _, points) return points[1] end
+	plates.ally_info = function()
+		local out = {}
+		for _, a in ipairs(W.allies) do out[#out + 1] = {unit = a, pos = a.pos} end
+		return out, {}, W.team
+	end
+	local api = assert(load(ROPE_SRC, "bonus", "t", env))()
+	W.hero, W.run, W.sready, W.rope, W.side = hero, run, api.sready, api.rope, api.side
+	api.sready.reset(W.enc)
+	return W
+end
+
+local function corridor(dir) return function(x, y) return math.abs(y) <= 420 and x * dir <= 942 and x * dir >= -1900 end end
+check("the rope side is read from the chasm, not from where the hero stands", function()
+	for _, dir in ipairs({1, -1}) do
+		local W = bonus(corridor(dir))
+		W.airlocks = {{pos = vec(0, 0)}}
+		W.hero.pos = vec(-300 * dir, 0)
+		local origin = W.sready.find_room_origin(W.hero, "rope")
+		assert(origin and math.abs(origin.x - 4462 * dir) < 80, "origin " .. tostring(origin and origin.x) .. " for " .. dir)
+		W = bonus(corridor(dir))
+		W.airlocks = {{pos = vec(0, 0)}}
+		W.hero.pos = vec(600 * dir, 0)
+		origin = W.sready.find_room_origin(W.hero, "rope")
+		assert(origin and math.abs(origin.x - 4462 * dir) < 80, "control: hero already inside")
+	end
+end)
+
+check("an unknown rope side is not remembered", function()
+	local W = bonus(yes)
+	W.airlocks = {{pos = vec(0, 0)}}
+	W.hero.pos = vec(-300, 0)
+	W.sready.rope_dir(W.hero, W.hero.pos, vec(0, 0))
+	W.units = {{name = "npc_dota_dark_carnival_shopkeeper", pos = vec(-500, 0), idx = 90}}
+	eq(W.sready.rope_dir(W.hero, W.hero.pos, vec(0, 0)), 1, "the shop is behind the entrance")
+end)
+
+check("the hero mounts a free rope on the far side of the entrance", function()
+	local W = bonus(corridor(-1))
+	W.airlocks = {{pos = vec(0, 0)}}
+	W.hero.pos = vec(300, 0)
+	W.allies = {{idx = 2, pos = vec(-942, -291), hero = true, mods = {modifier_dark_carnival_tight_rope_ready = true}}}
+	assert(W.sready.rope_mount(W.hero), "no mount")
+	local l = W.log[1]
+	eq(l[1], "walk")
+	assert(l[2].x < -850, "walks to " .. l[2].x)
+	assert(math.abs(l[2].y + 291) > 88, "the ally's rope")
+	W = bonus(corridor(-1))
+	W.airlocks = {{pos = vec(0, 0)}}
+	W.hero.pos = vec(300, 0)
+	assert(W.sready.rope_mount(W.hero), "no mount alone")
+	assert(W.log[1][2].x < 0, "alone walks to " .. W.log[1][2].x)
+end)
+
+check("a passing ally does not push the hero off a claimed rope", function()
+	local function stands(ally_mods, idx)
+		local W = bonus(corridor(1))
+		W.hero.pos, W.hero.mods = vec(900, 0), {modifier_dark_carnival_tight_rope_ready = true}
+		W.allies = {{idx = idx, pos = vec(940, 30), hero = true, mods = ally_mods}}
+		W.units = W.allies
+		W.sready.gather = function() return {}, false, {}, {} end
+		for _ = 1, 30 do
+			if not W.sready.step(W.hero, "balance act", nil, {rope = true, strict = true}) then return false end
+			W.t = W.t + 0.1
+		end
+		return true
+	end
+	eq(stands({}, 2), true, "ally only walks by")
+	eq(stands({modifier_dark_carnival_tight_rope_ready = true}, 2), false, "control: the ally owns the rope")
+end)
+
+check("a dead row of start plates is skipped as a whole", function()
+	local function next_plate(team)
+		local W = bonus(yes)
+		W.run.encounter = "bonus_mystery_box"
+		W.sready.reset("bonus_mystery_box")
+		W.team = team
+		local plates_at = {vec(20, 0), vec(220, 0), vec(420, 0), vec(1700, 0)}
+		W.sready.gather = function()
+			local out = {}
+			for _, p in ipairs(plates_at) do if not W.sready.was_tried(p, 80) then out[#out + 1] = {pos = p, prio = 1.5} end end
+			return out, true, {}, {}
+		end
+		for _ = 1, 30 do
+			W.sready.step(W.hero, "mystery", nil, {mystery = true})
+			W.t = W.t + 0.1
+		end
+		return W.sready.cur.pos.x
+	end
+	eq(next_plate(vec(1650, 0)), 1700, "team far away")
+	eq(next_plate(vec(300, 0)), 220, "control: team at this row")
+end)
+
+check("a ball park wave is not taken for the globe game", function()
+	local W = bonus(yes)
+	W.run.encounter = "combat_ball_park"
+	eq(W.side.detect_kind(W.hero), nil)
+	W.run.encounter = "bonus_rolling_globe"
+	eq(W.side.detect_kind(W.hero), "globe", "control")
+end)
+
+local LINK = cut("function ext.tick_session()", "ext.cam_held = false") .. (src:find("local function connection_banner()", 1, true) and cut("local function connection_banner()", "function selfplay.OnUpdateEx()") or "")
+local function link(o)
+	local W = {clk = 0, gt = 500, sent = {}, pos = vec(0, 0), paused = false}
+	local label = {IsValid = yes, IsVisible = yes, GetID = function() return "" end, GetPanelType = function() return "Label" end, GetText = function() return o.text end, GetBounds = function() return {w = 200, h = 30} end, GetChildCount = function() return 0 end}
+	local hud = {IsValid = yes, IsVisible = yes, GetID = function() return "DotaHud" end, GetPanelType = function() return "Panel" end, GetChildCount = function() return 1 end, GetChild = function() return label end}
+	local on = {Get = yes}
+	local ext = {set_session_status = noop, check_auto_leave = no}
+	assert(load(LINK, "link", "t", setmetatable({
+		ext = ext, run = {on = true, task = o.task}, ui = {enable = on, auto_reconnect = {Get = function() return o.off ~= true end}}, S = {sess = {}}, in_mode = yes, sready = {has_ready_mod = no}, hero_restricted = no,
+		now = function() return W.gt end, os = {clock = function() return W.clk end}, Log = {Write = noop}, __require = function() return {utf8_lower = string.lower} end,
+		Panorama = {GetPanelByName = function() return hud end}, GameRules = {GetGameState = function() return 5 end, IsPaused = function() return W.paused end, GetGameTime = function() return W.gt end},
+		Enum = {GameState = {DOTA_GAMERULES_STATE_GAME_IN_PROGRESS = 5}}, Engine = {IsInGame = yes, ExecuteCommand = function(c) W.sent[#W.sent + 1] = c end},
+		Heroes = {GetLocal = function() return W end}, Entity = {IsEntity = yes, IsAlive = yes, GetAbsOrigin = function() return W.pos end}, NPC = {IsAttacking = no}
+	}, {__index = _G})))()
+	function W.spend(sec, step)
+		for _ = 1, sec do
+			W.clk = W.clk + 1
+			step(W)
+			ext.tick_session()
+		end
+		return #W.sent
+	end
+	return W
+end
+check("a frozen game reconnects once", function()
+	local W = link({text = "score"})
+	eq(W.spend(9, noop), 0, "too early")
+	eq(W.spend(6, noop), 1, "clock stands still")
+	eq(W.sent[1], "disconnect")
+	eq(W.spend(30, noop), 1, "repeated at once")
+	local function play(w) w.gt = w.gt + 1 end
+	eq(link({text = "score"}).spend(40, play), 0, "control: the clock runs")
+	eq(link({text = "score", off = true}).spend(40, noop), 0, "control: switched off")
+	eq(link({text = "score"}).spend(40, function(w) w.paused = true end), 0, "control: pause")
+	eq(link({text = "Warning: Connection Problem"}).spend(14, play), 1, "warning and a stuck hero")
+	eq(link({text = "Warning: Connection Problem"}).spend(40, function(w) play(w) w.pos = vec(w.gt * 100, 0) end), 0, "control: the hero walks")
+	eq(link({text = "Warning: Connection Problem", task = "hold"}).spend(40, play), 0, "control: a planned hold")
+end)
+
+check("a quiet curtain room starts moving after two seconds", function()
+	local code = cut("local function think(hero)", "\tif run.in_airlock then\n\t\trun.safe, run.hold = nil, nil") .. "end\nreturn think"
+	local function go(idle, o)
+		local walked = false
+		local run = {objectives = {}, last_order_t = 100 - idle, encounter = "combat_5"}
+		for k, v in pairs(o or {}) do run[k] = v end
+		local mt = {__index = function() return no end}
+		assert(load(code, "think", "t", setmetatable({
+			run = run, ui = setmetatable({}, {__index = function() return {Get = yes} end}), now = function() return 100 end, hero_key = function() return "axe" end, shared = {}, set_task = noop, log = noop, TAG = "t",
+			fight = setmetatable({enemies = function() return {} end, busy = no}, mt), ext = setmetatable({}, mt), PILOT = {}, level_up = no, outpost_chan_guard = no, handle_dialog = no, backstage_open = no, hint_spot = noop,
+			spot = {final_quiet = no, transition_wait = no, arena_center = function() return vec(900, 0) end}, side = {detect_kind = function() return run.kind end}, sready = {has_ready_mod = no},
+			wants = no, walk_to = function() walked = true end, Entity = {IsAlive = yes, GetAbsOrigin = function() return vec(0, 0) end}
+		}, {__index = _G})))()({})
+		return walked
+	end
+	eq(go(2.5), true)
+	eq(go(1.5), false, "control: a fresh order")
+	eq(go(9, {kind = "rope"}), false, "control: a bonus game")
+	eq(go(9, {in_vestibule = true}), false, "control: waiting at the exit")
+end)
+
+check("pushing through the exit pack waits for a defended zone and a dialog", function()
+	local code = "local via_used\n" .. cut("\t\t\tif ui.fight:Get() and cw >= 4 and eff_d > 600", "\t\t\tif follow_bend then") .. "\nreturn false"
+	local function push(field)
+		local run = {}
+		if field then run[field] = true end
+		return assert(load(code, "pack", "t", setmetatable({
+			run = run, ui = {fight = {Get = yes}}, cw = 6, eff_d = 900, free_wave = false, flood = true, left = 9, travel = 5, buf = 5, hp_now = 0.8, t_fl = 100, hold = vec(900, 0), pos = vec(0, 0), units = {},
+			fight = {}, carrying_crystal = no, waypoint = noop, plates = {arc_cover = yes}, shared = {}, set_task = noop
+		}, {__index = _G})))()
+	end
+	eq(push(), true, "control")
+	for _, k in ipairs({"guard_zone", "minigame", "dialog", "interaction"}) do eq(push(k), false, k) end
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("run memory storage and movement checks OK")

@@ -133,6 +133,7 @@ local function sideshow_step(hero, forced_kind)
 			end
 		end
 		local cur_left = phase_left()
+		if not (g.center or g.mounted_ever or has_mount_mod or open_g) then g.center = sready.find_room_origin(hero, "globe") end
 		if has_mount_mod and cur_left ~= nil and cur_left > 0 then
 			g.min_left = g.min_left and math.min(g.min_left, cur_left) or cur_left
 		end
@@ -195,12 +196,14 @@ local function sideshow_step(hero, forced_kind)
 			rope.curtain_open, rope.was_ready, rope.was_plate_only, rope.ready_pos, rope.pre_curtain_pos, rope.ready_last_t = false, false, false, nil, nil, nil
 			rope.prev_scan_pos, rope.finished, rope.bad_ents, rope.tgt = nil, false, {}, nil
 			rope.mount_id, rope.mount_since, rope.mount_flip = nil, nil, 0
-			rope.dir, rope.dir_retry, rope.entry_airlock = nil, nil, nil
+			rope.dir, rope.dir_confirmed, rope.cliff_x, rope.entry_airlock, rope.entry_door_x = nil, false, nil, nil, nil
+			rope.block, rope.detour, rope.detour_after, rope.stall_cleared, run.wall_cells = nil, nil, nil, nil, nil
 			rope.last_nav_clear, rope.ally_ready_cleared, rope.open_t = 0, false, nil
+			plates.clear_nav_cache()
 		end
 		local jump_ab = NPC.GetAbility(hero, "dark_carnival_tight_rope_jump")
 		local shield_ab = NPC.GetAbility(hero, "dark_carnival_tight_rope_shield")
-		local on_rope = NPC.HasModifier(hero, ROPE_WALKING)
+		local on_rope = NPC.HasModifier(hero, ROPE_WALKING) or NPC.HasModifier(hero, "modifier_dark_carnival_tight_rope_walking")
 			or (jump_ab ~= nil and not Ability.IsHidden(jump_ab))
 			or (shield_ab ~= nil and not Ability.IsHidden(shield_ab))
 		local is_ready = NPC.HasModifier(hero, ROPE_READY)
@@ -210,6 +213,7 @@ local function sideshow_step(hero, forced_kind)
 			return false
 		end
 		if on_rope then
+			rope.block, rope.detour = nil, nil
 			if not rope.curtain_open then
 				rope.curtain_open = true
 				plates.clear_nav_cache()
@@ -268,7 +272,8 @@ local function sideshow_step(hero, forced_kind)
 				and rope.ready_last_t and (t - rope.ready_last_t) <= 2.5
 			if ally_walking or jumped_out or lost_ready then
 				rope.curtain_open = true
-				if rope.was_plate_only and rope.ready_pos then
+				if rope.was_plate_only and rope.ready_pos and run.stage_start_pos
+					and (rope.ready_pos - run.stage_start_pos):Length2D() <= 650 then
 					rope.pre_curtain_pos = rope.ready_pos
 				end
 				plates.clear_nav_cache()
@@ -289,19 +294,27 @@ local function sideshow_step(hero, forced_kind)
 				end
 				return true
 			end
-			if is_ready then
-				local shared_pad = false
-				for _, pe in ipairs(plates.ally_info(hero)) do
-					if (pe.pos - pos):Length2D() < 90 then shared_pad = true break end
-				end
-				if not shared_pad then
-					set_task("sideshow", "balance act: ready")
-					return true
-				end
+			if is_ready and sready.rope_hold(hero, pos) then
+				set_task("sideshow", "balance act: ready")
+				return true
 			end
 			if sready.rope_mount(hero) then return true end
 			if sready.step(hero, "balance act", nil, {rope = true, strict = true}) then return true end
 			local ro_c = sready.find_room_origin(hero, "rope")
+			rdir = sready.rope_dir(hero, pos)
+			local al_c = rope.dir_confirmed and rope.entry_airlock
+			if al_c and (pos.x - al_c.x) * rdir < 260 then
+				local door_x = rope.entry_door_x or (al_c.x + rdir * 238)
+				local front = Vector(door_x - rdir * 90, al_c.y, pos.z)
+				if not GridNav.IsTraversable(front) then front = spot.snap_walkable(front, 200) or Vector(al_c.x, al_c.y, pos.z) end
+				set_task("sideshow", "balance act: into room")
+				if (front - pos):Length2D() > 220 then
+					walk_to(front, false)
+				else
+					move_to(Vector(door_x + rdir * 260, al_c.y, pos.z), false)
+				end
+				return true
+			end
 			local anc_c = ro_c and sready.rope_pt(ro_c, {-3520, 0, 0}, pos.z) or nil
 			if anc_c and (anc_c - pos):Length2D() > 260 and plates.near_path_ok(pos, anc_c, 160) then
 				set_task("sideshow", "balance act: into room")

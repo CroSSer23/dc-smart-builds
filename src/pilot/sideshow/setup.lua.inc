@@ -71,7 +71,7 @@ function side.detect_kind(hero)
 		return "unicycle"
 	end
 	if enc:find("globe", 1, true) or enc:find("balloon", 1, true)
-		or (enc:find("ball", 1, true) and not enc:find("cannon", 1, true)) then
+		or (enc:find("ball", 1, true) and not enc:find("cannon", 1, true) and not enc:find("ball_park", 1, true)) then
 		return "globe"
 	end
 	if enc:find("tight_rope", 1, true) or enc:find("rope", 1, true) then return "rope" end
