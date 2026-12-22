@@ -370,15 +370,20 @@ local function selfplay_on_update_body()
 		elseif ui.fight:Get() and (NPC.IsChannellingAbility(hero) or fight.cm_field_active(hero)) then
 			fight.check_channel_stop(hero, TAG, ext.enabled(), shared.danger_at, spell_user_enabled)
 			if run._is_cm and plates.cm_field_act(hero, t) or fight.cm_field_locks(hero) then return end
+		elseif run._is_cm then
+			if fight.cm_field_pending(t) then return end
+			fight.cm_clear_field(t)
 		end
 	end
 	if alive and not globe and not wheels and not combo_held() and ui.fight:Get() and t >= (run.next_order or 0) and not PILOT.yielding(t)
 		and NPC.GetUnitName(hero):find("crystal_maiden", 1, true) and ui.exp_tactics:Get() and plates.cm_cycle(hero, t) then return end
 	if fight.meteor_wait(hero, t) and not (run.in_airlock or backstage_open()) then shared.boss_active_at = os.clock() return end
 	if t < run.next_think then return end
-	run.next_think = t + 0.1
+	run.next_think = t + (alive and not run.in_airlock and (spot.boss ~= nil or wants("DefeatBoss")
+		or #fight.enemies(hero, Entity.GetAbsOrigin(hero), 1200) > 0) and 0.05 or 0.1)
 	run._ui_debug = ui.debug:Get()
-	do
+	if t < (run.burst_at or 0) or t - (run.burst_at or -99) > 0.095 then
+		run.burst_at = t
 		local bh = Entity.GetHealth(hero) or 0
 		if Entity.IsAlive(hero) and run.burst_hp and bh < run.burst_hp then
 			local blost = run.burst_hp - bh

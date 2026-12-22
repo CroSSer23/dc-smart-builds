@@ -972,5 +972,26 @@ check("a melee tank is measured by health, armor, level and difficulty", functio
 	assert(tank("axe", tiers[3]), "early levels use the late threshold")
 end)
 
+check("the main loop thinks twice as often next to enemies and lets a sent field start", function()
+	local w = {near = {}, cleared = 0}
+	local env = {t = 10, hero = "H", alive = true, globe = false, wheels = false, combo_held = no, backstage_open = no, wants = no, spot = {}, shared = {}, plates = {},
+		run = {next_think = 0, _is_cm = true}, ui = {fight = {Get = yes}, debug = {Get = no}, exp_tactics = {Get = no}}, PILOT = {yielding = no},
+		fight = {cm_field_pending = function() return w.pending end, cm_clear_field = function() w.cleared = w.cleared + 1 end, cm_field_active = no, meteor_wait = no, enemies = function() return w.near end},
+		NPC = {GetUnitName = function() return "npc_dota_hero_axe" end, IsChannellingAbility = no},
+		Entity = {GetHealth = function() return 100 end, IsAlive = yes, GetAbsOrigin = function() return vec(0, 0) end}}
+	local function tick()
+		env.run.next_think = 0
+		fragment("\t\telseif ui.fight:Get() and (NPC.IsChannellingAbility(hero) or fight.cm_field_active(hero)) then", "\n\tif run.jr then", env, "", "local t = t\ndo\n if false then\n")
+		return env.run.next_think
+	end
+	assert(math.abs(tick() - 10.1) < 1e-9, "control: quiet step")
+	w.near[1] = {}
+	assert(math.abs(tick() - 10.05) < 1e-9, "slow step next to an enemy")
+	env.run.in_airlock = true
+	assert(math.abs(tick() - 10.1) < 1e-9, "control: fast step in the airlock")
+	w.pending = true
+	assert(tick() == 0 and w.cleared == 3, "the hero acts before the field starts")
+end)
+
 if #failed > 0 then error(#failed .. " failed:\n" .. table.concat(failed, "\n")) end
 print("r60 combat OK")
