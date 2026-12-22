@@ -256,7 +256,7 @@ check("formation skips tactical spells", function()
 end)
 
 check("brain casts stamp Snapfire timers", function()
-	local env = {hb_fired = true, hb_cp = 0.2, hb_inst = false, hkl = "snapfire", units = {}, opts = {}, on_the_move = false, is_arc = false,
+	local env = {hb_fired = true, hb_cp = 0.2, hb_inst = false, hkl = "snapfire", units = {}, opts = {}, ctx = {}, on_the_move = false, is_arc = false,
 		hero = "h", run = {}, now = function() return 7 end, log = function() end, fight = {last_cast_nm = "snapfire_lil_shredder_dc"},
 		ext = {pt_on_cast = function() end}}
 	fragment('	if hb_fired then\n		log("brain", hkl', "	for _, ab in ipairs(fight.combo_order(hero)) do", env, "\nreturn false")

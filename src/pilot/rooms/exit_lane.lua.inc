@@ -54,7 +54,7 @@
 					set_task("backstage")
 					return true
 				end
-				if not rosh_near and finale_phase < 3 and #units >= 2
+				if not (roshan_live and roshan_dist < 900) and #units >= 2
 					and plates.exit_unjam(hero, pos, units, exit_wp, t_now) then return true end
 				if not rosh_near and finale_phase < 3 and stalled(pos, exit_goal, 1.8) and t_now >= (run.rush_blk_at or 0) and not NPC.IsStunned(hero) then
 					local fdx, fdy = exit_wp.x - pos.x, exit_wp.y - pos.y

@@ -27,7 +27,7 @@
 		or (boss_fight_mode and hp >= 0.45 and (careful and 2.0 or 3.0))
 		or (hp >= (careful and 0.82 or 0.78) and (careful and 1.15 or 1.30))
 		or (hp >= 0.45 and (careful and 0.92 or 1.04))
-		or (careful and 0.78 or 0.92)
+		or (careful and 0.78 or (ranged or hp < 0.40) and 0.58 or 0.92)
 	if has_sustain and hp >= 0.42 then allow_mul = allow_mul + 0.22 end
 	local allowance = limit * allow_mul * bold
 	if t - (run.revived or -99) < 3 or evade then allowance = 0 end
@@ -207,7 +207,7 @@
 	if (not shield and attack_cast(nil, tide, volley, ready)) or pending_attack then return true end
 	if not (exit_rush or is_rooted or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED) or NPC.HasModifier(hero, "modifier_tidehunter_dead_in_the_water")
 		or shield or (target and target.prio_destroy))
-		and (spot.burst_pressure(t, hp) or (not trapped and (hp < 0.49 or run.peel or box_chaser)))
+		and (spot.burst_pressure(t, hp) or (not trapped and not (ranged and run.pack_stand == t) and (hp < 0.49 or run.peel or box_chaser)))
 		and spot.peel(hero, pos, units, close_u, t, hp, goal or anchor or goal_final or retreat_hint, retreat_hint ~= nil, nil,
 			not trapped and box_chaser or nil) then return true end
 	if run._is_largo and not (shield or exit_rush or door_left or trapped or run.guard_zone or fight.brawl or shared.dc_dodger_pending
@@ -417,7 +417,7 @@
 			pack = pack + u.threat
 		end
 	end
-	if not is_rooted and not (trapped and ready and target) and runs and pack > math.max(4, allowance * 2) and #angles >= 3 then
+	if not is_rooted and run.pack_stand ~= t and not (trapped and ready and target) and runs and pack > math.max(4, allowance * 2) and #angles >= 3 then
 		table.sort(angles)
 		local gap, mid = 0, 0
 		for i, a in ipairs(angles) do

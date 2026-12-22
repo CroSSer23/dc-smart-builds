@@ -82,7 +82,8 @@ function H.on_particle_create(data)
 		else
 
 			if rule.ally_hero then
-				if team_has_hero(rule.ally_hero) and not shared.boss_active_name and not shrapnel then return end
+				if team_has_hero(rule.ally_hero) and not shrapnel and (not shared.boss_active_name
+					or (rule.pat == "muerta_calling" and not H.morph_room())) then return end
 			elseif not shared.boss_active_name then
 				return
 			end

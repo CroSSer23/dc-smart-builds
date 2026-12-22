@@ -113,7 +113,7 @@ end)
 
 check("hero brain casts hand the cast point to the treads", function()
 	local got
-	local env = {hb_fired = true, hb_cp = 0.33, hb_inst = false, hkl = "lina", units = {}, opts = {}, on_the_move = false, is_arc = false,
+	local env = {hb_fired = true, hb_cp = 0.33, hb_inst = false, hkl = "lina", units = {}, opts = {}, ctx = {}, on_the_move = false, is_arc = false,
 		hero = "hero", run = {}, now = function() return 5 end, log = function() end, fight = {},
 		ext = {pt_on_cast = function(h, cp) got = {h, cp} end}}
 	local r = fragment('	if hb_fired then\n		log("brain", hkl', "	for _, ab in ipairs(fight.combo_order(hero)) do", env, "\nreturn false")

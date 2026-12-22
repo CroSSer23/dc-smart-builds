@@ -278,7 +278,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		end
 	end
 	if hb_fired then
-		log("brain", hkl, fight.last_cast_nm or "-", "units", #units, opts.kiting and "(kite)" or "")
+		log("brain", hkl, fight.last_cast_nm or "-", "units", #units, opts.kiting and "(kite)" or "", ctx.aim_log or "")
 		local cnm = fight.last_cast_nm or ""
 		if cnm:find("snapfire_mortimer_kisses", 1, true) then run.kisses_at = now() end
 		if cnm:find("snapfire_lil_shredder", 1, true) then run.snap_shred_t = now() end
