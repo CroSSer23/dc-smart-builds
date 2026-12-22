@@ -252,7 +252,8 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 				if rd.try_item_self(hero, inv, "item_cheese", t, mana, tag, push, reason) then return true end
 				if rd.try_item_self(hero, inv, "item_royale_with_cheese", t, mana, tag, push, reason) then return true end
 			end
-			if enemies_950 > 0 and not self_disarm and not NPC.HasModifier(hero, "modifier_item_satanic_unholy") then
+			if inv.item_satanic and enemies_950 > 0 and not self_disarm and not NPC.HasModifier(hero, "modifier_item_satanic_unholy")
+				and fight.can_heal(hero) and fight.can_drain(hero, units) then
 				if rd.try_item_self(hero, inv, "item_satanic", t, mana, tag, push, reason) then return true end
 			end
 			if enemies_950 > 0 and not NPC.HasModifier(hero, "modifier_item_bloodstone_active") then

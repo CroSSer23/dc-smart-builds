@@ -22,7 +22,7 @@ local function scroll_option(entry, prof, v, init_state)
 	end
 	entry.worth = function(state)
 		local off = inactive and not (rkey and state and state.relics and state.relics[rkey] and not B.skip_souvenir(rkey))
-		if is_curse or off or (entry.needs_active and state and B.charge_room(state) <= 0) then return -9999 end
+		if is_curse or off or (entry.needs_active and state and B.charge_room(state, aid) <= 0) then return -9999 end
 		local w = inactive and w_on or w
 		if state and #state.equipped == 0 then return 0 end
 		local emp = state and (state.empty_sockets or 0) or 0
@@ -65,7 +65,9 @@ local function scroll_option(entry, prof, v, init_state)
 	end
 	entry.apply = function(state)
 		if state and (state.empty_sockets or 0) > 0 then
-			if entry.needs_active then state.charge_used = (state.charge_used or 0) + 1 end
+			if entry.needs_active then
+				if select(2, B.charge_room(state, aid)) > 0 then state.ermacor_used = (state.ermacor_used or 0) + 1 else state.charge_used = (state.charge_used or 0) + 1 end
+			end
 			state.empty_sockets = state.empty_sockets - 1
 		end
 		local best, best_k
@@ -73,7 +75,7 @@ local function scroll_option(entry, prof, v, init_state)
 			local k = B.keep_score(e.name, prof, v, entry.aug)
 			if entry.needs_active then
 				local d = ITEM_DATA[e.name]
-				if not (((d and d.act and not B.TOGGLE_ONLY_ACT[e.name]) or (e.name == "item_echo_sabre" and B.kunkka_sabre())) and (e.cost or 0) >= 1800) then k = k - 1e6 end
+				if not (((d and d.act and B.active_affix(e.name, aid)) or (e.name == "item_echo_sabre" and B.kunkka_sabre())) and (e.cost or 0) >= 1800) then k = k - 1e6 end
 			end
 			if not best or k > best_k then best, best_k = e, k end
 		end

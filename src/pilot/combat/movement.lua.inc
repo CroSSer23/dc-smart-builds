@@ -145,7 +145,7 @@
 	end
 	if ready and spot.resume_boss(hero, units, pos, target, t, hp, ranged, kiting_now, point,
 		exit_rush or goal or trapped or run.guard_zone or fight.brawl or door_left or box_chaser or retreat_hint or run.survive_boss) then return true end
-	local shield = not (exit_rush or goal or fight.brawl or door_left or run.guard_zone or trapped or run.survive_boss
+	local shield = not (drain or exit_rush or goal or fight.brawl or door_left or run.guard_zone or trapped or run.survive_boss
 		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending
 		or (run.flee_lock and t < run.flee_lock.t) or (target and (target.prio_destroy or 0) > 1380))
 		and hp >= 0.40 and t >= (shared.dodge_until or 0) and (wants("DefeatBoss") or run.encounter == "combat_4_pugna_automaton")

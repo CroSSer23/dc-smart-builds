@@ -84,6 +84,7 @@ local BP = __require("assets.dc_bp")
 local menu = PAGES.group(PAGES.shop, "Build Helper")
 menu:ForceLocalization(language_code == "ru" and "Подсказки" or "Overlay")
 local ui = {}
+PAGES.shop_ui = ui
 do
 	ui.enable = menu:Find("Enable") or menu:Switch("Enable", true, "\u{f0ad}")
 	ui.enable:ForceLocalization(language_code == "ru" and "Включить" or "Enable")

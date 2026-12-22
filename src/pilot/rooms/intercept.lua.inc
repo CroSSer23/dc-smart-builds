@@ -44,17 +44,25 @@ end
 function ext.axe_wave_box(hero, pos, units, t)
 	local boxes = run.axe_boxes
 	if not boxes then return false end
+	local ranged = NPC.IsRanged(hero)
+	local range = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0)
+	local stand = ranged and math.max(150, math.min(850, range - 65))
+		or (run._is_axe and 205 or math.max(110, math.min(205, range - 20)))
+	local contact = math.max(440, range + 65)
+	local space = ranged and math.min(320, stand * 0.70) or 0
 	local best, d
 	for index, b in pairs(boxes) do
+		b.stage = b.stage or run.stage_start_at
 		if b.room ~= run.encounter or b.stage ~= run.stage_start_at or t < b.at or t >= b.expires then
 			boxes[index] = nil
 		elseif b.x then
 			local gap = fight.dist(pos.x, pos.y, b.x, b.y)
-			if gap <= 560 and (not best or gap < d) then best, d = b, gap end
+			if gap <= math.max(560, stand + 355) and (not best or gap < d) then best, d = b, gap end
 		end
 	end
 	if not next(boxes) then run.axe_boxes = nil end
-	if not best or not run.on or not run._is_axe or not ui.fight:Get() or not wants("Survive")
+	if not best or not run.on or not ui.fight:Get() or not wants("Survive")
+		or (run.anim and t < run.anim.t + run.anim.point) or fight.lc_duel_live(hero, t)
 		or wants("DefeatBoss") or run.in_airlock or run.minigame or run.dialog or run.team_goal
 		or run.guard_zone or run.survive_boss or run.interaction or fight.brawl or spot.active
 		or (run.swing and t < (run.swing.release or 0)) or t < (shared.kiting_until or 0)
@@ -64,21 +72,33 @@ function ext.axe_wave_box(hero, pos, units, t)
 		or hp_frac(hero) < 0.65 or (run.pressure and t < (run.pressure.until_t or 0)) or spot.point_hazard(pos.x, pos.y) >= 0.25 then return false end
 	for _, u in ipairs(units) do
 		if u.prio_destroy or u.big or fight.elite(u) or u.hero or u.caster_boss
-			or fight.dist(pos.x, pos.y, u.x, u.y) <= math.max(440, (u.reach or 0) + 120)
+			or fight.dist(pos.x, pos.y, u.x, u.y) <= math.max(contact, (u.reach or 0) + 120)
 			or fight.dist(best.x, best.y, u.x, u.y) <= 300 then return false end
 	end
 	if spot.point_hazard(best.x, best.y) >= 0.25 then return false end
-	if d > 245 then
-		local k = (d - 205) / d
-		local x, y = pos.x + (best.x - pos.x) * k, pos.y + (best.y - pos.y) * k
+	if d > stand + 40 or d < space then
+		local field = fight.aw_field
+		if field and t < field.until_t and fight.dist(pos.x, pos.y, field.x, field.y) <= field.r
+			and hero_key(hero):gsub("_dc$", "") == "arc_warden" then return false end
+		local dx, dy = pos.x - best.x, pos.y - best.y
+		if d > 0 then dx, dy = dx / d, dy / d else dx, dy = 1, 0 end
+		local offset = d < space and math.min(stand, d + 330) or stand
+		local x, y = best.x + dx * offset, best.y + dy * offset
 		if not walkable(x, y, pos.z, pos.x, pos.y, t) then return false end
 		for i = 1, 4 do
-			if spot.point_hazard(pos.x + (x - pos.x) * i / 4, pos.y + (y - pos.y) * i / 4) >= 0.25 then return false end
+			local px, py = pos.x + (x - pos.x) * i / 4, pos.y + (y - pos.y) * i / 4
+			if spot.point_hazard(px, py) >= 0.25 then return false end
+			if ranged then
+				for _, other in pairs(boxes) do
+					if other ~= best and other.x and fight.dist(px, py, other.x, other.y) < space then return false end
+				end
+			end
 		end
-		set_task("approach", "axe wave")
+		set_task("approach", "wave box")
+		best.stopped = nil
 		move_to(Vector(x, y, pos.z), false)
 	else
-		set_task("hold", "axe wave")
+		set_task("hold", "wave box")
 		if NPC.IsRunning(hero) and not best.stopped then
 			best.stopped = order(ORDER.DOTA_UNIT_ORDER_HOLD_POSITION) == true
 			if best.stopped then run.last_move = nil end
@@ -86,7 +106,7 @@ function ext.axe_wave_box(hero, pos, units, t)
 	end
 	if not best.logged then
 		best.logged = true
-		log("axe wave box", math.floor(best.x), math.floor(best.y), "gap", math.floor(d))
+		log("wave box", math.floor(best.x), math.floor(best.y), "gap", math.floor(d), "range", range, "stand", math.floor(stand))
 	end
 	return true
 end

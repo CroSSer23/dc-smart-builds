@@ -29,6 +29,9 @@ B.TOGGLE_ONLY_ACT = {
 	item_armlet = true,
 	item_radiance = true,
 }
+function B.active_affix(name, id)
+	return not B.TOGGLE_ONLY_ACT[name] or (name == "item_treads_of_ermacor" and id:find("active_bonus", 1, true) ~= nil)
+end
 function B.keep_score(name, prof, v, aug)
 	if not name or B.NEVER_BUY[name] then return 0 end
 	local c = B.item_cost(name, 1500)
@@ -55,7 +58,7 @@ function B.keep_score(name, prof, v, aug)
 			score = score + (st or 0) * 0.8
 		elseif id:find("active_bonus", 1, true) or id:find("extra_charge", 1, true) then
 			local d = ITEM_DATA[name]
-			if (d and d.act and not B.TOGGLE_ONLY_ACT[name]) or (name == "item_echo_sabre" and B.kunkka_sabre()) then score = score + (ef or 0) * 0.7 + 1200 else score = score * 0.25 end
+			if (d and d.act and B.active_affix(name, id)) or (name == "item_echo_sabre" and B.kunkka_sabre()) then score = score + (ef or 0) * 0.7 + 1200 else score = score * 0.25 end
 		elseif v and v.augments then
 			local matched = STATS.match_augment(v, B.affix_name(aug) or aug.ability, aug.lines or {})
 			local arow = matched and v.augments[matched]
@@ -193,13 +196,13 @@ local function augment_worth(aug, host, prof, v, state)
 		local host_data = host and ITEM_DATA[host]
 		local best_ef, has_act = 0, false
 		if host then
-			if not (host_data and host_data.act and not B.TOGGLE_ONLY_ACT[host]) then aug.fit = "bad"; return 0, false, false end
+			if not (host_data and host_data.act and B.active_affix(host, id)) then aug.fit = "bad"; return 0, false, false end
 			local _, _, effect = item_worth(host, prof)
 			best_ef, has_act = effect or 0, true
 		elseif state and state.equipped then
 			for _, e in ipairs(state.equipped) do
 				local ed = ITEM_DATA[e.name]
-				if ed and ed.act and not B.TOGGLE_ONLY_ACT[e.name] and e.cost >= 1800 then
+				if ed and ed.act and B.active_affix(e.name, id) and e.cost >= 1800 then
 					local _, _, ef = item_worth(e.name, prof, 0, e.cost)
 					if (ef or 0) > best_ef then best_ef, has_act = ef, true end
 				end

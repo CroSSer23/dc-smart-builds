@@ -166,10 +166,11 @@ local function gate(combo, has, waits)
 	local calls = {cancel = 0, wait = 0, hud = 0}
 	local env = {combo_held = function() return combo end, ext = {reason = ""}, shared = {}, t = 100, hero = "hero",
 		run = {interaction = has and {} or nil}, read_hud = function() calls.hud = calls.hud + 1 end,
+		ui = {sideshows = {Get = no}}, side = {detect_kind = function() end}, os = {clock = function() return 0 end},
 		__require = function() return {cancel = function() end, busy = no} end,
 		plates = {interact = {cancel = function() calls.cancel = calls.cancel + 1 end,
 			wait = function() calls.wait = calls.wait + 1 return waits end}}}
-	local r = fragment('\tif combo_held() or (ext.reason == "manual" and t < (shared.dodge_until or 0)) then', "\tlocal alive = Entity.IsAlive(hero)\n",
+	local r = fragment("\tif t >= (run.next_think or 0) and (not run._was_dc_dodge or os.clock() >= (run._obj_hud_next or 0)) then\n", "\tlocal alive = Entity.IsAlive(hero)\n",
 		env, "return 'past'\nend", HEAD)()
 	return r, calls
 end

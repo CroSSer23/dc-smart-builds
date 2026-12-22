@@ -36,6 +36,7 @@ local menu = PAGES.group(PAGES.fight, "Combo")
 menu:ForceLocalization(S.group)
 
 local ui = {}
+PAGES.combo_ui = ui
 ui.enable = menu:Find("Enable") or menu:Switch("Enable", true, "\u{f0e7}")
 ui.enable:ForceLocalization(S.enable)
 ui.enable:ToolTip(__tipwrap(S.enable_tip))
@@ -49,7 +50,8 @@ function shared.combo_down()
 		combo_blocked = false
 		return false
 	end
-	if (Input.IsInputCaptured and Input.IsInputCaptured()) or (Input.IsPopupOpen and Input.IsPopupOpen()) then combo_blocked = true end
+	if (Input.IsInputCaptured and Input.IsInputCaptured()) or (Input.IsPopupOpen and Input.IsPopupOpen())
+		or (shared.native_minigame and shared.native_minigame()) then combo_blocked = true end
 	return not combo_blocked
 end
 ui.beats = menu:Find("Largo Beat Assist") or menu:Switch("Largo Beat Assist", false)

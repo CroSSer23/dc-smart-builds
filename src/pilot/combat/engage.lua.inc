@@ -133,6 +133,10 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	end
 
 	local finish = not (goal or exit_rush or fight.brawl or wants("DefeatBoss") or spot.active) and ui.ported_extra:Get() and ext.elite_finish(hero, units, pos, range)
+	local drain = (wants("DefeatBoss") or run.encounter == "combat_4_pugna_automaton")
+		and not (exit_rush or door_left or goal or run.guard_zone or fight.brawl or shared.dc_dodger_pending)
+		and spot.drain_target(hero, units, t)
+	if drain then finish = drain end
 	local target = finish or target_in_range(hero, units, hx, hy, range, pos.z, goal or exit_rush)
 	local boss_tgt, boss_chase, target_ir = nil, nil, target
 	do
@@ -150,7 +154,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	end
 	local cog_add
 	run.coffin_tgt = nil
-	if not goal and not exit_rush and not run.survive_boss and hp >= 0.45 and not fight.brawl and not PILOT.yielding(t) then
+	if not goal and not exit_rush and not drain and not run.survive_boss and hp >= 0.45 and not fight.brawl and not PILOT.yielding(t) then
 		local touch, rescue_score = false, nil
 		for _, m in ipairs(units) do
 			if not m.decoy and not m.ranged and fight.dist(hx, hy, m.x, m.y) < (m.reach or 150) + 95 then touch = true break end
@@ -189,7 +193,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			target, target_ir = boss_tgt, boss_tgt
 		end
 	end
-	if boss_tgt and target ~= boss_tgt and not run.coffin_tgt then
+	if boss_tgt and target ~= boss_tgt and not run.coffin_tgt and not drain then
 		local adds_in = 0
 		if target and fight.dist(hx, hy, boss_tgt.x, boss_tgt.y) > range + (boss_tgt.hull or 24) + 400 then
 			for _, u in ipairs(units) do
@@ -230,7 +234,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		end
 	end
 	local focus = target or boss_chase or nearest
-	local pf = not goal and not boss_chase and ext.formation_focus(hero, units, pos, hp, t, exit_rush, range)
+	local pf = not goal and not boss_chase and not drain and ext.formation_focus(hero, units, pos, hp, t, exit_rush, range)
 	if pf then
 		focus = pf
 		if fight.dist(hx, hy, pf.x, pf.y) <= range + (pf.hull or 24) + 20 then target = pf elseif not target then nearest = pf end
@@ -302,6 +306,23 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local pending = swing and swing.in_range and (not anim or anim.t < swing.t) and t < swing.release
 	local pending_attack = (swinging or pending) and hp > 0.2
 	local ready = not anim or t >= anim.t + spa - 0.05
+	if drain and t >= (shared.dodge_until or 0) and hp >= 0.35 and not NPC.IsStunned(hero)
+		and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED)
+		and not (Enum.ModifierState.MODIFIER_STATE_TETHERED and NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED))
+		and not fight.busy(hero) and not fight.largo_active(hero)
+		and spot.point_hazard(hx, hy, t) < 0.8 and (not shared.danger_at or (shared.danger_at(hx, hy) or 0) < 0.8) then
+		if swinging then return true end
+		if ready then
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, drain.npc)
+			if issued == true and not redirected then
+				run.swing = {target = drain.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, drain.npc) + point + 0.05}
+				run.last_shot, run.breakout = t, nil
+				set_task("fight", "interrupt_drain")
+				log("interrupt drain", drain.name, "hp", Entity.GetHealth(drain.npc), "d", math.floor(fight.dist(hx, hy, drain.x, drain.y)))
+				return true
+			end
+		end
+	end
 
 	local left = phase_left()
 	local limit = engage_limit(hero, hp)

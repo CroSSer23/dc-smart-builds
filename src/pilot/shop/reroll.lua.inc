@@ -231,18 +231,65 @@ function B.same_augment(a, b)
 	return lines:find("%S") ~= nil and lines == other
 end
 
+B.SCROLL_ICONS = {
+	largo_song_fight_song = "largo_fight_song", largo_song_good_vibrations = "largo_healing_song",
+	largo_song_double_time = "largo_double_time", troll_warlord_whirling_axes_melee = "troll_warlord_whirling_axes",
+	troll_warlord_whirling_axes_ranged = "troll_warlord_whirling_axes", tiny_grow = "event_npc_tiny_grow",
+	tubby_grow = "event_npc_tiny_grow", zappy_spell_amp = "event_npc_zappy_spell_amp",
+	doozy_item_extra_charge = "item_extra_charge", doozy_universal_amplifier = "support_all",
+}
+B.SCROLL_STATS = {
+	damage = {"DAMAGE", "УРОН"}, radius = {"RADIUS", "РАДИУС"}, width = {"WIDTH", "ШИРИН"},
+	level = {"LEVEL", "УРОВ"}, additional_charges = {"CHARGE", "ЗАРЯД"},
+	abilitycooldown_abilitymanacost = {"COOLDOWN", "ПЕРЕЗАРЯД"},
+	duration = {"DURATION", "ДЛИТЕЛЬНОСТ"}, damage_per_stack = {"DAMAGE PER STACK", "УРОН ЗА ЭФФЕКТ"},
+	max_swipe_stack = {"MAX STACK", "МАКСИМУМ ЭФФЕКТ"}, bonus_reset_time = {"RESET TIME", "ВРЕМЯ СБРОСА"},
+}
+
+function B.scroll_key(name)
+	local key = (name or ""):lower():gsub("^item_dark_carnival_affix_", ""):gsub("^dark_carnival_affix_", "")
+		:gsub("^item_dark_carnival_relic_", "relic_"):gsub("_dc$", ""):gsub("_dc_", "_")
+		:gsub("^hoodwink_bushwack%f[%A]", "hoodwink_bushwhack")
+	return B.SCROLL_ICONS[key] or key
+end
+
+function B.scroll_variant(items, aug)
+	if not (aug and aug.ability and aug.lines and #aug.lines > 0) then return nil end
+	local text = upper((table.concat(aug.lines, " "):gsub("<[^>]*>", "")))
+	local stem = B.scroll_key(aug.ability) .. "_"
+	local best
+	for _, it in ipairs(items) do
+		local key = B.scroll_key(Ability.GetName(it))
+		if key:sub(1, #stem) ~= stem then return nil end
+		local words = B.SCROLL_STATS[key:sub(#stem + 1)]
+		if not words then return nil end
+		for _, word in ipairs(words) do
+			if text:find(word, 1, true) then
+				if best then return nil end
+				best = it
+				break
+			end
+		end
+	end
+	return best
+end
+
 function B.local_scroll(hero, aug, before)
 	local name = B.affix_name(aug)
 	if not hero or not (name or before) then return nil end
-	local found
+	local found, many
 	for slot = 0, 8 do
 		local it = NPC.GetItemByIndex(hero, slot)
 		local nm = it and Ability.GetName(it)
 		if nm and (nm == name or (not name and nm:find("^item_dark_carnival_affix_"))) and not (before and before[Entity.GetIndex(it)]) then
-			if found and not name then return nil end
+			if found and not name then
+				many = many or {found}
+				many[#many + 1] = it
+			end
 			found = found or it
 		end
 	end
+	if many then return B.scroll_variant(many, aug) end
 	return found
 end
 

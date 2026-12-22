@@ -71,9 +71,9 @@ function selfplay.OnParticleCreate(data)
 	if run._is_largo and fight.largo_on_particle then fight.largo_on_particle(data) end
 	local raw_nm = data and (data.fullName or data.name)
 	if not raw_nm or raw_nm == "" then return end
-	if run.on and run._is_axe and data.index and (raw_nm == "particles/gameplay/summoning_box_target.vpcf"
+	if run.on and data.index and (raw_nm == "particles/gameplay/summoning_box_target.vpcf"
 		or raw_nm == "summoning_box_target" or raw_nm == "summoning_box_target.vpcf")
-		and not (run.in_airlock or run.survive_boss or fight.brawl)
+		and not (run.in_airlock or run.minigame or run.survive_boss or fight.brawl)
 		and (run.encounter or ""):find("^combat_") and not run.encounter:find("cogliacci", 1, true) then
 		local t = now()
 		run.axe_boxes = run.axe_boxes or {}
@@ -219,6 +219,10 @@ function selfplay.OnDraw()
 	if ext.umb_note then ext.draw_umb_note() end
 end
 
+function shared.autoplay_state()
+	return ui.enable:Get() and (not run.armed or run.on)
+end
+
 function selfplay.OnGameEnd()
 	fight.void_phase = nil
 	fight.largo_results(true)
@@ -233,6 +237,7 @@ function selfplay.OnGameEnd()
 	fight.last_blink, run.last_hero_pos = nil, nil
 	__require("assets.dc_grapple").cancel()
 	run.grapple_next, run.minigame = nil, false
+	run.axe_boxes, run.native_kind, run.hud_polled = nil, nil, nil
 	run._hero_idx, run._ui_en, run._ui_debug, run._ui_side_or_obj, run._ui_spot = nil, nil, nil, nil, nil
 	run._map_tree_chunks, run.tree_cache, run.gnav_fast, run.pickup_meta = nil, nil, nil, nil
 	run._unit_stat_c, run._obj_hud_next = nil, nil

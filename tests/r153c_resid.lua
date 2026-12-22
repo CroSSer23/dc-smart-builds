@@ -336,9 +336,10 @@ local function hud_gate(next_think)
 	local calls = {hud = 0, wait = 0}
 	local env = {combo_held = no, ext = {reason = ""}, shared = {}, t = 100, hero = "hero",
 		run = {interaction = {}, next_think = next_think}, read_hud = function() calls.hud = calls.hud + 1 end,
+		ui = {sideshows = {Get = no}}, side = {detect_kind = function() end}, os = {clock = function() return 0 end},
 		__require = function() return {cancel = function() end, busy = no} end,
 		plates = {interact = {cancel = function() end, wait = function() calls.wait = calls.wait + 1 return true end}}}
-	fragment('\tif combo_held() or (ext.reason == "manual" and t < (shared.dodge_until or 0)) then', "\tlocal alive = Entity.IsAlive(hero)\n",
+	fragment("\tif t >= (run.next_think or 0) and (not run._was_dc_dodge or os.clock() >= (run._obj_hud_next or 0)) then\n", "\tlocal alive = Entity.IsAlive(hero)\n",
 		env, "return 'past'\nend", HEAD)()
 	return calls
 end
@@ -387,7 +388,7 @@ local function manual_gate(o)
 		set_task = function(name) s.task = name end,
 		plates = {interact = {cancel = function() s.cancel = s.cancel + 1 end}},
 		__require = function() return {cancel = function() s.grapple = s.grapple + 1 end} end}
-	s.out = fragment("\tif t < (run.manual_until or 0) or shared.player_driving(hero, t) then\n\t\tfight.void_phase = nil", '\tif combo_held() or (ext.reason == "manual"',
+	s.out = fragment("\tif t < (run.manual_until or 0) or shared.player_driving(hero, t) then\n\t\tfight.void_phase = nil", "\tif t >= (run.next_think or 0) and (not run._was_dc_dodge or os.clock() >= (run._obj_hud_next or 0)) then\n",
 		env, "return 'past'\nend", HEAD)()
 	s.phase = env.fight.void_phase
 	return s

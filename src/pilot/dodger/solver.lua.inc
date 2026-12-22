@@ -51,6 +51,7 @@ local BKB_MODS = {
 }
 local ETHEREAL_MODS = {
 	"modifier_ghost_state", "modifier_item_ethereal_blade_ethereal",
+	"modifier_muerta_pierce_the_veil_buff", "modifier_muerta_pierce_the_veil",
 }
 local UNKILLABLE_MODS = {
 	"modifier_dazzle_shallow_grave", "modifier_dazzle_shallow_grave_dc",

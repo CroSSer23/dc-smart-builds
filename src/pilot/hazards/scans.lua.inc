@@ -255,7 +255,7 @@ local function scan_casts_and_units(hero, t)
 							elseif not siphon and not (src and Entity.IsEntity(src) and Entity.IsAlive(src)) then
 								for i = 1, #npcs do
 									local un_n = safe_uname(npcs[i])
-									if un_n == "npc_dota_pugna_automaton" then src = npcs[i]; break end
+									if un_n == "npc_dota_pugna_automaton" or un_n == "npc_dota_dark_carnival_pugna_automaton" then src = npcs[i]; break end
 								end
 							end
 							if src and Entity.IsEntity(src) and Entity.IsAlive(src) then
@@ -264,7 +264,7 @@ local function scan_casts_and_units(hero, t)
 									local s_idx = Entity.GetIndex(src)
 									local is_ward = (safe_uname(src) == "npc_dota_pugna_nether_ward")
 									local id = "drain:" .. tostring(s_idx)
-									active[id] = {
+									active[id] = (siphon or not (H.can_interrupt_drain and H.can_interrupt_drain(hero, src, t))) and {
 										id = id, layer = "cast", sh = "zone",
 										t = TIER_LETHAL, dt = "magic", bkb = false, cc = false,
 										dmax = 1800,
@@ -276,7 +276,7 @@ local function scan_casts_and_units(hero, t)
 										t0 = t, t_hit = 0, t_exp = t + (siphon and 0.12 or 0.35),
 										label = siphon and "spirit_siphon" or "pugna_life_drain",
 										ability_name = siphon and "dark_carnival_death_prophet_spirit_siphon" or "dark_carnival_pugna_automaton_life_drain",
-									}
+									} or nil
 								end
 							end
 						end

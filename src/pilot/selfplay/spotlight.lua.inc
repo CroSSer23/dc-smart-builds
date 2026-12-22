@@ -137,6 +137,7 @@ function spot.boss_live_state(npc, name, t_now)
 			if not active and ok_ch and ich then active = true end
 			if active then
 				local ok_nm, anm = pcall(Ability.GetName, ab)
+				if ok_ch and ich and anm == "dark_carnival_pugna_automaton_life_drain" then st.life_drain = true end
 				local spec = ok_nm and anm and dc[anm] or nil
 				if spec and (not ich or spec.channel or ip) then
 					if spec.r > st.cast_r then

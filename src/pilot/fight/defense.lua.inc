@@ -70,6 +70,9 @@ end
 function rd.cast_spell_on(hero, ab, target, max_dist, cur_dist, tag, push, dispel)
 	if not ready(hero, ab) or fight.nether_ward(hero, nil, ab) then return false end
 	local pname = Ability.GetName(ab)
+	if target and (pname:find("shallow_grave", 1, true) or pname:find("false_promise", 1, true)) and fight.save_protected(target) then return false end
+	if (pname == "ursa_enrage" or pname == "ursa_enrage_dc")
+		and (NPC.HasModifier(hero, "modifier_ursa_enrage") or NPC.HasModifier(hero, "modifier_ursa_enrage_dc")) then return false end
 	if (pname == "legion_commander_press_the_attack_dc" or pname == "legion_commander_press_the_attack") and fight.press_target then
 		local cc = fight.press_target(ab, target)
 		if not cc or (dispel and cc == 0) or (target ~= hero and fight.is_double(target)) then return false end

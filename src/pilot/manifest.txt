@@ -243,6 +243,7 @@ team/minions.lua.inc
 achievements/dashboard.lua.inc
 stats/reports.lua.inc
 core/window.lua.inc
+core/quickstart.lua.inc
 core/hud.lua.inc
 stats/history.lua.inc
 stats/outcomes.lua.inc

@@ -230,7 +230,7 @@
 		for _, candidate in ipairs(available) do
 			if candidate.item ~= handles[target_aff.idx] then
 				local keep = B.keep_score(Ability.GetName(candidate.item), prof, v, hint)
-				local score = B.socket_score(keep, hint, candidate.sockets, candidate.sock)
+				local score = B.socket_score(keep, hint, candidate.sockets, candidate.sock, Ability.GetName(candidate.item), true)
 				if score and (not best_sock or score > best_keep) then best_sock, best_keep = candidate, score end
 			end
 		end

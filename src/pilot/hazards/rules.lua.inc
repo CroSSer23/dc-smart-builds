@@ -292,7 +292,7 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 	end
 	active[id] = {
 		id=id, layer="lin", sh="capsule", handle=data.handle, wheel=rule and rule.wheel,
-		whoopie=whoopie, barrage=rule and rule.barrage==true, pugna_ray=rule and rule.pugna_ray,
+		whoopie=whoopie, barrage=rule and rule.barrage==true, pugna_ray=rule and rule.pugna_ray, chain_frost=rule and rule.pat=="chain_frost" or nil,
 		launch=launch, ox=start.x, oy=start.y, range=range, classified=rule~=nil, pending_wave=pending_wave,
 		t=(rule and rule.t) or TIER_HEAVY, dt=(rule and rule.dt) or "magic",
 		bkb=rule and rule.bkb==true or false, cc=rule and rule.cc==true or false,

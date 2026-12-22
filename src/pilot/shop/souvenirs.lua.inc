@@ -320,12 +320,14 @@ function B.scroll_s_tier(aug, v, top, main)
 	return (top and wr_d >= 0.03) or (main and (aug.rarity or 1) >= 3 and wr_d >= -0.005) or false
 end
 
-function B.charge_room(state)
-	local n = 0
+function B.charge_room(state, id)
+	local n, erm = 0, 0
 	for _, e in ipairs(state.equipped or {}) do
 		local d = ITEM_DATA[e.name]
-		if ((d and d.act and not B.TOGGLE_ONLY_ACT[e.name]) or (e.name == "item_echo_sabre" and B.kunkka_sabre())) and (e.cost or 0) >= 1800 then n = n + 1 end
+		if ((d and d.act and not B.TOGGLE_ONLY_ACT[e.name]) or (e.name == "item_echo_sabre" and B.kunkka_sabre())) and (e.cost or 0) >= 1800 then n = n + 1
+		elseif id and d and d.act and B.active_affix(e.name, id) and (e.cost or 0) >= 1800 then erm = erm + 1 end
 	end
-	return n - (state.charge_used or 0)
+	erm = math.max(0, math.min(erm, state.ermacor_sockets or erm) - (state.ermacor_used or 0))
+	return math.max(0, n - (state.charge_used or 0)) + erm, erm
 end
 

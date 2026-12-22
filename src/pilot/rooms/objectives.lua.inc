@@ -38,7 +38,7 @@
 		local mdrop, minfo = nearest_pickup(hero, 600, {fast = true, safe_only = true, include_physical = true, mp_thresh = 0.9})
 		if mdrop and minfo and (minfo.kind == "mana" or (minfo.kind == "other" and not minfo.phys)) and plates.approach_pickup(hero, mdrop, minfo, 3.6) then return true end
 		local mcrate = nearest_npc(hero, function(name, n)
-			return (name == "npc_dota_crate" or name == "npc_dota_vase") and not (run.loot_crate_skip and run.loot_crate_skip[n])
+			return plates.interact.resource_crate(hero, n, name) and not (run.loot_crate_skip and run.loot_crate_skip[n])
 		end, 450)
 		if mcrate then return plates.hit_crate(hero, mcrate) end
 	end

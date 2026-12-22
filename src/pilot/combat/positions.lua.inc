@@ -276,6 +276,27 @@ function ext.elite_finish(hero, units, pos, range)
 	return best
 end
 
+function spot.can_interrupt_drain(hero, src, t)
+	local name = NPC.GetUnitName(src)
+	if name ~= "npc_dota_pugna_automaton" and name ~= "npc_dota_dark_carnival_pugna_automaton" then return false end
+	if not run.on or not ui.fight:Get() or run.in_airlock or run.survive_boss or run.minigame
+		or not (wants("DefeatBoss") or run.encounter == "combat_4_pugna_automaton")
+		or t < (run.manual_until or 0) or PILOT.yielding(t) or hp_frac(hero) < 0.55
+		or NPC.IsStunned(hero) or fight.busy(hero) or Entity.IsSameTeam(hero, src)
+		or Entity.IsDormant(src) or (NPC.IsVisible and not NPC.IsVisible(src))
+		or not spot.boss_live_state(src, name, t).life_drain then return false end
+	local p, q = Entity.GetAbsOrigin(hero), Entity.GetAbsOrigin(src)
+	return (p and q and fight.can_strike(hero, {npc = src, name = name, x = q.x, y = q.y}, 0) and clear_line(p, q)) == true
+end
+__require("assets.dc_hazard").can_interrupt_drain = spot.can_interrupt_drain
+
+function spot.drain_target(hero, units, t)
+	for _, u in ipairs(units) do
+		if u.boss_state and u.boss_state.life_drain and fight.can_strike(hero, u, 0.12)
+			and spot.can_interrupt_drain(hero, u.npc, t) then return u end
+	end
+end
+
 local function target_in_range(hero, units, hx, hy, range, z, no_box)
 	if not PILOT.loaded(hero) then return end
 	local t = now()

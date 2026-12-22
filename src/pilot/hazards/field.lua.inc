@@ -1,6 +1,7 @@
 __loaders["assets.dc_hazard"] = function()
 
 local H = {}
+function H.can_interrupt_drain() return false end
 local TIER_CHIP, TIER_HEAVY, TIER_LETHAL = 1, 2, 3
 H.TIER_CHIP, H.TIER_HEAVY, H.TIER_LETHAL = TIER_CHIP, TIER_HEAVY, TIER_LETHAL
 
@@ -111,7 +112,7 @@ local KV_ABILITIES = {
 	["dark_carnival_primal_beast_uproar"] = {t=1, sh="buff", dt="none"},
 	["dark_carnival_primal_spring"] = {t=1, sh="circle", dt="magic", ch=1, r=375, dur=4, dmin=100, dmax=100},
 	["dark_carnival_pugna_automaton_decrepify"] = {t=1, sh="buff", dt="magic", cp=2.5, dmax=345},
-	["dark_carnival_pugna_automaton_life_drain"] = {t=2, sh="circle", dt="magic", cp=0.2, ch=10, r=1200, dmin=86, dmax=120},
+	["dark_carnival_pugna_automaton_life_drain"] = {t=2, sh="buff", dt="magic", cp=0.2, ch=10, dmin=86, dmax=120},
 	["dark_carnival_pugna_automaton_nether_blast"] = {t=2, sh="circle", dt="magic", cp=0.2, ch=2, dly=1.5, r=250, dmin=340, dmax=475},
 	["dark_carnival_pugna_automaton_nether_ward_swap"] = {t=2, sh="circle", dt="none", cp=0.1, ch=2.5, r=750},
 	["dark_carnival_pugna_automaton_summon_wards"] = {t=2, sh="circle", dt="none", cp=0.2, r=1400, d=1200, dur=60, dmin=88, dmax=123},
@@ -304,7 +305,6 @@ H.UNIT_GEOMETRY_KEYS = {
 	["dark_carnival_primal_beast_trample"] = {radius="effect_radius"},
 	["dark_carnival_primal_beast_uproar"] = {radius="radius"},
 	["dark_carnival_pugna_automaton_decrepify"] = {radius="wave_radius", speed="wave_speed"},
-	["dark_carnival_pugna_automaton_life_drain"] = {radius="target_search_radius"},
 	["dark_carnival_pugna_automaton_nether_blast"] = {radius="radius"},
 	["dark_carnival_pugna_automaton_nether_ward_swap"] = {radius="enemy_search_radius"},
 	["dark_carnival_pugna_automaton_summon_wards"] = {radius="radius"},

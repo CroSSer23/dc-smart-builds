@@ -6,7 +6,7 @@
 			if drop and plates.approach_pickup(hero, drop, dinfo, 3.6) then
 				return true
 			end
-			local crate = need_res and nearest_npc(hero, function(name, n) return (name == "npc_dota_crate" or name == "npc_dota_vase") and not (run.loot_crate_skip and run.loot_crate_skip[n]) end, 620)
+			local crate = need_res and nearest_npc(hero, function(name, n) return plates.interact.resource_crate(hero, n, name) and not (run.loot_crate_skip and run.loot_crate_skip[n]) end, 620)
 			if crate then return plates.hit_crate(hero, crate) end
 		end
 		local t_now = now()
@@ -251,7 +251,7 @@
 							return true
 						end
 					end
-					local far_crate = nearest_npc(hero, function(name, n) return (name == "npc_dota_crate" or name == "npc_dota_vase") and not (run.loot_crate_skip and run.loot_crate_skip[n]) end, need_r2 and 900 or 360)
+					local far_crate = nearest_npc(hero, function(name, n) return plates.interact.resource_crate(hero, n, name) and not (run.loot_crate_skip and run.loot_crate_skip[n]) end, need_r2 and 900 or 360)
 					if far_crate and (Entity.GetAbsOrigin(far_crate) - hold):Length2D() <= (hunt_reach or 2200) then
 						return plates.hit_crate(hero, far_crate)
 					end

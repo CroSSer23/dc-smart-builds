@@ -50,6 +50,7 @@ local ach_group = PAGES.group(PAGES.goals, "Achievements")
 ach_group:ForceLocalization(S.group)
 
 local ui = {}
+PAGES.ach_ui = ui
 ui.souvenirs = ach_group:Find("Farm Souvenirs") or ach_group:Switch("Farm Souvenirs", false, "\u{f06b}")
 ui.souvenirs:ForceLocalization(S.souvenirs)
 ui.souvenirs:ToolTip(__tipwrap(S.souvenirs_tip))

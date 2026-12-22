@@ -239,6 +239,7 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 			x = np.x, y = np.y, z = np.z or 0,
 			ux = fx, uy = fy,
 			dist = dist, w = (kv.w and kv.w > 0) and kv.w or 140, ew = kv.ew,
+			chain_frost = anm == "dark_carnival_lich_automaton_chain_frost_linear" or nil,
 			spd = kv.spd or 1200,
 			src_ent = npc,
 			exact_tti = exact_cast,

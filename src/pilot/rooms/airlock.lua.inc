@@ -36,7 +36,7 @@ local function airlock_step(hero)
 
 	local function is_backstage_chest(name, n, for_quest)
 		if for_quest and name ~= "npc_dota_dark_carnival_elite_chest" then return false end
-		return plates.interact.chest_available(n, name)
+		return plates.interact.chest_available(n, name, hero)
 	end
 	local function open_chest_npc(chest)
 		return plates.interact.chest(hero, chest)

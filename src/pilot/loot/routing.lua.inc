@@ -143,7 +143,7 @@ function plates.loot_low(hero, drop_r, crate_r)
 	local lskip = run.loot_crate_skip or {}
 	run.loot_crate_skip = lskip
 	local lcrate = nearest_npc(hero, function(name, n)
-		return (name == "npc_dota_crate" or name == "npc_dota_vase") and not lskip[n]
+		return plates.interact.resource_crate(hero, n, name) and not lskip[n]
 			and math.abs((Entity.GetAbsOrigin(n).z or pos.z) - pos.z) <= 280
 	end, crate_r)
 	if not lcrate then return false end

@@ -24,12 +24,16 @@ local function inventory_state(prof, v)
 		if gview then B._inv_grid_c = {key = gkey, until_t = os.clock() + 0.5, view = gview} end
 	end
 	if gview and gview.cells then
+		state.ermacor_sockets = 0
 		for _, cell in ipairs(gview.cells) do
 			if (cell.slot or 9) <= 5 then
 				local it_c = NPC.GetItemByIndex(hero, cell.slot)
-				local host = it_c and B.socket_host(Ability.GetName(it_c))
+				local nm_c = it_c and Ability.GetName(it_c)
+				local host = nm_c and B.socket_host(nm_c)
 				for _, sock in ipairs(cell.sockets or {}) do
-					if sock.empty then state.empty_sockets = state.empty_sockets + (host and 1 or 0)
+					if sock.empty then
+						state.empty_sockets = state.empty_sockets + (host and 1 or 0)
+						if host and nm_c == "item_treads_of_ermacor" then state.ermacor_sockets = state.ermacor_sockets + 1 end
 					elseif B.orb_on() and B.orb_affix(sock) then
 						state.orb_slots = state.orb_slots or {}
 						state.orb_slots[cell.slot] = true

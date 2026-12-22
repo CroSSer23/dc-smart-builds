@@ -206,8 +206,13 @@ function ext.supernova_wait(hero, t)
 	return false
 end
 
+function shared.native_minigame()
+	return run.on and run.minigame and run.native_kind and ui.enable:Get()
+		and ui.sideshows:Get() and ui.native_games:Get()
+end
+
 function side.uni_note(data)
-	if not (data and data.identifier == "dark_carnival_unicycle" and run.on and run._ui_en and ui.sideshows:Get()
+	if not (data and data.identifier == "dark_carnival_unicycle" and run.on and run._ui_en and ui.sideshows:Get() and not ui.native_games:Get()
 		and data.order == ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION and (not data.npc or data.npc == Heroes.GetLocal())) then return end
 	local t = now()
 	local w = side.uni_watch
@@ -224,7 +229,7 @@ function side.uni_block(data)
 	local w = side.uni_watch
 	local t = now()
 	return w ~= nil and w.goal ~= nil and w.tick ~= nil and t >= w.tick and t - w.tick < 0.3
-		and run.on and ui.sideshows:Get() and (not ui.uni_unstick or ui.uni_unstick:Get()) and data ~= nil
+		and run.on and ui.sideshows:Get() and not ui.native_games:Get() and (not ui.uni_unstick or ui.uni_unstick:Get()) and data ~= nil
 		and data.identifier == "dark_carnival_unicycle" and data.order == ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION
 		and t < w.until_t and not combo_held()
 		and not Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE1) and not Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE2)
@@ -238,6 +243,7 @@ function side.uni_unyield(t)
 end
 
 function side.uni_unstick(hero, t)
+	if ui.native_games:Get() then side.uni_watch = nil return false end
 	local w = side.uni_watch
 	if not w then return false end
 	if t < w.last or t - w.last > 1.4 or run.in_airlock or side.uni_done

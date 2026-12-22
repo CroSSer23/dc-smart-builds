@@ -20,12 +20,27 @@ local function chest_done(target, name)
 	return false
 end
 
-function I.chest_available(target, name)
+function I.resource_crate(hero, target, name)
+	if name ~= "npc_dota_crate" and name ~= "npc_dota_vase" then return false end
+	if not hero or not Entity.IsAlive(target) or Entity.IsDormant(target) or Entity.IsSameTeam(hero, target)
+		or NPC.IsWaitingToSpawn(target) or (Entity.GetHealth(target) or 0) <= 0
+		or NPC.HasModifier(target, "modifier_dark_carnival_teleport_then_delete") then return false end
+	local st = Enum.ModifierState
+	return not (NPC.HasState(target, st.MODIFIER_STATE_INVULNERABLE)
+		or NPC.HasState(target, st.MODIFIER_STATE_UNTARGETABLE)
+		or NPC.HasState(target, st.MODIFIER_STATE_OUT_OF_GAME)
+		or (st.MODIFIER_STATE_ATTACK_IMMUNE and NPC.HasState(target, st.MODIFIER_STATE_ATTACK_IMMUNE)))
+end
+
+function I.chest_available(target, name, hero)
 	if not name or name:find("ringmaster_box", 1, true) or name:find("mystery_box", 1, true)
 		or name:find("thinker", 1, true) or name:find("shopkeeper", 1, true) then return false end
 	if not (name:find("chest", 1, true) or name:find("treasure", 1, true) or name:find("coffer", 1, true)
 		or name:find("strongbox", 1, true) or name == "npc_dota_crate" or name == "npc_dota_vase") then return false end
 	if I.deferred(target) or (run.opened_chests and run.opened_chests[Entity.GetIndex(target)]) then return false end
+	if name == "npc_dota_crate" or name == "npc_dota_vase" then
+		return I.resource_crate(hero or Heroes.GetLocal(), target, name) and not chest_done(target, name)
+	end
 	return not NPC.HasState(target, Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME) and not chest_done(target, name)
 end
 
@@ -160,7 +175,7 @@ end
 
 function I.chest(hero, target)
 	local name = NPC.GetUnitName(target)
-	if not I.chest_available(target, name) then return false end
+	if not I.chest_available(target, name, hero) then return false end
 	local point = Entity.GetAbsOrigin(target)
 	set_task("chest")
 	if (point - Entity.GetAbsOrigin(hero)):Length2D() > 155 then
@@ -168,8 +183,7 @@ function I.chest(hero, target)
 		walk_to(point, false)
 		return true
 	end
-	if (name == "npc_dota_crate" or name == "npc_dota_vase") and not Entity.IsSameTeam(hero, target)
-		and not NPC.HasState(target, Enum.ModifierState.MODIFIER_STATE_INVULNERABLE) then
+	if name == "npc_dota_crate" or name == "npc_dota_vase" then
 		attack(target)
 		return true
 	end

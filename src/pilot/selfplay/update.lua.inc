@@ -123,15 +123,30 @@ local function selfplay_on_update_body()
 		set_task("dodge_manual")
 		return
 	end
+	if t >= (run.next_think or 0) and (not run._was_dc_dodge or os.clock() >= (run._obj_hud_next or 0)) then
+		run.hud_polled = t
+		read_hud()
+		local side_on = not run.in_airlock and ui.sideshows:Get()
+		local kind = side_on and side.detect_kind(hero)
+		run.minigame = side_on and (kind ~= nil or (run.encounter or ""):find("^bonus_") ~= nil)
+		run.native_kind = kind and kind ~= "brawl" and kind ~= "other" and kind or nil
+	end
 	if combo_held() or (ext.reason == "manual" and t < (shared.dodge_until or 0)) then
 		__require("assets.dc_grapple").cancel()
 		plates.interact.cancel()
 	elseif __require("assets.dc_grapple").busy(hero, t) then return
 	elseif run.interaction then
-		if t >= (run.next_think or 0) then read_hud() end
 		if plates.interact.wait(hero, t) then return end
 	end
 	local alive = Entity.IsAlive(hero)
+	if alive and not run.dialog and shared.native_minigame() then
+		run.wd, side.uni_watch = nil, nil
+		if t < (run.next_think or 0) then return end
+		if sideshow_step(hero, run.native_kind) then
+			run.next_think = t + 0.10
+			return
+		end
+	end
 	local globe = alive and shared.globe_active(hero)
 	local wheels = alive and not globe and shared.cog_wheels(hero, t)
 	if wheels or globe or not alive then fight.void_phase = nil end
@@ -422,9 +437,7 @@ local function selfplay_on_update_body()
 	end
 	ext.check_hopeless_solo(hero, t, spot.boss)
 	if ext.check_auto_leave(hero, t) then return end
-	read_hud()
-	run.minigame = not run.in_airlock and ui.sideshows:Get()
-		and ((run.encounter or ""):find("^bonus_") ~= nil or side.detect_kind(hero) ~= nil)
+	if run.hud_polled ~= t then read_hud() end
 	survey_optional(hero)
 	if (ui.ported_extra == nil or ui.ported_extra:Get()) and ext.supernova_wait(hero, t) then return end
 	if side.uni_unstick(hero, t) then return end

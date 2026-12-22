@@ -71,6 +71,7 @@ function M.reveal(parent, children, pred)
 end
 
 pcall(function()
+	M.start = M.group(M.main, "Quick start")
 	local nav = M.group(M.main, "Navigation")
 	nav:ForceLocalization(ru and "Быстрый доступ" or "Quick access")
 	for _, l in ipairs({

@@ -125,6 +125,7 @@ local tasks = PAGES.group(PAGES.fight, "What It Does")
 tasks:ForceLocalization(S.tasks)
 
 local ui = {}
+PAGES.bot_ui = ui
 local function switch(group, id, default, icon, title, tip)
 	local w = group:Find(id) or group:Switch(id, default, icon)
 	w:ForceLocalization(title)
@@ -196,6 +197,10 @@ do
 	ui.objectives = switch(objg, "Objectives", true, "\u{f0ae}", S.objectives, S.objectives_tip)
 	ui.optional = switch(objg, "Optional Objectives", true, "\u{f005}", S.optional, S.optional_tip)
 	ui.sideshows = switch(objg, "Sideshows", true, "\u{f630}", S.sideshows, S.sideshows_tip)
+	ui.native_games = switch(ui.sideshows:Gear("Minigame Settings"), "Umbrella Minigames", true, "\u{f11b}",
+		language_code == "ru" and "Мини-игры через Umbrella" or "Use Umbrella minigames",
+		language_code == "ru" and "Бот занимает старт и выходит за кулисы. С автонастройкой включает помощников Umbrella на время забега. В Big Top Brawl сражается бот."
+		or "Autoplay handles entry, exit and Big Top Brawl. Automatic setup enables Umbrella helpers for the run.")
 	ui.uni_unstick = switch(objg, "Unicycle Wall Detour", true, "\u{f630}", language_code == "ru" and "Велик: объезд стены" or "Unicycle: wall detour",
 		language_code == "ru" and "Если автоигра Umbrella на велике упёрлась в стену, бот на ~1 с сам уводит героя в сторону и придерживает её ордера. Выключи, чтобы велик полностью вела Umbrella"
 			or "When Umbrella's unicycle auto-play is stuck on a wall, the bot steers the hero aside for ~1 s and holds Umbrella's orders. Turn off to leave the unicycle entirely to Umbrella")
