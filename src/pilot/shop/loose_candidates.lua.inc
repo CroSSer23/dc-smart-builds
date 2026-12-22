@@ -132,11 +132,12 @@
 		if settled[B.loose_queue[i]] then table.remove(B.loose_queue, i) end
 	end
 	for idx in pairs(settled) do B.deferred_loose[idx] = nil end
+	local function queued_first(a, b)
+		if a.queued ~= b.queued then return a.queued end
+		return a.idx < b.idx
+	end
 	if #generic_affs > 1 then
-		table.sort(generic_affs, function(a, b)
-			if a.queued ~= b.queued then return a.queued end
-			return a.idx < b.idx
-		end)
+		table.sort(generic_affs, queued_first)
 	end
 
 	for _, af in ipairs(hero_affs) do
@@ -191,10 +192,7 @@
 				end
 			end
 		end
-		table.sort(unmatched, function(a, b)
-			if a.queued ~= b.queued then return a.queued end
-			return a.idx < b.idx
-		end)
+		table.sort(unmatched, queued_first)
 		for _, af in ipairs(unmatched) do
 			if placeable(af) then target_aff = af break end
 		end
@@ -209,23 +207,14 @@
 	end
 
 	if target_aff then
-		local best_sock, best_keep
-		local v = B.stats_view()
-		local prof = hero_profile(v)
 		local hint = {ability = target_aff.name, lines = {}}
-		for _, candidate in ipairs(available) do
-			if candidate.item ~= handles[target_aff.idx] then
-				local keep = B.keep_score(Ability.GetName(candidate.item), prof, v, hint)
-				local score = B.socket_score(keep, hint, candidate.sockets, candidate.sock, Ability.GetName(candidate.item), true, candidate.item)
-				if score and (not best_sock or score > best_keep) then best_sock, best_keep = candidate, score end
-			end
-		end
+		local best_item, best_sock = B.best_empty_socket(hero, gview, hint, handles[target_aff.idx])
 		if not best_sock then return end
 		local ent = B.live_affix(target_aff.idx, handles[target_aff.idx], target_aff.name)
 		local ent_ow = ent and Entity.GetOwner(ent)
 		if ent and (ent_ow == nil or ent_ow == hero) then
 			if ((B.loose_miss or {})[target_aff.idx] or 0) > 0 and selfplay_on() and not grid_open() and B.open_loose_ui("loose#" .. target_aff.idx, t) then return end
-			B.place_socket(nil, hint, ent, best_sock.item, best_sock.sock, nil, t)
+			B.place_socket(nil, hint, ent, best_item, best_sock, nil, t)
 		end
 		return
 	end
