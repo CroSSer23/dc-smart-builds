@@ -1,3 +1,37 @@
+function B.roll_price(labels)
+	local free, price, left = false, nil, nil
+	for _, t in ipairs(labels) do
+		local txt = upper(t):match("^%s*(.-)%s*$")
+		local name, n = txt:match("^(.-)%s*%(%s*(%d+)%s*%)$")
+		if (name or txt):find("FREE", 1, true) or (name or txt):find("БЕСПЛАТ", 1, true) then
+			n = tonumber(n)
+			if n == 0 or (left and n and n ~= left) then return nil end
+			free, left = true, n or left
+		elseif is_number(t) then
+			local amount = number_of(t)
+			if price and price ~= amount then return nil end
+			price = amount
+		end
+	end
+	if free and price and price > 0 then return nil end
+	return price or (free and 0 or nil), left
+end
+
+function B.read_reroll(specials)
+	local reroll = find("RerollItem")
+	if reroll and reroll:IsVisible() then
+		local blocked = reroll:HasClass("Disabled") or reroll:HasClass("OutOfRerolls")
+			or reroll:HasClass("NoRerolls") or reroll:HasClass("MaxRerolls")
+			or reroll:HasClass("Locked") or reroll:HasClass("CannotAfford")
+			or reroll:HasClass("Purchased") or reroll:HasClass("CantAfford") or reroll:HasClass("Bought")
+		local ok_en, is_en = pcall(function() return reroll.IsEnabled and reroll:IsEnabled() end)
+		if ok_en and is_en == false then blocked = true end
+		specials.reroll, specials.free_left = B.roll_price(visible_labels(reroll))
+		specials.reroll_panel = reroll
+		specials.reroll_ready = (not blocked) and (specials.reroll ~= nil)
+	end
+end
+
 local function read_specials(counts)
 	local specials = {scrolls = {}, offers = {}, crafts = {}}
 	local scrolls = find("EnchantmentScrollsContainer")
@@ -77,38 +111,13 @@ local function read_specials(counts)
 
 	B.read_lives(specials)
 
-	local reroll = find("RerollItem")
-	if reroll and reroll:IsVisible() then
-		local blocked = reroll:HasClass("Disabled") or reroll:HasClass("OutOfRerolls")
-			or reroll:HasClass("NoRerolls") or reroll:HasClass("MaxRerolls")
-			or reroll:HasClass("Locked") or reroll:HasClass("CannotAfford")
-			or reroll:HasClass("Purchased")
-		local ok_en, is_en = pcall(function() return reroll.IsEnabled and reroll:IsEnabled() end)
-		if ok_en and is_en == false then blocked = true end
-		local is_free, cost_num = false, nil
-		for _, t in ipairs(visible_labels(reroll)) do
-			local up_t = upper(t)
-			if up_t:find("FREE", 1, true) or up_t:find("БЕСПЛАТ", 1, true) then
-				is_free = true
-			elseif is_number(t) then
-				local n = number_of(t)
-				if n and n >= 0 then cost_num = n end
-			end
-		end
-		if is_free then
-			specials.reroll = 0
-		elseif cost_num ~= nil then
-			specials.reroll = cost_num
-		end
-		specials.reroll_panel = reroll
-		specials.reroll_ready = (not blocked) and (specials.reroll ~= nil)
-	end
+	B.read_reroll(specials)
 	read_craftable_specials(specials, counts)
 	return specials
 end
 
 local LEVEL_GOLD = {[1] = 260, [2] = 500, [3] = 820, [4] = 1180, [5] = 1600, [6] = 2100, [7] = 2650, [8] = 3300}
-local TIER_GOLD = {S = 3000, A = 2200, B = 1500, C = 900, D = 400}
+local TIER_GOLD = {S = 4400, A = 3400, B = 2500, C = 1900, D = 750}
 local TOOL_GOLD = {
 	item_dark_carnival_socket_tool_upgrade = 700, item_dark_carnival_socket_tool_duplicate = 900,
 	item_dark_carnival_socket_tool_extract = 150, item_dark_carnival_socket_tool_cleanse = 1000,
@@ -224,6 +233,7 @@ B = {
 		item_dagon_2 = true, item_dagon_3 = true, item_dagon_4 = true, item_dagon_5 = true,
 	},
 	SURVIVAL = {
+		item_dc_force_boots = true,
 		item_satanic = true, item_heart = true, item_skadi = true, item_black_king_bar = true,
 		item_shivas_guard = true, item_octarine_core = true, item_bloodstone = true,
 		item_assault = true, item_sange_and_yasha = true, item_kaya_and_sange = true,

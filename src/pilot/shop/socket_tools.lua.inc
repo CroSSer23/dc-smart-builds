@@ -266,9 +266,9 @@ do
 		end
 	end
 
-	function B.wr_reroll(way)
+	function B.wr_reroll(way, cost)
 		pcall(B.wr_begin, nil, nil, way == 1 and "reroll" or "reroll_retry")
-		local ok, sent = pcall(B.trigger_reroll, way)
+		local ok, sent = pcall(B.trigger_reroll, way, cost)
 		if not (ok and sent) then B.wr_end("failed") return false end
 		return true
 	end

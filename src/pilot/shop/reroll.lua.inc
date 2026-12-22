@@ -1,4 +1,10 @@
-function B.trigger_reroll(way)
+function B.trigger_reroll(way, cost)
+	if cost then
+		local now = {}
+		B.read_reroll(now)
+		if not now.reroll_ready or now.reroll ~= cost or now.free_left ~= (shop.specials and shop.specials.free_left)
+			or not B.roll_enabled(cost, gold()) then return false end
+	end
 	local panel = shop.specials and shop.specials.reroll_panel
 	if not (panel and panel:IsValid()) then
 		panel = Panorama.GetPanelByName("DotaHud", false)
