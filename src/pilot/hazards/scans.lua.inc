@@ -28,10 +28,6 @@ local function scan_casts_and_units(hero, t)
 						local ok_ch, in_ch = pcall(Ability.IsChannelling, ab)
 						if (ok_ph and in_ph) or (ok_ch and in_ch) then
 							local ok_an, anm = pcall(Ability.GetName, ab)
-							if ok_an and anm == "dark_carnival_lich_automaton_impending_gaze" then
-								if not (H.gaze_until and t < H.gaze_until) then H.gaze_until = t + 6.3 end
-								if not H.gaze_at or t < H.gaze_at - 4.4 or t > H.gaze_at + 2.1 then H.gaze_at, H.gaze_source = t + 4.3, npc end
-							end
 							local kv = ok_an and cast_spec(anm, ab)
 							if kv and register_cast_hazard(npc, idx, np, anm, kv, ok_ch and in_ch, t) then
 								cast_hit = true

@@ -167,6 +167,7 @@ local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn, for
 		D.commit, D.last_preview = nil, nil
 		return false
 	end
+	if forecast and forecast.primary and forecast.primary.chain_frost then HAZ.chain_hold = def.gt end
 	if ctx and ctx.exit_shot and ctx.exit_shot(hero, def.gt, "dc_selfplay") then
 		last_move_x, last_move_y = nil, nil
 		return true

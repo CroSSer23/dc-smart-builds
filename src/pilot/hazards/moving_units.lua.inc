@@ -160,6 +160,7 @@ function H.tick(hero)
 
 	if shared.in_airlock then
 		recent_adaptive=nil
+		H.chain_hold, H.gaze_at, H.gaze_source = nil, nil, nil
 		if next(active) ~= nil then
 			active = {}
 			for i = 1, #active_list do active_list[i] = nil end
@@ -288,15 +289,12 @@ end
 
 function H.lich_channel_unsafe(hero, t)
 	if shared.in_airlock or not hero then return false end
-	if H.gaze_until and t < H.gaze_until then return true end
+	if H.chain_hold and t >= H.chain_hold and t - H.chain_hold < 1.38 then return true end
 	local ok, p = pcall(Entity.GetAbsOrigin, hero)
-	if not (ok and p) then return false end
-	for i = 1, #active_list do
-		local h = active_list[i]
-		local an = h.ability_name
-		if an and (not h.t_exp or t < h.t_exp) then
-			if an == "dark_carnival_lich_automaton_impending_gaze" then return true end
-			if an == "dark_carnival_lich_automaton_chain_frost_linear" and h.x and h.ux and h.uy then
+	if ok and p then
+		for i = 1, #active_list do
+			local h = active_list[i]
+			if h.chain_frost and h.x and h.ux and h.uy and (not h.t_exp or t < h.t_exp) then
 				local dx, dy = p.x - h.x, p.y - h.y
 				local ahead = dx * h.ux + dy * h.uy - (h.layer == "lin" and math.max(0, t - (h.t0 or t)) * (h.spd or 0) or 0)
 				if ahead >= -120 and ahead <= math.min(2400, (h.dist or 3000) + 90)
@@ -304,7 +302,7 @@ function H.lich_channel_unsafe(hero, t)
 			end
 		end
 	end
-	return false
+	return H.gaze_at ~= nil and t >= H.gaze_at - 3.1 and t < H.gaze_at + 2.10
 end
 
 H.cov = {seen = 0, late = 0, unseen = 0, by = {}}
@@ -374,7 +372,7 @@ function H.light_handoff(t)
 end
 
 function H.reset()
-	H.gaze_until, H.gaze_at, H.gaze_source = nil, nil, nil
+	H.chain_hold, H.gaze_at, H.gaze_source = nil, nil, nil
 	H.pending_light = nil
 	H.wheel_anchors = {}
 	carriers = setmetatable({}, {__mode = "k"})
