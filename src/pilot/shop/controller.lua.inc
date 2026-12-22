@@ -122,16 +122,16 @@ do
 	ui.adaptive:ToolTip(__tipwrap(language_code == "ru"
 		and "Подстраивает покупки под сувениры, примочки и вкачанные умения: связанные предметы, упор в атаку или магию, ценность примочек основного умения. Отдельные правила для Hoodwink и сувениров вроде Raging Rotor"
 		or "Tunes purchases to held souvenirs, augments and learned skills: linked items, attack or spell focus, value of augments for the main skill. Extra rules for Hoodwink and souvenirs such as Raging Rotor"))
-	ui.kunkka_sabre = ab_menu:Find("Kunkka Echo Sabre") or ab_menu:Switch("Kunkka Echo Sabre", false, "\u{f0d0}")
-	ui.kunkka_sabre:ForceLocalization(language_code == "ru" and "Кунка: сабля с зарядом" or "Kunkka: Echo Sabre charge")
-	ui.kunkka_sabre:ToolTip(__tipwrap(language_code == "ru"
-		and "Кунка держит Echo Sabre под +1 заряд: не покупает Гарпун и Dragon Lance, выбирает маршрут Tidebringer, свиток +1 заряда ценится выше"
-		or "Kunkka keeps Echo Sabre for +1 charge: skips Harpoon and Dragon Lance, picks the Tidebringer route and values the +1 charge scroll higher"))
 	ui.item_rules = ab_menu:Find("Hero And Team Item Rules") or ab_menu:Switch("Hero And Team Item Rules", true, "\u{f0ad}")
 	ui.item_rules:ForceLocalization(language_code == "ru" and "Правила для героя и команды" or "Hero and team item rules")
 	ui.item_rules:ToolTip(__tipwrap(language_code == "ru"
 		and "Largo не берёт криты, Venomancer и Snapfire не берут MoM и Slippers, Oracle выше ценит предметы на магию, в команде не дублируются ауры союзников, сувениры оцениваются по роли героя. Выключено: без этих правил"
 		or "Largo skips crits, Venomancer and Snapfire skip MoM and Slippers, Oracle values spell items higher, no duplicate ally auras in a team, souvenirs are valued by hero role. Off: none of these rules"))
+	ui.kunkka_sabre = PAGES.moved_switch(ab_menu, ui.item_rules:Gear("Hero Rules"), "Kunkka Echo Sabre", false, "\u{f0d0}")
+	ui.kunkka_sabre:ForceLocalization(language_code == "ru" and "Кунка: сабля с зарядом" or "Kunkka: Echo Sabre charge")
+	ui.kunkka_sabre:ToolTip(__tipwrap(language_code == "ru"
+		and "Кунка держит Echo Sabre под +1 заряд: не покупает Гарпун и Dragon Lance, выбирает маршрут Tidebringer, свиток +1 заряда ценится выше"
+		or "Kunkka keeps Echo Sabre for +1 charge: skips Harpoon and Dragon Lance, picks the Tidebringer route and values the +1 charge scroll higher"))
 	ui.shop_mode = ab_menu:Find("Purchase Mode") or ab_menu:Combo("Purchase Mode", language_code == "ru" and {"Текущий", "Строго по сборке", "Адаптивный", "Выживание", "Урон", "Коллекция"} or {"Current", "Strict build", "Adaptive", "Survival", "Damage", "Collection"}, 0)
 	ui.shop_mode:Icon("\u{f07a}")
 	ui.shop_mode:ForceLocalization(language_code == "ru" and "Режим покупок" or "Purchase mode")
@@ -234,9 +234,11 @@ do
 	ui.build_history:ToolTip(__tipwrap(language_code == "ru"
 		and "Запоминает в локальном конфиге, с какими предметами герой побеждал и проигрывал на этой сложности, и слегка (до ±6%) сдвигает оценку предметов по вашим забегам. Ничего не отправляет."
 		or "Stores in the local config which items this hero won and lost with at this difficulty and nudges item scores (up to ±6%) by your own runs. Nothing is uploaded."))
-	ui.custom_guide = ab_menu:Find("Custom RU Guide Panel") or ab_menu:Switch("Custom RU Guide Panel", false, "\u{f2be}")
+	ui.custom_guide = PAGES.moved_switch(ab_menu, menu, "Custom RU Guide Panel", false, "\u{f2be}")
 	ui.custom_guide:ForceLocalization(S.guide_custom)
 	ui.custom_guide:ToolTip(__tipwrap(S.guide_custom_tip))
+	PAGES.reveal(ui.shop_mode, {ui.next_boss}, function(w) return w:Get() >= 2 end)
+	PAGES.reveal(ui.shop_mode, {ui.survivability}, function(w) return w:Get() ~= 3 end)
 
 	local dbg_menu = PAGES.group(PAGES.shop, "Shop Debug")
 	dbg_menu:ForceLocalization(language_code == "ru" and "Отладка" or "Debug")

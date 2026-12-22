@@ -57,7 +57,7 @@ function group(name, log)
 	return g
 end
 
-check("Quick start group is created before Navigation", function()
+check("Quick start is the first group and nothing repeats the tabs", function()
 	local order = {}
 	local loaders = {}
 	local env = {__loaders = loaders, Menu = {
@@ -67,13 +67,8 @@ check("Quick start group is created before Navigation", function()
 	run_chunk(region('__loaders["assets.dc_menu"] = function()', '__loaders["assets.dc_menu"] = function()', "\nreturn M\nend\n") .. "\nreturn M\nend\n", env)
 	local M = loaders["assets.dc_menu"]()
 	assert(M.start and M.start.name == "Quick start", "no Quick start panel group")
-	local qs, nav
-	for i, n in ipairs(order) do
-		if n == "Quick start" then qs = qs or i end
-		if n == "Navigation" then nav = nav or i end
-	end
-	assert(nav, "control: Navigation group missing")
-	assert(qs and qs < nav, "Quick start must come before Navigation")
+	assert(order[1] == "Quick start", "Quick start must be created first")
+	for _, n in ipairs(order) do assert(n ~= "Navigation", "links that repeat the tabs") end
 end)
 
 local function export(anchor, first, last, field)
