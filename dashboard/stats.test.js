@@ -114,3 +114,35 @@ test('config without a valid id stays as unknown and keeps its name',()=>{
   assert.equal([...e].length,40);
   assert.ok(!/[\uD800-\uDBFF]$/.test(e));
 });
+test('runs started in the same second are split by match id, re-sends and old reports merge',t=>{
+  const {createHash}=require('node:crypto');
+  const axe='npc_dota_hero_axe';
+  const base={hero:axe,started:10,first:5,difficulty:5,result:'loss',round:14,deaths:[{}],last_alive:{room:'combat_15_cogliacci',round:14}};
+  const mk=(r,at)=>({hero:axe,at,comment:'[auto] loss, round 14, deaths 1, '+axe,log:'===== RUNS dc_pilot_runs.jsonl =====\n'+JSON.stringify(r)+'\n\n'});
+  const a=parse(mk({...base,match_id:'51'},'2026-12-12T19:40:00Z')), b=parse(mk({...base,match_id:'52'},'2026-12-12T19:41:00Z'));
+  assert.notEqual(a.id,b.id);
+  assert.equal(parse(mk({...base,match_id:'51'},'2026-12-12T19:50:00Z')).id,a.id);
+  assert.equal(parse(mk(base,'2026-12-12T19:40:00Z')).id,createHash('sha256').update(JSON.stringify(['axe',10])).digest('hex'));
+  assert.equal(parse(mk({...base,match_id:'5 1'},'2026-12-12T19:40:00Z')).id,parse(mk(base,'2026-12-12T19:40:00Z')).id);
+  const d=fs.mkdtempSync(path.join(os.tmpdir(),'cp-stats-'));
+  t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
+  const put=(k,x)=>fs.writeFileSync(path.join(d,'20261212T1911'+k+'-aaaaaa.json'),JSON.stringify(x));
+  put(20,mk({...base,match_id:'51'},'2026-12-12T19:40:00Z'));
+  put(21,mk({...base,match_id:'52'},'2026-12-12T19:41:00Z'));
+  put(22,mk({...base,match_id:'51'},'2026-12-12T19:50:00Z'));
+  put(23,mk(base,'2026-12-12T18:00:00Z'));
+  put(24,mk(base,'2026-12-12T18:05:00Z'));
+  assert.deepEqual(index(d).map(x=>x.at),['2026-12-12T19:50Z','2026-12-12T19:41Z','2026-12-12T18:05Z']);
+});
+test('blank lines in the runs block keep the reported run, also behind a 1 MB history',()=>{
+  const line=JSON.stringify(run);
+  for (const runs of ['\n'+line,'\n\n'+line,line+'\n\n'+line])
+    assert.equal(parse({...doc(),log:'===== RUNS dc_pilot_runs.jsonl =====\n'+runs+'\n\nPRIVATE\n'})?.level,5,JSON.stringify(runs.slice(0,3)));
+  const old=[];
+  for (let n=0,size=0;size<1048000;n++) { const l=JSON.stringify({...run,started:run.started-1-n,difficulty:3}); old.push(l); size+=l.length+1; }
+  const late=JSON.stringify({...run,started:run.started+7,pad:'x'.repeat(8000)});
+  const x=parse({...doc(),log:'===== RUNS dc_pilot_runs.jsonl =====\n'+old.join('\n')+'\n\n'+late+'\n\n[CarnivalPilot] tail\n'});
+  assert.equal(x?.level,5);
+  assert.equal(parse({...doc(),log:'===== RUNS dc_pilot_runs.jsonl =====\n'+old.join('\n')+'\n'+late+'\n\n'})?.level,5);
+  assert.equal(parse({...doc(),log:'===== RUNS dc_pilot_runs.jsonl =====\n\n[CarnivalPilot] x\n'+line+'\n'}),undefined);
+});

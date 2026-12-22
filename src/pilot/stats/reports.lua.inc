@@ -225,6 +225,8 @@ local function enqueue(record, line, tries)
 		return
 	end
 	local id = tostring(tonumber(record.started) or 0) .. "/" .. hero:sub(15)
+	local mid = record.match_id
+	if type(mid) == "string" and #mid <= 40 and mid:match("^[%w_]+$") then id = id .. "/" .. mid end
 	local rep = {id=id, hero=hero, line=line, restored=tries~=nil, tries=tries or 0, ver=type(record.version)=="string" and record.version or nil}
 	if not ui.auto:Get() then
 		note("SKIP_AUTO_OFF", rep, nil, ru and "отключён" or "disabled")
@@ -290,8 +292,9 @@ local function send_auto(rep)
 				local ok_r, history = pcall(read_runs)
 				if ok_r and history then
 					local h = history:gsub("[\r\n]+$", "")
-					if (h:match(".*\n([^\r\n]+)") or h:match("^[^\r\n]+$")) == rep.line then runs = history
-					else runs = history .. "\n" .. rep.line end
+					if h == "" then runs = rep.line
+					elseif (h:match(".*\n([^\r\n]+)") or h:match("^[^\r\n]+$")) == rep.line then runs = h
+					else runs = h .. "\n" .. rep.line end
 				else note("RUNS_READ_ERROR", rep) end
 				local ok_l, trace = pcall(read_log)
 				if ok_l then log_text = trace or "" else note("TRACE_READ_ERROR", rep) end
