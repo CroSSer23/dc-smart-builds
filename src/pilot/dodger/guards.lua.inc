@@ -89,3 +89,95 @@ function D.returns_to_hazard(hero,p,x,y,def,filter)
 	end
 	return false
 end
+
+function D.light_entry(hero,p,sz,def,filter_fn)
+	if not sz or def.tethered then return end
+	local lx,ly=spotlight_lead(sz)
+	local a=math.atan(ly-p.y,lx-p.x)
+	local d=math.sqrt((lx-p.x)^2+(ly-p.y)^2)
+	local gap=math.sqrt((sz.x-p.x)^2+(sz.y-p.y)^2)
+	local best,score,reason
+	local function test(x,y,route)
+		local left=math.sqrt((sz.x-x)^2+(sz.y-y)^2)
+		if left>=gap-18 then return end
+		if not route then
+			local ok,line=check_walkable(p.x,p.y,x,y,p.z)
+			if not ok or not line then reason="lane";return end
+		else
+			local dest=Vector(x,y,p.z)
+			if GridNav and GridNav.IsTraversable and not GridNav.IsTraversable(dest) then reason="grid";return end
+			if World and World.GetGroundZ then
+				local z=World.GetGroundZ(x,y)
+				if z and math.abs(z-p.z)>64 then reason="height";return end
+			end
+		end
+		local turn=face_time(hero,x,y,p.z)
+		local seg=HAZ.eval_segment(p.x,p.y,x,y,def.gt,def.ms,filter_fn,turn,WHEEL_ORDER)
+		if seg.end_danger>0 or seg.imminent_mid or seg.guarded or seg.wheel_hits or seg.blast_hit
+			or seg.bounce or seg.other_hit or seg.landing or (seg.bounce_slack and seg.bounce_slack<0)
+			or (seg.pie_slack and seg.pie_slack<0) or (seg.wheel_gap and seg.wheel_gap<0) then
+			reason=seg.first_hit and seg.first_hit.label or "impact"
+			return
+		end
+		local value=gap-left+((not seg.outside_safe) and 500 or 0)-(seg.exposure or 0)*370-turn*90
+		if not best or value>score then
+			best={x=x,y=y,z=p.z,safe=not seg.outside_safe,light_route=true,
+				approach=route and "engine" or "step",t_reach=turn+math.sqrt((x-p.x)^2+(y-p.y)^2)/math.max(1,def.ms)}
+			score=value
+		end
+	end
+	for _,off in ipairs({0,0.44,-0.44,0.91,-0.91,1.22,-1.22}) do
+		local length=math.min(d,math.max(116,def.ms*0.52))
+		test(p.x+length*math.cos(a+off),p.y+length*math.sin(a+off),false)
+	end
+	if not best then
+		test(lx,ly,true)
+		if not best and (lx~=sz.x or ly~=sz.y) then test(sz.x,sz.y,true) end
+		if not best then
+			local r=math.max(32,(sz.r or 305)-math.max(98,(def.hull or 24)+74))
+			local dir=math.atan(p.y-sz.y,p.x-sz.x)
+			for i=0,7 do
+				local angle=dir+i*math.pi/4
+				test(sz.x+r*math.cos(angle),sz.y+r*math.sin(angle),true)
+			end
+		end
+	end
+	return best,reason
+end
+
+function D.boss_approach(hero,u,reach,previous)
+	local p=Entity.GetAbsOrigin(hero)
+	local dx,dy=u.x-p.x,u.y-p.y
+	local d=math.sqrt(dx*dx+dy*dy)
+	if d<=reach or D.active or D.pending or nearest_spotlight(p.x,p.y) then return end
+	local def=hero_defenses(hero)
+	local _,blocks=collect_enemies(hero,p,false,def.gt)
+	local angle=math.atan(dy,dx)
+	local length=math.min(280,d-reach+35)
+	local sign=previous and previous.npc==u.npc and previous.until_t>def.gt and previous.side or 1
+	local function route(a,step,sideways)
+		local x,y=p.x+math.cos(a)*step,p.y+math.sin(a)*step
+		if not sideways and (x-u.x)^2+(y-u.y)^2>=(d-6)^2 then return end
+		local ok,clear=check_walkable(p.x,p.y,x,y,p.z)
+		if not ok or not clear or segment_bodyblocked(p.x,p.y,x,y,def.hull,blocks) then return end
+		local seg=HAZ.eval_segment(p.x,p.y,x,y,def.gt,def.ms,nil,face_time(hero,x,y,p.z),WHEEL_ORDER)
+		if seg.imminent_mid or seg.outside_safe or seg.guarded or seg.wheel_hits or seg.blast_hit
+			or seg.bounce or seg.end_danger>0 or seg.exposure>0 then return end
+		return Vector(x,y,p.z)
+	end
+	local direct=route(angle,length)
+	if direct then return direct end
+	for _,offset in ipairs({0.52,0.95,1.25}) do
+		for _,side in ipairs({sign,-sign}) do
+			local step=math.min(length,185,d*math.cos(offset))
+			local dest=route(angle+offset*side,step)
+			if dest then return dest,{npc=u.npc,side=side,until_t=def.gt+0.45} end
+		end
+	end
+	if not (previous and previous.npc==u.npc and previous.until_t>def.gt and previous.sideways) then
+		for _,side in ipairs({sign,-sign}) do
+			local dest=route(angle+side*math.pi/2,112,true)
+			if dest then return dest,{npc=u.npc,side=side,until_t=def.gt+0.45,sideways=true} end
+		end
+	end
+end

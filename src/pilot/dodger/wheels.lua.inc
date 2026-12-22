@@ -1,4 +1,4 @@
-local WHEEL_ORDER = {lag=WHEEL_DELAY}
+local WHEEL_ORDER = {lag=WHEEL_DELAY,forecast_hold=0.55}
 local lat_cache = {t = -1, v = 0.05}
 local function auto_latency()
 	local now_c = os.clock()

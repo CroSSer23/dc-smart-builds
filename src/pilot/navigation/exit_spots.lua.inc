@@ -188,7 +188,7 @@ local function plate_spots(hero, airlock)
 	return both
 end
 
-function plates.assign_spot(hero, peers, points)
+function plates.assign_spot(hero, peers, points, claimed)
 	if #points <= 1 then return points[1] end
 	local options, assigned, used = {}, {}, {}
 	local function add_opts(u, origin)
@@ -202,7 +202,7 @@ function plates.assign_spot(hero, peers, points)
 	end
 	add_opts(hero, Entity.GetAbsOrigin(hero))
 	for _, peer in ipairs(peers) do
-		if not peer.ready and not peer.old_start and not NPC.HasModifier(peer.unit, PLATE) then add_opts(peer.unit, peer.pos) end
+		if not peer.ready and not peer.old_start and not peer.mounted and not (claimed and claimed[peer.unit]) then add_opts(peer.unit, peer.pos) end
 	end
 	table.sort(options, function(a, b)
 		if a.distance ~= b.distance then return a.distance < b.distance end

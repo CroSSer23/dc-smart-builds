@@ -233,7 +233,7 @@ check("moves, waits and Lich steps respect Roshan in manual play", function()
 	assert(issue("hero", {x = 600, y = 0}, 600, 0, "x", true, def) == false, "hold beside Roshan sent")
 	assert(issue("hero", {x = 1000, y = 0}, 600, 0, "x", false, def) == "sent", "outward step blocked")
 	assert(issue("hero", {x = 100, y = 0}, 600, 0, "x", false, {hull = 24, ms = 300}) == "sent", "autoplay step blocked")
-	local wait = between("find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)\n\tend\n\n\tif ", " then\n\t\tlocal stay = HAZ.eval_segment(")
+	local wait = between("\t\t\tif route then best_pt,t_reach=route,route.t_reach end\n\t\tend\n\tend\n\n\tif ", " then\n\t\tlocal stay = HAZ.eval_segment(")
 	local wenv = {predictive_intercept = true, q = {primary = {landing = "smash", t = 1}}, spotlight_drift = false, TIER_HEAVY = 2, def = def}
 	assert(not expr(wait, wenv), "manual play waits beside Roshan")
 	wenv.def = {}

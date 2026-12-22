@@ -81,7 +81,8 @@ function D.tick(hero, ctx)
 	local intent = (#HAZ.safe_zones() > 0 or (not rush_door and HAZ.light_handoff(def.gt))) and "light"
 		or (ctx and ctx.exit_x and "exit" or "fight")
 	if D.intent and D.intent ~= intent then
-		D.commit = nil
+		D.commit,D.volley_path,D.last_escape_step=nil,nil,nil
+		D.chain_exit,D.edge=nil,nil
 		last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
 		stall_streak.n, stall_streak.yield_until, stall_streak.yield_hazard = 0, 0, nil
 		stall_dirs, detour_side, detour_until = {}, 0, 0
@@ -370,6 +371,20 @@ function D.tick(hero, ctx)
 			q.anti_clump, q.track_tti, q.allies = track.hz.anti_clump, track.tti, allies
 		end
 	end
+	if spot_sz and (D.moving_light or q.outside_safe) and D.recentering and can_walk and not (track or q.spread)
+		and (q.danger<=0 or q.primary==spot_sz) then
+		local x,y=spotlight_lead(spot_sz)
+		local ok,straight=check_walkable(hx,hy,x,y,hz_z)
+		if ok and straight and (x-hx)^2+(y-hy)^2>24^2 then
+			local seg=HAZ.eval_segment(hx,hy,x,y,def.gt,def.ms,filter_fn,face_time(hero,x,y,hz_z),WHEEL_ORDER)
+			if not seg.outside_safe and not seg.imminent_mid and not seg.guarded and not seg.wheel_hits
+				and not seg.blast_hit and seg.end_danger==0 and seg.exposure==0 then
+				D.commit,D.state,D.last_reason=nil,"step","spotlight_track"
+				D.active=issue_dodge_move(hero,{x=x,y=y,z=hz_z,safe=true},hx,hy,D.last_reason,false,def,filter_fn,q,ctx)
+				return D.active
+			end
+		end
+	end
 	if spot_sz and ctx and ctx.lifesteal and not (track or q.outside_safe or q.spread or (D.moving_light and D.recentering))
 		and D.light_attack_ok(hero, spot_sz, hx, hy)
 		and q.danger <= 0 and not (ctx_reason == "pchan" or NPC.IsChannellingAbility(hero))
@@ -379,7 +394,11 @@ function D.tick(hero, ctx)
 		return true
 	end
 	if q.danger <= 0 and not q.outside_safe and not q.spread and not spotlight_drift then
-		if HAZ.gaze_at and not rush_door and not spot_sz and can_walk and ctx_reason == "ok"
+		if not rush_door and can_walk and not spot_sz and D.edge_window(hpos,def.gt) then
+			D.active,D.state,D.last_reason=true,"step","edge_clear"
+			return true
+		end
+		if HAZ.gaze_at and not rush_door and intent ~= "light" and can_walk and ctx_reason == "ok"
 			and D.lich_step(hero, hpos, def, ctx, filter_fn) then return true end
 		D.commit = nil
 		last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
