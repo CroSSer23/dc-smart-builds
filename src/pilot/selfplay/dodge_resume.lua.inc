@@ -4,7 +4,7 @@ function ext.dodge_step(t, issued)
 	if issued and run.anim and t < run.anim.t + run.anim.point then run.anim, run.last_shot = nil, nil end
 	run.last_move, run.swing = nil, nil
 	run.next_order = t + 0.06
-	shared.dodge_until = t + 0.06
+	shared.dodge_until, ext.reason = t + 0.06, nil
 end
 
 function ext.resume_after_dodge(t)

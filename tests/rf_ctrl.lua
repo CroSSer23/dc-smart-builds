@@ -218,5 +218,33 @@ check("with Umbrella's dodger off by choice the own dodger keeps working through
 	assert(u.own[#u.own] == true, "nobody dodges")
 end)
 
+check("the own dodger keeps running when it takes over right after a player's click", function()
+	local t, resets = 0, 0
+	local dd = {running = false}
+	function dd.reset() dd.running = false resets = resets + 1 end
+	local shared, run = {}, {_dodger = dd}
+	local ext = {custom = yes, charging = no}
+	local env = setmetatable({shared = shared, run = run, ext = ext, alive = true, globe = false, hero = "h", combo_held = no,
+		now = function() return t end}, {__index = _G})
+	fragment("function ext.dodge_step(t, issued)", "function ext.on_order(src, data)", env)
+	local gate = assert(load("local t = ...\n" .. cut("\text.custom_live = ext.custom() and alive", "\tif ext.custom_live and not run.minigame and not GameRules"), "gate", "t", env))
+	local function ticks(from, n)
+		local live = 0
+		for i = 0, n - 1 do
+			t = from + i / 30
+			gate(t)
+			if ext.custom_live then
+				live, dd.running, run._was_dc_dodge = live + 1, true, true
+				ext.dodge_step(t, true)
+			end
+		end
+		return live
+	end
+	ext.reason, shared.dodge_until = "manual", 10.55
+	assert(ticks(10.2, 6) == 0, "negative: the dodger ran while the player steers")
+	resets = 0
+	assert(ticks(10.56, 6) == 6 and resets == 0, "the dodger was switched off in the middle of its own dodge")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("rf ctrl OK")
