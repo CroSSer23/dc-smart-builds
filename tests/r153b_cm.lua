@@ -205,9 +205,9 @@ check("survival records the CM gate clock", function()
 		fragment("\t\t\tif run._is_cm then\n\t\t\t\trun.cm_gate =", "\t\t\tif flood_raw then", env, nil, "")
 		return env.run.cm_gate
 	end
-	local g = gate(20, 1500)
+	local g = gate(10, 1500)
 	assert(g and g.at == 50 and g.room == "r" and g.left == 10, "gate clock missing")
-	assert(gate(30, 1500) == nil and gate(20, 3000) == nil, "gate kept outside the window")
+	assert(gate(20, 1500) == nil and gate(10, 3000) == nil, "gate kept outside the window")
 end)
 
 check("Clone escape order with a defensive Nova follow-up", function()

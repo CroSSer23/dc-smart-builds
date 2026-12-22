@@ -180,6 +180,7 @@ local function finish_shopping(reason)
 	B.shop_finish_why = reason
 	pcall(B.history_note)
 	local sh = __require("assets.dc_shared")
+	if sh and sh.shop_work then sh.shop_work.done, sh.shop_work.completed = true, true end
 	local eid = (dialog and dialog.entindex) or (sh and sh.shop_entindex) or -1
 	Config.WriteString("dc_shared", "shop_done", tostring(eid))
 	local extra = reason and (" (" .. reason .. ")") or ""

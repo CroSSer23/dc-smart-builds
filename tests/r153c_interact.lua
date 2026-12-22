@@ -217,7 +217,7 @@ check("airlock chests use the shared interaction", function()
 	local env = {hero = "hero", plates = {interact = {
 		chest_available = function(n, name) got.avail = name return true end,
 		chest = function(h, c) got.chest = c return "started" end}}}
-	local avail, open = fragment("\tlocal function is_backstage_chest(name, n, for_quest)\n", '\tif wants("OpenEliteChest") then\n',
+	local avail, open = fragment("\tlocal function is_backstage_chest(name, n, for_quest)\n", '\tlocal required = wants("OpenEliteChest")\n',
 		env, "return is_backstage_chest, open_chest_npc")
 	assert(avail("npc_dota_dark_carnival_elite_chest", "c", true) == true and got.avail == "npc_dota_dark_carnival_elite_chest")
 	assert(avail("npc_dota_treasure_chest", "c", true) == false, "quest accepts a plain chest")

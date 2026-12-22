@@ -246,7 +246,7 @@ check("airlock and chest pass the hero into chest_available", function()
 	local attacked, begun
 	local env2 = {I = {chest_available = function(_, _, h) seen = h return true end, begin = function() begun = true return true end},
 		NPC = {GetUnitName = function() return "npc_dota_crate" end, HasState = yes}, Entity = {GetAbsOrigin = function() return vec(0, 0) end, IsSameTeam = no},
-		Enum = {ModifierState = MS}, set_task = function() end, attack = function(t) attacked = t end}
+		Enum = {ModifierState = MS}, set_task = function() end, attack = function(t) attacked = t return true end, run = {}}
 	seen = nil
 	fragment("function I.chest(hero, target)", '\treturn I.begin(hero, target, "chest")\nend', env2, '\treturn I.begin(hero, target, "chest")\nend\n')
 	assert(env2.I.chest("hero", "c") == true and seen == "hero", "chest without the hero")

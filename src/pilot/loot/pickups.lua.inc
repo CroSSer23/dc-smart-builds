@@ -198,6 +198,7 @@ local function nearest_pickup(hero, radius, opts)
 	local mp = plates.mana_frac(hero)
 	local include_phys = opts == nil or opts.include_physical ~= false
 	local coins_only = opts and opts.coins_only == true
+	local boss_sweep = opts and opts.boss_sweep == true
 	local heal_priority = opts and opts.heal_priority == true
 	local heal_only = opts and opts.heal_only == true
 	local check_path = opts and opts.check_path == true
@@ -241,12 +242,17 @@ local function nearest_pickup(hero, radius, opts)
 								log("pickup dbg", desc:sub(1, 90))
 							end
 						end
+						local site = run.chest_site
+						local fresh_drop = kind == "other" and run.in_airlock and site and t >= site.at and t - site.at <= 22
+							and t < (run.chest_loot_until or 0) and (o - site.p):Length2D() <= 440
 						local skip_kind = (kind == "hazard")
+							or (opts and opts.chest_only and kind ~= "life" and not fresh_drop)
 							or (kind == "hp" and (hp >= allow_hp_t or (not heal_only and TEAM.should_yield_hp_orb(hero, o))))
 							or (kind == "mana" and mp >= allow_mp_t)
-							or (heal_only and kind ~= "hp" and kind ~= "life" and kind ~= "rune")
-							or (kind == "other" and not rec.phys and hp >= 0.84 and mp >= 0.78 and d > 180)
-							or (coins_only and kind ~= "coin" and kind ~= "life" and kind ~= "tome" and kind ~= "affix" and kind ~= "rune" and (kind ~= "other" or not rec.phys))
+							or ((not boss_sweep) and not fresh_drop and kind == "other" and not rec.phys and hp >= 0.84 and mp >= 0.78 and d > 180)
+							or (heal_only and kind ~= "hp" and kind ~= "life" and kind ~= "rune" and not (kind == "other" and hp < 0.45 and not rec.phys))
+							or (coins_only and kind ~= "coin" and kind ~= "life" and kind ~= "tome" and kind ~= "affix" and kind ~= "rune" and (kind ~= "other" or (not rec.phys and not boss_sweep)))
+							or (coins_only and not boss_sweep and kind == "other" and hp >= 0.90 and mp >= 0.85 and not rec.phys and d > 220)
 						if not skip_kind and heal_only and safe_only and #fight.enemies(hero, o, 350) > 0 then skip_kind = true end
 						if not skip_kind and opts and opts.exit_pos and ((kind == "hp" and hp >= 0.72) or (kind == "mana" and mp >= 0.5) or (kind == "other" and hp >= 0.72 and mp >= 0.5)) then
 							local d_me_ex = (pos - opts.exit_pos):Length2D()
@@ -292,7 +298,7 @@ local function nearest_pickup(hero, radius, opts)
 									or 0
 							end
 							if rec.rune and hp < 0.85 and plates.is_regen(e) then bonus = bonus - 450 end
-							local sc = d + bonus
+							local sc = d + bonus - ((run.in_airlock and kind == "life") and 3000 or 0)
 							if sc < best_sc then
 								best_sc, pick, pick_info = sc, e, {idx = idx, phys = rec.phys, rune = rec.rune, kind = kind, pos = o, d = d}
 							end
@@ -305,3 +311,13 @@ local function nearest_pickup(hero, radius, opts)
 	return pick, pick_info
 end
 
+
+function plates.chest_drop(hero, left)
+	if not run.in_airlock or run.al_suspect or run.al_wave or run.minigame
+		or (left and left <= 15) or NPC.HasModifier(hero, PLATE)
+		or (run.objectives and run.objectives.StandOnPressurePlate == true) then return end
+	local t = now()
+	if t - (run.airlock_at or t) > 70 and t >= (run.chest_loot_until or 0) then return end
+	return nearest_pickup(hero, 2400, {fast = t < (run.chest_loot_until or 0),
+		chest_only = true, check_path = true, safe_only = true, include_physical = true})
+end

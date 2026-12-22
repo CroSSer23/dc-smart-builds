@@ -125,6 +125,13 @@ function selfplay.OnParticleUpdateEntity(data)
 	end
 end
 
+function selfplay.OnProjectile(data)
+	if data and data.isAttack and run.on and run._ui_en and run._in_mode_v
+		and not (run.in_airlock or run.minigame or fight.brawl) then
+		TEAM.ally_shot(Heroes.GetLocal(), data, now())
+	end
+end
+
 function selfplay.OnEntityCreate(entity)
 	if fight.invalidate_world then fight.invalidate_world(entity) end
 end
@@ -292,6 +299,8 @@ function selfplay.OnGameEnd()
 	run.final_transition, run.cog_chase, run.supernova, run.supernova_gate, run.crystal_wait, run.crystal_budget = nil, nil, nil, nil, nil, nil
 	run.support_next, run.cm_cycle, run.lane_watch, run.exit_side, run.peel, run.revive_target = nil, nil, nil, nil, nil, nil
 	run.shop_premature, run.shop_retry_used, run.chest_detour, run.chest_loot_until, side.uni_watch = nil, nil, nil, nil, nil
+	run.boss_pickup_cd, run.opt_open_since, run.curtain_opened_at, run.chest_site, run.chest_opened, run.bex_check_at = nil, nil, nil, nil, nil, nil
+	run.airlock_clock_seen, run.airlock_open_at, run.shop_timeout_at, run.talk_retries, run.opt_yield_until = nil, nil, nil, nil, nil
 	ext.abyss_until, ext.abyss_probe, ext.kisses_stop_until, ext.kisses_next, ext.kisses_aim = nil, nil, nil, nil, nil
 	shared.dodge_until, shared.kiting_until, shared.goal, shared.cog_until, shared.ext_armlet_t, shared.ext_toggle_at = 0, 0, nil, 0, nil, nil
 	Config.WriteString("dc_shared", "shop_done", "")

@@ -82,7 +82,8 @@ local function read_hud()
 		run.route_grid, run.bad_targets, run.nav_stick = nil, nil, nil
 		local hero = Heroes.GetLocal()
 		ext.clear_dodge()
-		run.talked, run.visits, run.talk_retries, run.shop_finishes = {}, {}, {}, {}
+		run.talked, run.visits, run.talk_retries, run.shop_finishes, run.shop_timeout_at = {}, {}, {}, {}, {}
+		run.airlock_clock_seen, run.airlock_open_at = nil, nil
 		run.talk_watch, run.airlock_at, run.backstage_since, run.plate_direct_until = nil, now(), nil, nil
 		run.talk_direct_until, run.shop_closed, run.walk_direct = nil, nil, nil
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until = nil, nil, nil, nil, nil
@@ -105,6 +106,7 @@ local function read_hud()
 		run.opened_chests, run.chest_watch, run.chest_loot_until = {}, nil, nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_skip, run.pickup_meta = nil, {}, {}, nil
 		run.loot_crate_skip, run.quest_chest_retry = nil, nil
+		run.chest_site, run.chest_opened, run.next_pickup_scan = nil, nil, 0
 		run.airlock_entry = hero and Entity.GetAbsOrigin(hero) or nil
 		run.last_al_pos = run.airlock_entry
 		if run.airlock_entry and plates.mark_entry_airlock then
@@ -120,6 +122,7 @@ local function read_hud()
 				run.airlock_entry = hpos
 				run.bad_airlocks, run.entry_airlocks, run.bad_airlock_npcs = {}, {}, {}
 				run.cur_airlock_seen, run.approach_watch, run.explore_pt = {npcs = {}, als = {}}, nil, nil
+				run.airlock_clock_seen, run.airlock_open_at, run.shop_timeout_at = nil, nil, {}
 		run.explore_steps, run.plate_settled, run.plate_recheck, run.plate_ready_cnt = 0, nil, nil, 0
 				run.plate_spot, run.plate_arrived, run.path = nil, nil, nil
 			run.nav_stick = nil
@@ -131,6 +134,7 @@ local function read_hud()
 		end
 	elseif was_airlock and not run.in_airlock then
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until = nil, nil, nil, nil, nil
+		run.airlock_clock_seen, run.airlock_open_at, run.shop_timeout_at, run.opt_open_since = nil, nil, nil, nil
 		run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
 		run.exit_min_dist, run.finale_commit_until = nil, nil
 		run.plate_unmet_since, run.shop_click_at = nil, nil
@@ -273,6 +277,9 @@ local function read_hud()
 		run.objectives = out
 	end
 	local out = run.objectives or {}
+	if run.in_airlock and out.OpenEliteChest == true and not run.chest_opened then
+		run.chest_opened, run.chest_loot_until, run.next_pickup_scan = now(), now() + 18, 0
+	end
 	if out.Survive ~= nil or out.DefeatBoss ~= nil then run.timed_stage = true end
 	if out.DefeatBoss == false then run.had_boss_obj = true end
 	if out.Survive == false then run.had_survive_obj = true end

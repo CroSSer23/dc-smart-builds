@@ -177,6 +177,9 @@ function I.chest(hero, target)
 	local name = NPC.GetUnitName(target)
 	if not I.chest_available(target, name, hero) then return false end
 	local point = Entity.GetAbsOrigin(target)
+	if run.in_airlock and name == ELITE_CHEST then
+		run.chest_site = {p = point, at = now()}
+	end
 	set_task("chest")
 	if (point - Entity.GetAbsOrigin(hero)):Length2D() > 155 then
 		if not plates.watch_approach(hero, target, name) then return false end
@@ -184,8 +187,7 @@ function I.chest(hero, target)
 		return true
 	end
 	if name == "npc_dota_crate" or name == "npc_dota_vase" then
-		attack(target)
-		return true
+		return attack(target)
 	end
 	return I.begin(hero, target, "chest")
 end

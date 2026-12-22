@@ -137,7 +137,10 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		and not (exit_rush or door_left or goal or run.guard_zone or fight.brawl or shared.dc_dodger_pending)
 		and spot.drain_target(hero, units, t)
 	if drain then finish = drain end
-	local target = finish or target_in_range(hero, units, hx, hy, range, pos.z, goal or exit_rush)
+	local shot_time = not (exit_rush or door_left or run.guard_zone or run.minigame or fight.brawl or wants("DefeatBoss")
+		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or (goal and (pull or 0) >= 1.4)
+		or run.swing or run._is_bex or run.snap_physical or run._is_sniper or run.survive_boss) and t or nil
+	local target = finish or target_in_range(hero, units, hx, hy, range, pos.z, goal or exit_rush, shot_time)
 	local boss_tgt, boss_chase, target_ir = nil, nil, target
 	do
 		local boss_sc = math.huge
@@ -294,6 +297,15 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			snap_in_range = snap or nil, snap_shot = (snap and (mcp or 2) < 0.10) or nil})
 	end
 
+	if run._is_largo and fight.largo_active(hero) then
+		run.swing, run.anim, run.last_shot = nil, nil, nil
+		if run.last_move and run.last_move.attack_target then run.last_move = nil end
+		if fight_step(hero, units, false, true, {kiting = exit_rush or close_melee > 0, no_dash = true, exit_rush = exit_rush}) then return true end
+		local teth_l = Enum.ModifierState.MODIFIER_STATE_TETHERED
+		if is_rooted or (teth_l and NPC.HasState(hero, teth_l)) or NPC.IsStunned(hero) then return true end
+		if exit_rush and goal then set_task("to_exit") walk_to(goal) return true end
+		return spot.largo_position(hero, units, pos, goal, anchor, t, hp)
+	end
 	local spa, point = attack_interval(hero), attack_point(hero)
 	local anim, swing = run.anim, run.swing
 	local swinging = anim and t < anim.t + anim.point + 0.03

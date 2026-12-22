@@ -37,7 +37,7 @@ assert(team.regroup(hero, pt(0, 0), pt(0, 4000), 60, "combat_3", 10.6) == nil, "
 local calls = {}
 local regroup_env = {
 	run = {}, free_wave = true, push_goal = nil, is_boss_stage = false, is_brawl = false, open = false,
-	spot = {}, fight = {lc_duel_live = no}, carrying_crystal = no, hold_exit = pt(0, 4000), hero = hero, pos = pt(0, 0),
+	spot = {}, fight = {lc_duel_live = no}, carrying_crystal = no, hold_exit = pt(0, 4000), wave_exit = pt(0, 4000), hold_left = 50, hero = hero, pos = pt(0, 0),
 	wants = function(o) return o == "Survive" end, phase_left = function() return 50 end, now = function() return 5 end,
 	TEAM = {regroup = function(_, _, exit, left) calls.regroup = {exit, left} return pt(2500, 0) end},
 	set_task = function(k) calls.task = k end, units = {},

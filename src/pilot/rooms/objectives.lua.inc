@@ -1,9 +1,9 @@
-	if not hold and not exit_priority and ui.optional:Get() and wants("Survive") and optional_step(hero) then return true end
+	if not unsafe_loot and not hold and not exit_priority and ui.optional:Get() and wants("Survive") and optional_safe(hero) and optional_step(hero) then return true end
 	local is_brawl = (run.encounter == "bonus_player_battle") and not open
 		and not run.brawl_done and not side.brawl_done
 		and (run.brawl_state ~= nil and run.brawl_state.started == true and not run.brawl_state.done)
 	local push_goal = corridor_goal
-	if not is_brawl and not push_goal and ui.objectives:Get() and not wants("Survive") and not wants("DefeatBoss") then
+	if not is_brawl and not is_bonus_closed and not push_goal and ui.objectives:Get() and not wants("Survive") and not wants("DefeatBoss") then
 		push_goal = (open and run.arrow) or hint_spot(hero) or (not run.timed_stage and exit_spot(hero)) or nil
 	end
 	local enc_l = (run.encounter or ""):lower()
@@ -11,25 +11,65 @@
 		or enc_l:find("automaton", 1, true) ~= nil or enc_l:find("puppet", 1, true) ~= nil
 		or enc_l:find("finale", 1, true) ~= nil or enc_l:find("ringmaster", 1, true) ~= nil
 		or enc_l:find("king", 1, true) ~= nil
+		or enc_l:find("combat_14", 1, true) ~= nil or enc_l:find("combat_15", 1, true) ~= nil or enc_l:find("combat_16", 1, true) ~= nil
+		or ((shared.round_num or 0) >= 14)
 	local live_boss, live_boss_pos, live_boss_inv = nil, nil, false
 	if not open and not run.boss_killed then
 		live_boss, live_boss_pos, live_boss_inv = spot.find_any_boss(hero, pos)
 	end
-	local is_boss_stage = (not open and not run.boss_killed)
-		and (wants("DefeatBoss") or run.had_boss_obj or spot.boss ~= nil or live_boss ~= nil or is_boss_enc)
+	local is_survive_wave = wants("Survive") and not wants("DefeatBoss")
+	local is_boss_stage = (not open and not run.boss_killed and not is_survive_wave)
+		and (wants("DefeatBoss") or run.had_boss_obj
+			or (spot.boss ~= nil and spot.is_stage_boss(spot.boss))
+			or (live_boss ~= nil and spot.is_stage_boss(live_boss))
+			or is_boss_enc)
 	if is_boss_stage then
+		local t_bp = now()
 		local hp_low = hp_frac(hero)
-		if (not exit_priority or run.survive_boss) and hp_low < 0.46 then
-			local hdrop, hinfo = nearest_pickup(hero, 2400, {fast = true, safe_only = true, heal_priority = true, heal_only = true, hp_thresh = 0.62, include_physical = true})
-			if hdrop and hinfo then
-				local in_spot_ok = (not spot.active) or spot.point_inside(hinfo.pos.x, hinfo.pos.y, 44)
-				local hugs = fight.enemies(hero, pos, 280)
-				if in_spot_ok and #hugs == 0 then
-					if ui.fight:Get() then
-						local poke_h = fight.enemies(hero, pos, 1100)
-						if #poke_h > 0 then fight_step(hero, poke_h, true, true, {kiting = true, max_cp = 0.16}) end
+		if hp_low < 0.46 and t_bp >= (run.boss_pickup_cd or 0) then
+			local near_foes = fight.enemies(hero, pos, 580)
+			local close_danger = false
+			local already_orb = run.pickup_watch ~= nil and hp_low < 0.30
+			local mob_cut = already_orb and 205 or 340
+			local boss_cut = already_orb and 440 or 560
+			for _, u in ipairs(near_foes) do
+				local ud = fight.dist(pos.x, pos.y, u.x, u.y)
+				if (u.big and ud < boss_cut) or ud < mob_cut then
+					close_danger = true
+					break
+				end
+			end
+			if close_danger then
+				run.boss_pickup_cd = t_bp + 2.2
+			else
+				local pick_r = (hp_low < 0.30 and #near_foes == 0) and 1700 or 1250
+				local hdrop, hinfo = nearest_pickup(hero, pick_r, {fast = true, safe_only = true, heal_priority = true, heal_only = true, hp_thresh = 0.62, include_physical = true})
+				if hdrop and hinfo then
+					local in_spot_ok = (not spot.active) or spot.point_inside(hinfo.pos.x, hinfo.pos.y, 44)
+					local path_clear = true
+					local sx, sy = hinfo.pos.x - pos.x, hinfo.pos.y - pos.y
+					local slen2 = sx * sx + sy * sy
+					if slen2 > 100 then
+						for _, u in ipairs(fight.enemies(hero, pos, pick_r + 300)) do
+							if u.big then
+								local proj = ((u.x - pos.x) * sx + (u.y - pos.y) * sy) / slen2
+								if proj > 0.05 and proj < 0.95 then
+									local cx, cy = pos.x + sx * proj, pos.y + sy * proj
+									if fight.dist(u.x, u.y, cx, cy) < 460 then
+										path_clear = false
+										break
+									end
+								end
+							end
+						end
 					end
-					if plates.approach_pickup(hero, hdrop, hinfo, 3.2) then return true end
+					if in_spot_ok and path_clear then
+						if ui.fight:Get() then
+							local poke_h = fight.enemies(hero, pos, 1100)
+							if #poke_h > 0 then fight_step(hero, poke_h, true, true, {kiting = true, max_cp = 0.16}) end
+						end
+						if plates.approach_pickup(hero, hdrop, hinfo, 3.2) then return true end
+					end
 				end
 			end
 		end
@@ -40,7 +80,7 @@
 		local mcrate = nearest_npc(hero, function(name, n)
 			return plates.interact.resource_crate(hero, n, name) and not (run.loot_crate_skip and run.loot_crate_skip[n])
 		end, 450)
-		if mcrate then return plates.hit_crate(hero, mcrate) end
+		if mcrate and ext.can_break_crate(hero, is_boss_stage) then return plates.hit_crate(hero, mcrate) end
 	end
 	if ui.fight:Get() then
 		local radius = (is_boss_stage or is_brawl) and 3400 or 1400
@@ -80,8 +120,8 @@
 		run.team_goal = nil
 		if free_wave and not (push_goal or is_boss_stage or is_brawl or open or run.minigame
 			or run.in_airlock or run.guard_zone or run.survive_boss or fight.lc_duel_live(hero, now()) or carrying_crystal(hero))
-			and hold_exit and wants("Survive") then
-			run.team_goal = TEAM.regroup(hero, pos, hold_exit, phase_left(), run.encounter, now())
+			and wave_exit and wants("Survive") then
+			run.team_goal = TEAM.regroup(hero, pos, wave_exit, hold_left, run.encounter, now())
 			if run.team_goal then
 				set_task("regroup")
 				if #units == 0 then
@@ -134,33 +174,46 @@
 		end
 		return true
 	end
-	if ui.objectives:Get() and wants("OpenEliteChest") then
-		local chest = nearest_npc(hero, function(name, n)
-			return name == "npc_dota_dark_carnival_elite_chest" and plates.interact.chest_available(n, name)
-		end)
-		if chest and plates.interact.chest(hero, chest) then return true end
+	if run.survive_boss and hold and not open then
+		local aim = hold_left and hold_left <= 6 and hold_exit or hold
+		set_task("to_exit")
+		if (aim - pos):Length2D() > 145 then walk_to(aim, false) end
+		return true
 	end
 	local quiet_no_enemies = #fight.enemies(hero, pos, 3200) == 0
 	local enc_low = (run.encounter or ""):lower()
 	local bonus_done = run.brawl_done or side.brawl_done or side.mbox_done or side.cannon_done or side.globe_done or side.uni_done or side.rope_done
-	local pads_allowed = wants("StandOnPressurePlate") or not wants("DefeatBoss")
-	local may_have_start_pads = pads_allowed and (not bonus_done) and (not is_brawl) and (is_boss_stage or wants("StandOnPressurePlate")
-		or enc_low:find("^bonus_") ~= nil or enc_low:find("finale", 1, true) ~= nil
-		or enc_low:find("stage_3", 1, true) ~= nil or enc_low:find("act2_3", 1, true) ~= nil)
-	if pads_allowed and (not is_boss_stage or open or quiet_no_enemies) and ui.objectives:Get() and (not wants("Survive") or (hold_left and hold_left <= 4)) then
+	local pads_allowed = open or wants("StandOnPressurePlate") or (not wants("DefeatBoss") and not is_boss_stage and not is_boss_enc)
+	local may_have_start_pads = pads_allowed and (not open) and (not bonus_done) and (not is_brawl) and (wants("StandOnPressurePlate")
+		or enc_low:find("^bonus_") ~= nil
+		or enc_low:find("stage_3", 1, true) ~= nil or enc_low:find("act2_3", 1, true) ~= nil
+		or enc_low:find("holdout", 1, true) ~= nil)
+	if pads_allowed and ui.objectives:Get() and (not wants("Survive") or (hold_left and hold_left <= 4)) then
 		local _, rpeers, team_c = plates.ally_info(hero)
-		if #rpeers > 0 and (open or (not bonus_done and not is_brawl)) then
+		local valid_rpeers = rpeers
+		if not open and not wants("StandOnPressurePlate") and #rpeers > 0 then
+			local stage_age = now() - (run.stage_start_at or 0)
+			if stage_age < 8.0 and run.stage_start_pos then
+				valid_rpeers = {}
+				for _, rp in ipairs(rpeers) do
+					if (rp.pos - run.stage_start_pos):Length2D() > 850 then
+						valid_rpeers[#valid_rpeers + 1] = rp
+					end
+				end
+			end
+		end
+		if #valid_rpeers > 0 and (open or (not bonus_done and not is_brawl)) then
 			if open then
-				local rp_d = (rpeers[1].pos - pos):Length2D()
+				local rp_d = (valid_rpeers[1].pos - pos):Length2D()
 				if rp_d > 520 then
 					set_task("backstage")
-					walk_to(rpeers[1].pos, false)
+					walk_to(valid_rpeers[1].pos, false)
 					return true
 				end
-				if stand_on_plate(hero, rpeers[1].pos, 520) then return true end
+				if stand_on_plate(hero, valid_rpeers[1].pos, 520) then return true end
 			else
 				if stand_on_plate(hero) then return true end
-				if sready.step(hero, "plate", rpeers[1].pos, {rect_ok = true, quad_ok = true}) then return true end
+				if sready.step(hero, "plate", valid_rpeers[1].pos, {rect_ok = true, quad_ok = true}) then return true end
 			end
 		elseif quiet_no_enemies and not open and not bonus_done and not is_brawl then
 			local team_ahead = team_c and (team_c - pos):Length2D() > 500
@@ -174,6 +227,12 @@
 			end
 			if sready.step(hero, "plate", team_c, {strict = true, rect_ok = true, quad_ok = may_have_start_pads}) then return true end
 		end
+	end
+	if ui.objectives:Get() and wants("OpenEliteChest") then
+		local chest = nearest_npc(hero, function(name, n)
+			return name == "npc_dota_dark_carnival_elite_chest" and plates.interact.chest_available(n, name)
+		end)
+		if chest and plates.interact.chest(hero, chest) then return true end
 	end
 	if ui.fight:Get() and not is_boss_stage and not is_brawl and not hold and not spot.active and quiet_no_enemies
 		and (hp_frac(hero) < 0.45 or plates.mana_frac(hero) < 0.25) and plates.loot_low(hero, 950, 900) then

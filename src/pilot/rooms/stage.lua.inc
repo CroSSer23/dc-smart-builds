@@ -1,9 +1,9 @@
 local function stage_step(hero)
 	local pos = Entity.GetAbsOrigin(hero)
 	if not run.safe then run.safe = pos end
-	local ch_foes = ui.fight:Get() and fight.enemies(hero, pos, 520) or {}
-	if __hero_channel_like(hero)
-		and (not run.channel_wait or optional_safe(hero)) and not spot.active and not backstage_open() and hp_frac(hero) >= 0.24 and #ch_foes < 6 then
+	local unsafe_loot = ext.loot_unsafe(hero, fight.enemies(hero, pos, 650))
+	if __hero_channel_like(hero) and not spot.active and not backstage_open() and hp_frac(hero) >= 0.24
+		and (not ui.fight:Get() or #fight.enemies(hero, pos, 520) < 6) then
 		set_task("optional", "channel")
 		return true
 	end
@@ -90,6 +90,15 @@ local function stage_step(hero)
 	end
 	local roshan, roshan_pos, roshan_dist = plates.find_roshan(hero)
 	local roshan_live = roshan_pos ~= nil
+	if not open then run.opt_open_since = nil end
+	if open and not roshan_live and not run.in_vestibule and not run.backstage_since
+		and (not run.opt_open_since or now() - run.opt_open_since < 6)
+		and (not phase_left() or phase_left() <= 0 or phase_left() > 8) and ui.optional:Get()
+		and (carrying_crystal(hero) or spot.escort_active(hero) ~= nil)
+		and optional_safe(hero) and optional_step(hero) then
+		if not run.opt_open_since then run.opt_open_since = now() end
+		return true
+	end
 	local want_exit = ui.objectives:Get() and (open or roshan_live)
 		and (roshan_live or wants("GetBackstage") or run.backstage_open or run.boss_killed
 			or run.objectives.Survive == true or run.objectives.DefeatBoss == true or run.arrow ~= nil)
@@ -102,31 +111,31 @@ local function stage_step(hero)
 		if fleft and fleft <= 0 and not roshan_live then fleft = nil end
 		local finale_phase = (fleft and fleft > 0) and (fleft > 20 and 1 or (fleft > 8 and 2 or 3)) or (roshan_live and 2 or 1)
 		if finale_phase == 3 and fight.dist(pos.x, pos.y, exit_goal.x, exit_goal.y) <= 360 then run.finale_commit_until = t_now + 1.3 end
-		run.gate_open_at = open and (run.gate_open_at or t_now) or nil
-		if open and not roshan_live and finale_phase ~= 3 and t_now - run.gate_open_at < 6 and hp_frac(hero) >= 0.30
-			and ui.optional:Get() and plates.escort_live(hero) then
-			local g_units = fight.enemies(hero, pos, 650)
-			if crowd_weight(hero, g_units, 650) <= engage_limit(hero, hp_frac(hero)) and optional_step(hero) then return true end
-		end
-		local boss_just_died = (not roshan_live) and (run.boss_killed or run.objectives.DefeatBoss == true)
+		local enc_c = (run.encounter or ""):lower()
+		local is_boss_room_now = run.boss_killed or run.objectives.DefeatBoss == true or run.had_boss_obj
+			or enc_c:find("automaton", 1, true) ~= nil or enc_c:find("boss", 1, true) ~= nil
+			or enc_c:find("cogliacci", 1, true) ~= nil or enc_c:find("ringmaster", 1, true) ~= nil
+			or enc_c:find("puppet", 1, true) ~= nil
+		local boss_just_died = (not roshan_live) and is_boss_room_now
 			and (ui.boss_coins and ui.boss_coins:Get())
 		if boss_just_died and not run.boss_killed_at then run.boss_killed_at = t_now end
 		local greedy = run.greedy_until ~= 0 and ui.fight:Get() and ui.fight_style and ui.fight_style:Get() == 2
 		local exit_time = (greedy or boss_just_died) and plates.travel_time(hero, pos, exit_goal) or math.huge
 		local can_delay = (fleft and fleft > exit_time + 6) or (not fleft and t_now - (run.arrow and run.arrow_at or t_now) < 8)
-		if can_delay and boss_just_died and finale_phase ~= 3 and (t_now - (run.boss_killed_at or t_now)) < 9.5 and hp_frac(hero) > 0.25 then
-			local b_coin, b_info = nearest_pickup(hero, 2200, {fast = true, coins_only = true, safe_only = true, include_physical = true})
+		if boss_just_died and not run.backstage_since and run.objectives.GetBackstage ~= true
+			and (exit_goal - pos):Length2D() > 420 and finale_phase ~= 3 and (t_now - (run.boss_killed_at or t_now)) < 10 and hp_frac(hero) > 0.25 then
+			local sweep_r = (fleft == nil or fleft > 14) and 3000 or 1400
+			local b_coin, b_info = nearest_pickup(hero, sweep_r, {fast = true, coins_only = true, boss_sweep = true, check_path = true, safe_only = true, include_physical = true})
 			local in_spot_ok = (not spot.active) or (b_info and spot.point_inside(b_info.pos.x, b_info.pos.y, 44))
-			if b_coin and b_info and in_spot_ok
-				and (not fleft or fleft > plates.travel_time(hero, pos, b_info.pos) + plates.travel_time(hero, b_info.pos, exit_goal) + 5) then
+			if b_coin and b_info and in_spot_ok then
 				local near_threat = fight.enemies(hero, pos, 420)
-				if #near_threat == 0 or (hp_frac(hero) > 0.50 and crowd_weight(hero, near_threat, 420) <= engage_limit(hero, hp_frac(hero))) then
-					if plates.approach_pickup(hero, b_coin, b_info, 3.2) then
+				if #near_threat == 0 or hp_frac(hero) > 0.50 then
+					if plates.approach_pickup(hero, b_coin, b_info, 3.6) then
 						return true
 					end
 				end
-			elseif (t_now - (run.boss_killed_at or t_now)) < 0.85 and run.last_boss_pos
-				and (run.last_boss_pos - pos):Length2D() < 850 and #fight.enemies(hero, pos, 500) == 0 then
+			elseif (t_now - (run.boss_killed_at or t_now)) < 1.35 and run.last_boss_pos
+				and (run.last_boss_pos - pos):Length2D() < 1400 and #fight.enemies(hero, pos, 500) == 0 then
 				run.next_pickup_scan = 0
 				set_task("pickup")
 				return true
@@ -220,6 +229,7 @@ local function stage_step(hero)
 			run.exit_route, run.progress, run.door_side_t = nil, nil, nil
 			run.rush_commit_until, run.rush_blk_at = nil, nil
 			run.exit_min_dist, run.finale_commit_until = nil, nil
+			run.opt_open_since = nil
 			if plates.clear_nav_cache then plates.clear_nav_cache() end
 			shared.kiting_until = 0
 			log("gate OPEN -> rushing exit", string.format("%.0f,%.0f (d=%.0f)", exit_goal.x, exit_goal.y, (exit_goal - pos):Length2D()))

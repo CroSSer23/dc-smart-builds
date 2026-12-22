@@ -173,6 +173,7 @@ local function on_event(name, data)
 		run.obj_done, run.outpost_abort_at, run.op_target, run.op_tries = nil, nil, nil, nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_skip, run.pickup_meta = nil, {}, {}, nil
 		run.stage_start_at = now()
+		run.curtain_opened_at = run.stage_start_at
 		run.stage_start_pos = hero and Entity.GetAbsOrigin(hero) or run.stage_start_pos
 		if run.stage_start_pos and plates.is_old_point and plates.is_old_point(run.stage_start_pos, 650) then
 			run.stage_teleported = false

@@ -49,6 +49,29 @@
 	else
 		ext.stuck_pos = nil
 	end
+	if run._is_bex and ui.fight:Get() and t >= (run.bex_mobile_next or 0)
+		and not (run.in_airlock or run.minigame or run.dialog or run.interaction or run.swing
+			or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending)
+		and Entity.IsAlive(hero) and not hero_restricted(hero) then
+		run.bex_mobile_next = t + 0.09
+		local rush = run.task == "to_exit" or run.task == "backstage" or backstage_open()
+		local left = rush and phase_left()
+		if (not left or left > 1.3) and fight.bex_mass_active(hero) and not fight.busy(hero) then
+			local units = fight.enemies(hero, Entity.GetAbsOrigin(hero), 1180 + (NPC.GetCastRangeBonus(hero) or 0))
+			local ctx = fight.context(hero, units, units[1], TAG, false)
+			ctx.exit_rush, ctx.breakout, ctx.kiting = rush, run.task == "breakout", run.task == "kite"
+			ctx.pressure = run.pressure and run.pressure.room == run.encounter and t < (run.pressure.until_t or 0)
+			ctx.danger_fn = shared.danger_at
+			if rush or ctx.breakout then ctx.max_cast_point = 0.36 end
+			local sent, cp = fight.bex_step(hero, ctx)
+			if sent == "cast" then
+				ext.pt_on_cast(hero, cp or 0)
+				run.next_order, run.last_move = t + math.max(0.10, (cp or 0.2) + 0.08), nil
+				log("bex mobile", ctx.cast_name or "", tostring(run.task))
+				return
+			end
+		end
+	end
 	local c0 = os.clock()
 	if t >= (run.next_ground or 0) then
 		run.next_ground = t + 0.3
@@ -60,20 +83,21 @@
 	end
 	local enc_now = (run.encounter or ""):lower()
 	if Entity.IsAlive(hero) and not hero_restricted(hero) and not run.dialog
-		and not sready.has_ready_mod(hero)
+		and not sready.has_ready_mod(hero) and not ext.busy_at_rest(hero, t)
 		and not NPC.HasModifier(hero, "modifier_dark_carnival_mystery_box_in_box")
 		and not __hero_channel_like(hero)
 		and not (run.task == "sideshow" and tostring(run.detail):sub(1, 7) == "mystery")
 		and not enc_now:find("tight_rope", 1, true) and not enc_now:find("rope", 1, true)
+		and not NPC.HasModifier(hero, ROPE_WALKING) and not NPC.HasModifier(hero, ROPE_READY)
 		and run.task ~= "hold" and run.task ~= "spotlight_in" and run.task ~= "dodge_manual" and run.task ~= "dodge_ext" then
 		local hpos = Entity.GetAbsOrigin(hero)
-		local moving = NPC.IsRunning(hero) or fight.busy(hero) or ext.busy_at_rest(hero, t)
-			or ((run.task == "fight" or run.task == "optional" or run.task == "kite" or run.task == "evade" or run.task == "breakout" or run.task == "retreat") and ((run.anim and t >= run.anim.t and t - run.anim.t < 1) or NPC.IsAttacking(hero)))
+		local moving = NPC.IsAttacking(hero) or fight.busy(hero)
 		local wd = run.wd
-		if moving or not wd or (hpos - wd.pos):Length2D() > 55 then
-			run.wd = {pos = hpos, since = t, nudged = 0}
+		if moving or not wd or t < wd.since or wd.stage ~= run.stage_start_at or (hpos - wd.pos):Length2D() > 55 then
+			run.wd = {pos = hpos, since = t, nudged = 0, stage = run.stage_start_at}
 		elseif t - wd.since > 6.5 and t - (wd.last_reset or 0) > 6.0 then
 			wd.last_reset = t
+			run.nav_stick, run.path_estimate, run.walk_detour = nil, nil, nil
 			wd.nudged = (wd.nudged or 0) + 1
 			ext.clear_dodge()
 			run.last_move, run.path, run.mv, run.progress = nil, nil, nil, nil

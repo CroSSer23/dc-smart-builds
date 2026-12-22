@@ -34,6 +34,8 @@ function ext.reset()
 	ext.foreign_t, ext.manual_last, ext.manual_since, ext.break_last, ext.break_n = nil, nil, nil, nil, nil
 	ext.other_yield, ext.uni_yield = nil, nil
 	ext.dodge_ids = {}
+	run.bex_mobile_next = nil
+	shared.shop_work = nil
 	shared.dodge_until = 0
 end
 

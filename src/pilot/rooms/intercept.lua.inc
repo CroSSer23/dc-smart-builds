@@ -100,7 +100,7 @@ function ext.axe_wave_box(hero, pos, units, t)
 	else
 		set_task("hold", "wave box")
 		if NPC.IsRunning(hero) and not best.stopped then
-			best.stopped = order(ORDER.DOTA_UNIT_ORDER_HOLD_POSITION) == true
+			best.stopped = order(ORDER.DOTA_UNIT_ORDER_HOLD_POSITION) ~= false
 			if best.stopped then run.last_move = nil end
 		end
 	end

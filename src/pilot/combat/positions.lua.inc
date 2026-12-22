@@ -297,11 +297,11 @@ function spot.drain_target(hero, units, t)
 	end
 end
 
-local function target_in_range(hero, units, hx, hy, range, z, no_box)
+local function target_in_range(hero, units, hx, hy, range, z, no_box, shot_time)
 	if not PILOT.loaded(hero) then return end
 	local t = now()
 	local tm = PILOT.team(hero, hx, hy, t)
-	local preferred = not fight.brawl and #tm.list > 0 and TEAM.priority_target(units)
+	local preferred = not fight.brawl and #tm.list > 0 and TEAM.priority_target(units, shot_time)
 	local ranged = NPC.IsRanged(hero)
 	local origin = z and Vector(hx, hy, z) or nil
 	local boss_on, has_real = wants("DefeatBoss"), false
@@ -343,6 +343,7 @@ local function target_in_range(hero, units, hx, hy, range, z, no_box)
 			local dps, reach, support = PILOT.pressure(tm, u, d, t)
 			local score = PILOT.rank(tm, u, d, dps, reach, support, t, boss_on)
 			if preferred == u then score = score + 0.18 end
+			if shot_time and #units > 1 and TEAM.covered(u, shot_time) and TEAM.target_score(u) < 550 then score = score - 0.5 end
 			if run.snap_physical and run.snap_target == u.npc and not u.decoy and run.last_shot and t - run.last_shot >= 0 and t - run.last_shot < 0.85 then score = score + 0.9 end
 			if box_ok and u == box then score = 1e9 end
 			if u.name == "npc_dota_creature_bonus_chicken" and ui.chicken and ui.chicken:Get() and not (fight.brawl or boss_on or run.survive_boss)
@@ -357,3 +358,115 @@ local function target_in_range(hero, units, hx, hy, range, z, no_box)
 	return best
 end
 
+
+function spot.largo_position(hero, units, pos, goal, anchor, t, hp, defending)
+	local hx, hy, z = pos.x, pos.y, pos.z
+	local team = fight.largo_support(hero, t)
+	local link = not (goal or defending) and team.link or nil
+	local lead = fight.nearest(hx, hy, units) or link
+	if not lead or (#units == 0 and (not link or link.d <= 525)) then return false end
+	local watch = run.largo_walk
+	if not watch or watch.defending ~= defending or watch.hero ~= hero or t < watch.last or t - watch.last > 0.85 or watch.stage ~= run.encounter then
+		watch = {hero = hero, last = t, stage = run.encounter, bad = {}, defending = defending}
+		run.largo_walk = watch
+	end
+	watch.last = t
+	local function safe(x, y)
+		return (not spot.active or spot.point_inside(x, y, 35)) and spot.point_hazard(x, y, t) < 0.8
+	end
+	local danger = not safe(hx, hy)
+	if not danger and t < (watch.retry or 0) then return not defending end
+	local dest = watch.dest
+	if dest then
+		local left = fight.dist(hx, hy, dest.x, dest.y)
+		if left < 56 or not safe(dest.x, dest.y) or not run.last_move or run.last_move.sent_t ~= watch.sent then
+			watch.dest = nil
+		elseif left < watch.left - 30 then
+			watch.left, watch.progress = left, t
+		elseif t - watch.progress >= 0.44 then
+			watch.bad[#watch.bad + 1] = {a = math.atan(dest.y - hy, dest.x - hx), stop = t + 1.45}
+			watch.dest, run.last_move = nil, nil
+		end
+	end
+	if not danger and watch.dest and t - watch.sent < 0.44 and not team.urgent then return true end
+	for i = #watch.bad, 1, -1 do if t >= watch.bad[i].stop then table.remove(watch.bad, i) end end
+	local function score(x, y)
+		local risk = spot.point_hazard(x, y, t)
+		if risk >= 0.8 then return math.huge end
+		local cost = risk * 1400
+		local closest = 1500
+		for _, u in ipairs(units) do
+			local d = fight.dist(x, y, u.x + (u.vx or 0) * 0.22, u.y + (u.vy or 0) * 0.22)
+			closest = math.min(closest, d)
+			local gap = (u.ranged and 235 or math.max(300, math.min(480, (u.reach or 150) + 135))) + (hp < 0.5 and 90 or 0)
+			if u.name == "npc_dota_lich_automaton" then gap = hp < 0.5 and 570 or 485 end
+			cost = cost + math.max(0, gap - d) * 1.6
+		end
+		if hp >= 0.5 then cost = cost + math.max(0, closest - 510) * 0.75 end
+		local cover = math.huge
+		for _, a in ipairs(team.allies) do
+			local critical = a.hp < 0.65 or a.falling
+			local d = fight.dist(x, y, a.x, a.y)
+			if a.hp >= 0.6 then cover = math.min(cover, d) end
+			local weight = defending and 0.25 or (critical and 3.2 or (a.hp < 0.76 and 1.65 or 0.24))
+			cost = cost + math.max(0, d - team.radius + 110) * weight
+			if not defending and critical and a.inside and d > team.radius then cost = cost + 600 end
+		end
+		if link then
+			local gap = fight.dist(x, y, link.x, link.y)
+			local weight = (hp < 0.5 or team.urgent) and 0.45 or 1.35
+			cost = cost + weight * (math.max(0, gap - 475) + math.max(0, gap - 600) * 0.55 + math.max(0, gap - 940))
+		end
+		if cover < math.huge then cost = cost + math.max(0, cover - 325) * (hp < 0.6 and 0.65 or 0.28) end
+		if goal then cost = cost + fight.dist(x, y, goal.x, goal.y) * (hp < 0.5 and 0.35 or 1.55) end
+		if anchor then cost = cost + math.max(0, fight.dist(x, y, anchor.x, anchor.y) - 320) * 1.4 end
+		return cost
+	end
+	local here = score(hx, hy)
+	local best, at = here - (team.urgent and 25 or 54), nil
+	local step = hp < 0.5 and 270 or 215
+	local angle = math.atan(lead.y - hy, lead.x - hx)
+	for i = 0, 11 do
+		local a = angle + i * math.pi / 6
+		local dx, dy = math.cos(a), math.sin(a)
+		local blocked = false
+		for _, b in ipairs(watch.bad) do if math.cos(a - b.a) > 0.70 then blocked = true break end end
+		if not blocked then
+			local x, y = hx + step * dx, hy + step * dy
+			local cost = score(x, y)
+			for _, u in ipairs(units) do
+				local rx, ry = u.x - hx, u.y - hy
+				local along = dx * rx + dy * ry
+				if along > 0 and along < step and math.abs(rx * dy - ry * dx) < (u.hull or 24) + 30 then
+					cost = cost + 540
+					break
+				end
+			end
+			if cost < best and (not spot.active or spot.point_inside(x, y, 35))
+				and walkable(x, y, z, hx, hy, t) and clear_line(pos, Vector(x, y, z))
+				and (danger or safe((hx + x) * 0.5, (hy + y) * 0.5)) then
+				best, at = cost, Vector(x, y, z)
+			end
+		end
+	end
+	if watch.dest and not danger then
+		local old = score(watch.dest.x, watch.dest.y)
+		if old <= best + 65 or (at and (watch.dest - at):Length2D() < 100) then return true end
+	end
+	if at then
+		set_task(goal and "to_exit" or "kite")
+		move_to(at, false)
+		local sent = run.last_move
+		if sent and sent.pos and sent.sent_t and math.abs(sent.sent_t - t) < 0.04 then
+			watch.dest, watch.sent, watch.progress = sent.pos, sent.sent_t, t
+			watch.left = (sent.pos - pos):Length2D()
+		else
+			watch.dest, watch.retry = nil, t + 0.15
+			if defending then return false end
+		end
+	elseif defending then return false
+	else
+		set_task("fight")
+	end
+	return true
+end

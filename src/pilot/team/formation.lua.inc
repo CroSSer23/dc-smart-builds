@@ -388,13 +388,49 @@ function team.target_score(u)
 	score = score + (1 - hp_frac) * 65
 	return score
 end
-function team.priority_target(units)
+local pending, pending_count, last_launch = {}, 0, nil
+function team.ally_shot(hero, data, t)
+	if not (hero and data and data.isAttack and (data.moveSpeed or 0) > 0) then return end
+	local a, n = data.source, data.target
+	if not a or not n or a == hero or not Entity.IsEntity(a) or not Entity.IsEntity(n)
+		or not Entity.IsNPC(a) or not Entity.IsNPC(n) or not NPC.IsHero(a)
+		or Entity.GetTeamNum(a) ~= Entity.GetTeamNum(hero) or Entity.GetTeamNum(n) == Entity.GetTeamNum(a)
+		or NPC.IsIllusion(a) or __require("assets.dc_fight").is_double(a)
+		or not Entity.IsAlive(n) or Entity.IsDormant(n) or not NPC.IsVisible(n) then return end
+	local p, q = Entity.GetAbsOrigin(a), Entity.GetAbsOrigin(n)
+	if not p or not q or math.abs(p.z - q.z) > 300 then return end
+	local eta = dist2d(p.x, p.y, q.x, q.y) / data.moveSpeed
+	if eta <= 0 or eta > 0.45 then return end
+	local amount = (NPC.GetMinDamage(a) or 0) + (NPC.GetBonusDamage(a) or 0)
+	local mult = NPC.GetArmorDamageMultiplier and NPC.GetArmorDamageMultiplier(n)
+	if type(mult) ~= "number" or mult <= 0 then return end
+	amount = math.floor(amount * math.min(1, mult))
+	if amount <= 0 or amount < Entity.GetHealth(n) then return end
+	if not last_launch or t < last_launch or t - last_launch > 0.5 or pending_count >= 32 then
+		pending, pending_count = {}, 0
+	end
+	last_launch = t
+	local old = pending[n]
+	if not old then pending_count = pending_count + 1 end
+	if not old or old.impact < t or old.impact > t + eta then
+		pending[n] = {start = t, impact = t + eta, damage = amount}
+	end
+end
+
+function team.covered(u, t)
+	local hit = t and pending[u.npc]
+	return hit and t >= hit.start and t < hit.impact and u.hp and u.hp > 0 and hit.damage >= u.hp
+		and not (u.big or u.hero or u.elite or u.prio_destroy or u.attack_only or u.no_basic_attack or u.immune)
+end
+
+function team.priority_target(units, t)
 	if not units or #units == 0 then return nil end
 	local best, best_sc, best_idx = nil, -1e9, math.huge
 	for i = 1, #units do
 		local u = units[i]
 		if u.visible ~= false and not u.decoy and u.npc and Entities.Contains(u.npc) then
 			local sc = team.target_score(u)
+			if t and #units > 1 and sc < 550 and team.covered(u, t) then sc = sc - 100 end
 			local idx = Entity.GetIndex(u.npc) or 0
 			if sc > best_sc + 0.01 or (math.abs(sc - best_sc) <= 0.01 and idx < best_idx) then
 				best, best_sc, best_idx = u, sc, idx

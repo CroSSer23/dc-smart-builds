@@ -32,10 +32,11 @@ end
 
 local function attack(npc)
 	local last = run.last_move
-	if last and last.attack_target == npc and now() < (last.until_t or 0) then return end
+	if last and last.attack_target == npc and now() < (last.until_t or 0) then return true end
 	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc)
-	if issued ~= true or redirected or not Entities.Contains(npc) then return end
+	if issued ~= true or redirected or not Entities.Contains(npc) then return false end
 	run.last_move = {attack_target = npc, pos = Entity.GetAbsOrigin(npc), until_t = now() + 3}
+	return true
 end
 
 local function objective_walk(hero, obj_pt, close_enough, opts)
@@ -208,6 +209,79 @@ local function crystal_vip(hero)
 	return best
 end
 
+function spot.escort_active(hero)
+	if not hero then return nil end
+	if run.objectives then
+		for k, v in pairs(run.objectives) do
+			if v == true and type(k) == "string" and k:lower():find("escort", 1, true) then
+				return nil
+			end
+		end
+	end
+	local vip = closest(hero, alive_named(OPT .. "escort_vip"), function(npc)
+		return NPC.HasModifier(npc, "modifier_dark_carnival_teleport_then_delete")
+			or NPC.HasModifier(npc, "modifier_dark_carnival_retrieval_vip")
+	end)
+	if not vip then return nil end
+	local pos = Entity.GetAbsOrigin(hero)
+	local vpos = Entity.GetAbsOrigin(vip)
+	local d = (vpos - pos):Length2D()
+	local t_now = now()
+	local linked = (run.escort_vip == vip) and ((t_now - (run.escort_since or 0)) < 90) and d <= 1200
+	if not linked then
+		if d > 620 then return nil end
+		local has_follow = false
+		for mi = 0, 12 do
+			local m = NPC.GetModifierByIndex(vip, mi)
+			if not m then break end
+			local mn = (Modifier.GetName(m) or ""):lower()
+			if mn:find("follow", 1, true) or mn:find("lead", 1, true) or mn:find("tether", 1, true) or mn:find("escort_active", 1, true) then
+				has_follow = true
+				break
+			end
+		end
+		if not (has_follow or NPC.IsRunning(vip) or NPC.IsAttacking(vip)) then return nil end
+		for _, u in ipairs(Heroes.InRadius(vpos, 260, Entity.GetTeamNum(hero), Enum.TeamType.TEAM_FRIEND, true, true) or {}) do
+			if u ~= hero and Entity.IsAlive(u) and not NPC.IsIllusion(u) and (Entity.GetAbsOrigin(u) - vpos):Length2D() + 60 < d then
+				return nil
+			end
+		end
+	end
+	local rock_pos, rock_d = nil, math.huge
+	if run.escort_rocks then
+		for _, rec in pairs(run.escort_rocks) do
+			local ent = rec.npc
+			if ent and Entity.IsEntity(ent) and Entity.IsAlive(ent)
+				and not NPC.HasModifier(ent, "modifier_dark_carnival_teleport_then_delete") then
+				local rp = Entity.IsDormant(ent) and rec.pos or Entity.GetAbsOrigin(ent)
+				if rp then
+					local rd = (rp - vpos):Length2D()
+					if rd < rock_d then rock_pos, rock_d = rp, rd end
+				end
+			end
+		end
+	end
+	if not rock_pos then
+		for _, npc in ipairs(fight.world()) do
+			if npc ~= vip and Entity.IsAlive(npc) and not Entity.IsDormant(npc)
+				and not NPC.HasModifier(npc, "modifier_dark_carnival_teleport_then_delete") then
+				local nm = (NPC.GetUnitName(npc) or ""):lower()
+				if nm == (OPT .. "escort_crystal") or nm == (OPT .. "retrieval_object")
+					or (nm:find("dark_carnival", 1, true) and (
+						(nm:find("escort", 1, true) and not nm:find("vip", 1, true))
+						or nm:find("crystal", 1, true) or nm:find("escort_gem", 1, true)
+						or nm:find("gem_node", 1, true) or nm:find("mineral", 1, true) or nm:find("ore_node", 1, true)
+					)) then
+					local rp = Entity.GetAbsOrigin(npc)
+					local rd = (rp - vpos):Length2D()
+					if rd < rock_d then rock_pos, rock_d = rp, rd end
+				end
+			end
+		end
+	end
+	return vip, vpos, rock_pos, rock_d
+end
+
 function ext.crystal_route(pos, crystal, vip, exit, left, speed, hp, units, limit, reserve)
 	local target = crystal or vip
 	if not target then return false, "no destination" end
@@ -222,7 +296,7 @@ function ext.crystal_route(pos, crystal, vip, exit, left, speed, hp, units, limi
 	local dy = (target.y - pos.y) / math.max(1, distance)
 	local path, close = 0, 0
 	for _, u in ipairs(units) do
-		if u.visible ~= false and not (u.decoy or u.prio_destroy) then
+		if u.visible ~= false and not (u.decoy or u.prio_destroy or u.caster_boss) then
 			local x, y = u.x - pos.x, u.y - pos.y
 			local weight = math.max(u.big and 2 or 0.62, u.weight or 1)
 			if x * x + y * y < 225625 then close = close + weight end
@@ -257,11 +331,15 @@ function ext.crystal_budget(hero, t, left, speed)
 	return s, p.cap and 3.5 or 0
 end
 
+local function crystal_wait(t, carrying)
+	local p = run.crystal_wait
+	return p and p.room == run.encounter and t >= p.at and t < p.until_t and not (carrying and p.pickup)
+end
+
 function ext.pause_crystal(t, why, speed)
-	local w = run.crystal_wait
-	if not (w and w.room == run.encounter and t >= w.at and t < w.until_t) then
-		run.crystal_wait = {at = t, until_t = t + 2.25, room = run.encounter}
-		local b = run.crystal_budget
+	local b = speed and run.crystal_budget
+	if not crystal_wait(t, not speed) then
+		run.crystal_wait = {at = t, until_t = t + 2.25, room = run.encounter, pickup = speed ~= nil}
 		if not (b and b.cap and why == "clock") then log("crystal: pause", why) end
 		if b and why == "clock" then b.cap = b.cap or speed end
 	end
@@ -291,23 +369,43 @@ local function ally_crystal_carriers(hero)
 end
 
 local function optional_safe(hero)
-	if not wants("Survive") or wants("DefeatBoss") or backstage_open() or run.survive_boss then return false end
-	local left = phase_left()
-	if not left or left <= 5 or (run.exit_commit_until and now() < run.exit_commit_until) then return false end
-	local exit = exit_spot(hero)
-	if not exit then return false end
 	local hp = hp_frac(hero)
 	local pos = Entity.GetAbsOrigin(hero)
-	local travel = plates.travel_time(hero, pos, exit)
-	if left <= travel + 5 then return false end
 	if carrying_crystal(hero) then
-		if hp < 0.36 then return false end
-		local near_c = fight.enemies(hero, pos, 650)
-		if crowd_weight(hero, near_c, 650) > engage_limit(hero, hp) * 1.35 then return false end
+		local t = now()
+		if hp < 0.24 or crystal_wait(t, true) then return false end
 		local vip = crystal_vip(hero)
-		if not vip or not Entities.Contains(vip) then return false end
-		local vpos = Entity.GetAbsOrigin(vip)
-		return left > plates.travel_time(hero, pos, vpos) + plates.travel_time(hero, vpos, exit) + 6
+		if not vip then return false end
+		local speed = math.max(200, NPC.GetMoveSpeed(hero) or 300)
+		local to_vip = 1.25 * (Entity.GetAbsOrigin(vip) - pos):Length2D() / speed
+		local left = phase_left()
+		if backstage_open() then
+			local _, rpos = plates.find_roshan(hero)
+			if rpos then return false end
+			return to_vip <= 2.4 and hp >= 0.36
+		end
+		local dest = Entity.GetAbsOrigin(vip)
+		local ready, why = ext.crystal_route(pos, nil, dest, exit_spot(hero), left, speed, hp,
+			fight.enemies(hero, pos, 1020), engage_limit(hero, hp))
+		if not ready then return ext.pause_crystal(t, why) end
+		return true
+	end
+	local esc_vip, _, esc_rock, esc_rock_d = spot.escort_active(hero)
+	if esc_vip then
+		if hp < 0.28 then return false end
+		local near_e = fight.enemies(hero, pos, 520)
+		if #near_e > 0 and crowd_weight(hero, near_e, 460) > engage_limit(hero, hp) * 2.35 then
+			return false
+		end
+		if backstage_open() then
+			local _, rpos = plates.find_roshan(hero)
+			if rpos then return false end
+			local open_age = run.opt_open_since and (now() - run.opt_open_since) or 0
+			return open_age < 7.0 and esc_rock ~= nil and (esc_rock_d or 9999) <= 450 and hp >= 0.40
+		end
+		local left = phase_left()
+		if not left then return true end
+		return left > 1.5
 	end
 	local near_hold = false
 	for _, nm in ipairs({OPT .. "capture_point", OPT .. "defend_vip", OPT .. "channel_outpost"}) do
@@ -337,12 +435,29 @@ local function optional_safe(hero)
 			end
 		end
 	end
-	if hp < (near_hold and 0.28 or 0.42) then return false end
-	local near = fight.enemies(hero, pos, 520)
-	local cw_mul = near_hold and 2.25 or 1.15
-	if #near > 0 and crowd_weight(hero, near, 460) > engage_limit(hero, hp) * cw_mul then
+	local t_os = now()
+	if run.flee_lock and t_os < run.flee_lock.t then
+		run.opt_yield_until = math.max(run.opt_yield_until or 0, t_os + 2.8)
 		return false
 	end
+	if not near_hold and t_os < (run.opt_yield_until or 0) then return false end
+	if hp < (near_hold and 0.28 or 0.42) then
+		run.opt_yield_until = t_os + 3.0
+		return false
+	end
+	if not TEAM.optional_group_ok(hero, pos) then return false end
+	local lim_os = engage_limit(hero, hp)
+	local near = fight.enemies(hero, pos, near_hold and 520 or 680)
+	local cw_mul = near_hold and 2.25 or 1.15
+	if #near > 0 and (crowd_weight(hero, near, 460) > lim_os * cw_mul
+		or (not near_hold and crowd_weight(hero, near, 680) > lim_os * 1.85)) then
+		run.opt_yield_until = t_os + 3.0
+		return false
+	end
+	local left = phase_left()
+	if not left then return true end
+	local exit = exit_spot(hero)
+	local travel = exit and 1.3 * (exit - pos):Length2D() / math.max(200, NPC.GetMoveSpeed(hero)) or 0
 	local near_active = near_hold
 	if not near_active then
 		local cb = closest(hero, alive_named(OPT .. "press_button"))

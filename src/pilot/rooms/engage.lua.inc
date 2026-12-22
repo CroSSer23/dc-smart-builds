@@ -1,27 +1,48 @@
+	if quiet_no_enemies and run._is_bex and ui.fight:Get() and not open and not hold and not unsafe_loot
+		and not run.minigame and not run.in_airlock and not spot.active and not roshan_live and wants("Survive")
+		and now() >= (run.bex_check_at or 0) and (phase_left() or 0) > 12 and fight.has_relic(hero, "curse_whistle") then
+		run.bex_check_at = now() + 0.20
+		if not fight.busy(hero) then
+			local ctx = {hero = hero, tag = TAG, hp = hp_frac(hero), units = {}}
+			local status, delay = fight.bex_step(hero, ctx)
+			if status == "cast" then
+				log("bex", ctx.cast_name, ctx.aim_log or "")
+				run.next_order = now() + (delay or 0.3) + 0.08
+				run.last_move = nil
+				return true
+			end
+		end
+	end
+	if not unsafe_loot and not hold and ui.optional:Get() and wants("Survive") and optional_step(hero) then return true end
 	if sustain(hero) then return true end
 	if ui.fight:Get() then
 		local need_res = hp_frac(hero) < 0.72 or plates.mana_frac(hero) < 0.50
-		if not spot.active then
-			local drop, dinfo = nearest_pickup(hero, need_res and 850 or 460, {safe_only = true, include_physical = true, coins_only = not need_res, exit_pos = hold or hold_exit, exit_left = hold_left})
-			if drop and plates.approach_pickup(hero, drop, dinfo, 3.6) then
+		if not spot.active and not unsafe_loot then
+			local drop, dinfo = nearest_pickup(hero, need_res and 850 or 460, {safe_only = true, include_physical = true, coins_only = not need_res, exit_pos = not free_wave and (hold or hold_exit) or nil, exit_left = hold_left})
+			if drop and plates.approach_pickup(hero, drop, dinfo, 3.0) then
 				return true
 			end
 			local crate = need_res and nearest_npc(hero, function(name, n) return plates.interact.resource_crate(hero, n, name) and not (run.loot_crate_skip and run.loot_crate_skip[n]) end, 620)
-			if crate then return plates.hit_crate(hero, crate) end
+			if crate and ext.can_break_crate(hero, is_boss_stage, hold_left) then return plates.hit_crate(hero, crate) end
 		end
 		local t_now = now()
-		local fresh_stage = (t_now - (run.stage_start_at or 0)) < 7.0
+		local fresh_stage = (t_now - (run.stage_start_at or 0)) < (is_boss_stage and 12.0 or 7.0)
 		local hunt_r = is_boss_stage and 16000 or (fresh_stage and 2400 or 9000)
 		local raw_far = fight.enemies(hero, pos, hunt_r)
 		local far, far_reach = spot.filter_reachable(pos, raw_far, t_now, hero)
 		local hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
 		local prev_rm = fresh_stage and run.prev_room_pos or nil
 		local cur_exit = fresh_stage and exit_spot(hero) or nil
+		local team_hm = nil
+		if fresh_stage and is_boss_stage then
+			local _, _, tc_hm = plates.ally_info(hero)
+			team_hm = tc_hm
+		end
 		local my_exit_d = cur_exit and fight.dist(pos.x, pos.y, cur_exit.x, cur_exit.y) or nil
 		local my_prev_d = prev_rm and fight.dist(pos.x, pos.y, prev_rm.x, prev_rm.y) or nil
+		local my_team_d = team_hm and fight.dist(pos.x, pos.y, team_hm.x, team_hm.y) or nil
 		local target, target_pack, best = nil, 0, math.huge
 		if not spot.active and (far_reach or not is_boss_stage) then
-			local b_anchor = is_boss_stage and (live_boss_pos or spot.arena_center(hero, pos)) or nil
 			local pack_buckets
 			if not is_boss_stage and #far > 16 then
 				pack_buckets = {}
@@ -35,16 +56,20 @@
 			end
 			for _, u in ipairs(far) do
 				local du = fight.dist(pos.x, pos.y, u.x, u.y)
+				local is_b_far = u.big or spot.is_boss_unit(u.name, u.npc)
 				local behind_prev = false
-				if fresh_stage and du > 1050 then
-					if cur_exit and my_exit_d and fight.dist(u.x, u.y, cur_exit.x, cur_exit.y) > my_exit_d + 950 then
+				if is_boss_stage and not is_b_far and du > 1400 and (fresh_stage or not live_boss) then
+					behind_prev = true
+				elseif fresh_stage and not is_b_far and du > (is_boss_stage and 550 or 1050) then
+					if cur_exit and my_exit_d and fight.dist(u.x, u.y, cur_exit.x, cur_exit.y) > my_exit_d + (is_boss_stage and 650 or 950) then
 						behind_prev = true
-					elseif prev_rm and my_prev_d and fight.dist(u.x, u.y, prev_rm.x, prev_rm.y) + 600 < my_prev_d then
+					elseif prev_rm and my_prev_d and fight.dist(u.x, u.y, prev_rm.x, prev_rm.y) + (is_boss_stage and 450 or 600) < my_prev_d then
+						behind_prev = true
+					elseif is_boss_stage and team_hm and my_team_d and my_team_d > 750 and fight.dist(u.x, u.y, team_hm.x, team_hm.y) > my_team_d + 650 then
 						behind_prev = true
 					end
 				end
-				if not behind_prev and (not hold or fight.dist(hold.x, hold.y, u.x, u.y) <= (hunt_reach or 1800))
-					and (not b_anchor or u.big or du <= 1100 or fight.dist(b_anchor.x, b_anchor.y, u.x, u.y) <= 2800) then
+				if not behind_prev and (free_wave or not hold or fight.dist(hold.x, hold.y, u.x, u.y) <= (hunt_reach or 1800)) then
 					local pack = 0
 					if not is_boss_stage then
 						local ux, uy = u.x, u.y
@@ -89,6 +114,9 @@
 		end
 		if is_boss_stage and not spot.active then
 			if (ui.ported_extra == nil or ui.ported_extra:Get()) and spot.transition_wait(hero, now(), live_boss) and not (live_boss and not live_boss_inv and Entity.GetHealth(live_boss) > 1) then
+				if run._is_largo and not shared.dc_dodger_pending and not (Enum.ModifierState.MODIFIER_STATE_ROOTED and NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_ROOTED))
+					and not NPC.IsStunned(hero) and not fight.largo_hold(hero, t_now)
+					and spot.largo_position(hero, {}, pos, nil, nil, t_now, hp) then return true end
 				set_task("hold", "boss transition")
 				return true
 			end
@@ -211,10 +239,16 @@
 					return true
 				end
 			end
+			if ui.optional:Get() and (carrying_crystal(hero) or spot.escort_active(hero) ~= nil) and optional_safe(hero) and optional_step(hero) then
+				return true
+			end
 			if hp >= 0.48 and hold_left and hold_left > min_roam_t then
-				if not spot.active then
+				if not unsafe_loot and hold_left > min_roam_t + 3 and ui.optional:Get() and optional_safe(hero) and optional_step(hero) then
+					return true
+				end
+				if not spot.active and not unsafe_loot then
 					local need_r2 = hp < 0.72 or plates.mana_frac(hero) < 0.50
-					local far_drop, fdinfo = nearest_pickup(hero, need_r2 and 1200 or 720, {safe_only = true, include_physical = true, coins_only = not need_r2, exit_pos = hold, exit_left = hold_left})
+					local far_drop, fdinfo = nearest_pickup(hero, need_r2 and 1200 or 720, {safe_only = true, include_physical = true, coins_only = not need_r2, exit_pos = not free_wave and hold or nil, exit_left = hold_left})
 					if far_drop and fdinfo and (fdinfo.pos - hold):Length2D() <= (hunt_reach or 2200) then
 						if plates.approach_pickup(hero, far_drop, fdinfo, 4.0) then return true end
 					end
@@ -252,13 +286,12 @@
 						end
 					end
 					local far_crate = nearest_npc(hero, function(name, n) return plates.interact.resource_crate(hero, n, name) and not (run.loot_crate_skip and run.loot_crate_skip[n]) end, need_r2 and 900 or 360)
-					if far_crate and (Entity.GetAbsOrigin(far_crate) - hold):Length2D() <= (hunt_reach or 2200) then
+					if far_crate and ext.can_break_crate(hero, is_boss_stage) and (Entity.GetAbsOrigin(far_crate) - hold):Length2D() <= (hunt_reach or 2200) then
 						return plates.hit_crate(hero, far_crate)
 					end
 				end
 			end
-			if not exit_priority and not open and hold_exit and hold_left and hold_left > 12 and hp >= 0.45
-				and #fight.enemies(hero, pos, 3200) == 0 and (ui.ported_extra == nil or ui.ported_extra:Get()) then return plates.wave_search(hero, pos, hold_exit) end
+			if free_wave and (ui.ported_extra == nil or ui.ported_extra:Get()) then return plates.wave_search(hero, pos, wave_exit) end
 			local wait_pt = (open and hold_left and hold_left <= 6 and hold_exit) or hold
 			local tol = (hold_left and hold_left <= 8) and 130 or 200
 			if (hp >= 0.45 or (hold_left and hold_left <= 12)) and (wait_pt - pos):Length2D() > tol then
@@ -269,16 +302,16 @@
 			end
 			return true
 		end
-		if run.free_wave and not open and (ui.ported_extra == nil or ui.ported_extra:Get()) then return plates.wave_search(hero, pos, run.free_wave ~= true and run.free_wave or nil) end
+		if free_wave and (ui.ported_extra == nil or ui.ported_extra:Get()) then return plates.wave_search(hero, pos, wave_exit) end
 		local ally_lead = nil
 		if open then
 			local _, rpeers_g = plates.ally_info(hero)
 			ally_lead = rpeers_g and rpeers_g[1] and rpeers_g[1].pos or nil
 		end
 		local nav_goal = (open and (run.arrow or exit_spot(hero, true) or ally_lead))
-			or ((not is_brawl) and ui.objectives:Get() and (open or not wants("DefeatBoss")) and (exit_spot(hero, true) or hint_spot(hero)))
+			or ((not is_brawl) and (not is_bonus_closed) and ui.objectives:Get() and (open or not wants("DefeatBoss")) and (exit_spot(hero, true) or hint_spot(hero)))
 			or (open and ally_lead)
-			or ((not is_brawl) and hint_spot(hero))
+			or ((not is_brawl) and (not is_bonus_closed) and hint_spot(hero))
 			or nil
 		if is_brawl and not nav_goal then
 			local bmid = sready.find_room_origin(hero, "brawl") or spot.arena_center(hero, pos)
@@ -293,18 +326,68 @@
 			walk_to(nav_goal, true)
 			return true
 		end
-		if ui.sideshows:Get() and not open and not is_brawl and not bonus_done
+		if ui.sideshows:Get() and not open and not is_brawl and not bonus_done and not is_boss_stage and not is_boss_enc
 			and sready.step(hero, "start", nil, {strict = true, rect_ok = true, quad_ok = true}) then
 			return true
 		end
-		if not open and not is_brawl and #fight.enemies(hero, pos, 3200) == 0 and (wants("DefeatBoss") or wants("StandOnPressurePlate") or is_boss_enc) then
+		if not open and not is_brawl and quiet_no_enemies and (wants("DefeatBoss") or wants("StandOnPressurePlate") or is_boss_enc) then
 			local amid = hint_spot(hero) or spot.arena_center(hero, pos)
 			if amid and (amid - pos):Length2D() > 280 then
-				set_task("plate_go")
+				set_task(wants("StandOnPressurePlate") and "plate_go" or "approach")
 				walk_to(amid, false)
 				log("boss: anti-afk -> stepping into the room", string.format("%.0f,%.0f", amid.x, amid.y))
 				return true
 			end
+		end
+	end
+	local curtain_quiet = (not open) and (not is_brawl) and quiet_no_enemies
+		and (wants("DefeatBoss") or is_boss_stage or (next(run.objectives or {}) == nil)
+			or ((shared.round_num or 0) >= 13)
+			or (run.curtain_opened_at ~= nil and (now() - run.curtain_opened_at) <= 30.0))
+	if curtain_quiet then
+		local peers_c = plates.ally_info(hero)
+		local best_ally_pt, best_ally_d = nil, 0
+		for _, pr in ipairs(peers_c or {}) do
+			local dp = (pr.pos - pos):Length2D()
+			local ds = run.stage_start_pos and (pr.pos - run.stage_start_pos):Length2D() or dp
+			if dp > 240 and dp < 4800 and ds > 200 and ds > best_ally_d then
+				best_ally_pt, best_ally_d = pr.pos, ds
+			end
+		end
+		if best_ally_pt then
+			set_task("approach")
+			walk_to(best_ally_pt, false)
+			return true
+		end
+		local push = hint_spot(hero) or spot.arena_center(hero, pos)
+		if push and (push - pos):Length2D() > 120 then
+			set_task("approach")
+			walk_to(push, false)
+			return true
+		end
+		local best_ray_pt, best_ray_d = nil, 0
+		for k = 0, 15 do
+			local a = k * (math.pi / 8)
+			local ux, uy = math.cos(a), math.sin(a)
+			local clear_d = 0
+			for dd = 120, 1800, 100 do
+				local tp = Vector(pos.x + ux * dd, pos.y + uy * dd, pos.z)
+				if (not GridNav.IsTraversable) or GridNav.IsTraversable(tp) then
+					clear_d = dd
+				else
+					break
+				end
+			end
+			if clear_d > best_ray_d then
+				best_ray_d = clear_d
+				local step_len = math.max(380, math.min(920, clear_d * 0.65))
+				best_ray_pt = Vector(pos.x + ux * step_len, pos.y + uy * step_len, pos.z)
+			end
+		end
+		if best_ray_pt and best_ray_d >= 360 then
+			set_task("approach")
+			walk_to(best_ray_pt, false)
+			return true
 		end
 	end
 	if wants("DefeatBoss") and #fight.enemies(hero, pos, 3200) == 0 and not backstage_open() then

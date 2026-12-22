@@ -1,19 +1,14 @@
 	local hold, hold_exit, hold_left, hunt_reach, corridor_goal, anchor_pull, free_wave, retreat_hint, greedy_stay
 	local exit_priority = want_exit or roshan_live
-	run.free_wave = nil
-	if ui.objectives:Get() and wants("Survive") and not wants("DefeatBoss") then
+	local is_bonus_closed = (not open) and (run.encounter or ""):lower():find("^bonus_") ~= nil
+	local wave_exit
+	if ui.objectives:Get() and wants("Survive") and not wants("DefeatBoss") and not is_bonus_closed then
 		local left = phase_left()
-		if left then left = left + 10 end
 		local greedy = ui.fight:Get() and ui.fight_style and ui.fight_style:Get() == 2
 		local exit = exit_spot(hero)
-		if (not left or not exit) and not open and not roshan_live and not (run.encounter or ""):find("^bonus_") then
-			run.free_wave = exit or exit_spot(hero, true) or hint_spot(hero) or true
-		elseif not left or not exit then
-			local candidate = exit or exit_spot(hero, true) or hint_spot(hero)
-			hold = candidate and hold_spot(candidate, pos) or nil
-			if hold then exit_priority = true end
-			anchor_pull = 1.35
-		else
+		wave_exit = exit
+		free_wave = not left or not exit
+		if not free_wave then
 			hold_exit, hold_left = exit, left
 			hold = hold_spot(exit, pos)
 			if run.hold_override and now() >= run.hold_override.until_t then run.hold_override = nil end
@@ -56,14 +51,14 @@
 			local flood_raw = exit_priority or (not free_wave and not greedy_stay and left < travel + buf)
 			local t_fl = now()
 			if run._is_cm then
-				run.cm_gate = left - 10 <= 14 and d <= 2300 and {at = t_fl, room = run.encounter, left = left - 10} or nil
+				run.cm_gate = left <= 14 and d <= 2300 and {at = t_fl, room = run.encounter, left = left} or nil
 			end
 			if flood_raw then
 				run.exit_commit_until = t_fl + 4.0
 				run.gate_lane = not greedy_stay and left < travel + buf and not (run.guard_zone or run.minigame or run.dialog
 					or run.interaction or run.in_airlock or fight.brawl or run.survive_boss or carrying_crystal(hero))
 					and {room = run.encounter, t = t_fl, door = exit, via = bend or exit, path = bend and run.hold and run.hold.bend or nil,
-						until_t = t_fl + math.min(4, math.max(1.5, left - 10 + 0.6)), final = left - 10 <= 7,
+						until_t = t_fl + math.min(4, math.max(1.5, left + 0.6)), final = left <= 7,
 						swarm = overwhelmed or cw >= lim_s * 1.6} or nil
 			elseif run.exit_commit_until and ((t_fl >= run.exit_commit_until and left > travel + buf + 5) or (eff_d <= 600 and left > (in_danger and 9 or 6))) then
 				run.exit_commit_until = nil
@@ -121,9 +116,10 @@
 				return plates.follow_exit_bend(bend, "to_exit", t_fl)
 			end
 			if not free_wave and not carrying_crystal(hero) and plates.exit_late(hero, pos, hold, units, eff_d, left, travel, hp_now, cw, t_fl) then return true end
-			if ui.optional:Get() and (carrying_crystal(hero) or plates.escort_live(hero)) and optional_safe(hero) and optional_step(hero) then return true end
+			local escort_live = spot.escort_active(hero) ~= nil
+			if ui.optional:Get() and (carrying_crystal(hero) or escort_live) and optional_safe(hero) and optional_step(hero) then return true end
 			local opt_time_ok = not flood and left > travel + buf + 8
-			if opt_time_ok and ui.optional:Get() and optional_safe(hero) and optional_step(hero) then return true end
+			if not unsafe_loot and opt_time_ok and ui.optional:Get() and optional_safe(hero) and optional_step(hero) then return true end
 			exit_priority = flood
 			local safe_roam = math.max(240, (left - (in_danger and 8 or 5)) * speed * 0.65)
 			local leash = left <= 4.5 and 220 or (flood and math.max(in_danger and 360 or 520, math.min(1400, safe_roam)) or 2600)

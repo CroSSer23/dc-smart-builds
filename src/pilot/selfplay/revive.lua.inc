@@ -35,36 +35,29 @@ local function revive_spot(hero, center, rings, goal, goal_w, units)
 	return best, best_c
 end
 
+function ext.revive_pending(t, fell)
+	if not run.revive_cast then return false end
+	local age = t - (run.revive_at or t)
+	if age < 0 then return false end
+	local v = run.revive_target
+	if v and fell and (fell - v.from):Length2D() > 85 and (fell - v.to):Length2D() < 135 then v.moved = true end
+	if run.revive_cast == "done" or (v and v.moved) then
+		local since = run.revive_done_at or run.revive_at or t
+		return age < 7.5 and t - since < 6.2
+	end
+	return age < 1.75
+end
+
 local function pick_revive(hero)
 	local ab = NPC.GetAbility(hero, "dark_carnival_respawn")
 	if not ab or Ability.IsHidden(ab) or Ability.GetCooldown(ab) > 0 then return end
 	local t = now()
-	if run.revive_cast == "done" then
-		if t - (run.revive_done_at or run.revive_at or t) < 12 then return end
-		run.revive_cast = nil
-		run.revive_step = 0
-		log("revive: still dead after 12s, retrying toward exit")
-	end
-	local rt = run.revive_target
-	if rt and run.revive_cast and run.revive_cast ~= "done" then
-		local cur = Entity.GetAbsOrigin(hero)
-		if (cur - rt.from):Length2D() > 300 and (cur - rt.to):Length2D() < 260 then
-			run.revive_cast, run.revive_done_at, run.revive_target = "done", t, nil
-			log("revive: body moved to the chosen spot, treating as used")
-			return
-		end
-	end
-	if run.revive_cast and t - (run.revive_at or t) < 1.75 then return end
-
 	local fell = Entity.GetAbsOrigin(hero)
+	if ext.revive_pending(t, fell) then return end
 	local goal, gate_open = revive_goal(hero)
-	local enc_r = string.lower(run.encounter or "")
-	local enc_boss = false
-	for _, kw in ipairs({"boss", "cogliacci", "automaton", "puppet", "finale", "ringmaster", "king"}) do
-		if enc_r:find(kw, 1, true) then enc_boss = true break end
-	end
-	local live_b = spot.boss and Entity.IsEntity(spot.boss) and Entity.IsAlive(spot.boss) and spot.is_stage_boss(spot.boss)
-	local boss_mode = (wants("DefeatBoss") or enc_boss or live_b) and not gate_open and not (wants("Survive") and not wants("DefeatBoss"))
+	local is_survive_wave = wants("Survive") and not wants("DefeatBoss")
+	local boss_mode = (not gate_open) and (not is_survive_wave)
+		and (wants("DefeatBoss") or run.had_boss_obj or (spot.boss ~= nil and spot.is_stage_boss(spot.boss)))
 	local boss_mid = boss_mode and spot.arena_center(hero, fell) or nil
 	if boss_mid then
 		goal = boss_mid
@@ -87,6 +80,10 @@ local function pick_revive(hero)
 	local best, best_c, tag_name
 	local function try_step(s)
 		if s == 1 and goal then
+			if boss_mid then
+				local b, bc = revive_spot(hero, goal, {0, 220, 440, 680, 950}, goal, 85)
+				return b, bc, "arena"
+			end
 			local anchor = goal
 			if not gate_open and (goal - fell):Length2D() > 350 then
 				local d = (fell - goal):Length2D()
@@ -127,7 +124,7 @@ local function pick_revive(hero)
 	end
 	if not best then return end
 	if order(ORDER.DOTA_UNIT_ORDER_CAST_POSITION, nil, best, ab) == false then return end
-	run.revive_cast, run.revive_at = tag_name, t
+	run.revive_cast, run.revive_at, run.revive_done_at = tag_name, t, nil
 	run.revive_target = {from = fell, to = best}
 	local goal_lbl = boss_mid and "arena" or "exit"
 	local dex = goal and string.format(", %.0f from %s", (best - goal):Length2D(), goal_lbl) or ""
@@ -310,7 +307,7 @@ local function think(hero)
 		return
 	end
 	if run.was_dead then
-		run.was_dead, run.revived, run.revive_cast, run.revive_step, run.revive_done_at = false, now(), nil, 0, nil
+		run.was_dead, run.revived, run.revive_cast, run.revive_step, run.revive_done_at, run.revive_target = false, now(), nil, 0, nil, nil
 	end
 	if fight.kk_ship_pending(hero, TAG) and (fight.busy(hero) or ext.ship_followup(hero)) then return end
 	if ui.level:Get() and level_up(hero) then return end

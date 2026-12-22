@@ -1,12 +1,21 @@
-	if wants("OpenEliteChest") then
+	local required = wants("OpenEliteChest")
+	local skip_loot = run.al_suspect or NPC.HasModifier(hero, PLATE) or (al_left and al_left <= 15)
+		or ext.loot_unsafe(hero, fight.enemies(hero, Entity.GetAbsOrigin(hero), 650))
+	if not skip_loot then
+		local item, info = plates.chest_drop(hero, al_left)
+		if item and plates.approach_pickup(hero, item, info, math.max(4.2, info.d / math.max(200, NPC.GetMoveSpeed(hero) or 300) + 1.4)) then
+			return true
+		end
+	end
+	if (required and not run.al_suspect) or (not skip_loot and run.in_airlock and run.objectives.OpenEliteChest == nil and now() - (run.airlock_at or now()) < 70) then
 		local chest = pick_room_npc(function(name, n)
 			return is_backstage_chest(name, n, true)
-		end, 4200)
+		end, required and 4200 or 3200)
 		if chest and open_chest_npc(chest) then return true end
 	end
-	if run.in_airlock and (now() - (run.airlock_at or now())) < 70 then
+	if not skip_loot and run.in_airlock and (now() - (run.airlock_at or now())) < 70 then
 		local _, r_al = plates.ally_info(hero)
-		local bc_range = (#r_al >= 2) and 900 or 2600
+		local bc_range = (#r_al >= 2) and 1400 or 2600
 		local t_bc = now()
 		local bonus_chest = nil
 		local stick_c = run.chest_stick
@@ -123,24 +132,39 @@
 	if shop_retry and not chest_loot and now() - (run.shop_closed or -99) <= 4 then set_task("shop", "retry"); return true end
 	if not chest_loot and (wants("GoShopping") or shop_retry) and now() - (run.shop_closed or -99) > 4 then
 		run.shop_finishes = run.shop_finishes or {}
+		run.shop_timeout_at = run.shop_timeout_at or {}
+		run.talk_retries = run.talk_retries or {}
 		local npc = pick_room_npc(function(name, n)
 			local idx = Entity.GetIndex(n)
 			return name == SHOPKEEPER and (run.shop_finishes[idx] or 0) == 0 and run.talked[idx] ~= "timeout"
 		end, 4800)
+		local has_timed_out_shop = false
 		if not npc and run.in_airlock then
+			local t_now_s = now()
 			local best_s, best_sd = nil, math.huge
+			local retry_s, retry_sd = nil, math.huge
 			for _, n in ipairs(fight.world()) do
 				if n ~= hero and Entity.IsAlive(n) and not Entity.IsDormant(n) then
 					local nm = NPC.GetUnitName(n) or ""
 					local idx = Entity.GetIndex(n)
-					if nm == SHOPKEEPER and (run.shop_finishes[idx] or 0) == 0 and run.talked[idx] ~= "timeout" then
+					if nm == SHOPKEEPER and (run.shop_finishes[idx] or 0) == 0 then
 						local o = Entity.GetAbsOrigin(n)
 						local d = (o - hpos_room):Length2D()
 						local banned = plates.is_bad_npc(n)
 						local vis_ok = plates.point_visible(o) ~= false
-						if d <= 3600 and vis_ok and (not banned or d <= 1400)
-							and plates.near_path_ok(hpos_room, o, 340) then
-							if d < best_sd then best_s, best_sd = n, d end
+						if run.talked[idx] ~= "timeout" then
+							if d <= 3600 and vis_ok and (not banned or d <= 1400)
+								and plates.near_path_ok(hpos_room, o, 340) then
+								if d < best_sd then best_s, best_sd = n, d end
+							end
+						else
+							has_timed_out_shop = true
+							local tries = run.talk_retries[idx] or 0
+							local since_to = t_now_s - (run.shop_timeout_at[idx] or 0)
+							if tries < 3 and since_to >= 6.0 and d <= 3600 and vis_ok
+								and plates.near_path_ok(hpos_room, o, 340) then
+								if d < retry_sd then retry_s, retry_sd = n, d end
+							end
 						end
 					end
 				end
@@ -160,44 +184,54 @@
 				if run.bad_airlock_npcs then run.bad_airlock_npcs[sidx] = nil end
 				log("shop: recovered active backstage shopkeeper", sidx, string.format("d=%.0f", best_sd))
 				npc = best_s
+			elseif retry_s then
+				local ridx = Entity.GetIndex(retry_s)
+				run.talk_retries[ridx] = (run.talk_retries[ridx] or 0) + 1
+				run.talked[ridx] = nil
+				if run.bad_airlock_npcs then run.bad_airlock_npcs[ridx] = nil end
+				run.talk_watch, run.approach_watch, run.talk_direct_until = nil, nil, nil
+				run.path, run.progress, run.walk_direct, run.walk_detour, run.last_move = nil, nil, nil, nil, nil
+				run.plate_spot, run.plate_settled, run.plate_recheck = nil, nil, nil
+				log("shop: retry shopkeeper", ridx, "try", run.talk_retries[ridx], string.format("d=%.0f", retry_sd))
+				npc = retry_s
 			end
 		end
 		if npc and plates.watch_approach(hero, npc, "shopkeeper") then
 			local idx = Entity.GetIndex(npc)
 			local t = now()
+			local d_shop = (Entity.GetAbsOrigin(npc) - hpos_room):Length2D()
 			local w = run.talk_watch
-			local hp = Entity.GetAbsOrigin(hero)
-			local sd = (Entity.GetAbsOrigin(npc) - hp):Length2D()
 			if not w or w.idx ~= idx then
-				run.talk_watch = {idx = idx, since = t, best = sd, start = t, seen = t, px = hp.x, py = hp.y}
+				run.talk_watch = {idx = idx, since = t, best_d = d_shop, best_t = t, seen = t}
 			else
 				local gap = t - (w.seen or t)
-				if gap > 0.5 then w.since, w.start = w.since + gap, (w.start or t) + gap end
+				if gap > 0.5 then w.since, w.best_t = w.since + gap, (w.best_t or w.since) + gap end
 				w.seen = t
-				local moved = t < (run.talk_direct_until or 0) and run.talk_direct_npc == idx and ((hp.x - (w.px or hp.x)) ^ 2 + (hp.y - (w.py or hp.y)) ^ 2) > 22500
-				if sd < (w.best or math.huge) - 120 or moved then
-					w.best, w.since, w.px, w.py = math.min(sd, w.best or sd), t, hp.x, hp.y
+				if d_shop < (w.best_d or d_shop) - 80 then
+					w.best_d, w.best_t = d_shop, t
+				end
+				local max_total = waiting_barrier and 55 or 18
+				local max_stall = waiting_barrier and 50 or 10
+				if (t - w.since > max_total) and (t - (w.best_t or w.since) > max_stall) then
+					log("shop talk timeout", idx)
+					run.talked[idx] = "timeout"
+					run.shop_timeout_at[idx] = t
+					run.talk_watch = nil
+					npc = nil
 				end
 			end
-			w = run.talk_watch
-			if w.idx == idx and (t - w.since > 14 or t - (w.start or t) > 60) then
-				log("shop talk timeout", idx, string.format("d=%.0f", sd))
-				run.talked[idx] = "timeout"
-				run.talk_watch = nil
-				npc = nil
-			end
 			if npc then run.shop_click_at = now(); set_task("shop"); talk_to(npc); return true end
-		elseif run.in_airlock and (now() - (run.airlock_at or now())) < 18 then
+		elseif run.in_airlock and not has_timed_out_shop and (now() - (run.airlock_at or now())) < 18 then
 			if plates.explore_corridor(hero) then return true end
 		end
 	end
-	if run.in_airlock and (now() - (run.airlock_at or now())) < 70 then
+	if not skip_loot and run.in_airlock and (now() - (run.airlock_at or now())) < 70 then
 		local extra = pick_room_npc(function(name, n)
 			local idx = Entity.GetIndex(n)
 			return is_event_npc(name) and not run.talked[idx] and (run.visits[idx] or 0) == 0
 		end, 4200)
 		if extra and approach_event_npc(extra) then return true end
-		if run.objectives.GoShopping == nil and now() - (run.shop_closed or -99) > 4 then
+		if not next(run.shop_finishes or {}) and run.objectives.GoShopping == nil and now() - (run.shop_closed or -99) > 4 then
 			run.shop_finishes = run.shop_finishes or {}
 			local shop_npc = pick_room_npc(function(name, n)
 				local idx = Entity.GetIndex(n)

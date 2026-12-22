@@ -44,8 +44,21 @@ function B.purchase_receipt(t, money)
 	act.receipt = nil
 end
 
+function B.shop_heartbeat(t)
+	local sh = __require("assets.dc_shared")
+	if not sh or not dialog or not buyer.visit or buyer.done then return end
+	local a = sh.shop_work
+	if not a or a.visit ~= buyer.visit or a.done or t < a.at then
+		a = {visit = buyer.visit, started = t, ent = dialog.entindex or sh.shop_entindex, stage = sh.run_stage}
+		sh.shop_work = a
+	end
+	a.at, sh.shop_active_at = t, t
+	return a
+end
+
 local function auto_buy()
 	local t = os.clock()
+	local work = B.shop_heartbeat(t)
 	if buyer.sale and B.settle_swap(t) then return end
 	if buyer.socket then
 		local sh_s = __require("assets.dc_shared")
@@ -208,6 +221,10 @@ local function auto_buy()
 				local sb = buyer.scroll_buys[buyer.key] or {n = 0}
 				sb.n, sb.price = sb.n + 1, buyer.expect_price
 				buyer.scroll_buys[buyer.key] = sb
+			end
+			if work then
+				work.money = money
+				work.gear = true
 			end
 			if buyer.last_mode then B.preferred_buy_way = buyer.last_mode end
 			Log.Write(string.format("[Build] Куплено %s за %d (осталось %d%s)",

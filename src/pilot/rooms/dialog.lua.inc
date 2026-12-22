@@ -5,9 +5,19 @@ local function published_pick(entindex)
 	return nil
 end
 
+function ext.shop_working(ent)
+	local a = shared.shop_work
+	if not a or a.done or (ent and a.ent and a.ent ~= -1 and a.ent ~= ent) then return end
+	local age = os.clock() - a.at
+	if age >= 0 and age < 3 and os.clock() - a.started < 74 then return a end
+end
+
 function ext.shop_early_close(d, t, sd)
 	local done = sd ~= "" and (sd == tostring(d.entindex) or sd == "-1")
-	if done or d.review or not run.in_airlock or not run.airlock_at or t - (d.opened or t) >= 3.5
+	local work = ext.shop_working(d.entindex)
+	local interrupted = work and (not work.planned or (not work.gear and (work.money or 0) >= 1500))
+	if work then work.done = true end
+	if done or d.review or not run.in_airlock or not run.airlock_at or (t - (d.opened or t) >= 3.5 and not interrupted)
 		or next(run.shop_finishes or {}) ~= nil or run.shop_retry_used == run.airlock_at then return end
 	run.shop_premature, run.shop_retry_used, run.shop_closed = run.airlock_at, run.airlock_at, t - 2.6
 	log("shop: early close, one retry", d.entindex)
@@ -33,20 +43,19 @@ function ext.shop_reviewing(hero, d)
 end
 
 function ext.chest_before_shop(hero, d, t, sd)
-	if sd ~= "" or not run.in_airlock or not run.airlock_at or not ui.objectives:Get() or t - (d.opened or t) > 7
-		or run.chest_detour == run.airlock_at or next(run.shop_finishes or {}) ~= nil
-		or not (run.objectives and run.objectives.OpenEliteChest == true)
-		or NPC.IsChannellingAbility(hero) or NPC.IsStunned(hero) or NPC.HasModifier(hero, PLATE)
-		or (phase_left() or 99) <= 15 then return false end
-	local item, info = nearest_pickup(hero, 1600, {fast = true, coins_only = true, check_path = true, safe_only = true, include_physical = true})
-	if not item or not info or (info.kind ~= "life" and info.kind ~= "affix") then return false end
+	if sd ~= "" or run.chest_detour == run.airlock_at or not ui.objectives:Get()
+		or not run.in_airlock or not run.airlock_at or run.al_suspect or run.al_wave or next(run.shop_finishes or {}) ~= nil
+		or not run.chest_opened or t - run.chest_opened > 12 or t - (d.opened or t) > 7
+		or (run.manual_until and run.manual_until > t) then return false end
+	if NPC.IsChannellingAbility(hero) or NPC.IsStunned(hero) then return false end
+	local item, info = plates.chest_drop(hero, phase_left())
+	if not item or not info or (info.kind ~= "life" and not run.chest_site) then return false end
 	if ext.loot_unsafe(hero, fight.enemies(hero, Entity.GetAbsOrigin(hero), 650)) then return false end
 	run.chest_detour = run.airlock_at
 	log("shop: first collect chest drop", info.kind, info.idx)
 	net.pick_option(0, d.entindex)
 	shared.shop_entindex, run.dialog = nil, nil
 	run.shop_premature, run.shop_retry_used, run.shop_closed = run.airlock_at, run.airlock_at, t - 2.8
-	run.chest_loot_until, run.next_pickup_scan = t + 8, 0
 	Config.WriteString("dc_shared", "shop_done", "")
 	plates.approach_pickup(hero, item, info, 6.0)
 	return true
@@ -80,8 +89,10 @@ local function handle_dialog(hero)
 		local done = sd ~= "" and (sd == tostring(d.entindex) or sd == "-1")
 		local shop_busy = shared.shop_active_at and (os.clock() - shared.shop_active_at < 9.0)
 		if run._build_en == nil then run._build_en = PAGES.find(PAGES.shop, "Build Helper", "Enable") or false end
-		local shop_limit = shop_busy and 54 or ((run._build_en and not run._build_en:Get()) and 1.5 or 26)
+		local work = ext.shop_working(d.entindex)
+		local shop_limit = work and 74 or (shop_busy and 54 or ((run._build_en and not run._build_en:Get()) and 1.5 or 26))
 		if (done and t - d.opened > 1.2) or t - d.opened > shop_limit then
+			if work then work.done = true end
 			net.pick_option(0, d.entindex)
 			run.shop_finishes = run.shop_finishes or {}
 			run.shop_finishes[d.entindex] = (run.shop_finishes[d.entindex] or 0) + 1
@@ -202,10 +213,15 @@ function ext.loot_unsafe(hero, near)
 	if not near or #near == 0 then return false end
 	local hp = hp_frac(hero)
 	if hp > 0.40 and crowd_weight(hero, near, 650) < engage_limit(hero, hp) then return false end
-	if run.task == "pickup" or run.pickup_watch then
-		run.pickup_watch, run.path, run.last_move = nil, nil, nil
+	if run.task == "pickup" or run.task == "chest" or run.pickup_watch or run.chest_watch then
+		run.pickup_watch, run.chest_watch, run.chest_stick, run.chest_loot_until = nil, nil, nil, nil
+		run.path, run.last_move = nil, nil
 	end
 	return true
+end
+
+function ext.can_break_crate(hero, boss_stage, left)
+	return not boss_stage and (not left or left > 12) and not fight.kk_ship_pending(hero, TAG)
 end
 
 function ext.has_relic(hero, key)

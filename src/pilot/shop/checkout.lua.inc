@@ -100,6 +100,7 @@
 	force_read_shop(t)
 	money = shop.money or gold()
 	if money > 0 and not buyer.visit_money then buyer.visit_money = money end
+	if work then work.planned, work.money = true, money end
 	log_shop_plan(money)
 
 	local cur_sig = B.inv_signature()
