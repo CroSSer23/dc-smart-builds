@@ -5,17 +5,19 @@ local function lead(u, fx, fy, delay, speed)
 	return u.x + u.vx * t, u.y + u.vy * t
 end
 
-local function circle_score(units, cx, cy, radius, delay)
+local function circle_score(units, cx, cy, radius, delay, magic)
 	local score, hits = 0, 0
 	local t_lead = delay and (delay > 1.2 and 1.2 or delay) or 0
 	for i = 1, #units do
 		local u = units[i]
-		local px = u.x + u.vx * t_lead
-		local py = u.y + u.vy * t_lead
-		local dx, dy = px - cx, py - cy
-		local lim = radius + u.hull * 0.5
-		if dx * dx + dy * dy <= lim * lim then
-			score, hits = score + u.weight, hits + 1
+		if u.visible ~= false and not u.decoy and not u.attack_only and not (magic and u.immune) then
+			local px = u.x + u.vx * t_lead
+			local py = u.y + u.vy * t_lead
+			local dx, dy = px - cx, py - cy
+			local lim = radius + u.hull * 0.5
+			if dx * dx + dy * dy <= lim * lim then
+				score, hits = score + u.weight, hits + 1
+			end
 		end
 	end
 	return score, hits
@@ -150,6 +152,7 @@ end
 function fight.best_line(hx, hy, units, width, length, speed, delay, focus, stop_at_contact, first_only)
 	local n_all = #units
 	if n_all == 0 then return nil, nil, -1, 0 end
+	focus = (focus and focus.visible ~= false and not focus.decoy and not focus.attack_only) and focus or nil
 	local half_w = width * 0.5
 	local max_u_r = length + half_w + 120
 	local max_u_r2 = max_u_r * max_u_r
@@ -161,10 +164,13 @@ function fight.best_line(hx, hy, units, width, length, speed, delay, focus, stop
 		local u = units[i]
 		local ux, uy = u.x - hx, u.y - hy
 		local d2 = ux * ux + uy * uy
-		if d2 <= max_u_r2 and not u.attack_only then
+		if d2 <= max_u_r2 and u.visible ~= false and not u.decoy and not u.attack_only then
 			local t = base_d
-			if has_spd then t = t + math.sqrt(d2) / speed end
 			local vx, vy = u.vx or 0, u.vy or 0
+			if has_spd then
+				local t0 = math.min(1.2, base_d + math.sqrt(d2) / speed)
+				t = base_d + math.sqrt((ux + vx * t0) ^ 2 + (uy + vy * t0) ^ 2) / speed
+			end
 			local v2 = vx * vx + vy * vy
 			local cross = ux * vy - uy * vx
 			if has_spd and speed >= 600 and v2 > 100 and v2 < speed * speed * 0.65
@@ -235,7 +241,10 @@ function fight.best_line(hx, hy, units, width, length, speed, delay, focus, stop
 				quality = score
 			end
 		end
-		if hits > 0 and quality > rank then rank, best, tx, ty, bhits = quality, score, ax, ay, hits end
+		if hits > 0 and quality > rank then
+			local reach = math.min(length, math.sqrt((ax - hx) ^ 2 + (ay - hy) ^ 2))
+			rank, best, tx, ty, bhits = quality, score, hx + dx * reach, hy + dy * reach, hits
+		end
 		return hit_focus
 	end
 	for i = 1, m do
@@ -274,32 +283,24 @@ function fight.nearest(x, y, units)
 end
 
 function fight.best_unit(hx, hy, units, range, radius, focus, magic, strict_range, any_cs)
-	local reach = strict_range and range or range + 150
-	local reach2 = reach * reach
-	if focus and focus.visible ~= false and not focus.attack_only and not (focus.cs and not any_cs) and not (magic and focus.immune) then
-		local fdx, fdy = hx - focus.x, hy - focus.y
-		if fdx * fdx + fdy * fdy <= reach2 then return focus end
-	end
-	local best, pick = -1, nil
-	local has_rad = radius and radius > 0
+	local best, pick = -math.huge, nil
+	local splash = radius and radius > 0
 	for i = 1, #units do
 		local u = units[i]
-		if not (magic and u.immune) and not u.attack_only and not (u.cs and not any_cs) and u.visible ~= false and not (strict_range and (hx - u.x) ^ 2 + (hy - u.y) ^ 2 > reach2) then
-			local dx, dy = hx - u.x, hy - u.y
-			local d2 = dx * dx + dy * dy
-			local d = math.sqrt(d2)
-			local score = has_rad and circle_score(units, u.x, u.y, radius, 0) or u.weight
-			if d2 > reach2 then score = score * 0.3 end
-			if score - d * 0.0002 > best then
-				if disabled(u.npc) then score = score * 0.7 end
-				score = score - d * 0.0002
+		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0
+			and not (magic and u.immune) and not (u.cs and not any_cs) then
+			local d = dist(hx, hy, u.x, u.y)
+			if d <= range + (strict_range and 0 or math.min(40, u.hull or 0)) then
+				local w = u.weight or 1
+				local score = w - d * 0.0002
+				if focus and (u == focus or (focus.npc and u.npc == focus.npc)) then score = score + 0.6 end
+				if splash then score = score + math.max(0, circle_score(units, u.x, u.y, radius, 0, magic) - w) * 0.85 end
 				if score > best then best, pick = score, u end
 			end
 		end
 	end
 	return pick
 end
-
 
 function fight.target_ready(ctx, ab, target)
 	if not fight.live_target(ctx.hero, target) then return false end
@@ -402,7 +403,7 @@ function fight.sample_health(track, hp, cap, t)
 	if not track then return end
 	local prev = track.hp_t
 	if not prev or t < prev or t - prev > 1.25 or track.hp_cap ~= cap then
-		track.hp_rate = 0
+		track.hp_observed, track.hp_rate = t, 0
 	elseif hp - track.hp_seen >= math.max(60, cap * 0.08) then
 		track.hp_rate = 0
 	elseif t > prev or hp < track.hp_seen then

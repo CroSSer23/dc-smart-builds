@@ -8,15 +8,15 @@ local LENGTH_KEYS = {"distance", "length", "range", "dash_range", "arrow_range",
 	"travel_distance", "ghostship_distance", "blast_range", "max_distance"}
 local SPEED_KEYS = {"speed", "projectile_speed", "arrow_speed", "wave_speed", "dragon_slave_speed", "spear_speed", "travel_speed"}
 
-local SKIP = {"_stop$", "_release$", "_end$", "_cancel$", "^kunkka_return", "return_chakram", "return_twisted_chakram", "^invoker_quas", "^invoker_wex",
+local SKIP = {"_stop$", "_release$", "_end$", "_cancel$", "^kunkka_return", "^kunkka_x_marks_the_spot", "return_chakram", "return_twisted_chakram", "^invoker_quas", "^invoker_wex",
 	"^invoker_exort", "^invoker_invoke", "ghost_walk", "^mirana_invis", "switch_weapons", "timber_chain", "minefield_sign",
 	"companion_run", "crystal_clone", "^hoodwink_sharpshooter", "switch_stance", "^mirana_leap", "^dark_carnival_respawn$",
-	"keeper_of_the_light_recall", "largo_song", "amphibian_rhapsody", "bullbelly", "hotfeet", "island_elixir", "good_vibrations", "kez_shodo_sai", "mars_bulwark", "dawnbreaker_converge"}
+	"keeper_of_the_light_recall", "largo_song", "amphibian_rhapsody", "bullbelly", "hotfeet", "island_elixir", "good_vibrations", "kez_shodo_sai", "mars_bulwark", "suicide_launch", "tree_dance", "primal_spring", "dawnbreaker_converge"}
 local SAVES = {
 	shallow_grave = true, false_promise = true, frost_shield = true, press_the_attack = true, dark_seer_surge = true,
 	marci_bodyguard = true, shadow_wave = true, cold_embrace = true, solar_guardian = true, time_lapse = true,
 	blade_fury = true, voodoo_restoration = true, shadow_dance = true, windrunner_windrun = true,
-	resonant_pulse = true, reactive_tazer = true,
+	resonant_pulse = true, reactive_tazer = true, enrage = true, blur = true, snakekiss = true,
 }
 
 function fight.skipped(name)
@@ -153,6 +153,15 @@ function fight.spell_info(ability)
 		info.kind = "self_point"
 		info.self_offset = ability_name:find("magnetic_field", 1, true) and 0 or (ability_name:find("summon_runes", 1, true) and 110 or 160)
 		if info.range <= 0 then info.range = 700 end
+		return remember(info)
+	elseif ability_name:find("marci_grapple", 1, true) and not ability_name:find("throw", 1, true) then
+		info.kind = "unit"
+		if info.range <= 0 then info.range = 175 end
+		return remember(info)
+	elseif ability_name:find("^shredder_chakram") or ability_name == "shredder_twisted_chakram" then
+		info.kind = "ground"
+		info.radius = math.max(info.radius, 200)
+		if info.range <= 0 then info.range = 1200 end
 		return remember(info)
 	elseif ability_name:find("sniper_headshot", 1, true) and has(flags, B_POINT) then
 		info.kind = "line"
