@@ -1032,6 +1032,11 @@ function fight.aw_clone_tick(hero, tag, push, allow_spell, allow_item)
 	local ctx = fight.context(hero, units, focus, tag, push)
 	ctx.allow_spell, ctx.allow_item = allow_spell, allow_item
 	ctx.danger_fn = rd.shared.danger_at
+	local run = rd.shared.run
+	local obj = run and run.objectives or {}
+	if run and not (run.in_airlock or run.minigame or run.survive_boss or run.backstage_event) and obj.Survive ~= false then
+		fight.set_combo_boss(ctx, nil, obj.DefeatBoss == false, run.encounter)
+	end
 	ctx.dodge_pending = rd.shared.dc_dodger_pending and true or false
 	return hb.arc_warden_micro_clone(hero, ctx)
 end

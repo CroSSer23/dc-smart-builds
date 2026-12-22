@@ -337,10 +337,7 @@ function fight.context(hero, units, focus, tag, push, attack_units)
 		ctx.ward_in_range = closest <= attack_range + 20 and not (state and NPC.HasState(hero, state))
 		ctx.ward_hp, ctx.ward_max = Entity.GetHealth(hero), Entity.GetMaxHealth(hero)
 	end
-	if tag == "dc_selfplay" then
-		fight.engagement(ctx)
-		fight.set_combo_boss(ctx, nil, nil, __require("assets.dc_shared").run_stage)
-	end
+	if tag == "dc_selfplay" then fight.engagement(ctx) end
 	return ctx
 end
 
