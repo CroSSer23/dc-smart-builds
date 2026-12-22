@@ -605,5 +605,102 @@ check("a reactive cast on a teammate waits for a pending dodge", function()
 	assert(run(nil) == "item_lotus_orb>ally", "control")
 end)
 
+local function finale()
+	local w = {T = 100, zones = {}, world = {}, names = {boss = "npc_dota_boss_cogliacci", double = "npc_dota_boss_cogliacci"}, pos = {hero = {x = 0, y = 0}}, dormant = {}}
+	local V = {}
+	V.__index = V
+	V.__sub = function(a, b) return setmetatable({x = a.x - b.x, y = a.y - b.y, z = 0}, V) end
+	function V:Length2D() return math.sqrt(self.x ^ 2 + self.y ^ 2) end
+	local function vec(x, y, z) return setmetatable({x = x, y = y, z = z or 0}, V) end
+	w.run = {encounter = "combat_15_cogliacci", stage_start_at = 90}
+	w.fight = {world = function() return w.world end, room_boss = function(name, room) return room == "combat_15_cogliacci" and name == "npc_dota_boss_cogliacci" end,
+		dist = function(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end}
+	local env = {run = w.run, shared = {}, fight = w.fight, ext = {}, now = function() return w.T end, wants = no, plates = {grid_ok = no},
+		ui = {spotlight = {Get = yes}}, Vector = vec, Enum = {ModifierState = {MODIFIER_STATE_INVULNERABLE = 8}},
+		__require = function() return {KV_ABILITIES = {}, safe_zones = function() return w.zones end} end,
+		Entities = {Contains = function(e) return e ~= nil end},
+		Entity = {IsEntity = yes, IsAlive = yes, IsDormant = function(e) return w.dormant[e] == true end, IsSameTeam = no, GetTeamNum = function(e) return e == "hero" and 2 or 3 end,
+			GetAbsOrigin = function(e) return vec(w.pos[e].x, w.pos[e].y) end, GetMaxHealth = function() return 1000 end},
+		NPC = {GetUnitName = function(e) return w.names[e] end, HasState = no, IsVisible = yes, IsHero = no, IsBoss = yes, IsAncient = no, GetAbility = noop, GetModifiers = noop,
+			HasModifier = no},
+		Ability = {}, Modifier = {}}
+	env.spot = fragment("local spot = {\n	boss = nil", "local function cog_wheel_signal(hero)", env, "\nreturn spot")
+	fragment("function spot.hook_dist(", "function spot.landing_imminent(", env)
+	fragment("function spot.is_bad_target(", "function spot.snap_walkable(", env)
+	w.spot, w.vec = env.spot, vec
+	return w
+end
+
+check("the finale light comes from the hazard tracker, not from the middle of the stage", function()
+	local w = finale()
+	w.spot.on_particle_create({index = 5, fullName = "particles/dark_carnival/cogliacci_spotlight_arena.vpcf"})
+	w.spot.on_particle_update({index = 5, controlPoint = 0, position = {x = 0, y = 0, z = 0}})
+	w.spot.scan("hero", w.T)
+	assert(not w.spot.active, "the stage centre was taken for a light")
+	w.zones = {{x = 900, y = 0, z = 0, r = 305, vx = 40, vy = 0}}
+	w.spot.scan("hero", w.T)
+	assert(w.spot.active and w.spot.best == w.zones[1], "tracked light ignored")
+	w.zones = {}
+	w.spot.on_particle_create({index = 6, fullName = "particles/dark_carnival/cogliacci_spotlight_lightshaft.vpcf"})
+	w.spot.on_particle_update({index = 6, controlPoint = 0, position = {x = 300, y = 0, z = 0}})
+	w.spot.scan("hero", w.T)
+	assert(w.spot.active and w.spot.best.x == 300, "control: the light shaft is still a fallback")
+end)
+
+check("a reused particle index drops the old spotlight hook", function()
+	local w = finale()
+	w.spot.hooks[7] = {t0 = 99, ends = 110}
+	w.spot.on_particle_create({index = 8, fullName = "particles/other.vpcf"})
+	assert(w.spot.hooks[7], "control: another index keeps the hook")
+	w.spot.on_particle_create({index = 7, fullName = "particles/other.vpcf"})
+	assert(w.spot.hooks[7] == nil, "stale hook")
+end)
+
+check("the boss search follows the room and the nearest boss", function()
+	local w = finale()
+	w.world, w.pos.boss, w.pos.double = {"boss", "double"}, {x = 500, y = 0}, {x = 900, y = 0}
+	local pos = w.vec(0, 0)
+	assert(w.spot.find_any_boss("hero", pos) == "boss", "setup")
+	w.pos.boss.x, w.T = 3000, w.T + 0.1
+	assert(w.spot.find_any_boss("hero", pos) == "boss", "control: a fresh result is reused")
+	w.T = w.T + 0.6
+	assert(w.spot.find_any_boss("hero", pos) == "double", "a far boss was kept for good")
+	w.run.encounter = "shop"
+	assert(w.spot.find_any_boss("hero", pos) == nil, "a boss of the last room was kept")
+end)
+
+check("a hidden boss is looked up again", function()
+	local w = finale()
+	w.world, w.pos.boss, w.pos.double = {"boss", "double"}, {x = 500, y = 0}, {x = 900, y = 0}
+	w.spot.scan("hero", w.T)
+	assert(w.spot.boss == "boss", "setup")
+	w.dormant.boss, w.T = true, w.T + 1
+	w.spot.scan("hero", w.T)
+	assert(w.spot.boss == "double", "the dormant boss was kept")
+end)
+
+check("an object that must be destroyed is a target even off the walk grid", function()
+	local w = finale()
+	local pos = w.vec(0, 0)
+	local good, any = w.spot.filter_reachable(pos, {{npc = "ward", x = 700, y = 0, prio_destroy = true}}, w.T, "hero")
+	assert(any == true and good[1].npc == "ward", "ward dropped as unreachable")
+	good, any = w.spot.filter_reachable(pos, {{npc = "creep", x = 700, y = 0}}, w.T, "hero")
+	assert(any == false and #good == 0, "control: an unreachable creep stays out")
+end)
+
+check("a dodge step forgets the orders and the shot it interrupted", function()
+	local env = {run = {recent_dispatch = {}, redirect_move = {}, largo_walk = {}, breakout = {}, last_shot = 1, anim = {t = 1, point = 0.4}, nav_stick = {}}, shared = {}, ext = {}}
+	fragment("function ext.dodge_step(t, issued)", "function ext.release_dodge()", env)
+	env.ext.dodge_step(1.2, true)
+	local r = env.run
+	assert(not r.recent_dispatch and not r.redirect_move and not r.largo_walk and not r.breakout, "old order kept")
+	assert(not r.last_shot, "a cancelled windup counts as a shot")
+	env.ext.resume_after_dodge(1.3)
+	assert(not r.nav_stick, "old route corner kept")
+	r.last_shot, r.anim = 1, {t = 1, point = 0.4}
+	env.ext.dodge_step(1.5, true)
+	assert(r.last_shot == 1, "control: a released shot keeps its cooldown")
+end)
+
 if #failed > 0 then error(table.concat(failed, "\n")) end
 print("r60 dodger OK")
