@@ -160,5 +160,63 @@ check("the hit list of a report starts over when the game clock does", function(
 	assert(hit(50) == 1 and B.shared.hazard_hits[1].time == 50, "hits of the previous game stayed in the list")
 end)
 
+local function umbrella(on)
+	local clock, sets, cfg = 100, {}, {}
+	local switch = {on = on}
+	function switch:Get() return self.on end
+	function switch:Set(v) sets[#sets + 1] = v self.on = v return true end
+	local U = {switch = switch, sets = sets, fail = false, own = {}}
+	local run, ext, shared = {}, {umb_next_poll = 0, cb_dodger_next = 0}, {dodger_custom = yes}
+	local quiet = {ForceLocalization = noop, Visible = noop, SetCallback = noop}
+	local env = {
+		run = run, ext = ext, shared = shared, selfplay = {}, side = {retry_globe = noop, globe = {}}, sready = {}, PILOT = {},
+		ui = {umb_status = quiet, umb_back = quiet}, language_code = "en", ORDER = {}, log = noop, Log = {Write = noop},
+		Menu = {Find = function(...)
+			return table.concat({...}, "|") == "Miscellaneous|Other|Dark Carnival|Main|Dodger|Enable Dodger" and switch or nil
+		end},
+		Config = {ReadInt = function(a, b, d) return cfg[a .. b] or d end, WriteInt = function(a, b, v) cfg[a .. b] = v return true end},
+		os = setmetatable({clock = function() return clock end}, {__index = os}),
+	}
+	fragment("function ext.probe_umbrella()", "function ext.dodge_step(t, issued)", env)
+	ext.clear_dodge = noop
+	env.selfplay_on_update_body = function()
+		ext.chg_dodger(true)
+		U.own[#U.own + 1] = shared.umbrella_hold()
+		if U.fail then error("synthetic") end
+	end
+	fragment("function selfplay.OnUpdate()", "function selfplay.OnPrepareUnitOrders(data)", env)
+	function U.ticks(n, fail)
+		U.fail = fail
+		for _ = 1, n do clock = clock + 1 / 30 pcall(env.selfplay.OnUpdate) end
+	end
+	return U
+end
+
+check("a script error on every tick hands Umbrella's dodger back once instead of switching it to and fro", function()
+	local u = umbrella(true)
+	u.ticks(60, false)
+	assert(#u.sets == 1 and u.switch.on == false and u.own[#u.own], "negative: a healthy bot does not hold the switch")
+	u.ticks(300, true)
+	assert(#u.sets == 2, #u.sets - 1 .. " switch changes during 10 s of errors")
+	assert(u.switch.on == true and u.own[#u.own] == false, "both dodgers move the hero while the bot fails")
+	u.ticks(45, false)
+	assert(#u.sets == 3 and u.switch.on == false and u.own[#u.own], "the bot did not take the switch back after the errors")
+end)
+
+check("one script error does not take the hero away from the bot's own dodger", function()
+	local u = umbrella(true)
+	u.ticks(30, false)
+	u.ticks(1, true)
+	u.ticks(60, false)
+	assert(#u.sets == 1 and u.switch.on == false and u.own[#u.own], "one error moved the switch")
+end)
+
+check("with Umbrella's dodger off by choice the own dodger keeps working through errors", function()
+	local u = umbrella(false)
+	u.ticks(90, true)
+	assert(#u.sets == 0 and u.switch.on == false, "the switch was turned on for the player")
+	assert(u.own[#u.own] == true, "nobody dodges")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("rf ctrl OK")

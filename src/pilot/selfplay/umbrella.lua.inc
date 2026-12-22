@@ -266,6 +266,7 @@ function ext.chg_dodger(off)
 	ext.umb_load()
 	local tc = os.clock()
 	if off then
+		if run.err_umb then return false end
 		if ext.umb_live and tc < (ext.chg_chk or 0) then return not ext.umb_blocked end
 		ext.chg_chk, ext.umb_live = tc + 0.25, true
 		local ok, toggled = ext.umb_sync(true)

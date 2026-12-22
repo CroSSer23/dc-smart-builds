@@ -9,11 +9,14 @@ function selfplay.OnUpdate()
 		end
 	end
 	if ok then
-		if run.err_since and os.clock() - (run.err_last or 0) > 1.0 then run.err_since = nil end
+		if run.err_since and os.clock() - (run.err_last or 0) > 1.0 then run.err_since, run.err_umb = nil, nil end
 		return
 	end
 	local key = tostring(err)
-	if ext.chg_off then pcall(ext.chg_dodger, false) end
+	if ext.chg_off and run.err_since then
+		local called, back = pcall(ext.chg_dodger, false)
+		run.err_umb = called and back or nil
+	end
 	local rt = os.clock()
 	run.err_last = rt
 	run.err_since = run.err_since or rt
