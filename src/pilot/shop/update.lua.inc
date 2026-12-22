@@ -120,19 +120,19 @@ end
 
 B.TEAM = __require("assets.dc_team")
 B.TEAM_AURAS = {
-	item_pipe = {dup = 0.55, need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true, non_attacker = true},
-	item_crimson_guard = {dup = 0.55, need_role = "TANK_AURA", also_role = "SUPPORT_HEAL", core_diff3 = true, non_attacker = true},
-	item_vladmir = {dup = 0.56, need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true, non_attacker = true},
-	item_guardian_greaves = {dup = 0.58, need_role = "SUPPORT_HEAL", core_diff3 = true, boots = true},
-	item_assault = {dup = 0.62, need_role = "TANK_AURA", also_role = "CARRY_BOSS", core_diff3 = true, debuff_round = 8},
-	item_shivas_guard = {dup = 0.66, need_role = "TANK_AURA", also_role = "SUPPORT_HEAL", debuff_round = 8},
+	item_pipe = {need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true, non_attacker = true},
+	item_crimson_guard = {need_role = "TANK_AURA", also_role = "SUPPORT_HEAL", core_diff3 = true, non_attacker = true},
+	item_vladmir = {need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true, non_attacker = true},
+	item_guardian_greaves = {need_role = "SUPPORT_HEAL", core_diff3 = true, boots = true},
+	item_assault = {need_role = "TANK_AURA", also_role = "CARRY_BOSS", core_diff3 = true, debuff_round = 8},
+	item_shivas_guard = {need_role = "TANK_AURA", also_role = "SUPPORT_HEAL", debuff_round = 8},
 	item_veil_of_discord = {dup = 0.60, part_exempt = "item_bloodstone"},
 	item_desolator = {dup = 0.64, need_role = "CARRY_BOSS", also_role = "TANK_AURA", debuff_round = 8, physical = true},
 	item_bloodthorn = {dup = 0.72, need_role = "CARRY_BOSS", also_role = "CARRY_AOE", debuff_round = 8},
-	item_ristuls_devotion = {dup = 0.64},
-	item_boots_of_bearing = {dup = 0.62, family = "bearing"},
-	item_dc_boots_of_bearing = {dup = 0.62, family = "bearing"},
-	item_wraith_pact = {dup = 0.56, need_role = "SUPPORT_HEAL"},
+	item_ristuls_devotion = {},
+	item_boots_of_bearing = {},
+	item_dc_boots_of_bearing = {},
+	item_wraith_pact = {need_role = "SUPPORT_HEAL"},
 }
 B.SYNERGY_ITEMS = {
 	spell = {
@@ -182,15 +182,9 @@ function B.scan_ally_auras(refresh)
 				local item = NPC.GetItemByIndex(ally, slot)
 				if item and Entities.Contains(item) then
 					local name = Ability.GetName(item)
-					local spec = B.TEAM_AURAS[name]
-					if spec then has[name] = true end
+					if B.TEAM_AURAS[name] then has[name] = true end
 					local group = B.aura_family(name)
 					if group then has[group] = true end
-					if spec and spec.family == "bearing" then
-						has.item_boots_of_bearing, has.item_dc_boots_of_bearing = true, true
-					elseif name == "item_mekansm" then
-						has.item_guardian_greaves = true
-					end
 				end
 			end
 		end
