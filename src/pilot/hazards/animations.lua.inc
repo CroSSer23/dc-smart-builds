@@ -129,12 +129,47 @@ function H.kidnap_reach(hero, npc, idx, p, hpos, t, npcs)
 		if adds < 3 then active[key] = nil return end
 	end
 	local h = active[key]
-	if not h or h.src_ent ~= npc then
+	if not h or h.src_ent ~= npc or t < h.t0 or t > h.t_exp then
 		h = {id = key, layer = "guard", sh = "zone", t = TIER_HEAVY, dt = "phys", bkb = true, cc = true, dmax = 0, precaution = true,
-			src_ent = npc, source_idx = idx, guarded = true, exact_tti = false, t_hit = 0, label = "kidnap_range"}
+			r = 288, src_ent = npc, source_idx = idx, guarded = true, kidnap = true, exact_tti = false, t0 = t, t_hit = 0, label = "kidnap_range"}
 		active[key] = h
 	end
-	h.r, h.x, h.y, h.z, h.t0, h.t_exp = melee and 348 or 288, p.x, p.y, p.z or 0, t, t + 0.17
+	if not h.sample then h.vx, h.vy, h.sx, h.sy, h.sample = 0, 0, p.x, p.y, t
+	else H.sample_motion(h, p, t) end
+	h.sh, h.lead, h.t0 = "moving_unit", 0.34, t
+	h.r = melee and 348 or 288
+	h.x, h.y, h.z, h.t_exp = p.x, p.y, p.z or 0, t + 0.17
+end
+
+function H.sample_motion(h, p, t)
+	local dt = t - h.sample
+	if (h.trample or h.pulverize or h.kidnap) and dt < 0.105 and p.x == h.sx and p.y == h.sy then return end
+	if dt >= 0.033 then
+		local vx, vy = (p.x - h.sx) / dt, (p.y - h.sy) / dt
+		local speed2 = vx * vx + vy * vy
+		if dt > 0.22 or speed2 > 850 ^ 2 or speed2 < 45 ^ 2 then
+			vx, vy = 0, 0
+		elseif h.vx * vx + h.vy * vy > 0 then
+			vx, vy = 0.75 * vx + 0.25 * h.vx, 0.75 * vy + 0.25 * h.vy
+		end
+		h.vx, h.vy, h.sx, h.sy, h.sample = vx, vy, p.x, p.y, t
+	end
+end
+
+function H.siphon(src, idx, p, t, hit)
+	active["siphon_reach:" .. idx] = nil
+	local key = "drain:" .. idx
+	local h = active[key]
+	if not h or h.src_ent ~= src or t < h.t0 or h.t_exp < t or not h.siphon then
+		h = {id = key, layer = "cast", sh = "zone", t = TIER_LETHAL, dt = "magic", bkb = false, cc = false, dmax = 1800,
+			r = 650, src_ent = src, source_idx = idx, break_tether = true, siphon = true, guarded = true,
+			exact_tti = false, t0 = t, t_hit = 0, label = "spirit_siphon",
+			ability_name = "dark_carnival_death_prophet_spirit_siphon"}
+		active[key] = h
+	end
+	h.x, h.y, h.z = p.x, p.y, p.z or 0
+	if hit then h.tick_until = t + 0.42 end
+	h.t_exp = math.max(h.tick_until or 0, t + 0.12)
 end
 
 function H.boss_drop(h, p, t)
@@ -166,19 +201,19 @@ function H.boss_drop(h, p, t)
 		t = TIER_LETHAL, dt = "magic", dmax = 2500, cc = true, ability_name = "dark_carnival_cogliacci_bounce_attack"}
 end
 
-function H.finale_clearance(hero, npc, idx, p, t)
+function H.finale_clearance(hero, npc, idx, p, t, spell, hit)
 	local key = "cog_center:" .. idx
 	local h = active[key]
 	if h and (h.src_ent ~= npc or t < h.t0) then active[key], h = nil, nil end
-	local volley = false
+	local volley = hit and spell and true or false
 	local wheel = NPC.GetAbility(npc, "dark_carnival_cogliacci_wheel_of_wonder")
 	local ball = NPC.GetAbility(npc, "dark_carnival_cogliacci_bounce_attack")
-	if (wheel and (Ability.IsInAbilityPhase(wheel) or Ability.IsChannelling(wheel)))
-		or (ball and (Ability.IsInAbilityPhase(ball) or Ability.IsChannelling(ball))) then volley = true end
+	local balling = not hit and ball and (Ability.IsInAbilityPhase(ball) or Ability.IsChannelling(ball))
+	if not hit and ((wheel and (Ability.IsInAbilityPhase(wheel) or Ability.IsChannelling(wheel))) or balling) then volley = true end
 	if not volley then
 		for i = 1, #active_list do
 			local w = active_list[i]
-			if (w.wheel or w.bounce) and w.x and w.y and (not w.t_exp or t < w.t_exp) then
+			if (w.wheel or w.wheel_warning or w.bounce) and w.x and w.y and (not w.t_exp or t < w.t_exp) then
 				local el = math.max(0, t - (w.t0 or t))
 				local dx, dy = w.x + (w.vx or 0) * el - p.x, w.y + (w.vy or 0) * el - p.y
 				local spent = w.wheel and w.sh == "capsule" and w.spd and w.dist and el * w.spd > w.dist
@@ -192,9 +227,12 @@ function H.finale_clearance(hero, npc, idx, p, t)
 			src_ent = npc, source_idx = idx, guarded = true, finale_center = true, exact_tti = false, t0 = t, t_hit = 0, label = "cog_clearance"}
 		active[key] = h
 	end
-	if volley then h.t_exp = math.max(h.t_exp or 0, t + 0.26) end
+	if volley then
+		local tail = hit and (spell == "dark_carnival_cogliacci_bounce_attack" and 3.2 or 1.15) or 0.26
+		h.t_exp = math.max(h.t_exp or 0, t + tail)
+	end
 	h.r = NPC.IsRanged(hero) and math.min(390, math.max(235, (NPC.GetAttackRange(hero) or 400) - 125)) or 196
-	if ball and (Ability.IsInAbilityPhase(ball) or Ability.IsChannelling(ball)) then
+	if balling then
 		if not h.bounce_until or t >= h.bounce_until then
 			h.floor = p.z or 0
 			if World and World.GetGroundZ then
@@ -214,8 +252,6 @@ end
 
 function H.precaution(hero, npc, idx, p, un_s, hpos, t, npcs)
 	if carriers[npc] == nil then H.elite_threat(npc) end
-	local pw = shared.dc_precaution_ui
-	if not (pw and pw:Get()) then return end
 	if un_s == "npc_dota_dark_carnival_death_prophet" then
 		H.siphon_reach(hero, npc, idx, p, hpos, t)
 	elseif un_s == "npc_dota_dark_carnival_broodmother" then
@@ -225,9 +261,8 @@ function H.precaution(hero, npc, idx, p, un_s, hpos, t, npcs)
 	end
 end
 
-function H.infest_party(hero, t)
-	local mine = false
-	local ok_m, mods = pcall(NPC.GetModifiers, hero)
+function H.infest_host(u)
+	local ok_m, mods = pcall(NPC.GetModifiers, u)
 	if ok_m and type(mods) == "table" then
 		for i = 1, #mods do
 			local ok_n, n = pcall(Modifier.GetName, mods[i])
@@ -235,31 +270,46 @@ function H.infest_party(hero, t)
 			if l:find("infest", 1, true) and not l:find("modifier_life_stealer_infest", 1, true)
 				and not l:find("cooldown", 1, true) and not l:find("ready", 1, true) and not l:find("intrinsic", 1, true)
 				and not l:find("immunity", 1, true) and not l:find("counter", 1, true) then
-				mine = true
-				break
+				return true
 			end
 		end
 	end
+	return false
+end
+
+function H.infest_party(hero, t)
+	local nxt = H.infest_next or 0
+	if t < nxt and nxt - t <= 0.25 then return end
+	local stage, boss = tostring(shared.run_stage or ""), tostring(shared.boss_active_name or "")
+	local encounter = stage:find("life_stealer", 1, true) or boss:find("life_stealer", 1, true)
+	local mine = H.infest_host(hero)
 	local zones = H.infest_zones
 	if not zones then zones = {}; H.infest_zones = zones end
 	local gen = (H.infest_gen or 0) + 1
 	H.infest_gen = gen
-	if mine and Heroes and Heroes.GetAll then
+	local seen = false
+	local oog = Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME
+	if Heroes and Heroes.GetAll then
 		for _, mate in ipairs(Heroes.GetAll() or {}) do
 			if mate ~= hero and Entity.IsEntity(mate) and Entity.IsAlive(mate) and not Entity.IsDormant(mate)
-				and Entity.GetTeamNum(mate) == hero_team and not NPC.IsIllusion(mate) then
+				and Entity.GetTeamNum(mate) == hero_team and not NPC.IsIllusion(mate)
+				and not (oog and NPC.HasState(mate, oog)) and (mine or H.infest_host(mate)) then
 				local mp = Entity.GetAbsOrigin(mate)
 				local id = "infest_party:" .. tostring(Entity.GetIndex(mate))
-				local z = zones[id] or {id = id, layer = "guard", sh = "zone", t = TIER_LETHAL, dt = "none", dmax = 0, cc = false, bkb = true,
-					guarded = true, infest = true, self_host = true, precaution = true, exact_tti = false, t_hit = 0, label = "ls_infest_self",
-					ability_name = "dark_carnival_life_stealer_automaton_infest"}
-				z.x, z.y, z.z, z.r, z.src_ent, z.t0, z.t_exp, z.gen = mp.x, mp.y, mp.z or 0, 500, mate, t, t + 0.35, gen
-				zones[id], active[id] = z, z
+				local z = zones[id] or {id = id, layer = "cast", sh = "zone", t = TIER_LETHAL, guarded = true, infest = true, cc = true, bkb = true,
+					exact_tti = false, t_hit = 0, ability_name = "dark_carnival_life_stealer_automaton_infest"}
+				z.x, z.y, z.z, z.r = mp.x, mp.y, mp.z or 0, 500
+				z.src_ent, z.t0, z.t_exp = mate, t, t + 0.35
+				z.self_host, z.gen = mine, gen
+				z.label = mine and "ls_infest_self" or "ls_infest_ally"
+				z.dt, z.dmax = mine and "none" or "magic", mine and 0 or 750
+				zones[id], active[id], seen = z, z, true
 			end
 		end
 	end
 	for id, z in pairs(zones) do
 		if z.gen ~= gen then active[id], zones[id] = nil, nil end
 	end
+	H.infest_next = t + ((mine or seen or encounter) and 0.045 or 0.24)
 end
 

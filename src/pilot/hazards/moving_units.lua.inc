@@ -339,11 +339,28 @@ function H.coverage()
 	return det, c.unseen, tot > 0 and det * 100 / tot or nil, c.late
 end
 
+function H.hurt_hooks(data, name, t)
+	local src = data.source
+	if not (src and Entity.IsEntity(src) and Entity.IsAlive(src) and not is_ally_npc(src) and Entity.IsAlive(hero_ref)) then return end
+	if name == "dark_carnival_cogliacci_wheel_of_wonder" or name == "dark_carnival_cogliacci_bounce_attack" then
+		local p = Entity.GetAbsOrigin(src)
+		if p then H.finale_clearance(hero_ref, src, Entity.GetIndex(src), p, t, name, true) end
+	elseif name == "dark_carnival_death_prophet_spirit_siphon" and safe_uname(src) == "npc_dota_dark_carnival_death_prophet" then
+		local p, hp = Entity.GetAbsOrigin(src), Entity.GetAbsOrigin(hero_ref)
+		if p and hp and (p.x - hp.x) ^ 2 + (p.y - hp.y) ^ 2 <= 675 ^ 2 then
+			H.siphon(src, Entity.GetIndex(src), p, t, true)
+			next_scan_t = 0
+		end
+	end
+end
+
 function H.on_entity_hurt(data)
-	if not (hero_ref and data and data.target == hero_ref and data.ability and (data.damage or 0) >= 40) or shared.in_airlock then return end
+	if not (hero_ref and data and data.target == hero_ref and data.ability and (data.damage or 0) > 0) or shared.in_airlock then return end
 	local ok, name = pcall(Ability.GetName, data.ability)
 	if not (ok and type(name) == "string" and name ~= "") then return end
 	local t = gt_now()
+	H.hurt_hooks(data, name, t)
+	if data.damage < 40 then return end
 	local repeated = H.repeated_hit(name, data.source, t)
 	local s = seen_hits[name]
 	local lead = s and t - s.last <= 0.45 and t - s.first or nil
@@ -399,7 +416,7 @@ function H.reset()
 	H._bt, H._bb, H._bh = nil, nil, nil
 	H.cov = {seen = 0, late = 0, unseen = 0, by = {}}
 	H.series = {}
-	H.infest_zones, H.infest_gen = nil, nil
+	H.infest_zones, H.infest_gen, H.infest_next = nil, nil, nil
 end
 
 H.WHEEL_PAD = 34

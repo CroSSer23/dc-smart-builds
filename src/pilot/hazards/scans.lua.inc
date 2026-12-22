@@ -162,7 +162,7 @@ local function scan_casts_and_units(hero, t)
 	end
 
 	local boss_nm_a = shared.boss_active_name
-	if boss_nm_a and boss_nm_a:find("life_stealer", 1, true) and shared.dc_precaution_ui and shared.dc_precaution_ui:Get() then H.infest_party(hero, t) end
+	H.infest_party(hero, t)
 	if boss_nm_a and boss_nm_a:find("life_stealer", 1, true) and Heroes and Heroes.InRadius then
 		local ok_ah, ahs = pcall(Heroes.InRadius, hpos, 1600, hero_team or 2, Enum.TeamType.TEAM_FRIEND, true, true)
 		if ok_ah and type(ahs) == "table" then
@@ -258,21 +258,26 @@ local function scan_casts_and_units(hero, t)
 								local ok_sp, sp = pcall(Entity.GetAbsOrigin, src)
 								if ok_sp and sp then
 									local s_idx = Entity.GetIndex(src)
-									local is_ward = (safe_uname(src) == "npc_dota_pugna_nether_ward")
-									local id = "drain:" .. tostring(s_idx)
-									active[id] = (siphon or not (H.can_interrupt_drain and H.can_interrupt_drain(hero, src, t))) and {
-										id = id, layer = "cast", sh = "zone",
-										t = TIER_LETHAL, dt = "magic", bkb = false, cc = false,
-										dmax = 1800,
-										x = sp.x, y = sp.y, z = sp.z or 0,
-
-										r = siphon and 650 or (is_ward and 1260 or 1460),
-										src_ent = src, break_tether = true, siphon = siphon or nil,
-										exact_tti = false,
-										t0 = t, t_hit = 0, t_exp = t + (siphon and 0.12 or 0.35),
-										label = siphon and "spirit_siphon" or "pugna_life_drain",
-										ability_name = siphon and "dark_carnival_death_prophet_spirit_siphon" or "dark_carnival_pugna_automaton_life_drain",
-									} or nil
+									if siphon then
+										H.siphon(src, s_idx, sp, t, false)
+									elseif H.can_interrupt_drain and H.can_interrupt_drain(hero, src, t) then
+										active["drain:" .. tostring(s_idx)] = nil
+									else
+										local is_ward = (safe_uname(src) == "npc_dota_pugna_nether_ward")
+										local id = "drain:" .. tostring(s_idx)
+										active[id] = {
+											id = id, layer = "cast", sh = "zone",
+											t = TIER_LETHAL, dt = "magic", bkb = false, cc = false,
+											dmax = 1800,
+											x = sp.x, y = sp.y, z = sp.z or 0,
+											r = is_ward and 1260 or 1460,
+											src_ent = src, break_tether = true,
+											exact_tti = false,
+											t0 = t, t_hit = 0, t_exp = t + 0.35,
+											label = "pugna_life_drain",
+											ability_name = "dark_carnival_pugna_automaton_life_drain",
+										}
+									end
 								end
 							end
 						end

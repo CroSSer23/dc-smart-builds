@@ -26,7 +26,7 @@ local function escape(o)
 	local casts, blinks, wheel_calls = {}, {}, {n = 0}
 	local items, abils = o.items or {}, o.abils or {}
 	local env = {
-		D = D, TIER_LETHAL = 3, DODGER_TAG = "dc_dodger", last_escape_t = 0, WHEEL_HORIZON = 3.30,
+		D = D, TIER_LETHAL = 3, DODGER_TAG = "dc_dodger", last_escape_t = 0, WHEEL_HORIZON = 3.30, shared = {},
 		can_cast_ab = function(ab) return ab ~= nil end, mark_sent = function() end,
 		hero_forward = function() return o.fx or -1, o.fy or 0 end,
 		check_walkable = function() return true, true end,

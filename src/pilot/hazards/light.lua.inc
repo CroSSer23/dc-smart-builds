@@ -22,7 +22,7 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 	local arrive = turn + walk
 	local lag = wheels and wheels.lag or 0
 	local steps = math.max(2, math.min(32, math.ceil(dist/40)))
-	local hull = hero_hull or 24
+	local hull = (wheels and wheels.hull) or hero_hull or 24
 	local seg = {max_danger=0, end_danger=0, end_tti=99, imminent_mid=false,
 		max_tier=0, min_tti=99, outside_safe=false, exposure=0}
 	if #safe_zones > 0 then

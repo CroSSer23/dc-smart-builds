@@ -1,12 +1,12 @@
-local function remaining_delay(turn, lag, t)
+local function remaining_delay(turn, lag, t, hero)
 	local c = D.commit
-	if not (c and c.wheel and c.sent and c.progress and c.hero and last_move_x and not last_hold)
-		or (last_move_x-c.x)^2+(last_move_y-c.y)^2 >= 18^2 or t-last_move_t > 0.75 or not NPC.IsRunning(c.hero) then return turn,lag end
+	if not c or not c.sent or not c.wheel_sent or not c.progress or (hero and c.hero~=hero) or not c.hero
+		or t<c.wheel_sent or t-c.wheel_sent>0.75 or not NPC.IsRunning(c.hero) then return turn,lag end
 	local p = Entity.GetAbsOrigin(c.hero)
-	local fx,fy = hero_forward(c.hero)
 	local dx,dy = c.x-p.x,c.y-p.y
+	local fx,fy = hero_forward(c.hero)
 	if not fx or dx*fx+dy*fy < 0.92*math.sqrt(dx*dx+dy*dy) then return turn,lag end
-	local elapsed = math.max(0,t-(last_move_t))
+	local elapsed = t-c.wheel_sent
 	return math.max(0,turn-elapsed),math.min(lag,math.max(0.06,turn+lag-elapsed))
 end
 
@@ -19,16 +19,16 @@ local function wheel_phase(ctx)
 	if name:find("cogliacci",1,true) then return 1 end
 end
 
-local function collect_wheels(t)
+local function collect_wheels(t, landing)
 	local flying, spawning, ax, ay = {}, {}, nil, nil
 	local list = HAZ.active_list()
 	for i = 1, #list do
 		local h = list[i]
-		if h.wheel and h.x and h.y then
+		if h.wheel and h.x and h.y and (not h.t_exp or t < h.t_exp) then
 			if not ax and h.ax and h.ay then ax, ay = h.ax, h.ay end
 			if h.sh == "capsule" and h.vx and h.vy and (h.spd or 0) > 100 then
 				flying[#flying + 1] = h
-			elseif h.sh == "wheel_proj" or h.sh == "circle" then
+			elseif h.sh == "wheel_proj" or (landing and h.sh == "circle") then
 				spawning[#spawning + 1] = h
 				local guess = HAZ.wheel_forecast(h,t)
 				if guess then flying[#flying+1] = guess end
@@ -58,7 +58,7 @@ local function wheel_future_risk(cx,cy,t_arrive,t_now,hull,flying,spawning,ax,ay
 			local dx, dy = rx - w.vx * u, ry - w.vy * u
 			local d2 = dx * dx + dy * dy
 
-			local r_safe = (w.w or 70) + hull + HAZ.WHEEL_PAD + 10
+			local r_safe = (w.w or 70) + hull + HAZ.WHEEL_PAD + 64
 			if d2 < r_safe * r_safe then
 				local eta = begin-t_arrive+u
 				local pen = (1-math.sqrt(d2)/r_safe)*(1150/math.max(0.28,eta))
@@ -86,25 +86,24 @@ local function wheel_future_risk(cx,cy,t_arrive,t_now,hull,flying,spawning,ax,ay
 end
 
 local function stall_lane(hx,hy,dx,dy,dist,t)
-	if dist <= 20 then return false,false end
-	local back = false
+	local dot,back = 0,false
+	if dist <= 20 then return dot,back end
 	for i=1,#stall_dirs do
 		local s = stall_dirs[i]
 		if t < s.until_t then
 			local ax,ay = s.x-hx,s.y-hy
 			if ax*ax+ay*ay <= 115*115 then
-				if dx*s.ux+dy*s.uy > 0.55*dist then return true,false end
+				dot = math.max(dot,(dx*s.ux+dy*s.uy)/dist)
 			else
 				local along = ax*dx+ay*dy
 				if along > 0 then
 					local f = math.min(1,along/(dist*dist))
-					local rx,ry = ax-f*dx,ay-f*dy
-					if rx*rx+ry*ry <= 115*115 then back=true end
+					if (ax-f*dx)^2+(ay-f*dy)^2 <= 115*115 then back=true end
 				end
 			end
 		end
 	end
-	return false,back
+	return dot,back
 end
 
 local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
@@ -174,12 +173,10 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 		end
 	end
 	local best, best_sc, best_t_reach = nil, -math.huge, 99
-	local outward
 	local lane_shot = ctx and ctx.exit_lane and q.primary and (q.primary.whoopie or D.lane_volley(q.primary))
 		and not (spot_sz or is_wheel or has_wheels or q.outside_safe or def.tethered or tether_anchor)
 	local spray = D.lane_volley(q.primary) and not (spot_sz or is_wheel or has_wheels or q.outside_safe or def.tethered or tether_anchor)
-	local compare_back = #stall_dirs>0 and not (spot_sz or has_wheels or def.tethered
-		or is_tether_break or pugna or q.spread or q.outside_safe or (ctx and ctx.rush_door))
+	local stall_urgent = q.escape or HAZ.escape_urgent(q.primary) or HAZ.escape_cleave(q.primary)
 	for i = 1, #cands do
 		local c = cands[i]
 		local cx, cy = c.x, c.y
@@ -201,7 +198,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 			if not ((q.danger > 0 or q.outside_safe) and not is_wheel and not spot_sz and dist < 10) then
 			local ft = face_time(hero, cx, cy, hz_z)
 				wheels.lag = w_lag
-				if c.is_commit and is_wheel then ft,wheels.lag=remaining_delay(ft,w_lag,clock_now) end
+				if c.is_commit and is_wheel then ft,wheels.lag=remaining_delay(ft,w_lag,t,hero) end
 			local t_reach = dist / ms + ft
 			wheels.safe_only = best_rank == 3
 			local seg = HAZ.eval_segment(hx,hy,cx,cy,t,ms,seg_fn,ft,wheels)
@@ -236,6 +233,9 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 				if margin < HAZ.METEOR_PAD then
 					rank, strictly_safe = math.min(rank, 1), false
 					sc = sc - 5000 + margin * 15
+				elseif seg.meteor_late then
+					rank, strictly_safe = math.min(rank, 2), false
+					sc = sc - t_reach * 1800
 				end
 			end
 			if seg.blast_slack then
@@ -283,7 +283,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 			if spot_sz and spot_sz.x and spot_sz.y then
 				local slx, sly = spotlight_lead(spot_sz)
 				local dc = math.sqrt((cx - slx)^2 + (cy - sly)^2)
-				sc = sc - dc * 4.5
+				sc = sc - dc * ((q.primary and q.primary.hook) and 0.9 or 4.5)
 			end
 			if seg.wheel_hits then
 
@@ -317,14 +317,11 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 				end
 			end
 			if seg.wheel_hits and not seg.other_hit and not seg.outside_safe and best_rank < 3 then
-
-				if rank < 2.5 then
-					local f = math.min(1,0.65/math.max(0.01,t_reach))
-					local step = HAZ.eval_segment(hx,hy,hx+dx*f,hy+dy*f,t,ms,seg_fn,ft,{lag=wheels.lag,look=0.65})
-					if step.wheel_gap then
-						sc = sc - math.max(0,12-step.wheel_gap)*320
-						if step.wheel_gap < -12 then rank = math.min(rank,1.9) end
-					end
+				local f = math.min(1,0.40/math.max(0.01,t_reach))
+				local step = HAZ.eval_segment(hx,hy,hx+dx*f,hy+dy*f,t,ms,seg_fn,ft,{lag=w_lag})
+				if step.wheel_gap then
+					sc = sc - math.max(0,12-step.wheel_gap)*320
+					if step.wheel_gap < -12 then rank = math.min(rank,1.9) end
 				end
 				if cur_ux and dist > 24 then
 					sc = sc + (dx*cur_ux+dy*cur_uy)/dist*1800
@@ -334,9 +331,8 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 				sc = sc - seg.max_danger*1200 - seg.end_danger*1500 + math.min(1,seg.min_tti)*650
 			end
 
-			local crowd_pen = creep_crowd_penalty(cx, cy, hx, hy, enemies, is_ranged, def.hp_frac, pack_info, kiting, is_boss)
-
-			if is_wheel then crowd_pen=math.max(-520,math.min(0,crowd_pen)) end
+			local crowd_pen = is_wheel and (rank==3 and D.melee_pressure(cx,cy,enemies,def.hp_frac) or 0)
+				or creep_crowd_penalty(cx, cy, hx, hy, enemies, is_ranged, def.hp_frac, pack_info, kiting, is_boss)
 			sc = sc + crowd_pen
 			if strictly_safe and not is_wheel and not spot_sz and (spray or (ctx and ctx.exit_swarm)) then
 				local risk = D.melee_pressure(cx, cy, enemies, def.hp_frac)
@@ -384,7 +380,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 				local dtx, dty = cx - tx, cy - ty
 				local dt = math.sqrt(dtx * dtx + dty * dty)
 
-				local suppress_pull = pugna or (q.primary and (q.primary.nether_pre or q.primary.open_wounds)) or kiting or (enraged_boss ~= nil) or is_wheel or has_wheels or is_tether_break
+				local suppress_pull = stall_urgent or pugna or (q.primary and (q.primary.nether_pre or q.primary.open_wounds)) or kiting or (enraged_boss ~= nil) or is_wheel or has_wheels or is_tether_break
 					or (not is_boss and is_ranged and ((close_m or 0) >= 1 or (pack_info and pack_info.has_heavy)))
 				if not suppress_pull then
 					local uptime = dt <= atk_r-20 and 700 or -math.min(700,(dt-atk_r)*1.3)
@@ -400,11 +396,20 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 				end
 			end
 
-			local blocked,back = stall_lane(hx,hy,dx,dy,dist,clock_now)
-			if blocked then
-
-				sc = sc - 4200
-				rank = rank == 3 and 2.75 or math.min(rank,1.5)
+			local stalled = false
+			if #stall_dirs>0 and dist>20 then
+				local dot,back = stall_lane(hx,hy,dx,dy,dist,clock_now)
+				if dot>0.55 then
+					stalled = true
+					sc = sc-4200
+					if dot>0.92 and not spot_sz and not q.outside_safe and not is_wheel then
+						local blocked = spray and (stall_streak.n>=2 or q.primary.ranged_shot)
+						rank = math.min(rank,blocked and 1.45 or 2.67)
+						strictly_safe = false
+					elseif rank>1.5 and not (stall_urgent and rank>=2.8) then rank=1.5 end
+				elseif back and not stall_urgent and not spot_sz and not q.outside_safe and not is_wheel then
+					sc = sc-650
+				end
 			end
 
 			if def.tethered and not tether_anchor and dist > math.max(150, ms * 1.25) then
@@ -420,37 +425,30 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 				if ad < anti_clump then sc = sc - (anti_clump - ad) * 14 end
 			end
 
-			if rank > best_rank or (rank == best_rank and sc > best_sc) or compare_back then
+			if rank > best_rank or (rank == best_rank and sc > best_sc) then
 				sc = sc + dead_end_penalty(cx, cy, hz_z)
 			end
-			local wins = rank > best_rank or (rank == best_rank and sc > best_sc)
-			local safe = strictly_safe and not blocked and (not seg.pie_slack or seg.pie_slack>=0)
-			local keep = compare_back and rank==3 and safe and not back and (not outward or sc>outward.sc)
-			if wins or keep then
-				local pt = {x=cx,y=cy,z=hz_z,safe=safe,t_reach=t_reach,sc=sc,
-					blocked=blocked,back=back,exposure=seg.exposure,crowd=crowd_pen}
-				if wins then best_rank,best_sc,best_t_reach,best=rank,sc,t_reach,pt end
-				if keep then outward=pt end
+			if rank > best_rank or (rank == best_rank and sc > best_sc) then
+				best_rank,best_sc,best_t_reach = rank,sc,t_reach
+				best = {x=cx,y=cy,z=hz_z,safe=strictly_safe and (not seg.pie_slack or seg.pie_slack>=0),t_reach=t_reach,sc=sc,
+					blocked=stalled,exposure=seg.exposure,crowd=crowd_pen}
 			end
 			end
 		end
 	end
-	if best and best.back and outward and outward.t_reach<=best.t_reach+1e-6
-		and outward.exposure<=best.exposure+1e-6 and outward.crowd>=best.crowd then
-		best,best_t_reach=outward,outward.t_reach
-	end
 
 	local pri = q.primary
 	if best_rank < 3 and pri and (pri.sh == "circle" or pri.sh == "zone")
+		and not (best and (pri.bounce or pri.burn or pri.whip or pri.gaoler or pri.time_field) and best_rank>=2.8)
 		and (not HAZ.is_meteor(pri) or not best or (best.x-pri.x)^2+(best.y-pri.y)^2 < ((pri.r or 275)+def.hull+HAZ.METEOR_PAD)^2)
 		and not has_wheels and not spot_sz and not def.tethered and not q.spread
 		and pri.x and pri.y and q.count == 1 and (hx-pri.x)^2+(hy-pri.y)^2 < ((pri.r or 200)+def.hull)^2 then
 		local shortest = math.huge
-		local radius = (pri.r or 200) + def.hull + 38
+		local radius = ((pri.r or 200) + def.hull + 38)*(pri.time_field and 1.414214 or 1)
 		for i=1,RAY_N,2 do
 			local ax,ay = hx+RAY_COS[i]*96, hy+RAY_SIN[i]*96
 			local ok, clear = check_walkable(hx,hy,ax,ay,hz_z)
-			if stall_lane(hx,hy,ax-hx,ay-hy,96,clock_now) then clear=false end
+			if #stall_dirs>0 and stall_lane(hx,hy,ax-hx,ay-hy,96,clock_now)>0.55 then clear=false end
 			if ok and clear and not segment_bodyblocked(hx,hy,ax,ay,def.hull,blockers) then
 				local first = 96/ms + face_time(hero,ax,ay,hz_z)
 				for j=1,RAY_N,2 do
@@ -461,7 +459,11 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 					local bx,by = ax+ux*length,ay+uy*length
 					local dx,dy = bx-ax,by-ay
 					local travel = first + 0.12 + math.sqrt(dx*dx+dy*dy)/ms
-					if (not pri.nether_pre or travel+w_lag+0.03<q.min_tti) and length > 0 and travel < shortest and dx*RAY_COS[i]+dy*RAY_SIN[i] > -12 then
+					local deadline=pri.bounce and pri.eta and pri.eta-t or q.min_tti
+					local timed=pri.nether_pre or HAZ.is_meteor(pri) or pri.bounce or pri.landing=="smash" or pri.landing=="frog" or (pri.whip and deadline>0)
+					local early=travel+w_lag+((HAZ.is_meteor(pri) or pri.bounce) and 0.09 or 0.03)<deadline
+					local detour_ok=not (pri.burn or pri.gaoler or pri.time_field) or not best or travel<best_t_reach-0.09
+					if (not timed or early) and detour_ok and length > 0 and travel < shortest and dx*RAY_COS[i]+dy*RAY_SIN[i] > -12 then
 						local dst,line = check_walkable(ax,ay,bx,by,hz_z)
 						if dst and line and not segment_bodyblocked(ax,ay,bx,by,def.hull,blockers) then
 							local function other(h,tti) return h ~= pri and filter_fn(h,tti) end

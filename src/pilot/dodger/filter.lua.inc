@@ -319,7 +319,7 @@ function D.cyclone_window(ab, ally)
 	return math.max(0.235, math.min(0.35, auto_latency() + math.max(0, cp) + 2 * frame + 0.135))
 end
 
-local function cyclone_self(hero, def, ab, eta)
+function D.cyclone_self(hero, def, ab, eta)
 	local gt, t = def.gt, os.clock()
 	local ms = Enum.ModifierState
 	if not ab or (last_escape_t > 0 and t - last_escape_t < 0.20)
@@ -369,8 +369,8 @@ function D.wheel_lift(hero, p, def, q, walk)
 		end
 	end
 	local name
-	if cyclone_self(hero, def, NPC.GetItem(hero, "item_cyclone", false), eta) then name = "Eul"
-	elseif cyclone_self(hero, def, NPC.GetItem(hero, "item_wind_waker", false), eta) then name = "WindWaker"
+	if D.cyclone_self(hero, def, NPC.GetItem(hero, "item_cyclone", false), eta) then name = "Eul"
+	elseif D.cyclone_self(hero, def, NPC.GetItem(hero, "item_wind_waker", false), eta) then name = "WindWaker"
 	else return false end
 	D.state, D.last_reason, D.active = "escape", name, true
 	D.last_preview = {hx = p.x, hy = p.y, hz = p.z, tag = "ESCAPE: " .. name, col = COL_ESC, t = os.clock()}

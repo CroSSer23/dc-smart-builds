@@ -337,7 +337,7 @@ function D.cm_evade(hero, pos, def, q, ctx, lat, walk, walk_time)
 	local best, rank
 	local enemies, blockers = collect_enemies(hero, pos, false, def.gt, tick_scan)
 	enemies = enemies or {}
-	local flying, spawns, ax, ay = collect_wheels(def.gt)
+	local flying, spawns, ax, ay = collect_wheels(def.gt, true)
 	local pad = HAZ.is_meteor(h) and 28 or 14
 	local function check(ux, uy)
 		local x, y = pos.x + ux * length, pos.y + uy * length

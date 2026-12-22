@@ -297,10 +297,11 @@ check("escape segments still see Roshan while the brain owns his body", function
 end)
 
 check("spirit siphon tether carries the siphon flag for the exit swarm rule", function()
-	local i = assert(src:find("(siphon or not (H.can_interrupt_drain", 1, true))
-	local j = assert(src:find("} or nil", i, true))
-	local hz = assert(load("return " .. src:sub(i, j + 7), "drain", "t", setmetatable({siphon = true, H = {}, id = "drain:1",
-		TIER_LETHAL = 3, sp = vec(0, 0), src = "dp", t = 1, is_ward = false}, {__index = _G})))()
+	local active = {}
+	local env = {active = active, TIER_LETHAL = 3, H = {}}
+	fragment("function H.siphon(src, idx, p, t, hit)", "\nend\n", env, "\nend\n")
+	env.H.siphon("dp", 1, vec(0, 0), 1, false)
+	local hz = assert(active["drain:1"])
 	assert(hz.siphon == true and hz.label == "spirit_siphon", "siphon tether has no siphon flag")
 	local sd = dodge_fn()
 	local want, why = sd(hz, 0.3, DEF, 3, false, 1, {exit_lane = true, exit_swarm = true})

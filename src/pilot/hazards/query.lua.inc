@@ -3,7 +3,7 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 	local hull = (radius or hero_hull or 24) + (extra_pad or 0)
 	local danger, max_tier, min_tti, max_dout = 0, 0, 99, 0
 	local primary, has_cc, count, wheel_count = nil, false, 0, 0
-	local tracking_soon, live_area = nil,nil
+	local tracking_soon, live_area, escape = nil,nil,nil
 	local all_exact_tti = true
 	local prec_only = true
 
@@ -23,6 +23,7 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 			if (not filter_fn) or filter_fn(hz, tti) then
 				count = count + 1
 				if not hz.precaution then prec_only = false end
+				if H.escape_urgent(hz) then escape = hz end
 
 				if (hz.acid_pool or hz.roshan or hz.label=="gaoler_shock")
 					and (not live_area or (hz.r or 0) > (live_area.r or 0)) then live_area=hz end
@@ -81,8 +82,19 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 		outside_safe = outside_safe,
 		precaution_only = count > 0 and prec_only and not outside_safe,
 		safe_zone = best_sz,
-		tracking_soon = tracking_soon,
+		tracking_soon = tracking_soon, escape = escape,
 	}
+end
+
+function H.escape_urgent(h)
+	return h and (h.smash_ready or h.ice_aim or h.frog_fan or h.landing=="frog" or h.frost_aura or h.finale_center or h.siphon_reach or h.siphon or h.kidnap or h.swipe_reach or h.trample or h.pulverize or h.kick or h.flop_ready or h.flop or h.volley or h.burn or h.bounce or h.hammer or h.lob or h.acid or h.gaoler or h.flame or h.time_field)
+end
+
+function H.escape_cleave(h)
+	return h and h.sh=="cone" and (h.label=="cleave_warning" or h.cleave_ready
+		or h.ability_name=="dark_carnival_sven_automaton_cleaving_strike"
+		or h.ability_name=="dark_carnival_life_stealer_automaton_swipe"
+		or h.ability_name=="dark_carnival_frog_shaman_swing")
 end
 
 local function clip_axis(p,v,r,lo,hi)

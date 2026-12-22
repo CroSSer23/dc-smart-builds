@@ -112,7 +112,7 @@
 				if ok_d and clear and not segment_bodyblocked(hx,hy,D.commit.x,D.commit.y,def.hull,c_blockers) then
 					local ft = face_time(hero,D.commit.x,D.commit.y,hz_z)
 					local lag = WHEEL_ORDER.lag
-					if q.primary and (q.primary.wheel) then ft,lag=remaining_delay(ft,lag,clock_tick) end
+					if q.primary and (q.primary.wheel) then ft,lag=remaining_delay(ft,lag,def.gt,hero) end
 					local cseg = HAZ.eval_segment(hx, hy, D.commit.x, D.commit.y, def.gt, def.ms, filter_fn,ft,{lag=lag,look=volley_window(q)})
 					local replan = not cseg.wheel_hits and D.forecast_veto(hx,hy,D.commit.x,D.commit.y,def.gt,def.ms,def.hull,filter_fn,ft,lag)
 					if (q.primary and q.primary.wheel) or D.commit.wheel then

@@ -29,8 +29,8 @@ local function cookie_value(ab, key, fallback)
 	return fallback
 end
 
-local function astral_limits(ab)
-	return cookie_value(ab, "min_travel_distance", 200), cookie_value(ab, "max_travel_distance", 800)
+local function astral_limits(ab, fallback)
+	return cookie_value(ab, "min_travel_distance", 200), cookie_value(ab, "max_travel_distance", fallback or 800)
 end
 
 local function astral_escape(hero,ab,hpos,pos,dist,def,tti)
@@ -41,8 +41,8 @@ local function astral_escape(hero,ab,hpos,pos,dist,def,tti)
 	local ok,n=pcall(Ability.GetCurrentCharges,ab)
 	if ok and n==0 then return end
 	local cp=__require("assets.dc_fight").cast_delay(ab,0.2)
-	local lo,hi=astral_limits(ab)
 	local range=Ability.GetCastRange(ab) or 0
+	local lo,hi=astral_limits(ab,range>0 and range or 800)
 	if range>0 then hi=math.min(hi,range+(NPC.GetCastRangeBonus(hero) or 0)) end
 	if dist<1 or math.max(lo,dist)>hi then return end
 	if dist<lo then
@@ -52,22 +52,23 @@ local function astral_escape(hero,ab,hpos,pos,dist,def,tti)
 	local delay=cp+face_time(hero,pos.x,pos.y,hpos.z or 0)+auto_latency()
 	if tti>0 and delay>=tti then return end
 	if not D.roshan_path(def,hpos.x,hpos.y,pos.x,pos.y) or not check_walkable(hpos.x,hpos.y,pos.x,pos.y,hpos.z or 0) then return end
-	local land=HAZ.eval_segment(pos.x,pos.y,pos.x,pos.y,def.gt+delay,def.ms)
+	local land=HAZ.eval_segment(pos.x,pos.y,pos.x,pos.y,def.gt+delay,def.ms,nil,0,{hull=def.hull})
 	if not land.outside_safe and land.end_danger==0 and not (land.imminent_mid or land.guarded or land.other_hit or land.wheel_hits)
 		and not D.forecast_veto(pos.x,pos.y,pos.x,pos.y,def.gt+delay,def.ms,def.hull,nil,0,0) then return pos end
 end
 
 local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
+	if q.precaution_only and not q.outside_safe then return false end
 	local t = os.clock()
 	if last_escape_t > 0 and t - last_escape_t < 0.20 then return false, nil end
 	local pri = q.primary
-	if q.precaution_only and pri and pri.precaution then return false, nil end
 	local mana = NPC.GetMana(hero) or 0
 	local tti = q.min_tti or 0
 	if pri and pri.landing and pri.eta then tti = math.max(tti, pri.eta - def.gt) end
 
 	local function cast(ab, fn, target)
 		if not can_cast_ab(ab,mana,t) or D.ward_fatal(hero,ab) then return false end
+		if shared.item_buff_active and shared.item_buff_active(hero,ab) then return false end
 		local ok, result
 		if target then
 			ok, result = pcall(fn,ab,target,false,false,true,DODGER_TAG)
@@ -86,7 +87,7 @@ local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
 			local ab=NPC.GetItem(hero,name,false)
 			if can_cast_ab(ab,mana,t) then
 				local limit=(Ability.GetCastRange(ab) or 0)-20
-				local lanes,spawns=collect_wheels(def.gt)
+				local lanes,spawns=collect_wheels(def.gt,true)
 				local first=math.max(420,tti*(pri.spd or 865)+def.hull+(pri.w or 70)+175)
 				for _,d in ipairs({first,first+260,first+500}) do
 					if d>limit then break end
@@ -155,13 +156,8 @@ local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
 			if cast(NPC.GetAbility(hero,name),Ability.CastNoTarget) then return true,name end
 		end
 		if items_allowed and cast(NPC.GetItem(hero,"item_book_of_shadows",false),Ability.CastTarget,hero) then return true,"BookShadows" end
-		if items_allowed then
-			local ww = NPC.GetItem(hero,"item_wind_waker",false)
-			if cast(ww,Ability.CastTarget,hero) then
-				D.lift = {at = def.gt, hero = hero, item = ww}
-				return true,"WindWaker"
-			end
-		end
+		if items_allowed and not (pri and (pri.wheel or pri.wheel_warning))
+			and D.cyclone_self(hero,def,NPC.GetItem(hero,"item_wind_waker",false)) then return true,"WindWaker" end
 		if pri and pri.dt == "magic" and not pri.bkb and (q.max_tier >= TIER_LETHAL or q.has_cc or def.hp_frac < 0.55)
 			and items_allowed and cast(NPC.GetItem(hero,"item_black_king_bar",false),Ability.CastNoTarget) then return true,"BKB" end
 		if pri and pri.dt == "phys" and not pri.cc and (q.max_tier >= TIER_LETHAL or def.hp_frac < 0.50)
@@ -211,12 +207,10 @@ local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn, for
 		local dx, dy = pt.x - last_move_x, pt.y - last_move_y
 		if dx * dx + dy * dy < 18 * 18 then
 
-			local c=D.commit
-			local retry=not hold and c and c.sent and not c.retried and
-				((not running and c.jump) or (c.watch and pt.safe and not c.progress))
-				and t>=c.stall_t+0.14
-			local advancing=c and c.watch and c.progress and t-c.stall_t<=0.10
-			if dt < ((running or advancing) and 0.75 or 0.30) and not retry then return true end
+			local retry=not running and not hold and D.commit and D.commit.sent
+				and not D.commit.retried and t>=D.commit.stall_t+0.14
+				and (pt.x-hx)^2+(pt.y-hy)^2>32^2
+			if dt < (running and 0.75 or 0.30) and not retry then return true end
 		elseif dt < 0.095 then
 
 			if hold or not pt.safe then return true end
@@ -238,10 +232,13 @@ local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn, for
 		if Log and Log.Write then Log.Write("[DC-Dodger] PrepareUnitOrders ERR: " .. tostring(err)) end
 		return false
 	end
+	local hz = forecast and forecast.primary
 	if not hold and D.commit then
-
 		if D.commit.sent then D.commit.retried=true end
 		D.commit.sent=true
+		D.commit.wheel_sent=def and hz and hz.wheel and def.gt or nil
+	elseif hold and D.commit then
+		D.commit.wheel_sent=nil
 	end
 	D.issued_step = true
 	D.step_order, D.step_dest = kind, dest

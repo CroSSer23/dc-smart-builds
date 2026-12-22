@@ -277,10 +277,6 @@ do
 	ui.route = switch(pilot_g, "Show Route", false, "\u{f4d7}", ru and "Показывать маршрут" or "Show route",
 		ru and "Риск пути от зелёного до красного. Серый означает отсутствие оценки. Синий круг отмечает цель, фиолетовый показывает манёвр."
 		or "Risk runs from green to red. Gray means unknown. Blue marks the goal, purple a combat maneuver.")
-	ui.precaution = switch(pilot_g, "Precaution Zones", false, "\u{f3ed}", ru and "Зоны предосторожности" or "Precaution Zones",
-		ru and "Держит героя вне досягаемости Kidnap и Spirit Siphon, центра финала Cogliacci и вдали от союзников при заражении Life Stealer. Экспериментально."
-		or "Keeps the hero out of Kidnap and Spirit Siphon reach, the Cogliacci finale centre, and away from allies while infested by Life Stealer. Experimental.")
-	shared.dc_precaution_ui = ui.precaution
 	PAGES.reveal(ui.status, {ui.show_round, ui.show_timer})
 	PAGES.reveal(ui.auto_dc_end, {ui.auto_dc_delay})
 	PAGES.reveal(ui.auto_leave, {ui.leave_dc_wait}, function(w) return w:Get() ~= 0 end)
