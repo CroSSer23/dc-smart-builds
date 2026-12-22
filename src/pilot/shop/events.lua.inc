@@ -69,7 +69,6 @@ local B = {
 		item_guardian_greaves = true, item_ancient_janggo = true, item_shadow_amulet = true,
 	},
 	swap_tried = {},
-	swap_disabled = false,
 	swap_next = 0,
 	sockets_full_sig = nil,
 }

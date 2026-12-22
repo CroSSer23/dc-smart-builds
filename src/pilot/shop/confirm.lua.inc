@@ -239,13 +239,9 @@ local function auto_buy()
 			if bought_life then buyer.plan_logged = false end
 			if buyer.active then
 				buyer.active.wait_ui_until = t + 1.8
-				buyer.active.last_spent_at = t
-				buyer.active.sig_after = B.inv_signature()
 				if buyer.active.partial then
 					if buyer.active.item then
-						buyer.crafted_items = buyer.crafted_items or {}
 						buyer.crafted_items[buyer.active.item] = true
-						B.crafted_items = buyer.crafted_items
 					end
 					buyer.active = nil
 				end

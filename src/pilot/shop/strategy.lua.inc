@@ -86,7 +86,7 @@ function B.save_delay(o, c, cash)
 	return gap * (c.pre_boss and 0.55 or 0.30) + math.max(0, math.ceil(gap / (c.income or 1800)) - 1) * 380
 end
 
-function B.late_fill(id, c, prof, st, cost)
+function B.late_fill(id, c, st, cost)
 	local S = B.STRAT
 	local visits = math.max(0, 13 - c.round)
 	if c.round < 11 or (st.free or 0) <= visits or B.is_semi_component(id) then return false end
@@ -482,10 +482,8 @@ function B.strat_output(m, c, s, proc, crit)
 		+ (1 - mix) * mitigation(armor) * (1 - math.min(0.7, (s.evasion or 0) / 100))
 	local ehp = hp / math.max(0.05, reduction)
 	local heal = m.regen + (s.hp_regen or 0) + phys * (s.lifesteal or 0) / 100 + spell * (s.spell_lifesteal or 0) / 100
-	local base = mix * (1 - m.resist) + (1 - mix) * mitigation(m.armor)
-	local loss = m.incoming * reduction / math.max(0.05, base) - heal
 	local function target(n) return phys + spell + proc * aps * math.min(8, n) end
-	return {phys = phys, spell = spell, ehp = ehp, heal = heal, ttd = loss > 0 and hp / loss or nil, boss = target(1),
+	return {phys = phys, spell = spell, ehp = ehp, heal = heal, boss = target(1),
 		wave5 = target(5), wave10 = target(10), wave20 = target(20), reach_seconds = seconds,
 		enrage = enrage and enrage.duration > 0 and math.min(60, 60 * casts * enrage.duration / enrage.cd) or nil,
 		shock = shock and 60 * casts / shock.cd or nil,
@@ -604,7 +602,6 @@ function B.adaptive_gain(o, g, rep, c, state)
 	local edge = c.edges[id] or 0
 	if c.hurt and ehp <= 0 then edge = edge * 0.55 end
 	o.projection = after
-	o.per1000 = (after[group] - before[group]) * 1000 / math.max(1, o.cost or 0)
 	return g * (1 + B.clamp(edge + bonus, -0.09, 0.55))
 end
 

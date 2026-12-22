@@ -101,6 +101,6 @@ function B.extract_tool_step(job, t)
 	end
 	local ok, result = pcall(Engine.RunScript, B.CLICK_SOCKET_JS, target.panel)
 	if not ok or result == false then return end
-	job.clicked, job.clicked_at = true, t
+	job.clicked = true
 	B.sockets_full_sig = nil
 end

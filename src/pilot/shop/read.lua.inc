@@ -70,13 +70,13 @@ local function read_shop(skip_life, light)
 	end
 	local specials = read_specials(state.counts)
 	B.room_profile(prof)
-	for _, entry in ipairs(specials.crafts or {}) do options[#options + 1] = B.craft_option(entry, prof, v, state) end
+	for _, entry in ipairs(specials.crafts or {}) do options[#options + 1] = B.craft_option(entry, prof, v) end
 	for _, entry in ipairs(specials.scrolls) do options[#options + 1] = scroll_option(entry, prof, v, state) end
 	for _, entry in ipairs(specials.offers) do options[#options + 1] = lto_option(entry, prof, v, is_bot) end
 	if specials.life and is_bot and not skip_life and (ui.max_lives:Get() or B.boss_lives_only()) then options[#options + 1] = life_option(specials.life) end
 
-	local picked, left, lam = plan_shop(options, shop.money, state, prof)
-	shop.offers, shop.specials, shop.picked, shop.left, shop.lambda = offers, specials, picked, left, lam
+	local picked, lam = plan_shop(options, shop.money, state, prof)
+	shop.offers, shop.specials, shop.picked, shop.lambda = offers, specials, picked, lam
 end
 
 local GOOD, BAD, GOLD = Color(110, 210, 110, 255), Color(230, 85, 80, 255), Color(255, 200, 90, 255)
@@ -123,13 +123,6 @@ local function draw_image(handle, x, y, w, h, alpha, gray)
 	if not handle then return end
 	Render.Image(handle, Vec2(x, y), Vec2(w, h), Color(255, 255, 255, alpha or (gray and 215) or 255), 4,
 		Enum.DrawFlags.RoundCornersAll, Vec2(0, 0), Vec2(1, 1), false)
-end
-
-local function fmt(n)
-	local s = tostring(round(n))
-	local sign, digits = s:match("^(-?)(%d+)$")
-	if not digits then return s end
-	return sign .. digits:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", "")
 end
 
 local function fill(x, y, w, h, color, r)

@@ -338,7 +338,7 @@ function build.OnGameEnd()
 	buyer.reroll_round, buyer.reroll_spent, buyer.visit_money, buyer.cleanse_paid = nil, 0, nil, nil
 	buyer.direct_parts, buyer.before_offer, buyer.review_seen = nil, nil, nil
 	B.shop_rerolls_done = 0
-	B.swap_tried, B.swap_disabled, B.swap_fails, B.pending_swap, B.sockets_full_sig = {}, false, 0, nil, nil
+	B.swap_tried, B.swap_fails, B.pending_swap, B.sockets_full_sig = {}, 0, nil, nil
 	B.deferred_loose, B.last_inv_sig, B.inv_sig_changed_at = {}, nil, nil
 	B.shop_done_at, B.shard_bought_at = nil, nil
 	B._in_mode_t, B._recover_next, B._upd_next, B._find_next = nil, nil, nil, nil
@@ -346,7 +346,7 @@ function build.OnGameEnd()
 	guide_cache = {at = 0}
 	npc_view = {at = 0, cards = {}}
 	B.seen_affixes, B.loose_queue, B.loose_grid_since, B.loose_next = nil, nil, nil, 0
-	B.loose_open_tries, B.loose_open_next, B.close_grid_plan, B.match_seen_at = {}, 0, nil, nil
+	B.loose_open_tries, B.loose_open_next, B.close_grid_plan = {}, 0, nil
 	B.slotted_affixes, B.shop_new_affixes = {}, {}
 	B.affix_hosts, B.freed_affixes = nil, nil
 	B.loose_miss = {}
@@ -360,9 +360,9 @@ function build.OnGameEnd()
 	B.bot_aug_pin = nil
 	B.lock_pending = {}
 	B._gold_panel, B._craft_box_c, B._craft_scan_next, B._last_upd_t = nil, nil, nil, nil
-	B._gold_zero_until, B._inv_grid_c, B._emp_sock_sig = nil, nil, nil
+	B._gold_zero_until, B._emp_sock_sig = nil, nil
 	B._npc_bg, B._npc_bg_t = nil, nil
-	buyer.crafted_items, buyer.unlock, buyer.disasm = {}, nil, nil
+	buyer.crafted_items = {}
 	local cf = nil
 	for k, n in pairs(B.craft_fail or {}) do
 		if not tostring(k):find("^item_dc_craft_") and not (B.craft_ok and B.craft_ok[k]) then

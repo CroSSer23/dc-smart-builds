@@ -61,7 +61,7 @@ do
 		axe = true, mars = true, legion_commander = true, dawnbreaker = true,
 		kunkka = true, shredder = true, largo = true, spirit_breaker = true, ursa = true,
 	}
-	M.ACTIVE_CHARGE_SCORE, M.ACTIVE_BONUS_SCORE = ACTIVE_CHARGE_SCORE, ACTIVE_BONUS_SCORE
+	M.ACTIVE_BONUS_SCORE = ACTIVE_BONUS_SCORE
 
 	local function lower(s)
 		if not s:find("[\xD0\xD1]") then return s:lower() end

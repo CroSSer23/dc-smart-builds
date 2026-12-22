@@ -36,7 +36,7 @@ end
 
 function B.try_swap_backpack()
 	local t = os.clock()
-	if B.swap_disabled or t < (B.swap_next or 0) then return end
+	if t < (B.swap_next or 0) then return end
 	if not Engine.IsInGame() or Engine.GetLevelNameShort() ~= "camp" then return end
 	if not selfplay_on() or shop_open() then return end
 	B.swap_next = t + 2.0

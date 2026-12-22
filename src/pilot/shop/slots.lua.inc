@@ -248,21 +248,18 @@ function B.plan_gain(o, g, rep, c, state)
 		if row == p.next then mult = mult + (flex and 0.28 or 0.14) end
 		if row.paid > 0 and main then mult = mult + (flex and 0.12 or 0.06) end
 		if c.spike and row.reason ~= "health" and row.reason ~= "dodge" then mult = 1 + (mult - 1) * 0.20 end
-		o.plan_reason = row.reason
 	elseif flex and B.meta_grade(c, o) == 2 then
-		mult, o.plan_reason = 1.48, "meta"
+		mult = 1.48
 	elseif p.open and p.open[id] and (flex or not c.spike and not c.hurt) then
-		mult, o.plan_reason = 1.20, "opening"
+		mult = 1.20
 	elseif flex and p.meta[id] == 1 and not B.is_raw_component(id) then
-		mult, o.plan_reason = 1.08, "meta_part"
+		mult = 1.08
 	elseif not o.is_upgrade and not o.pinned and not o.signature_aug and not B.wanted(id) and not c.spike and not c.hurt and not c.dry
 		and p.visits > 0 and B.is_cap_item(id) and not c.plan[id] then
 		mult = flex and (p.alternatives[id] and 0.91 or 0.72) or 0.86
-		o.plan_reason = "alternative"
 		if p.reserve > 0 and p.next and (not flex or B.same_count(state.counts, p.next.id) == 0) and (state.money or 0) - (o.cost or 0) < p.reserve
 			and (o.cost or 0) > math.max(900, (state.money or 0) * 0.35) then
 			mult = mult * (flex and 0.52 or 0.6)
-			o.plan_reason = "reserve"
 		end
 	end
 	local after, base = o.projection, c.baseline
@@ -339,7 +336,7 @@ function B.strategy_bonus(o, g, rep, c, state, prof)
 	local price = o.cost or 0
 	if c.six and c.six.flexible and c.preferred and g > 0 then
 		local gain = B.utility_bonus(o, g, c, state)
-		if rep == nil and (state.free or 0) > 0 and B.late_fill(id, c, prof, state, price) and gain < price then
+		if rep == nil and (state.free or 0) > 0 and B.late_fill(id, c, state, price) and gain < price then
 			gain, o.strategy = price, "late_fill"
 		end
 		return gain
@@ -368,7 +365,7 @@ function B.strategy_bonus(o, g, rep, c, state, prof)
 	if not upgrade and not d.boots and not emergency and typical and c.round < 10 and typical - c.round >= 3 then
 		gain = gain * (1 - math.min(0.34, (typical - c.round) * 0.041))
 	end
-	if rep == nil and (state.free or 0) > 0 and B.late_fill(id, c, prof, state, price) then
+	if rep == nil and (state.free or 0) > 0 and B.late_fill(id, c, state, price) then
 		gain = math.max(gain, price)
 		o.strategy = "late_fill"
 	end
@@ -421,7 +418,7 @@ end
 
 function B.strategy_score(o, g, rep, c, state, prof)
 	if o.kind == "life" or g <= -9999 then return g end
-	o.defer, o.strategy, o.plan_reason = nil, nil, nil
+	o.defer, o.strategy = nil, nil
 	local id = o.parent_item or o.item
 	if id and (B.excluded(id) or (o.part_item and B.excluded(o.part_item))) then
 		o.defer = "user_ban"
