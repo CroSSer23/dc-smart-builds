@@ -93,6 +93,39 @@ check("dodger mode widget exported", function()
 	assert(sh.dodger_mode_ui == dm, "dodger mode widget not exported")
 end)
 
+check("combo spell list stays hidden while it is empty", function()
+	local made
+	local menu = {Find = function() return made end, MultiSelect = function(_, id, list)
+		made = widget("multi", id)
+		made.list = list
+		function made:List() local out = {} for i, r in ipairs(self.list) do out[i] = r[1] end return out end
+		function made:Update(l) self.list = l end
+		return made
+	end}
+	local spells = {}
+	local ui = {}
+	local env = {ui = ui, menu = menu, S = {}, __tipwrap = tostring, CONFIG = "c",
+		NPC = {GetUnitName = function() return "npc_dota_hero_axe" end}, Ability = {GetName = function(a) return a end},
+		Config = {ReadInt = function() return 1 end},
+		fight = {hero_spells = function() return spells end, spell_setting = function(n) return n, 1 end, spell_icon_path = function(n) return n end}}
+	local first = 'ui.abilities = menu:Find("Combo Abilities")'
+	local make = region(first, first, "\nlocal item_list = {}")
+	run_chunk(make, env)
+	assert(ui.abilities.visible == false, "empty expanded list is drawn over the next row")
+	local fill = 'local shown = ""\n\nlocal function spell_allowed(name)'
+	local refresh = run_chunk(region(fill, fill, "\nui.abilities:SetCallback(") .. "\nreturn refresh_abilities", env)
+	refresh("hero")
+	assert(ui.abilities.visible == false, "still empty")
+	spells = {"axe_battle_hunger", "axe_culling_blade"}
+	refresh("hero")
+	assert(ui.abilities.visible == true and #ui.abilities:List() == 2, "spells are not shown")
+	run_chunk(make, env)
+	assert(ui.abilities.visible == true, "a filled list is hidden after a reload")
+	spells = {}
+	refresh("hero")
+	assert(ui.abilities.visible == false, "emptied list is still drawn")
+end)
+
 check("Umbrella minigames switch lives in the sideshow gear", function()
 	local objg = group("Objectives")
 	local ui = {}
