@@ -43,7 +43,7 @@ function D.tick(hero, ctx)
 	local hx, hy, hz_z = hpos.x, hpos.y, hpos.z or 0
 	if #stall_dirs>0 and os.clock() >= stall_dirs[#stall_dirs].until_t then stall_dirs={} end
 	if can_walk and not D.commit and not D.recentering and not D.cm_until and not D.cyclone_until and not (ctx and ctx.rush_door)
-		and #HAZ.active_list() == 0 and #HAZ.safe_zones() == 0 then
+		and #HAZ.active_list() == 0 and #HAZ.safe_zones() == 0 and not HAZ.lich_pull(gt_now()) then
 		local _, _, _, _, _, angry = collect_enemies(hero, hpos, false, gt_now(), tick_scan)
 		if not angry then
 			last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
