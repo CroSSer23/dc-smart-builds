@@ -8,7 +8,7 @@ function D.tick(hero, ctx)
 		if D.running then D.reset() end
 		return false
 	end
-	shared.dc_dodger_native_active = true
+	shared.dc_dodger_native_active = not shared.umbrella_hold or shared.umbrella_hold() ~= false
 	D.running = true
 	D.active = false
 	D.pending = nil
@@ -24,6 +24,7 @@ function D.tick(hero, ctx)
 
 	shared.dc_spotlight_active = false
 	local can_run, can_walk, ctx_reason = check_context(hero, ctx)
+	if not shared.dc_dodger_native_active then can_run, ctx_reason = false, "umbrella" end
 	if not can_run then
 		D.state = "idle"
 		clear_motion()
