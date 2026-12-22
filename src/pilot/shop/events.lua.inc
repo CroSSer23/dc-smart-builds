@@ -50,7 +50,79 @@ local function read_kv(blob)
 	return out
 end
 
-local B = {}
+local B = {
+	_pvalid = function(p) return p ~= nil and (p:IsValid() and true or false) end,
+	_pbounds = function(p)
+		if not p or not p:IsValid() then return nil end
+		return p:GetBounds()
+	end,
+	_pfind = function(root, id) return root:FindChildTraverse(id) end,
+	_ptext = function(p)
+		if p:GetPanelType() == "Label" then return p:GetText() end
+		return nil
+	end,
+	_pchild_cnt = function(p) return p:GetChildCount() end,
+	_pchild_at = function(p, i) return p:GetChild(i) end,
+	_pvis = function(p) return p:IsVisible() end,
+	_pclass = function(p, cls) return p:HasClass(cls) end,
+	_pid = function(p) return p:GetID() end,
+	_pparent = function(p) return p:GetParent() end,
+	NEVER_BUY = {
+		item_flask = true, item_clarity = true, item_tango = true, item_tango_single = true,
+		item_enchanted_mango = true, item_faerie_fire = true, item_blood_grenade = true,
+		item_smoke_of_deceit = true, item_dust = true, item_ward_observer = true,
+		item_ward_sentry = true, item_ward_dispenser = true, item_branches = true,
+		item_tpscroll = true, item_famango = true, item_great_famango = true,
+		item_greater_famango = true, item_bottle = true,
+		item_rapier = true, item_caster_rapier = true,
+	},
+	EARLY_JUNK = {
+		item_null_talisman = true, item_wraith_band = true, item_bracer = true, item_soul_ring = true,
+		item_orb_of_corrosion = true, item_magic_wand = true, item_magic_stick = true,
+		item_urn_of_shadows = true, item_falcon_blade = true, item_blight_stone = true,
+		item_buckler = true, item_headdress = true, item_ring_of_basilius = true,
+		item_dc_fairy_trinket = true, item_dc_keen_optic = true, item_quelling_blade = true,
+		item_wind_lace = true, item_infused_raindrop = true, item_fluffy_hat = true,
+		item_crown = true, item_diadem = true, item_cloak = true, item_ring_of_protection = true,
+		item_gauntlets = true, item_slippers = true, item_mantle = true, item_circlet = true,
+		item_sobi_mask = true, item_ring_of_regen = true, item_orb_of_venom = true,
+		item_orb_of_frost = true, item_pers = true,
+	},
+	STANDALONE_NO_PARTS = {
+		item_blink = true, item_ghost = true, item_glimmerdark_shield = true,
+		item_guardian_shell = true, item_stonework_pendant = true, item_stony_coat = true,
+		item_gravel_foot = true, item_carapace_of_qaldin = true, item_preserved_skull = true,
+		item_sign_of_the_arachnid = true, item_ice_dragon_maw = true, item_ambient_sorcery = true,
+		item_bogduggs_cudgel = true, item_bogduggs_lucky_femur = true,
+		item_dagon_2 = true, item_dagon_3 = true, item_dagon_4 = true, item_dagon_5 = true,
+	},
+	SURVIVAL = {
+		item_dc_force_boots = true,
+		item_satanic = true, item_heart = true, item_skadi = true, item_black_king_bar = true,
+		item_shivas_guard = true, item_octarine_core = true, item_bloodstone = true,
+		item_assault = true, item_sange_and_yasha = true, item_kaya_and_sange = true,
+		item_ristuls_devotion = true, item_consecrated_wraps = true, item_dc_giants_ring = true,
+		item_eternal_shroud = true, item_berserkers_sabatons = true,
+		item_slippers_of_the_abyss = true, item_treads_of_ermacor = true,
+		item_dc_boots_of_bearing = true, item_dc_paladin_sword = true,
+		item_vampire_fangs = true, item_lifesteal = true,
+		item_sange = true, item_soul_booster = true,
+	},
+	SUPPORT_AURA = {
+		item_mekansm = true, item_pavise = true, item_solar_crest = true, item_vladmir = true,
+		item_glimmer_cape = true, item_pipe = true, item_crimson_guard = true,
+		item_holy_locket = true, item_urn_of_shadows = true, item_spirit_vessel = true,
+		item_medallion_of_courage = true, item_headdress = true, item_buckler = true,
+		item_ring_of_basilius = true, item_force_staff = true, item_aeon_disk = true,
+		item_lotus_orb = true, item_sphere = true, item_blade_mail = true,
+		item_rod_of_atos = true, item_vanguard = true, item_dc_trickster_cloak = true,
+		item_guardian_greaves = true, item_ancient_janggo = true, item_shadow_amulet = true,
+	},
+	swap_tried = {},
+	swap_disabled = false,
+	swap_next = 0,
+	sockets_full_sig = nil,
+}
 local dialog = nil
 
 local function foreign_event(data)
