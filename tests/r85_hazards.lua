@@ -345,5 +345,87 @@ check("R6 anchor smash cp0 no_lazy disables exact timing", function()
 	assert(#rows == 1 and rows[1].exact_tti == true, "control pbaoe lost exact timing")
 end)
 
+local LICH = "npc_dota_lich_automaton"
+check("V Lich icicle wind-up is guarded and blocks attack before the shard flies", function()
+	local B = boot()
+	local target = B.unit({name = "npc_dota_dark_carnival_clown", idx = 2, x = 80, y = 0, team = 3})
+	local lich = B.caster(LICH, 40, 600, 0, "dark_carnival_lich_automaton_icicle")
+	local t0 = B.T.now
+	B.animate(lich)
+	local rows = B.rows(function(h) return h.id == "cast:40" end)
+	assert(#rows == 1, "no Lich wind-up row")
+	local h = rows[1]
+	assert(h.ice_aim == true and h.guarded == true and h.ice_direct == true and h.windup == true, "icicle wind-up not guarded")
+	assert(math.abs(h.launch - (t0 + 0.8)) < 1e-6 and h.ox == 600 and h.dist == 2500, "icicle wind-up launch/origin/range")
+	assert(B.attack(target) == "block", "attack allowed inside the icicle wind-up lane")
+end)
+
+check("V Lich bomb, Chain Frost and Gush wind-ups keep the lane shape", function()
+	local B = boot()
+	B.animate((B.caster(LICH, 41, 600, 0, "dark_carnival_lich_automaton_icicle_bomb")))
+	B.animate((B.caster(LICH, 42, 0, 600, "dark_carnival_lich_automaton_chain_frost_linear", 0, -1)))
+	B.animate((B.caster("npc_dota_tidehunter_automaton", 43, -600, 0, "dark_carnival_tidehunter_automaton_gush", 1, 0)))
+	local bomb = B.rows(function(h) return h.id == "cast:41" end)[1]
+	local chain = B.rows(function(h) return h.id == "cast:42" end)[1]
+	local gush = B.rows(function(h) return h.id == "cast:43" end)[1]
+	assert(bomb and bomb.ice_aim and bomb.guarded and bomb.w >= 275 and not bomb.windup, "bomb wind-up")
+	assert(chain and chain.ice_aim and chain.guarded and chain.chain_frost and chain.dist == 3000 and chain.w >= 107, "chain frost wind-up")
+	assert(gush and gush.gush and gush.guarded and not gush.ice_aim, "gush wind-up")
+end)
+
+check("V control: other cast capsules stay unguarded", function()
+	local B = boot()
+	B.animate((B.caster("npc_dota_monkey_king", 44, 600, 0, "dark_carnival_monkey_king_boundless_strike")))
+	local h = B.rows(function(x) return x.id == "cast:44" end)[1]
+	assert(h and not h.guarded and not h.ice_aim and not h.windup, "control capsule changed")
+end)
+
+check("V unnamed Lich projectiles are classified by speed", function()
+	local B = boot()
+	local lich = B.unit({name = LICH, idx = 50, x = 2000, y = 0, team = 3})
+	B.shoot(60, "", lich, vec(700, 0), -700, 0)
+	local chain = B.rows(function(h) return h.layer == "lin" and h.handle == 60 end)[1]
+	assert(chain and chain.chain_frost and chain.guarded, "unnamed 700 speed Lich shot not Chain Frost")
+	local B2 = boot()
+	local caster = B2.caster(LICH, 51, 600, 0, "dark_carnival_lich_automaton_icicle")
+	B2.animate(caster)
+	B2.shoot(61, "", caster, vec(620, 0), -1200, 0)
+	local ice = B2.rows(function(h) return h.layer == "lin" and h.handle == 61 end)[1]
+	assert(ice and ice.ice_aim and ice.guarded, "unnamed icicle after a direct wind-up not classified")
+end)
+
+check("V control: unnamed projectiles without a Lich context stay unclassified", function()
+	local B = boot()
+	local lich = B.unit({name = LICH, idx = 52, x = 2000, y = 0, team = 3})
+	local other = B.unit({name = "npc_dota_dark_carnival_clown", idx = 53, x = 0, y = 2000, team = 3})
+	B.shoot(62, "", lich, vec(700, 0), -1200, 0)
+	B.shoot(63, "", other, vec(0, 700), 0, -700)
+	for _, h in ipairs(B.rows(function(x) return x.layer == "lin" end)) do
+		assert(not h.guarded and not h.chain_frost and not h.ice_aim, "unrelated unnamed shot classified")
+	end
+end)
+
+check("V Morphling Fortune's End and Aether Remnant casts make no fake forward lane", function()
+	for i, ab in ipairs({"dark_carnival_morphling_automaton_oracle_fortunes_end", "dark_carnival_morphling_automaton_void_spirit_aether_remnant"}) do
+		local B = boot()
+		B.animate((B.caster("npc_dota_morphling_automaton", 70 + i, 600, 0, ab)))
+		assert(#B.rows(function(h) return h.id == "cast:" .. (70 + i) end) == 0, ab .. " registered a facing capsule")
+	end
+end)
+
+check("V icicle warning attached to the targeted hero is kept in the Lich room", function()
+	local B = boot()
+	B.shared.boss_active_name = LICH
+	B.H.on_particle_create({index = 90, fullName = ICE, entity = B.hero})
+	B.cp(90, 5, 300, 0)
+	B.step()
+	assert(#marker_rows(B) == 1, "icicle warning on the target dropped")
+	local C = boot()
+	C.H.on_particle_create({index = 91, fullName = ICE, entity = C.hero})
+	C.cp(91, 5, 300, 0)
+	C.step()
+	assert(#marker_rows(C) == 0, "control: ally-owned icicle outside the Lich room kept")
+end)
+
 if #failed > 0 then error(#failed .. " failed:\n" .. table.concat(failed, "\n"), 0) end
 print("r85_hazards ok")

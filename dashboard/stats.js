@@ -95,8 +95,9 @@ function parse(doc) {
   const key = word(run.key,/^[\w.:-]+$/,80);
   const mid = word(String(run.match_id ?? ''),/^\w+$/,40);
   const id = createHash('sha256').update(JSON.stringify(key ? ['k',key] : mid ? [hero,run.started,mid] : [hero,run.started])).digest('hex');
+  const legacy = createHash('sha256').update(JSON.stringify([hero,run.started])).digest('hex');
   const ver = word(run.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20) || word(doc.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20);
-  const out = {id,at:new Date(at).toISOString().slice(0,16)+'Z',day:new Date(at).toISOString().slice(0,10),hero,level,round,room,result,deaths:real.length,ver,items,dd,it:timeline(run,items),dur:Math.round(Number(run.last))||0};
+  const out = {id,legacy,at:new Date(at).toISOString().slice(0,16)+'Z',day:new Date(at).toISOString().slice(0,10),hero,level,round,room,result,deaths:real.length,ver,items,dd,it:timeline(run,items),dur:Math.round(Number(run.last))||0};
   if (run.cfg && typeof run.cfg === 'object') {
     const cid = word(run.cfg.id,/^[0-9a-f]{8}$/,8);
     const cname = [...String(run.cfg.name || '').replace(/[\u0000-\u001f]/g,'').trim()].slice(0,40).join('');
@@ -113,9 +114,11 @@ const better = (a,b) => !b || decisive(a)>decisive(b) || (decisive(a)===decisive
 
 function index(folder) {
   const data = path.join(folder,'.stats');
-  const file = path.join(data,'runs-v5.json');
+  const file = path.join(data,'runs-v6.json');
+  const old = path.join(data,'runs-v5.json');
   fs.mkdirSync(data,{recursive:true});
-  const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {seen:[],entries:[]};
+  const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8'))
+    : fs.existsSync(old) ? {seen:[],entries:JSON.parse(fs.readFileSync(old,'utf8')).entries,migrate:true} : {seen:[],entries:[]};
   const seen = new Set(saved.seen);
   const games = new Map(saved.entries.map(x=>[x.id,x]));
   const files = fs.readdirSync(folder).filter(n=>/^\d{8}T\d{6}-[a-f0-9]{6}\.json$/.test(n)).sort();
@@ -125,14 +128,15 @@ function index(folder) {
     try {
       const meta = path.join(folder,name.replace('.json','.meta.json'));
       if (!fs.existsSync(meta) || summary.test(JSON.parse(fs.readFileSync(meta,'utf8')).comment)) {
-        const x = parse(JSON.parse(fs.readFileSync(path.join(folder,name),'utf8')));
-        if (x && better(x,games.get(x.id))) games.set(x.id,x);
+        const {legacy,...x} = parse(JSON.parse(fs.readFileSync(path.join(folder,name),'utf8'))) || {};
+        if (saved.migrate && legacy !== x.id) games.delete(legacy);
+        if (x.id && better(x,games.get(x.id))) games.set(x.id,x);
       }
       seen.add(name);
       changed = true;
     } catch { console.warn('Stats: unreadable report, will retry'); }
   }
-  if (changed || saved.seen.length !== files.length) {
+  if (changed || saved.migrate || saved.seen.length !== files.length) {
     fs.writeFileSync(file+'.tmp',JSON.stringify({seen:files.filter(n=>seen.has(n)),entries:[...games.values()]}),{mode:0o600});
     fs.renameSync(file+'.tmp',file);
   }

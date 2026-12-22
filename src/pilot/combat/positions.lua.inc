@@ -355,7 +355,7 @@ local function target_in_range(hero, units, hx, hy, range, z, no_box, shot_time)
 				score = score + fight.cleave_score(cone, units, u, hx, hy) * 0.375
 			end
 			if spear == u.npc and not (u.decoy or u.prio_destroy or run.guard_zone) and (not spear_prio or spear_prio.npc == u.npc)
-				and ((u.hp or 0) >= spear_dmg * 2 or u.big or u.hero) then score = score + 1.25 end
+				and ((u.hp or 0) >= spear_dmg * 2 or u.big or u.hero) then score = math.min(score + 1.25 * 0.375, math.floor(score) + 0.999) end
 			if box_ok and u == box then score = 1e9 end
 			if u.name == "npc_dota_creature_bonus_chicken" and ui.chicken and ui.chicken:Get() and not (fight.brawl or boss_on or run.survive_boss)
 				and Entity.GetHealth(hero) >= 0.55 * Entity.GetMaxHealth(hero) then score = 1e8 end

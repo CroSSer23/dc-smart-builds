@@ -331,6 +331,22 @@ end
 local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, name, previous)
 	local low = name:lower()
 	local rule = match_rule(LINEAR_RULES, low)
+	local source = safe_uname(data.source) or ""
+	if not rule and source == "npc_dota_lich_automaton" and math.abs(spd - 1200) <= 15 then
+		local precursor = active["cast:" .. Entity.GetIndex(data.source)]
+		if precursor and precursor.ice_direct and (precursor.x - start.x) ^ 2 + (precursor.y - start.y) ^ 2 <= 180 ^ 2 then
+			rule = match_rule(LINEAR_RULES, "lich_icicle")
+		end
+	end
+	if not rule and math.abs(spd - 700) <= 14 and (source == "npc_dota_lich_automaton" or source:find("lich_ice_spire", 1, true)) then
+		rule = match_rule(LINEAR_RULES, "chain_frost")
+	end
+	if not rule and source == "npc_dota_dark_carnival_nyx_assassin" and math.abs(spd - 500) <= 12 then
+		rule = match_rule(LINEAR_RULES, "nyx_assassin_impale")
+	end
+	if not rule and source == "npc_dota_dark_carnival_morphling_venomancer_plague_ward" and math.abs(spd - 1200) <= 15 then
+		rule = match_rule(LINEAR_RULES, "venomous_gale")
+	end
 	local pending_wave
 	if rule and rule.pat=="waveform" then
 		local form=waveform_form(data,low,true)

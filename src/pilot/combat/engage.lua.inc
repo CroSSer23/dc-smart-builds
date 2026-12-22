@@ -134,7 +134,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		return true
 	end
 
-	local finish = not (goal or exit_rush or fight.brawl or wants("DefeatBoss") or spot.active) and ui.ported_extra:Get() and ext.elite_finish(hero, units, pos, range)
+	local finish = not (goal and (pull or 0) >= 1.4 or exit_rush or door_left or run.guard_zone or run.minigame or fight.brawl or wants("DefeatBoss")
+		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending) and ui.ported_extra:Get() and ext.elite_finish(hero, units, pos, range)
 	local drain = (wants("DefeatBoss") or run.encounter == "combat_4_pugna_automaton")
 		and not (exit_rush or door_left or goal or run.guard_zone or fight.brawl or shared.dc_dodger_pending)
 		and spot.drain_target(hero, units, t)
@@ -331,7 +332,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		and spot.point_hazard(hx, hy, t) < 0.8 and (not shared.danger_at or (shared.danger_at(hx, hy) or 0) < 0.8) then
 		if swinging then return true end
 		if ready then
-			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, drain.npc)
+			local issued, _, redirected = ext.swing_order(hero, drain.npc, t, point)
 			if issued == true and not redirected then
 				run.swing = {target = drain.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, drain.npc) + point + 0.05}
 				ext.swing_note(hero, drain.npc, t)

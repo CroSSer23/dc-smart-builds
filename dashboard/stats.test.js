@@ -134,6 +134,30 @@ test('runs started in the same second are split by match id, re-sends and old re
   put(24,mk(base,'2026-12-12T18:05:00Z'));
   assert.deepEqual(index(d).map(x=>x.at),['2026-12-12T19:50Z','2026-12-12T19:41Z','2026-12-12T18:05Z']);
 });
+test('an index from before match ids is rebuilt from the kept reports and keeps expired rows',t=>{
+  const {createHash}=require('node:crypto');
+  const axe='npc_dota_hero_axe';
+  const base={hero:axe,started:10,first:5,difficulty:5,result:'loss',round:14,deaths:[{}],last_alive:{room:'combat_15_cogliacci',round:14}};
+  const mk=(r,at)=>({hero:axe,at,comment:'[auto] loss, round 14, deaths 1, '+axe,log:'===== RUNS dc_pilot_runs.jsonl =====\n'+JSON.stringify(r)+'\n\n'});
+  const d=fs.mkdtempSync(path.join(os.tmpdir(),'cp-stats-'));
+  t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
+  const names=['20261212T191120-aaaaaa.json','20261212T191121-aaaaaa.json','20261212T191122-aaaaaa.json'];
+  fs.writeFileSync(path.join(d,names[0]),JSON.stringify(mk({...base,match_id:'51'},'2026-12-12T19:40:00Z')));
+  fs.writeFileSync(path.join(d,names[1]),JSON.stringify(mk({...base,match_id:'52'},'2026-12-12T19:41:00Z')));
+  fs.writeFileSync(path.join(d,names[2]),JSON.stringify(mk({...base,match_id:'51'},'2026-12-12T19:50:00Z')));
+  const legacy=createHash('sha256').update(JSON.stringify(['axe',10])).digest('hex');
+  const merged={...parse(mk(base,'2026-12-12T19:50:00Z')),id:legacy};
+  delete merged.legacy;
+  const expired={...merged,id:'f'.repeat(64),hero:'lina',at:'2026-12-01T10:00Z',day:'2026-12-01'};
+  fs.mkdirSync(path.join(d,'.stats'));
+  fs.writeFileSync(path.join(d,'.stats','runs-v5.json'),JSON.stringify({seen:names,entries:[merged,expired]}));
+  const rows=index(d);
+  assert.deepEqual(rows.map(x=>[x.hero,x.at]),[['axe','2026-12-12T19:50Z'],['axe','2026-12-12T19:41Z'],['lina','2026-12-01T10:00Z']]);
+  assert.ok(rows.every(x=>!('legacy' in x)));
+  assert.deepEqual(index(d),rows);
+  fs.writeFileSync(path.join(d,'20261212T191123-aaaaaa.json'),JSON.stringify(mk({...base,match_id:'51'},'2026-12-12T19:55:00Z')));
+  assert.deepEqual(index(d).map(x=>x.at),['2026-12-12T19:55Z','2026-12-12T19:41Z','2026-12-01T10:00Z']);
+});
 test('blank lines in the runs block keep the reported run, also behind a 1 MB history',()=>{
   const line=JSON.stringify(run);
   for (const runs of ['\n'+line,'\n\n'+line,line+'\n\n'+line])

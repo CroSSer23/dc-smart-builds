@@ -55,7 +55,10 @@ function H.on_particle_create(data)
 		if stem~=rule.pat then return end
 	end
 	local ent = data.entity or data.entityForModifiers
-	if ent and is_ally_npc(ent) then return end
+	if ent and is_ally_npc(ent) then
+		if not (rule.icicle_warning and H.lich_room()) then return end
+		ent = nil
+	end
 	local shrapnel = rule.pat == "sniper_shrapnel"
 	local pending_shrapnel
 	if shrapnel then

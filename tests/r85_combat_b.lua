@@ -178,6 +178,46 @@ check("U9 Azwraith hero keeps the remembered spear_focus (+1.25)", function()
 	assert(pick3("hero", {a2, b2}, 0, 0, 600) == b2, "negative: spear beats a different team priority target")
 end)
 
+check("V U9 spear focus never lifts a mob over a higher priority tier boss/hero bonuses", function()
+	local a = {npc = "a", name = "npc_dota_creature_a", x = 300, y = 0, hp = 400, hull = 24}
+	local big = {npc = "big", name = "npc_dota_creature_big", x = 0, y = 300, hp = 3000, hull = 24, big = true}
+	local o = {index = {hero = 1, a = 2, big = 3}, hp = {a = 400, big = 3000}}
+	local env, pick, set_t = spear_env(o)
+	env.wants = function(w) return w == "DefeatBoss" end
+	set_t(20)
+	assert(pick("hero", {a, big}, 0, 0, 600) == big, "baseline: DefeatBoss big unit should outrank a creep")
+	env.ext.swing_note("hero", "a", 20)
+	set_t(20.3)
+	assert(env.fight.spear_focus("hero", 20.3) == "a", "spear not armed")
+	assert(pick("hero", {a, big}, 0, 0, 600) == big, "spear creep outranked the DefeatBoss big unit")
+	local env2, pick2, set2 = spear_env(o)
+	env2.wants = function(w) return w == "DefeatBoss" end
+	env2.ext.swing_note("hero", "big", 20)
+	set2(20.3)
+	assert(pick2("hero", {a, big}, 0, 0, 600) == big, "control: spear on the big unit lost it")
+end)
+
+local function finish_gate(o)
+	local elite = {npc = "elite"}
+	local env = env_of({run = {guard_zone = o.guard, minigame = o.minigame}, fight = {brawl = false},
+		wants = function(w) return w == "DefeatBoss" and o.boss == true end,
+		spot = {active = false, drain_target = function() end},
+		shared = {dc_spotlight_active = o.spot, dc_dodger_pending = o.dodge},
+		ui = {ported_extra = toggle(true)}, ext = {elite_finish = function() return elite end}})
+	local fn = fragment("	local finish = not (", "	local shot_time = ", env, "\nreturn finish end",
+		"return function(hero, units, pos, range, t, goal, pull, exit_rush, door_left)\n")
+	return fn("hero", {}, vec(0, 0), 150, 10, o.goal, o.pull, false, o.door) == elite
+end
+
+check("V U10 elite finish uses the wave gate", function()
+	assert(finish_gate({}), "control: open field skips the elite finish")
+	assert(finish_gate({goal = vec(1, 1), pull = 1.0}), "weak goal pull blocks the elite finish")
+	assert(not finish_gate({goal = vec(1, 1), pull = 1.4}), "strong goal pull still finishes")
+	for _, k in ipairs({"door", "guard", "minigame", "spot", "dodge", "boss"}) do
+		assert(not finish_gate({[k] = k == "door" and 2 or true}), "elite finish allowed with " .. k)
+	end
+end)
+
 local function snap_env(o)
 	local casts, ctxs = {}, {}
 	local t = 100

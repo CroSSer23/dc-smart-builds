@@ -270,5 +270,65 @@ check("R4b: regeneration rune waits while a Caltrops run is live", function()
 	assert(gate() == true and #regen == 1, "control: a stale run still blocks the regen rune")
 end)
 
+local function ship_paths(env)
+	env.spot.point_hazard = zero
+	env.log = function() end
+	env.Entity.GetHealth = function() return 500 end
+	env.fight_step = no
+	env.plates = {}
+	local drain = fragment("	if drain and t >= (shared.dodge_until or 0) and hp >= 0.35", "	local left = phase_left()", env,
+		"\nreturn false end", "return function(hero, drain, t, hp, hx, hy, swinging, ready, point)\n")
+	fragment("function plates.make_gap(hero, pos, near, t, range, ready, swinging)", "\nend\n", env, "\nend")
+	return drain
+end
+
+local function ship_window(env, casts)
+	assert(env.hb.kunkka("hero", {tag = "dc_selfplay", units = pack(), mana = 1}, yes) == true and casts[1][1] == "ship", "Ghostship not cast")
+	return env.hb.ship
+end
+
+check("V U7: Pugna drain interrupt waits for the Torrent after Ghostship", function()
+	local env, clock, casts, orders = kunkka_env({})
+	local drain = ship_paths(env)
+	local p = ship_window(env, casts)
+	clock.t = (10 + p.due) / 2
+	local pugna = {npc = "pugna", name = "npc_dota_pugna_automaton", x = 120, y = 0}
+	assert(drain("hero", pugna, clock.t, 0.9, 0, 0, false, true, 0.3) == false and #orders == 0, "drain interrupt attacked while waiting for Torrent")
+	clock.t = p.due + 0.01
+	assert(env.hb.kunkka("hero", {tag = "dc_selfplay", units = pack(), mana = 1}, yes) == true and env.hb.ship == nil, "Torrent follow-up not cast")
+	assert(drain("hero", pugna, clock.t, 0.9, 0, 0, false, true, 0.3) == true and #orders == 1 and orders[1][2] == "pugna", "control: drain interrupt refused after the Torrent")
+	env, clock, casts, orders = kunkka_env({})
+	drain = ship_paths(env)
+	assert(drain("hero", pugna, clock.t, 0.9, 0, 0, false, true, 0.3) == true and #orders == 1, "control: drain interrupt refused without a ship")
+end)
+
+check("V U7: breakout hit waits for the Torrent after Ghostship", function()
+	local env, clock, casts, orders = kunkka_env({})
+	ship_paths(env)
+	local p = ship_window(env, casts)
+	clock.t = (10 + p.due) / 2
+	assert(env.plates.make_gap("hero", vec(0, 0), pack(), clock.t, 150, true, false) == false and #orders == 0, "breakout hit attacked while waiting for Torrent")
+	clock.t = p.due + 0.01
+	assert(env.hb.kunkka("hero", {tag = "dc_selfplay", units = pack(), mana = 1}, yes) == true and env.hb.ship == nil, "Torrent follow-up not cast")
+	assert(env.plates.make_gap("hero", vec(0, 0), pack(), clock.t, 150, true, false) == true and #orders == 1 and orders[1][2] == "m1", "control: breakout hit refused after the Torrent")
+end)
+
+check("V R4b: regeneration rune waits on the first tick of a Scurry run", function()
+	local grabbed = {}
+	local function gate(o)
+		local env = {hero = "hero", hp = o.hp or 0.6, t = 20, run = {_is_hoodwink = o.hoodwink ~= false}, shared = {}, spot = {active = false},
+			fight = {brawl = false, has_relic = function(_, r) return r == "conifer_caltrops" and o.relic ~= false end},
+			NPC = {HasModifier = function(_, m) return m == "modifier_hoodwink_scurry_active" and o.scurry ~= false end},
+			PLATE = "plate", left = nil, close_u = {}, trapped = false, evade = false, pinched = false,
+			plates = {grab_nearby_rune = function() grabbed[#grabbed + 1] = true return true end}}
+		return assert(load("return function()\n" .. cut("if hp < 0.85 and not (is_rooted", "if not (exit_rush or is_rooted or fight.brawl or NPC.IsStunned(hero))")
+			.. "return false end", "regen", "t", setmetatable(env, {__index = _G})))()()
+	end
+	assert(gate({}) == false and #grabbed == 0, "regen rune pickup preempted the first Scurry tick")
+	assert(gate({scurry = false}) == true and #grabbed == 1, "control: no Scurry still blocks the regen rune")
+	assert(gate({relic = false}) == true and #grabbed == 2, "control: Scurry without Caltrops still blocks the regen rune")
+	assert(gate({hp = 0.40}) == true and #grabbed == 3, "control: low hp Scurry still blocks the regen rune")
+end)
+
 if #failed > 0 then error(#failed .. " failed:\n" .. table.concat(failed, "\n")) end
 print("r85 combat_a: Kunkka ship hold, Tidebringer target choice, Hoodwink Caltrops run OK")

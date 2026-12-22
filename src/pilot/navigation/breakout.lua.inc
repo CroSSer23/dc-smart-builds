@@ -133,7 +133,7 @@ function plates.make_gap(hero, pos, near, t, range, ready, swinging)
 			and clear_line(pos, Vector(u.x, u.y, pos.z)) and (not victim or u.hp < victim.hp) then victim = u end
 	end
 	if not victim then return false end
-	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, victim.npc)
+	local issued, _, redirected = ext.swing_order(hero, victim.npc, t, attack_point(hero))
 	if issued ~= true or redirected then return issued ~= false end
 	run.swing = {target = victim.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, victim.npc) + attack_point(hero) + 0.05}
 	ext.swing_note(hero, victim.npc, t)

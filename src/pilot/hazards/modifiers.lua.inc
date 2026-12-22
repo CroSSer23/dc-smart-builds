@@ -268,9 +268,13 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 			return H.tendrils_aim(idx,np,fx,fy,known,kv,t,anm)
 		end
 
-		local dist = (kv.d and kv.d >= 120) and math.min(kv.d, is_morph_spell(anm) and 3000 or 1800) or (r >= 120 and r or 750)
+		local bomb = anm == "dark_carnival_lich_automaton_icicle_bomb"
+		local chain = anm == "dark_carnival_lich_automaton_chain_frost_linear"
+		local direct = anm == "dark_carnival_lich_automaton_icicle"
+		local ice = chain or bomb or direct
+		local dist = (kv.d and kv.d >= 120) and math.min(kv.d, (chain or is_morph_spell(anm)) and 3000 or ice and 2500 or 1800) or (r >= 120 and r or 750)
 		local fx, fy, known = ent_forward(npc)
-		if is_morph_spell(anm) and not known then return false end
+		if (ice or anm == GUSH or is_morph_spell(anm)) and not known then return false end
 		active[id] = {
 			id = id, layer = "cast", sh = "capsule",
 			t = kv.t, dt = kv.dt or "magic",
@@ -278,12 +282,14 @@ local function register_cast_hazard(npc, idx, np, anm, kv, in_ch, t)
 			dmax = kv.dmax or 1000,
 			x = np.x, y = np.y, z = np.z or 0,
 			ux = fx, uy = fy,
-			dist = dist, w = (kv.w and kv.w > 0) and kv.w or 140, ew = kv.ew,
-			chain_frost = anm == "dark_carnival_lich_automaton_chain_frost_linear" or nil,
+			dist = dist, w = bomb and math.max(275, r) or chain and math.max(75, r) + 32 or (kv.w and kv.w > 0) and kv.w or 140, ew = kv.ew,
+			ice_aim = ice, chain_frost = chain or nil, guarded = ice or anm == GUSH, gush = anm == GUSH,
+			ice_direct = direct, windup = direct, launch = direct and t0 + cp or nil,
+			ox = direct and np.x or nil, oy = direct and np.y or nil,
 			spd = kv.spd or 1200,
 			src_ent = npc,
 			exact_tti = exact_cast,
-			t0 = t0,
+			t0 = direct and t0 + cp or t0,
 			t_hit = (in_ch and 0) or (t0 + math.max(0.25, cp)),
 			t_exp = t + 0.45,
 			label = short_label(anm), ability_name = anm, source_idx = idx,

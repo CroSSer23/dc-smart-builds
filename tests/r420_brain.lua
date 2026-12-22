@@ -185,7 +185,7 @@ check("combat finish prefers the drain interrupt", function()
 		"\nreturn finish end", "return function(hero, units, pos, range, goal, exit_rush, door_left, t)\n", true)
 	env.spot.drain_target = function() return "pugna" end
 	assert(fn("hero", {}, vec(0, 0), 500, nil, nil, nil, 5) == "pugna", "drain interrupt lost to the elite finish")
-	assert(fn("hero", {}, vec(0, 0), 500, nil, nil, true, 5) == "elite", "drain interrupt at the door")
+	assert(fn("hero", {}, vec(0, 0), 500, nil, nil, true, 5) == false, "drain interrupt at the door")
 	env.spot.drain_target = function() end
 	assert(fn("hero", {}, vec(0, 0), 500, nil, nil, nil, 5) == "elite", "control: elite finish lost")
 	local pf = fragment("\tlocal pf = not goal", "\n", {ext = {formation_focus = function() return "P" end}},
@@ -432,11 +432,12 @@ local function drain_env(o)
 	local env = {run = {}, shared = {dodge_until = o.dodge_until or 0, danger_at = function() return o.danger or 0 end},
 		NPC = {IsStunned = function() return st.stunned end, HasState = function(_, s) return st.states[s] == true end},
 		Enum = {ModifierState = {MODIFIER_STATE_DISARMED = "disarm", MODIFIER_STATE_TETHERED = "teth"}},
-		fight = {busy = no, largo_active = no, dist = d2}, spot = {point_hazard = function() return o.hazard or 0 end},
+		fight = {busy = no, largo_active = no, dist = d2, kk_ship_pending = no}, spot = {point_hazard = function() return o.hazard or 0 end},
 		ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4}, face_time = zero, Entity = {GetHealth = function() return 900 end},
 		order = function(kind, npc) orders[#orders + 1] = {kind, npc} return true end,
 		set_task = function(a, b) tasks[#tasks + 1] = a .. ":" .. tostring(b) end,
 		log = function(m) logs[#logs + 1] = m end, ext = {swing_note = function() end}}
+	fragment("function ext.swing_order(hero, npc, t, point, units)", "function ext.swing_note(hero, npc, t)", env)
 	local fn = fragment(DRAIN, "\tlocal left = phase_left()\n", env, "\nreturn 'flow' end",
 		"return function(drain, hero, hx, hy, hp, t, swinging, ready, point)\n")
 	return fn, env, orders, tasks, logs, st
@@ -503,7 +504,7 @@ end)
 check("Chain Frost hazards carry the chain_frost flag", function()
 	local active = {}
 	local env = {is_morph_spell = no, ent_forward = function() return 1, 0, true end, short_label = function(a) return a end}
-	local fn = fragment("\t\tlocal dist = (kv.d and kv.d >= 120) and math.min(kv.d, is_morph_spell(anm) and 3000 or 1800)", "\telseif sh == \"donut\" then", env,
+	local fn = fragment("\t\tlocal bomb = anm == \"dark_carnival_lich_automaton_icicle_bomb\"", "\telseif sh == \"donut\" then", env,
 		"\nend", "return function(anm, kv, npc, np, t, t0, cp, r, in_ch, exact_cast, active, id, idx)\n")
 	local kv = {t = 3, d = 3000, w = 75, spd = 700, dmax = 1550}
 	fn("dark_carnival_lich_automaton_chain_frost_linear", kv, "lich", {x = 0, y = 0}, 5, 5, 2, 0, false, true, active, "cast:1", 1)

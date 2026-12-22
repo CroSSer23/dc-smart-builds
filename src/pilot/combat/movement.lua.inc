@@ -85,7 +85,8 @@
 	if hp < 0.85 and not (is_rooted or exit_rush or fight.brawl or run.in_airlock or run.backstage_since
 		or run.survive_boss or spot.active or shared.dc_spotlight_active or type(door_left) == "number")
 		and (left == nil or left > 12) and not NPC.HasModifier(hero, PLATE)
-		and not (hp >= 0.45 and run.hw_arc and run.hw_arc.hero == hero and t >= run.hw_arc.last and t - run.hw_arc.last < 0.3) then
+		and not (hp >= 0.45 and ((run.hw_arc and run.hw_arc.hero == hero and t >= run.hw_arc.last and t - run.hw_arc.last < 0.3)
+		or (run._is_hoodwink and NPC.HasModifier(hero, "modifier_hoodwink_scurry_active") and fight.has_relic(hero, "conifer_caltrops")))) then
 		local tight = trapped or evade or pinched or (run.flee_lock and t < run.flee_lock.t)
 		if plates.grab_nearby_rune(hero, tight and 95 or 185, {regen = true, near = close_u}) then return true end
 	end
