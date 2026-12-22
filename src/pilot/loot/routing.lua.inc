@@ -1,5 +1,5 @@
 function plates.loot_route(hero, pos, o, kind, t)
-	if run.in_airlock then return true end
+	if run.in_airlock or run.minigame then return true end
 	local hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
 	local dx, dy = o.x - pos.x, o.y - pos.y
 	local len2 = dx * dx + dy * dy
@@ -25,7 +25,8 @@ function plates.loot_route(hero, pos, o, kind, t)
 			local tx, ty = ux + (u.vx or 0) * lead, uy + (u.vy or 0) * lead
 			local approaching = tx * dx + ty * dy
 			local f = math.min(1, math.max(0, approaching / len2))
-			local r = u.big and 690 or (hp < 0.22 and 560 or 375)
+			local r = math.max(hp < 0.22 and 560 or 375, (u.reach or 0) + 120)
+			if u.big or u.elite or (u.name and u.name:find("giga_", 1, true)) then r = math.max(r, 690) end
 			if (approaching > 0 and (tx - dx * f) ^ 2 + (ty - dy * f) ^ 2 < r * r)
 				or (ux * dx + uy * dy > 0 and (ux - dx) ^ 2 + (uy - dy) ^ 2 < r * r) then return false end
 		end
@@ -86,7 +87,7 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 	if d <= arrive_r then
 		pw.arrived = pw.arrived or t
 		local hold_s = t - pw.arrived
-		local max_hold = (is_phys or is_rune) and 1.15 or 0.90
+		local max_hold = kind == "life" and 1.6 or (is_phys or is_rune) and 1.15 or 0.90
 		if hold_s >= max_hold then
 			local hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
 			local mp = plates.mana_frac(hero)
@@ -125,7 +126,9 @@ function plates.approach_pickup(hero, e, info, max_walk_s)
 			end
 		end
 	elseif d <= 130 then
-		move_to(o, false)
+		local again = kind == "life" and d > 22 and t >= (pw.clicked or 0)
+		if again then pw.clicked = t + 0.27 end
+		move_to(o, again)
 	else
 		walk_to(o, false)
 	end

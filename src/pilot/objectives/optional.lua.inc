@@ -11,14 +11,14 @@ local function optional_step(hero)
 				local mana_now = NPC.GetMana(hero)
 				for _, spd_name in ipairs({"item_phase_boots", "item_dc_boots_of_bearing", "item_boots_of_bearing", "item_ancient_janggo", "item_dc_mistwoods_striders"}) do
 					local sb = NPC.GetItem(hero, spd_name, true)
-					if sb and not (Ability.IsPassive and Ability.IsPassive(sb)) and Ability.IsCastable(sb, mana_now) then
+					if sb and not (Ability.IsPassive and Ability.IsPassive(sb)) and Ability.IsCastable(sb, mana_now) and not fight.item_buff_active(hero, sb) then
 						Ability.CastNoTarget(sb, false, ext.enabled(), true, TAG)
 						break
 					end
 				end
 			end
 			if vd > 190 then
-				objective_walk(hero, vpos, 110, {smooth_walk = true, min_smooth_hp = 0.24, max_cp = 0.06, pull = 3.2})
+				objective_walk(hero, vpos, 110, {smooth_walk = true, min_smooth_hp = 0.24, max_cp = 0.06, pull = 2.2})
 			else
 				move_to(vpos, false)
 			end
@@ -132,6 +132,14 @@ local function optional_step(hero)
 			end
 		else
 			free = closest(hero, inc_ops, function(npc) return held(npc, 200, hero) end) or closest(hero, inc_ops)
+		end
+		if free and held(free, 300, hero, 2) then
+			local spare = closest(hero, inc_ops, function(npc) return npc == free or held(npc, 300, hero, 2) end)
+			if not spare then
+				run.op_target = nil
+				return spot.guard_perimeter(hero, Entity.GetAbsOrigin(free), 210, 460, "guard")
+			end
+			free = spare
 		end
 		if free then
 			run.op_target = free

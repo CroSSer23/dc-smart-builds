@@ -50,7 +50,7 @@ function plates.classify_pickup(e)
 	end
 	if s:find("extra_life", 1, true) or s:find("bonus_life", 1, true) or s:find("life_pickup", 1, true)
 		or s:find("item_dark_carnival_life", 1, true) or s:find("revive", 1, true) or s:find("aegis", 1, true)
-		or s:find("1up", 1, true) or s:find("heart_container", 1, true) or s:find("phoenix_ash", 1, true) then
+		or s:find("1up", 1, true) or s:find("heart001.vmdl", 1, true) or s:find("heart_container", 1, true) or s:find("phoenix_ash", 1, true) then
 		return "life", s
 	end
 	if s:find("affix", 1, true) or s:find("scroll", 1, true) or s:find("augment", 1, true)
@@ -60,7 +60,10 @@ function plates.classify_pickup(e)
 	if s:find("coin", 1, true) or s:find("gold", 1, true) or s:find("bag_of_gold", 1, true)
 		or s:find("goblins_greed", 1, true) or s:find("treasure", 1, true) or s:find("jackpot", 1, true)
 		or s:find("ticket", 1, true) or s:find("cog", 1, true) or s:find("gem", 1, true)
-		or s:find("bounty", 1, true) or s:find("dollar", 1, true) or s:find("money", 1, true) then
+		or s:find("bounty", 1, true) or s:find("dollar", 1, true) or s:find("money", 1, true)
+		or s:find("token", 1, true) or s:find("medal", 1, true) or s:find("currency", 1, true)
+		or s:find("candy_corn", 1, true) or s:find("pouch", 1, true) or s:find("sack", 1, true)
+		or s:find("stash", 1, true) or s:find("crown", 1, true) then
 		return "coin", s
 	end
 	if s:find("tome", 1, true) or s:find("aghanim", 1, true) or s:find("shard", 1, true)

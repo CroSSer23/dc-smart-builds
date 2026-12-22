@@ -320,5 +320,118 @@ check("an open gate looks for the exit again after an empty search", function()
 	eq((W.api.exit(W, true) or vec(0, 0)).y, 2600)
 end)
 
+local OPT = "npc_dota_dark_carnival_"
+local FIELD = cut("local function alive_named(name)", "local function attack(npc)") .. cut("local function objective_walk(", "local function first_modifier(")
+	.. cut("local function optional_step(hero)", "\tlocal all_crystals = {}", src:find("if not optional_safe(hero) then return false end\n\tlocal pos", 1, true) - 60) .. "\nend\n"
+	.. cut("function plates.classify_pickup(e)", "function plates.is_other_owner(") .. cut("function plates.loot_route(", "function plates.regen_lane(")
+	.. cut("function plates.approach_pickup(", "function plates.loot_low(") .. "\nreturn {walk = objective_walk, optional = optional_step}"
+local function field()
+	local W = {t = 100, hp = 1, pos = vec(0, 0), log = {}, foes = {}, allies = {}, units = {}, crowd = 0, desc = ""}
+	local function rec(name) return function(...) W.log[#W.log + 1] = {name, ...} end end
+	local run, plates = {}, {}
+	local hero = {pos = W.pos}
+	local env = setmetatable({
+		run = run, plates = plates, ext = {rune_class = no, loot_unsafe = no}, OPT = OPT, TAG = "t", Vector = vec, __hero_channel_like = no, __reset_pchan = noop,
+		shared = {}, ui = setmetatable({}, {__index = function() return {Get = yes} end}), log = noop, now = function() return W.t end,
+		fight = {enemies = function() return W.foes end, world = function() return W.units end, nearest = noop, dist = function(a, b, c, d) return math.sqrt((a - c) ^ 2 + (b - d) ^ 2) end},
+		hp_frac = function() return W.hp end, crowd_weight = function() return W.crowd end, engage_limit = function() return 4 end,
+		fight_step = no, stalled = no, waypoint = function(_, g) return g end, set_task = noop, optional_safe = yes, carrying_crystal = no,
+		walk_to = rec("walk"), combat_step = rec("combat"), move_to = rec("move"), order = rec("order"), outpost_done = no,
+		spot = {assign_pads = function(_, list) return list[1] end, guard_perimeter = function(...) W.log[#W.log + 1] = {"guard", ...} return true end},
+		TEAM = {optional_group_ok = yes}, ORDER = setmetatable({}, {__index = function(_, k) return k end}),
+		Enum = {ModifierState = {MODIFIER_STATE_UNSELECTABLE = 1, MODIFIER_STATE_OUT_OF_GAME = 2}, TeamType = {TEAM_FRIEND = 1}},
+		Entity = {GetAbsOrigin = function(e) return e.pos end, IsAlive = yes, IsDormant = no, GetIndex = function(e) return e.idx end,
+			GetTeamNum = function() return 2 end, GetHealth = function() return W.hp * 100 end, GetMaxHealth = function() return 100 end},
+		Entities = {Contains = yes},
+		Heroes = {GetLocal = function() return hero end, InRadius = function(p, r)
+			local out = {}
+			for _, a in ipairs(W.allies) do if (a.pos - p):Length2D() <= r then out[#out + 1] = a end end
+			return out
+		end},
+		NPC = {GetUnitName = function(e) return e.name end, IsHero = no, IsIllusion = no, HasState = no, HasModifier = no, IsStunned = no, GetMoveSpeed = function() return 300 end, GetAttackRange = function() return 150 end}
+	}, {__index = _G})
+	W.hero, W.run, W.plates = hero, run, plates
+	plates.pickup_desc = function() return W.desc end
+	plates.mana_frac = function() return 1 end
+	plates.interact = {deferred = no, begin = function(_, op) W.log[#W.log + 1] = {"begin", op} return true end}
+	W.api = assert(load(FIELD, "field", "t", env))()
+	return W
+end
+
+check("tokens, sacks and heart props are recognised", function()
+	local W = field()
+	local function kind(d) W.desc = d return (W.plates.classify_pickup({})) end
+	eq(kind("models/props/carnival_token.vmdl"), "coin")
+	eq(kind("candy_corn_pile"), "coin")
+	eq(kind("models/heart001.vmdl"), "life")
+	eq(kind("candy_heal"), "hp", "control: healing candy")
+end)
+
+check("a low hero keeps clear of a long-reaching or elite enemy near a drop", function()
+	local W = field()
+	W.hp = 0.3
+	local function route(u)
+		W.foes = {u}
+		return W.plates.loot_route(W.hero, W.pos, vec(300, 0), "hp", W.t)
+	end
+	eq(route({x = 300, y = 500, reach = 450}), false, "reach ignored")
+	eq(route({x = 300, y = 600, elite = true}), false, "elite ignored")
+	eq(route({x = 300, y = 500, reach = 150}), true, "control: a short reach")
+	W.foes = {{x = 300, y = 100, reach = 150}}
+	W.run.minigame = "rope"
+	eq(W.plates.loot_route(W.hero, W.pos, vec(300, 0), "hp", W.t), true, "bonus room")
+end)
+
+local function stand(kind)
+	local W = field()
+	local e = {idx = 5, pos = vec(60, 0)}
+	local held = 0
+	for _ = 1, 40 do
+		if not W.plates.approach_pickup(W.hero, e, {idx = 5, kind = kind, pos = e.pos, d = 60}, 5) then break end
+		held = held + 0.1
+		W.t = W.t + 0.1
+	end
+	local again = 0
+	for _, l in ipairs(W.log) do if l[1] == "move" and l[3] == true then again = again + 1 end end
+	return held, again
+end
+check("an extra life is clicked again and not dropped after a second", function()
+	local held, again = stand("life")
+	assert(held > 1.4, "given up after " .. held)
+	assert(again >= 3, "clicks " .. again)
+	held, again = stand("coin")
+	assert(held < 1.1 and again == 0, "control: a coin " .. held .. " " .. again)
+end)
+
+check("the objective walk turns into a fight in a crowd or while fleeing", function()
+	local W = field()
+	W.foes = {{x = 200, y = 0}}
+	local function first(crowd, lock)
+		W.crowd, W.run.flee_lock, W.log = crowd, lock, {}
+		W.api.walk(W.hero, vec(900, 0), 155, {smooth_walk = true})
+		return W.log[1][1]
+	end
+	eq(first(1), "walk", "control: a thin crowd")
+	eq(first(4), "combat", "crowd")
+	eq(first(1, {t = W.t + 0.5}), "combat", "fleeing")
+	eq(first(1, {t = W.t - 0.5}), "walk", "control: the escape is over")
+end)
+
+check("a third hero takes the free outpost or guards", function()
+	local W = field()
+	local a, b = {name = OPT .. "channel_outpost", pos = vec(600, 0)}, {name = OPT .. "channel_outpost", pos = vec(0, 1500)}
+	W.units = {a, b}
+	W.allies = {{pos = vec(620, 0)}, {pos = vec(580, 0)}}
+	W.api.optional(W.hero)
+	eq(W.log[1][1], "walk")
+	eq(W.log[1][2], b.pos, "joins a full outpost")
+	W.units, W.log, W.run.op_target = {a}, {}, nil
+	W.api.optional(W.hero)
+	eq(W.log[1][1], "guard")
+	W.allies[2], W.log, W.run.op_target = nil, {}, nil
+	W.api.optional(W.hero)
+	eq(W.log[1][2], a.pos, "control: one ally leaves room for a second")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("run memory storage and movement checks OK")
