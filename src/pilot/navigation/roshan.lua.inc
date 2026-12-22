@@ -55,9 +55,10 @@ function plates.roshan_escape_pt(pos, goal, rpos)
 		if rdist > 1 and -proj / rdist > 0.35 then
 			local clear = true
 			local chk = math.min(320, glen)
+			local at_gate = run.backstage_since and run.last_exit_goal and (run.last_exit_goal - pos):Length2D() <= 800
 			for i = 1, math.ceil(chk / 48) do
 				local d = math.min(i * 48, chk)
-				if not open_xy(pos.x + ux * d, pos.y + uy * d) then
+				if not at_gate and not open_xy(pos.x + ux * d, pos.y + uy * d) then
 					clear = false
 					break
 				end

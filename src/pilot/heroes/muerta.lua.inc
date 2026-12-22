@@ -7,12 +7,13 @@ function hb.mu_rico(ds, ctx, hx, hy, rng, spirits)
 	local reach = rng * (mul > 0 and mul or 1.5)
 	local cast = fight.cast_delay(ds, 0.15)
 	local fid = ctx.focus and ctx.focus.npc
-	local pool = {}
+	local pool, all = {}, {}
 	for pass = 1, 2 do
 		for _, u in ipairs(ctx.units) do
-			if #pool < 14 and (fight.elite(u) == true or u.npc == fid) == (pass == 1) and u.npc and u.visible ~= false
+			if (fight.elite(u) == true or u.npc == fid) == (pass == 1) and u.npc and u.visible ~= false
 				and not (u.attack_only or u.immune or u.decoy) and (u.hp or 1) > 0 and Entity.IsAlive(u.npc) and (u.x - hx) ^ 2 + (u.y - hy) ^ 2 <= (rng + reach) ^ 2 then
-				pool[#pool + 1] = u
+				all[#all + 1] = u
+				if #pool < 14 then pool[#pool + 1] = u end
 			end
 		end
 	end
@@ -32,7 +33,7 @@ function hb.mu_rico(ds, ctx, hx, hy, rng, spirits)
 					if len > 8 and len <= reach then
 						dx, dy = dx / len, dy / len
 						local score, n = base, 0
-						for _, v in ipairs(pool) do
+						for _, v in ipairs(all) do
 							if v ~= a then
 								local tx, ty = v.x - ax, v.y - ay
 								local dt = math.min(1.25, first + math.max(0, tx * dx + ty * dy) / speed)

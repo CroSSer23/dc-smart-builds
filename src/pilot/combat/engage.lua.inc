@@ -439,7 +439,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		shared.kiting_until = t + 0.5
 	end
 	run.pack_stand = nil
-	if not ranged and not goal and not exit_rush and not retreat_hint and not fight.brawl and not run.survive_boss
+	if not goal and not exit_rush and not retreat_hint and not fight.brawl and not run.survive_boss
 		and not is_rooted and not run.in_airlock and not run.dialog and not NPC.IsStunned(hero)
 		and not (run.encounter or ""):find("^bonus_") and t >= (run.hazard_hold or 0)
 		and t - (run.revived or -99) >= 3 and spot.point_hazard(hx, hy) < 0.25
@@ -447,7 +447,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		and not fight.lc_duel_live(hero, t)
 		and t >= (shared.dodge_until or 0) and t >= (run.manual_until or 0)
 		and (not shared.danger_at or (shared.danger_at(hx, hy) or 0) <= 0.25)
-		and PILOT.pack_contact(hero, units, pos, target, t, hp) then
+		and ((not ranged and PILOT.pack_contact(hero, units, pos, target, t, hp)) or PILOT.veil_stand(hero, units, target, t, hp)) then
 		evade, pinched, buffer, kiting_now = false, false, nil, false
 		shared.kiting_until = t
 		run.breakout, run.body_jam, run.pack_stand = nil, nil, t

@@ -215,6 +215,16 @@ function PILOT.pack_contact(hero, units, pos, target, t, hp)
 	return hp >= 0.72 and hits <= 4
 end
 
+function PILOT.veil_stand(hero, units, target, t, hp)
+	if hp < 0.40 or not target or target.prio_destroy or not hero_key(hero):find("muerta", 1, true) then return false end
+	local m = NPC.GetModifier(hero, "modifier_muerta_pierce_the_veil_buff") or NPC.GetModifier(hero, "modifier_muerta_pierce_the_veil")
+	if not m or (Modifier.GetDieTime(m) or 0) - t < 0.8 then return false end
+	for _, u in ipairs(units) do
+		if u.hero or u.caster_boss or (u.caster and u.on_me) or (u.big and spot.is_stage_boss(u.npc, u.name)) then return false end
+	end
+	return fight.can_strike(hero, target, 0.12)
+end
+
 function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, ready)
 	if not Engine.IsInGame() or Engine.GetLevelNameShort() ~= "camp" or not b or not b.npc
 		or not Entities.Contains(b.npc) or not Entity.IsEntity(b.npc) or not fight.hittable(b.npc) then return end
