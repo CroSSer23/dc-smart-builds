@@ -139,6 +139,10 @@ function ext.release_manual()
 	shared.in_airlock, shared.run_stage = false, nil
 end
 
+function ext.manual_exit_shot(hero, t)
+	return fight.sniper_evade(hero, t, "dc_sniper") or fight.hw_evade(hero, t, "dc_sniper")
+end
+
 function ext.manual_dodge()
 	if not run._manual_dctx and run._dodger and run._dodger.running then
 		run._dodger.reset()
@@ -172,7 +176,7 @@ function ext.manual_dodge()
 		ext.chg_dodger(false)
 		return
 	end
-	ctx.manual_play = true
+	ctx.manual_play, ctx.exit_shot = true, ext.manual_exit_shot
 	ctx.items = ui.manual_saves:Get()
 	ctx.attack_range = (NPC.GetAttackRange(hero) or 180) + (NPC.GetAttackRangeBonus(hero) or 0)
 	run._dodger = run._dodger or __require("assets.dc_dodger")

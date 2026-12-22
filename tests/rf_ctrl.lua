@@ -246,5 +246,40 @@ check("the own dodger keeps running when it takes over right after a player's cl
 	assert(ticks(10.56, 6) == 6 and resets == 0, "the dodger was switched off in the middle of its own dodge")
 end)
 
+check("dodging without autoplay releases a finisher shot the bot itself is holding", function()
+	local D, hb, stops, freed = {}, {}, 0, 0
+	local aiming = true
+	hb.valid_ab = function(a) return a ~= nil end
+	hb.hoodwink_release = function() freed = freed + 1 hb.hw.shot = nil return true end
+	local env = {
+		run = {_dodger = D}, ext = {chg_dodger = noop}, shared = {}, fight = {}, hb = hb, D = D, HAZ = {}, log = noop,
+		hw_fn = {skill = function() return "release" end}, combo_held = no, in_mode = yes,
+		hud_panel = function() return {HasClass = no, GetClassList = function() return {"combat_3_frogs"} end} end,
+		ui = {manual_saves = {Get = no}}, STATS = {read_difficulty = function() return 3 end},
+		GameRules = {GetGameState = function() return 5 end}, Heroes = {GetLocal = function() return "hero" end},
+		Vector = vec, Entity = {IsAlive = yes, GetAbsOrigin = function() return vec(0, 0) end},
+		NPC = {GetAttackRange = function() return 600 end, GetAttackRangeBonus = function() return 0 end, HasModifier = no, IsStunned = no},
+		Ability = {IsHidden = no, IsInAbilityPhase = function() return aiming end}, Players = {GetLocal = function() return "player" end},
+		Player = {PrepareUnitOrders = function() stops = stops + 1 return true end},
+		Enum = {GameState = {}, UnitOrder = {}, PlayerOrderIssuer = {}},
+	}
+	fragment("function fight.hw_evade(hero, t, tag)", "function fight.hw_charge(", env)
+	fragment("\tlocal function current_aim(hero, t, tag)", "\tfunction fight.sniper_recheck(", env)
+	local step = fragment("local function issue_dodge_move(", "\tlocal player = Players and Players.GetLocal", env,
+		"\n\treturn 'step'\nend\nreturn issue_dodge_move")
+	local moves = {}
+	function D.tick(hero, ctx) moves[#moves + 1] = step(hero, vec(200, 0), 0, 0, "test", false, {gt = 10}, nil, nil, ctx) end
+	fragment("function ext.release_manual()", "function plates.cm_cycle(hero, t)", env)
+	local function dodge() env.ext.manual_dodge() return moves[#moves] end
+	assert(dodge() == "step", "negative: no shot, yet no step")
+	hb.hw = {hero = "hero", shot = {tag = "player", at = 9, start = 9, expires = 14}}
+	assert(dodge() == "step" and freed == 0, "negative: a shot that is not the finisher's was released")
+	hb.hw.shot.tag = "dc_sniper"
+	assert(dodge() == true and freed == 1, "the hero was told to walk while the Sharpshooter was still held")
+	assert(dodge() == "step", "no step after the release")
+	hb.sniper_aim = {hero = "hero", ability = "assassinate", tag = "dc_sniper", at = 9, end_at = 14}
+	assert(dodge() == true and stops == 1, "the aimed Assassinate was not stopped")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("rf ctrl OK")
