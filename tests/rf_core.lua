@@ -191,4 +191,18 @@ check("a finished run survives a locked journal", function()
 	assert(noted[#noted] == "loss" and sent[#sent] == "loss" and files.ckpt == "", "normal finish changed")
 end)
 
+check("a late match log does not open the next run's souvenirs", function()
+	local commits, posts = 0, 0
+	local env = {match = {}, ui = {log_matches = {Get = yes}}, get_tg_key = function() return "k" end, get_base_url = function() return "u" end,
+		read_dota_duration = function() return 60 end, get_steam_info = function() return "1" end, Log = {Write = noop},
+		ACH = {counts = function() return 1, 2, 3 end, mark_diff5 = noop, commit_pending_souvenirs = function() commits = commits + 1 end},
+		post_json = function(_, body) posts = posts + 1 assert(body.outcome == "win" and body.souvenirs_n == 1) end}
+	local send = fragment("local function report_difficulty(snap,pg)", "\nlocal gc_party = ", env, "\nreturn send_match_log")
+	send("win", {}, {match_id = 5, hero = "npc_dota_hero_axe"})
+	assert(posts == 1 and commits == 0, "finished run marked the first boss again")
+	env.match.match_id, env.match.hero = 6, "npc_dota_hero_axe"
+	send("win", {})
+	assert(posts == 2 and commits == 1, "live win no longer commits")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))

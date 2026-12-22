@@ -70,7 +70,7 @@ local function send_match_log(outcome, pg_info, snap_override)
 		ACH.mark_diff5(snap.hero)
 		sv_cnt, rl_cnt, h5_cnt = ACH.counts()
 	end
-	if outcome == "win" then
+	if outcome == "win" and not snap_override then
 		ACH.commit_pending_souvenirs()
 		sv_cnt, rl_cnt, h5_cnt = ACH.counts()
 	end
