@@ -12,8 +12,8 @@ local compat = P.group(P.service, "Compatibility")
 local auto = compat:Find("Automatic setup") or compat:Switch("Automatic setup", true)
 P.setup = auto
 auto:ForceLocalization(tr("Автонастройка", "Automatic setup"))
-auto:ToolTip(__tipwrap(tr("Временно отключает дублирующие автопик, Armlet и подсказки лавки Umbrella. Включает помощников мини-игр Umbrella. Наш доджер сам временно выключает доджер Umbrella даже без автонастройки.",
-	"Temporarily pauses duplicate Umbrella auto pick, Armlet and shop hints. Enables Umbrella minigame helpers. Our dodger temporarily disables the Umbrella dodger even when automatic setup is off.")))
+auto:ToolTip(__tipwrap(tr("Временно отключает дублирующие автопик, комбо, Armlet и подсказки лавки Umbrella. Включает помощников мини-игр Umbrella. Наш доджер сам временно выключает доджер Umbrella даже без автонастройки.",
+	"Temporarily pauses duplicate Umbrella auto pick, combo, Armlet and shop hints. Enables Umbrella minigame helpers. Our dodger temporarily disables the Umbrella dodger even when automatic setup is off.")))
 local apply_btn = compat:Find("Apply combat setup") or compat:Button("Apply combat setup", function() end)
 apply_btn:ForceLocalization(tr("Настроить совместимость", "Set up compatibility"))
 apply_btn:ToolTip(__tipwrap(tr("Включить автонастройку и наш доджер. Вне матча настройки применятся при запуске бота. Не включает автоигру, поиск или автопринятие.",
@@ -109,9 +109,72 @@ local function sync_native(on, selecting)
 		if #missing > 0 then Log.Write("[CarnivalPilot] Check Umbrella minigame helpers in compatibility settings: " .. message) end
 	end
 end
+local hero_names = {shredder = "Timbersaw", windrunner = "Windranger", zuus = "Zeus", skeleton_king = "Wraith King",
+	nevermore = "Shadow Fiend", furion = "Nature's Prophet", rattletrap = "Clockwerk", obsidian_destroyer = "Outworld Destroyer"}
+local function display_name(hero)
+	local key = (NPC.GetUnitName(hero) or ""):match("^npc_dota_hero_(.+)$")
+	if not key then return nil end
+	key = key:gsub("_dc$", "")
+	return hero_names[key] or (key:gsub("_", " "):gsub("%f[%a]%a", string.upper))
+end
+local function hero_widget(name, id)
+	return find("Heroes", "Hero List", name, "Main Settings", "Hero Settings", id)
+end
+local paused = {}
+local function persist_paused()
+	local parts = {}
+	for name, id in pairs(paused) do parts[#parts + 1] = name .. "=" .. id end
+	table.sort(parts)
+	pcall(Config.WriteString, "dc_pilot", "quick_start_combo", table.concat(parts, "|"))
+end
+do
+	local ok, raw = pcall(Config.ReadString, "dc_pilot", "quick_start_combo", "")
+	if ok and type(raw) == "string" then
+		for entry in raw:gmatch("[^|]+") do
+			local name, id = entry:match("^([^=]+)=([^=]+)$")
+			if id == "Auto Combo" or id == "Enable" then paused[name] = id end
+		end
+	end
+end
+local function hero_setup(name)
+	local clean = true
+	for old, id in pairs(paused) do
+		if old ~= name then
+			local w = hero_widget(old, id)
+			local s = switch_value(w)
+			if s or (s == false and write_switch(w, true)) then
+				paused[old] = nil
+				persist_paused()
+				Log.Write("[CarnivalPilot] Umbrella " .. old .. " " .. id .. " restored")
+			else
+				clean = false
+			end
+		end
+	end
+	if not name then return clean end
+	local id = paused[name] or "Auto Combo"
+	local w = hero_widget(name, id)
+	local enabled = switch_value(w)
+	if enabled == nil and not paused[name] then
+		id = "Enable"
+		w = hero_widget(name, id)
+		enabled = switch_value(w)
+	end
+	if enabled == nil then return false end
+	if enabled then
+		if not paused[name] then
+			paused[name] = id
+			persist_paused()
+		end
+		if not pcall(w.Set, w, false) or switch_value(w) ~= false then return false end
+		Log.Write("[CarnivalPilot] Umbrella " .. name .. " " .. id .. " paused by automatic setup")
+	end
+	return clean
+end
 local stopped, next_setup = false, 0
 local function release_setup(selecting)
 	sync_native(false, selecting)
+	hero_setup(nil)
 end
 local function setup(force)
 	local t = os.clock()
@@ -128,8 +191,11 @@ local function setup(force)
 		return release_setup(on and (state == (gs.DOTA_GAMERULES_STATE_HERO_SELECTION or 2)
 			or state == (gs.DOTA_GAMERULES_STATE_STRATEGY_TIME or 3)))
 	end
-	if not on then return release_setup() end
-	sync_native(true, false)
+	local manual = not bot.enable:Get() and bot.manual_dodge:Get() and combo ~= nil and combo.enable:Get()
+	if not (on or manual) then return release_setup() end
+	sync_native(on, false)
+	local hero = Heroes.GetLocal()
+	hero_setup(hero and (manual or bot.fight:Get()) and display_name(hero) or nil)
 end
 auto:SetCallback(function() setup(true) end)
 apply_btn:SetCallback(function()
