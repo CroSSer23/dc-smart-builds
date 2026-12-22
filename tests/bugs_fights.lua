@@ -256,6 +256,49 @@ check("Assassinate keeps its old captains and skips the rest", function()
 	assert(W.tick() == nil, "switch off")
 end)
 
+local function bot_sniper(o)
+	local W = world("sniper")
+	W.hero.hp = o.hp or 2000
+	W.danger = o.danger
+	if o.relic then W.relic(o.relic) end
+	W.ability("sniper_assassinate_dc", bits.UNIT, 100, 3000, {damage = o.damage or 400, projectile_speed = 2500}, 2)
+	W.ability("sniper_take_aim_dc", bits.NO_TARGET, 50, 0, {active_attack_range_bonus = 300})
+	for _, u in ipairs(o) do W.unit(u) end
+	local ok = W.fight.hero_brain_step(W.hero, W.context("dc_selfplay"), W.fight.spell_ok or function(ab) return W.fight.spell_on(ab.name) end)
+	return ok and W.orders[1].name or nil, W
+end
+
+check("Sniper fires Assassinate without Training Scope when it is safe and worth the aim", function()
+	local shot, W = bot_sniper({{x = 1500, hp = 1800, elite = true}})
+	assert(shot == "sniper_assassinate_dc", "healthy elite out of attack range: " .. tostring(shot))
+	assert(W.orders[1].at == W.units[1], "wrong target")
+	assert(bot_sniper({{x = 1500, hp = 1800}}) ~= "sniper_assassinate_dc", "wasted on a creep")
+	assert(bot_sniper({hp = 1200, {x = 1500, hp = 1800, elite = true}}) ~= "sniper_assassinate_dc", "aimed while hurt")
+	assert(bot_sniper({danger = 1, {x = 1500, hp = 1800, elite = true}}) ~= "sniper_assassinate_dc", "aimed in danger")
+	assert(bot_sniper({{x = 1500, hp = 1800, elite = true}, {x = 300, hp = 900}}) ~= "sniper_assassinate_dc", "aimed with an enemy close")
+	assert(bot_sniper({damage = 20, {x = 1500, hp = 1800, elite = true}, {x = 550, hp = 900}}) ~= "sniper_assassinate_dc", "aim costs more than the attacks")
+	assert(bot_sniper({relic = "training_scope", {x = 1500, hp = 1800, elite = true}}) ~= "sniper_assassinate_dc", "Training Scope keeps the shot for a kill")
+	assert(bot_sniper({relic = "training_scope", {x = 1500, hp = 300, elite = true}}) == "sniper_assassinate_dc", "Training Scope kill")
+end)
+
+check("Sniper keeps aiming at a healthy elite and stops when the target is gone", function()
+	local _, W = bot_sniper({{x = 1500, hp = 1800, elite = true}})
+	local ult = W.hero.abs.sniper_assassinate_dc
+	W.env.Ability.IsInAbilityPhase = function(a) return a == ult end
+	W.step(0.2)
+	assert(W.fight.sniper_recheck(W.hero, W.t, "dc_selfplay") == false, "dropped a good shot")
+	W.units[1].dead, W.units[1].hp = true, 0
+	W.step(0.2)
+	assert(W.fight.sniper_recheck(W.hero, W.t, "dc_selfplay") == true, "aims at a dead target")
+end)
+
+check("Sniper uses Take Aim by default when nobody is close", function()
+	assert(bot_sniper({{x = 700, hp = 900}, {x = 760, y = 100, hp = 900}}) == "sniper_take_aim_dc", "no Take Aim on a pack at range")
+	assert(bot_sniper({{x = 700, hp = 900}, {x = 380, hp = 900}}) ~= "sniper_take_aim_dc", "Take Aim next to a melee enemy")
+	assert(bot_sniper({hp = 1200, {x = 700, hp = 900}, {x = 760, hp = 900}}) ~= "sniper_take_aim_dc", "Take Aim while hurt")
+	assert(bot_sniper({danger = 1, {x = 700, hp = 900}, {x = 760, hp = 900}}) ~= "sniper_take_aim_dc", "Take Aim in danger")
+end)
+
 check("autoplay arrow goes to the killable captain, not to the pack", function()
 	local W = world("mirana")
 	W.relic("moonlit_fletching")

@@ -78,8 +78,7 @@ ui.items:ToolTip(__tipwrap(S.items_tip))
 local shown = ""
 
 local function spell_allowed(name)
-	local key, default = fight.spell_setting(name)
-	return Config.ReadInt(CONFIG, key, default) == 1
+	return Config.ReadInt(CONFIG, "spell:" .. name, 1) == 1
 end
 
 local function refresh_abilities(hero)
@@ -101,7 +100,7 @@ end
 
 ui.abilities:SetCallback(function(this)
 	for _, name in ipairs(this:List()) do
-		Config.WriteInt(CONFIG, (fight.spell_setting(name)), this:Get(name) and 1 or 0)
+		Config.WriteInt(CONFIG, "spell:" .. name, this:Get(name) and 1 or 0)
 	end
 end)
 

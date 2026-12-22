@@ -23,9 +23,8 @@ local function spell_user_enabled(ab)
 	if not sc or tc >= sc[1] then sc = {tc + 1} PILOT.spell_cfg = sc end
 	local v = sc[name]
 	if v == nil then
-		local key, default = fight.spell_setting(name)
-		local ok, r = pcall(Config.ReadInt, "dc_combo", key, default)
-		if ok and r ~= nil then v = r ~= 0 else v = default == 1 end
+		local ok, r = pcall(Config.ReadInt, "dc_combo", "spell:" .. name, 1)
+		v = not ok or r ~= 0
 		sc[name] = v
 	end
 	return v

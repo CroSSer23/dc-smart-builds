@@ -103,6 +103,11 @@ do
 		end
 		return true
 	end
+	local function physical_hit(u, base)
+		local armor = NPC.GetPhysicalArmorValue and NPC.GetPhysicalArmorValue(u.npc, false)
+		if type(armor) ~= "number" then return base end
+		return base * (1 - 0.06 * armor / (1 + 0.06 * math.abs(armor)))
+	end
 	local function current_aim(hero, t, tag)
 		local cast = hb.sniper_aim
 		if not cast then return end
@@ -139,11 +144,11 @@ do
 		if not cast or t < cast.check then return false end
 		cast.check = t + 0.08
 		local u = cast.target
-		if not fight.has_relic(hero, "training_scope") or not can_shoot(u)
+		if not can_shoot(u)
 			or NPC.HasState(u.npc, Enum.ModifierState.MODIFIER_STATE_MAGIC_IMMUNE) then
 			return cancel_aim(hero, t, tag, "target")
 		end
-		if not cast.boss then
+		if cast.sure then
 			local a, b = Entity.GetAbsOrigin(hero), Entity.GetAbsOrigin(u.npc)
 			local eta = math.max(0, cast.release - t) + (b - a):Length2D() / cast.speed
 			if not safe_finish(hero, u, cast.raw, eta) then return cancel_aim(hero, t, tag, "nonlethal") end
@@ -152,8 +157,9 @@ do
 	end
 
 	function fight.sniper_autocast(hero, ctx, allow_fn)
-		if (hb.sniper_retry and GameRules.GetGameTime() < hb.sniper_retry) or ctx.exit_rush or ctx.spotlight or ctx.dodge_only or ctx.dodge_pending
-			or not fight.has_relic(hero, "training_scope") then return false end
+		if (hb.sniper_retry and GameRules.GetGameTime() < hb.sniper_retry) or ctx.exit_rush or ctx.spotlight or ctx.dodge_only or ctx.dodge_pending then return false end
+		local scope = fight.has_relic(hero, "training_scope")
+		if not scope and (ctx.captains_only or (ctx.hp or 0) < 0.7) then return false end
 		local ab = hb.find_ab(hero, {"sniper_assassinate_dc", "sniper_assassinate"}, allow_fn)
 		if not ab or not hb.ready_ok(hero, ab, ctx) then return false end
 		local cp = Ability.GetCastPoint(ab, false) or 2
@@ -168,6 +174,15 @@ do
 		if raw <= 0 then raw = 200 + 100 * math.min(3, Ability.GetLevel(ab)) end
 		local speed = special(ab, {"projectile_speed"})
 		if speed <= 0 then speed = 2500 end
+		local reach = (NPC.GetAttackRange(hero) or 550) + (NPC.GetAttackRangeBonus(hero) or 0)
+		local lost = 0
+		if not scope then
+			for _, u in ipairs(ctx.units) do
+				if fight.volley_target(u, true) and dist(hx, hy, u.x, u.y) <= reach + (u.hull or 24) then
+					lost = math.max(lost, physical_hit(u, attack_damage(hero)) * (NPC.GetAttacksPerSecond(hero) or 1) * cp)
+				end
+			end
+		end
 		local pick, best, limit, is_boss
 		for _, u in ipairs(ctx.units) do
 			local d = dist(hx, hy, u.x, u.y)
@@ -176,8 +191,11 @@ do
 				local boss = not ctx.captains_only and ctx.stage_test and ctx.stage_test(u.npc, name)
 				local captain = fight.captain(u)
 				if boss or captain or (not ctx.captains_only and fight.elite(u)) then
-					local safe = not boss and safe_finish(hero, u, raw, cp + d / speed)
-					if boss or safe then
+					local eta = cp + d / speed
+					local safe = scope and not boss and safe_finish(hero, u, raw, eta)
+					local pays = not scope and hb.magic_hit(hero, u, raw) > lost
+						and fight.expected_health(u, Entity.GetHealth(u.npc) or 0, GameRules.GetGameTime(), eta) > 0
+					if scope and boss or safe or pays then
 						local score = (boss and 10 or captain and 5 or 1) - d / math.max(1, max_d)
 						if not best or score > best then pick, best, limit, is_boss = u, score, safe, boss end
 					end
@@ -186,12 +204,12 @@ do
 		end
 		if not pick or not can_shoot(pick) then return false end
 		local hp = Entity.GetHealth(pick.npc)
-		if not hp or hp <= 0 or (not is_boss and hp > limit) then return false end
+		if not hp or hp <= 0 or (limit and hp > limit) then return false end
 		ctx.aim_log = string.format("assassinate hp=%.0f safe=%.0f boss=%d cp=%.2f", hp, limit or 0, is_boss and 1 or 0, cp)
 		local ok, delay, instant = hb.cast_tgt(ab, pick.npc, ctx)
 		if ok and cp > 0.03 and (ctx.tag == "dc_selfplay" or ctx.tag == "dc_sniper") then
 			local t = GameRules.GetGameTime()
-			hb.sniper_aim = {hero = hero, tag = ctx.tag, ability = ab, target = pick, boss = is_boss, raw = raw, speed = speed,
+			hb.sniper_aim = {hero = hero, tag = ctx.tag, ability = ab, target = pick, sure = limit and true, raw = raw, speed = speed,
 				at = t, release = t + cp, end_at = t + cp + 0.38, check = t + 0.07}
 		end
 		return ok, delay, instant
@@ -231,11 +249,6 @@ do
 		local relic = NPC.GetItem(hero, "item_dark_carnival_relic_flak_bombs", true)
 		local r = relic and special(relic, {"radius"}) or 0
 		return r > 0 and r or 325
-	end
-	local function physical_hit(u, base)
-		local armor = NPC.GetPhysicalArmorValue and NPC.GetPhysicalArmorValue(u.npc, false)
-		if type(armor) ~= "number" then return base end
-		return base * (1 - 0.06 * armor / (1 + 0.06 * math.abs(armor)))
 	end
 	local function splash(points, p, radius, dt)
 		local n = 0
