@@ -26,14 +26,6 @@ do
 		end
 	end
 end
-function fight.chain_escape_tree(hx, hy, units, rng, dir_a)
-	local gt = GameRules.GetGameTime()
-	if gt < (hb.tc_next or -99) - 1 then hb.tc_next = -99 end
-	if gt < (hb.tc_next or -99) then return nil, nil end
-	local x, y = hb.find_chain_tree(hx, hy, units, rng, true, dir_a, rd.shared.danger_at)
-	if not x then hb.tc_next = gt + 0.6 end
-	return x, y
-end
 end
 
 return fight

@@ -1,22 +1,3 @@
-function hb.sf_cone(ctx, hx, hy, units, range, narrow, wide, speed, near, delay)
-	local targets = {}
-	for _, u in ipairs(units) do
-		if u.visible ~= false and not (u.immune or u.attack_only or u.prio_destroy) and (u.hp or 1) > 0 then
-			local x, y = u.x - hx, u.y - hy
-			local t = delay + math.sqrt(x * x + y * y) / speed
-			x, y = x + (u.vx or 0) * t, y + (u.vy or 0) * t
-			local d = math.sqrt(x * x + y * y)
-			if d > 0 and d <= range then
-				local width = narrow + (wide - narrow) * d / range
-				local elite = hb.eliteu(u)
-				targets[#targets + 1] = {a = math.atan(y, x), half = math.atan(width / d), elite = elite,
-					weight = 1 + (elite and 2 or 0) + (d <= near and 0.6 or 0) + (ctx.focus and u.npc == ctx.focus.npc and 0.2 or 0)}
-			end
-		end
-	end
-	local best, n = hb.cone_aim(targets)
-	if best then return hx + math.cos(best) * (range - 1), hy + math.sin(best) * (range - 1), n end
-end
 function fight.sf_ok(u)
 	local n = u.npc
 	return n ~= nil and u.visible ~= false and not (u.decoy or u.immune or u.attack_only or u.prio_destroy)

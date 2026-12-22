@@ -109,7 +109,7 @@ local function refresh_env(live)
 			GetManaCost = function(ab) return ab == ULT and 300 or 200 end},
 	}
 	fragment("function fight.order_mana(hero, ctx)", "\nfunction fight.burst_spent(", env)
-	return fragment("function fight.refresh_followup(ctx, ab)", "local PANIC_DMG_KEYS", env, "\nreturn refresh_worth"), env
+	return fragment("function fight.refresh_followup(ctx, ab)", "function fight.boss_item(", env, "\nreturn refresh_worth"), env
 end
 
 check("Refresher worth reads the burst mana kept in ctx", function()

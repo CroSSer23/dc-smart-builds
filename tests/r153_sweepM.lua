@@ -58,7 +58,6 @@ local aid_env = env({
 fragment("function hb.allyok(hero, a)", "function hb.fhits(", aid_env)
 fragment("function hb.trows(hero, ctx)", "function hb.icept(", aid_env)
 fragment("function hb.aw_aid_target(", "function hb.aw_cast_flux(", aid_env)
-fragment("function hb.aid_target(hero, ctx, rng, limit, dispel, with_self, filter)", "function hb.urgent_save(", aid_env)
 
 local me, a, b = {idx = 1}, {idx = 2}, {idx = 3}
 pos[me], pos[a], pos[b] = {0, 0}, {300, 0}, {-300, 0}

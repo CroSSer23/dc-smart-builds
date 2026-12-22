@@ -32,18 +32,6 @@ function hb.fhits(units, x, y, r, delay)
 	end
 	return n, sc
 end
-function hb.touch(ctx, radius, delay)
-	local x, y = origin(ctx.hero)
-	local n, elite = 0, false
-	for _, u in ipairs(ctx.units) do
-		if u.visible ~= false and not u.attack_only
-			and dist(x, y, u.x + (u.vx or 0) * delay, u.y + (u.vy or 0) * delay) <= radius + math.min(48, (u.hull or 0) * 0.5) then
-			n = n + 1
-			if hb.eliteu(u) then elite = true end
-		end
-	end
-	return n, elite
-end
 function hb.dashok(ctx, x, y, escape)
 	if hb.unsafe(ctx, x, y) then return false end
 	local hx, hy = origin(ctx.hero)
@@ -61,28 +49,6 @@ function hb.chanok(ctx, clear)
 	local hx, hy = origin(ctx.hero)
 	if hb.unsafe(ctx, hx, hy) then return false end
 	return hb.fhits(ctx.units, hx, hy, clear, 0) == 0 and hb.fhits(ctx.units, hx, hy, clear, 0.45) == 0
-end
-function hb.mfin(hero, u, raw, eta)
-	if not u or not u.npc or u.immune or (raw or 0) <= 0 or not Entities.Contains(u.npc) then return false end
-	local hp = Entity.GetHealth(u.npc) or 0
-	if hp <= 0 then return false end
-	local mr = NPC.GetMagicalArmorValue and select(2, pcall(NPC.GetMagicalArmorValue, u.npc))
-	if type(mr) ~= "number" or mr > 1 or mr < -1 then mr = 0.25 end
-	local amp = NPC.GetBaseSpellAmp and select(2, pcall(NPC.GetBaseSpellAmp, hero))
-	if type(amp) ~= "number" then amp = 0 end
-	if math.abs(amp) > 1 then amp = amp / 100 end
-	local dealt = math.floor(raw * math.max(0, 1 + amp) * (1 - mr))
-	local need = math.max(hp, u.hp or 0) + math.max(0, NPC.GetHealthRegen(u.npc) or 0) * (eta or 0)
-	if need > dealt then return false end
-	if NPC.GetBarriers then
-		local ok, bar = pcall(NPC.GetBarriers, u.npc)
-		if not ok then return false end
-		if type(bar) == "table" then
-			local m, a = bar.magic, bar.all
-			need = need + (type(m) == "table" and tonumber(m.current) or 0) + (type(a) == "table" and tonumber(a.current) or 0)
-		end
-	end
-	return need <= dealt
 end
 function hb.trows(hero, ctx)
 	local f = cur_frame()
