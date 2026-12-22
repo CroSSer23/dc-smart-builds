@@ -224,7 +224,7 @@ local function outpost_chan_guard(hero)
 	if hp >= 0.45 and close < 3 and not big and oh.hp - hp < 0.12 then return false end
 	log("outpost: channel danger, clearing", string.format("hp=%.2f close=%d big=%s", hp, close, tostring(big)))
 	__reset_pchan()
-	run.channel_wait, run.op_hp, run.op_clear = nil, nil, nil
+	run.channel_wait, run.op_hp = nil, nil
 	combat_step(hero, foes, nil, 1.2, opos)
 	set_task("optional", "outpost_clear")
 	return true

@@ -18,7 +18,6 @@ function ext.reset()
 	ext.cb_hits = 0
 	ext.own_added_seen = false
 	ext.seen_logs = {}
-	ext.umb_warn_logged = false
 	ext.ignore_until = 0
 	ext.xr_t, ext.xr_d, ext.xr_last = nil, nil, nil
 	ext.stuck_pos = nil
@@ -30,7 +29,7 @@ function ext.reset()
 	ext.leave_next_poll = 0
 	ext.leave_source, ext.sess_safe, ext.sess_safe_reason = nil, false, nil
 	ext.last_trigger, ext.last_ext_cast, ext.last_manual_prep, ext.last_manual_order = -10, -10, -10, nil
-	ext.block_cd, ext.umb_next_poll = 0, 0
+	ext.block_cd = 0
 	ext.foreign_t, ext.manual_last, ext.manual_since, ext.break_last, ext.break_n = nil, nil, nil, nil, nil
 	ext.other_yield, ext.uni_yield = nil, nil
 	ext.dodge_ids = {}
@@ -339,7 +338,6 @@ function ext.check_auto_leave(hero, t)
 			ext.sess_next_leave = real_now + 10
 			ext.leave_dash_started = real_now
 			ext.leave_dash_until = real_now + 35
-			ext.leave_dash_gc_sent = false
 			local ok_dm, dmid = pcall(GameRules.GetMatchID)
 			ext.leave_dc_match = ((ext.leave_source == "allies" or ext.leave_source == "solo") and ok_dm and dmid ~= nil and dmid ~= 0) and dmid or nil
 			ext.hopeless_at = nil

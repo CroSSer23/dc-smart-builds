@@ -74,7 +74,7 @@ local function log(...)
 end
 
 local function set_task(task, detail)
-	shared.cur_task, shared.cur_detail, shared.run_stage, shared.cur_objectives = task, detail, run.encounter, run.objectives
+	shared.cur_task, shared.run_stage = task, run.encounter
 	shared.stage_boss_killed = run.boss_killed == true
 	if task ~= run.task or detail ~= run.detail then
 		local t_now = now()
@@ -185,7 +185,6 @@ local ext = {
 	reason = nil,
 	target_pos = nil,
 	target_started = 0,
-	target_dist0 = 0,
 	target_max_until = 0,
 	prev_tpos_d = nil,
 	stall_ticks = 0,
@@ -204,13 +203,9 @@ local ext = {
 	kin_max_until = 0,
 	umb_main = nil,
 	umb_dodge = nil,
-	umb_next_poll = 0,
-	umb_warn_cached = false,
-	umb_warn_logged = false,
 	cb_dodger_next = 0,
 	cb_dodger_state = nil,
 	last_ds_all = 0,
-	ds_mine_logged = false,
 	ignore_until = 0,
 	stuck_pos = nil,
 	stuck_since = 0,
@@ -221,8 +216,6 @@ local ext = {
 	leave_next_poll = 0,
 	leave_dash_until = 0,
 	leave_dash_started = 0,
-	leave_dash_next = 0,
-	leave_dash_gc_sent = false,
 	leave_dash_safe_gc = false,
 	sess_safe = false,
 	sess_safe_reason = nil,

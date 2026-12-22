@@ -75,34 +75,6 @@ function ext.running_dodger(t)
 	return ext.cb_dodger_state
 end
 
-function ext.umb_warn(t)
-	if not ext.enabled() or ext.custom() then return false end
-	if t < ext.umb_next_poll then return ext.umb_warn_cached end
-	ext.umb_next_poll = t + 3
-	ext.probe_umbrella()
-	local cb_on = ext.running_dodger(t)
-	local warn = false
-	if ext.umb_main then
-		local ok, v = pcall(ext.umb_main.Get, ext.umb_main)
-		if ok and v == false then warn = true end
-	end
-	if ext.umb_dodge then
-		local ok, v = pcall(ext.umb_dodge.Get, ext.umb_dodge)
-		if ok and v == false and not ext.chg_off then warn = true end
-	elseif cb_on == false then
-		warn = true
-	end
-	if cb_on == true and not ext.umb_dodge and not warn then
-		ext.log_once("umb_cb_ok", "Detected Umbrella built-in dodger via CallbacksManager (DODGER_SLEEPS sync enabled).")
-	end
-	ext.umb_warn_cached = warn
-	if warn and not ext.umb_warn_logged then
-		ext.umb_warn_logged = true
-		ext.log_once("umb_off", "External dodger mode is active, but Umbrella's Dark Carnival / Dodger toggle is OFF (enable it in Miscellaneous -> Dark Carnival).")
-	end
-	return warn
-end
-
 function ext.trigger(src, t, order_code, target_pos, dur, is_manual, id_str, hero)
 	local until_t = t + dur
 	if is_manual or not target_pos then ext.wr_guard = math.max(ext.wr_guard or 0, until_t) end
@@ -119,7 +91,6 @@ function ext.trigger(src, t, order_code, target_pos, dur, is_manual, id_str, her
 		if d0 < 20000 then
 			ext.target_pos = copy
 			ext.target_started = t
-			ext.target_dist0 = d0
 			ext.target_max_until = t + math.max(1.5, dur * 2.6)
 			ext.prev_tpos_d = d0
 			ext.stall_ticks = 0

@@ -169,7 +169,7 @@ local function on_event(name, data)
 		end
 		run.last_boss_pos, run.boss_center_pt = nil, nil
 		run.opened_chests, run.chest_watch, run.chest_loot_until, run.channel_wait = {}, nil, nil, nil
-		run.loot_crate_skip, run.quest_chest_retry = nil, nil
+		run.loot_crate_skip = nil
 		run.outposts_cleared, run.obj_done, run.outpost_abort_at, run.op_target, run.op_tries = nil, nil, nil, nil, nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_skip, run.pickup_meta = nil, {}, {}, nil
 		run.stage_start_at = now()
@@ -179,7 +179,6 @@ local function on_event(name, data)
 			run.stage_teleported = false
 		end
 		run.mbox_picking = false
-		shared.mbox_pick_phase = nil
 		run.exit_last = nil
 		run.wall_cells, run.wall_version, run.path, run.progress, run.hold_override = nil, (run.wall_version or 0) + 1, nil, nil, nil
 		run.nav_cache, run.nav_cache_n, run.path_ok_cache, run.walk_detour, run.ent_cache = nil, 0, nil, nil, nil
@@ -192,7 +191,7 @@ local function on_event(name, data)
 		run.hints = {}
 		run.boss_samples, run.boss_hopeless, run.survive_boss, run.timed_stage, run.arrow = nil, nil, nil, nil, nil
 		run.rope_fresh = true
-		run.escort_vip, run.escort_since, run.escort_rocks, run.escort_watch, run.escort_roam, run.escort_waiting, run.next_channel_click = nil, nil, nil, nil, nil, nil, nil
+		run.escort_vip, run.escort_since, run.escort_rocks, run.escort_watch, run.escort_roam, run.escort_waiting = nil, nil, nil, nil, nil, nil
 		if not (in_brawl_n0 and (run.brawl_done or (run.brawl_state and (run.brawl_state.started or run.brawl_state.done)))) then
 			if run.side_reset then run.side_reset() end
 			if run.sready_reset then run.sready_reset(run.encounter or "") end
@@ -200,12 +199,10 @@ local function on_event(name, data)
 		if plates.clear_nav_cache then plates.clear_nav_cache() elseif plates.get_scene_lists then plates.get_scene_lists(true) end
 	elseif name == "ui_notification" and data.notification_type == 18 then
 		run.mbox_picking = false
-		shared.mbox_pick_phase = nil
-		if run.mbox_on_notif then run.mbox_on_notif(18) end
+		if run.mbox_on_notif then run.mbox_on_notif() end
 	elseif name == "ui_notification" and data.notification_type == 7 then
 		run.mbox_picking = true
-		shared.mbox_pick_phase = now()
-		if run.mbox_on_notif then run.mbox_on_notif(7) end
+		if run.mbox_on_notif then run.mbox_on_notif() end
 	elseif name == "ui_notification" and data.notification_type == 15 and hero then
 		run.survey_optional_at = now() + 2
 	elseif name == "ui_notification" and (data.notification_type == 16 or data.notification_type == 21 or data.notification_type == 22) then

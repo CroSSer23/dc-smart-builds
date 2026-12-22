@@ -64,7 +64,7 @@ function ext.on_order(src, data)
 		run.hand = {hero = hero, at = t, move = move, until_t = t + hold}
 		if run.on then
 			run.manual_until = run.hand.until_t
-			run.path, run.last_move, run.walk_direct, run.plate_arrive = nil, nil, nil, nil
+			run.path, run.last_move, run.walk_direct = nil, nil, nil
 			run.recent_dispatch, run.swing, run.mv, run.spot, run.breakout = nil, nil, nil, nil, nil
 		end
 		if not ui.enable:Get() and ext.custom() and ui.manual_dodge:Get() then
@@ -129,7 +129,7 @@ function ext.on_order(src, data)
 		dur = math.max(0.55, dur)
 		if run.in_airlock or (run.dialog and run.dialog.npc == SHOPKEEPER) or run.task == "plate_go" or run.task == "plate" then
 			run.manual_until = t + 2.6
-			run.path, run.last_move, run.walk_direct, run.plate_arrive = nil, nil, nil, nil
+			run.path, run.last_move, run.walk_direct = nil, nil, nil
 		else
 			run.manual_until = math.max(run.manual_until or 0, t + 0.55)
 		end

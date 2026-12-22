@@ -7,38 +7,27 @@ local side = {
 	seen_fx = {},
 	pick_ents = {},
 	prop_ents = {},
-	globe = {enc = nil, center = nil, min_x = 0, max_x = 0, min_y = 0, max_y = 0, safe_r = 680, grid_ok = true, mounted_cal = false, prev_pos = nil, prev_t = 0, vel_x = 0, vel_y = 0, wind_x = 0, wind_y = 0, cmd_dx = 0, cmd_dy = 0, cmd_t = 0, logged = false, mount_flip = 0, fx_spots = {}, room_o = nil, explore_pt = nil, explored = {}, mount_try = 0, mount_step_t = 0},
+	globe = {enc = nil, center = nil, mount_flip = 0, fx_spots = {}, room_o = nil, explore_pt = nil, explored = {}, mount_try = 0, mount_step_t = 0},
 }
 
 function side.reset_fx()
 	if side.release_globe then side.release_globe() end
 	side.hazards, side.rewards, side.pads, side.projs, side.seen_fx = {}, {}, {}, {}, {}
 	side.pick_ents, side.prop_ents, side.next_ent_scan = {}, {}, 0
-	side.cannon_ready_since, side.rope_still_since, side.rope_last_pos, side.mbox_ready_since = nil, nil, nil, nil
 	side.cannon_open, side.cannon_mounted, side.cannon_done, side.globe_done, side.uni_done, side.rope_done, side.brawl_done = false, false, false, false, false, false, false
-	side.cannon_was_ready, side.cannon_ready_pos, side.cannon_ready_last_t, side.cannon_prev_pos = false, nil, nil, nil
 	side.cannon_click_t, side.cannon_try, side.cannon_tgt, side.cannon_bad, side.cannon_mount_id, side.cannon_mount_since, side.cannon_diag_logged, side.cannon_ent_refresh = 0, 0, nil, {}, nil, nil, false, nil
-	side.uni_open, side.uni_was_ready, side.uni_ready_pos, side.uni_ready_last_t, side.uni_prev_pos = false, false, nil, nil, nil
+	side.uni_open = false
 	side.uni_bad, side.uni_tgt, side.uni_mount_id, side.uni_mount_since, side.uni_mount_flip = {}, nil, nil, nil, 0
 	side.post_loot_since, side.uni_exit_open_t, side.uni_exit_pos, side.uni_exit_still_t = nil, nil, nil, nil
-	side.live_enc = nil
-	side.mbox_tries, side.mbox_bad, side.mbox_pos, side.mbox_last_move, side.mbox_saw_move = nil, nil, nil, nil, nil
-	side.mbox_started, side.mbox_saw_boxes, side.mbox_done, side.mbox_wait, side.mbox_mode, side.mbox_saw_spell, side.mbox_spell_has_charges = false, false, false, nil, nil, false, false
+	side.mbox_started, side.mbox_done = false, false
 	run.rope_fresh = true
 	run.had_crystal_at, run.crystal_yield_until, run.crystal_click_t = nil, nil, nil
 	run.mbox_picking = false
-	side.globe = {enc = nil, center = nil, min_x = 0, max_x = 0, min_y = 0, max_y = 0, safe_r = 680, grid_ok = true, mounted_cal = false, prev_pos = nil, prev_t = 0, vel_x = 0, vel_y = 0, wind_x = 0, wind_y = 0, cmd_dx = 0, cmd_dy = 0, cmd_t = 0, logged = false, mount_flip = 0, open = false, mounted_ever = false, was_ready = false, ready_pos = nil, ready_last_t = nil, prev_scan_pos = nil, bad_mounts = {}, tgt = nil, mount_id = nil, mount_since = nil, fx_spots = {}, room_o = nil, explore_pt = nil, explored = {}, mount_try = 0, mount_step_t = 0}
+	side.globe = {enc = nil, center = nil, mount_flip = 0, open = false, mounted_ever = false, bad_mounts = {}, tgt = nil, mount_id = nil, mount_since = nil, fx_spots = {}, room_o = nil, explore_pt = nil, explored = {}, mount_try = 0, mount_step_t = 0}
 end
 run.side_reset = side.reset_fx
-run.mbox_on_notif = function(nt)
-	side.mbox_started = true
-	if nt == 18 then
-		side.mbox_done = false
-		side.mbox_wait, side.mbox_tries, side.mbox_bad = nil, nil, nil
-	elseif nt == 7 then
-		side.mbox_done = false
-		side.mbox_wait = nil
-	end
+run.mbox_on_notif = function()
+	side.mbox_started, side.mbox_done = true, false
 end
 
 local function side_resolve_ent(ent, id)
@@ -141,7 +130,6 @@ function side.on_particle_create(data)
 			name = nm, entity = ent, ent_id = eid,
 			is_globe_drop = is_gdrop, bad = false,
 		}
-		side.live_enc = enc
 		return
 	end
 	if nm:find("bomb", 1, true) or nm:find("meteor", 1, true) or nm:find("warning", 1, true)

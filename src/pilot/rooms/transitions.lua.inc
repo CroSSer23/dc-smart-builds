@@ -96,7 +96,7 @@ local function read_hud()
 		run.stage_teleported = false
 		run.airlock, run.arrow, run.exit_cache, run.exit_last = nil, nil, nil, nil
 		run.last_exit_goal, run.exit_route, run.door_side_t = nil, nil, nil
-		run.exit_min_dist, run.finale_commit_until = nil, nil
+		run.finale_commit_until = nil
 		run.wall_cells, run.wall_version = nil, (run.wall_version or 0) + 1
 		run.path, run.progress, run.spot, run.last_move = nil, nil, nil, nil
 		run.bad_airlocks, run.entry_airlocks = {}, {}
@@ -105,7 +105,7 @@ local function read_hud()
 		run.plate_lock_until = nil
 		run.opened_chests, run.chest_watch, run.chest_loot_until = {}, nil, nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_skip, run.pickup_meta = nil, {}, {}, nil
-		run.loot_crate_skip, run.quest_chest_retry = nil, nil
+		run.loot_crate_skip = nil
 		run.chest_site, run.chest_opened, run.next_pickup_scan = nil, nil, 0
 		run.airlock_entry = hero and Entity.GetAbsOrigin(hero) or nil
 		run.last_al_pos = run.airlock_entry
@@ -136,7 +136,7 @@ local function read_hud()
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until = nil, nil, nil, nil, nil
 		run.airlock_clock_seen, run.airlock_open_at, run.shop_timeout_at, run.opt_open_since = nil, nil, nil, nil
 		run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
-		run.exit_min_dist, run.finale_commit_until = nil, nil
+		run.finale_commit_until = nil
 		run.plate_unmet_since, run.shop_click_at = nil, nil
 		run.wall_cells, run.path, run.last_move, run.channel_wait = nil, nil, nil, nil
 		if plates.retire_airlock then plates.retire_airlock() end
@@ -149,7 +149,7 @@ local function read_hud()
 		run.boss_samples, run.boss_hopeless, run.survive_boss = nil, nil, nil
 		run.last_boss_pos, run.boss_center_pt = nil, nil
 		run.opened_chests, run.chest_watch, run.chest_loot_until = {}, nil, nil
-		run.loot_crate_skip, run.quest_chest_retry = nil, nil
+		run.loot_crate_skip = nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_skip, run.pickup_meta = nil, {}, {}, nil
 		run.airlock, run.arrow, run.exit_cache, run.exit_last = nil, nil, nil, nil
 		run.last_exit_goal, run.exit_route, run.door_side_t = nil, nil, nil

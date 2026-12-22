@@ -222,13 +222,12 @@ local function stage_step(hero)
 			run.backstage_since = t_now
 			run.bend, run.retry_bend, run.nav_stick, run.len_path, run.exit_jam = nil, nil, nil, nil, nil
 			run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.wall_cells, run.channel_wait, run.curtain_hold_t = nil, nil, nil, nil, nil, nil, nil
-			run.door_hyst = nil
 			run.spot, run.path, run.mv, run.last_move, run.stuck_dirs = nil, nil, nil, nil, nil
 			run.walk_detour, run.walk_direct = nil, nil
 			run.exit_push, run.exit_push_ban, run.skirt, run.roshan_steer = nil, nil, nil, nil
 			run.exit_route, run.progress, run.door_side_t = nil, nil, nil
 			run.rush_commit_until, run.rush_blk_at = nil, nil
-			run.exit_min_dist, run.finale_commit_until = nil, nil
+			run.finale_commit_until = nil
 			run.opt_open_since = nil
 			if plates.clear_nav_cache then plates.clear_nav_cache() end
 			shared.kiting_until = 0

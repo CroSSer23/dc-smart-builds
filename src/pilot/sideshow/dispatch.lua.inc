@@ -36,7 +36,6 @@ local function sideshow_step(hero, forced_kind)
 		if backstage_open() and not spell_active and not in_cannon_mod then
 			if sready.post_round_loot(hero, pos) then return true end
 			side.cannon_done = true
-			side.cannon_ready_since = nil
 			return false
 		end
 
@@ -46,11 +45,9 @@ local function sideshow_step(hero, forced_kind)
 				plates.clear_nav_cache()
 			end
 			side.cannon_mounted = true
-			side.cannon_ready_since = nil
 			set_task("sideshow", "cannonball")
 			return true
 		end
-		side.cannon_ready_since = nil
 
 		if sready.cannon_mount(hero) then return true end
 		if sready.cannon_hill_fallback(hero, pos) then return true end

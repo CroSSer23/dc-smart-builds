@@ -39,7 +39,7 @@ end
 
 
 
-local rope = {logic = nil, surveyed = false, ready_logged = false, start_seen = nil, curtain_open = nil, on_since = nil, was_ready = nil, ready_pos = nil, ready_last_t = nil, enter_since = nil, prev_scan_pos = nil, open_logged = nil, exit_seen = nil, axis = nil, daggers = {}, last_pos = nil, still_since = nil, logged = {}}
+local rope = {surveyed = false, ready_logged = false}
 local ROPE_WALKING = "modifier_dark_carnival_walking_tight_rope"
 local ROPE_READY = "modifier_dark_carnival_tight_rope_ready"
 
@@ -47,7 +47,6 @@ local ROPE_READY = "modifier_dark_carnival_tight_rope_ready"
 local rope_pad_offset
 
 local sready = {enc = "", started = 0, cur = nil, arrived = nil, clicked = false, tried = {}, still = {}, logged = false}
-side.sready = sready
 
 function sready.reset(enc)
 	sready.enc = enc or ""
