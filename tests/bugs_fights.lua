@@ -80,7 +80,7 @@ local function world(key, language)
 			IsSameTeam = function(a, b) return a.team == b.team end}),
 		Modifier = api({GetName = function(m) return m end}),
 		NPC = api({GetUnitName = function(n) return n.name end, IsHero = function(n) return n.hero == true end,
-			IsBoss = function(n) return n.boss == true end, IsVisible = function() return true end,
+			IsBoss = function(n) return n.boss == true end, IsAncient = function(n) return n.ancient == true end, IsVisible = function() return true end,
 			IsConsideredHero = function(n) return n.considered == true end,
 			HasModifier = function(n, m) return n.mods ~= nil and n.mods[m] == true end,
 			GetModifiers = function(n) local out = {} for m in pairs(n.mods or {}) do out[#out + 1] = m end return out end,
@@ -245,6 +245,8 @@ end)
 check("Assassinate keeps its old captains and skips the rest", function()
 	assert(sniper({x = 1500, hp = 300, considered = true}).tick(), "considered hero")
 	assert(sniper({x = 1500, hp = 300, name = "npc_dota_clown_captain"}).tick(), "named captain")
+	assert(sniper({x = 1500, hp = 300, name = "npc_dota_clown_captain", ancient = true}).tick(), "named captain with the ancient flag")
+	assert(sniper({x = 1500, hp = 300, ancient = true}).tick() == nil, "nameless ancient")
 	for _, o in ipairs({{x = 1500, hp = 300}, {x = 1500, hp = 300, elite = true, boss = true}, {x = 1500, hp = 1200, elite = true},
 		{x = 1500, hp = 300, elite = true, name = "npc_dota_test_automaton"}}) do
 		assert(sniper(o).tick() == nil, "unwanted shot")
@@ -389,6 +391,92 @@ check("the finisher releases its own Sharpshooter charge and casts nothing else"
 	end
 	assert(released, "charge never released")
 	for _, o in ipairs(W.orders) do assert(o.name ~= "hoodwink_acorn_shot" and o.name ~= "hoodwink_scurry", "side cast " .. tostring(o.name)) end
+end)
+
+check("every finisher accepts captains known by hero status or by name", function()
+	for key in pairs(kits) do
+		for i, mark in ipairs({{considered = true}, {name = "npc_dota_clown_captain"}, {name = "npc_dota_clown_captain", ancient = true},
+			{considered = true, boss = true}, {ancient = true}}) do
+			local W, kit = finisher(key, function(W)
+				W.target.mods = {}
+				for k, v in pairs(mark) do W.target[k] = v end
+			end)
+			local o = W.tick()
+			assert((o ~= nil and o.name == kit.spell) == (i <= 3), key .. " case " .. i)
+		end
+	end
+end)
+
+check("autoplay Culling Blade executes a captain known by hero status", function()
+	for _, considered in ipairs({true, false}) do
+		local W = world("axe")
+		kits.axe.make(W)
+		W.unit({x = 400, hp = 280, considered = considered})
+		assert(W.fight.hero_brain_step(W.hero, W.context("dc_selfplay")) == considered, "considered " .. tostring(considered))
+	end
+end)
+
+local function charge(delay, change)
+	local W = finisher("hoodwink")
+	local ss = W.hero.abs.hoodwink_sharpshooter
+	W.env.Ability.IsInAbilityPhase = function(a) return a.phase == true end
+	assert(W.tick(), "no charge")
+	local t0, rel, start = W.t, nil, nil
+	ss.cooling = true
+	for _ = 1, 100 do
+		local age = W.t - t0
+		ss.phase = age >= delay - 0.2 and not start
+		if not start and age >= delay then
+			start, ss.phase = W.t, false
+			rel = W.ability("hoodwink_sharpshooter_release", bits.NO_TARGET, 0)
+			W.hero.mods.modifier_hoodwink_sharpshooter_windup = true
+			W.env.NPC.GetModifier = function(_, m) return m end
+			W.env.Modifier.GetCreationTime = function() return start end
+		end
+		if start and change then change(W, W.t - start) end
+		local o = W.tick(0.05)
+		if o and rel and o.name == rel.name then return W.t - start end
+	end
+end
+
+check("a creep walking up does not cut a captain finisher charge short", function()
+	local function creep(W, age) if age >= 1 and #W.units == 1 then W.unit({x = -330, hp = 2000}) end end
+	local held = charge(0.2, creep)
+	assert(held and held >= 2.9, "released after " .. tostring(held))
+	held = charge(0.2, function(W, age) if age >= 1 then W.hero.hp = 600 end end)
+	assert(held and held < 1.3, "low health ignored " .. tostring(held))
+	held = charge(0.2, function(W, age) if age >= 1 then W.danger = 1 end end)
+	assert(held and held < 1.3, "danger ignored " .. tostring(held))
+end)
+
+check("autoplay Sharpshooter still releases when a creep walks up", function()
+	local W = world("hoodwink")
+	W.relic("squirrel_scope")
+	kits.hoodwink.make(W)
+	W.unit({x = 1500, hp = 400, elite = true})
+	assert(W.fight.hero_brain_step(W.hero, W.context("dc_selfplay")) == true, "no charge")
+	W.ability("hoodwink_sharpshooter_release", bits.NO_TARGET, 0)
+	W.hero.mods.modifier_hoodwink_sharpshooter_windup = true
+	W.unit({x = -330, hp = 2000})
+	W.step(0.5)
+	W.fight.hw_charge(W.hero, W.t, "dc_selfplay", function() return false end, W.shared.danger_at)
+	assert(W.orders[#W.orders].name == "hoodwink_sharpshooter_release", "held at the creep")
+end)
+
+check("a slow cast start keeps control of the charge", function()
+	for _, delay in ipairs({0.3, 0.8, 1.1}) do
+		local held = charge(delay)
+		assert(held and held >= 2.4 and held <= 3.3, "delay " .. delay .. " released after " .. tostring(held))
+	end
+end)
+
+check("a cancelled order drops the charge", function()
+	local W = finisher("hoodwink")
+	W.env.Ability.IsInAbilityPhase = function() return false end
+	assert(W.tick(), "no charge")
+	W.target.hp = 2000
+	W.tick(1.3)
+	assert(W.fight.hw_charge(W.hero, W.t, "dc_sniper", function() return false end, W.shared.danger_at) == false, "still tracked")
 end)
 
 check("menu offers four finishers, all off, in both languages", function()

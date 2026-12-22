@@ -189,7 +189,8 @@ function hw_fn.shoot(hero, ctx, s, ss, t, lens)
 		s.shot = {at = t, tag = ctx.tag, pack = not pick, target = pick and pick.npc, expires = start + hw_fn.value(ss, "misfire_time", 5) + 0.4,
 			start = start, charge = charge, full = start + charge, speed = speed, range = range, width = hw_fn.value(ss, "arrow_width", 125),
 			damage = damage, base = hw_fn.value(ss, "base_power", 0.2), pierce = 1 - hw_fn.value(ss, "pierce_hero_damage_reduction_pct", 15) / 100,
-			dx = (x - hx) / d, dy = (y - hy) / d, turns = 0, push = ctx.push == true}
+			dx = (x - hx) / d, dy = (y - hy) / d, turns = 0, push = ctx.push == true,
+			ability = ss, sure = ctx.captains_only == true}
 	end
 	return ok, cp, inst
 end
@@ -405,12 +406,13 @@ end
 function hb.hoodwink_release(hero, pos, t, tag, push, in_hazard, hp, reason)
 	local rel = hw_fn.skill(hero, "sharpshooter_release")
 	if not hb.valid_ab(rel) or Ability.IsHidden(rel) or not ready(hero, rel) then return false end
-	if not reason and not in_hazard and hp >= 0.34 and #fight.enemies(hero, pos, 340) == 0 then return false end
+	local s = hb.hw
+	local shot = s and s.hero == hero and s.shot
+	if not reason and not in_hazard and hp >= 0.34
+		and ((shot and shot.sure) or #fight.enemies(hero, pos, 340) == 0) then return false end
 	if Ability.CastNoTarget(rel, false, push == true, true, tag or "dc_chan") == false then return false end
 	mark(rel)
 	hb.chan_stop_t = t
-	local s = hb.hw
-	local shot = s and s.hero == hero and s.shot
 	if shot then
 		s.shot = nil
 		s.released = {tag = shot.tag, t = t}
@@ -460,7 +462,8 @@ function fight.hw_charge(hero, t, tag, allow_fn, danger)
 	end
 	local rel = hw_fn.skill(hero, "sharpshooter_release")
 	if not hb.valid_ab(rel) or Ability.IsHidden(rel) then
-		if shot.seen or t > shot.at + 0.65 then
+		if shot.seen or (t > shot.at + (shot.sure and 1.2 or 0.65) and not Ability.IsInAbilityPhase(shot.ability)
+			and not NPC.HasModifier(hero, "modifier_hoodwink_sharpshooter_windup")) then
 			s.shot = nil
 			return false
 		end

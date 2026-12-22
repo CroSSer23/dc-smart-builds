@@ -376,7 +376,7 @@ do
 					active[#active + 1] = u
 					if ctx.captains_only then hp = Entity.GetHealth(u.npc) + hb.barriers(u.npc) end
 					local boss = boss_unit(u)
-					local captain = u.elite or (u.name or ""):find("captain", 1, true)
+					local captain = u.elite or (u.name or ""):find("captain", 1, true) or fight.captain(u)
 					if (captain and not boss and hp * 100 <= Entity.GetMaxHealth(u.npc) * execute)
 						or ((boss or captain) and hp <= dmg) then
 						local px, py = u.x + (u.vx or 0) * dt, u.y + (u.vy or 0) * dt

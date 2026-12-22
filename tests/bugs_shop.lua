@@ -292,6 +292,40 @@ check("an own reward affix is placed directly only with a working manager", func
 	assert(case(3, true, false, true) == 1, "reward resent while the manager lags")
 end)
 
+check("an already socketed reward affix leaves the shop scan quiet", function()
+	for _, pid in ipairs({3, 5}) do for _, mgr in ipairs({true, false}) do
+		local w = world()
+		local mail = w.item(0, "item_blade_mail", 10, 2)
+		local a = w.affix(TONKO, 50, pid)
+		if mgr then w.manager() end
+		w.fill(mail, 0, a)
+		local n, read = 0, w.env.affix_set
+		w.env.affix_set = function(...) n = n + 1 return read(...) end
+		w.run(300)
+		local tag = "owner " .. pid .. " manager " .. tostring(mgr)
+		assert(n <= 60 and #w.B.loose_queue == 0, tag .. " scans " .. n)
+		assert(#w.sent == 0 and #w.opens == 0, tag .. " touched the affix")
+		w.affix(CALL, 60)
+		w.server = w.accept
+		w.run(20)
+		assert(w.count(60) == 1 and w.count(50) == 0, tag .. " new affix sends " .. w.count(60))
+	end end
+end)
+
+check("a reward affix taken back out of a socket is placed again", function()
+	local w = world()
+	local mail = w.item(0, "item_blade_mail", 10, 2)
+	local a = w.affix(TONKO, 50, 3)
+	w.manager()
+	w.fill(mail, 0, a)
+	w.run(30)
+	w.rows[mail][1].m_hAffix = -1
+	mail.gear[1].cls.EmptySocket, mail.gear[1].kids = true, {}
+	w.server = w.accept
+	w.run(20)
+	assert(w.count(50) == 1, "sends " .. w.count(50))
+end)
+
 check("a cooldown reduction card is not closed as cursed", function()
 	local function case(line)
 		local w = world()

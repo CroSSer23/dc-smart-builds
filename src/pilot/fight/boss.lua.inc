@@ -42,9 +42,10 @@ function fight.elite(u)
 end
 
 function fight.captain(u)
-	if not fight.elite(u) or u.big or u.hero then return false end
+	if not fight.elite(u) or u.hero then return false end
 	local name = u.name or ""
-	return not (name:find("boss", 1, true) or name:find("automaton", 1, true) or name:find("roshan", 1, true))
+	if name:find("boss", 1, true) or name:find("automaton", 1, true) or name:find("roshan", 1, true) then return false end
+	return not u.big or name:find("captain", 1, true) ~= nil
 end
 
 function fight.boss_available(u)

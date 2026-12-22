@@ -85,7 +85,7 @@
 		if it_s then in_inv[Entity.GetIndex(it_s)] = true end
 	end
 	local hero_affs, generic_affs, hero_sock = {}, {}, {}
-	local gen_out = 0
+	local gen_out, settled = 0, {}
 	for idx, nm in pairs(cur) do
 		if not B.block_auto_affix(nm)
 			and not nm:find("^item_dark_carnival_affix_relic_") then
@@ -103,6 +103,7 @@
 				local ok_own, pid = pcall(Item.GetPlayerOwnerID, ent)
 				own = ok_own and my_pid >= 0 and pid == my_pid
 			end
+			if mgr_slotted[idx] or (outside and not (own and mgr_ok)) then settled[idx] = true end
 			if outside and not mgr_slotted[idx] and not (own and mgr_ok) then
 				if not own then B.slotted_affixes[idx] = handles[idx] end
 			elseif ent and (ow == nil or ow == hero) and not mgr_slotted[idx] then
@@ -127,6 +128,10 @@
 			end
 		end
 	end
+	for i = #B.loose_queue, 1, -1 do
+		if settled[B.loose_queue[i]] then table.remove(B.loose_queue, i) end
+	end
+	for idx in pairs(settled) do B.deferred_loose[idx] = nil end
 	if #generic_affs > 1 then
 		table.sort(generic_affs, function(a, b)
 			if a.queued ~= b.queued then return a.queued end
