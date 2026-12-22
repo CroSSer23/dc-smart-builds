@@ -48,4 +48,11 @@ check("the hero and team item rules switch lifts every rule it names and nothing
 	end
 end)
 
+check("Gleipnir is rated by its own row for an extra charge and an active bonus", function()
+	local charge, bonus = fragment("\tlocal ACTIVE_CHARGE_SCORE = {", "\tlocal PASSIVE_ONLY_ITEMS = {", {}, "\nreturn ACTIVE_CHARGE_SCORE, ACTIVE_BONUS_SCORE")
+	assert(src:find("\n\titem_gungir = {c = ", 1, true) and not src:find("\n\titem_gleipnir = ", 1, true), "control: the item is not called item_gungir")
+	assert(charge.item_gungir == 76 and bonus.item_gungir == 82, "Gleipnir falls back to the default rating")
+	assert(charge.item_manta == 77 and bonus.item_manta == 73, "control: other ratings changed")
+end)
+
 if #failed > 0 then error(table.concat(failed, "\n")) end
