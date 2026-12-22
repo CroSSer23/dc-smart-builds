@@ -26,7 +26,6 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 	local seg = {max_danger=0, end_danger=0, end_tti=99, imminent_mid=false,
 		max_tier=0, min_tti=99, outside_safe=false, exposure=0}
 	if #safe_zones > 0 then
-
 		local entered = in_light(x0,y0,0)
 		for k=1,steps do
 			local frac = k/steps
@@ -40,19 +39,73 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 	for i=1,#active_list do
 		local h = active_list[i]
 		if h.x and h.y and h.sh ~= "tracking" then
-			local impact, at_end, exposure, gap
-			if h.wheel and h.sh == "capsule" then
-				impact,gap = wheel_contact(h,x0,y0,dx,dy,t0,turn,walk,hull,lag,wheels and wheels.look)
+			local impact, at_end, exposure, gap, clearance
+			if h.sh=="wheel_proj" and wheels and wheels.forecast_hold and not seg.wheel_hits
+				and (not h.t_exp or h.t_exp>t0) then
+				local lane=H.wheel_forecast(h,t0)
+				if lane and (not filter_fn or filter_fn(lane,lane.t0-t0))
+					and H.forecast_crossing(lane,x0,y0,dx,dy,t0,turn,walk,hull,lag,wheels.forecast_hold) then
+					seg.wheel_hits=1
+					seg.forecast_hit=true
+				end
+			end
+			if h.swipe_reach or h.trample or ((h.spire or h.frost_aura) and h.vx and h.vy) then
+				impact,at_end,exposure,clearance=H.escape.sweep(h,x0,y0,dx,dy,t0,turn,walk,hull,lag)
+			elseif h.time_field then
+				impact,at_end,exposure,clearance=H.escape.time_path(h,x0,y0,dx,dy,t0,turn,walk,hull,lag)
+			elseif h.gaoler then
+				impact,at_end,exposure=H.escape.shock_contact(h,x0,y0,dx,dy,t0,turn,walk,hull,lag)
+			elseif H.escape.cleave(h) and h.t_hit and h.t_hit+(h.sweep_pad and 0.10 or 0)>=t0 then
+				local eta=math.max(0,h.t_hit-t0)
+				if not filter_fn or filter_fn(h,eta) then
+					local latency=(wheels and wheels.straight) and math.min(lag,0.025) or lag
+					local f=math.max(0,math.min(1,(eta-turn-latency-0.02)/math.max(0.001,walk)))
+					local g=H.escape.cleave_gap(h,x0+dx*f,y0+dy*f,hull)
+					if h.sweep_pad then
+						local last=math.max(0,math.min(1,(h.t_hit+0.10-t0-turn-latency)/math.max(0.001,walk)))
+						g=math.min(g,H.escape.cleave_gap(h,x0+dx*last,y0+dy*last,hull))
+					end
+					if g<100 then seg.cleave_gap=math.min(seg.cleave_gap or 100,g) end
+					if g<0 then
+						impact=eta
+						at_end=H.escape.cleave_gap(h,x1,y1,hull)<0
+						if not at_end then seg.imminent_mid=true end
+					end
+				end
+			elseif h.wheel and h.sh == "capsule" then
+				impact,gap = wheel_contact(h,x0,y0,dx,dy,t0,turn,walk,hull,lag,wheels and wheels.look,wheels and wheels.transit)
+				if wheels and wheels.other_ms and walk>0 then
+					local earlier,margin=wheel_contact(h,x0,y0,dx,dy,t0,turn,dist/wheels.other_ms,hull,lag,wheels.look,wheels.transit)
+					if earlier and (not impact or earlier<impact) then impact=earlier end
+					if margin and (not gap or margin<gap) then gap=margin end
+				end
 				at_end = impact and impact >= arrive
 			elseif h.sh == "zone" or h.sh == "circle" or h.sh == "wheel_proj"
-				or (h.sh == "moving_unit" and (h.lead == 0 or ((h.vx or 0)^2+(h.vy or 0)^2 < 1))) then
+				or (h.sh == "moving_unit" and not h.rolling and (h.lead == 0 or ((h.vx or 0)^2+(h.vy or 0)^2 < 1))) then
+				if (h.bounce or h.flop or h.lob or h.hammer or h.landing=="smash" or h.landing=="frog") and h.landing and (not filter_fn or filter_fn(h,math.max(0,(h.eta or t0)-t0))) then
+					local g=H.escape.impact_gap(h,x0,y0,dx,dy,t0,turn,walk,hull,lag,wheels and wheels.dot)
+					if g then seg.bounce_gap=math.min(seg.bounce_gap or 128,g) end
+				end
 				local spare
-				impact,at_end,exposure,spare = area_contact(h,x0,y0,dx,dy,t0,turn,walk,hull,lag)
-				if spare and (not filter_fn or filter_fn(h,h.t_hit-t0)) then
+				local travel=walk
+				if h.jelly and wheels and wheels.other_ms and wheels.other_ms>0 then
+					travel=math.max(walk,dist/wheels.other_ms)
+				end
+				impact,at_end,exposure,spare = area_contact(h,x0,y0,dx,dy,t0,turn,travel,hull,lag)
+				if h.jelly and spare then
+					seg.jelly_slack=math.min(seg.jelly_slack or math.huge,spare)
+				elseif spare and (not filter_fn or filter_fn(h,h.t_hit-t0)) then
 					seg.blast_slack=math.min(seg.blast_slack or math.huge,spare)
 				end
-			elseif h.sh == "moving_unit" or (h.sh == "capsule" and (h.layer ~= "cast" or h.whoopie) and not h.static_beam) then
+			elseif h.sh == "moving_unit" or (h.sh == "capsule" and (h.layer ~= "cast" or h.windup or h.whoopie) and not h.static_beam) then
 				impact = moving_contact(h,x0,y0,dx,dy,t0,turn,walk,hull,lag)
+				if h.frog_fan then
+					local delay=math.min(0.20,lag+0.035)
+					local late=moving_contact(h,x0,y0,dx,dy,t0,turn+delay,walk,hull,lag)
+					if late and (not impact or late<impact) then impact=late end
+					local gap=H.escape.fan_gap(h,x1,y1,t0,hull)
+					if gap then seg.fan_gap=math.min(seg.fan_gap or math.huge,gap) end
+				end
 				at_end = impact and impact >= arrive
 				if h.roshan then
 
@@ -73,7 +126,6 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 				local delay = math.max(0,(h.t_hit or 0)-t0)
 				local initial = eval_one(h,x0,y0,t0,hull) and delay == 0
 				local escaping = initial
-
 				if delay > 0 and delay <= arrive then
 					local f = math.max(0,math.min(1,(delay-turn)/math.max(0.001,walk)))
 					if eval_one(h,x0+dx*f,y0+dy*f,t0+delay,hull) then impact = delay end
@@ -103,12 +155,34 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 					end
 				end
 			end
+			if h.flame then
+				local dist_to_edge=H.fire_gap(h,x1,y1,hull)
+				if dist_to_edge<125 then
+					local future=math.max(arrive,(h.t_hit or 0)-t0)
+					if not filter_fn or filter_fn(h,future) then
+						clearance=dist_to_edge
+						if clearance<0 then
+							at_end=true
+							impact=impact or future
+						end
+					end
+				end
+			elseif ((h.acid and (not h.jelly or impact or t0>=h.t_hit)) or h.burn or h.gaoler or (h.bounce and h.landing)) and (not h.t_exp or t0<h.t_exp) then
+				local dist2=(x1-h.x)^2+(y1-h.y)^2
+				local r=h.gaoler and H.escape.shock_radius(h,t0+arrive) or h.r
+				if dist2<(r+hull+150)^2 then clearance=math.sqrt(dist2)-r-hull end
+			end
+			if clearance and (not filter_fn or filter_fn(h,impact or arrive)) then
+				seg.escape_gap=math.min(seg.escape_gap or math.huge,clearance)
+			end
 			if at_end and impact and filter_fn and impact < arrive and not filter_fn(h,impact) then
-
 				impact = arrive
 			end
 			if exposure and (not filter_fn or filter_fn(h,exposure)) then
-
+				if (h.bounce or h.flop or h.lob or h.hammer or h.landing=="frog" or h.landing=="smash") and h.eta and h.eta>=t0 then
+					local slack=h.eta-t0-exposure-lag-0.09
+					seg.bounce_slack=math.min(seg.bounce_slack or math.huge,slack)
+				end
 				if h.pie_size and h.eta and h.eta>=t0 then
 					local slack=h.eta-t0-exposure-lag-0.08
 					seg.pie_slack=math.min(seg.pie_slack or math.huge,slack)
@@ -118,20 +192,33 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 			local relevant = (impact or gap) and (not filter_fn or filter_fn(h,impact or arrive))
 			if gap and relevant then
 				seg.wheel_gap = math.min(seg.wheel_gap or H.WHEEL_GAP,gap)
+            local inside=false
+            if impact and impact<=0.001 and h.wheel and h.sh=="capsule" and h.t0<=t0 then
+                local dt=t0-h.t0
+                inside=(x0-h.x-h.vx*dt)^2+(y0-h.y-h.vy*dt)^2<=(h.w+hull)^2
+            end
+            if inside then
+                seg.wheel_now=(seg.wheel_now or 0)+1
+            else
+                seg.wheel_next_gap=math.min(seg.wheel_next_gap or H.WHEEL_GAP,gap)
+                if impact and gap<=-H.WHEEL_PAD then
+                    seg.wheel_direct=(seg.wheel_direct or 0)+1
+                    seg.wheel_next_tti=math.min(seg.wheel_next_tti or 99,impact)
+                end
+            end
 				if impact and wheels and wheels.safe_only then
-
 					seg.imminent_mid = true
 					return seg
 				end
 			end
 			if impact and relevant then
 				if h.roshan or h.acid_pool or h.label=="gaoler_shock" then seg.live_area=true end
+				if h.label=="elite_meteoric_target" or h.label=="elite_meteoric" then seg.meteor_late=true end
 				if h.landing then seg.landing = true end
 				if h.nether_pre then seg.blast_hit = true end
 				if h.bounce then seg.bounce = true end
 				if h.guarded then seg.guarded = true end
 				if h.wheel then seg.wheel_hits = (seg.wheel_hits or 0)+1 end
-				if h.label == "elite_meteoric_target" or h.label == "elite_meteoric" then seg.meteor_late = true end
 				if not gap then seg.other_hit = true end
 				local w = h.t == TIER_LETHAL and 3 or (h.t == TIER_HEAVY and 1.8 or 0.9)
 				if h.cc then w = math.max(w,2.2) end
@@ -150,4 +237,3 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 	end
 	return seg
 end
-

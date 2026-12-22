@@ -44,10 +44,19 @@ local function order(kind, target, pos, ability, skip_clip)
 	if not skip_clip and not ability and ui.ported_extra:Get() and ext.can_keep(hero, t, kind, target, pos) then return "kept" end
 	run.recent_dispatch = nil
 	local redirected = false
+	local requested, original = pos, target
+	local from = Entity.GetAbsOrigin(hero)
 	if run._dodger and shared.dc_dodger_native_active and not skip_clip and run.encounter ~= "bonus_tight_rope" and ext.custom()
 		and (kind == ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION or kind == ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or (kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET and target)) then
-		local act, np = run._dodger.filter_order(hero, kind, target, pos, run._dctx and run._dctx.diff or 3, run._dctx)
-		if act == "block" then
+		local active = run.redirect_move
+		if active and (active.hero ~= hero or active.task ~= run.task or active.target ~= target
+			or active.room ~= run.encounter or t < active.at or t - active.at >= 0.33
+			or shared.dc_dodger_pending or t < (shared.dodge_until or 0)) then active = nil end
+		local act, np = run._dodger.filter_order(hero, kind, target, pos, run._dctx and run._dctx.diff or 3, run._dctx, active)
+		if act == "reuse" and active then
+			run.next_order = t + 0.045
+			return true, active.pos, true
+		elseif act == "block" then
 			local hold = NPC.IsRunning(hero) and t >= (run.hazard_hold or 0)
 			local why = run._dodger.why or "danger"
 			if shared.journal ~= false and (why ~= run.fb_why or t >= (run.fb_at or 0)) then
@@ -58,7 +67,7 @@ local function order(kind, target, pos, ability, skip_clip)
 				run.hazard_hold = t + 0.15
 				pcall(Player.PrepareUnitOrders, player, ORDER.DOTA_UNIT_ORDER_HOLD_POSITION, nil, Vector(0, 0, 0), nil, ISSUER, hero, false, false, cb, true, TAG)
 			end
-			run.last_move, shared.goal = nil, nil
+			run.last_move, run.redirect_move, shared.goal = nil, nil, nil
 			run.next_order = t + 0.06
 			return false
 		elseif act == "redirect" and np then
@@ -88,6 +97,8 @@ local function order(kind, target, pos, ability, skip_clip)
 		run.next_order = t + 0.05
 		return false
 	end
+	run.redirect_move = redirected and from and {at = t, pos = pos, hero = hero, start = from, task = run.task,
+		room = run.encounter, target = original, requested = requested} or nil
 	local ok_nm, nm = pcall(function()
 		if rune_class then return rune_class end
 		if not target then return "" end

@@ -64,6 +64,12 @@ function D.reset()
 	D.cookie_guard, D.cookie_until, D.cookie_poll, D.light_until = nil, nil, nil, nil
 	if shared.cyclone_until == D.cyclone_until then shared.cyclone_until = nil end
 	D.cyclone_until = nil
+	D.last_escape_step=nil
+	D.volley_path=nil
+	D.chain_exit=nil
+	D.edge,D.meteor_exit=nil,nil
+	D.turn_checked=nil
+	D.trample_clear,D.after_control=nil,nil
 end
 
 function D.set_preview(on)
@@ -238,7 +244,7 @@ function D.yield_manual(hero, ctx, def)
 		Log.Write(string.format("[DC-Dodger] %s t=%.2f control=%s", reason, def.gt,
 			held and "held" or ctx.input_move and "move" or "stop"))
 	end
-	D.commit, D.last_preview = nil, nil
+	D.commit,D.volley_path,D.last_escape_step,D.last_preview=nil,nil,nil,nil
 	last_move_x, last_move_y, last_move_defer_t = nil, nil, 0
 	stall_streak.n, stall_streak.yield_until, stall_streak.yield_hazard = 0, 0, nil
 	stall_dirs, detour_side, detour_until = {}, 0, 0

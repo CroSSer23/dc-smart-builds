@@ -208,7 +208,7 @@
 	end
 	local t_escape = t_reach + margin_s
 
-	local incoming_ray = q.primary and q.primary.pugna_ray and q.min_tti<3.3
+	local incoming_ray = q.primary and q.primary.radial_ray and q.min_tti<3.3
 	local allow_lazy = q.all_exact_tti and not incoming_ray and not (q.primary and q.primary.wheel)
 	local swing_rem = (ctx and tonumber(ctx.swing_rem)) or 0
 	local finish_swing = not incoming_ray and (swing_rem > 0 and swing_rem <= 0.18) and not (q.primary and q.primary.wheel)
@@ -295,22 +295,29 @@
 			local cdx, cdy = best_pt.x - D.commit.x, best_pt.y - D.commit.y
 			same_commit = (cdx * cdx + cdy * cdy <= 16 * 16)
 		end
-		if not same_commit then
+		if same_commit then
+			D.commit.continuation=best_pt.continuation
+		else
 			local t_now = os.clock()
 
 			local prev = D.commit
-			local stationary = prev and prev.start_x and (hx-prev.start_x)^2 + (hy-prev.start_y)^2 < 4^2
+			local stationary = prev and prev.sent and prev.start_x and (hx-prev.start_x)^2 + (hy-prev.start_y)^2 < 4^2
 			D.commit = {
 				obs_x=hx,obs_y=hy,obs_gt=def.gt,hero=hero,stage=ctx and ctx.encounter or shared.run_stage,
 				watch=immediate or spotlight_drift or q.outside_safe or
 					(q.primary and (q.primary.pie_size or q.primary.label=="razor_plasmafield")),
 				source=q.primary and (q.primary.id or q.primary),
+				sent = stationary and prev.sent, retried = stationary and prev.retried,
+				continuation=best_pt.continuation,started=def.gt,initial_dist=math.sqrt((best_pt.x-hx)^2+(best_pt.y-hy)^2),
+				escape = (q.escape or HAZ.escape.urgent(q.primary) or (q.primary and (q.primary.charge or q.primary.ranged_shot or q.primary.flame or q.primary.chain_frost or q.primary.ice_shot))) and true or nil,
+				wheel_row = q.primary and q.primary.wheel and not best_pt.safe,
+				wheel_until = q.primary and q.primary.wheel and best_pt.safe and def.gt+math.min(1.05,t_reach+0.12) or nil,
 				start_x = stationary and prev.start_x or hx, start_y = stationary and prev.start_y or hy,
 				x = best_pt.x, y = best_pt.y, z = best_pt.z,
 				corner = best_pt.corner, hazard = best_pt.corner and q.primary or nil, blocked=best_pt.blocked,
 				wheel = q.primary and q.primary.wheel,
 				jump = q.primary and q.primary.open_wounds,
-				pugna = q.primary and (q.primary.pugna_ray or q.primary.pugna_warning) and q.primary or nil,
+				radial = q.primary and (q.primary.radial_ray or q.primary.pugna_warning or q.primary.icicle_warning) and q.primary or nil,
 				finish_by = def.gt + t_reach + 0.30,
 				set_t = t_now, stall_t = stationary and prev.stall_t or t_now + face_time(hero,best_pt.x,best_pt.y,hz_z) + math.min(0.10, math.max(0, live_lat - 0.06)),
 				remaining = math.sqrt((best_pt.x-hx)^2+(best_pt.y-hy)^2),
@@ -325,8 +332,12 @@
 		do
 			D.state = "step"
 			D.active = true
-			D.last_reason = spotlight_drift and "spotlight_track" or (q.primary and q.primary.label or "dodge")
-			D.active = issue_dodge_move(hero, best_pt, hx, hy, D.last_reason, false, def, filter_fn, q, ctx)
+			D.last_reason = best_pt.pugna_path and "pugna_arc" or best_pt.light_route and "spotlight_entry" or spotlight_drift and "spotlight_track" or (q.primary and q.primary.label or "dodge")
+			if best_pt.hold then
+				D.last_reason=best_pt.pugna_path and "pugna_gap" or "wheel_gap"
+				if not NPC.IsRunning(hero) then return true end
+			end
+			D.active = issue_dodge_move(hero, best_pt, hx, hy, D.last_reason, best_pt.hold, def, filter_fn, q, ctx)
 
 			if not D.issued_step and not same_commit then D.commit=previous end
 			if not D.active and q.danger > 0 and items_allowed and not D.cyclone_attempted and not NPC.IsRunning(hero)

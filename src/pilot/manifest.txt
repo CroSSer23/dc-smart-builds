@@ -106,6 +106,7 @@ dodger/candidates.lua.inc
 dodger/timing.lua.inc
 dodger/best_escape.lua.inc
 dodger/wheel_paths.lua.inc
+dodger/guards.lua.inc
 dodger/casting.lua.inc
 dodger/saves.lua.inc
 dodger/filter.lua.inc

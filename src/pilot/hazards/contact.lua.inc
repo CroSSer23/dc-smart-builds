@@ -210,6 +210,34 @@ local function eval_one(hz, px, py, t_eval, hull, recipient)
 	return false, 99, 0
 end
 
+function H.imminent_hits(unit,x,y,t,hull)
+	local hits
+	for i=1,#active_list do
+		local h=active_list[i]
+		local kv=h.ability_name and KV_ABILITIES[h.ability_name]
+		local damage=kv and kv.dmax and math.min(h.dmax or kv.dmax,kv.dmax)
+		if (damage or h.hp_pct) and (h.dt=="phys" or h.dt=="magic" or h.dt=="pure")
+			and not (h.precaution or h.sh=="zone" or h.wheel_warning or h.predicted)
+			and (not h.target_ent or h.target_ent==unit)
+			and (not h.t_exp or t<h.t_exp) then
+			local dt
+			if h.sh=="tracking" and h.target_ent==unit and h.impact then dt=h.impact-t
+			elseif h.exact_tti and (h.layer=="lin" or h.sh=="circle" or (h.wheel and h.sh=="capsule")) then
+				local pad=h.wheel and H.WHEEL_PAD or (h.layer=="lin" and 18 or 0)
+				local hit,eta=eval_one(h,x,y,t,hull-pad)
+				if hit then dt=eta end
+			end
+			if dt and dt>0 and dt<=0.55 then
+				hits=hits or {}
+				local k=#hits+1
+				while k>1 and hits[k-1].tti>dt do hits[k]=hits[k-1];k=k-1 end
+				hits[k]={h=h,tti=dt,damage=damage}
+			end
+		end
+	end
+	return hits
+end
+
 function H.ball_ahead(x,y,tx,ty,t,ms,hull,turn,lag)
 	if not in_cogliacci() then return false end
 	local dx,dy=tx-x,ty-y

@@ -50,7 +50,7 @@ check("own-dodger switch is published and gates the order filter only when switc
 	local mode = 1
 	local shared = {}
 	fragment("shared.dodger_custom = function()", "local DODGE_PATHS = {", {shared = shared, dmode_w = {Get = function() return mode end}})
-	local line = between("function D.filter_order_core(hero, kind, target, pos, diff, context)\n", "\tif not check_context(hero, context)")
+	local line = between("function D.filter_order_core(hero, kind, target, pos, diff, context, active)\n", "\tif not check_context(hero, context)")
 	local gate = assert(load("local shared, pos = ... " .. line .. " return 'run'", "gate", "t"))
 	assert(gate(shared, "p") == "run", "custom dodger on must filter")
 	mode = 0

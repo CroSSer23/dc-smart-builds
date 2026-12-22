@@ -417,3 +417,4 @@ local function area_contact(h,x,y,dx,dy,t,turn,walk,hull,lag)
 	if hit < finish then return hit,false end
 end
 
+function H.is_active(h) return h and h.id and active[h.id]==h end

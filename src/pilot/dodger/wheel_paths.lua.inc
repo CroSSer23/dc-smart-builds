@@ -320,3 +320,54 @@ function D.wheel_delay(c,hero,t,turn,lag)
 	local elapsed = t-c.wheel_sent
 	return math.max(0,turn-elapsed),math.min(lag,math.max(0.06,turn+lag-elapsed))
 end
+
+function D.edge_window(p,t)
+	local e=D.edge
+	if not e then return false end
+	if t<e.at or t>=e.until_t then D.edge=nil;return false end
+	if e.wheel then return D.wheel_pressure(p,t) end
+	if e.chain then
+		local h=e.chain
+		if math.abs((p.x-h.x)*h.uy-(p.y-h.y)*h.ux)>=e.pad or (p.x-e.tx)^2+(p.y-e.ty)^2<=28^2 then
+			D.edge=nil
+			return false
+		end
+		return true
+	end
+	if e.ravage then
+		for _,h in ipairs(HAZ.active_list()) do
+			if h.ravage and h.sh=="circle" and h.id==e.ravage and h.cast_start==e.cast then
+				return (p.x-h.x)^2+(p.y-h.y)^2<=e.pad^2
+			end
+		end
+		D.edge=nil
+		return false
+	end
+	if e.sx and (p.x-e.sx)^2+(p.y-e.sy)^2>=e.step^2 then
+		D.edge=nil
+		return false
+	end
+	return (p.x-e.x)^2+(p.y-e.y)^2<=e.pad^2
+end
+
+function D.note_escape(h,def,hx,hy)
+	if not h then return end
+	local t=def.gt
+	if h.ravage and h.sh=="circle" and h.t0 and h.t0>t then
+		D.edge={at=t,until_t=h.t0,ravage=h.id,cast=h.cast_start,pad=h.r+(def.hull or 24)+245}
+	elseif meteor(h) and h.r and h.t_hit and h.t_hit>t then
+		D.meteor_exit={h=h,at=t,hero=def.hero}
+	elseif h.wheel then
+		D.edge={at=t,until_t=t+0.40,wheel=true}
+	elseif (h.trample or (h.pulverize and not h.precaution)) and h.x and h.y and hx and hy then
+		local pad=math.min(395,(h.r or 330)+(def.hull or 24)+36)
+		if (hx-h.x)^2+(hy-h.y)^2<=pad^2 then
+			D.edge={at=t,until_t=t+0.32,x=h.x,y=h.y,pad=pad,sx=hx,sy=hy,step=94}
+		end
+	elseif h.landing and h.x and h.y and h.r and (h.cc or (h.t or 0)>=TIER_HEAVY) then
+		local impact=h.eta or h.t_hit
+		if impact and impact>t-0.05 then
+			D.edge={at=t,until_t=math.min(t+0.61,impact+0.09),x=h.x,y=h.y,pad=h.r+(def.hull or 24)+110}
+		end
+	end
+end

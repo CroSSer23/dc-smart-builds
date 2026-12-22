@@ -187,6 +187,7 @@ local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn, for
 		D.commit, D.last_preview = nil, nil
 		return false
 	end
+	if not hold and forecast and def and forecast.primary and not (forecast.primary.pulverize or forecast.primary.trample) then D.note_escape(forecast.primary,def) end
 	if forecast and forecast.primary and forecast.primary.chain_frost then HAZ.chain_hold = def.gt end
 	if ctx and ctx.exit_shot and ctx.exit_shot(hero, def.gt, "dc_selfplay") then
 		last_move_x, last_move_y = nil, nil
@@ -232,6 +233,20 @@ local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn, for
 		return false
 	end
 	local hz = forecast and forecast.primary
+	if D.edge and D.edge.chain then D.edge=nil end
+	if not hold and def and hz and hz.chain_frost and hz.sh=="capsule" and hz.ux and hz.uy then
+		local pad=(hz.w or 75)+def.hull+48
+		D.edge={at=def.gt,until_t=def.gt+0.32,chain=hz,pad=pad,tx=pt.x,ty=pt.y}
+		if hz.layer=="cast" then
+			D.chain_exit={at=def.gt,until_t=def.gt+0.68,h=hz,hero=hero,pad=pad}
+		end
+	end
+	if not hold and def and hz and (hz.pulverize or hz.trample) then
+		D.note_escape(hz,def,hx,hy)
+	end
+	if not hold and def and D.lane_volley(hz) then
+		D.watch_volley(hz,def.gt,hx,hy,pt.x,pt.y,face_time(hero,pt.x,pt.y,pt.z or 0),WHEEL_ORDER.lag or 0.08)
+	else D.volley_path=nil end
 	if not hold and D.commit then
 		if D.commit.sent then D.commit.retried=true end
 		D.commit.sent=true
@@ -239,6 +254,9 @@ local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn, for
 	elseif hold and D.commit then
 		D.commit.wheel_sent=nil
 	end
+	if not hold and def and hz and (hz.cog_speed or hz.unicycle) then
+		D.last_escape_step={hero=hero,at=def.gt,label="cog_unicycle",x=pt.x,y=pt.y}
+	else D.last_escape_step=nil end
 	D.issued_step = true
 	D.step_order, D.step_dest = kind, dest
 	last_hold = hold == true
@@ -461,9 +479,9 @@ function D.lich_step(hero, p, def, ctx, filter)
 	return false
 end
 
-function D.filter_order(hero, kind, target, pos, diff, context)
+function D.filter_order(hero, kind, target, pos, diff, context, active)
 	D.prec_hit, D.why = false, nil
-	local act, np = D.filter_order_core(hero, kind, target, pos, diff, context)
+	local act, np = D.filter_order_core(hero, kind, target, pos, diff, context, active)
 	if kind == ORDER_ATK then
 		local now = gt_now()
 		if act == "block" and D.prec_hit then

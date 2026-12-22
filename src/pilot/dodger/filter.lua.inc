@@ -1,4 +1,4 @@
-function D.filter_order_core(hero, kind, target, pos, diff, context)
+function D.filter_order_core(hero, kind, target, pos, diff, context, active)
 	if shared.auto_dodge_v4 and not shared.auto_dodge_v4:Get() then return "allow", pos end
 	if not check_context(hero, context) then return "allow", pos end
 	if kind ~= ORDER_MOVE and kind ~= ORDER_AMOVE and kind ~= ORDER_ATK then return "allow", pos end
@@ -28,10 +28,10 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 			+ (NPC.GetAttackRangeBonus and NPC.GetAttackRangeBonus(hero) or 0)
 
 		local dx, dy = tp.x - hx, tp.y - hy
-		local hulls = 0
-		if not NPC.IsRanged(hero) and Entity.IsNPC(target) then hulls = (NPC.GetHullRadius(hero) or 24) + (NPC.GetHullRadius(target) or 24) end
-		if dx * dx + dy * dy <= math.max(1, atk_r + hulls - 8) ^ 2 then
+		if dx * dx + dy * dy <= math.max(1, atk_r + melee_hulls(hero, target) - 8) ^ 2 then
 			if not D.light_attack_ok(hero, nearest_spotlight(hx, hy), hx, hy) then D.why = "light_atk" return "block", nil end
+			if inside.primary and (inside.primary.ravage or meteor(inside.primary) or inside.primary.ice_aim or inside.primary.spire or inside.primary.frost_aura or inside.primary.wheel
+				or (inside.primary.guarded and inside.primary.sh=="capsule")) then return "block",nil end
 			return "allow", pos
 		end
 		local dl = math.sqrt(dx * dx + dy * dy)
@@ -49,6 +49,9 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 	if inside.danger<=0 and not rush_door and not (context and (context.exit_x or (context.kiting and kind~=ORDER_ATK))) then
 		if (cog or (context and context.is_boss)) and wheel_barrage(hx,hy,def.gt) then D.why = "wheel" return "block",nil end
 	end
+	if not rush_door and D.returns_to_hazard(hero,hpos,dest_x,dest_y,def,filter_fn) then return "block",nil end
+	if (kind==ORDER_ATK or kind==ORDER_AMOVE) and HAZ.ball_ahead(hx,hy,dest_x,dest_y,def.gt,def.ms,
+		def.hull,face_time(hero,dest_x,dest_y,hz_z),WHEEL_ORDER.lag) then return "block",nil end
 	local light = nearest_spotlight(hx,hy)
 	if light then
 
@@ -64,7 +67,7 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 	if inside.danger > 0 then
 
 		if kind == ORDER_ATK then D.why = "atk" return "block", nil end
-		if not inside.live_area and not (inside.primary and (inside.primary.nether_pre or inside.primary.guarded or inside.primary.pie_size or inside.primary.whoopie)) then return "allow", pos end
+		if not inside.live_area and not (inside.primary and (inside.primary.wheel or inside.primary.nether_pre or inside.primary.guarded or inside.primary.pie_size or inside.primary.whoopie or inside.primary.ranged_shot)) then return "allow", pos end
 	end
 	local dx, dy = dest_x - hx, dest_y - hy
 	local dl = math.sqrt(dx * dx + dy * dy)
@@ -75,12 +78,17 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 
 		check_d = math.min(dl,math.max(check_d,2*(inside.primary.r+def.hull)+1))
 	end
+	if HAZ.infest_zones and next(HAZ.infest_zones) then check_d=math.min(dl,1200) end
 	if inside.live_area then
 		check_d=math.min(dl,math.max(check_d,2*((inside.live_area.r or 0)+def.hull)+1))
 	end
 	local cx, cy = hx + (dx / dl) * check_d, hy + (dy / dl) * check_d
 	local seg = order_segment(hx,hy,cx,cy,def,filter_fn,face_time(hero,cx,cy,hz_z))
 	local imminent = seg.live_area or seg.blast_hit or (kind == ORDER_ATK and seg.other_hit) or seg.bounce or seg.guarded or seg.wheel_hits or seg.outside_safe or seg.imminent_mid or (seg.end_danger > 0 and (seg.end_tti or 0) <= 0.55)
+	if seg.jelly_slack then
+		if kind~=ORDER_MOVE then return "block",nil end
+		if not imminent and not D.jelly_path(hero,hpos,dest_x,dest_y,def,filter_fn) then return "block",nil end
+	end
 
 	local unsafe_return = false
 	if #stall_dirs>0 and not rush_door and not light and inside.danger<=0 and not inside.outside_safe
@@ -91,6 +99,8 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 	if not unsafe_return and (not imminent or (kind ~= ORDER_ATK and dl < 30 and not seg.live_area and not seg.blast_hit and not seg.bounce and not seg.guarded and not seg.landing and not seg.wheel_hits)) then
 		return "allow", pos
 	end
+	if kind==ORDER_MOVE and seg.first_hit and seg.first_hit.jelly and not light and
+		D.jelly_path(hero,hpos,dest_x,dest_y,def,filter_fn) then return "allow",pos end
 
 	local ux, uy = dx / dl, dy / dl
 	local best_sx, best_sy, best_side
@@ -100,6 +110,10 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 	local kiting_f = (context and context.kiting) == true
 	local atk_r_h = (context and context.attack_range) or (NPC.GetAttackRange and NPC.GetAttackRange(hero)) or 180
 	local is_ranged_h = (NPC.IsRanged and NPC.IsRanged(hero)) == true or atk_r_h >= 320
+	if active and not light and inside.danger==0 and not (rush_door or seg.wheel_hits or seg.bounce or seg.blast_hit)
+		and D.keep_sidestep(active,hero,hpos,dest_x,dest_y,def,blockers,filter_fn) then
+		return "reuse",active.pos
+	end
 	local angles = (seg.blast_hit or seg.landing) and {0.55,-0.55,0.95,-0.95,1.30,-1.30,1.57,-1.57,1.92,-1.92}
 		or (seg.guarded or seg.wheel_hits) and {0.55,-0.55,0.95,-0.95,1.30,-1.30,1.57,-1.57}
 		or (seg.imminent_mid and {0.70,-0.70,1.15,-1.15,1.55,-1.55} or {0.90,-0.90,1.50,-1.50})
@@ -111,8 +125,10 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 		local ok_d, ok_l = check_walkable(hx, hy, sx, sy, hz_z)
 		if ok_d and ok_l and not segment_bodyblocked(hx,hy,sx,sy,def.hull,blockers) then
 			local sseg = order_segment(hx,hy,sx,sy,def,filter_fn,face_time(hero,sx,sy,hz_z))
-			if not sseg.guarded and not sseg.wheel_hits and sseg.end_danger == 0 and not sseg.imminent_mid and not sseg.outside_safe then
-				local cpen = (not seg.wheel_hits) and creep_crowd_penalty(sx, sy, hx, hy, enemies, is_ranged_h, def.hp_frac, pack_info, kiting_f, is_boss_f) or 0
+			if not (sseg.guarded or sseg.wheel_hits or sseg.blast_hit or sseg.bounce or sseg.imminent_mid or sseg.outside_safe) and sseg.end_danger==0
+				and not (D.chain_exit and not rush_door and D.chain_return(hero,hpos,sx,sy,def,filter_fn)) then
+				local cpen = seg.wheel_hits and D.melee_pressure(sx,sy,enemies,def.hp_frac)
+					or creep_crowd_penalty(sx, sy, hx, hy, enemies, is_ranged_h, def.hp_frac, pack_info, kiting_f, is_boss_f)
 				local sc = 200 - math.abs(ang) * 100 + cpen * 0.45
 				if sseg.wheel_gap then sc = sc - (HAZ.WHEEL_GAP-sseg.wheel_gap)*5 end
 				if def.gt < detour_until and ang*detour_side > 0 then sc = sc + 85 end

@@ -308,7 +308,7 @@ end)
 
 local function move_env(o)
 	local orders = {}
-	local env = {HAZ = {}, D = {roshan_path = yes, try_shukuchi = no, commit = o.commit},
+	local env = {HAZ = {}, D = {roshan_path = yes, try_shukuchi = no, commit = o.commit, note_escape = function() end, watch_volley = function() end, lane_volley = function() end},
 		Players = {GetLocal = function() return "player" end}, last_move_t = os.clock() - 0.1, last_hold = false,
 		last_move_x = 100, last_move_y = 0, last_move_defer_t = 0, last_move_log_t = math.huge,
 		NPC = {IsRunning = function() return o.running == true end}, humanizer_ready = yes,

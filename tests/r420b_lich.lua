@@ -78,7 +78,7 @@ end)
 
 local function move_env(roshan_ok)
 	local HAZ = {}
-	local env = {HAZ = HAZ, D = {roshan_path = function() return roshan_ok end}, Players = false}
+	local env = {HAZ = HAZ, D = {roshan_path = function() return roshan_ok end, note_escape = function() end, watch_volley = function() end}, Players = false}
 	local fn = fragment("local function issue_dodge_move(hero, pt, hx, hy, why, hold, def, filter_fn, forecast, ctx)", "\nend\n", env, "\nend\nreturn issue_dodge_move")
 	return fn, HAZ
 end
