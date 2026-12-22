@@ -21,7 +21,7 @@ local function empty() return {} end
 local HEAD = "return function()\n"
 
 check("dodger keeps the escape holds when the hazards are gone", function()
-	local env = {can_walk = true, D = {cm_until = 100.4}, HAZ = {active_list = empty, safe_zones = empty},
+	local env = {can_walk = true, D = {cm_until = 100.4}, HAZ = {active_list = empty, safe_zones = empty, lich_pull = no},
 		collect_enemies = function() return nil end, hero = "hero", hpos = {}, gt_now = function() return 100 end,
 		tick_scan = {}, stall_streak = {}}
 	local early = fragment("\tif can_walk and not D.commit and not D.recentering", "\tlocal def = hero_defenses(hero)\n", env, "return 'hold'\nend", HEAD)

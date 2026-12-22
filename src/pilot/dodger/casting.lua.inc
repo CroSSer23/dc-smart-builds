@@ -448,12 +448,13 @@ function D.lich_step(hero, p, def, ctx, filter)
 		local c, s = math.cos(a), math.sin(a)
 		local x, y = p.x + step * (ux * c - uy * s), p.y + step * (uy * c + ux * s)
 		local ok, clear = check_walkable(p.x, p.y, x, y, p.z)
-		if ok and clear and not segment_bodyblocked(p.x, p.y, x, y, def.hull, blockers) then
+		if ok and clear and not segment_bodyblocked(p.x, p.y, x, y, def.hull, blockers)
+			and not D.returns_to_hazard(hero, p, x, y, def, filter) then
 			local seg = HAZ.eval_segment(p.x, p.y, x, y, def.gt, def.ms, filter, face_time(hero, x, y, p.z), WHEEL_ORDER)
 			if seg.end_danger == 0 and not (seg.guarded or seg.imminent_mid or seg.other_hit or seg.wheel_hits
 				or seg.bounce or seg.blast_hit or seg.landing or seg.outside_safe) then
 				D.commit, D.state, D.last_reason = nil, "step", "lich_impending_gaze"
-				D.active = issue_dodge_move(hero, {x = x, y = y, z = p.z, safe = true}, p.x, p.y, D.last_reason, false, def, filter)
+				D.active = issue_dodge_move(hero, {x = x, y = y, z = p.z, safe = true}, p.x, p.y, D.last_reason, false, def, filter, {min_tti = left})
 				return D.active
 			end
 		end
