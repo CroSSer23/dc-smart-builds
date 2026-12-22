@@ -142,11 +142,11 @@ function ext.pt_tick(hero)
 end
 
 ext.DIFF_TABLE = {
-	{engage = 1, buffer = 1},
-	{engage = 1, buffer = 1},
-	{engage = 0.78, buffer = 1.25},
-	{engage = 0.62, buffer = 1.45},
-	{engage = 0.52, buffer = 1.60},
+	{engage = 1, buffer = 1, danger = 1},
+	{engage = 1, buffer = 1, danger = 1},
+	{engage = 0.78, buffer = 1.25, danger = 1.35},
+	{engage = 0.62, buffer = 1.45, danger = 1.65},
+	{engage = 0.52, buffer = 1.60, danger = 1.90},
 }
 
 function ext.diff_cfg()

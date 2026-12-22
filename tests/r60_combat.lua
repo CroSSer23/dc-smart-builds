@@ -615,5 +615,171 @@ check("a jammed hero cuts a gap through the shared swing guard", function()
 	assert(ok == true and w.last().target == "mob", "control: jammed hero did not swing")
 end)
 
+local function size_env(o)
+	o = o or {}
+	local face, reach, swings = {}, {}, {}
+	local env = {
+		now = function() return 10 end, hero_key = function() return "axe" end, clear_line = yes, HERO_PLAN = {}, DC_COMBAT = {careful = no},
+		run = {_hero_idx = "H", encounter = "r", jl = no, pressure_time = function() return 99 end}, shared = {}, plates = {}, selfplay = {},
+		ui = {exp_tactics = {Get = function() return o.tactics == true end}}, STATS = {read_difficulty = function() return o.diff or 1 end}, ext = {},
+		spot = {boss_profile = function() return o.ranged and {style = "melee", ranged_min = 500} or nil end, boss_aoe_radius = zero, is_boss_unit = no,
+			boss_live_state = function() return {enraged = o.enraged, extra_r = 0, cast_r = 0, aura_r = 0} end},
+		fight = {brawl = false, dist = d2, heroes = function() return o.allies or {} end},
+		GameRules = {GetGameTime = function() return 10 end},
+		origin = function(u) return u.x or 0, u.y or 0 end,
+		Entity = {GetMaxHealth = function(u) return u == "H" and 2000 or u.cap or 1000 end, GetHealth = function() return 2000 end, GetIndex = function(u) return u end,
+			IsEntity = yes, IsNPC = yes, IsAlive = yes, IsDormant = no, GetTeamNum = function() return 2 end,
+			GetRotation = function(u) return {GetForward = function() return face[u] or vec(-1, 0) end} end},
+		NPC = {GetCurrentLevel = function() return 10 end, GetMinDamage = function(u) return u == "H" and 100 or 60 end, GetBonusDamage = zero, IsRanged = function(u) return u == "H" and o.ranged == true end,
+			GetAttackRange = function(u) return u == "H" and (o.ranged and 700 or 100) or u.range or 100 end, GetAttackRangeBonus = zero, GetHullRadius = function() return 24 end,
+			GetUnitName = function(u) return u.name end, IsAttacking = no, IsIllusion = no},
+	}
+	fragment("ext.DIFF_TABLE = {", "ext.TRUE_TANKS = {", env)
+	fragment("\tfunction fight.i3_unit_intent(ctx)", "\tfunction fight.i3_ctx(ctx, opts)", env)
+	fragment("function selfplay.OnEntityHurt(data)\n", "\t\tlocal p = run.pressure\n", env, "end end")
+	local size_up = fragment("local CASTER_REACH = {", "\nfunction spot.cog_room()", env, "\nreturn size_up")
+	return function(name, x, y, more)
+		local npc = {name = name, x = x, y = y, range = more and more.range, cap = more and more.cap}
+		face[npc] = more and more.face
+		local u = {npc = npc, name = name, x = x, y = y, hp = 800, hull = 24, vx = 0, vy = 0}
+		for k, v in pairs(more or {}) do u[k] = v end
+		if more and more.hurt then env.selfplay.OnEntityHurt({target = "H", source = npc, damage = 20}) end
+		size_up({u}, "H")
+		return u, env
+	end
+end
+
+check("a mob that fights somebody else weighs less than the one that hits the hero", function()
+	local size = size_env()
+	local mine, back = size("npc_dota_mob", 100, 0), size("npc_dota_mob", 600, 0, {face = vec(1, 0)})
+	assert(mine.on_me and not back.on_me and back.threat < mine.threat * 0.5, "facing away weighs as much as contact")
+	local charge = size("npc_dota_mob", 600, 0, {vx = -300})
+	assert(charge.closing and charge.threat > mine.threat, "charging mob does not weigh more")
+	local hit = size("npc_dota_mob", 600, 0, {face = vec(1, 0), hurt = true})
+	assert(hit.on_me and hit.threat > back.threat * 3, "recent attacker still counted as busy")
+	local ally = size_env({allies = {{x = 600, y = 100}}})("npc_dota_mob", 600, 0)
+	assert(ally.ally_engaged and ally.threat < mine.threat * 0.3, "mob on a teammate keeps full weight")
+end)
+
+check("sizes of tentacles, counters, coffins and bosses follow what they can do", function()
+	local size = size_env()
+	assert(size("npc_dota_dark_carnival_tendril", 300, 0).ranged and size("npc_dota_reach", 300, 0, {range = 700}).ranged, "long reach counted as melee")
+	assert(not size("npc_dota_mob", 300, 0).ranged, "control: plain mob counted as ranged")
+	local box = size("npc_dota_summon_box", 200, 0)
+	assert(box.decoy and box.threat == 0 and box.reach == 0, "sleeping coffin repels the hero")
+	local shield = size("npc_dota_orbit_shield", 200, 0, {prio_destroy = 1100, attack_only = true, hp = 3, cap = 3})
+	assert(shield.hits_to_kill == 3, "hit counter ignored")
+	local seal, plain = size("npc_dota_undead_ogre_seal", 100, 0, {big = true}), size("npc_dota_giant", 100, 0, {big = true})
+	assert(seal.threat > plain.threat * 1.8, "heavy hitter weighed as any big enemy")
+	local function reach(face) return size_env({ranged = true})("npc_dota_giant", 600, 0, {big = true, face = face, range = 200, hull = 48}).reach end
+	assert(reach(vec(1, 0)) == 313, "busy boss keeps a wide reach")
+	assert(reach(vec(-1, 0)) == 500, "control: boss on the hero lost his reach")
+end)
+
+check("danger weights grow with difficulty only when the tactics switch is on", function()
+	local function frog(tactics, diff) return size_env({tactics = tactics, diff = diff})("npc_dota_frog_shaman", 100, 0).threat end
+	assert(math.abs(frog(true, 5) / frog(true, 1) - 1.9) < 0.01, "difficulty does not raise the weight")
+	assert(frog(false, 5) == frog(false, 1), "control: switch off still scales")
+end)
+
+local function cost_env(over)
+	local env = {fight = {dist = d2}, run = {}, now = function() return 10 end,
+		shared = {danger_at = function(x) return x > 500 and 1 or 0 end}, spot = {outside_penalty = zero}}
+	for k, v in pairs(over or {}) do env[k] = env[k] or {} for a, b in pairs(v) do env[k][a] = b end end
+	fragment("function spot.point_hazard(", "function plates.pressure_ring(", env)
+	local from = src:find("local function unit_depth(", 1, true) and "local function unit_depth(" or "local function spot_cost("
+	local fn = fragment(from, "local CELL = 128", env, "\nreturn spot_cost")
+	return function(x, y, units) return fn(x, y, units or {}, 0, nil, 0, 0) end
+end
+
+check("place cost knows caster bosses, objects, movement and running dodger", function()
+	local cost = cost_env()
+	local function u(more) local r = {x = 0, y = 0, reach = 200, threat = 2, hull = 24} for k, v in pairs(more or {}) do r[k] = v end return r end
+	assert(cost(150, 0, {u({prio_destroy = 1300})}) == 0, "object to break repels the hero")
+	assert(cost(150, 0, {u()}) > 1, "control: mob does not repel")
+	local boss = u({caster_boss = true, reach = 0, hull = 48, big = true})
+	assert(cost(300, 0, {boss}) == 0 and cost(60, 0, {boss}) > 2, "caster boss cost is not body only")
+	assert(cost(300, 0, {u({vx = 400})}) > cost(300, 0, {u()}) + 0.5, "coming mob costs the same as a standing one")
+	local giant = u({big = true, hull = 48, reach = 150})
+	assert(cost(60, 0, {giant}) > cost(60, 0, {u({reach = 150, hull = 48})}) + 3, "standing inside a boss is free")
+	assert(cost(600, 0) == 6, "control: field weight")
+	assert(cost_env({shared = {dc_dodger_native_active = true}})(600, 0) == 2.5, "running dodger still outweighed by the field")
+end)
+
+check("place cost keeps the hero in his arena and field", function()
+	local ring = {x = 0, y = 0, r = 400, until_t = 20}
+	local cost = cost_env({run = {guard_zone = ring}, fight = {lc_arena = ring}})
+	assert(cost(100, 0) == -0.75 and cost(480, 0) > 2, "ring does not hold the hero")
+	assert(cost_env({fight = {aw_field = ring}})(100, 0) == -0.55, "own field has no pull")
+	assert(cost_env({fight = {lc_arena = {x = 0, y = 0, r = 400, until_t = 5}}})(100, 0) == 0, "control: expired arena pulls")
+end)
+
+local function light_env(o)
+	local w = {t = 10, zones = {}, world = {}, gone = {}}
+	local env = {now = function() return w.t end, run = {encounter = "combat_15_cogliacci", stage_start_at = 1}, shared = {}, ext = {}, Vector = vec,
+		ui = {spotlight = {Get = yes}}, wants = yes, log = no, plates = {}, Enum = {ModifierState = {}},
+		fight = {dist = d2, world = function() return w.world end, room_boss = function(n) return n:find("boss", 1, true) ~= nil end, stage_name = yes},
+		__require = function() return {KV_ABILITIES = {}, safe_zones = function() return w.zones end} end,
+		GridNav = {IsTraversable = yes}, Entities = {Contains = function(u) return not w.gone[u] end},
+		Entity = {IsEntity = yes, IsAlive = yes, IsDormant = function(u) return u.dormant == true end, IsSameTeam = function(_, u) return u.mine == true end,
+			GetAbsOrigin = function(u) return vec(u.x or 0, u.y or 0) end, GetTeamNum = function(u) return u.mine and 2 or 3 end, GetIndex = function(u) return u.id end, GetMaxHealth = function() return 5000 end},
+		NPC = {GetUnitName = function(u) return u.name end, IsHero = no, HasState = no, IsVisible = yes, HasModifier = no, GetModifiers = function() return {} end, GetAbility = function() end}}
+	w.env, w.hero = env, {mine = true, name = "npc_dota_hero_h"}
+	env.spot = {}
+	local stop = src:find("\nlocal function cog_wheel_signal(", 1, true) and "\nlocal function cog_wheel_signal("
+	env.spot = fragment("local spot = {\n\tboss = nil", stop, env, "\nreturn spot")
+	fragment("function spot.hook_dist(", "\nfunction spot.publish_boss(", env)
+	fragment("function spot.scan(hero, t)", "\nfunction spot.safe_point_in(", env)
+	return w, env.spot
+end
+
+check("lights come from the live field first and forget reused effects", function()
+	local w, spot = light_env()
+	w.zones[1] = {x = 300, y = 0, r = 300}
+	spot.on_particle_create({index = 7, fullName = "x/cogliacci_spotlight_lightshaft.vpcf"})
+	spot.on_particle_update({index = 7, controlPoint = 0, position = vec(-900, 0)})
+	spot.scan(w.hero, 10)
+	assert(#spot.lights == 1 and spot.best.x == 300, "tracked light ignored")
+	w.zones = {}
+	spot.scan(w.hero, 10.1)
+	assert(spot.active and spot.best.x == -900, "control: effect light not used as a fallback")
+	spot.on_particle_create({index = 7, fullName = "x/other.vpcf"})
+	spot.scan(w.hero, 10.2)
+	assert(not spot.active, "reused effect index still shines")
+	spot.on_particle_create({index = 8, fullName = "x/cogliacci_spotlight_arena.vpcf"})
+	assert(spot.particles[8] == nil, "stage centre taken for a light")
+	spot.on_particle_create({index = 9, fullName = "x/cogliacci_spotlight_lightshaft.vpcf"})
+	spot.scan(w.hero, 5)
+	assert(spot.particles[9] == nil, "effect survives a clock rewind")
+end)
+
+check("a cached boss must still be a live enemy of this room", function()
+	local w, spot = light_env()
+	local boss, other = {id = 1, name = "npc_dota_boss_a", x = 500}, {id = 2, name = "npc_dota_boss_b", x = 300}
+	w.world = {boss}
+	spot.scan(w.hero, 10)
+	assert(spot.boss == boss and spot.find_any_boss(w.hero, vec(0, 0)) == boss, "control: boss not found")
+	boss.dormant, w.world = true, {boss, other}
+	spot.scan(w.hero, 10.1)
+	assert(spot.boss == other, "dormant boss kept")
+	boss.dormant = nil
+	w.t = 10.1
+	assert(spot.find_any_boss(w.hero, vec(0, 0)) == boss, "control: cache dropped too early")
+	w.env.run.stage_start_at = 2
+	assert(spot.find_any_boss(w.hero, vec(0, 0)) == other, "cache survives the next stage")
+	other.mine = true
+	assert(spot.find_any_boss(w.hero, vec(0, 0)) == boss, "converted boss kept")
+end)
+
+check("an object to break stays a candidate on ground the grid calls closed", function()
+	local env = {run = {}, fight = {dist = d2}, spot = {is_boss_unit = no, is_bad_target = no, is_reachable = no, mark_bad_target = no}, Entities = {Contains = yes}}
+	fragment("function spot.filter_reachable(", "\nfunction spot.snap_walkable(", env)
+	local ward, mob = {npc = {}, prio_destroy = 1300, x = 0, y = 0}, {npc = {}, x = 0, y = 0}
+	local good, any = env.spot.filter_reachable(vec(0, 0), {mob, ward}, 10)
+	assert(any and #good == 1 and good[1] == ward, "object dropped as unreachable")
+	good, any = env.spot.filter_reachable(vec(0, 0), {mob}, 10)
+	assert(not any, "control: closed mob counted as reachable")
+end)
+
 if #failed > 0 then error(#failed .. " failed:\n" .. table.concat(failed, "\n")) end
 print("r60 combat OK")

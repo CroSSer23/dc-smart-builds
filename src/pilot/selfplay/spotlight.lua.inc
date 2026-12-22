@@ -8,7 +8,7 @@ function spot.reset()
 	spot.boss, spot.boss_next, spot.radius = nil, 0, 230
 	spot.lights, spot.tracks, spot.particles, spot.hooks = {}, {}, {}, {}
 	spot.active, spot.aim, spot.best, spot.logged_far, spot.last_phase = false, nil, nil, 0, 0
-	spot._any_boss = nil
+	spot._any_boss, run.front_boss = nil, nil
 	run.cog_wheels_next, run.cog_wheels_until = nil, nil
 	run.cog_owner, run.boss_orbit, shared.cog_until = nil, nil, 0
 end
@@ -250,9 +250,10 @@ function spot.find_any_boss(hero, pos)
 	local t_now = now()
 	local inv_s = Enum.ModifierState and Enum.ModifierState.MODIFIER_STATE_INVULNERABLE or 8
 	local c = spot._any_boss
-	if c then
+	if c and c.room == run.encounter and c.stage == run.stage_start_at and t_now >= c.at and t_now < c.next_scan then
 		local cb = c.npc
-		if cb and Entities.Contains(cb) and Entity.IsAlive(cb) and not Entity.IsDormant(cb) then
+		if cb and Entities.Contains(cb) and Entity.IsAlive(cb) and not Entity.IsDormant(cb)
+			and not Entity.IsSameTeam(hero, cb) and fight.room_boss(NPC.GetUnitName(cb), run.encounter) then
 			local o = Entity.GetAbsOrigin(cb)
 			if o and math.abs((o.z or pos.z) - pos.z) <= 520 and (o - pos):Length2D() <= 16000 then
 				local inv = NPC.HasState(cb, inv_s) or (NPC.IsVisible and not NPC.IsVisible(cb))
@@ -260,7 +261,7 @@ function spot.find_any_boss(hero, pos)
 				run.last_boss_seen = t_now
 				return cb, o, inv
 			end
-		elseif not cb and t_now < c.next_scan then
+		elseif not cb then
 			return nil, nil, false
 		end
 	end
@@ -292,7 +293,7 @@ function spot.find_any_boss(hero, pos)
 			end
 		end
 	end
-	spot._any_boss = {npc = best, next_scan = t_now + (want_boss and 0.25 or 0.50)}
+	spot._any_boss = {npc = best, room = run.encounter, stage = run.stage_start_at, at = t_now, next_scan = t_now + (want_boss and 0.25 or 0.50)}
 	if best_pos then
 		run.last_boss_pos = Vector(best_pos.x, best_pos.y, best_pos.z)
 		run.last_boss_seen = t_now
@@ -301,12 +302,13 @@ function spot.find_any_boss(hero, pos)
 end
 
 function spot.on_particle_create(data)
-	if not data or not data.fullName then return end
+	if not data or not data.fullName or data.index == nil then return end
+	spot.hooks[data.index], spot.particles[data.index] = nil, nil
 	local fn = data.fullName:lower()
 	if fn:find("cogliacci_spotlight_hook", 1, true) then
 		spot.particles[data.index] = {kind = "hook", created = now()}
 	elseif fn:find("cogliacci_spotlight_lightshaft", 1, true)
-		or (fn:find("cogliacci_spotlight", 1, true)
+		or (fn:find("cogliacci_spotlight", 1, true) and not fn:find("spotlight_arena", 1, true)
 			and not fn:find("hook", 1, true) and not fn:find("damage", 1, true)
 			and not fn:find("hit", 1, true) and not fn:find("burn", 1, true)
 			and not fn:find("impact", 1, true) and not fn:find("death", 1, true)

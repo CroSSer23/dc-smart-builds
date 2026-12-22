@@ -204,10 +204,10 @@ do
 			end
 		end
 		for _, u in ipairs(ctx.units or {}) do
-			local on_me, closing, engaged, fdot_me = true, false, false, nil
+			local on_me, closing, engaged, fdot_me, weight = true, false, false, nil, 1
 			u.chase_x, u.chase_y = nil, nil
 			if u.decoy or u.prio_destroy then
-				on_me, fdot_me = false, 0
+				on_me, fdot_me, weight = false, 0, 0
 			elseif u.npc and u.x and u.y and not u.caster_boss then
 				local dxm, dym = hx - u.x, hy - u.y
 				local dm = math.sqrt(dxm * dxm + dym * dym)
@@ -261,19 +261,28 @@ do
 						end
 					end
 				end
-				if closing then
-					on_me = true
+				local hit_t = fight.hurt_by and fight.hurt_by[u.npc]
+				local since = hit_t and GameRules.GetGameTime() - hit_t or -1
+				if since >= 0 and since <= 1.8 then
+					on_me = not (engaged and away and dm > contact)
+					weight = on_me and 1.20 or 0.45
+				elseif closing then
+					on_me, weight = true, dm < 440 and 1.20 or 1.10
 				elseif dm <= contact then
 					on_me = fx == nil or fdot >= 0.30
-				elseif engaged or away then
-					on_me = false
+					weight = on_me and 1.05 or 0.45
+				elseif engaged then
+					on_me, weight = false, away and 0.16 or 0.22
+				elseif away then
+					on_me, weight = false, 0.25
 				elseif fx and fdot < 0.25 then
-					on_me = false
+					on_me, weight = false, 0.35
 				else
 					on_me = fx == nil or fdot >= 0.38 or dm < 340
+					weight = on_me and 0.95 or 0.68
 				end
 			end
-			u.on_me, u.closing, u.ally_engaged, u.fdot_me = on_me, closing, engaged, fdot_me
+			u.on_me, u.closing, u.ally_engaged, u.fdot_me, u.aggro_w = on_me, closing, engaged, fdot_me, weight
 		end
 		return ctx
 	end
