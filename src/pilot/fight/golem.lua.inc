@@ -174,7 +174,6 @@ do
 			order(s, t, "follow", dest)
 		end
 	end
-	G.command = command
 
 	function G.reset()
 		G.units, G.hero, G.run, G.player, G.last, G.next_t = nil, nil, nil, nil, nil, nil

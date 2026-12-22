@@ -4,7 +4,7 @@ fight._reset_brains = function()
 	local shared = __require("assets.dc_shared")
 	shared.static_watch, shared.static_hits = nil, nil
 	inv_reset_mem(0)
-	bex_mem.last_seen, bex_mem.engorge_spit_at, bex_mem.shriek_t, bex_mem.shriek_dx, bex_mem.shriek_dy, bex_mem.shriek_mass = 0, 0, 0, 0, 0, false
+	bex_mem.last_seen, bex_mem.shriek_t, bex_mem.shriek_dx, bex_mem.shriek_dy, bex_mem.shriek_mass = 0, 0, 0, 0, false
 	shell_mem.self_at, shell_mem.ally, shell_mem.last_seen = -99, {}, 0
 end
 

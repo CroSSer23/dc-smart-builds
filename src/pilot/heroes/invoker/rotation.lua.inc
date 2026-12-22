@@ -292,7 +292,6 @@ function fight.invoker_step(hero, ctx, allow_fn)
 		return false
 	end
 
-	ctx.invoke_spell = best_canon
 	local presses = inv_begin_invoke(hero, best_canon, t)
 	log("invoker invoke:", best_canon:gsub("^invoker_", ""), "orbs=" .. tostring(#presses))
 	fight.invoker_fast_tick(hero, ctx.tag, ctx.push)

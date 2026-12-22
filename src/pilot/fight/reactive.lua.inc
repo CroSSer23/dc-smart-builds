@@ -247,9 +247,6 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 					if ab and rd.cast_spell_on(hero, ab, hero, nil, 0, tag, push) then
 						local anm = Ability.GetName(ab)
 						log("reactive", reason, anm)
-						if rd.shared and rd.shared.think_log then
-							rd.shared.think_log("SAVE", "sp:" .. anm, string.format("60Hz Сейв-скилл %s | %s", anm, tostring(reason)), 1.0)
-						end
 						return true
 					end
 				end

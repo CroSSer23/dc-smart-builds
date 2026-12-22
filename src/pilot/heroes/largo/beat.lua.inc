@@ -303,9 +303,8 @@ function fight.largo_step(hero, ctx)
 			end
 		end
 		if want_song and can_sing then
-			if not largo_switch_ult(hero, ult, ctx.push, ctx.tag, true, t) then return nil end
+			if not largo_switch_ult(hero, ult, ctx.tag, true, t) then return nil end
 			largo_mem.prep, largo_mem.setup = nil, nil
-			largo_mem.toggled_on_at = t
 			largo_log("t=%.2f запрос на вход в ноты (boss=%s hp=%.2f ahp=%.2f) E=%s W=%s rescue=%s travel=%s after_ms=%d", t, tostring(bossish), ctx.hp, ahp,
 				tostring(recent and recent.croak or false), tostring(recent and recent.frog or false), tostring(rescue == true),
 				tostring(ctx.travel), after and math.floor((t - basic.at) * 1000 + 0.5) or -1)
@@ -367,8 +366,7 @@ function fight.largo_step(hero, ctx)
 		and t - (largo_mem.song_since or t) >= 2.0
 	local need_attack = not ctx.dodge_only and not urgent_heal and not silenced and (physical or finish_creep)
 	if not ctx.dodge_only and can_toggle_off and (((dry or (ctx.mana < 0.08 and not urgent_heal)) and not recovering) or cycle_out or need_attack) then
-		if not largo_switch_ult(hero, ult, ctx.push, ctx.tag, false, t) then return "songmode" end
-		largo_mem.toggled_on_at = 0
+		if not largo_switch_ult(hero, ult, ctx.tag, false, t) then return "songmode" end
 		largo_mem.miss_streak = 0
 		largo_log((dry or ctx.mana < 0.08) and "ноты выключены (мало маны)" or (need_attack and "выход из нот для атаки" or "выход из нот под готовый навык"))
 		return "song"
@@ -415,7 +413,7 @@ function fight.largo_rest(hero, tag)
 	end
 	if fight.busy(hero) or NPC.HasState(hero, SILENCED) or NPC.IsStunned(hero) then return end
 	m.rest = hero
-	largo_switch_ult(hero, ult, false, tag, false, t)
+	largo_switch_ult(hero, ult, tag, false, t)
 	m.pending_toggle = nil
 	song_state(hero, ult, blitz, hustle, elixir, t, false)
 end

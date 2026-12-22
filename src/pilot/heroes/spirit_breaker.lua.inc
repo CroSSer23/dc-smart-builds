@@ -103,7 +103,7 @@ function hb.sb_has_ward(hero, t)
 	local it = NPC.GetItem(hero, "item_dark_carnival_relic_death_ward", true)
 	return not it or (Ability.GetCooldown(it) or 0) <= 0
 end
-function hb.sb_ward_center(hero, ctx, ns, hx, hy, rng, lead, radius)
+function hb.sb_ward_center(ctx, ns, hx, hy, rng, lead, radius)
 	local damage = special(ns, {"damage"})
 	if damage <= 0 then damage = 50 + 100 * Ability.GetLevel(ns) end
 	local list = {}
@@ -207,7 +207,7 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 			local ward = hb.sb_has_ward(hero, t)
 			local x, y, n
 			if ward and not ctx.boss_fight and not low and (not ctx.wave_left or ctx.wave_left > 8) then
-				x, y, n = hb.sb_ward_center(hero, ctx, ns, hx, hy, rng, lead, radius)
+				x, y, n = hb.sb_ward_center(ctx, ns, hx, hy, rng, lead, radius)
 			end
 			if ctx.boss_fight and ordinary then
 				local boss = ctx.boss_u
@@ -262,7 +262,7 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 		local speed = math.max(500, (NPC.GetMoveSpeed(hero) or 300) + special(chg, {"movement_speed"}))
 		local width = math.max(135, hb.radius(chg, 275) - 45)
 		local cap = ctx.hp < 0.62 and 3 or (hb.sb_bulldozing(hero) and 7 or 5)
-		local landing_units = ctx.landing_units or fight.i3_landing_units(ctx) or units
+		local landing_units = fight.i3_landing_units(ctx) or units
 		local g = ctx.exit_goal
 		local beam = hb.sb_beam(hero, hx, hy)
 		local trail = fight.has_relic(hero, "spectral_prowlers")

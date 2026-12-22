@@ -1,6 +1,6 @@
 largo_mem = {
-	next_beat = 0, on = false, last_seen = 0,
-	toggled_on_at = 0, last_toggle = 0, song_since = nil,
+	on = false, last_seen = 0,
+	last_toggle = 0, song_since = nil,
 	ult_mode = nil, pending_toggle = nil,
 	beat_t0 = nil, last_beat_idx = 0, last_prev_tick = 0, last_strum_at = 0, last_hit_fx_t = 0, using_pt = false,
 	phase_off = 0, phase_seq_idx = 1,
@@ -128,7 +128,7 @@ function fight.largo_active(hero)
 	return largo_is_singing(hero, ult, blitz, hustle, elixir, GameRules.GetGameTime())
 end
 
-local function largo_beat_interval(hero, ult, rmod)
+local function largo_beat_interval(ult, rmod)
 	if rmod and Modifier.GetThinkInterval then
 		local ok_ti, ti = pcall(Modifier.GetThinkInterval, rmod)
 		if ok_ti and type(ti) == "number" and ti >= 0.45 and ti <= 2.0 then
@@ -149,7 +149,7 @@ local function largo_beat_interval(hero, ult, rmod)
 	return 1.00
 end
 
-local function largo_switch_ult(hero, ult, push, tag, want_on, t)
+local function largo_switch_ult(hero, ult, tag, want_on, t)
 	local target_ab = ult
 	if not want_on then
 		for i = 0, 25 do
@@ -205,7 +205,7 @@ local function largo_note_ready(hero, s)
 	return false
 end
 
-local function largo_dump_song_diag(hero, ult, blitz, hustle, elixir, t, rmod)
+local function largo_dump_song_diag(hero, ult, blitz, hustle, elixir, rmod)
 	if largo_mem.diag_song or not (Log and Log.Write) then return end
 	largo_mem.diag_song = true
 	local sn = {}
@@ -232,7 +232,7 @@ local function largo_dump_song_diag(hero, ult, blitz, hustle, elixir, t, rmod)
 		end
 	end
 	largo_log("вход в ноты: beat=%.2f rmod=%s(ct=%.2f,ti=%.2f,pt=%.2f) songs=[%s] mods=[%s]",
-		largo_beat_interval(hero, ult, rmod), rm_name, rm_ct, tonumber(rm_ti) or 0, tonumber(rm_pt) or 0,
+		largo_beat_interval(ult, rmod), rm_name, rm_ct, tonumber(rm_ti) or 0, tonumber(rm_pt) or 0,
 		table.concat(sn, ", "), table.concat(mods_s, ", "))
 end
 
@@ -265,9 +265,6 @@ function fight.largo_on_particle(data)
 		local heal_fx = nm:find("vibrat", 1, true) or nm:find("heal", 1, true)
 		local speed_fx = nm:find("double_time", 1, true) or nm:find("speed", 1, true)
 		local damage_fx = nm:find("fightsong", 1, true) or nm:find("fight_song", 1, true)
-		if heal_fx and p.heal then p.heal_fx = true end
-		if speed_fx and p.speed then p.speed_fx = true end
-		if damage_fx and p.damage then p.damage_fx = true end
 		if (heal_fx and p.heal) or (speed_fx and p.speed) or (damage_fx and p.damage)
 			or (not heal_fx and not speed_fx and not damage_fx and nm:find("amphibian_rhapsody", 1, true)) then
 			largo_mem.last_hit_fx_t = t

@@ -254,8 +254,6 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	if is_bex and fight.bex_step then
 		ctx.pressure = run.pressure and run.pressure.room == run.encounter and now() < (run.pressure.until_t or 0)
 		ctx.exit_rush = opts.exit_rush or run.task == "backstage" or run.task == "to_exit"
-		ctx.breakout = opts.breakout
-		ctx.spotlight = spot.active or shared.dc_spotlight_active
 		if ctx.spotlight and run._dodger and run._dodger.recentering then return false end
 		local bex_state, bex_cp = fight.bex_step(hero, ctx)
 		if bex_state == "cast" then
@@ -552,9 +550,7 @@ local function dodge_cast(hero)
 	local units = fight.enemies(hero, pos, 1200)
 	if #units == 0 then return end
 	size_up(units, hero)
-	local t = now()
 	local hx, hy = pos.x, pos.y
-	local hp = hp_frac(hero)
 	local plan_entry = HERO_PLAN[hero_key(hero)]
 	local is_caster = not (plan_entry and plan_entry.attacker)
 	local reach = fight.engage_radius[(NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")] or 700

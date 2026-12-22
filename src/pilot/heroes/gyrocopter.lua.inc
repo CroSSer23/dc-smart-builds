@@ -83,7 +83,7 @@ function hb.gyro_flak_ready(hero, ctx, allow, hx, hy)
 	ctx.aim_log = string.format("flak live=%d durable=%d reserve=%d", n, durable, reserve)
 	return ab
 end
-function hb.gyro_prime_flak(hero, ab, ctx)
+function hb.gyro_prime_flak(ab, ctx)
 	local ok, cp, inst = hb.cast_nt(ab, ctx)
 	if ok then hb.gyro_flak = {ab = ab, t = GameRules.GetGameTime()} end
 	return ok, cp, inst
@@ -208,7 +208,7 @@ function fight.gyro_breakout(hero, units, tag, allow, can_hit)
 	if ctx.dodge_pending then return end
 	if hb.gyro_barrage(hero, ctx, allow, hx, hy, true) then return fight.last_cast_nm or "gyrocopter_rocket_barrage" end
 	local flak = can_hit and hb.gyro_flak_ready(hero, ctx, allow, hx, hy)
-	if flak and hb.gyro_prime_flak(hero, flak, ctx) then return fight.last_cast_nm or "gyrocopter_flak_cannon" end
+	if flak and hb.gyro_prime_flak(flak, ctx) then return fight.last_cast_nm or "gyrocopter_flak_cannon" end
 end
 function hb.gyro_strike(hero, ctx, allow, hx, hy, boss)
 	local cd = hb.find_ab(hero, {"gyrocopter_call_down_dc", "gyrocopter_call_down"}, allow)
@@ -289,7 +289,7 @@ function hb.gyro(hero, ctx, allow_fn)
 			if sat and (not ctx.allow_item or ctx.allow_item(sat)) and ready(hero, sat) and not hb.has_mod(hero, "modifier_item_satanic_unholy")
 				and Ability.CastNoTarget(sat, false, ctx.push == true, true, ctx.tag) ~= false then mark(sat) end
 		end
-		return hb.gyro_prime_flak(hero, flak, ctx)
+		return hb.gyro_prime_flak(flak, ctx)
 	end
 	if boss then return false end
 	local ok, cp, inst = hb.gyro_missile(hero, ctx, allow, hx, hy)

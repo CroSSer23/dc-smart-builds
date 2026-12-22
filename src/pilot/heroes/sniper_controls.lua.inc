@@ -57,7 +57,7 @@ local function hold_charge(hero)
 	return fight.hw_charge(hero, now, TAG, no_side_casts, shared.danger_at)
 end
 
-local function finish_captain(hero, key, now, t)
+local function finish_captain(hero, key, t)
 	local relic = RELIC[key]
 	if t - last_cast < 1 or NPC.IsStunned(hero) or NPC.IsSilenced(hero) or fight.busy(hero)
 		or (relic and not fight.has_relic(hero, relic)) then return end
@@ -94,7 +94,7 @@ function sniper.OnUpdate()
 		return
 	end
 	if shared.globe_active(hero) or shared.cog_wheels(hero, now) then return end
-	if key ~= "sniper" then return finish_captain(hero, key, now, t) end
+	if key ~= "sniper" then return finish_captain(hero, key, t) end
 	if fight.sniper_recheck(hero, now, TAG) then return end
 	if NPC.IsStunned(hero) or NPC.IsSilenced(hero) or NPC.IsChannellingAbility(hero) or not fight.has_relic(hero, "training_scope") then return end
 	local ability = NPC.GetAbility(hero, "sniper_assassinate_dc") or NPC.GetAbility(hero, "sniper_assassinate")

@@ -30,7 +30,7 @@ function hb.legion_items(hero, ctx, allow_fn)
 		if not it then return nil end
 		if panic then
 			local spec = fight.item_spec(it)
-			if not (spec and (spec.panic_save or spec.dodge)) or (fight.brain_item_enabled and not fight.brain_item_enabled(iname)) then return nil end
+			if not (spec and spec.dodge) or (fight.brain_item_enabled and not fight.brain_item_enabled(iname)) then return nil end
 		elseif not ctx.allow_item(it) then return nil end
 		if not ready(hero, it, ctx) or fight.item_buff_active(hero, it) or (Ability.IsPassive and Ability.IsPassive(it)) then return nil end
 

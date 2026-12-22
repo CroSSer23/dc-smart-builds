@@ -111,9 +111,6 @@ function rd.try_item_self(hero, inv, name, t, mana, tag, push, reason, min_charg
 	if not ok then return false end
 	if rd.cast_item(hero, it, beh, hero, tag, push) then
 		log("reactive", reason, name)
-		if rd.shared and rd.shared.think_log then
-			rd.shared.think_log("SAVE", "self:" .. name, string.format("60Hz Сейв %s | %s", name:gsub("^item_", ""), tostring(reason)), 1.0)
-		end
 		return true
 	end
 	return false
@@ -129,9 +126,6 @@ function rd.try_item_ally(hero, inv, name, ally, t, mana, tag, push, reason)
 	if rng > 0 and ally.d > rng then return false end
 	if rd.cast_item(hero, it, beh, ally.npc, tag, push) then
 		log("reactive", reason, name, string.format("ally_hp=%.2f", ally.hp))
-		if rd.shared and rd.shared.think_log then
-			rd.shared.think_log("SAVE", "ally:" .. name, string.format("60Hz Сейв союзника (hp=%d%%) -> %s", math.floor(ally.hp * 100), name:gsub("^item_", "")), 1.0)
-		end
 		return true
 	end
 	return false

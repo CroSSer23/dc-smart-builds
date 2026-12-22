@@ -106,7 +106,7 @@ function hb.active_zones(key, hero, t)
 	end
 	return list
 end
-function hb.new_zone(key, ctx, radius, range, delay, spacing, minimum, weight, most_hits)
+function hb.new_zone(key, ctx, radius, range, delay, spacing, minimum, weight)
 	local hx, hy = origin(ctx.hero)
 	local list = hb.active_zones(key, ctx.hero, GameRules.GetGameTime())
 	local function free(x, y)

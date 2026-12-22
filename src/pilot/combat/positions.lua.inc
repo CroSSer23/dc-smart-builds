@@ -2,7 +2,7 @@ local function unit_depth(u, d, rm)
 	return (d < rm and u.threat * (rm - d) / 100 or 0) + (d < 900 and u.threat * 0.08 * (900 - d) / 900 or 0)
 end
 
-local function spot_cost(x, y, units, margin, focus, range, want)
+local function spot_cost(x, y, units, margin)
 	local c = spot.point_hazard(x, y) + spot.outside_penalty(x, y)
 	local zone = run.guard_zone
 	if zone then
@@ -35,10 +35,6 @@ local function spot_cost(x, y, units, margin, focus, range, want)
 				end
 			end
 		end
-	end
-	if focus then
-		local gap = fight.dist(x, y, focus.x, focus.y) - range
-		if gap > 0 then c = c + want * gap / 150 end
 	end
 	local t = now()
 	local field, arena = fight.aw_field, fight.lc_arena

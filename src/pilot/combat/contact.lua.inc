@@ -304,7 +304,7 @@ function spot.finale_gap(hero, boss, units, pos, range, ranged, buffer, t)
 		local k = math.min(1, 290 / math.max(1, fight.dist(hx, hy, x, y)))
 		x, y = hx + (x - hx) * k, hy + (y - hy) * k
 		if fight.dist(x, y, boss.x, boss.y) > d + 25 and walkable(x, y, pos.z, hx, hy, t) and (not lit or spot.point_inside(x, y, 35)) then
-			local cost = spot_cost(x, y, units, (buffer or 0) * 0.5, nil, 0, 0) + stuck_cost(hx, hy, x, y, t)
+			local cost = spot_cost(x, y, units, (buffer or 0) * 0.5) + stuck_cost(hx, hy, x, y, t)
 				+ (away and math.abs(off) * 0.45 or (off * side > 0 and -0.25 or 0.10))
 			if not best or cost < best then best, bx, by, dir = cost, x, y, off >= 0 and 1 or -1 end
 		end
@@ -343,7 +343,7 @@ function spot.melee_boss_step(hero, boss, target, pos, range, t, ready, point, u
 		and ext.swing_order(hero, target.npc, t, point, units) == true then return true end
 end
 
-function spot.legion_guard(hero, units, victim, pos, t, hp, range, rooted)
+function spot.legion_guard(hero, victim, pos, t, hp, range, rooted)
 	local ring = run.guard_zone
 	if ring ~= fight.lc_arena or ring.owner ~= hero or not victim or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending
 		or t < (shared.dodge_until or 0) or run.survive_boss or hp <= 0.3 or (hp < 0.49 and spot.burst_pressure(t, hp))

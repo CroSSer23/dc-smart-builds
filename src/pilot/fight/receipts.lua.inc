@@ -43,7 +43,7 @@ function fight.item_sprint(item, beh, ctx)
 	if not has(beh, B_NO_TARGET) or has(beh, B_UNIT) or has(beh, B_POINT) or has(beh, B_TOGGLE)
 		or (not has(beh, 2048) and (Ability.GetCastPoint and Ability.GetCastPoint(item) or 0) > 0)
 		or ctx.in_airlock or ctx.minigame or NPC.IsStunned(hero)
-		or (not ctx.sprint_move and #ctx.units == 0 and not NPC.IsRunning(hero) and not NPC.IsAttacking(hero))
+		or (#ctx.units == 0 and not NPC.IsRunning(hero) and not NPC.IsAttacking(hero))
 		or fight.item_active_on(hero, item) or fight.busy(hero) then return false end
 	local duration = special(item, {"sprint_duration", "duration", "active_duration"})
 	local row = fight.item_receipt(item, hero, duration > 0 and duration or 4)
@@ -239,17 +239,17 @@ function fight.meteor_cast(item, ctx, range)
 				and (heavy or after > Entity.GetMaxHealth(n) * 0.20)
 			if enough and not u.immune and not NPC.HasState(n, INVULNERABLE) and speed2 <= (radius * 0.68) ^ 2
 				and (dx + vx * delay) ^ 2 + (dy + vy * delay) ^ 2 <= (reach + radius - 25) ^ 2 then
-				pool[#pool + 1] = {npc = n, x = p.x, y = p.y, vx = vx, vy = vy, hull = u.hull or 24, weight = heavy and 4 or 1, strong = heavy, after = after}
+				pool[#pool + 1] = {npc = n, x = p.x, y = p.y, vx = vx, vy = vy, hull = u.hull or 24, weight = heavy and 4 or 1, strong = heavy}
 			end
 		end
 	end
 	if #pool == 0 then return false end
 	local x, y = fight.best_circle(hx, hy, pool, math.max(80, radius - 45), reach, delay, nil, false, delay)
 	if not x or dist(hx, hy, x, y) > reach + 1 then return false end
-	local hits, heavy, total = 0, false, 0
+	local hits, heavy = 0, false
 	for _, u in ipairs(pool) do
 		if dist(x, y, u.x + u.vx * delay, u.y + u.vy * delay) <= radius - 20 then
-			hits, heavy, total = hits + 1, heavy or u.strong, total + u.after
+			hits, heavy = hits + 1, heavy or u.strong
 		end
 	end
 	if not heavy and hits < 3 then return false end
@@ -267,7 +267,6 @@ function fight.meteor_cast(item, ctx, range)
 		fight.meteor_watch = {hero = hero, name = mname, at = t, channel = channel, fall = delay - channel,
 			x = x, y = y, radius = radius, hits = hits}
 	end
-	ctx.meteor_hits, ctx.meteor_delay, ctx.meteor_hp, ctx.meteor_x, ctx.meteor_y = hits, delay, total, x, y
 	return true
 
 end

@@ -350,7 +350,7 @@
 		local native = shared.dc_dodger_native_active and run._dodger and run._dodger.boss_approach and not shared.dc_dodger_pending
 		if ranged then
 			local reach = math.max(1, range - (NPC.GetHullRadius(hero) or 24) - 8)
-			local d, near, walk = spot.boss_ranged_gap(boss_tgt, hx, hy, hp, reach)
+			local _, _, walk = spot.boss_ranged_gap(boss_tgt, hx, hy, hp, reach)
 			if native and walk then
 				local dest, turn = run._dodger.boss_approach(hero, boss_tgt, reach, run.boss_path)
 				if dest and clear_line(pos, dest) and walkable(dest.x, dest.y, pos.z, hx, hy, t)
