@@ -39,17 +39,6 @@ function M.moved_switch(from, to, id, default, icon)
 	return control
 end
 
-function M.link(from, id, icon, title, page, group)
-	local b = from:Find(id) or from:Button(id, function() end)
-	pcall(b.Icon, b, icon)
-	b:ForceLocalization(title)
-	b:SetCallback(function()
-		local ok, g = pcall(M.group, page, group)
-		if ok and g and g.Open then pcall(g.Open, g) end
-	end)
-	return b
-end
-
 function M.sync_folds()
 	for _, s in ipairs(M.moved) do pcall(s) end
 	for _, f in ipairs(M.folds) do
@@ -70,22 +59,7 @@ function M.reveal(parent, children, pred)
 	M.sync_folds()
 end
 
-pcall(function()
-	M.start = M.group(M.main, "Quick start")
-	local nav = M.group(M.main, "Navigation")
-	nav:ForceLocalization(ru and "Быстрый доступ" or "Quick access")
-	for _, l in ipairs({
-		{"Go to fight", "\u{f71d}", ru and "Бой: поведение и комбо" or "Fight: behaviour and combo", M.fight, "What It Does"},
-		{"Go to shop", "\u{f290}", ru and "Лавка: авто-закуп" or "Shop: auto-buy", M.shop, "Auto-Buy"},
-		{"Go to lobby", "\u{f007}", ru and "Лобби: выбор героя" or "Lobby: hero select", M.pick, "Hero Select"},
-		{"Go to party", "\u{f0c0}", ru and "Telegram и пати" or "Telegram & party", M.pick, "Telegram & Party"},
-		{"Go to leave", "\u{f2f5}", ru and "Выход и ливеры" or "Leave & leavers", M.service, "Auto-Leave"},
-		{"Go to goals", "\u{f091}", ru and "Цели: ачивки" or "Goals: achievements", M.goals, "Achievements"},
-		{"Go to memory", "\u{f1da}", ru and "Память и статистика" or "Memory & stats", M.memory, "Run Memory"},
-	}) do
-		M.link(nav, l[1], l[2], l[3], l[4], l[5])
-	end
-end)
+pcall(function() M.start = M.group(M.main, "Quick start") end)
 
 return M
 end

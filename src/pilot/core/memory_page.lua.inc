@@ -2,19 +2,20 @@ __modules[#__modules + 1] = {"memory_page", (function()
 local M = {}
 local P = __require("assets.dc_menu")
 local shared = __require("assets.dc_shared")
-local memory, bot, shop = shared.run_memory, P.bot_ui, P.shop_ui or {}
+local memory, bot = shared.run_memory, P.bot_ui
 if not memory or not bot then return M end
 local ru, names = P.is_ru, P.hero_names or {}
 local function tr(a, b) if ru then return a else return b end end
 
-local function group(id, title)
-	local g = P.group(P.memory, id)
+local function group(id, title, page)
+	local g = P.group(page or P.memory, id)
 	g:ForceLocalization(title)
 	return g
 end
-local texts, seen = {}, {}
-local function text(w, s)
+local texts, tips, seen = {}, {}, {}
+local function text(w, s, tip)
 	if texts[w] ~= s then texts[w] = s w:ForceLocalization(s) end
+	if tip and tips[w] ~= tip then tips[w] = tip w:ToolTip(__tipwrap(tip)) end
 end
 local function show(w, on)
 	if seen[w] ~= on then seen[w] = on w:Visible(on) end
@@ -47,14 +48,21 @@ switch:ToolTip(__tipwrap(tr("Бот запоминает, от чего чаще
 	"The bot remembers what killed it most on this hero and difficulty and plays slightly safer in later runs. The changes are small. Starts with the next run, turns off at once. Needs \"Record runs\" (Leave & Service).")))
 memory.enabled = function() return switch:Get() == true end
 local status, effect = label(lessons, "Memory Status"), label(lessons, "Memory Effect")
-local FORGET, ERASE = tr("Забыть уроки этого героя", "Forget lessons for this hero"), tr("Стереть всю память и статистику", "Erase all memory and statistics")
-local AGAIN = tr("Нажмите ещё раз, чтобы подтвердить", "Click again to confirm")
+local rows = {crowd = label(lessons, "Memory Crowd"), exit = label(lessons, "Memory Exit"), boss = label(lessons, "Memory Boss")}
+rows.crowd:ToolTip(__tipwrap(tr("Чем выше уровень, тем меньшие пачки берёт бот и тем раньше отходит с низким здоровьем.",
+	"The higher the level, the smaller the packs the bot takes and the earlier it backs off on low health.")))
+rows.exit:ToolTip(__tipwrap(tr("На сколько раньше бот идёт к выходу. В стиле боя «Жадина» почти не меняется.",
+	"How much earlier the bot heads to the exit. Barely changes with the Greedy combat style.")))
+rows.boss:ToolTip(__tipwrap(tr("Ниже этого здоровья бот перестаёт рисковать с боссом. Обычно 45%.",
+	"Below this health the bot stops taking risks with a boss. Normally 45%.")))
+local FORGET, ERASE = tr("Забыть уроки этого героя", "Forget lessons for this hero"), tr("Стереть память и статистику", "Erase memory and statistics")
+local AGAIN = tr("Нажмите ещё раз", "Click again to confirm")
 local function reading()
-	return Engine.IsInGame() and tr("Читаю старые игры. Нужно выйти в меню Dota", "Reading old runs. Go to the Dota main menu")
+	return Engine.IsInGame() and tr("Прочту старые игры в меню Dota", "Old runs load in the Dota menu")
 		or tr("Читаю старые игры…", "Reading old runs…")
 end
 local EMPTY = tr("Игр пока нет", "No runs yet")
-local pending, undo, refresh
+local pending, refresh
 
 local function subject()
 	local c = memory.current
@@ -102,23 +110,21 @@ local top, last_runs = {}, {}
 for i = 1, 5 do top[i] = label(stats, "Top Hero " .. i) end
 for i = 1, 5 do last_runs[i] = label(stats, "Last Run " .. i) end
 
-local function greedy() return bot.fight_style ~= nil and bot.fight_style:Get() == 2 end
-local function effect_text(p)
-	if not memory.enabled() then return tr("Память выключена, бот играет как обычно", "Memory is off, the bot plays as usual") end
-	if not memory.recording() then return tr("Включите «Записывать забеги», без этого память не работает", "Turn on \"Record runs\", memory does not work without it") end
-	local now, parts = memory.active(), {}
-	local l = now or p and p.levels or {}
-	local crowd, exit, boss = l.crowd or 0, l.exit or 0, l.boss or 0
-	if crowd > 0 then parts[#parts + 1] = string.format(tr("берёт толпу меньше на %d%%", "takes %d%% smaller crowds"), 6 * crowd) end
-	if exit > 0 then
-		local lead = string.format("%g", 1.25 * exit)
-		if ru then lead = lead:gsub("%.", ",") end
-		parts[#parts + 1] = string.format(tr("идёт к выходу раньше на %s с", "heads to the exit %s s earlier"), lead)
-			.. (greedy() and tr(" (в стиле «Жадина» почти без изменений)", " (barely changes in Greedy style)") or "")
-	end
-	if boss > 0 then parts[#parts + 1] = string.format(tr("с боссом осторожничает ниже %d%% здоровья", "plays the boss safer below %d%% HP"), 45 + 3 * boss) end
-	if #parts == 0 then return tr("Менять нечего, бот играет как обычно", "Nothing to change, the bot plays as usual") end
-	return (now and "" or tr("Со следующей игры: ", "From the next run: ")) .. table.concat(parts, "; ")
+local function level_text(cause, level)
+	local names = tr({crowd = "Толпа", exit = "Выход", boss = "Босс"}, {crowd = "Crowd", exit = "Exit", boss = "Boss"})
+	local head = names[cause] .. " " .. level .. "/3"
+	if level == 0 then return head end
+	if cause == "crowd" then return head .. string.format(tr(": пачки меньше на %d%%", ": %d%% smaller packs"), 6 * level) end
+	if cause == "boss" then return head .. string.format(tr(": осторожно до %d%% HP", ": careful below %d%% HP"), 45 + 3 * level) end
+	local lead = string.format("%g", 1.25 * level)
+	if ru then lead = lead:gsub("%.", ",") end
+	return head .. string.format(tr(": раньше на %s с", ": %s s earlier"), lead)
+end
+local function effect_text(l)
+	if not memory.enabled() then return tr("Память выключена", "Memory is off") end
+	if not memory.recording() then return tr("Включите «Записывать забеги»", "Turn on \"Record runs\"") end
+	if l.crowd + l.exit + l.boss == 0 then return tr("Бот играет как обычно", "The bot plays as usual") end
+	return memory.active() and tr("Действует в этой игре", "Active in this run") or tr("Начнёт со следующей игры", "Starts with the next run")
 end
 local function draw_lessons()
 	local hero, difficulty, p = subject()
@@ -127,12 +133,16 @@ local function draw_lessons()
 	elseif not hero then
 		text(status, EMPTY)
 	else
-		local l = p and p.levels or {crowd = 0, exit = 0, boss = 0}
-		text(status, string.format(tr("%s: толпа %d/3, выход %d/3, босс %d/3 · %s", "%s: crowd %d/3, exit %d/3, boss %d/3 · %s"),
-			hero_name(hero, difficulty), l.crowd, l.exit, l.boss, runs_word(p and p.wins + p.losses or 0)))
+		text(status, hero_name(hero, difficulty) .. " · " .. runs_word(p and p.wins + p.losses or 0))
+	end
+	local l = memory.active() or p and p.levels or {crowd = 0, exit = 0, boss = 0}
+	local any = memory.ready() and hero ~= nil
+	for cause, w in pairs(rows) do
+		text(w, level_text(cause, l[cause]))
+		show(w, any)
 	end
 	show(effect, memory.ready())
-	text(effect, effect_text(p))
+	text(effect, effect_text(l))
 	text(forget, pending and pending.id == "hero" and pending.title or FORGET)
 	text(erase, pending and pending.id == "all" and pending.title or ERASE)
 end
@@ -140,15 +150,14 @@ local function draw_stats()
 	local t = memory.totals()
 	local any = memory.ready() and t.runs > 0
 	text(total, not memory.ready() and reading() or not any and EMPTY
-		or string.format(tr("Игр %d · побед %d · поражений %d · %d%% побед", "%s · %d won · %d lost · %d%% won"),
-			ru and t.runs or runs_word(t.runs), t.wins, t.losses, percent(t)))
+		or string.format(tr("Побед %d из %d (%d%%)", "Won %d of %d (%d%%)"), t.wins, t.runs, percent(t)))
 	local main
 	for _, c in ipairs(CAUSES) do
 		local n = t.causes[c] or 0
 		if n > 0 and (not main or n > t.causes[main]) then main = c end
 	end
 	text(deaths, tr("Смертей ", "") .. t.deaths .. tr("", t.deaths == 1 and " death" or " deaths")
-		.. (main and tr(" · чаще всего: ", " · mostly: ") .. CAUSE[main] or ""))
+		.. (main and tr(" · чаще: ", " · mostly: ") .. CAUSE[main] or ""))
 	show(deaths, any)
 	show(filter, any)
 	local pick, rows = filter:Get(), {}
@@ -158,8 +167,8 @@ local function draw_stats()
 	for i, w in ipairs(top) do
 		local p = rows[i]
 		if p then
-			text(w, string.format(tr("%d. %s · %s · %d%% побед · раунд %d", "%d. %s · %s · %d%% won · round %d"),
-				i, hero_name(p.hero, p.difficulty), runs_word(p.wins + p.losses), percent(p), p.best_round))
+			text(w, string.format(tr("%s · побед %d из %d", "%s · won %d of %d"), hero_name(p.hero, p.difficulty), p.wins, p.wins + p.losses),
+				string.format(tr("%d%% побед, лучший раунд %d", "%d%% won, best round %d"), percent(p), p.best_round))
 		elseif i == 1 then
 			text(w, tr("Нет игр на этой сложности", "No runs at this difficulty"))
 		end
@@ -170,124 +179,14 @@ local function draw_stats()
 		local e = recent[i]
 		if e then
 			local r = e.run
-			text(w, string.format(tr("%s · %s · раунд %d · смертей %d · %d мин", "%s · %s · round %d · %d %s · %d min"),
-				hero_name(e.hero, e.difficulty), r.result == "win" and tr("победа", "won") or tr("поражение", "lost"), r.round, r.deaths,
-				ru and math.floor(r.duration / 60 + 0.5) or r.deaths == 1 and "death" or "deaths", math.floor(r.duration / 60 + 0.5)))
+			text(w, (r.result == "win" and tr("Победа", "Won") or tr("Поражение", "Lost")) .. " · " .. hero_name(e.hero, e.difficulty),
+				string.format(tr("Раунд %d · смертей %d · %d мин", "Round %d · deaths %d · %d min"), r.round, r.deaths, math.floor(r.duration / 60 + 0.5)))
 		end
 		show(w, e ~= nil)
 	end
 end
 
-local style = group("Play Style", tr("Стиль игры", "Play style"))
-local STYLES = tr({"Осторожный", "Обычный", "Напористый"}, {"Careful", "Balanced", "Push"})
-local STYLE_TIP = tr("Меняет стиль боя, фарм у открытых ворот, дополнительные задания, живучие предметы и число сердец. Любой стиль включает покупку жизней и «Сердца только перед боссом». Обычный возвращает исходные значения скрипта. Мини-игры и быстрый старт не меняет.",
-	"Changes combat style, farming at the open gate, optional objectives, tank items and heart targets. Every style turns on buying lives and \"Hearts only before a boss\". Balanced restores the script defaults. Leaves minigames and Quick start alone.")
-local preset = style:Find("Style Preset") or style:Combo("Style Preset", STYLES, 1)
-pcall(preset.Icon, preset, "\u{f1de}")
-preset:ForceLocalization(tr("Стиль", "Style"))
-preset:ToolTip(__tipwrap(STYLE_TIP))
-local ROWS = {
-	{"fight_style", bot.fight_style, {0, 0, 1}, 2},
-	{"exit_farm", bot.exit_farm, {false, true, true}},
-	{"optional", bot.optional, {false, true, true}},
-	{"survivability", shop.survivability, {true, false, false}},
-	{"max_lives", shop.max_lives, {true, true, true}},
-	{"hearts_regular", shop.hearts_regular, {3, 2, 1}, 4},
-	{"hearts_boss", shop.hearts_boss, {4, 4, 4}, 4},
-	{"boss_lives", shop.boss_lives, {true, true, true}},
-}
-local function snapshot()
-	local out = {}
-	for i, r in ipairs(ROWS) do
-		local v = r[2]:Get()
-		assert(type(v) == type(r[3][1]))
-		if r[4] then v = assert(math.tointeger(v)) end
-		out[i] = v
-	end
-	return out
-end
-local function write(i, v)
-	local w = ROWS[i][2]
-	if w:Get() ~= v then w:Set(v) end
-	assert(w:Get() == v)
-end
-local function put(values)
-	local ok, before = pcall(snapshot)
-	if not ok then return "bad" end
-	local changed = false
-	for i, v in ipairs(values) do changed = changed or before[i] ~= v end
-	if not changed then return "same" end
-	for i, v in ipairs(values) do
-		if not pcall(write, i, v) then
-			local clean = true
-			for j, old in ipairs(before) do clean = pcall(write, j, old) and clean end
-			return clean and "restored" or "broken"
-		end
-	end
-	return "ok", before
-end
-local function save_undo()
-	local parts = {}
-	for i, r in ipairs(undo and ROWS or {}) do
-		local v = undo[i]
-		if type(v) == "boolean" then v = v and 1 or 0 end
-		parts[i] = r[1] .. "=" .. v
-	end
-	pcall(Config.WriteString, "dc_pilot_memory", "style_undo", table.concat(parts, "|"))
-end
-local function load_undo()
-	local ok, raw = pcall(Config.ReadString, "dc_pilot_memory", "style_undo", "")
-	if not ok or type(raw) ~= "string" or raw == "" or #raw > 256 then return nil end
-	local parts, out = {}, {}
-	for part in (raw .. "|"):gmatch("(.-)|") do parts[#parts + 1] = part end
-	if #parts ~= #ROWS then return nil end
-	for i, r in ipairs(ROWS) do
-		local name, digit = parts[i]:match("^([a-z_]+)=(%d)$")
-		local v = tonumber(digit)
-		if name ~= r[1] or v > (r[4] or 1) then return nil end
-		if not r[4] then v = v == 1 end
-		out[i] = v
-	end
-	return out
-end
-undo = load_undo()
-local result
-local NOTES = {
-	bad = tr("Не удалось применить", "Could not apply"),
-	same = tr("Уже так настроено", "Already set"),
-	restored = tr("Не удалось применить, настройки возвращены", "Could not apply, settings restored"),
-	broken = tr("Проверьте настройки вручную", "Check settings manually"),
-}
-button(style, "Apply Style", "\u{f00c}", tr("Применить стиль", "Apply style"), STYLE_TIP, function()
-	local k = (preset:Get() or 1) + 1
-	if not STYLES[k] then return end
-	local values = {}
-	for i, r in ipairs(ROWS) do values[i] = r[3][k] end
-	local out, before = put(values)
-	if out == "ok" then
-		undo = before
-		save_undo()
-	end
-	text(result, NOTES[out] or tr("Включён стиль: ", "Style set: ") .. STYLES[k])
-	refresh()
-end)
-local undo_btn = button(style, "Undo Style", "\u{f0e2}", tr("Вернуть как было", "Undo"),
-	tr("Возвращает значения, которые были перед последним применением стиля.", "Restores the values from before the last Apply."), function()
-		if not undo then return end
-		local out = put(undo)
-		if out == "ok" or out == "same" then
-			undo = nil
-			save_undo()
-			text(result, tr("Прежние настройки возвращены", "Previous settings restored"))
-		else
-			text(result, NOTES[out])
-		end
-		refresh()
-	end)
-result = label(style, "Style Result")
-text(result, tr("Выберите стиль и нажмите «Применить стиль»", "Choose a style and press Apply style"))
-
-local stop = group("Emergency Stop", tr("Аварийная остановка", "Emergency stop"))
+local stop = group("Emergency Stop", tr("Аварийная остановка", "Emergency stop"), P.main)
 local key = stop:Find("Emergency Stop Key") or stop:Bind("Emergency Stop Key", Enum.ButtonCode.KEY_NONE, "\u{f256}")
 key:ForceLocalization(tr("Клавиша остановки", "Stop key"))
 key:ToolTip(__tipwrap(tr("Сразу выключает автоигру, управление остаётся у вас. Ничего не включает. Не срабатывает, пока открыт чат, магазин или консоль. Чтобы продолжить, включите автоигру в меню. Ручной доджер тоже выключается, его вернёт «Ручная игра» в быстром старте.",
@@ -305,13 +204,12 @@ end
 local shown, next_check
 function refresh()
 	if pending and os.clock() >= pending.until_t then pending = nil end
-	local state = table.concat({memory.revision, tostring(memory.ready() or Engine.IsInGame()), tostring(memory.enabled()), tostring(memory.recording()), tostring(greedy()), filter:Get(),
-		tostring(memory.active() ~= nil), pending and pending.id .. pending.title or "", tostring(undo ~= nil)}, "|")
+	local state = table.concat({memory.revision, tostring(memory.ready() or Engine.IsInGame()), tostring(memory.enabled()), tostring(memory.recording()), filter:Get(),
+		tostring(memory.active() ~= nil), pending and pending.id .. pending.title or ""}, "|")
 	if state == shown then return end
 	shown = state
 	draw_lessons()
 	draw_stats()
-	show(undo_btn, undo ~= nil)
 end
 refresh()
 function M.OnFrame()

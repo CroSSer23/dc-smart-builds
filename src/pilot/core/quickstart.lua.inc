@@ -253,10 +253,14 @@ local function binding(w)
 	if x and y then return x .. "+" .. y end
 	return x or y or tr("нет", "unset")
 end
-local targets = tr({"Сувениры", "Реликвии", "Сувениры + реликвии", "Герои 5+"},
-	{"Souvenirs", "Relics", "Souvenirs + relics", "Heroes 5+"})
-local modes = {4, 5, 6, 7}
-local titles = {[4] = targets[1], [5] = targets[2], [6] = targets[3], [7] = targets[4], [1] = targets[4]}
+local titles = tr({[4] = "Сувениры", [5] = "Реликвии", [6] = "Сувениры + реликвии", [7] = "Герои 5+", [1] = "Герои 5+"},
+	{[4] = "Souvenirs", [5] = "Relics", [6] = "Souvenirs + relics", [7] = "Heroes 5+", [1] = "Heroes 5+"})
+local function farm_mode()
+	local mode = pick.priority:Get()
+	if mode == 1 or mode >= 4 then return mode end
+	if ach.souvenirs:Get() then return ach.relics:Get() and 6 or 4 end
+	return ach.relics:Get() and 5 or 7
+end
 local old_state, old_keys, next_check
 local function refresh()
 	local mode
@@ -289,13 +293,11 @@ local function preset(mode)
 		rows[#rows + 1] = {pick.auto_pick, false}
 		rows[#rows + 1] = {pick.ready, false}
 	else
-		local collection = farm and mode ~= 7
 		local extra = {
 			{bot.fight, true}, {bot.items, true}, {bot.objectives, true}, {bot.level, true},
 			{bot.sideshows, true}, {bot.native_games, true},
 			{shop.enable, true}, {shop.adaptive, true}, {shop.bp_src, 1}, {shop.shop_mode, 2},
-			{shop.auto_pin, true}, {ach.relics, collection},
-			{ach.souvenirs, mode == 4 or mode == 6},
+			{shop.auto_pin, true},
 			{pick.farm, false}, {pick.unlock, 0},
 			{pick.priority, farm and mode or 0}, {pick.auto_pick, farm}, {pick.ready, farm},
 		}
@@ -352,7 +354,7 @@ local function apply(mode)
 	if mode == "manual" then shared.halted = nil end
 	result:ForceLocalization(restoring and tr("Настройки возвращены", "Settings restored")
 		or mode == "stop" and tr("Автоигра, автовыбор, комбо и доджер выключены", "Autoplay, auto pick, combo and dodger off")
-		or mode == 7 and tr("Выберите сложность 5+ в игре", "Choose difficulty 5+ in game")
+		or (mode == 1 or mode == 7) and tr("Выберите сложность 5+ в игре", "Choose difficulty 5+ in game")
 		or mode == "manual" and tr("Удерживайте клавишу комбо", "Hold the combo key")
 		or mode == "normal" and tr("Выберите героя и нажмите «Готов»", "Pick a hero and ready up")
 		or tr("Автовыбор и готовность включены", "Auto pick and ready enabled"))
@@ -362,14 +364,10 @@ end
 button("Normal run", tr("Автоматическое прохождение", "Automatic run"),
 	tr("Выберите героя сами. Бот играет, покупает по адаптивной мете и проходит этапы. Поиск матча вручную.",
 		"Pick and ready manually. Autoplay with adaptive builds. Start the queue yourself."), function() apply("normal") end)
-local goal = panel:Find("Collection goal") or panel:Combo("Collection goal", targets, 0)
-goal:ForceLocalization(tr("Цель фарма", "Achievement goal"))
-goal:ToolTip(__tipwrap(tr("Выберите цель, затем нажмите «Фарм достижений». Сложность 5+ выберите в самой игре.",
-	"Choose a goal, then press Farm achievements. Set difficulty 5+ in game.")))
 button("Farm achievements", tr("Фарм достижений", "Farm achievements"),
-	tr("Автовыбор и готовность. Для коллекций включаются покупки за золото. Новые герои за шестерёнки не открываются.",
-		"Auto pick and ready. Collections allow achievement purchases with gold. No hero unlocks with cogs."),
-	function() apply(modes[goal:Get() + 1] or 4) end)
+	tr("Автовыбор и готовность. Что фармить, выберите в «Цели → Ачивки». Если там всё выключено, берутся герои без победы на 5+. Новые герои за шестерёнки не открываются.",
+		"Auto pick and ready. Choose what to farm in Goals → Achievements. With nothing on there, picks heroes without a 5+ win. No hero unlocks with cogs."),
+	function() apply(farm_mode()) end)
 button("Manual run", tr("Ручная игра", "Manual play"),
 	tr("Отключить бота, автовыбор и автоготовность. Оставить ручное комбо и уклонение. Бинды сохраняются.",
 		"Stop autoplay, auto pick and auto ready. Keep manual combo and dodging with your binds."), function() apply("manual") end)

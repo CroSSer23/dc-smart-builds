@@ -28,7 +28,7 @@ local TEXT = {
 		souvenirs = "Фарм сувениров",
 		souvenirs_tip = "В диалогах NPC, призах и LTO берёт ещё не собранные сувениры.\nЕсли все предложенные уже собраны, работает обычный выбор.",
 		relics = "Фарм реликвий",
-		relics_tip = "Закрепляет, покупает и собирает ещё не полученные реликвии,\nне больше одного пина реликвии вне билда, чтобы основной билд не страдал.",
+		relics_tip = "Бот покупает и собирает в лавке реликвии, которых у вас ещё нет.\nВне сборки держит в закрепе не больше одной, чтобы сборка не страдала.",
 		status_tip = "Собранные сувениры и реликвии из локального кэша (ожидающие в скобках).",
 		status_d5_tip = "Герои с победой на 5+ сложности по данным события Доты.",
 		import_title = "Импорт старого кэша для аккаунта %s",
@@ -55,9 +55,8 @@ ui.souvenirs = ach_group:Find("Farm Souvenirs") or ach_group:Switch("Farm Souven
 ui.souvenirs:ForceLocalization(S.souvenirs)
 ui.souvenirs:ToolTip(__tipwrap(S.souvenirs_tip))
 
-ui.relics = PAGES.moved_switch(ach_group, PAGES.group(PAGES.shop, "Auto-Buy"), "Farm Relics", false, "\u{f3a5}")
-ui.relics_hint = ach_group:Find("Relic Shop Hint") or ach_group:Label("Relic Shop Hint")
-pcall(ui.relics_hint.ForceLocalization, ui.relics_hint, S == TEXT.ru and "Фарм реликвий: Лавка → Авто-закуп" or "Farm Relics: Shop → Auto-Buy")
+ui.relics = ach_group:Find("Farm Relics") or ach_group:Switch("Farm Relics", false, "\u{f3a5}")
+pcall(ui.relics.Visible, ui.relics, true)
 ui.relics:ForceLocalization(S.relics)
 ui.relics:ToolTip(__tipwrap(S.relics_tip))
 

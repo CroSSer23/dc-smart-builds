@@ -126,6 +126,12 @@ tasks:ForceLocalization(S.tasks)
 
 local ui = {}
 PAGES.bot_ui = ui
+local function tuck(parent, id, default, icon, title, tip)
+	local w = PAGES.moved_switch(tasks, parent:Gear("More"), id, default, icon)
+	w:ForceLocalization(title)
+	w:ToolTip(__tipwrap(tip))
+	return w
+end
 local function switch(group, id, default, icon, title, tip)
 	local w = group:Find(id) or group:Switch(id, default, icon)
 	w:ForceLocalization(title)
@@ -151,47 +157,33 @@ do
 	ui.fight_style:ToolTip(__tipwrap(S.fight_style_tip))
 	if #ui.fight_style:List() < #S.fight_style_modes then ui.fight_style:Update(S.fight_style_modes, ui.fight_style:Get()) end
 	ui.items = switch(tasks, "Use Items", true, "\u{f290}", S.items, S.items_tip)
-	ui.pt_abuse = switch(tasks, "Power Treads Abuse", true, "\u{f362}", language_code == "ru" and "Переключать Power Treads" or "Switch Power Treads",
+	ui.pt_abuse = tuck(ui.items, "Power Treads Abuse", true, "\u{f362}", language_code == "ru" and "Переключать Power Treads" or "Switch Power Treads",
 		language_code == "ru" and "Держит основной атрибут героя и на время подготовки заклинания переключает на интеллект. Arc Warden остаётся на ловкости. Выключи для ручного управления ботинками."
 			or "Keeps the hero's primary attribute and switches to Intelligence for the cast point of each spell. Arc Warden stays on Agility. Turn off to manage the boots yourself.")
 	ui.level = switch(tasks, "Level Spells", true, "\u{f062}", S.level, S.level_tip)
 	ui.party_roles = switch(tasks, "Party Roles", true, "\u{f0c0}", S.party_roles, S.party_roles_tip)
-	ui.ally_wind = switch(tasks, "Wind Waker Ally Lift", false, "\u{f72e}",
-		language_code == "ru" and "Wind Waker: спасать союзника" or "Wind Waker: Lift Ally",
+	ui.ally_wind = tuck(ui.items, "Wind Waker Ally Lift", false, "\u{f72e}",
+		language_code == "ru" and "Wind Waker на союзника" or "Wind Waker: Lift Ally",
 		language_code == "ru" and "Бросает Wind Waker на союзника, который не успевает уйти с линии колеса Коляччи. Своего героя не поднимает: от своих угроз уклоняется доджер."
 			or "Casts Wind Waker on a teammate who cannot walk clear of a Cogliacci wheel lane. Never lifts your own hero: the dodger handles your own threats.")
-	ui.box_eul = switch(tasks, "Eul Before Box", true, "\u{f72e}",
+	ui.box_eul = tuck(ui.items, "Eul Before Box", true, "\u{f72e}",
 		language_code == "ru" and "Еул на себя перед ящиком" or "Self-cyclone before a box",
 		language_code == "ru" and "В автоигре с применением предметов используем Еул или Wind Waker на себя до кражи ящиком Коляччи."
 			or "During autoplay with items enabled, use Eul's or Wind Waker on yourself before a Cogliacci box steals an item.")
-	ui.meteor_auto = switch(tasks, "Meteor Hammer auto-use", false, "\u{f0e7}",
-		language_code == "ru" and "Meteor Hammer: автоприменение" or "Meteor Hammer auto-use",
+	ui.meteor_auto = tuck(ui.items, "Meteor Hammer auto-use", false, "\u{f0e7}",
+		language_code == "ru" and "Сам жмёт Meteor Hammer" or "Meteor Hammer auto-use",
 		language_code == "ru" and "Бот сам кастует Meteor Hammer по плотной группе врагов, стоя на месте, и не отдаёт приказы, пока идёт канал. Выключено: бот не использует предмет."
 			or "The bot channels Meteor Hammer on a packed enemy group while standing still and holds its orders until the channel ends. Off: the bot never uses the item.")
-	ui.chicken = switch(tasks, "Focus Bonus Chicken", false, "\u{f51e}",
+	ui.chicken = tuck(ui.fight, "Focus Bonus Chicken", false, "\u{f51e}",
 		language_code == "ru" and "Фокус золотой курицы" or "Focus bonus chicken",
 		language_code == "ru" and "Бить золотую курицу, когда она в радиусе атаки, HP выше 55% и это не бой с боссом."
 			or "Hit the gold bonus chicken when it is in attack range, HP is above 55% and no boss fight is on.")
-	ui.arena_tactics = switch(tasks, "Arena Tactics", false, utf8.char(0xf3ed), language_code == "ru" and "Тактика арены" or "Arena tactics",
+	ui.arena_tactics = tuck(ui.fight, "Arena Tactics", false, utf8.char(0xf3ed), language_code == "ru" and "Тактика арены" or "Arena tactics",
 		language_code == "ru" and "В арене союзного Legion Commander добивает самые быстрые цели; Axe, LC, Mars и Timbersaw первыми идут на элиток и дольше держат передовую." or "Inside an ally Legion Commander arena, finish the quickest kills first; Axe, LC, Mars and Timbersaw take elites first and hold the front longer.")
-	ui.exp_tactics = switch(tasks, "Ported Tactics", false, "\u{f0c3}", language_code == "ru" and "Экспериментальная тактика" or "Ported tactics",
+	ui.exp_tactics = tuck(ui.fight, "Ported Tactics", false, "\u{f0c3}", language_code == "ru" and "Пробные приёмы" or "Trial tactics",
 		language_code == "ru" and "Осторожнее вступает в бой на высокой сложности, Crystal Maiden катается на моноцикле во время Freezing Field, Marci бросает без видимых врагов, погоня за неуязвимым Коляччи."
 			or "Engage less on high difficulty, Crystal Maiden rides the unicycle during Freezing Field, Marci throws with no enemy in sight, chase an untargetable Cogliacci.")
-	ui.engage_gate = switch(tasks, "Engage Radius Gate", true, "\u{f05b}", language_code == "ru" and "Крупная цель только рядом" or "Big target only when close",
-		language_code == "ru" and "Считать бой крупным, только если босс или элита в радиусе вступления героя или рядом 4+ врага. Выключено: любой крупный юнит в списке, как в 1.4.14 (предметы «big/danger», Refresher, пороги спасения)."
-			or "Treat the fight as big only when a boss or elite is inside the hero's engage radius or 4+ enemies are close. Off: any big unit in the list counts, as in 1.4.14 (big/danger items, Refresher, save thresholds).")
-	shared.dc_engage_gate_ui = ui.engage_gate
-	ui.brain_only = switch(tasks, "Hero Brain Only", true, "\u{f5dc}", language_code == "ru" and "Только логика героя" or "Hero logic only",
-		language_code == "ru" and "Спеллы, которыми управляет логика героя, не кастуются общим кастером, если логика героя отказалась. Выключено: общий кастер страхует, как в 1.4.14."
-			or "Spells managed by the hero logic are not cast by the generic caster when the hero logic declines. Off: the generic caster backs it up, as in 1.4.14.")
-	shared.dc_brain_only_ui = ui.brain_only
-	ui.channel_guard = switch(tasks, "Channel Guard", true, "\u{f3ed}", language_code == "ru" and "Не начинать канал под колёсами" or "No channel under wheels",
-		language_code == "ru" and "Не начинать канальные заклинания и предметы рядом с колёсами Коляччи, отскоками и линией Chain Frost. Выключено: каналы как в 1.4.14."
-			or "Do not start channelled spells and items near Cogliacci wheels, bounces or the Chain Frost line. Off: channels as in 1.4.14.")
-	shared.dc_channel_guard_ui = ui.channel_guard
-	ui.ported_extra = switch(tasks, "Ported Pilot Changes", true, "\u{f0d0}", language_code == "ru" and "Новые приёмы пилота 1.4.15" or "1.4.15 pilot additions",
-		language_code == "ru" and "Портированные в 1.4.15 приёмы: открывающая прокачка по реликвиям и сувенирам, ожидание приза на 1 уровне, добивание элиток, обход при застревании, пропуск яиц Broodmother при низком HP, рывок сквозь тела, остановка на плите, отсев повторных приказов, поздний выход, перехват у двери, поиск волны, фазы Коляччи, Slippers и Mortimer Kisses, моноцикл, поддержка союзников, кристаллы и канат. Выключи, чтобы вернуть поведение 1.4.14."
-			or "Behaviour ported in 1.4.15: relic and souvenir skill openers, level 1 prize wait, elite finishing, approach detours, skipping Broodmother eggs at low HP, body-jam breakout, stopping on the plate, duplicate order filter, late exit, door intercept, wave search, Cogliacci phases, Slippers and Mortimer Kisses, unicycle, ally support, crystals and rope. Turn off to get 1.4.14 behaviour back.")
+	ui.ported_extra = {Get = function() return true end}
 	local objg = PAGES.group(PAGES.fight, "Objectives")
 	objg:ForceLocalization(language_code == "ru" and "Задания и события" or "Objectives & events")
 	ui.objectives = switch(objg, "Objectives", true, "\u{f0ae}", S.objectives, S.objectives_tip)
@@ -211,7 +203,7 @@ do
 		or "Attack in place while there is time to escape Roshan. Retreat under threat or below 75% health or 35% mana.")
 	ui.boss_coins = switch(objg, "Loot Boss Coins", true, "\u{f51e}", S.boss_coins, S.boss_coins_tip)
 	ui.save_coffins = switch(objg, "Cogliacci: Save Ally Coffins", true, "\u{f21e}",
-		language_code == "ru" and "Коляччи: спасать союзника из гроба" or "Cogliacci: Save Ally Coffins",
+		language_code == "ru" and "Коляччи: спасать из гроба" or "Cogliacci: Save Ally Coffins",
 		language_code == "ru" and "Гроб с умершим союзником: бот выбирает гроб, который команда откроет быстрее всех, с учётом пути и урона союзников, и продолжает бить Коляччи, если босс умрёт раньше. Выключи, чтобы всегда бить босса"
 			or "Coffin holding a dead ally: the bot picks the coffin the team frees fastest, counting travel time and allied damage, and keeps hitting Cogliacci when the boss would die sooner. Turn off to always hit the boss")
 	DC_COMBAT.careful = function() return ui.fight_style == nil or ui.fight_style:Get() == 0 end
@@ -278,6 +270,7 @@ do
 		ru and "Риск пути от зелёного до красного. Серый означает отсутствие оценки. Синий круг отмечает цель, фиолетовый показывает манёвр."
 		or "Risk runs from green to red. Gray means unknown. Blue marks the goal, purple a combat maneuver.")
 	PAGES.reveal(ui.status, {ui.show_round, ui.show_timer})
+	PAGES.reveal(ui.native_games, {ui.uni_unstick}, function(w) return w:Get() ~= true end)
 	PAGES.reveal(ui.auto_dc_end, {ui.auto_dc_delay})
 	PAGES.reveal(ui.auto_leave, {ui.leave_dc_wait}, function(w) return w:Get() ~= 0 end)
 end

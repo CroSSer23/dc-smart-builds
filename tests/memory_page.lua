@@ -197,8 +197,8 @@ local function world(o)
 	st.shared, st.groups, st.env, st.run, st.quick, st.page = shared, groups, env, run, mods[1][2], mods[2][2]
 	assert(mods[1][1] == "quick_start" and mods[2][1] == "memory_page", "module order")
 	function st.w(id)
-		for _, name in ipairs({"Run Memory", "Run Statistics", "Play Style", "Emergency Stop"}) do
-			local g = groups[P.memory .. "/" .. name]
+		for _, name in ipairs({"Run Memory", "Run Statistics", "Emergency Stop"}) do
+			local g = groups[(name == "Emergency Stop" and P.main or P.memory) .. "/" .. name]
 			if g and g.items[id] then return g.items[id] end
 		end
 		error("no widget " .. id)
@@ -225,65 +225,71 @@ check("page, navigation and texts in English", function()
 	m.current = {hero = "npc_dota_hero_muerta", difficulty = 5}
 	local s = world({memory = m})
 	eq(s.P.memory, "Memory & Stats", "page name")
-	local nav = s.groups[s.P.main .. "/Navigation"].items["Go to memory"]
-	assert(nav and nav.text == "Memory & stats", "navigation link missing")
-	nav.cb()
-	eq(s.groups[s.P.memory .. "/Run Memory"].opened, true, "navigation target")
+	eq(s.groups[s.P.main .. "/Navigation"], nil, "links that repeat the tabs")
+	eq(s.groups[s.P.memory .. "/Play Style"], nil, "second fight style control")
 	assert(s.w("Learn From Runs").tip:gsub("%s+", " "):find("The changes are small.", 1, true), "memory tooltip")
 	eq(s.w("Learn From Runs").default, false, "memory default")
-	eq(s.w("Memory Status").text, "Muerta D5: crowd 2/3, exit 1/3, boss 0/3 · 5 runs")
-	eq(s.w("Memory Effect").text, "Memory is off, the bot plays as usual")
-	eq(s.w("Stats Total").text, "34 runs · 5 won · 29 lost · 15% won")
+	eq(s.w("Memory Status").text, "Muerta D5 · 5 runs")
+	eq(s.w("Memory Crowd").text, "Crowd 2/3: 12% smaller packs")
+	eq(s.w("Memory Exit").text, "Exit 1/3: 1.25 s earlier")
+	eq(s.w("Memory Boss").text, "Boss 0/3")
+	eq(s.w("Memory Effect").text, "Memory is off")
+	eq(s.w("Stats Total").text, "Won 5 of 34 (15%)")
 	eq(s.w("Stats Deaths").text, "31 deaths · mostly: surrounded")
-	eq(s.w("Top Hero 1").text, "1. Lina D7 · 21 runs · 0% won · round 4")
-	eq(s.w("Top Hero 2").text, "2. Invoker D5 · 7 runs · 43% won · round 15")
-	eq(s.w("Top Hero 4").text, "4. Timbersaw D3 · 1 run · 100% won · round 6")
+	eq(s.w("Top Hero 1").text, "Lina D7 · won 0 of 21")
+	eq(s.w("Top Hero 2").text, "Invoker D5 · won 3 of 7")
+	eq(s.w("Top Hero 2").tip, "43% won, best round 15")
+	eq(s.w("Top Hero 4").text, "Timbersaw D3 · won 1 of 1")
 	eq(s.w("Top Hero 5").visible, false, "unused hero row")
-	eq(s.w("Last Run 1").text, "Invoker D5 · lost · round 15 · 10 deaths · 28 min")
-	eq(s.w("Last Run 4").text, "Timbersaw D3 · won · round 6 · 1 death · 10 min")
-	eq(s.w("Last Run 5").text, "Lina D7 · lost · round 4 · 0 deaths · 0 min")
+	eq(s.w("Last Run 1").text, "Lost · Invoker D5")
+	eq(s.w("Last Run 1").tip, "Round 15 · deaths 10 · 28 min")
+	eq(s.w("Last Run 4").text, "Won · Timbersaw D3")
+	eq(s.w("Last Run 4").tip, "Round 6 · deaths 1 · 10 min")
+	eq(s.w("Last Run 5").text, "Lost · Lina D7")
 	s.w("Learn From Runs").v = true
 	assert(m.enabled() == true, "switch not connected")
 	s.frame()
-	eq(s.w("Memory Effect").text, "From the next run: takes 12% smaller crowds; heads to the exit 1.25 s earlier")
+	eq(s.w("Memory Effect").text, "Starts with the next run")
 end)
 
 check("texts in Russian with plurals", function()
 	local m = sample()
 	local s = world({memory = m, ru = true})
 	eq(s.P.memory, "Память и статистика", "page name")
-	eq(s.w("Memory Status").text, "Invoker D5: толпа 3/3, выход 3/3, босс 0/3 · 7 игр", "falls back to the last run")
-	eq(s.w("Memory Effect").text, "Память выключена, бот играет как обычно")
-	eq(s.w("Stats Total").text, "Игр 34 · побед 5 · поражений 29 · 15% побед")
-	eq(s.w("Stats Deaths").text, "Смертей 31 · чаще всего: окружение")
-	eq(s.w("Last Run 1").text, "Invoker D5 · поражение · раунд 15 · смертей 10 · 28 мин")
-	eq(s.w("Last Run 2").text, "Muerta D5 · победа · раунд 15 · смертей 14 · 28 мин")
+	eq(s.w("Memory Status").text, "Invoker D5 · 7 игр", "falls back to the last run")
+	eq(s.w("Memory Crowd").text, "Толпа 3/3: пачки меньше на 18%")
+	eq(s.w("Memory Exit").text, "Выход 3/3: раньше на 3,75 с")
+	eq(s.w("Memory Boss").text, "Босс 0/3")
+	eq(s.w("Memory Effect").text, "Память выключена")
+	assert(s.w("Memory Exit").tip:find("Жадина", 1, true), "greedy style note")
+	eq(s.w("Stats Total").text, "Побед 5 из 34 (15%)")
+	eq(s.w("Stats Deaths").text, "Смертей 31 · чаще: окружение")
+	eq(s.w("Last Run 1").text, "Поражение · Invoker D5")
+	eq(s.w("Last Run 1").tip, "Раунд 15 · смертей 10 · 28 мин")
+	eq(s.w("Last Run 2").text, "Победа · Muerta D5")
 	assert(s.w("Learn From Runs").tip:gsub("%s+", " "):find("Изменения небольшие.", 1, true), "memory tooltip")
 	s.w("Learn From Runs").v = true
 	s.frame()
-	eq(s.w("Memory Effect").text, "Со следующей игры: берёт толпу меньше на 18%; идёт к выходу раньше на 3,75 с")
-	s.P.bot_ui.fight_style.v = 2
-	s.frame()
-	eq(s.w("Memory Effect").text, "Со следующей игры: берёт толпу меньше на 18%; идёт к выходу раньше на 3,75 с (в стиле «Жадина» почти без изменений)")
+	eq(s.w("Memory Effect").text, "Начнёт со следующей игры")
 	m.unrecorded = true
 	s.frame()
-	eq(s.w("Memory Effect").text, "Включите «Записывать забеги», без этого память не работает")
+	eq(s.w("Memory Effect").text, "Включите «Записывать забеги»")
 	m.unrecorded = nil
 	for n, word in pairs({[1] = "1 игра", [2] = "2 игры", [5] = "5 игр", [11] = "11 игр", [14] = "14 игр", [21] = "21 игра", [22] = "22 игры", [112] = "112 игр"}) do
 		m.list = {profile("lina", 5, n, 0, {0, 0, 2}, {}, {run_row("win", 5, 0, 60, 1)})}
 		m.revision = m.revision + 1
 		s.frame()
-		eq(s.w("Memory Status").text, "Lina D5: толпа 0/3, выход 0/3, босс 2/3 · " .. word)
+		eq(s.w("Memory Status").text, "Lina D5 · " .. word)
 	end
-	eq(s.w("Memory Effect").text, "Со следующей игры: с боссом осторожничает ниже 51% здоровья")
+	eq(s.w("Memory Boss").text, "Босс 2/3: осторожно до 51% HP")
 	eq(s.w("Stats Deaths").text, "Смертей 0", "no cause without deaths")
 end)
 
 check("every page widget has a title and wrapped tooltip", function()
 	for _, ru in ipairs({false, true}) do
 		local s = world({memory = sample(), ru = ru})
-		for _, name in ipairs({"Run Memory", "Run Statistics", "Play Style", "Emergency Stop"}) do
-			local g = s.groups[s.P.memory .. "/" .. name]
+		for _, name in ipairs({"Run Memory", "Run Statistics", "Emergency Stop"}) do
+			local g = s.groups[(name == "Emergency Stop" and s.P.main or s.P.memory) .. "/" .. name]
 			assert(g and g.text, name .. " has no title")
 			for id, w in pairs(g.items) do
 				assert(w.text or not w.visible, id .. " has no title")
@@ -295,42 +301,71 @@ check("every page widget has a title and wrapped tooltip", function()
 	end
 end)
 
+check("page labels are short enough for the panel", function()
+	for _, ru in ipairs({false, true}) do
+		local m = sample()
+		m.list[#m.list + 1] = profile("legion_commander", 5, 9, 90, {3, 3, 3}, {0, 0, 0, 900}, {run_row("loss", 15, 99, 5000, 900)})
+		m.current = {hero = "npc_dota_hero_legion_commander", difficulty = 5}
+		local s = world({memory = m, ru = ru})
+		s.w("Learn From Runs").v = true
+		local function sweep()
+			for _, name in ipairs({"Run Memory", "Run Statistics"}) do
+				for id, w in pairs(s.groups[s.P.memory .. "/" .. name].items) do
+					assert(not w.text or utf8.len(w.text) <= 36, id .. " is cut: " .. w.text)
+				end
+			end
+		end
+		s.frame()
+		sweep()
+		m.unrecorded = true
+		s.click("Forget All")
+		sweep()
+		m.loaded = false
+		s.frame(5)
+		sweep()
+	end
+end)
+
 check("effect follows the frozen levels of the current run", function()
 	local m = sample()
 	m.current = {hero = "npc_dota_hero_muerta", difficulty = 5}
 	local s = world({memory = m})
 	s.w("Learn From Runs").v = true
 	s.frame()
-	assert(s.w("Memory Effect").text:find("^From the next run: "), "prefix before a run")
+	eq(s.w("Memory Effect").text, "Starts with the next run", "note before a run")
 	m.frozen = {crowd = 1, exit = 0, boss = 3}
 	s.frame()
-	eq(s.w("Memory Effect").text, "takes 6% smaller crowds; plays the boss safer below 54% HP", "run start without a revision change")
+	eq(s.w("Memory Effect").text, "Active in this run", "run start without a revision change")
+	eq(s.w("Memory Crowd").text, "Crowd 1/3: 6% smaller packs")
+	eq(s.w("Memory Exit").text, "Exit 0/3")
+	eq(s.w("Memory Boss").text, "Boss 3/3: careful below 54% HP")
 	s.click("Forget Hero")
 	s.click("Forget Hero")
-	eq(s.w("Memory Status").text, "Muerta D5: crowd 0/3, exit 0/3, boss 0/3 · 5 runs")
-	eq(s.w("Memory Effect").text, "takes 6% smaller crowds; plays the boss safer below 54% HP", "after a reset in the run")
+	eq(s.w("Memory Status").text, "Muerta D5 · 5 runs")
+	eq(s.w("Memory Crowd").text, "Crowd 1/3: 6% smaller packs", "after a reset in the run")
 	m.frozen = nil
 	s.frame()
-	eq(s.w("Memory Effect").text, "Nothing to change, the bot plays as usual")
+	eq(s.w("Memory Effect").text, "The bot plays as usual")
+	eq(s.w("Memory Crowd").text, "Crowd 0/3", "reset levels after the run")
 	m.current, m.frozen = {hero = "npc_dota_hero_bex_dc", difficulty = 4}, {crowd = 0, exit = 0, boss = 0}
 	m.revision = m.revision + 1
 	s.frame()
-	eq(s.w("Memory Status").text, "Bex D4: crowd 0/3, exit 0/3, boss 0/3 · 0 runs", "first run of a hero")
+	eq(s.w("Memory Status").text, "Bex D4 · 0 runs", "first run of a hero")
 end)
 
 check("no history and unfinished import", function()
 	local s = world({memory = stub()})
 	eq(s.w("Memory Status").text, "No runs yet")
 	eq(s.w("Stats Total").text, "No runs yet")
-	for _, id in ipairs({"Stats Deaths", "Stats Difficulty", "Top Hero 1", "Last Run 1"}) do eq(s.w(id).visible, false, id) end
+	for _, id in ipairs({"Memory Crowd", "Memory Exit", "Memory Boss", "Stats Deaths", "Stats Difficulty", "Top Hero 1", "Last Run 1"}) do eq(s.w(id).visible, false, id) end
 	local m = sample()
 	m.loaded = false
 	s = world({memory = m})
-	eq(s.w("Memory Status").text, "Reading old runs. Go to the Dota main menu")
+	eq(s.w("Memory Status").text, "Old runs load in the Dota menu")
 	eq(s.w("Memory Effect").visible, false, "effect while reading")
 	eq(s.w("Top Hero 1").visible, false, "partial statistics shown")
 	s.click("Forget Hero")
-	eq(s.w("Forget Hero").text, "Reading old runs. Go to the Dota main menu")
+	eq(s.w("Forget Hero").text, "Old runs load in the Dota menu")
 	s.click("Forget Hero")
 	eq(#m.resets, 0, "reset during import")
 	s.ingame = false
@@ -349,11 +384,11 @@ check("difficulty filter affects the hero list only", function()
 	local before = s.w("Stats Total").text
 	s.w("Stats Difficulty").v = 3
 	s.frame()
-	eq(s.w("Top Hero 1").text, "1. Timbersaw D3 · 1 run · 100% won · round 6")
+	eq(s.w("Top Hero 1").text, "Timbersaw D3 · won 1 of 1")
 	eq(s.w("Top Hero 2").visible, false, "second row")
 	s.w("Stats Difficulty").v = 6
 	s.frame()
-	eq(s.w("Top Hero 1").text, "1. Lina D7 · 21 runs · 0% won · round 4")
+	eq(s.w("Top Hero 1").text, "Lina D7 · won 0 of 21")
 	s.w("Stats Difficulty").v = 1
 	s.frame()
 	eq(s.w("Top Hero 1").text, "No runs at this difficulty")
@@ -407,7 +442,7 @@ check("reset needs a second click within four seconds", function()
 	s.click("Forget Hero")
 	eq(table.concat(m.resets, ","), "invoker_d5")
 	eq(forget.text, "Forget lessons for this hero", "title after reset")
-	eq(s.w("Stats Total").text, "34 runs · 5 won · 29 lost · 15% won", "statistics after a hero reset")
+	eq(s.w("Stats Total").text, "Won 5 of 34 (15%)", "statistics after a hero reset")
 	s.click("Forget Hero")
 	s.click("Forget All")
 	eq(forget.text, "Forget lessons for this hero", "other button keeps the first armed")
@@ -433,119 +468,6 @@ check("a hero change between the clicks asks again", function()
 	eq(#m.resets, 0, "another hero was reset")
 	s.click("Forget Hero")
 	eq(table.concat(m.resets, ","), "muerta_d5")
-end)
-
-local function style_widgets(P)
-	local b, h = P.bot_ui, P.shop_ui
-	return {b.fight_style, b.exit_farm, b.optional, h.survivability, h.max_lives, h.hearts_regular, h.hearts_boss, h.boss_lives}
-end
-local function values(P)
-	local out = {}
-	local list = style_widgets(P)
-	for i = 1, 8 do out[i] = tostring(list[i]:Get()) end
-	return table.concat(out, " ")
-end
-
-check("styles write real widgets and Balanced equals the script defaults", function()
-	local s = world({memory = sample()})
-	local ids = {"Combat Style", "Farm Open Gate", "Optional Objectives", "Favor Survivability", "Max Lives First", "Hearts Regular", "Hearts Boss", "Lives Only Before Boss"}
-	local defaults = {}
-	for i, w in ipairs(style_widgets(s.P)) do
-		eq(w.id, ids[i], "widget")
-		defaults[i] = tostring(w.default)
-	end
-	eq(#defaults, 8, "real widgets")
-	defaults = table.concat(defaults, " ")
-	eq(s.w("Style Preset").default, 1, "default style")
-	eq(s.w("Undo Style").visible, false, "undo before any change")
-	s.click("Apply Style")
-	eq(s.w("Style Result").text, "Already set")
-	eq(s.w("Undo Style").visible, false, "undo after nothing changed")
-	s.w("Style Preset").v = 0
-	s.click("Apply Style")
-	eq(values(s.P), "0 false false true true 3 4 true", "Careful")
-	eq(s.w("Style Result").text, "Style set: Careful")
-	eq(s.w("Undo Style").visible, true, "undo hidden")
-	s.w("Style Preset").v = 2
-	s.click("Apply Style")
-	eq(values(s.P), "1 true true false true 1 4 true", "Push")
-	s.w("Style Preset").v = 1
-	s.click("Apply Style")
-	eq(values(s.P), defaults, "Balanced")
-	eq(s.P.bot_ui.enable:Get(), false, "a style must not enable autoplay")
-	for _, id in ipairs({"Style Preset", "Apply Style"}) do assert(s.w(id).tip:gsub("%s+", " "):find("Every style turns on buying lives", 1, true), id) end
-end)
-
-check("undo restores exact values, also after a reload", function()
-	local s = world({memory = sample()})
-	local own = {2, false, true, true, false, 0, 1, false}
-	for i, w in ipairs(style_widgets(s.P)) do w.v = own[i] end
-	local mine = values(s.P)
-	s.w("Style Preset").v = 2
-	s.click("Apply Style")
-	s.click("Apply Style")
-	eq(s.w("Style Result").text, "Already set")
-	assert(values(s.P) ~= mine, "control: nothing applied")
-	local r = world({memory = sample(), cfg = s.cfg, before = function(P)
-		for i, w in ipairs(style_widgets(P)) do w.v = style_widgets(s.P)[i].v end
-	end})
-	eq(r.w("Undo Style").visible, true, "undo lost on reload")
-	r.click("Undo Style")
-	eq(values(r.P), mine, "undo after reload")
-	eq(r.w("Undo Style").visible, false, "undo still offered")
-	eq(r.cfg["dc_pilot_memory/style_undo"], "", "stored undo not cleared")
-	s.click("Undo Style")
-	eq(values(s.P), mine, "undo in the same session")
-	s.click("Undo Style")
-	eq(values(s.P), mine, "second undo")
-end)
-
-check("a failed or impossible write leaves settings alone", function()
-	local s = world({memory = sample(), ru = true})
-	local before = values(s.P)
-	s.P.shop_ui.hearts_regular.reject = 1
-	s.w("Style Preset").v = 2
-	s.click("Apply Style")
-	eq(values(s.P), before, "not rolled back")
-	eq(s.w("Style Result").text, "Не удалось применить, настройки возвращены")
-	eq(s.w("Undo Style").visible, false, "undo after a failed apply")
-	for _, how in ipairs({"missing", "type", "style"}) do
-		s = world({memory = sample(), before = function(P)
-			if how == "missing" then P.shop_ui.hearts_boss = nil elseif how == "style" then P.bot_ui.fight_style = nil else P.shop_ui.hearts_boss.v = true end
-		end})
-		s.w("Style Preset").v = 0
-		s.click("Apply Style")
-		eq(s.w("Style Result").text, "Could not apply", how)
-		eq(s.P.bot_ui.exit_farm:Get(), true, how .. " widget still changed the rest")
-	end
-end)
-
-check("damaged stored undo is ignored", function()
-	local good = "fight_style=2|exit_farm=1|optional=0|survivability=1|max_lives=0|hearts_regular=3|hearts_boss=4|boss_lives=0"
-	local function offered(raw)
-		return world({memory = sample(), cfg = {["dc_pilot_memory/style_undo"] = raw}}).w("Undo Style").visible
-	end
-	eq(offered(good), true, "control")
-	for _, bad in ipairs({"", "x", good .. "|", good .. "|enable=1", good:gsub("fight_style=2", "fight_style=3"), (good:gsub("hearts_regular=3", "hearts_regular=5")),
-		(good:gsub("exit_farm=1", "exit_farm=2")), (good:gsub("optional", "enable")), (good:gsub("|boss_lives=0", "")), good:rep(5, "|")}) do
-		eq(offered(bad), false, "accepted " .. bad)
-	end
-end)
-
-check("styles do not share rows with quick start", function()
-	local s = world({memory = sample()})
-	local mine = {}
-	for _, w in ipairs(style_widgets(s.P)) do mine[w] = w.id end
-	local preset = s.run(region("local function preset(mode)", "local function preset(mode)", "\nlocal function snapshot(rows)") .. "\nreturn preset",
-		{bot = s.P.bot_ui, pick = s.P.pick_ui, shop = s.P.shop_ui, ach = s.P.ach_ui, combo = s.P.combo_ui, auto = s.P.setup, dmode = s.shared.dodger_mode_ui})
-	local n = 0
-	for _, mode in ipairs({"normal", "manual", "stop", 4, 5, 6, 7}) do
-		for _, r in ipairs(preset(mode)) do
-			n = n + 1
-			assert(r[1] and not mine[r[1]], "shared row " .. tostring(r[1] and mine[r[1]]))
-		end
-	end
-	assert(n > 40, "control: no rows read")
 end)
 
 local function press(s)
@@ -668,6 +590,66 @@ check("captain finisher sends nothing after a stop", function()
 	eq(holds, 1, "control")
 end)
 
+local function shown(g)
+	local out = {}
+	for _, id in ipairs(g.order) do if g.items[id].visible then out[#out + 1] = id end end
+	return table.concat(out, ", ")
+end
+local TUCKED = {pt_abuse = {"Power Treads Abuse", "Use Items", true}, ally_wind = {"Wind Waker Ally Lift", "Use Items", false},
+	box_eul = {"Eul Before Box", "Use Items", true}, meteor_auto = {"Meteor Hammer auto-use", "Use Items", false},
+	chicken = {"Focus Bonus Chicken", "Fight", false}, arena_tactics = {"Arena Tactics", "Fight", false}, exp_tactics = {"Ported Tactics", "Fight", false}}
+
+check("fight page is short, rare switches live in the gears", function()
+	local s = world({memory = sample()})
+	local tasks = s.groups[s.P.fight .. "/What It Does"]
+	eq(shown(tasks), "Fight, Combat Style, Use Items, Level Spells, Party Roles")
+	for key, t in pairs(TUCKED) do
+		local w = s.P.bot_ui[key]
+		eq(w, tasks.items[t[2]].gear.items[t[1]], key .. " is not in the gear")
+		eq(w.v, t[3], key .. " default")
+		assert(w.visible and w.text and w.tip, key .. " has no title")
+	end
+	eq(s.P.bot_ui.ported_extra:Get(), true, "current behaviour must stay on")
+	for _, k in ipairs({"dc_engage_gate_ui", "dc_brain_only_ui", "dc_channel_guard_ui"}) do eq(s.shared[k], nil, k .. " still switchable") end
+	eq(s.P.bot_ui.uni_unstick.visible, false, "wall detour does nothing while Umbrella plays the minigames")
+	s.P.bot_ui.native_games.v = false
+	s.P.sync_folds()
+	eq(s.P.bot_ui.uni_unstick.visible, true, "wall detour hidden when it works")
+end)
+
+check("saved values move into the gears once and later changes stay", function()
+	local groups = {}
+	local old = new_group("What It Does")
+	for _, t in pairs(TUCKED) do old:Switch(t[1], not t[3]) end
+	groups["Fight/What It Does"] = old
+	local s = world({memory = sample(), groups = groups})
+	for key, t in pairs(TUCKED) do
+		eq(s.P.bot_ui[key]:Get(), not t[3], key .. " lost the saved value")
+		eq(old.items[t[1]].visible, false, key .. " shown twice")
+		s.P.bot_ui[key]:Set(t[3])
+		eq(old.items[t[1]].v, t[3], key .. " not kept in step")
+	end
+end)
+
+check("saved combat style names are not renamed", function()
+	eq(table.concat(world({memory = sample()}).P.bot_ui.fight_style.list, "|"), "a|b|c", "control: list comes from the texts")
+	local code = region("fight_style_modes = {\"Старый", "fight_style_modes = {\"Старый", "}")
+	eq(code, 'fight_style_modes = {"Старый (аккуратный)", "Нынешний (агрессивный)", "Жадина (Greedy)"')
+end)
+
+check("shop page shows a setting only where it works", function()
+	local s = world({memory = sample()})
+	local ui = s.P.shop_ui
+	eq(ui.kunkka_sabre, ui.item_rules.gear.items["Kunkka Echo Sabre"], "hero rule is not in the gear")
+	local head = "\tPAGES.reveal(ui.shop_mode, {ui.next_boss}"
+	s.run(region(head, head, "\n\n\tlocal dbg_menu"), {PAGES = s.P, ui = ui})
+	for mode, want in pairs({[0] = "false true", [1] = "false true", [2] = "true true", [3] = "true false", [5] = "true true"}) do
+		ui.shop_mode.v = mode
+		s.P.sync_folds()
+		eq(tostring(ui.next_boss.visible) .. " " .. tostring(ui.survivability.visible), want, "purchase mode " .. mode)
+	end
+end)
+
 check("page tolerates a missing memory module", function()
 	local s = world({})
 	eq(next(s.page), nil, "module must be empty")
@@ -676,9 +658,9 @@ end)
 
 check("page never writes to the journal or another script section", function()
 	local s = world({memory = sample()})
-	s.w("Style Preset").v = 0
-	s.click("Apply Style")
-	for k in pairs(s.cfg) do assert(k == "dc_pilot_memory/style_undo" or k:find("^dc_pilot/quick_start"), "wrote " .. k) end
+	s.click("Forget All")
+	s.click("Forget All")
+	for k in pairs(s.cfg) do assert(k:find("^dc_pilot/quick_start"), "wrote " .. k) end
 	local body = module_src("memory_page")
 	assert(not body:find("io.", 1, true) and not body:find("enable:Set(true)", 1, true), "file access or autoplay start in the page")
 end)
