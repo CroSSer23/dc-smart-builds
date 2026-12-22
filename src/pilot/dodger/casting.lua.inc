@@ -300,6 +300,7 @@ function D.forecast_veto(hx,hy,x,y,t,ms,hull,filter,turn,lag)
 end
 
 local function order_segment(hx,hy,x,y,def,filter,turn)
+	WHEEL_ORDER.other_ms=def.other_ms
 	local seg=HAZ.eval_segment(hx,hy,x,y,def.gt,def.ms,filter,turn,WHEEL_ORDER)
 	if seg.wheel_hits or seg.imminent_mid then return seg end
 	if D.forecast_veto(hx,hy,x,y,def.gt,def.ms,def.hull,filter,turn,WHEEL_ORDER.lag) then seg.wheel_hits=1 end
@@ -362,7 +363,7 @@ function D.air_tick(hero, t)
 		wind = ok and source and source == NPC.GetItem(hero, "item_wind_waker", false)
 		if (not ok or not source) and cast and NPC.GetItem(hero, "item_wind_waker", false) == cast.item and (Ability.GetCooldown(cast.item) or 0) > 0 then wind = true end
 	end
-	D.commit = nil
+	D.commit, D.last_escape_step, D.volley_path = nil, nil, nil
 	last_move_x, last_move_y = nil, nil
 	if not wind then D.air = nil return true, "Eul" end
 	local a = D.air

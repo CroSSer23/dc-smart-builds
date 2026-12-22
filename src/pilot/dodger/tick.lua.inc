@@ -42,6 +42,7 @@ function D.tick(hero, ctx)
 	local ok_p, hpos = pcall(Entity.GetAbsOrigin, hero)
 	if not (ok_p and hpos) then clear_motion(); return false end
 	local hx, hy, hz_z = hpos.x, hpos.y, hpos.z or 0
+	D.motion(hero, gt_now())
 	if #stall_dirs>0 and os.clock() >= stall_dirs[#stall_dirs].until_t then stall_dirs={} end
 	if can_walk and not D.commit and not D.recentering and not D.cm_until and not D.cyclone_until and not (ctx and ctx.rush_door)
 		and #HAZ.active_list() == 0 and #HAZ.safe_zones() == 0 and not HAZ.lich_pull(gt_now()) then
@@ -78,6 +79,7 @@ function D.tick(hero, ctx)
 		D.commit, last_move_x, last_move_y = nil, nil, nil
 	end
 	local diff = (ctx and ctx.diff) or 3
+	D.difficulty = tonumber(diff)
 	local rush_door = ctx and ctx.rush_door == true
 	local intent = (#HAZ.safe_zones() > 0 or (not rush_door and HAZ.light_handoff(def.gt))) and "light"
 		or (ctx and ctx.exit_x and "exit" or "fight")
@@ -92,6 +94,7 @@ function D.tick(hero, ctx)
 	local live_lat = auto_latency()
 	local margin_s = math.max(0.13, math.min(0.26, live_lat + 0.08))
 	WHEEL_ORDER.lag = math.max(WHEEL_DELAY, math.min(0.18, live_lat + 0.05))
+	WHEEL_ORDER.other_ms = def.other_ms
 
 	local tank_reason = nil
 	local b_mult = count_nearby_barrage(hx, hy)
@@ -240,6 +243,7 @@ function D.tick(hero, ctx)
 		if c and c.continuation and can_walk and not (rush_door or track or spot_sz or q.outside_safe or q.spread)
 			and (q.danger <= 0 or (q.primary and q.primary.wheel)) then
 			resume = D.follow_wheel(hero, hpos, def, filter_fn, c)
+			q.resume, q.resume_from = resume, c
 			if not resume then c.continuation = nil
 			elseif q.danger <= 0 then
 				if not q.primary then
