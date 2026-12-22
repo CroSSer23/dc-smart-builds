@@ -92,7 +92,7 @@ case("partial craft honours defer", function()
 		plan_allows = yes, already_owned = no, partial_useful = yes, spend_allowed = yes, purchase_block = no, allow_partial_aura = yes,
 		next_unowned_part = function(o) for _, p in ipairs(o.parts) do if not p.owned then return p end end end}
 	B.card_part_counts = fragment("function B.card_part_counts(", "function B.send_lock_item(", {B = {}}, "return B.card_part_counts")
-	fragment("function B.can_start_part(", "function B.slot_aug_worth(", {B = B, shop = shop, buyer = {skip = {}, crafted_items = {}}, ITEM_DATA = {}, ui = {}})
+	fragment("function B.can_start_part(", "function B.sale_present(", {B = B, shop = shop, buyer = {skip = {}, crafted_items = {}}, ITEM_DATA = {}, ui = {}})
 	local o = card("item_satanic", {cost = 5000, parts_sum = 5000, defer = "covered"})
 	o.parts[2] = {item = "item_reaver", index = 1, price = 2800}
 	o.parts[3] = {item = "item_recipe_satanic", index = 2, recipe = true, price = 1300}

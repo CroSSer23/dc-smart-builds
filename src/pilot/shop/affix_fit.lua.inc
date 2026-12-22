@@ -222,16 +222,6 @@ end
 
 B.DUAL_SWORDS = {item_yasha_and_kaya = true, item_kaya_and_sange = true, item_sange_and_yasha = true}
 
-function B.part_wanted(name)
-	for _, id in ipairs(plan().items or {}) do
-		if B.same_item(id, name) then return true end
-		for _, p in ipairs(B.recipe_parts(id, nil, name)) do
-			if p == name then return true end
-		end
-	end
-	return false
-end
-
 function B.plan_index(name)
 	local list = plan().items or {}
 	for i, it in ipairs(list) do

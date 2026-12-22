@@ -364,16 +364,6 @@ function B.utility_loss(ctx, o, state, replaced)
 	return need and -0.08 or 0
 end
 
-function B.scroll_s_tier(aug, v, top, main)
-	local wr_d = 0
-	if v and v.scrolls and v.data and v.data.wr then
-		local m = STATS.match_augment(v, B.affix_name(aug) or aug.ability, aug.lines or {})
-		local row = m and v.scrolls[m]
-		if row and row.wr then wr_d = row.wr - v.data.wr end
-	end
-	return (top and wr_d >= 0.03) or (main and (aug.rarity or 1) >= 3 and wr_d >= -0.005) or false
-end
-
 function B.charge_room(state, id)
 	local erm = 0
 	for _, e in ipairs(state.equipped or {}) do

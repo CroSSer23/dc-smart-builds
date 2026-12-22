@@ -354,7 +354,7 @@ local function route_kit(opts)
 	fragment("B.SKILL_AXES_DEFAULT = {", "function B.hw_mult(", env)
 	B.skill_axes = function() return {} end
 	B.owned_affixes, B.learned_spells = function() return {} end, function() return {} end
-	fragment("B.SEMI_COMPONENTS = {", "function B.part_wanted(", env)
+	fragment("B.SEMI_COMPONENTS = {", "function B.plan_index(", env)
 	fragment("B.BOOT_SIBLING_BRANCH = {", "function B.pair_upgrade_info(", env)
 	fragment("function B.item_set(list)", "\n}\n", env, "\n}\n")
 	fragment("B.ROUTE_RANGED_ONLY = B.word_set(", "function B.count_owned(item_name)", env)
@@ -708,7 +708,7 @@ local function partial(opts)
 		purchase_block = function() return opts.block end, allow_partial_aura = yes, pinned_start = no,
 		next_unowned_part = function(c) for _, p in ipairs(c.parts) do if not p.owned then return p end end end}
 	fragment("function B.card_part_counts(", "function B.send_lock_item(", {B = B})
-	fragment("function B.can_start_part(", "function B.slot_aug_worth(", {B = B, shop = {offers = offers, counts = {}, state = {free = opts.free or 2}},
+	fragment("function B.can_start_part(", "function B.sale_present(", {B = B, shop = {offers = offers, counts = {}, state = {free = opts.free or 2}},
 		buyer = {skip = {}, crafted_items = {}}, ITEM_DATA = {}, ui = {auto_pin = {Get = yes}}})
 	return (B.pick_partial_craft(3000))
 end
