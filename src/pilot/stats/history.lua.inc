@@ -182,6 +182,8 @@ local function recover()
 			local result, why = history.outcome(saved)
 			if result then saved.result, saved.reason = result, why end
 		end
+		local reported = saved.reported
+		saved.reported = nil
 		local ok_e, line = pcall(json.encode, json, saved)
 		local out = ok_e and line and io.open(file, "ab")
 		if ok_e and not out then return end
@@ -190,7 +192,7 @@ local function recover()
 			if not (out:close() and wrote) then return end
 			if memory then pcall(memory.note_run, saved) end
 			pcall(rotate)
-			if not pcall(shared.enqueue_report, saved, line, 0) then shared.report_note("QUEUE_ERROR") end
+			if not reported and not pcall(shared.enqueue_report, saved, line, 0) then shared.report_note("QUEUE_ERROR") end
 		end
 	end
 	clear_checkpoint()
@@ -228,12 +230,14 @@ local function finish(reason)
 		local ok = f:write(line, "\n")
 		saved = f:close() and ok
 	end
+	local send = reason ~= "reload" or record.result == "win" or record.result == "loss"
 	if saved then
 		clear_checkpoint()
 	else
+		record.reported = send or nil
 		current = record
 		checkpoint()
-		current = nil
+		current, record.reported = nil, nil
 		shared.report_note("HISTORY_WRITE_ERROR")
 		Log.Write("[CarnivalPilot] Cannot save dc_pilot_runs.jsonl")
 	end
@@ -242,7 +246,7 @@ local function finish(reason)
 		pcall(rotate)
 		pcall(refresh, record)
 	end
-	if reason ~= "reload" or record.result == "win" or record.result == "loss" then
+	if send then
 		if not pcall(shared.enqueue_report, record, line) then shared.report_note("QUEUE_ERROR") end
 	else shared.report_note("SKIP_RELOAD") end
 end

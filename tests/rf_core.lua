@@ -186,6 +186,7 @@ check("a finished run survives a locked journal", function()
 	fragment("local function recover()", "local function restore()", env, "\nreturn recover")()
 	local row = files.runs:match("\n(.-)\n$")
 	assert(row and store[tonumber(row:match("%d+"))].result == "win" and files.ckpt == "", "journal row not recovered")
+	assert(#sent == 1 and store[tonumber(row:match("%d+"))].reported == nil, "the run is reported " .. #sent .. " times")
 	env.current = {hero = "npc_dota_hero_axe", started = 8, result = "active", deaths = {}}
 	finish("loss")
 	assert(noted[#noted] == "loss" and sent[#sent] == "loss" and files.ckpt == "", "normal finish changed")
