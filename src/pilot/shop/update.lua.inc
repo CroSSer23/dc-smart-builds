@@ -1,10 +1,5 @@
 local function in_mode()
-	local tc = os.clock()
-	if B._in_mode_t and tc < B._in_mode_t then return B._in_mode_v end
-	local v = Engine.IsInGame() and Engine.GetLevelNameShort() == "camp"
-	B._in_mode_v = v
-	B._in_mode_t = tc + 0.25
-	return v
+	return __require("assets.dc_shared").in_camp(B)
 end
 
 local function refresh_shop()

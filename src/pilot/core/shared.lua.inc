@@ -19,6 +19,13 @@ function shared.level()
 	end
 	return level_name
 end
+function shared.in_camp(cache)
+	local t = os.clock()
+	if cache._in_mode_t and t < cache._in_mode_t then return cache._in_mode_v end
+	local v = Engine.IsInGame() and Engine.GetLevelNameShort() == "camp"
+	cache._in_mode_v, cache._in_mode_t = v, t + 0.25
+	return v
+end
 local spell_memo = {}
 function shared.hero_spell(hero, name, deep)
 	local ab = NPC.GetAbility(hero, name)

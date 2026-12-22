@@ -16,12 +16,7 @@ local function now()
 end
 
 local function in_mode()
-	local tc = os.clock()
-	if run._in_mode_t and tc < run._in_mode_t then return run._in_mode_v end
-	local v = Engine.IsInGame() and Engine.GetLevelNameShort() == "camp"
-	run._in_mode_v = v
-	run._in_mode_t = tc + 0.25
-	return v
+	return shared.in_camp(run)
 end
 
 local function log(...)
