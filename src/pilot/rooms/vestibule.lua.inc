@@ -3,6 +3,19 @@
 		run.last_exit_goal = exit_goal
 		local rush_s = t_now - (run.backstage_since or t_now)
 		local dist_exit = (exit_goal - pos):Length2D()
+		if not route.farm_done and (route.farm_at or (dist_exit <= 700 and roshan_live)) then
+			local enc_c = (run.encounter or ""):lower()
+			local boss_room = run.boss_killed or run.objectives.DefeatBoss == true or run.had_boss_obj
+				or enc_c:find("automaton", 1, true) or enc_c:find("boss", 1, true) or enc_c:find("cogliacci", 1, true)
+				or enc_c:find("ringmaster", 1, true) or enc_c:find("puppet", 1, true)
+			if open and not boss_room and not enc_c:find("^bonus_") and not enc_c:find("^sideshow_") and not enc_c:find("^minigame_")
+				and plates.exit_farm(hero, route, roshan, roshan_pos, t_now, fleft) then return true end
+			route.farm_done = true
+			if route.farm_at then
+				log("exit farm ended", string.format("%.1fs", t_now - route.farm_at))
+				run.swing, run.last_move = nil, nil
+			end
+		end
 		if run._dctx then plates.exit_dodge_ctx(run._dctx, hero, exit_goal, route, t_now) end
 		local hp = hp_frac(hero)
 		if PILOT.yielding(t_now) then return true end
@@ -136,19 +149,9 @@
 			set_task("backstage")
 			return true
 		end
-		if ui.items:Get() and dist_exit > 140 and t_now >= (run.door_boost_at or 0) then
-			local mana_now = NPC.GetMana(hero) or 0
-			for _, spd_name in ipairs({"item_phase_boots", "item_dc_boots_of_bearing", "item_boots_of_bearing", "item_ancient_janggo", "item_dc_mistwoods_striders", "item_spider_legs"}) do
-				local sb = NPC.GetItem(hero, spd_name, true)
-				if sb and Entities.Contains(sb) and not Ability.IsPassive(sb) and Ability.IsCastable(sb, mana_now) then
-					Ability.CastNoTarget(sb, false, ext.enabled(), true, TAG)
-					run.door_boost_at = t_now + 1
-					break
-				end
-			end
-		end
 		if t_now >= (route.mobility_at or 0) and plates.door_boost(hero, pos, exit_goal, dist_exit, t_now) then
 			route.mobility_at = t_now + 0.5
+			set_task("backstage")
 			return true
 		end
 		if roshan_live and roshan_dist < 920 then

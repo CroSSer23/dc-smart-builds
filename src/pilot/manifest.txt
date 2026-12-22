@@ -163,6 +163,7 @@ sideshow/ready.lua.inc
 sideshow/setup.lua.inc
 sideshow/dispatch.lua.inc
 sideshow/mystery_and_brawl.lua.inc
+sideshow/globe_pilot.lua.inc
 rooms/airlock.lua.inc
 rooms/rewards.lua.inc
 rooms/exit_window.lua.inc

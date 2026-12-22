@@ -162,6 +162,7 @@ local function sideshow_step(hero, forced_kind)
 			else
 				g.exit_pos, g.exit_still_t = nil, nil
 				shared.goal = nil
+				if not ui.native_games:Get() then side.drive_globe(hero, t, dash_live and dash_ab or nil) end
 			end
 			set_task("sideshow", "globe")
 			return true
