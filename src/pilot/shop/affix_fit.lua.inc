@@ -285,7 +285,20 @@ function B.best_t3_boot_wr(v)
 	return best_wr, best_nm
 end
 
+function B.caster_pair(name, counts)
+	if name ~= "item_sange" and name ~= "item_kaya" then return false end
+	local bias = B.build_bias()
+	if strip_dc(hero_key()) ~= "oracle" and not (bias and bias.caster) then return false end
+	if B.wanted("item_dc_trident") or B.wanted("item_sange_and_yasha") or B.wanted("item_yasha_and_kaya")
+		or B.purchase_block("item_kaya_and_sange") then return false end
+	for _, id in ipairs({"item_sange_and_yasha", "item_yasha_and_kaya", "item_kaya_and_sange", "item_dc_trident"}) do
+		if B.same_count(counts or {}, id) > 0 then return false end
+	end
+	return true
+end
+
 function B.core_part_of(name, v, counts)
+	if B.caster_pair(name, counts) then return "item_kaya_and_sange", 0.5, 1, false end
 	local best_parent, best_share, best_depth, best_boot = nil, 0, 99, false
 	local owned_boot_name, owned_boot_c = nil, 0
 	for on, cnt in pairs(counts or {}) do

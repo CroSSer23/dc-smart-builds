@@ -163,7 +163,8 @@
 		for i, p in ipairs(shop.picked or {}) do
 			local k = pick_key(p)
 			if not buyer.skip[k] and p.kind ~= "life" and not (final_s and p.kind == "scroll")
-				and B.spend_allowed(shop.strategy, p, money) and (p.kind ~= "part" or B.partial_useful(shop.strategy, p, money, final_s)) then
+				and B.spend_allowed(shop.strategy, p, money)
+				and (p.kind ~= "part" or (B.partial_useful(shop.strategy, p, money, final_s) and B.can_reserve_part(p, final_s))) then
 				if p.kind == "craft" and (p.cost or 0) <= money then
 					if buyer.craft_disabled then
 						buyer.skip[k] = true
@@ -180,9 +181,14 @@
 					local need_gold = math.max(p.cost or 0, p.parts_sum or 0)
 					local buyable, why_no = B.all_parts_buyable(p)
 					local fits, free_tot = B.slots_can_fit(p)
+					if p.kind == "part" then
+						free_tot = B.free_total_slots()
+						fits = free_tot >= 1
+					end
 					local owned_all = math.max(B.card_part_counts(p), B.effective_owned_parts(p, shop.counts))
 					local has_pair = B.owned_pair_upgrade(p.item, shop.counts or {}, shop.view) ~= nil
-					if not B.cap_allows(p.item, owned_all, shop.state, p.is_core, p.cost, has_pair, p.pinned, shop.view) then
+					if not (final_s and p.kind == "part" and shop.state and (shop.state.free or 0) >= 1)
+						and not B.cap_allows(p.item, owned_all, shop.state, p.is_core, p.cost, has_pair, p.pinned, shop.view) then
 						buyer.skip[k] = true
 						Log.Write(string.format("[Build] Пропуск %s: лимит предметов (%d/%d, только апгрейды)",
 							tostring(p.item):gsub("^item_", ""), math.floor(B.owned_cap_count(shop.state)), math.floor(B.max_items_cap())))
@@ -320,7 +326,7 @@
 		local do_reroll, rcost = B.can_reroll(money, life, want_max_life)
 		if do_reroll then
 			local sig_before = B.shop_signature()
-			if B.wr_reroll(1) then
+			if B.wr_reroll(1, rcost) then
 				if pick then Log.Write("[Build] Замена до покупки альтернативы " .. tostring(pick.item or pick.kind)) end
 				if sh_act then sh_act.shop_active_at = t end
 				buyer.gold, buyer.shop_sig = nil, nil

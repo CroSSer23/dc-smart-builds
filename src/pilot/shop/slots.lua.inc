@@ -257,11 +257,11 @@ function B.plan_gain(o, g, rep, c, state)
 		mult, o.plan_reason = 1.08, "meta_part"
 	elseif not o.is_upgrade and not o.pinned and not o.signature_aug and not B.wanted(id) and not c.spike and not c.hurt and not c.dry
 		and p.visits > 0 and B.is_cap_item(id) and not c.plan[id] then
-		mult = 0.86
+		mult = flex and (p.alternatives[id] and 0.91 or 0.72) or 0.86
 		o.plan_reason = "alternative"
-		if p.reserve > 0 and p.next and (state.money or 0) - (o.cost or 0) < p.reserve
+		if p.reserve > 0 and p.next and (not flex or B.same_count(state.counts, p.next.id) == 0) and (state.money or 0) - (o.cost or 0) < p.reserve
 			and (o.cost or 0) > math.max(900, (state.money or 0) * 0.35) then
-			mult = mult * 0.6
+			mult = mult * (flex and 0.52 or 0.6)
 			o.plan_reason = "reserve"
 		end
 	end
@@ -375,6 +375,14 @@ function B.strategy_bonus(o, g, rep, c, state, prof)
 	return gain + bonus
 end
 
+function B.offer_affix(o, prefix)
+	for _, aug in ipairs(o.augments or {}) do
+		local key = (aug.ability or ""):lower():gsub("^item_dark_carnival_affix_", "")
+		if (key == prefix or key:sub(1, #prefix + 1) == prefix .. "_") and (aug.worth or 0) > 0 then return true end
+	end
+	return false
+end
+
 function B.route_floor(o, g, rep, c, state)
 	local p = c.six
 	local id, price = o.item, o.cost or 0
@@ -384,18 +392,26 @@ function B.route_floor(o, g, rep, c, state)
 	if o.kind and not (o.kind == "offer" and (grade or B.wind_step(c, o, counts))) then return nil end
 	if B.needs_copy(c, id, counts) and g >= 0 then return math.min(fair, price) * 1.15, "upgrade" end
 	if B.same_count(counts, id) > 0 or (B.has_finished_parent_of(id, counts) and not B.open_component(p, id, counts)) then return nil end
-	local mult, slot = o.mult or 0, p.by[id]
+	local mult, slot, ursa = o.mult or 0, p.by[id], strip_dc(hero_key()) == "ursa"
 	if grade == 1 and p.open[id] and p.required[id] and state.free >= 3 and B.is_raw_component(id) and mult > 0 and price <= fair * 1.12 then
 		return price + 150, "opening"
 	end
 	if slot and not slot.done and mult >= 0.65 then
 		return math.min(price, fair) * (slot == p.next and 1.32 or 1.12), slot.reason
 	end
-	if id == "item_dc_quickening_charm" and B.same_count(counts, "item_pers") > 0 and price <= 900 and p.meta.item_dc_spell_prism == 2 then
+	if id == "item_dc_quickening_charm" and B.same_count(counts, "item_pers") > 0 and price <= 900
+		and (p.meta.item_dc_spell_prism == 2 or (ursa and B.held_relics().rampage_paws)) then
 		return price + 700, "cooldown"
 	end
+	if id == "item_wraith_band" and ursa and state.free >= 3 and c.round <= 9 and price <= 850
+		and (state.money or 0) - price >= 1600 and B.offer_affix(o, "ursa_fury_swipes") then
+		local loss = 0
+		for _, aug in ipairs(o.augments) do loss = loss + math.max(0, -(aug.worth or 0)) end
+		if loss <= 300 then return price + 640 - loss, "affix" end
+	end
 	if B.wind_step(c, o, counts) and price <= fair * 1.25 then return price + 700, "wind_waker" end
-	if id == "item_cyclone" and price <= 3000 and c.round >= 10 then return price + 550, "dodge" end
+	if id == "item_cyclone" and price <= 3000
+		and (c.round >= 10 or (ursa and state.money - price >= 2000 and B.offer_affix(o, "ursa_enrage"))) then return price + 550, "dodge" end
 	if grade == 1 and p.visits > 0 and not c.spike and mult >= 0.85 and price <= fair * 1.12 then
 		if B.priority_part(c, o, counts) then return price + 180, "meta_part" end
 		if p.required[id] and state.free >= 2 and not B.is_raw_component(id) then return math.min(price, fair) * 1.12, "meta_part" end

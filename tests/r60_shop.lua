@@ -118,7 +118,11 @@ local function world()
 		"close_socket_grid", "tick_close_grid", "affix_name", "same_augment", "local_scroll", "live_affix", "prune_socket_queue"}) do
 		whole(env, "function B." .. name .. "(")
 	end
-	import(env, "\tlocal function handle_index(h)", "\tlocal function is_active_item(", "", "local M = B.AUG\n")
+	import(env, "B.AUG = B.AUG or {}", "\nend\n", "\nend\n")
+	B.kunkka_sabre, B.curse_id = no, no
+	for _, name in ipairs({"kind_score", "best_empty_socket"}) do
+		if src:find("function B." .. name .. "(", 1, true) then whole(env, "function B." .. name .. "(") end
+	end
 	import(env, "function B.check_socket_moves(t)", "\nfunction B.try_auto_socket_loose(")
 	import(env, "function B.try_auto_socket_loose(", "\nfunction B.cleanse_target(")
 
@@ -348,11 +352,12 @@ local function prepare(mode, counts, opts)
 	env.buyer = {skip = {}, crafted_items = {}}
 	B.item_set = B.item_set or B.word_set
 	for _, name in ipairs({"strict_allows", "strategy_veto", "strategy_bonus", "strategy_score", "save_ok", "strat_unsupported", "strat_can_drain", "late_fill", "adaptive_gain", "plan_gain"}) do
-		fragment("function B." .. name .. "(", "\nend\n", env, "\nend\n")
+		if src:find("function B." .. name .. "(", 1, true) then fragment("function B." .. name .. "(", "\nend\n", env, "\nend\n") end
 	end
 	if src:find("function B.route_floor(", 1, true) then
 		fragment("function B.route_floor(", "\nend\n", env, "\nend\n")
 		fragment("function B.route_profile(", "\nfunction B.strat_unsupported(", env)
+		if src:find("function B.parts_fit(", 1, true) then fragment("function B.parts_fit(", "\nend\n", env, "\nend\n") end
 		fragment("function B.save_delay(", "\nend\n", env, "\nend\n")
 		fragment("function B.finish_value(", "local function plan_shop(", env)
 	end
@@ -539,5 +544,325 @@ check("a route plan weighs what the hero lacks", function()
 	end
 	assert(score("item_octarine_core", {dry = true}) > score("item_octarine_core", {dry = false}) + 700, "mana shortage ignored")
 	assert(score("item_heart", {dry = true}) == score("item_heart", {dry = false}), "control: mana shortage raised an item without mana")
+end)
+local function never(...) return ... end
+local function clamp(x, a, b) return math.max(a, math.min(b, x)) end
+local function same_count(c, id) return c and c[id] or 0 end
+
+local function auras(opts)
+	local hero, ally = {id = "hero"}, {id = "ally", item = opts.ally}
+	local B = {AURA_FAMILY = {item_vladmir = "vladmir", item_ristuls_devotion = "vladmir", item_pipe = "pipe"}, held_relics = function() return {} end,
+		same_count = same_count, owned_boot_branch = none, current_round = function() return opts.round or 8 end,
+		TEAM = {roles = function() return opts.role or "TANK_AURA", nil, {} end}, augment_relic = none, RELIC_ROLE = {}, SURVIVAL = {item_heart = true}}
+	local env = {B = B, STATS = {read_difficulty = function() return opts.difficulty or 1 end}, os = {clock = function() return 0 end},
+		Heroes = {GetLocal = function() return hero end, GetAll = function() return opts.alone and {hero} or {hero, ally} end},
+		Entity = {IsEntity = yes, GetTeamNum = function() return 2 end}, Entities = {Contains = yes},
+		NPC = {IsIllusion = no, IsRanged = no, HasModifier = no, GetItemByIndex = function(e, slot) return slot == 0 and e.item or nil end},
+		Ability = {GetName = function(it) return it end}, __require = function() return {is_double = function() return opts.double == true end} end}
+	fragment("function B.aura_family(name)", "\nend\n", env, "\nend\n")
+	fragment("B.TEAM_AURAS = {", "B.SYNERGY_ITEMS = {", env)
+	fragment("function B.match_difficulty()", "function B.run_vector()", env)
+	return B
+end
+
+check("an ally aura of the same family is not bought again", function()
+	local B = auras({ally = "item_vladmir"})
+	local m, tag = B.team_aura_adjust("item_ristuls_devotion", 1.2, "x", true, nil, {}, {})
+	assert(m == 0 and tag == "ally_aura", "duplicate family kept value " .. tostring(m))
+	assert(auras({ally = "item_vladmir", double = true}).team_aura_adjust("item_ristuls_devotion", 1.2, "x", true, nil, {}, {}) == 1.2, "copy of a hero counted as an ally")
+	assert(auras({ally = "item_blink"}).team_aura_adjust("item_ristuls_devotion", 1.2, "x", true, nil, {}, {}) == 1.2, "control: value changed without an ally aura")
+end)
+
+check("boss debuff auras are wanted from round eight on any difficulty", function()
+	assert(auras({round = 8}).team_aura_wanted("item_assault", {attacker = true}, {}), "armour aura not wanted")
+	assert(not auras({round = 7}).team_aura_wanted("item_assault", {attacker = true}, {}), "control: wanted too early")
+	assert(not auras({round = 8, alone = true}).team_aura_wanted("item_assault", {attacker = true}, {}), "control: wanted without a team")
+	assert(not auras({round = 9, difficulty = 3}).team_aura_wanted("item_pipe", {attacker = true}, {}), "attacker takes a support aura")
+	assert(auras({round = 9, difficulty = 3}).team_aura_wanted("item_pipe", {attacker = false}, {}), "control: support does not take the aura")
+end)
+
+local function crafts(caps)
+	local B = {owned_cap_count = function() return caps or 4 end, smart_step = none, NEVER_BUY = {}, EARLY_JUNK = {}, SUPPORT_AURA = {}, count_owned = function() return 0 end,
+		same_count = same_count}
+	local env = {B = B, ACH = {is_target_relic = no}, slot_change = function() return 100, nil, nil, nil, nil, nil, 1.1, "x", true, 2 end}
+	fragment("function B.craft_option(", "\nend\n", env, "\nend\n")
+	if src:find("function B.parts_fit(", 1, true) then fragment("function B.parts_fit(", "\nend\n", env, "\nend\n") end
+	return B
+end
+
+check("a ready craft is worth more than its recipe price", function()
+	for _, entry in ipairs({{item = "item_heart", price = 3000, consumed = {"a", "b"}}, {unknown_craft = true, price = 3000}}) do
+		assert(crafts().craft_option(entry, {}, nil, {}).worth({}) > 3000 * 1.35, (entry.item or "unknown") .. " craft worth less than its price")
+	end
+	assert(crafts().craft_option({item = "item_heart", price = 0, consumed = {"a", "b"}}, {}, nil, {}).worth({}) == 1750, "control: free craft value changed")
+end)
+
+check("a full card needs room for every missing part", function()
+	local B = crafts()
+	assert(B.parts_fit, "no room check for card parts")
+	local three = {parts = {{item = "a"}, {item = "b"}, {item = "c"}, {recipe = true}}}
+	assert(not B.parts_fit(three, {free = 1, bp_free = 1, counts = {}}), "three parts fit two cells")
+	assert(B.parts_fit(three, {free = 2, bp_free = 1, counts = {}}), "control: three parts refused in three cells")
+	assert(B.parts_fit({parts = {{item = "a", owned = true}, {item = "b"}}}, {free = 0, bp_free = 0, counts = {a = 1}}), "last part refused in a full bag")
+end)
+
+local function limited(opts)
+	local B = {clamp = clamp, bp_souv = function() return opts.rank end, held_relics = function() return {} end, souvenir_fit = function() return 1 end,
+		souvenir_conflict = no, block_auto_card = function() return opts.block end, plan_index = none}
+	local env = {B = B, ACH = {souvenir_mode = no, has_souvenir = no}, S = {why_tier = "%s"}, SOUVENIR_TIER = {idol = opts.tier}, plan = function() return {confidence = 1} end,
+		TOOL_GOLD = {}, augment_worth = function() return opts.affix or 0 end}
+	local i = src:find("local TIER_GOLD = {", 1, true)
+	env.TIER_GOLD = load(src:sub(i, src:find("}", i, true)) .. " return TIER_GOLD")()
+	local make = fragment("local function lto_option(", "function B.item_set(list)", env, "return lto_option")
+	local e = make({item = "item_dark_carnival_relic_idol", price = opts.price or 3000, augments = opts.block ~= nil and {{ability = "x"}} or nil}, {}, opts.view, true)
+	return e.worth({relics = {}}), e
+end
+
+check("souvenir value follows its tier, statistics and affixes", function()
+	local s, e = limited({tier = "S", price = 5000})
+	assert(s >= 5000 * 1.45 and e.is_good_souvenir == true, "best souvenir worth " .. s)
+	assert(limited({tier = "S", price = 5000, block = true}) == -9999, "souvenir with a blocked affix kept")
+	assert(limited({tier = "S", price = 5000, block = false}) >= 7250, "control: harmless affix lowered the souvenir")
+	local view = function(wr, n) return {data = {wr = 0.5}, souvenirs = {idol = {wr = wr, n = n}}} end
+	assert(limited({tier = "C", price = 1000, view = view(0.7, 6)}) > limited({tier = "C", price = 1000}), "six proven games ignored")
+	assert(limited({tier = "S", price = 5000, view = view(0.3, 40)}) < 5000, "control: losing souvenir kept its floor")
+end)
+
+local function pair_env(hero, counts, blocked)
+	local B = {build_bias = none, wanted = no, purchase_block = function(id) return blocked and blocked[id] end, same_count = same_count,
+		owned_boot_branch = function() return "phase" end, has_finished_parent_of = no, is_raw_component = no, item_cost = function() return 2000 end,
+		SUPPORT_AURA = {}, NEVER_BUY = {}, EARLY_JUNK = {}, count_owned = function() return 0 end, plan_index = none, path_step = none, smart_step = none,
+		REMOVED_742 = {}, route_skip = no, same_item = function(a, b) return a == b end, recipe_parts = function(id) return REAL_DATA[id].parts end, is_part_of = no}
+	local env = {B = B, hero_key = function() return hero end, strip_dc = never, ITEM_DATA = REAL_DATA, plan = function() return {items = {}} end}
+	if src:find("function B.caster_pair(", 1, true) then fragment("function B.caster_pair(", "\nend\n", env, "\nend\n") end
+	fragment("function B.pair_upgrade_info(", "\nend\n", env, "\nend\n")
+	fragment("function B.phase_sub_branch(", "\nend\n", env, "\nend\n")
+	return B
+end
+
+check("a caster pairs a single sword with its magic sibling", function()
+	local got = pair_env("oracle").pair_upgrade_info("item_kaya", {item_sange = 1, item_yasha = 1})
+	assert(got == "item_kaya_and_sange", "caster pair " .. tostring(got))
+	local B = pair_env("oracle")
+	assert(B.pair_upgrade_info("item_sange", {item_yasha = 1}) == nil, "caster takes an attack pair")
+	assert(pair_env("juggernaut").pair_upgrade_info("item_sange", {item_yasha = 1}) == "item_sange_and_yasha", "control: attacker pair lost")
+end)
+
+check("a card counts as owned when a finished pair covers it", function()
+	local B = {sword_redundant = function(id) return id == "item_yasha" end, count_owned = function() return 0 end}
+	fragment("function B.already_owned(", "\nend\n", {B = B, shop = {counts = {}}}, "\nend\n")
+	assert(B.already_owned({item = "item_yasha"}), "covered sword still wanted")
+	assert(not B.already_owned({item = "item_kaya"}), "control: free sword counted as owned")
+end)
+
+local function partial(opts)
+	local o = {item = "item_heart", slot = 0, cost = 5000, mult = opts.mult or 0.9, gain = 0, parts = {{item = "a", index = 0, price = 1500, owned = opts.owned}, {item = "b", index = 1, price = 1400}, {item = "r", index = 2, price = 2100, recipe = true}}}
+	for k, v in pairs(opts.card or {}) do o[k] = v end
+	local offers = {o}
+	for i = 1, opts.pins or 0 do offers[#offers + 1] = {item = "p" .. i, slot = i, pinned = true} end
+	local B = {free_total_slots = function() return 3 end, max_items_cap = function() return 6 end, owned_cap_count = function() return 2 end,
+		is_final_shop = opts.final and yes or no, count_owned = function() return 0 end, excluded = no, item_cost = function(_, c) return c end, NEVER_BUY = {},
+		is_cap_item = yes, is_raw_component = no, part_priority = function() return 0 end, plan_allows = yes, already_owned = no, partial_useful = yes, spend_allowed = yes,
+		purchase_block = function() return opts.block end, allow_partial_aura = yes, pinned_start = no,
+		next_unowned_part = function(c) for _, p in ipairs(c.parts) do if not p.owned then return p end end end}
+	fragment("function B.card_part_counts(", "function B.send_lock_item(", {B = B})
+	fragment("function B.can_start_part(", "function B.slot_aug_worth(", {B = B, shop = {offers = offers, counts = {}, state = {free = opts.free or 2}},
+		buyer = {skip = {}, crafted_items = {}}, ITEM_DATA = {}, ui = {auto_pin = {Get = yes}}})
+	return (B.pick_partial_craft(3000))
+end
+
+check("a card is started by parts only with room, a free pin and a reason", function()
+	local core = {is_core = true, part_net = 100}
+	assert(partial({card = core}), "control: core card not started")
+	assert(not partial({card = {is_core = true, part_net = -100}}), "part without value started a card")
+	assert(not partial({card = core, pins = 3}), "card started with every pin taken")
+	assert(not partial({card = core, block = "user_ban"}), "blocked card started")
+	assert(not partial({card = core, final = true, free = 0}), "part bought in the last shop without an active slot")
+	assert(partial({mult = 0.3, card = {is_ach_relic = true}}), "wanted relic not started by parts")
+	assert(not partial({mult = 0.3}), "control: weak card started")
+end)
+
+check("reroll price is read only when its labels agree", function()
+	local B = {}
+	assert(src:find("function B.roll_price(", 1, true), "labels are not checked")
+	fragment("function B.roll_price(", "\nend\n", {B = B, upper = function(t) return t:upper() end, is_number = function(t) return t:match("^%d+$") ~= nil end, number_of = tonumber}, "\nend\n")
+	local price, left = B.roll_price({"Reroll", "Free (2)"})
+	assert(price == 0 and left == 2, "free reroll not read")
+	assert(B.roll_price({"150"}) == 150, "control: price not read")
+	assert(B.roll_price({"150", "200"}) == nil and B.roll_price({"Free (0)"}) == nil and B.roll_price({"Free", "200"}) == nil, "conflicting labels accepted")
+	assert(B.roll_price({"Reroll"}) == nil, "missing price accepted")
+end)
+
+check("reroll is not pressed after its price changed", function()
+	local shown, sent = 100, 0
+	local panel = {IsValid = yes}
+	local B = {read_reroll = function(s) s.reroll, s.reroll_ready, s.reroll_panel = shown, true, panel end, roll_enabled = yes, run_shop_script = function() sent = sent + 1 return true end}
+	fragment("function B.trigger_reroll(", "\nend\n", {B = B, gold = function() return 5000 end, shop = {specials = {reroll_panel = panel}}, Panorama = {}}, "\nend\n")
+	assert(B.trigger_reroll(1, 100) and sent == 1, "control: unchanged reroll refused")
+	shown = 250
+	assert(not B.trigger_reroll(1, 100) and sent == 1, "pressed at a new price")
+end)
+
+local function moon(opts)
+	local B = {NEVER_BUY = {}, owned_cap_count = function() return opts.cap or 6 end, max_items_cap = function() return 6 end, has_pending_upgrades = no,
+		is_final_shop = opts.final and yes or no, same_count = same_count}
+	local hero = {}
+	setmetatable(B, {__index = function() return none end})
+	local env = {B = B, gold = function() return opts.gold end, Heroes = {GetLocal = function() return hero end}, NPC = {HasModifier = function() return opts.consumed == true end},
+		ITEM_DATA = {}, ACH = {is_target_relic = no}, hero_key = function() return "sven" end, strip_dc = never, plan = function() return {items = {}} end}
+	local i = src:find('if name == "item_moon_shard" then\n\t\tlocal hero', 1, true)
+	assert(i, "no late rule for Moon Shard")
+	local j = src:find("\n\tend\n", i, true)
+	return assert(load("local name, counts, v = 'item_moon_shard', {}, nil\n" .. src:sub(i, j) .. "\tend\nreturn 1", "moon", "t", setmetatable(env, {__index = _G})))()
+end
+
+check("Moon Shard waits for a full build and spare gold", function()
+	assert(moon({gold = 9500}) == 1, "control: full build with gold refused")
+	assert(moon({gold = 8000}) == 0.25 and moon({gold = 9500, cap = 5}) == 0.25, "bought too early")
+	assert(moon({gold = 6000, final = true}) == 1 and moon({gold = 5000, final = true}) == 0.25, "last shop price limit")
+	assert(moon({gold = 20000, consumed = true}) == 0.15, "bought again after it was consumed")
+end)
+
+local function dismiss(cards, explicit)
+	local panels = {}
+	for i, card in ipairs(cards) do
+		panels[i] = {GetID = function() return "EventOption" .. (i - 1) end, IsVisible = yes, card = card, IsValid = yes, HasClass = no, GetPanelType = function() return "Panel" end}
+	end
+	local B = {}
+	local env = {B = B, each_child = function(p, fn) if p.root then for _, c in ipairs(panels) do fn(c) end elseif p.card then fn({text = p.card, GetPanelType = function() return "Label" end, HasClass = no, IsVisible = yes, GetID = function() return "" end}) end end,
+		text_of = function(p) return p.text end, upper = function(t) return t:upper() end, item_by_title = none, card_souvenir = function(p) return p.card:find("souvenir", 1, true) end}
+	fragment("function B.safe_dismiss_index(", "\nend\n", env, "\nend\n")
+	return B.safe_dismiss_index({root = true, IsValid = yes}, explicit)
+end
+
+check("a dialog with only refused souvenirs is left and not taken", function()
+	assert(dismiss({"souvenir a", "souvenir b"}, true) == -1, "refused souvenir taken")
+	assert(dismiss({"souvenir a", "Leave"}, true) == 1, "explicit leave option not used")
+	assert(dismiss({"gift a", "gift b"}) == 0, "control: harmless dialog changed")
+end)
+
+check("unknown balance after a purchase is waited for before the shop is closed", function()
+	local i = src:find('B.last_gold_src == "none" and (buyer.gold', 1, true)
+	assert(i, "missing balance is taken as zero gold")
+	local a = i
+	while src:sub(a, a) ~= "\n" do a = a - 1 end
+	local stop = src:find("\n\tbuyer.missing_balance = nil\n", a, true)
+	local code = "local t, money = ...\n" .. src:sub(a, stop) .. "\tbuyer.missing_balance = nil\nreturn 'go'"
+	local closed = 0
+	local buyer = {gold = 3000}
+	local env = {buyer = buyer, B = {last_gold_src = "none", wr_end = none}, finish_shopping = function() closed = closed + 1 end}
+	local run = assert(load(code, "balance", "t", env))
+	assert(run(0, 0) == nil and closed == 0 and buyer.gold == 3000, "closed at once")
+	assert(run(2, 0) == nil and closed == 0)
+	assert(run(2.5, 500) == "go" and buyer.missing_balance == nil, "control: found balance not used")
+	run(3, 0)
+	assert(run(5.9, 0) == nil and closed == 1 and buyer.gold == nil, "waited forever")
+	buyer.gold, env.B.last_gold_src = 3000, "label"
+	assert(run(6, 0) == "go", "control: a real zero balance waited")
+end)
+check("a charge affix goes only into an item with an active ability", function()
+	local function placed(items)
+		local w = world()
+		w.env.ITEM_DATA = REAL_DATA
+		for slot, name in ipairs(items) do w.item(slot - 1, name, 9 + slot, 2) end
+		w.affix(PRE .. "item_extra_charge", 50, 3)
+		w.affix(PRE .. "item_stat_bonus", 51, 3)
+		w.manager()
+		w.server = w.accept
+		w.run(60)
+		local host
+		for _, s in ipairs(w.sent) do if s.affix == 50 then host = s.dest_item end end
+		return host, w.count(51)
+	end
+	local host, other = placed({"item_heart"})
+	assert(host == nil, "charge affix sent into a passive item")
+	assert(other >= 1, "affix waiting behind the charge affix not placed")
+	assert(placed({"item_heart", "item_black_king_bar"}) == 11, "control: active item not chosen")
+end)
+
+check("the last shop places own loose affixes before a new scroll is bought", function()
+	local function last(pid, busy)
+		local w = world()
+		local env, B = w.env, w.B
+		w.item(0, "item_heart", 10, 2)
+		w.affix(PRE .. "item_stat_bonus", 51, pid)
+		w.manager()
+		env.shop_open = yes
+		w.now = 20
+		env.shop = {specials = {scrolls = {{index = 0, price = 300, aug = {worth = 900, fit = "ok"}}}}, state = {}}
+		B.scroll_fits, env.buyer.skip = yes, {}
+		if src:find("function B.final_loose(", 1, true) then whole(env, "function B.final_loose(") end
+		whole(env, "function B.final_step(")
+		local wait, pick = B.final_step(w.now, 1000, function(o) return "s" .. o.index end)
+		return w.count(51), wait, pick
+	end
+	local sent, wait = last(3)
+	assert(sent == 1 and wait == true, "own loose affix left outside in the last shop")
+	local foreign, _, pick = last(5)
+	assert(foreign == 0 and pick, "control: foreign affix placed or scroll refused")
+end)
+
+check("parts of every recipe variant count toward a wanted relic", function()
+	local B = {RECIPE_VARIANTS = {item_dc_apex = {item_eagle = {"item_dc_vambrace", "item_eagle", "item_recipe_dc_apex"}}}}
+	fragment("function B.relic_part_map(", "\nend\n", {B = B, ACH = {RELIC_ITEMS = {item_dc_apex = true}}, ITEM_DATA = {item_dc_apex = {parts = {"item_dc_vambrace", "item_reaver", "item_recipe_dc_apex"}}}}, "\nend\n")
+	local map = B.relic_part_map()
+	assert(map.item_reaver and #map.item_dc_vambrace == 1, "control: basic recipe lost")
+	assert(map.item_eagle and map.item_eagle[1] == "item_dc_apex", "variant part ignored")
+end)
+check("the first boots of a route plan follow the build and the offers", function()
+	local env, B = route_kit({hero = "sniper"})
+	B.pve_profiles = {sniper = {"carry", "power_treads"}}
+	if src:find("function B.opening_boot(", 1, true) then fragment("function B.opening_boot(", "\nend\n", env, "\nend\n") end
+	assert(B.opening_boot, "no choice of the first boots")
+	B.same_item = function(a, b) return a == b end
+	local view = {data = {games = 100, build_path = {{item = "item_phase_boots", share = 0.6}}}}
+	local card = {{item = "item_phase_boots", cost = 1400}}
+	assert(B.opening_boot({attack = true, view = view}, {}, card, 2000) == "item_phase_boots", "popular boots ignored")
+	assert(B.opening_boot({attack = true, view = view}, {}, card, 1000) == "item_power_treads", "control: boots without gold chosen")
+	assert(B.opening_boot({attack = true, view = view}, {}, {}, 2000) == "item_power_treads", "control: boots without an offer chosen")
+	assert(B.opening_boot({attack = false}, {dry = true}, {{item = "item_arcane_boots", cost = 1400}}, 2000) == "item_arcane_boots", "dry caster without mana boots")
+end)
+
+check("shorter cooldowns are valued by the main skill of the hero", function()
+	local _, B = route_kit({})
+	fragment("function B.strat_output(", "\nend\n", {B = B}, "\nend\n")
+	local function out(kit)
+		local m = {hp = 2000, armor = 10, incoming = 0, regen = 0, mana = 500, cycle = 0, magic = 100, aps = 1, atk = 100, group = "wave5", crits = {}, chain = 0, kit = kit or {}, range = 600, speed = 300}
+		setmetatable(m, {__index = function() return 0 end})
+		return B.strat_output(m, {crowd = true}, {cdr = 20}, 0, 1), B.strat_output(m, {crowd = true}, {}, 0, 1)
+	end
+	local fast, slow = out({ursa_earthshock = {cd = 6}, oracle_purifying_flames = {cd = 3, heal = 200}})
+	assert(fast.shock and fast.shock > slow.shock and fast.healing > slow.healing, "cooldown does not change skill output")
+	assert(out(nil).shock == nil, "control: skill output without a skill")
+end)
+
+check("Ursa takes affix cards of his skills on a route plan", function()
+	local function floor(id, cost, extra, hero, money)
+		local _, c, env, B = buy("strict", {}, {}, {hero = hero or "ursa", round = 6, money = money or 5000, route = {skill = "x", n = 1000, boots = "dc_boots_of_bearing", core = {"octarine_core"}, open = {}}})
+		if not B.route_floor then return nil end
+		if src:find("function B.offer_affix(", 1, true) then fragment("function B.offer_affix(", "\nend\n", env, "\nend\n") end
+		return (B.route_floor(offer(id, cost, extra), 100, nil, c, {counts = {}, free = 4, money = money or 5000}))
+	end
+	local swipes = {augments = {{ability = "item_dark_carnival_affix_ursa_fury_swipes_damage", worth = 300}}}
+	assert(floor("item_wraith_band", 505, swipes) == 1145, "affix card for Fury Swipes ignored")
+	assert(floor("item_wraith_band", 505) == nil and floor("item_wraith_band", 505, swipes, "sniper") == nil, "control: plain band or another hero raised")
+	assert(floor("item_cyclone", 2600, {augments = {{ability = "ursa_enrage", worth = 300}}}) == 3150, "Enrage affix card ignored")
+	assert(floor("item_cyclone", 2600, {augments = {{ability = "ursa_enrage", worth = 300}}}, "ursa", 3000) == nil, "control: last gold spent")
+end)
+
+check("the last shop starts a card by parts only into an active slot", function()
+	local function first(final, free)
+		local env, B, plan_shop = prepare("current", {}, {round = final and 13 or 11, money = 3000})
+		B.is_final_shop = final and yes or no
+		env.item_worth, env.place_purchase = function() return 4000 end, none
+		B.can_start_part, B.partial_useful, B.late_mask, B.boot_step = yes, yes, none, none
+		B.free_total_slots = function() return 3 end
+		local card = offer("item_heart", 5200, {is_core = true, mult = 1.4, worth = function() return 20000 end,
+			parts = {{item = "item_reaver", index = 0, price = 2800}, {item = "item_vitality_booster", index = 1, price = 1000}, {item = "item_recipe_heart", index = 2, price = 1400, recipe = true}}})
+		local picked = plan_shop({card}, 3000, {counts = {}, equipped = {}, free = free, bp_free = 3, real_items = 0}, {})
+		return picked[1] and picked[1].kind
+	end
+	assert(first(true, 0) == nil, "part bought without an active slot in the last shop")
+	assert(first(true, 2) == "part" and first(false, 0) == "part", "control: part refused")
 end)
 if #failed > 0 then error(table.concat(failed, "\n"), 0) end

@@ -36,7 +36,7 @@ local function plan_shop(options, money, inventory, prof)
 	local final_s, late_s = ctx.round >= 13, ctx.round >= 10
 	pcall(B.strategy_prepare, ctx, state, options, money, prof or {})
 	pcall(B.route_targets, ctx, state)
-	if prof then pcall(B.route_profile, ctx, prof) end
+	if prof then pcall(B.route_profile, ctx, prof, options, money) end
 	shop.strategy = ctx
 	local have = B.shop_coverage(ctx, state)
 	for name, count in pairs(state.counts or {}) do
@@ -122,7 +122,7 @@ local function plan_shop(options, money, inventory, prof)
 		o.gain, o.replaced, o.net = g or 0, rep, nil
 	end
 	for _, o in ipairs(options) do
-		o.order, o.replaced_then = nil, nil
+		o.order, o.replaced_then, o.part_net = nil, nil, nil
 		score(o)
 	end
 	local reserve = B.finish_reserve(ctx, options, money, final_s)
@@ -130,18 +130,21 @@ local function plan_shop(options, money, inventory, prof)
 	local part_slots_free = ((state and state.free) or 0) + ((state and state.bp_free) or 0)
 	for _, o in ipairs(options) do
 		if o.kind == nil and o.parts and o.slot ~= nil and (o.cost or 0) > money and part_slots_free > 0
-			and B.partial_useful(ctx, o, money, final_s) then
+			and (not final_s or (state.free or 0) > 0) and B.partial_useful(ctx, o, money, final_s) then
 			local mask = (state.free or 0) > 0 and B.late_mask(ctx, o, money, state.counts)
+			local _, owned = B.card_part_counts(o)
+			local relic_step = o.is_ach_relic or o.is_ach_relic_part
+			local distant = not final_s and ctx.strat and not B.save_ok(o, ctx, money)
 			local boots_step = not final_s and B.boot_step(ctx, o, state.counts)
-			local want = mask or o.pinned or o.is_core or boots_step or (ctx.strat and B.plan_rank(ctx, o) > 0)
+			local want = mask or not distant and (o.pinned or o.is_core or relic_step or boots_step or (ctx.strat and B.plan_rank(ctx, o) > 0)
 				or (o.is_upgrade and (o.mult or 0) >= 0.85)
+				or (final_s and owned > 0 and (o.mult or 0) >= 0.60)
 				or (o.mult or 0) >= 0.90
-				or (final_s and (o.mult or 0) >= 0.78 and (o.gain or 0) > 0)
+				or (final_s and (o.mult or 0) >= 0.78 and (o.gain or 0) > 0))
 			if want and (mask or o.gain > 0) and o.aug_fit ~= "curse" and not B.NEVER_BUY[o.item] and B.allow_partial_aura(o, money) then
 				local budget = boots_step and reserve and reserve.craft and money - reserve.amount or money
 				local part = mask or B.next_unowned_part and B.next_unowned_part(o, nil, budget) or nil
 				if boots_step and part and B.part_priority(part) < 0 then part = nil end
-				local _, owned = B.card_part_counts(o)
 				if part and not part.recipe and not B.NEVER_BUY[part.item] and (part.price or 0) > 0 and part.price <= money
 					and (mask or B.can_start_part(o, part, owned, B.owned_cap_count(state), B.max_items_cap(), part_slots_free,
 						money, math.max(o.cost or 0, o.parts_sum or 0), o.pinned and o.item, final_s)) then
@@ -151,7 +154,9 @@ local function plan_shop(options, money, inventory, prof)
 					end
 					local base_w = item_worth(part.item, prof or {}, 0, part.price or 0)
 					if not base_w then base_w = (part.price or 0) * 0.94 end
-					local pw = base_w * 0.92 + (o.pinned and 140 or 0)
+					local pw = base_w * 0.92 + (o.pinned and 140 or 0) + (o.is_boots_upgrade and 240 or 0)
+						+ (o.is_ach_relic and 1400 or o.is_ach_relic_part and 750 or 0)
+						+ (part.item == "item_boots" and not B.owned_boot_branch(state.counts) and 300 or 0)
 					local six = ctx.six
 					if six and six.open and six.open[part.item] and six.core[o.item] and not ctx.spike
 						and part.price <= B.item_cost(part.item, 0) * 1.12 then
@@ -161,6 +166,7 @@ local function plan_shop(options, money, inventory, prof)
 						pw = math.max(pw, part.price + 300)
 					end
 					if mask then pw = math.max(pw, part.price + 450) end
+					o.part_net = pw - eff_lambda(money, state) * part.price
 					local pin = part.item or ("row:" .. tostring(part.index))
 					local ptag = string.format("шаг->%s:%s",
 						tostring(o.item):gsub("^item_", ""), tostring(pin):gsub("^item_", ""))
@@ -203,16 +209,15 @@ local function plan_shop(options, money, inventory, prof)
 		end
 	end
 
-	if not save_target then
+	if not save_target and not final_s then
 		local cur_cap_sv = B.owned_cap_count(state)
 		local cap_sv = B.max_items_cap()
 		for _, o in ipairs(options) do
 			local ach_r_sv = ACH.is_target_relic(o.item) and o.aug_fit ~= "curse" and B.count_owned(o.item) == 0
 			local rank_sv = ctx.strat and B.plan_rank(ctx, o) or 0
 			local high_prio = rank_sv > 0 or o.is_core or (o.is_upgrade and (o.mult or 0) >= 0.95) or ((o.mult or 0) >= 1.15 and o.parts) or ach_r_sv
-			if final_s then high_prio = (o.pinned == true) end
-			local allowed_sv = ((cur_cap_sv < cap_sv) or o.is_upgrade or (not B.is_cap_item(o.item))) or (final_s and o.pinned) or ach_r_sv
-			if allowed_sv and high_prio and not TOOL_GOLD[o.item] and o.kind ~= "craft" and o.item and o.cost and o.cost > money and o.gain and o.gain > lambda * o.cost and o.aug_fit ~= "curse"
+			local allowed_sv = ((cur_cap_sv < cap_sv) or o.is_upgrade or (not B.is_cap_item(o.item))) or ach_r_sv
+			if allowed_sv and high_prio and not TOOL_GOLD[o.item] and o.kind ~= "craft" and o.kind ~= "offer" and o.item and o.cost and o.cost > money and o.gain and o.gain > lambda * o.cost and o.aug_fit ~= "curse"
 				and (not ctx.strat or B.save_ok(o, ctx, money)) then
 				local min_frac = o.parts and 0.30 or 0.58
 				if money >= o.cost * min_frac or (o.cost - money) <= 2000 or o.pinned then
@@ -227,6 +232,8 @@ local function plan_shop(options, money, inventory, prof)
 	if reserve and reserve.price > money then save_target = reserve.offer end
 	shop.save_target = save_target
 
+	local live = {}
+	for _, o in ipairs(options) do live[o] = {o.gain, o.replaced} end
 	local picked, invalid, life = {}, {}, nil
 	for _, option in ipairs(options) do
 		if option.kind == "life" and (option.cost or 0) > 0 then life = option break end
@@ -269,12 +276,14 @@ local function plan_shop(options, money, inventory, prof)
 						end
 					elseif o.kind == "part" and not final_s then
 						if not (o.part_item and B.is_part_of(o.part_item, save_target.item))
+							and not (o.is_ach_relic and not save_target.is_ach_relic)
 							and (money - o.cost) < save_target.cost * 0.65 then
 							blocked_by_save = true
 						end
 					elseif not o.is_core
 						and not o.is_ach_relic
 						and not o.is_ach_relic_part
+						and not o.is_good_souvenir
 						and not o.is_boots_upgrade
 						and not (o.is_upgrade and (o.mult or 0) >= 0.96)
 						and not (o.item and B.is_part_of(o.item, save_target.item)) then
@@ -283,7 +292,8 @@ local function plan_shop(options, money, inventory, prof)
 						end
 					end
 				end
-				if not blocked_by_save and B.spend_allowed(ctx, o, money, nil, state.counts) then
+				if not blocked_by_save and B.spend_allowed(ctx, o, money, nil, state.counts)
+					and (o.kind ~= nil or not o.parts or B.parts_fit(o, state)) then
 					local net = quality_ok(o) and (o.gain - lam * o.cost) or -9999
 					if net > 0 and not urgent and B.meta_grade(ctx, o) == 2 and o.aug_fit ~= "curse" then
 						if o.kind == "craft" and (not recipe or net > recipe.net) then recipe = o end
@@ -324,6 +334,9 @@ local function plan_shop(options, money, inventory, prof)
 			Log.Write(string.format("[Build] Финальная лавка: тратим остаток золота на %s (+%d)",
 				tostring(best_left.item or best_left.tag or "?"):gsub("^item_", ""), math.floor(best_gain or 0)))
 		end
+	end
+	for o, row in pairs(live) do
+		if not o.order then o.gain, o.replaced = row[1], row[2] end
 	end
 	return picked, money, lambda
 end

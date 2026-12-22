@@ -38,6 +38,14 @@ function B.build_mult(name, v, counts, free_slots, surv_owned, prof, fallback_co
 	if prof and not prof.attacker and not mask and (name == "item_mask_of_madness" or name == "item_morbid_mask") then
 		return 0, "banned_caster", false end
 	if B.same_count(counts, name) > 0 and not B.repeat_part(name, counts) then return 0.25, "copy", false end
+	if name == "item_moon_shard" then
+		local hero = Heroes.GetLocal()
+		if hero and NPC.HasModifier(hero, "modifier_item_moon_shard_consumed") then return 0.15, "consumed", false end
+		local full = B.owned_cap_count(nil) >= B.max_items_cap()
+		if not full or B.has_pending_upgrades({counts = counts}, v) or gold() < (B.is_final_shop() and 5500 or 9000) then
+			return 0.25, "late_only", false
+		end
+	end
 	if B.sword_redundant(name, counts) and not (route and B.brine_kaya(route, name, counts)) then return 0, "dup_sword", false end
 	local d = ITEM_DATA[name]
 	local c = B.item_cost(name, fallback_cost)

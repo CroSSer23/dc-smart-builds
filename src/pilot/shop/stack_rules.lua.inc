@@ -52,9 +52,11 @@ function B.has_finished_parent_of(name, counts)
 end
 function B.phase_sub_branch(counts)
 	if not counts or B.owned_boot_branch(counts) == "t3_done" then return nil end
+	local slippers_off = B.purchase_block("item_slippers_of_the_abyss") ~= nil
+	if slippers_off and strip_dc(hero_key()) == "snapfire" and B.owned_boot_branch(counts) == "phase" then return "sabatons" end
 	local has_mom = B.same_count(counts, "item_mask_of_madness") > 0
 	local has_arm = B.same_count(counts, "item_armlet") > 0
-	if has_mom and not has_arm then return "slippers" end
+	if has_mom and not has_arm and not slippers_off then return "slippers" end
 	if has_arm and not has_mom then return "sabatons" end
 	return nil
 end
@@ -75,6 +77,11 @@ end
 
 function B.pair_upgrade_info(name, counts, v)
 	if not (name and counts) then return nil, false, nil, 0 end
+	if B.caster_pair(name, counts) then
+		local sibling = name == "item_sange" and "item_kaya" or "item_sange"
+		if B.same_count(counts, sibling) > 0 then return "item_kaya_and_sange", true, sibling, 0 end
+		return nil, false, nil, 0
+	end
 	local is_raw = B.is_raw_component(name)
 	local self_c = B.item_cost(name, 0)
 	if is_raw and not (B.KEY_RAW_COMPONENTS and B.KEY_RAW_COMPONENTS[name]) and self_c < 650 then

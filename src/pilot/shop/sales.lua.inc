@@ -212,7 +212,8 @@ function B.try_swap_weak_slot(money, final_s, t)
 		if not aff_idx or v_mrar == 99 or not (shop.specials and shop.specials.offers) then return false end
 		if not B.extract_destination(hero, idx, gview, counts, ids) then return false end
 		for _, lto in ipairs(shop.specials.offers) do
-			if lto.item == "item_dark_carnival_socket_tool_extract" and lto.price and money >= lto.price + math.max(best_card.cost or 0, best_card.parts_sum or 0) then
+			if lto.item == "item_dark_carnival_socket_tool_extract" and lto.price and money >= lto.price + math.max(best_card.cost or 0, best_card.parts_sum or 0)
+				and B.spend_allowed(ctx, lto, money, lto.price) and B.spend_allowed(ctx, best_card, money - lto.price, math.max(best_card.cost or 0, best_card.parts_sum or 0)) then
 				if ui.auto_pin and ui.auto_pin:Get() and not best_card.pinned and best_card.slot ~= nil then
 					if B.send_lock_item(best_card.slot, best_card.item, true) then best_card.pinned = true end
 				end
