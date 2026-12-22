@@ -173,10 +173,6 @@ function rd.guard_score(hero, item, spec, t, units)
 						big = big or u.big or u.elite or (NPC.GetMinDamage(e) or 0) >= Entity.GetMaxHealth(a) * 0.08
 					end
 				end
-				if swing then
-					swings = swings + 1
-					big = big or u.big or u.elite or (NPC.GetMinDamage(e) or 0) >= Entity.GetMaxHealth(a) * 0.08
-				end
 			end
 		end
 		if (swings > 0 and (big or swings + closing >= 2 or hp < 0.75)) or closing >= 3 then

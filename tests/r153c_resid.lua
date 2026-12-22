@@ -238,7 +238,7 @@ local function satanic_env()
 	local env = {ext = {in_main_slots = yes, kisses_active = no, satanic_step = function() end, swing_note = function() end},
 		NPC = {HasModifier = no, GetItem = function() return "satanic" end, GetMana = function() return 100 end, HasState = no, IsStunned = no,
 			IsChannellingAbility = no, GetAttackRange = function() return 600 end, GetAttackRangeBonus = zero, IsRanged = yes,
-			GetHullRadius = function() return 24 end, IsAttacking = no},
+			GetHullRadius = function() return 24 end, IsAttacking = no, GetUnitName = function(n) return n end, IsBoss = no},
 		Ability = {IsCastable = yes}, Enum = {ModifierState = {}}, hp_frac = function() return 0.4 end, ui = {items = toggle(true)},
 		fight = {item_buff_active = no, largo_active = no, kk_ship_pending = no, enemies = function() return {target} end, dist = d2},
 		shared = {}, spot = {point_hazard = zero}, TAG = "dc_selfplay", clear_line = yes,
@@ -247,6 +247,7 @@ local function satanic_env()
 		attack_interval = function() return 1 end, run = {}, ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4}, set_task = function() end,
 		order = function(_, npc) orders[#orders + 1] = npc return true, nil, false end}
 	fragment("function ext.light_satanic(hero, pos, t, light)", "function ext.jam_breakout(", env)
+	fragment("function ext.swing_order(", "function ext.swing_note(", env)
 	return env, orders
 end
 

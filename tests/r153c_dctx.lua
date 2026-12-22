@@ -137,7 +137,7 @@ check("light satanic attacks only well inside the light", function()
 	local target = {npc = "enemy", x = 300, y = 0, hp = 100}
 	local env = {ext = {in_main_slots = yes, kisses_active = no, satanic_step = function() steps = steps + 1 end, swing_note = function() end},
 		NPC = {HasModifier = no, GetItem = function() return "satanic" end, GetMana = function() return 100 end, HasState = no, IsStunned = no,
-			IsChannellingAbility = no, GetAttackRange = function() return 600 end, GetAttackRangeBonus = zero, IsRanged = yes, GetHullRadius = function() return 24 end},
+			IsChannellingAbility = no, GetAttackRange = function() return 600 end, GetAttackRangeBonus = zero, IsRanged = yes, GetHullRadius = function() return 24 end, GetUnitName = function(n) return n end, IsBoss = no},
 		Ability = {IsCastable = yes}, Enum = {ModifierState = {}}, hp_frac = function() return 0.4 end, ui = {items = {Get = yes}},
 		fight = {item_buff_active = no, largo_active = no, kk_ship_pending = no, enemies = function() return {target} end, dist = d2},
 		shared = {}, spot = {point_hazard = zero}, TAG = "dc_selfplay", Entity = {IsAlive = yes, IsDormant = no}, clear_line = yes,
@@ -145,6 +145,7 @@ check("light satanic attacks only well inside the light", function()
 		attack_interval = function() return 1 end, run = {}, ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4}, set_task = function() end,
 		order = function(kind, npc) orders[#orders + 1] = npc return true, nil, false end}
 	fragment("function ext.light_satanic(hero, pos, t, light)", "function ext.jam_breakout(", env)
+	fragment("function ext.swing_order(", "function ext.swing_note(", env)
 	local light = {x = 0, y = 0, r = 305, vx = 0, vy = 0}
 	assert(env.ext.light_satanic("hero", {x = 0, y = 0}, 5, light) == true and orders[1] == "enemy" and steps == 1 and env.run.swing.target == "enemy")
 	env.run = {}

@@ -882,6 +882,25 @@ check("team guard items answer real impacts and pick the most urgent one", funct
 	assert(w.step({"crimson", "pipe"}) and w.cast[1] == "pipe", "less urgent guard used first")
 end)
 
+check("a Satanic hit on a boss waits for the wind-up like every other hit", function()
+	for _, boss in ipairs({true, false}) do
+		local orders = {}
+		local env = {ext = {in_main_slots = yes, kisses_active = no, satanic_step = no, swing_note = no}, run = {}, shared = {}, TAG = "bot", ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = ATTACK},
+			NPC = {HasModifier = function(_, m) return m == "modifier_item_satanic_unholy" end, HasState = no, IsStunned = no, IsChannellingAbility = no, IsRanged = yes, IsAttacking = no,
+				GetAttackRange = function() return 600 end, GetAttackRangeBonus = zero, GetHullRadius = function() return 24 end, GetUnitName = function(n) return n end, IsBoss = function() return boss end},
+			Enum = {ModifierState = {}}, hp_frac = function() return 0.4 end, ui = {items = {Get = yes}}, spot = {point_hazard = zero}, clear_line = yes, Vector = vec,
+			fight = {largo_active = no, kk_ship_pending = no, enemies = function() return {{npc = "mob", x = 300, y = 0, hp = 100}} end, dist = d2},
+			Entity = {IsAlive = yes, IsDormant = no, IsEntity = yes, GetAbsOrigin = function() return vec(300, 0) end},
+			attack_point = function() return 0.3 end, face_time = zero, attack_interval = function() return 1 end, set_task = no,
+			order = function(_, npc) orders[#orders + 1] = npc return true, nil, false end}
+		fragment("function ext.light_satanic(hero, pos, t, light)", "function ext.jam_breakout(", env)
+		pcall(fragment, "function ext.swing_order(", "function ext.swing_note(", env)
+		assert(env.ext.light_satanic("H", vec(0, 0), 5) == true and #orders == 1, "control: first hit not sent")
+		env.ext.light_satanic("H", vec(0, 0), 5.25)
+		assert(#orders == (boss and 1 or 2), boss and "boss hit sent again during its wind-up" or "control: lost hit on a mob not repeated")
+	end
+end)
+
 check("a guard covers a far ally once and waits while its aura lasts", function()
 	local w = guard_env()
 	local ally = {id = 2, x = 1100, y = 0, hp = 500}

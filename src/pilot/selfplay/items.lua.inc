@@ -400,28 +400,11 @@ function ext.light_satanic(hero, pos, t, light)
 		local x, y = pos.x - light.x, pos.y - light.y
 		if x * x + y * y > limit ^ 2 or (x - (light.vx or 0) * dt) ^ 2 + (y - (light.vy or 0) * dt) ^ 2 > limit ^ 2 then return false end
 	end
-	local anim, sw = run.anim, run.swing
-	local swinging = anim and t < anim.t + anim.point + 0.03
-	if not swinging and type(ZHelpers) == "table" and type(ZHelpers.get_attack_phase_left_time) == "function" then
-		local ok_zh, left = pcall(ZHelpers.get_attack_phase_left_time, hero)
-		swinging = ok_zh and type(left) == "number" and left > 0 and left < 1.5
-	end
-	if sw then
-		local st, held = sw.target, false
-		if (not anim or anim.t < sw.t) and t < (sw.release or 0) and (t < (sw.ack or (sw.release or 0) - point) or NPC.IsAttacking(hero))
-			and st and Entity.IsEntity(st) and Entity.IsAlive(st) and not Entity.IsDormant(st) then
-			local sp = Entity.GetAbsOrigin(st)
-			held = sp ~= nil and fight.dist(pos.x, pos.y, sp.x, sp.y) <= range + (NPC.GetHullRadius(st) or 24) + 95
-		end
-		if held then return active or false end
-		run.swing = nil
-	end
+	local swinging, ready = ext.attack_clock(hero, t, pos.x, pos.y, range, attack_interval(hero))
 	if swinging then return active or false end
-	if anim and t < anim.t + attack_interval(hero) - 0.05 then return false end
-	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, best.npc)
+	if not ready then return false end
+	local issued, _, redirected = ext.swing_order(hero, best.npc, t, point)
 	if issued ~= true or redirected then return false end
-	run.swing = {target = best.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, best.npc) + point + 0.05}
-	ext.swing_note(hero, best.npc, t)
 	run.focus, run.spot, run.mv = best.npc, nil, nil
 	set_task("fight", "satanic")
 	if not active then ext.satanic_step(hero, t, best) end
