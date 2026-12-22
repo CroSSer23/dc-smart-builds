@@ -181,7 +181,7 @@ function B.manage_pins(money, review)
 
 	local want_map, cands, meta, reserved = {}, {}, {}, {}
 	for _, o in ipairs(shop.offers or {}) do
-		if o.item and o.slot ~= nil then
+		if o.item and o.slot ~= nil and not o.released then
 			local owned_all, owned_real, missing_n = B.card_part_counts(o)
 			local eff_owned = math.max(owned_all, B.effective_owned_parts(o, counts))
 			local already_have = B.already_owned(o) or B.flexible_covered(ctx, o, counts)
@@ -343,7 +343,7 @@ function B.manage_pins(money, review)
 					want_unpin = false
 				end
 				local pk = string.format("slot:%d:%s:%s", math.floor(o.slot), o.item, want_pin and "1" or "0")
-				if (pass == 2 and want_pin and not o.pinned and not o.released) or (pass == 1 and want_unpin) then
+				if (pass == 2 and want_pin and not o.pinned) or (pass == 1 and want_unpin) then
 					local tries = buyer.pin_tries[pk] or 0
 					if tries < 1 then
 						buyer.pin_tries[pk] = 1

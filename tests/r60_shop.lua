@@ -542,6 +542,12 @@ check("route steps are pinned for the next visit and off-route cards are not", f
 	assert(got[1] == "item_heart+", "control: core card not pinned outside the route modes")
 end)
 
+check("cards the player unpinned take no auto-pin place", function()
+	local function core(id, mult, released) return offer(id, 5200, {is_core = true, mult = mult, released = released}) end
+	local got = pins("survival", {}, {core("item_heart", 1.5, true), core("item_shivas_guard", 1.5, true), core("item_desolator", 1.0)})
+	assert(#got == 1 and got[1] == "item_desolator+", "sent " .. table.concat(got, " "))
+end)
+
 check("the last shop does not keep cards that cannot be paid", function()
 	local core = function(extra) return offer("item_octarine_core", 5200, extra or {is_core = true, mult = 1.4}) end
 	assert(#pins("strict", {}, {core()}, {final = true}) == 0, "unaffordable card pinned in the last shop")

@@ -214,7 +214,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 		for _, lto in ipairs(shop.specials.offers) do
 			if lto.item == "item_dark_carnival_socket_tool_extract" and lto.price and money >= lto.price + math.max(best_card.cost or 0, best_card.parts_sum or 0)
 				and B.spend_allowed(ctx, lto, money, lto.price) and B.spend_allowed(ctx, best_card, money - lto.price, math.max(best_card.cost or 0, best_card.parts_sum or 0)) then
-				if ui.auto_pin and ui.auto_pin:Get() and not best_card.pinned and best_card.slot ~= nil then
+				if ui.auto_pin and ui.auto_pin:Get() and not best_card.pinned and not best_card.released and best_card.slot ~= nil then
 					if B.send_lock_item(best_card.slot, best_card.item, true) then best_card.pinned = true end
 				end
 				if lto.panel and lto.panel:IsValid() then
@@ -234,7 +234,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 		return false
 	end
 
-	if not best_card.pinned and ui.auto_pin and ui.auto_pin:Get() then
+	if not best_card.pinned and not best_card.released and ui.auto_pin and ui.auto_pin:Get() then
 		local ok_pin, pinned = pcall(B.send_lock_item, best_card.slot, best_card.item, true)
 		if not (ok_pin and pinned) then return false end
 		best_card.pinned = true

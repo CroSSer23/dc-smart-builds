@@ -159,7 +159,11 @@ check("a pin the player takes off stays off", function()
 	local off = read(32, nil)
 	assert(not off.pinned and B.locked_slots[0] == nil and not B.bot_pins.item_heart, "the pin the player took off still counts")
 	assert(off.released and read(33, nil).released, "the bot may pin the item again")
-	assert(src:find("if (pass == 2 and want_pin and not o.pinned and not o.released)", 1, true), "auto-pin ignores the player's choice")
+	local sent = {}
+	B.send_lock_item = function(_, id) sent[#sent + 1] = id return true end
+	local partial = fragment("\t\tlocal function pin_partial(offer)\n", "\t\tforce_read_shop(t, true)", {B = B, buyer = {crafted_items = {}}, shop = {}, ui = {auto_pin = {Get = yes}}, act = {item = "item_heart"}, t = 40}, "\nreturn pin_partial")
+	assert(partial({item = "item_heart", slot = 0}) and #sent == 1, "control: a partly bought card is not pinned")
+	assert(not partial(off) and #sent == 1, "a partial purchase pins the card again")
 	assert(not read(34, true).released, "control: a new pin by the player is not read")
 	B.lock_pending[0] = {item = "item_heart", want = true, until_t = 36}
 	assert(read(35, nil).pinned == true and read(35.9, nil).pinned == true, "control: a pin on its way was dropped")
