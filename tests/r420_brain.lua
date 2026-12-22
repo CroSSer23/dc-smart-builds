@@ -35,7 +35,7 @@ local function cast_env(o)
 	local casts = {}
 	local env = {rd = {save_sent = function() end}, ready = yes, has = function(b, bit) return b == bit end,
 		B_TOGGLE = 1, B_UNIT = 2, B_NO_TARGET = 4, B_POINT = 8,
-		fight = {nether_ward = no, save_protected = function(u) return o.protected == u end},
+		fight = {nether_ward = no, cast_route_ok = yes, save_protected = function(u) return o.protected == u end},
 		Ability = {GetName = function(ab) return ab end, GetBehavior = function(ab) return ab:find("enrage", 1, true) and 4 or 2 end,
 			GetCastRange = function() return 700 end,
 			CastNoTarget = function(ab) casts[#casts + 1] = ab return true end,

@@ -150,7 +150,7 @@ function fight.need_bloodstone(hero, units)
 	local x, y = origin(hero)
 	local reach = hp <= 0.35 and 750 or 520
 	for _, u in ipairs(units) do
-		if u.visible ~= false and not (u.immune or u.attack_only) and (u.hp or 1) > 0 and dist(x, y, u.x, u.y) <= reach
+		if u.visible ~= false and not (u.decoy or u.immune or u.attack_only) and (u.hp or 1) > 0 and dist(x, y, u.x, u.y) <= reach
 			and u.npc and Entity.IsAlive(u.npc) and not NPC.HasState(u.npc, INVULNERABLE) and not NPC.HasState(u.npc, OUT_OF_GAME) then
 			return true
 		end

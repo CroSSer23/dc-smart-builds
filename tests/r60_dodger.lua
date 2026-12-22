@@ -387,5 +387,223 @@ check("control: without Spectral Prowlers the ring stays closed", function()
 	assert(not o or math.abs(o.x) <= 105, "walked through bodies to " .. tostring(o and o.x))
 end)
 
+local STATE = {MODIFIER_STATE_INVULNERABLE = 8, MODIFIER_STATE_UNTARGETABLE = 21, MODIFIER_STATE_OUT_OF_GAME = 31, MODIFIER_STATE_MAGIC_IMMUNE = 9,
+	MODIFIER_STATE_SILENCED = 3, MODIFIER_STATE_MUTED = 4, MODIFIER_STATE_HEXED = 6, MODIFIER_STATE_ROOTED = 0, MODIFIER_STATE_DISARMED = 1}
+
+local function squad()
+	local w = {T = 100, casts = {}, items = {}, units = {}}
+	local function unit(id, x, y, o)
+		local u = {id = id, name = "npc_" .. id, x = x, y = y, team = 2, hp = 1000, max = 1000, states = {}, mods = {}, fx = 1, fy = 0, hero = true}
+		for k, v in pairs(o or {}) do u[k] = v end
+		w.units[#w.units + 1] = u
+		return u
+	end
+	w.unit = unit
+	local ids, n = {}, 0
+	local function index(e)
+		if not ids[e] then n = n + 1 ids[e] = n end
+		return ids[e]
+	end
+	local hero = unit("hero", 0, 0)
+	w.hero = hero
+	local env = {
+		GlobalVars = {GetFrameCount = function() return math.floor(w.T * 1000) end},
+		os = {clock = function() return w.T end, time = os.time, date = os.date},
+		GameRules = mock({GetGameTime = function() return w.T end, IsPaused = no}),
+		Engine = mock({GetLevelNameShort = function() return "dark_carnival" end}),
+		Entities = mock({Contains = yes}),
+		Entity = mock({
+			IsEntity = function(e) return type(e) == "table" end, IsNPC = function(e) return e.max ~= nil end, IsAbility = function(e) return e.item == true end,
+			IsHero = function(e) return e.hero == true end,
+			IsAlive = function(e) return (e.hp or 0) > 0 end, IsDormant = no,
+			GetIndex = index, GetTeamNum = function(e) return e.team end, IsSameTeam = function(a, b) return a.team == b.team end,
+			GetAbsOrigin = function(e) return {x = e.x, y = e.y, z = 0} end,
+			GetRotation = function(e) return {GetForward = function() return {x = e.fx, y = e.fy, z = 0} end} end,
+			GetHealth = function(e) return e.hp end, GetMaxHealth = function(e) return e.max end,
+			GetField = function(e, key) if key == "m_iCurrentCharges" then return e.charges or 0 end end,
+		}),
+		NPC = mock({
+			HasState = function(u, st) return u.states[st] == true end, HasModifier = function(u, m) return u.mods[m] == true end,
+			IsStunned = function(u) return u.stunned == true end, IsChannellingAbility = no, IsIllusion = no, IsWaitingToSpawn = no,
+			IsHero = function(u) return u.hero == true end, IsBoss = function(u) return u.boss == true end, IsAncient = no, IsVisible = yes, IsRanged = no,
+			IsRunning = function(u) return u.run == true end, IsAttacking = function(u) return u.attacking == true end,
+			GetMoveSpeed = function() return 300 end, GetHullRadius = function() return 24 end, GetMana = function() return 800 end,
+			GetMaxMana = function() return 1000 end, GetUnitName = function(u) return u.name end, GetAttackRange = function(u) return u.range or 150 end,
+			GetMinDamage = function(u) return u.dmg or 10 end, GetCastRangeBonus = function() return 0 end,
+			GetTimeToFacePosition = function() return 0 end,
+			GetItemByIndex = function(_, slot) return w.items[slot + 1] end,
+			GetItem = function(_, name) for _, it in ipairs(w.items) do if it.name == name then return it end end end,
+		}),
+		NPCs = mock({GetAll = function() return w.units end, InRadius = function(p, r)
+			local out = {}
+			for _, u in ipairs(w.units) do if (u.x - p.x) ^ 2 + (u.y - p.y) ^ 2 <= r * r then out[#out + 1] = u end end
+			return out
+		end}),
+		Heroes = mock({GetLocal = function() return hero end, GetAll = function()
+			local out = {}
+			for _, u in ipairs(w.units) do if u.hero then out[#out + 1] = u end end
+			return out
+		end}),
+		Ability = mock({
+			GetName = function(it) return it.name end, GetLevel = function() return 1 end, IsPassive = no, IsHidden = no, IsActivated = yes,
+			GetBehavior = function(it) return it.beh or 4 end, IsCastable = function(it) return w.T >= (it.ready or 0) end,
+			GetCooldown = function(it) return math.max(0, (it.ready or 0) - w.T) end, GetCastRange = function() return 900 end,
+			GetCastPoint = function() return 0 end, GetTargetTeam = function(it) return it.team or 0 end,
+			GetLevelSpecialValueFor = function(it, key) return it.special and it.special[key] or 0 end,
+			CastNoTarget = function(it) w.casts[#w.casts + 1] = it.name it.ready = w.T + 30 return true end,
+			CastTarget = function(it, target) w.casts[#w.casts + 1] = it.name .. ">" .. target.id it.ready = w.T + 30 return true end,
+		}),
+		Modifier = mock({}), Player = mock({}), Players = mock({GetLocal = function() return "player" end}),
+		Vector = function(x, y, z) return {x = x or 0, y = y or 0, z = z or 0} end, Color = function(...) return {...} end,
+		Enum = setmetatable({ModifierState = STATE, TeamType = {TEAM_ENEMY = 0, TEAM_BOTH = 1, TEAM_FRIEND = 2}}, {__index = function() return {} end}),
+	}
+	setmetatable(env, {__index = _G})
+	local at = assert(src:find("local __modules = {}", 1, true))
+	local req = assert(load(src:sub(1, at - 1) .. "\nreturn __require", "r60 saves", "t", env))()
+	w.shared, w.HAZ, w.D, w.fight = req("assets.dc_shared"), req("assets.dc_hazard"), req("assets.dc_dodger"), req("assets.dc_fight")
+	w.shared.nav_grid_ok = yes
+	function w.item(name, o)
+		local it = {item = true, name = name}
+		for k, v in pairs(o or {}) do it[k] = v end
+		w.items[#w.items + 1] = it
+		return it
+	end
+	function w.hazard(h)
+		h.id, h.t, h.dt, h.z = "h" .. #w.HAZ.active_list(), h.t or 2, h.dt or "magic", 0
+		local list = w.HAZ.active_list()
+		list[#list + 1] = h
+		return h
+	end
+	function w.wheel(x, y, ux, uy)
+		return w.hazard({layer = "lin", sh = "capsule", wheel = true, t = 3, dt = "pure", dmax = 900, x = x, y = y, vx = ux * 600, vy = uy * 600, ux = ux, uy = uy,
+			spd = 600, dist = 2500, w = 70, t0 = w.T, t_exp = w.T + 4, exact_tti = true, label = "wheel"})
+	end
+	function w.save(o) w.T = w.T + 0.1 return w.fight.reactive_defense_tick(hero, "dc_selfplay", false, o or {items = true}) end
+	return w
+end
+
+local WIND = {items = true, ally_wind = true}
+
+local function lift(o)
+	local w = squad()
+	w.item("item_wind_waker", {beh = 8, team = o.team})
+	local ally = w.unit("ally", 300, 0, o.ally)
+	for k, v in pairs(o.hero or {}) do w.hero[k] = v end
+	w.wheel(300, o.gap or 160, 0, -1)
+	if o.own then w.wheel(0, -o.own, 0, 1) end
+	w.T = w.T + 0.01
+	w.fight.reactive_defense_tick(w.hero, "dc_selfplay", false, WIND)
+	return w.casts[1], ally
+end
+
+check("Wind Waker lifts a teammate running into a wheel in time", function()
+	local lead = squad().D.cyclone_window({item = true, name = "item_wind_waker"}, true)
+	local gap = 94 + 900 * (lead - 0.01)
+	assert(lift({gap = gap, ally = {run = true, fx = 0, fy = 1}}) == "item_wind_waker>ally", "waited for the standing-still contact")
+	assert(lift({gap = gap}) == nil, "control: a standing teammate still has time")
+	gap = 94 + 600 * 0.11
+	assert(lift({gap = gap, ally = {run = true, fx = 0, fy = -1}}) == nil, "lifted a teammate outrunning the wheel")
+	assert(lift({gap = gap}) == "item_wind_waker>ally", "control: a standing teammate is lifted")
+end)
+
+check("Wind Waker stays for a hero who runs into his own wheel", function()
+	local own = 94 + 600 * 1.1
+	assert(lift({own = own, hero = {run = true, fx = 0, fy = -1}}) == nil, "spent on a teammate with an own wheel ahead")
+	assert(lift({own = own}) == "item_wind_waker>ally", "control: a far wheel does not hold the item for a standing hero")
+end)
+
+check("Wind Waker is not aimed at an untargetable teammate or by a hero who is out of the game", function()
+	assert(lift({ally = {states = {[STATE.MODIFIER_STATE_UNTARGETABLE] = true}}}) == nil, "untargetable teammate")
+	assert(lift({hero = {mods = {modifier_eul_cyclone = true}}}) == nil, "hero in the air")
+	assert(lift({team = 2}) == nil, "item that takes enemies only")
+	assert(lift({team = 1}) == "item_wind_waker>ally", "control")
+end)
+
+local function foe(w, id, x, y, o)
+	local e = w.unit(id, x, y, {team = 3, hero = false, fx = -1})
+	for k, v in pairs(o or {}) do e[k] = v end
+	return e
+end
+
+check("a pure barrier waits until the wheel is about to hit", function()
+	local w = squad()
+	w.item("item_dc_arcanists_armor")
+	w.wheel(94 + 600 * 0.9, 0, -1, 0)
+	w.save()
+	assert(#w.casts == 0, "spent 0.8 s before the hit")
+	for _ = 1, 4 do w.save() end
+	assert(w.casts[1] == "item_dc_arcanists_armor", "control: never cast")
+end)
+
+check("a second aura of the same kind is kept while the first one runs", function()
+	local w = squad()
+	w.item("item_crimson_guard", {special = {duration = 7}})
+	w.item("item_dc_vermillion_robe", {special = {duration = 7}})
+	foe(w, "bruiser", 100, 0, {attacking = true, boss = true, dmg = 200})
+	for _ = 1, 20 do w.save() end
+	assert(#w.casts == 1, "both auras spent together: " .. table.concat(w.casts, ","))
+	for _ = 1, 60 do w.save() end
+	assert(#w.casts == 2, "control: the second aura is used after the first")
+end)
+
+check("a team barrier covers a teammate anywhere in its radius", function()
+	local function run(x)
+		local w = squad()
+		w.item("item_dc_arcanists_armor", {special = {barrier_radius = 1200}})
+		w.unit("ally", x, 0)
+		w.wheel(x, 94 + 600 * 0.5, 0, -1)
+		w.save()
+		return w.casts[1]
+	end
+	assert(run(1100) == "item_dc_arcanists_armor", "teammate at 1100 ignored")
+	assert(run(1300) == nil, "control: out of radius")
+end)
+
+check("Vermillion Robe burns a pack, Crimson Guard waits for attacks", function()
+	local function run(name)
+		local w = squad()
+		w.item(name)
+		for i = 1, 3 do foe(w, "pack" .. i, 700, i * 60) end
+		w.save()
+		return w.casts[1]
+	end
+	assert(run("item_dc_vermillion_robe") == "item_dc_vermillion_robe", "pack ignored")
+	assert(run("item_crimson_guard") == nil, "control: no attack to block")
+end)
+
+local function hurt(items, x, tag)
+	local w = squad()
+	w.hero.hp = 250
+	for _, name in ipairs(items) do w.item(name) end
+	foe(w, "bruiser", x, 0)
+	w.T = w.T + 0.1
+	w.fight.reactive_defense_tick(w.hero, tag or "dc_selfplay", false, {items = true})
+	return w.casts[1]
+end
+
+check("panic leaves attack and magic auras to their own threat check", function()
+	assert(hurt({"item_crimson_guard", "item_pipe", "item_mekansm"}, 300) == "item_mekansm", "aura spent with nothing to block")
+	assert(hurt({"item_crimson_guard", "item_mekansm"}, 300, "manual") == "item_crimson_guard", "control: outside autoplay the panic cast stays")
+end)
+
+check("panic Bloodstone needs an enemy in reach", function()
+	assert(hurt({"item_bloodstone"}, 900) == nil, "spent on a far enemy")
+	assert(hurt({"item_bloodstone"}, 400) == "item_bloodstone", "control")
+end)
+
+check("a reactive cast on a teammate waits for a pending dodge", function()
+	local function run(pending)
+		local w = squad()
+		w.item("item_lotus_orb", {beh = 8})
+		w.unit("ally", 300, 0, {stunned = true})
+		foe(w, "bruiser", 500, 0)
+		w.shared.dc_dodger_pending = pending
+		w.save()
+		return w.casts[1]
+	end
+	assert(run({free_window = 0}) == nil, "cast delayed the dodge")
+	assert(run(nil) == "item_lotus_orb>ally", "control")
+end)
+
 if #failed > 0 then error(table.concat(failed, "\n")) end
 print("r60 dodger OK")
