@@ -44,17 +44,17 @@ local function astral_escape(hero,ab,hpos,pos,dist,def,tti)
 	local lo,hi=astral_limits(ab)
 	local range=Ability.GetCastRange(ab) or 0
 	if range>0 then hi=math.min(hi,range+(NPC.GetCastRangeBonus(hero) or 0)) end
-	if dist>hi then return end
+	if dist<1 or math.max(lo,dist)>hi then return end
 	if dist<lo then
 		local k=lo/dist
 		pos=Vector(hpos.x+(pos.x-hpos.x)*k,hpos.y+(pos.y-hpos.y)*k,hpos.z)
 	end
 	local delay=cp+face_time(hero,pos.x,pos.y,hpos.z or 0)+auto_latency()
 	if tti>0 and delay>=tti then return end
+	if not D.roshan_path(def,hpos.x,hpos.y,pos.x,pos.y) or not check_walkable(hpos.x,hpos.y,pos.x,pos.y,hpos.z or 0) then return end
 	local land=HAZ.eval_segment(pos.x,pos.y,pos.x,pos.y,def.gt+delay,def.ms)
 	if not land.outside_safe and land.end_danger==0 and not (land.imminent_mid or land.guarded or land.other_hit or land.wheel_hits)
-		and not D.forecast_veto(pos.x,pos.y,pos.x,pos.y,def.gt+delay,def.ms,def.hull,nil,0,0)
-		and check_walkable(hpos.x,hpos.y,pos.x,pos.y,hpos.z or 0) then return pos end
+		and not D.forecast_veto(pos.x,pos.y,pos.x,pos.y,def.gt+delay,def.ms,def.hull,nil,0,0) then return pos end
 end
 
 local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
@@ -79,6 +79,31 @@ local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
 		return true
 	end
 
+	if items_allowed and not (def.tethered or q.outside_safe or q.tracking_soon)
+		and pri and pri.wheel and pri.ux and pri.uy and not pri.predicted
+		and not (best_pt and best_pt.safe) and tti<=0.35 then
+		for _,name in ipairs({"item_blink","item_arcane_blink","item_swift_blink","item_overwhelming_blink"}) do
+			local ab=NPC.GetItem(hero,name,false)
+			if can_cast_ab(ab,mana,t) then
+				local limit=(Ability.GetCastRange(ab) or 0)-20
+				local lanes,spawns=collect_wheels(def.gt)
+				local first=math.max(420,tti*(pri.spd or 865)+def.hull+(pri.w or 70)+175)
+				for _,d in ipairs({first,first+260,first+500}) do
+					if d>limit then break end
+					local x,y=hpos.x-pri.ux*d,hpos.y-pri.uy*d
+					if D.roshan_path(def,hpos.x,hpos.y,x,y) and check_walkable(hpos.x,hpos.y,x,y,hpos.z or 0) then
+						local s=HAZ.eval_segment(x,y,x,y,def.gt,def.ms,nil,0,{look=WHEEL_HORIZON})
+						if s.end_danger==0 and not (s.outside_safe or s.imminent_mid or s.other_hit or s.guarded or s.wheel_hits)
+							and wheel_future_risk(x,y,def.gt,def.gt,def.hull,lanes,spawns)<100
+							and cast(ab,Ability.CastPosition,Vector(x,y,hpos.z)) then
+							__require("assets.dc_fight").note_blink(hero,x,y)
+							return true,"Blink"
+						end
+					end
+				end
+			end
+		end
+	end
 	if best_pt and not q.tracking_soon and tti <= 0.38 then
 		local x,y = best_pt.x,best_pt.y
 		local dist = math.sqrt((x-hpos.x)^2+(y-hpos.y)^2)
@@ -115,7 +140,7 @@ local function try_defensive_escape(hero, hpos, def, q, best_pt, items_allowed)
 						local lx,ly = hpos.x+fx*d,hpos.y+fy*d
 						local clear = check_walkable(hpos.x,hpos.y,lx,ly,hpos.z or 0)
 						local land = HAZ.eval_segment(lx,ly,lx,ly,def.gt,def.ms)
-						if clear and land.end_danger == 0 and not land.outside_safe and not land.imminent_mid
+						if clear and D.roshan_path(def,hpos.x,hpos.y,lx,ly) and land.end_danger == 0 and not land.outside_safe and not land.imminent_mid
 							and cast(ab,Ability.CastNoTarget) then return true,name end
 					end
 				end
