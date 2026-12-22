@@ -236,14 +236,9 @@ local function selfplay_on_update_body()
 			dctx.shukuchi = ui.fight:Get() and not backstage_open() and dctx.items and fight.shukuchi or nil
 			dctx.cookie_enabled = run._is_snapfire and ui.fight:Get() and not backstage_open() and spell_user_enabled or nil
 			dctx.mirana_enabled = run._is_mirana and ui.fight:Get() and not backstage_open() and spell_user_enabled or nil
-			dctx.rush_door, dctx.exit_x, dctx.exit_y = false, nil, nil
-			if (run.backstage_since or run.backstage_event) and backstage_open() and ui.objectives:Get() then
-				local door = run.arrow or run.exit_last
-				if door then
-					dctx.exit_x, dctx.exit_y = door.x, door.y
-					if (door - Entity.GetAbsOrigin(hero)):Length2D() <= 540 and hp_frac(hero) > 0.25 then dctx.rush_door = true end
-				end
-			end
+			local door = (run.backstage_since or run.backstage_event) and backstage_open() and ui.objectives:Get()
+				and (run.arrow or run.last_exit_goal or run.exit_last) or nil
+			plates.exit_dodge_ctx(dctx, hero, door, run.exit_route, t)
 			local an, sw = run.anim, run.swing
 			if an and t < an.t + an.point then
 				dctx.swing_rem = an.t + an.point - t

@@ -177,12 +177,13 @@ end)
 check("CM crosses the open door with its own depart", function()
 	local calls, walked = {}, nil
 	local through = {x = 50, y = 0}
-	local r = fragment("				if dist_exit <= 1500 and not NPC.IsStunned(hero) and plates.try_exit_push(", "			if not plate_done and stand_on_plate(hero, exit_goal, 480)", {
-		dist_exit = 250, hero = "hero", pos = {x = 0, y = 0}, exit_goal = {x = 260, y = 0}, t_now = 3, roshan_pos = nil,
-		NPC = {IsStunned = no}, run = {_is_cm = true}, carrying_crystal = no, walk_to = function(p) walked = p end,
-		plates = {try_exit_push = no, door_through_pt = function() return through end, clear_line_wide = yes,
+	local r = fragment("\t\tif route.phase == \"cross\" then", "\t\tlocal exit_wp = waypoint(pos, through_pt)", {
+		dist_exit = 250, hero = "hero", pos = {x = 0, y = 0}, through_pt = through, t_now = 3, roshan_pos = nil, shared = {},
+		route = {phase = "cross", step = 0, depth = -40}, set_task = function() end, skip_door_clip = false,
+		run = {_is_cm = true}, carrying_crystal = no, walk_to = function(p) walked = p end, move_to = function(p) walked = p end,
+		plates = {door_side_step = no, clear_line_wide = yes,
 			cm_depart = function(...) calls[#calls + 1] = {...} return true end},
-	}, "\nreturn 'fell'", "do\n")
+	}, "\nreturn 'fell'")
 	assert(r == true and #calls == 1 and calls[1][2] == through and calls[1][7] == true and walked == nil, "cm_depart not used")
 end)
 

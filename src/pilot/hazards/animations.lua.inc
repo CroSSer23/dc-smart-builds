@@ -98,7 +98,7 @@ function H.siphon_reach(hero, npc, idx, p, hpos, t)
 	end
 	if not h or h.src_ent ~= npc then
 		h = {id = key, layer = "guard", sh = "zone", t = TIER_HEAVY, dt = "magic", bkb = false, cc = false, dmax = 0,
-			src_ent = npc, source_idx = idx, guarded = true, precaution = true, exact_tti = false, t_hit = 0, label = "siphon_range"}
+			src_ent = npc, source_idx = idx, guarded = true, precaution = true, siphon_reach = true, exact_tti = false, t_hit = 0, label = "siphon_range"}
 		active[key] = h
 	end
 	h.r, h.x, h.y, h.z, h.t0, h.t_exp = healthy and 496 or 537, p.x, p.y, p.z or 0, t, t + 0.18

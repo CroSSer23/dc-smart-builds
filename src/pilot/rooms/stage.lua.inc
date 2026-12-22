@@ -215,7 +215,8 @@ local function stage_step(hero)
 			run.door_hyst = nil
 			run.spot, run.path, run.mv, run.last_move, run.stuck_dirs = nil, nil, nil, nil, nil
 			run.walk_detour, run.walk_direct = nil, nil
-			run.exit_push, run.skirt = nil, nil
+			run.exit_push, run.exit_push_ban, run.skirt, run.roshan_steer = nil, nil, nil, nil
+			run.exit_route, run.progress, run.door_side_t = nil, nil, nil
 			run.rush_commit_until, run.rush_blk_at = nil, nil
 			run.exit_min_dist, run.finale_commit_until = nil, nil
 			if plates.clear_nav_cache then plates.clear_nav_cache() end

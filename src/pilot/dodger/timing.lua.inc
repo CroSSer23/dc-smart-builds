@@ -174,6 +174,8 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 	end
 	local best, best_sc, best_t_reach = nil, -math.huge, 99
 	local outward
+	local lane_shot = ctx and ctx.exit_lane and q.primary and (q.primary.whoopie or D.lane_volley(q.primary))
+		and not (spot_sz or is_wheel or has_wheels or q.outside_safe or def.tethered or tether_anchor)
 	local compare_back = #stall_dirs>0 and not (spot_sz or has_wheels or def.tethered
 		or is_tether_break or pugna or q.spread or q.outside_safe or (ctx and ctx.rush_door))
 	for i = 1, #cands do
@@ -343,8 +345,25 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 			if ctx and ctx.exit_x and ctx.exit_y and not is_wheel then
 				local d_ex0 = math.sqrt((hx - ctx.exit_x)^2 + (hy - ctx.exit_y)^2)
 				local d_ex1 = math.sqrt((cx - ctx.exit_x)^2 + (cy - ctx.exit_y)^2)
-				local ex_k = (q.primary and q.primary.roshan) and 2 or 1
-				sc = sc + math.max(-600 * ex_k, math.min(600 * ex_k, (d_ex0 - d_ex1) * 2.2 * ex_k))
+				local gain = d_ex0 - d_ex1
+				if (ctx.exit_lane or ctx.exit_flow) and not spot_sz then
+					sc = sc + math.max(-1800, math.min(1200, gain * 4.8))
+					if (lane_shot or ctx.exit_stalled) and strictly_safe and not (q.outside_safe or def.tethered or has_wheels) and d_ex0 > 190 then
+						sc = sc + math.max(-900, math.min(1550, gain * (ctx.exit_stalled and 8 or 4)))
+						if ctx.exit_stalled and gain < 48 and dist < 125 then
+							sc = sc - 1200
+							rank = math.min(rank, 2.78)
+						end
+					end
+					if (lane_shot or ctx.exit_flow) and strictly_safe and gain < -40 then
+						rank = math.min(rank, 2.83)
+					elseif gain < -95 and strictly_safe then
+						rank = math.min(rank, 2.88)
+					end
+				else
+					local ex_k = (q.primary and q.primary.roshan) and 2 or 1
+					sc = sc + math.max(-600 * ex_k, math.min(600 * ex_k, gain * 2.2 * ex_k))
+				end
 			end
 
 			if kiting and kx and ky and not is_wheel and not spot_sz then

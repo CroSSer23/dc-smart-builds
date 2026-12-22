@@ -254,7 +254,7 @@ function plates.route_scale(t)
 		or t < (run.finale_commit_until or 0) then return 0 end
 	local left = (run.route_deadline or math.huge) - t
 	if left >= 0 and left <= 10 then return 0 end
-	return run.backstage_since and 0.48 or 1.65
+	return run.backstage_since and 0 or 1.65
 end
 
 function plates.hot_segment(a, b, goal, scale)

@@ -102,7 +102,7 @@ assert(orun.hand and math.abs(orun.hand.until_t - 52.6) < 1e-9, "backstage manua
 yield_manual, orun.in_airlock = false, nil
 
 local sent = false
-local order_text = section("local function order(kind, target, pos, ability, skip_clip)", "local function move_to(pos, attack_move)")
+local order_text = section("local function order(kind, target, pos, ability, skip_clip)", "local function move_to(pos, attack_move, skip_clip)")
 local oenv = chunk(order_text .. "\nreturn_order = order", "order", {
   hero_and_player = function() return hero, {} end, shared = {player_driving = function() return true end},
   ORDER = {DOTA_UNIT_ORDER_PICKUP_RUNE = 99, DOTA_UNIT_ORDER_ATTACK_TARGET = 4}, now = function() sent = true return 0 end,
@@ -256,8 +256,8 @@ exit_run._is_cm = true
 exit_run.interaction = {}
 assert(plates.cm_depart(hero, V(1000, 0, 0), 60, 1000, 4, false, false, nil, nil, false) == false and #cm_casts == 1)
 exit_run.interaction = nil
-local vest = section("plates.exit_bend(run, pos, exit_goal, t_now)", "local direct_safe = not at_door")
-assert(select(2, vest:gsub("plates%.cm_depart%(hero, ", "")) == 2, "vestibule bend and waypoint must try the CM hop")
+local vest = section("plates.exit_bend(route, pos, exit_goal, t_now)", "local direct_safe = dist_exit <= 1100")
+assert(select(2, vest:gsub("plates%.cm_depart%(hero, ", "")) == 3, "vestibule bend, door crossing and waypoint must try the CM hop")
 local surv = section("local flood = flood_raw or run.exit_commit_until ~= nil", "if run._is_axe and eff_d > 410")
 assert(surv:find("plates.cm_depart(hero, via, t_fl, eff_d, left - travel, left <= travel + 1.35, false, nil, units, true)", 1, true))
 assert(src:find('run._is_cm = hkl:gsub("_dc$", "") == "crystal_maiden"', 1, true))

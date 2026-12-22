@@ -84,9 +84,10 @@ local function idle() end
 local moved, walked, task
 env.ui.objectives, env.ui.items = on, {Get = no}
 env.hero, env.pos, env.exit_goal = {}, start, gate
-env.Entity, env.Enum = {GetTeamNum = idle}, {TeamType = {}}
+env.Entity, env.Enum = {GetTeamNum = idle, GetAbsOrigin = function() return env.pos end}, {TeamType = {}}
 env.Heroes = {InRadius = idle}
-env.NPC = {GetMoveSpeed = function() return 349 end, IsStunned = no, IsChannellingAbility = no}
+env.NPC = {GetMoveSpeed = function() return 349 end, IsStunned = no, IsChannellingAbility = no, HasModifier = no, IsRunning = no}
+env.Vector, env.GridNav.IsTraversable = pt, yes
 env.wants = function(which) return which == "Survive" end
 env.phase_left = function() return 0.5 end
 env.exit_spot, env.hold_spot = function() return gate end, function() return gate end
@@ -100,6 +101,7 @@ env.move_to = function(dest) moved = dest end
 env.walk_to = function(dest) walked = dest end
 env.sustain, env.stalled = no, no
 plates.clear_line_wide, plates.door_boost, plates.try_exit_push = no, no, no
+plates.door_through_pt = function(_, dest) return dest end
 plates.exit_lane_step = function(_, _, _, via) assert(via == turn) return false end
 plates.bex_exit_cover, plates.grapple_exit, plates.arc_cover = no, no, no
 plates.exit_late = function() error("deadline took over the turn") end
@@ -145,8 +147,9 @@ route = {beyond, side, gate}
 assert(bend(316.3, beyond) == side)
 env.shared.dodge_until = 316.4
 route = {start, gate}
-assert(not bend(316.5))
+assert(bend(316.5), "a short dodge dropped the corridor bend")
 env.shared.dodge_until = nil
+run.hold.bend = nil
 
 local unjam = section("function plates.exit_unjam(", "function plates.defend_exit(")
 local late = section("function plates.exit_late(", "function plates.crowded_route(")
@@ -168,10 +171,11 @@ env.learn_wall_cell, env.find_airlock = idle, idle
 plates.door_through_pt = function(_, dest) return dest end
 env.fight.enemies = function() return close end
 assert(load(push, "push", "t", env))()
-env.pos, run.exit_push = pt(gate.x - 200, gate.y), nil
+env.pos, run.exit_push, moved = pt(gate.x - 200, gate.y), nil, nil
 for _, t in ipairs({319, 319.5, 320, 320.5}) do
 	clock, env.t_now = t, t
 	assert(rush())
 end
-assert(not run.exit_push and run.exit_push_ban > 320.5)
+assert(run.exit_route.phase == "cross" and run.exit_route.step == 1 and not run.exit_push)
+assert(moved and moved ~= gate and (moved - env.pos):Length2D() < 160, "a stalled door crossing did not side-step")
 print("Straight path caching, overshoot, body block and gate timeout OK")

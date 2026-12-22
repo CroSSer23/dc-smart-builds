@@ -50,7 +50,7 @@ local function brain_env(o)
 			guard_step = function() log[#log + 1] = "guard" return o.guard == true end}),
 		set_task = function(task, why) log.task, log.why = task, why end,
 		order = function() return true end, ORDER = {}, dodge_cast = function() log[#log + 1] = "cast" end,
-		wants = no, backstage_open = no, combo_held = no, hp_frac = function() return 1 end,
+		wants = no, backstage_open = no, combo_held = no, hp_frac = function() return 1 end, plates = {exit_dodge_ctx = function() end},
 		Entity = {IsEntity = no, IsAlive = yes, GetAbsOrigin = function() return vec(0, 0) end,
 			GetHealth = function() return 1000 end, GetMaxHealth = function() return 1000 end},
 		NPC = {IsStunned = function() return o.stunned == true end, HasState = no, IsRunning = function() return o.running == true end,

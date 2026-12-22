@@ -28,21 +28,23 @@ local function waypoint(pos, goal)
 	local scale = plates.route_scale(t)
 	if stick and t < stick.until_t and (stick.goal - goal):Length2D() < 120
 		and (stick.pos - pos):Length2D() > 60 and stick.walls == run.wall_version and stick.scale == scale
-		and (plates.clear_line_wide(pos, stick.pos, 20) or clear_line(pos, stick.pos)) then
+		and stick.exit == run.backstage_since
+		and (plates.clear_line_wide(pos, stick.pos, 20) or clear_line(pos, stick.pos) or stick.native) then
 		return stick.pos
 	end
 	run.nav_stick = nil
 	if (pos - goal):Length2D() <= 900 and plates.clear_line_wide(pos, goal, 26)
 		and not plates.hot_segment(pos, goal, goal, scale) then
-		if run.backstage_since and t >= (run.exit_push_ban or 0) then
-			local dx, dy = goal.x - pos.x, goal.y - pos.y
-			local dl = math.sqrt(dx * dx + dy * dy)
-			if dl > 1 then return Vector(goal.x + dx / dl * 150, goal.y + dy / dl * 150, goal.z) end
-		end
 		return goal
 	end
 	local c = ensure_path(pos, goal, false)
 	local points = c.points
+	if (not points or #points == 0) and run.backstage_since then
+		local snapped = snap_goal_traversable(pos, goal, 480)
+		run.nav_stick = {goal = goal, pos = snapped, until_t = t + 1.8, walls = run.wall_version, scale = scale,
+			exit = run.backstage_since, native = true}
+		return snapped
+	end
 	if not points or #points == 0 then
 		local creep = creep_toward(pos, goal, 1500)
 		local creep_d = creep and (creep - pos):Length2D() or 0
@@ -51,7 +53,7 @@ local function waypoint(pos, goal)
 			local sk = pick_skirt_detour(pos, goal, run.detour_side or 1)
 			if sk and (sk - pos):Length2D() > 70 then
 				sk = plates.nudge_center(sk)
-				run.nav_stick = {goal = goal, pos = sk, until_t = t + 1.2, walls = run.wall_version, scale = scale}
+				run.nav_stick = {goal = goal, pos = sk, until_t = t + 1.2, walls = run.wall_version, scale = scale, exit = run.backstage_since}
 				return sk
 			end
 		end
@@ -88,6 +90,12 @@ local function waypoint(pos, goal)
 	if not pick and t - c.built_at >= 0.45 then
 		c = ensure_path(pos, goal, true)
 		points = c.points
+		if (not points or #points == 0) and run.backstage_since then
+			local snapped = snap_goal_traversable(pos, goal, 480)
+			run.nav_stick = {goal = goal, pos = snapped, until_t = t + 1.8, walls = run.wall_version, scale = scale,
+				exit = run.backstage_since, native = true}
+			return snapped
+		end
 		if not points or #points == 0 then return creep_toward(pos, goal, 1500) or pos end
 		pick, idx = choose(c)
 	end
@@ -101,7 +109,7 @@ local function waypoint(pos, goal)
 		and not wall_cell_blocked(run.wall_cells, grid_key(cell_of(pos.x), cell_of(pos.y)), t)
 		and plates.path_hits_walls({chosen}, t, Vector(cell_of(pos.x) * GRID + 32, cell_of(pos.y) * GRID + 32, pos.z)) then return pos end
 	run.nav_stick = {goal = goal, pos = chosen, until_t = t + (scale > 0 and 0.65 or 1.8),
-		walls = run.wall_version, scale = scale}
+		walls = run.wall_version, scale = scale, exit = run.backstage_since}
 	return chosen
 end
 
@@ -162,31 +170,28 @@ end
 function plates.door_through_pt(hero, exit_goal, sweep_step)
 	if not (hero and exit_goal) then return exit_goal end
 	local hpos = Entity.GetAbsOrigin(hero)
-	local anchor = run.safe or run.stage_start_pos or hpos
-	if (anchor - exit_goal):Length2D() < 260 then anchor = hpos end
-	local dx, dy = exit_goal.x - anchor.x, exit_goal.y - anchor.y
-	local len = math.sqrt(dx * dx + dy * dy)
-	if len < 1 then return exit_goal end
-	local ix, iy = dx / len, dy / len
+	local route = run.exit_route or plates.exit_plan(hero, exit_goal, now())
+	local ix, iy = route.ux, route.uy
 	local px, py = -iy, ix
 	local lane = ((Entity.GetIndex(hero) % 3) - 1) * 50
-	local fwd_opts = (sweep_step == 1 and {260, 200, 140})
-		or (sweep_step == 2 and {220, 160, 100})
-		or {185, 240, 120}
-	local lat_off = (sweep_step == 2 and (lane >= 0 and -85 or 85)) or lane
-	for _, fd in ipairs(fwd_opts) do
-		local cand = Vector(exit_goal.x + ix * fd + px * lat_off, exit_goal.y + iy * fd + py * lat_off, exit_goal.z)
-		if not GridNav.IsTraversable or GridNav.IsTraversable(cand) then
-			return cand
+	local step = sweep_step or 0
+	local side = lane < 0 and -1 or 1
+	local lat = ({lane, 0, 78 * side, -78 * side})[step + 1] or 0
+	if step == 1 and lane == 0 then lat = -52 end
+	local depth = route.depth or 0
+	local first = step == 0 and 195 or 285
+	local fallback
+	for _, off in ipairs({lat, 0, -lat}) do
+		for _, f in ipairs({first, 145, 85}) do
+			local fd = math.max(f, math.min(560, depth + 145))
+			local cand = Vector(exit_goal.x + ix * fd + px * off, exit_goal.y + iy * fd + py * off, exit_goal.z)
+			if not GridNav.IsTraversable or GridNav.IsTraversable(cand) then
+				fallback = fallback or cand
+				if route.phase ~= "cross" or plates.clear_line_wide(hpos, cand, 22) then return cand end
+			end
 		end
 	end
-	for _, fd in ipairs(fwd_opts) do
-		local cand = Vector(exit_goal.x + ix * fd, exit_goal.y + iy * fd, exit_goal.z)
-		if not GridNav.IsTraversable or GridNav.IsTraversable(cand) then
-			return cand
-		end
-	end
-	return exit_goal
+	return fallback or exit_goal
 end
 
 function plates.try_exit_push(pos, goal, dist, t)

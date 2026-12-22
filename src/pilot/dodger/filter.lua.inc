@@ -12,7 +12,7 @@ function D.filter_order_core(hero, kind, target, pos, diff, context)
 	local function filter_fn(hz, tti)
 		if hz.sh == "tracking" then return false end
 		if D.engage_shield(hz,context,def) then return false end
-		local want = should_dodge(hz, tti, def, diff or 3, rush_door, b_mult)
+		local want = should_dodge(hz, tti, def, diff or 3, rush_door, b_mult, context)
 		if want and hz.precaution then D.prec_hit = true end
 		return want
 	end

@@ -278,32 +278,47 @@ function plates.exit_bend(owner, pos, goal, t)
 	local r = owner.bend
 	local stale = r and (r.room ~= run.encounter or r.stage ~= run.stage_start_at or r.exit ~= run.backstage_since
 		or r.walls ~= run.wall_version or t < r.seen or t - r.seen > 0.75
-		or r.seen < (shared.dodge_until or 0) or r.seen < (shared.cog_until or 0) or r.seen < (run.manual_until or 0)
 		or (r.goal - goal):Length2D() > 64 or (pos - r.pos):Length2D() > 480)
-	if r and not stale then
+	if r and not stale and not r.native_order then
 		local p = r.path[r.index]
 		local a, b = p - r.pos, p - pos
 		stale = b:Length2D() > 78 and a.x * b.x + a.y * b.y < 0
 	end
 	if stale then owner.bend, r = nil, nil end
 	if not r then
-		if owner.retry_bend and t < owner.retry_bend and t >= owner.retry_bend - 0.65 then return end
+		if owner.retry_bend and t < owner.retry_bend and t >= owner.retry_bend - 1.4 then return end
 		local slot = owner == run and "path" or "len_path"
 		local old = run[slot]
 		local force = stale or (old and (t < old.built_at or (old.goal - goal):Length2D() > 64))
 		local c = ensure_path(pos, goal, force, slot)
 		local tail = plates.exit_tail(c, goal)
-		if not tail then return end
-		if (c.from - pos):Length2D() > 78 then
+		if tail and (c.from - pos):Length2D() > 78 then
 			c = ensure_path(pos, goal, true, slot)
 			tail = plates.exit_tail(c, goal)
-			if not tail then return end
 		end
-		r = {goal = goal, room = run.encounter, stage = run.stage_start_at, walls = run.wall_version,
-			exit = run.backstage_since, path = c.engine, index = 1, tail = tail}
+		if tail then
+			r = {goal = goal, room = run.encounter, stage = run.stage_start_at, walls = run.wall_version,
+				exit = run.backstage_since, path = c.engine, index = 1, tail = tail}
+		elseif run.encounter == "combat_1_bubble_frogs" and (goal - pos):Length2D() > 650 then
+			r = {goal = goal, room = run.encounter, stage = run.stage_start_at, walls = run.wall_version,
+				exit = run.backstage_since, native_order = true, mark = pos, last = t}
+		else
+			return
+		end
 		owner.bend = r
 	end
 	r.seen, r.pos = t, pos
+	if r.native_order then
+		local d = (goal - pos):Length2D()
+		if d <= 650 then owner.bend = nil return end
+		if (pos - r.mark):Length2D() > 60 then r.last, r.mark = t, pos end
+		if t - r.last > 1.05 then
+			owner.bend, owner.retry_bend = nil, t + 1.4
+			run.path, run.last_move = nil, nil
+			return
+		end
+		return goal, d * 1.65
+	end
 	local p = r.path[r.index]
 	while p and (p - pos):Length2D() <= 78 do
 		r.index, r.best = r.index + 1, nil
@@ -340,6 +355,111 @@ function plates.exit_tail(c, goal)
 	local tail = c.engine_length + (goal - path[#path]):Length2D()
 	local direct = (goal - c.from):Length2D()
 	if tail + (c.from - path[1]):Length2D() >= direct + math.max(130, direct * 0.08) then return tail end
+end
+
+function plates.exit_plan(hero, goal, t)
+	local pos = Entity.GetAbsOrigin(hero)
+	local r = run.exit_route
+	if not r or (goal - r.goal):Length2D() > 180 or (run.arrow and not r.arrow) then
+		local origin = run.stage_start_pos or run.safe or pos
+		if (origin - goal):Length2D() < 260 then origin = pos end
+		local dx, dy = goal.x - origin.x, goal.y - origin.y
+		local len = math.sqrt(dx * dx + dy * dy)
+		if len < 1 then dx, dy, len = 1, 0, 1 end
+		r = {goal = goal, ux = dx / len, uy = dy / len, arrow = run.arrow ~= nil, step = 0, progress = t, phase = "approach"}
+		run.exit_route = r
+		run.path, run.nav_stick, run.walk_detour, run.walk_direct, run.progress = nil, nil, nil, nil, nil
+		run.last_move, run.exit_push, run.exit_push_ban, run.in_vestibule = nil, nil, nil, nil
+	end
+	local x, y = pos.x - r.goal.x, pos.y - r.goal.y
+	local dist = math.sqrt(x * x + y * y)
+	local depth = x * r.ux + y * r.uy
+	local lateral = math.abs(x * r.uy - y * r.ux)
+	local entered = depth >= 95 and lateral < 180 and dist < 600
+	local pending = run.objectives.GetBackstage == false
+	local confirmed = run.objectives.GetBackstage == true or NPC.HasModifier(hero, PLATE)
+	local inside = (entered and confirmed)
+		or (r.phase == "inside" and depth >= 32 and dist < 1250 and (not pending or confirmed))
+		or (entered and depth >= 260 and not pending)
+	local crossing = dist <= (r.phase == "cross" and 450 or 330) or (depth > 0 and lateral < 240 and dist < 650)
+	local phase = inside and "inside" or (crossing and "cross" or "approach")
+	r.wait_inside = phase == "cross" and pending and depth >= (r.wait_inside and 400 or 465) and lateral < 200 and not run.arrow
+	local score = phase == "cross" and (-depth + 0.35 * lateral) or dist
+	if r.wait_inside or phase ~= r.phase or not r.best or score < r.best - 24 or NPC.IsStunned(hero) then
+		r.progress, r.best = t, score
+	elseif phase ~= "inside" and t - r.progress > (phase == "cross" and 0.60 or 1.25) then
+		r.step = (r.step + 1) % 4
+		r.nudge = nil
+		r.progress, r.best = t, score
+		run.path, run.nav_stick, run.walk_detour, run.walk_direct, run.last_move = nil, nil, nil, nil, nil
+		run.walk_osc, run.exit_push = nil, nil
+		if phase == "approach" then run.exit_push_ban = t + 1.0 end
+	end
+	if phase ~= r.phase then
+		r.nudge, r.step, r.progress, r.best = nil, 0, t, score
+		run.last_move, run.path, run.nav_stick, run.walk_direct, run.walk_detour = nil, nil, nil, nil, nil
+	end
+	r.phase, r.depth, r.pending = phase, depth, pending
+	run.in_vestibule = inside
+	return r
+end
+
+function plates.door_side_step(route, pos)
+	if not route.nudge then
+		local sign = route.step == 2 and -1 or 1
+		for _, side in ipairs({sign, -sign}) do
+			local p = Vector(pos.x - route.uy * side * 118, pos.y + route.ux * side * 118, pos.z)
+			local offset = math.abs((p.x - route.goal.x) * route.uy - (p.y - route.goal.y) * route.ux)
+			if offset < 195 and GridNav.IsTraversable(p) and plates.clear_line_wide(pos, p, 22) then
+				route.nudge = p
+				break
+			end
+		end
+	end
+	if route.nudge and (route.nudge - pos):Length2D() > 35 and plates.clear_line_wide(pos, route.nudge, 22) then return route.nudge end
+end
+
+local function next_exit_turn(b, p, t)
+	if not (b and b.path and b.index and b.seen and t >= b.seen and t - b.seen <= 4) then return end
+	local i = b.index
+	while i <= #b.path and (b.path[i] - p):Length2D() <= 78 do i = i + 1 end
+	if i > #b.path then return end
+	local step = b.path[i]
+	if i == b.index and b.pos and (p - b.pos):Length2D() > 110 then
+		local dx, dy = step.x - b.pos.x, step.y - b.pos.y
+		if dx * (p.x - step.x) + dy * (p.y - step.y) > 0 and b.path[i + 1] then step = b.path[i + 1] end
+	end
+	return step
+end
+
+function plates.exit_dodge_ctx(ctx, hero, door, route, t)
+	ctx.rush_door, ctx.exit_x, ctx.exit_y, ctx.exit_run, ctx.exit_roshan = false, nil, nil, false, false
+	ctx.exit_lane, ctx.exit_swarm, ctx.exit_flow, ctx.exit_stalled = false, false, false, false
+	if not door or (route and (route.phase == "inside" or route.wait_inside)) then return end
+	local p = Entity.GetAbsOrigin(hero)
+	if not p then return end
+	local dist = (door - p):Length2D()
+	local hp = hp_frac(hero)
+	local on_route = run.backstage_since ~= nil and route ~= nil and route.goal ~= nil and (door - route.goal):Length2D() < 180
+	local target = (on_route and route.phase == "approach" and next_exit_turn(route.bend, p, t)) or door
+	ctx.exit_x, ctx.exit_y = target.x, target.y
+	ctx.exit_flow = dist > 110 and on_route
+	ctx.exit_lane = dist <= 2300 and run.backstage_since ~= nil
+	ctx.exit_swarm = ctx.exit_lane and hp < 0.54
+	ctx.rush_door = run.backstage_since ~= nil and dist <= 540 and hp > 0.25
+	if not on_route then return end
+	local trail = route.dodge_progress
+	local left = (target - p):Length2D()
+	if not trail or t < trail.start or t - trail.last > 0.85 or trail.phase ~= route.phase
+		or (target.x - trail.x) ^ 2 + (target.y - trail.y) ^ 2 > 180 ^ 2 or left < trail.left - 76 then
+		route.dodge_progress = {start = t, last = t, phase = route.phase, x = target.x, y = target.y, left = left}
+	else
+		trail.last = t
+		ctx.exit_stalled = ctx.exit_flow and ctx.exit_lane and left > 190 and t - trail.start >= 0.42
+	end
+	local recent = route.roshan_at ~= nil and t >= route.roshan_at and t - route.roshan_at <= 0.32
+	ctx.exit_roshan = recent
+	ctx.exit_run = recent or dist <= 540 or (dist <= 2300 and hp > 0.38)
 end
 
 function plates.follow_exit_bend(bend, task, t)

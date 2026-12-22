@@ -105,15 +105,16 @@ function D.tick(hero, ctx)
 	if #HAZ.active_list() >= 2 then
 		samples = burst_samples
 		local lethal, hits, _, cluster = D.burst(hero, diff, hpos, def, samples)
-		if (lethal or (cluster and not rush_door and not NPC.IsChannellingAbility(hero))) and #hits > 1 then
+		if (lethal or (cluster and not rush_door and not (ctx and ctx.exit_run) and not NPC.IsChannellingAbility(hero))) and #hits > 1 then
 			urgent = {}
 			for _, hit in ipairs(hits) do urgent[hit.h] = true end
 		end
 	end
 	local function filter_fn(hz, tti)
-		if urgent and urgent[hz] and tti and tti >= 0 and tti <= 0.55 then return true end
+		if urgent and urgent[hz] and tti and tti >= 0 and tti <= 0.55
+			and not (hz.roshan and ctx and ctx.exit_run and ctx.exit_roshan) then return true end
 		if D.engage_shield(hz,ctx,def) then return false end
-		local want, why = should_dodge(hz, tti, def, diff, rush_door, b_mult)
+		local want, why = should_dodge(hz, tti, def, diff, rush_door, b_mult, ctx)
 		if not want and not tank_reason then tank_reason = why end
 		return want
 	end

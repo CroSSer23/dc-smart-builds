@@ -78,17 +78,17 @@
 				end
 			end
 			set_task("backstage")
-			if finale_phase >= 2 and direct_safe then move_to(exit_goal, false) else walk_to(exit_goal, false) end
+			if finale_phase >= 2 and direct_safe then move_to(through_pt, false, skip_door_clip) else walk_to(through_pt, false) end
 			return true
 		end
 		if ui.fight:Get() and #units > 0 then
 			local rush_pull = math.min(10.0, 5.2 + (eff_exit < 1400 and 2.2 or 0) + math.min(2.6, rush_s * 0.30))
-			combat_step(hero, units, exit_wp, rush_pull, nil, exit_goal, true)
+			combat_step(hero, units, exit_wp, rush_pull, nil, through_pt, true)
 			set_task("backstage")
 			return true
 		end
 		set_task("backstage")
-		walk_to(exit_goal, false)
+		walk_to(through_pt, false)
 		return true
 	elseif roshan_live and roshan_dist < 760 then
 		if PILOT.yielding(now()) then return true end
@@ -103,6 +103,7 @@
 		run.backstage_since = nil
 		run.rush_commit_until, run.rush_blk_at = nil, nil
 		run.in_vestibule, run.barrier_locked, run.door_hyst = nil, nil, nil
-		run.exit_push = nil
+		run.exit_route, run.finale_commit_until = nil, nil
+		run.exit_push, run.exit_push_ban, run.roshan_steer = nil, nil, nil
 		run.gate_open_at = nil
 	end

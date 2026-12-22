@@ -32,7 +32,7 @@ end
 function plates.roshan_escape_pt(pos, goal, rpos)
 	if not (pos and rpos) then return nil end
 	local rdist = (rpos - pos):Length2D()
-	if rdist >= 760 then
+	if rdist >= (goal and 920 or 760) then
 		run.roshan_steer = nil
 		return nil
 	end

@@ -64,6 +64,44 @@ function D.fire_tangents(list, hx, hy, hull, t, add)
 	end
 end
 
+function D.lane_volley(h)
+	return h and ((h.chain_frost and h.sh == "capsule") or h.bubble_lane or h.ranged_shot or h.volley or h.ability_name == "jester_arrow_barrage"
+		or h.label == "clinkz_searing_arrow_l" or h.ability_name == "ranged_clown_attack"
+		or h.ability_name == "dark_carnival_bubble_cannon" or h.label == "bubble_cannon"
+		or h.label == "ranged_tower_good_linear")
+end
+
+function D.exit_angles(add, hx, hy, hull, p, ctx)
+	if not (p and ctx and (ctx.exit_lane or ctx.exit_flow) and ctx.exit_x and ctx.exit_y) then return end
+	local beam = (p.whoopie or D.lane_volley(p) or p.flame) and p.ux and p.uy and p.x and p.y
+	local disk = ctx.exit_flow and (p.pie_size or p.landing == "pie" or p.label == "calldown_marker"
+		or p.roshan or ctx.exit_stalled or D.lane_volley(p))
+	if not (beam or disk) then return end
+	local ex, ey = ctx.exit_x - hx, ctx.exit_y - hy
+	local dist = math.sqrt(ex * ex + ey * ey)
+	if dist < 110 then return end
+	if beam then
+		local nx, ny = -p.uy, p.ux
+		local off = (hx - p.x) * nx + (hy - p.y) * ny
+		local sign = ex * p.ux + ey * p.uy >= 0 and 1 or -1
+		for _, side in ipairs({1, -1}) do
+			for _, advance in ipairs({85, 171, 275}) do
+				local f = math.min(dist, advance) * sign
+				local cut = ((p.w or p.r or 140) + hull + 48) * side - off
+				local dx, dy = nx * cut + p.ux * f, ny * cut + p.uy * f
+				if dx * dx + dy * dy < (p.flame and 580 ^ 2 or 465 ^ 2) and (ex - dx) ^ 2 + (ey - dy) ^ 2 < dist * dist then
+					add(hx + dx, hy + dy, 370)
+				end
+			end
+		end
+	else
+		local step = math.min(dist * 0.68, math.max(190, math.min(425, (p.r or 215) + hull + 44)))
+		for _, side in ipairs({-1, 1}) do
+			add(hx + (0.8 * ex - 0.6 * ey * side) * step / dist, hy + (0.8 * ey + 0.6 * ex * side) * step / dist, 270)
+		end
+	end
+end
+
 local function build_candidates(hx, hy, hull, q, ctx, spot_sz, t, tether_anchor, lanes, ms)
 	local cands = {}
 	local n = 0
@@ -89,6 +127,7 @@ local function build_candidates(hx, hy, hull, q, ctx, spot_sz, t, tether_anchor,
 	end
 
 	local pri = q.primary
+	if not (spot_sz or tether_anchor) then D.exit_angles(add, hx, hy, hull, pri, ctx) end
 	if pri and (pri.bounce or pri.burn) then
 		D.fire_tangents(HAZ.active_list(), hx, hy, hull, t, add)
 	end

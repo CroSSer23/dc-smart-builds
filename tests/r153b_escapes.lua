@@ -228,13 +228,13 @@ check("brain flags Mirana and feeds the dodger Mirana context", function()
 	local function allow() return true end
 	local env = {dctx = {}, run = {_is_mirana = true}, ui = {fight = {Get = function() return fight_on end}},
 		backstage_open = function() return open end, spell_user_enabled = allow}
-	fragment("\t\t\tdctx.mirana_enabled = ", "\n\t\t\tdctx.rush_door", env)
+	fragment("\t\t\tdctx.mirana_enabled = ", "\n\t\t\tlocal door = (run.backstage_since", env)
 	assert(env.dctx.mirana_enabled == allow, "no Mirana context")
 	open = true
-	fragment("\t\t\tdctx.mirana_enabled = ", "\n\t\t\tdctx.rush_door", env)
+	fragment("\t\t\tdctx.mirana_enabled = ", "\n\t\t\tlocal door = (run.backstage_since", env)
 	assert(env.dctx.mirana_enabled == nil, "backstage")
 	open, env.run._is_mirana = false, false
-	fragment("\t\t\tdctx.mirana_enabled = ", "\n\t\t\tdctx.rush_door", env)
+	fragment("\t\t\tdctx.mirana_enabled = ", "\n\t\t\tlocal door = (run.backstage_since", env)
 	assert(env.dctx.mirana_enabled == nil, "not Mirana")
 end)
 

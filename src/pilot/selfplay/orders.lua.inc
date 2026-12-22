@@ -119,7 +119,7 @@ local function order(kind, target, pos, ability, skip_clip)
 	return true, pos, redirected
 end
 
-local function move_to(pos, attack_move)
+local function move_to(pos, attack_move, skip_clip)
 	run.mv = nil
 	local hero = Heroes.GetLocal()
 	if not hero then return end
@@ -137,7 +137,7 @@ local function move_to(pos, attack_move)
 		if NPC.IsRunning(hero) then return end
 		if NPC.IsStunned(hero) and last.sent_t and t >= last.sent_t and t < last.sent_t + 0.45 then return end
 	end
-	local issued, actual, redirected = order(attack_move and ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, pos)
+	local issued, actual, redirected = order(attack_move and ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE or ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, pos, nil, skip_clip)
 	if issued ~= true or redirected then return end
 	ext.remember_walk(actual or pos, attack_move, t, 1.5)
 end
