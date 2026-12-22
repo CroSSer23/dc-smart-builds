@@ -49,6 +49,33 @@ function hb.wr_shackle(hero, ab, ctx, hx, hy)
 	end
 	return best
 end
+function fight.finish_windrunner(hero, ctx)
+	local ps = hb.find_ab(hero, {"windrunner_powershot_dc", "windrunner_powershot"})
+	if not ps or ctx.hp < 0.48 or not hb.ready_ok(hero, ps, ctx) or not hb.can_channel(ctx, 320) then return false end
+	local raw = hb.listed_damage(ps, {"powershot_damage", "damage"})
+	local speed, range = special(ps, {"arrow_speed"}), special(ps, {"arrow_range"})
+	local width, loss = special(ps, {"arrow_width"}), special(ps, {"damage_reduction"})
+	if speed <= 0 then speed = 3000 end
+	if range <= 0 then range = 3000 end
+	if width <= 0 then width = 125 end
+	if loss <= 0 then loss = 20 end
+	if loss > 1 then loss = loss / 100 end
+	local hx, hy = origin(hero)
+	local prep = (Ability.GetCastPoint(ps, false) or 0) + 1.0
+	local x, y, best
+	for _, u in ipairs(ctx.units) do
+		if fight.captain_prey(u) then
+			local dx, dy, eta = hb.intercept(u, hx, hy, prep, speed, range)
+			if dx and (not best or eta < best) then
+				local ahead = hb.ahead(ctx, u, hx + dx, hy + dy, width, prep, speed)
+				if hb.magic_finish(hero, u, raw * math.max(0, 1 - loss) ^ ahead, eta) then
+					x, y, best = hx + dx, hy + dy, eta
+				end
+			end
+		end
+	end
+	return x ~= nil and hb.cast_pos(ps, x, y, ctx)
+end
 function hb.windrunner(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units

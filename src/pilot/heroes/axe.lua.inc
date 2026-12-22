@@ -374,6 +374,7 @@ do
 				local hp = fight.expected_health(u, Entity.GetHealth(u.npc), t, dt)
 				if hp > 0 then
 					active[#active + 1] = u
+					if ctx.captains_only then hp = Entity.GetHealth(u.npc) + hb.barriers(u.npc) end
 					local boss = boss_unit(u)
 					local captain = u.elite or (u.name or ""):find("captain", 1, true)
 					if (captain and not boss and hp * 100 <= Entity.GetMaxHealth(u.npc) * execute)
@@ -393,6 +394,18 @@ do
 		end
 		if priority then return priority[1], priority[2], "finish" end
 		return nil, nil, nil, active, speed
+	end
+	function fight.finish_axe(hero, ctx)
+		local cull = hb.find_ab(hero, {"axe_culling_blade_dc", "axe_culling_blade"})
+		if not cull or ctx.hp < 0.38 or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_ROOTED)
+			or not has(hb.ab_beh(cull), B_POINT) or not hb.ready_ok(hero, cull, ctx) then return false end
+		local prey = {}
+		for _, u in ipairs(ctx.units) do
+			if fight.captain_prey(u) then prey[#prey + 1] = u end
+		end
+		ctx.units = prey
+		local x, y, why = cull_execute(hero, ctx, cull, hb.ab_range(hero, cull, 500), hb.radius(cull, 250), GameRules.GetGameTime())
+		return why == "execute" and hb.cast_pos(cull, x, y, ctx)
 	end
 	local function cull_landing(hero, ctx, rng, radius, active, speed)
 		if not active or #active == 0 then return end

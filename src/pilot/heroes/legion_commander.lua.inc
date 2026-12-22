@@ -189,7 +189,7 @@ function hb.lc_cluster(hero, units, radius, reach, delay)
 	for _, u in ipairs(units) do
 		if hb.lc_eligible(u) then
 			group[#group + 1] = {x = u.x + (u.vx or 0) * delay, y = u.y + (u.vy or 0) * delay, vx = 0, vy = 0, hull = 0, src = u,
-				weight = (u.name or ""):find("captain", 1, true) and 2 or 1}
+				weight = fight.captain(u) and 2 or 1}
 		end
 	end
 	if #group == 0 then return nil end
@@ -250,7 +250,7 @@ function hb.lc_arena_plan(hero, ctx, ult, t, delay)
 		if d2 <= (reach + inner) ^ 2 and fight.volley_target(u, true) and not u.hero and not hb.lc_stage_boss(u) then
 			local hp = Entity.GetHealth(u.npc)
 			if fight.expected_health(u, hp, t, delay) > 0 then
-				local major = (u.name or NPC.GetUnitName(u.npc) or ""):find("captain", 1, true)
+				local major = fight.captain(u)
 				local close = d2 <= reach_c ^ 2 and (u.x - hx) ^ 2 + (u.y - hy) ^ 2 <= reach_c ^ 2
 				if close then near = near + 1 end
 				local reward = major and captain or creep

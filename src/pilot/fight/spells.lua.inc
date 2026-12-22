@@ -91,6 +91,7 @@ function fight.cast_spell(ability, ctx)
 		or ((Ability.GetName(ability) or ""):find("^kunkka_tidal_wave") and fight.kk_wave_blocked and fight.kk_wave_blocked(hero))) then return false end
 	local ab_nm_chk = Ability.GetName(ability) or ""
 	if ctx.tag == "dc_selfplay" and (fight.managed_spell(ab_nm_chk) or fight.hold_damage(ability, ctx)) then return false end
+	if fight.ward_hold(ability, ctx) then return false end
 	if ctx.tag == "dc_selfplay" and (ab_nm_chk:match("^snapfire_firesnap_cookie") or ab_nm_chk:match("^snapfire_lil_shredder")) then return false end
 	if fight.GENERIC_BLOCK[ab_nm_chk] then return false end
 	local info = fight.spell_info(ability)

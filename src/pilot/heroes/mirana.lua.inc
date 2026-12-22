@@ -78,6 +78,65 @@ function hb.mr_leap(hero, ctx, allow, hx, hy)
 	hb.leap_owner, hb.leap_t = hero, t
 	return true, math.max(cp or 0, eta), false
 end
+function hb.mr_arrow(hero, ctx, arr, units, dmg, hx, hy)
+	local speed = special(arr, {"arrow_speed"})
+	if speed <= 0 then speed = 900 end
+	local length = special(arr, {"arrow_range"})
+	if length <= 0 then length = 3000 end
+	local radius = special(arr, {"arrow_width"})
+	if radius <= 0 then radius = 115 end
+	local prep = Ability.GetCastPoint(arr, false) or 0.50
+	local tipped = fight.has_relic(hero, "moonlit_fletching")
+	local candidates, finish, best = {}, nil, nil
+	local raw = special(arr, {"damage", "AbilityDamage"})
+	if ctx.captains_only then raw = hb.listed_damage(arr, {"damage", "AbilityDamage"})
+	elseif raw <= 0 then raw = 60 + 100 * math.min(3, Ability.GetLevel(arr) - 1) end
+	local bonus = special(arr, {"arrow_bonus_damage"})
+	if bonus <= 0 then bonus = ctx.captains_only and 0 or 180 end
+	local pierce = special(arr, {"pierce_units"}) > 0
+	for _, u in ipairs(units) do
+		local px, py, eta = hb.intercept(u, hx, hy, prep, speed, length)
+		local d = px and math.sqrt(px * px + py * py)
+		if d and d >= 1 then
+			local major = fight.elite(u)
+			local lethal = tipped and major
+				and (not ctx.captains_only or (fight.captain_prey(u) and (pierce or hb.ahead(ctx, u, hx + px, hy + py, radius, prep, speed) == 0)))
+				and hb.magic_finish(hero, u, raw + bonus * math.min(1, d / 1500), eta)
+			local c = {npc = u.npc, x = hx + px, y = hy + py, vx = 0, vy = 0, hull = u.hull or 24,
+				weight = (u.weight or 1) + (major and 2 or 0), major = major, hp = u.hp}
+			candidates[#candidates + 1] = c
+			if lethal and (not best or eta < best) then finish, best = c, eta end
+		end
+	end
+	if ctx.captains_only then return finish ~= nil and hb.cast_pos(arr, finish.x, finish.y, ctx) end
+	local x, y
+	if finish then x, y = finish.x, finish.y
+	else x, y = fight.best_line(hx, hy, candidates, radius * 2, length, 0, 0, nil) end
+	if x then
+		local dx, dy = x - hx, y - hy
+		local d = math.max(1, math.sqrt(dx * dx + dy * dy))
+		local worth, hits, first, close = false, 0, nil, math.huge
+		for _, u in ipairs(candidates) do
+			local rx, ry = u.x - hx, u.y - hy
+			if dx * rx + dy * ry > 0 and math.abs(dx * ry - dy * rx) <= (radius + u.hull * 0.5) * d then
+				hits = hits + 1
+				local along = dx * rx + dy * ry
+				if along < close then first, close = u, along end
+				if u.major or (ctx.mana >= 0.35 and u.hp > dmg) then worth = true end
+			end
+		end
+		if finish and (pierce or first == finish) then return hb.cast_pos(arr, x, y, ctx) end
+		if (pierce and (hits >= 2 or worth)) or (not pierce and first
+			and (first.major or (hits == 1 and not ctx.big and worth))) then return hb.cast_pos(arr, x, y, ctx) end
+	end
+	return false
+end
+function fight.finish_mirana(hero, ctx)
+	local arr = hb.find_ab(hero, {"mirana_arrow_dc", "mirana_arrow"})
+	if not arr or not hb.ready_ok(hero, arr, ctx) then return false end
+	local hx, hy = origin(hero)
+	return hb.mr_arrow(hero, ctx, arr, ctx.units, attack_damage(hero), hx, hy)
+end
 function hb.mirana(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = {}
@@ -123,53 +182,8 @@ function hb.mirana(hero, ctx, allow_fn)
 	if leaped then return leaped, lcp, linst end
 	local arr = hb.find_ab(hero, {"mirana_arrow_dc", "mirana_arrow"}, allow_fn)
 	if arr and hb.ready_ok(hero, arr, ctx) then
-		local speed = special(arr, {"arrow_speed"})
-		if speed <= 0 then speed = 900 end
-		local length = special(arr, {"arrow_range"})
-		if length <= 0 then length = 3000 end
-		local radius = special(arr, {"arrow_width"})
-		if radius <= 0 then radius = 115 end
-		local prep = Ability.GetCastPoint(arr, false) or 0.50
-		local tipped = fight.has_relic(hero, "moonlit_fletching")
-		local candidates, finish, best = {}, nil, nil
-		local raw = special(arr, {"damage", "AbilityDamage"})
-		if raw <= 0 then raw = 60 + 100 * math.min(3, Ability.GetLevel(arr) - 1) end
-		local bonus = special(arr, {"arrow_bonus_damage"})
-		if bonus <= 0 then bonus = 180 end
-		for _, u in ipairs(units) do
-			local px, py, eta = hb.intercept(u, hx, hy, prep, speed, length)
-			local d = px and math.sqrt(px * px + py * py)
-			if d and d >= 1 then
-				local major = fight.elite(u)
-				local lethal = tipped and (u.big or (u.name or ""):find("captain", 1, true))
-					and hb.magic_finish(hero, u, raw + bonus * math.min(1, d / 1500), eta)
-				local c = {npc = u.npc, x = hx + px, y = hy + py, vx = 0, vy = 0, hull = u.hull or 24,
-					weight = (u.weight or 1) + (major and 2 or 0), major = major, hp = u.hp}
-				candidates[#candidates + 1] = c
-				if lethal and (not best or eta < best) then finish, best = c, eta end
-			end
-		end
-		local pierce = special(arr, {"pierce_units"}) > 0
-		local x, y
-		if finish then x, y = finish.x, finish.y
-		else x, y = fight.best_line(hx, hy, candidates, radius * 2, length, 0, 0, nil) end
-		if x then
-			local dx, dy = x - hx, y - hy
-			local d = math.max(1, math.sqrt(dx * dx + dy * dy))
-			local worth, hits, first, close = false, 0, nil, math.huge
-			for _, u in ipairs(candidates) do
-				local rx, ry = u.x - hx, u.y - hy
-				if dx * rx + dy * ry > 0 and math.abs(dx * ry - dy * rx) <= (radius + u.hull * 0.5) * d then
-					hits = hits + 1
-					local along = dx * rx + dy * ry
-					if along < close then first, close = u, along end
-					if u.major or (ctx.mana >= 0.35 and u.hp > dmg) then worth = true end
-				end
-			end
-			if finish and (pierce or first == finish) then return hb.cast_pos(arr, x, y, ctx) end
-			if (pierce and (hits >= 2 or worth)) or (not pierce and first
-				and (first.major or (hits == 1 and not ctx.big and worth))) then return hb.cast_pos(arr, x, y, ctx) end
-		end
+		local ok, cp, inst = hb.mr_arrow(hero, ctx, arr, units, dmg, hx, hy)
+		if ok then return ok, cp, inst end
 	end
 	local star = hb.find_ab(hero, {"mirana_starfall_dc", "mirana_starfall"}, allow_fn)
 	if star and hb.ready_ok(hero, star, ctx) then
