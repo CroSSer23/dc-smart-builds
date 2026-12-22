@@ -346,6 +346,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 end
 
 function ext.swing_order(hero, npc, t, point, units)
+	if fight.kk_ship_pending(hero, TAG) then return false end
 	if units and run.cleave and not shared.dc_dodger_pending and t >= (shared.dodge_until or 0)
 		and fight.cast_tide(hero, npc, units, TAG, spell_user_enabled, point, false) then return true, nil, false end
 	return order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc)

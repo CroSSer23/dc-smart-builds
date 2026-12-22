@@ -84,7 +84,8 @@
 
 	if hp < 0.85 and not (is_rooted or exit_rush or fight.brawl or run.in_airlock or run.backstage_since
 		or run.survive_boss or spot.active or shared.dc_spotlight_active or type(door_left) == "number")
-		and (left == nil or left > 12) and not NPC.HasModifier(hero, PLATE) then
+		and (left == nil or left > 12) and not NPC.HasModifier(hero, PLATE)
+		and not (hp >= 0.45 and run.hw_arc and run.hw_arc.hero == hero and t >= run.hw_arc.last and t - run.hw_arc.last < 0.3) then
 		local tight = trapped or evade or pinched or (run.flee_lock and t < run.flee_lock.t)
 		if plates.grab_nearby_rune(hero, tight and 95 or 185, {regen = true, near = close_u}) then return true end
 	end
@@ -155,6 +156,25 @@
 	if shield then
 		target, run.focus = shield, shield.npc
 		if not (evade or pinched) and spot.ward_shot(hero, units, pos, range, t, ready, point) then return true end
+	end
+	if run._is_hoodwink and hp >= 0.45 and not (swinging or exit_rush or door_left or goal or run.guard_zone or run.minigame
+		or fight.brawl or trapped or is_rooted or shield or (target and target.prio_destroy)
+		or (Enum.ModifierState.MODIFIER_STATE_TETHERED and NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED))
+		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or run.survive_boss)
+		and t >= (shared.dodge_until or 0) and not NPC.IsStunned(hero) then
+		local dest = spot.caltrops_step(hero, units, pos, t)
+		if dest then
+			run.swing = nil
+			set_task("kite")
+			local last = run.last_move
+			if not (last and last.pos and last.attack == false and (last.pos - dest):Length2D() < 55
+				and t < (last.sent_t or 0) + 0.16) then move_to(dest, false) end
+			if not run.hw_log or t >= run.hw_log or t < run.hw_log - 1 then
+				run.hw_log = t + 0.65
+				log(string.format("HW Scurry path=%.0f near=%.0f", run.hw_arc.path, nearest and fight.dist(hx, hy, nearest.x, nearest.y) or -1))
+			end
+			return true
+		end
 	end
 	if not (trapped or is_rooted or exit_rush or shield) and hp > 0.42 and fight.aw_rune_spawn_t and t >= fight.aw_rune_spawn_t and t - fight.aw_rune_spawn_t < 7
 		and plates.grab_nearby_rune(hero, kiting_now and 240 or 560, {in_spot = spot.active, avoid_mobs = true}) then return true end
