@@ -190,7 +190,7 @@ function PILOT.unit_stat(npc, t)
 	local elite = false
 	for _, m in ipairs(NPC.GetModifiers(npc) or {}) do
 		local nm = Modifier.GetName(m) or ""
-		if nm:sub(1, #PILOT.ELITE) == PILOT.ELITE then elite = true break end
+		if nm == "modifier_dark_carnival_elite" or nm:sub(1, #PILOT.ELITE) == PILOT.ELITE then elite = true break end
 	end
 	if not PILOT.stat[key] then PILOT.stat_n = PILOT.stat_n + 1 end
 	s = {
