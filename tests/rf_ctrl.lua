@@ -145,5 +145,20 @@ check("an infest that is only ready does not count as an infest about to burst",
 	assert(bursts(base .. "_ally") == 1, "negative: the infest on an ally is not a hazard")
 end)
 
+check("the hit list of a report starts over when the game clock does", function()
+	local B = boot()
+	local source = B.unit({name = "npc_x", idx = 5, x = 1, y = 1, team = 3})
+	local function hit(at)
+		B.T.now = at
+		B.H.tick(B.hero)
+		B.H.on_entity_hurt({target = B.hero, source = source, ability = {name = "frog_emerge"}, damage = 100})
+		return #B.shared.hazard_hits
+	end
+	assert(hit(900) == 1 and hit(901) == 2, "negative: two hits of one game are not kept")
+	B.H.reset()
+	assert(#B.shared.hazard_hits == 2, "negative: the list was gone before the report after the game")
+	assert(hit(50) == 1 and B.shared.hazard_hits[1].time == 50, "hits of the previous game stayed in the list")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("rf ctrl OK")

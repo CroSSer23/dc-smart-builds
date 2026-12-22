@@ -464,7 +464,7 @@ function H.on_entity_hurt(data)
 		H.cov_add(name, not lead and "unseen" or (lead < 0.10 and "late" or "seen"))
 	end
 	local ring = shared.hazard_hits
-	if not ring then ring = {}; shared.hazard_hits = ring end
+	if not ring or (#ring > 0 and ring[#ring].time > t) then ring = {}; shared.hazard_hits = ring end
 	if #ring >= 24 then table.remove(ring, 1) end
 	local dd = shared.dc_dodger_native_active and __require("assets.dc_dodger")
 	ring[#ring + 1] = {time = t, spell = name, damage = data.damage, lead = lead,
