@@ -262,6 +262,48 @@ check("a foreign reward affix taken out of an own item is placed again", functio
 	end
 end)
 
+check("an affix taken out right after it landed is placed again, the second time too", function()
+	local function out(w)
+		w.rows[w.inv[0]][1].m_hAffix = -1
+		local gear = w.inv[0].gear[1]
+		gear.cls.EmptySocket, gear.kids = true, {}
+	end
+	for _, wait in ipairs({0.6, 2, 5}) do
+		local w = world()
+		w.item(0, "item_blade_mail", 10, 2)
+		w.affix(TONKO, 50, 3)
+		w.manager()
+		w.server = w.accept
+		w.run(0.5)
+		assert(w.count(50) == 1, "control: first placement " .. w.count(50))
+		out(w)
+		w.run(60)
+		assert(w.count(50) == 2, "taken out at once: sends " .. w.count(50))
+		out(w)
+		local sent = w.count(50)
+		while w.count(50) == sent and w.now < 200 do w.run(0.14) end
+		w.run(wait)
+		out(w)
+		w.run(60)
+		assert(w.count(50) == 4, "taken out " .. wait .. " s after the new placement: sends " .. w.count(50))
+		w.run(120)
+		assert(w.count(50) == 4, "control: a landed affix was sent again " .. w.count(50))
+	end
+end)
+
+check("a manager that has not caught up with a landed affix does not trigger a second placement", function()
+	local w = world()
+	local mail = w.item(0, "item_blade_mail", 10, 2)
+	local a = w.affix(TONKO, 50, 3)
+	w.manager()
+	w.server, w.lag = w.accept, true
+	w.run(9)
+	assert(w.count(50) == 1, "sent while the manager lags " .. w.count(50))
+	w.rows[mail][1].m_hAffix = a
+	w.run(60)
+	assert(w.count(50) == 1, "sent after the manager caught up " .. w.count(50))
+end)
+
 check("a socketed affix is never sent again", function()
 	for _, pid in ipairs({3, 5}) do
 		for _, mode in ipairs({"stay", "blind", "moved", "gone"}) do

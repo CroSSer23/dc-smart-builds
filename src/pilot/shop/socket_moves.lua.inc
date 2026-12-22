@@ -81,6 +81,10 @@ function B.check_socket_moves(t)
 			B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = os.clock() + 300
 		end
 		B.prune_socket_queue(hero, move.idx, affix)
+		if move.idx and B.seen_affixes then
+			B.release_extracted(t, B.seen_affixes)
+			B.loose_rescan_at = math.min(B.loose_rescan_at or t, t + 1)
+		end
 		Log.Write(string.format("[Build] Socket %d confirmed on %s", move.index, Ability.GetName(move.item)))
 	elseif state == "left" then
 		B.prune_socket_queue(hero, move.idx, affix)
