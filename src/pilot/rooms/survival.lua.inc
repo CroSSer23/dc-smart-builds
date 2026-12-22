@@ -106,7 +106,8 @@
 			if bend and not follow_bend then run.hold.bend = nil end
 			if ui.fight:Get() and cw >= 4 and eff_d > 600
 				and ((not free_wave and (flood or left <= travel + buf + 4)) or (retreat_hint and hp_now < 0.43))
-				and not (run.in_airlock or fight.brawl or run.survive_boss or carrying_crystal(hero) or run.swing)
+				and not (run.guard_zone or run.minigame or run.dialog or run.interaction or run.in_airlock
+					or fight.brawl or run.survive_boss or carrying_crystal(hero) or run.swing)
 				and t_fl >= (run.next_order or 0) then
 				local via = bend or waypoint(pos, hold) or hold
 				if plates.arc_cover(hero, units, t_fl, left - travel, hp_now, false) or plates.bex_exit_cover(hero, units, via, t_fl, left - travel, hp_now)
