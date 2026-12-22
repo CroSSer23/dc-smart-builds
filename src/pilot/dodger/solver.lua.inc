@@ -7,11 +7,6 @@ local NAV = __require("assets.dc_nav")
 
 local TIER_CHIP, TIER_HEAVY, TIER_LETHAL = HAZ.TIER_CHIP, HAZ.TIER_HEAVY, HAZ.TIER_LETHAL
 
-local cfg = {
-	show_preview = true,
-}
-D.cfg = cfg
-
 D.state = "idle"
 D.active = false
 D.pending = nil

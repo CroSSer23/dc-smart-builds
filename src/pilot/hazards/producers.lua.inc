@@ -1,3 +1,8 @@
+function H.weight(h)
+	local w=h.t==TIER_LETHAL and 3 or (h.t==TIER_HEAVY and 1.8 or 0.9)
+	return h.cc and math.max(w,2.2) or w
+end
+
 H.BACKSTROKE="dark_carnival_tidehunter_automaton_backstroke"
 H.leaps={}
 

@@ -55,10 +55,6 @@ function D.tick(hero, ctx)
 		end
 	end
 	local def = hero_defenses(hero)
-	if D.prec_free_until and def.gt < D.prec_free_until
-		and ((tonumber(ctx and ctx.swing_rem) or 0) > 0 or (NPC.IsAttacking and NPC.IsAttacking(hero))) then
-		D.prec_free_until = math.max(D.prec_free_until, def.gt + 1.5)
-	end
 	if D.commit and D.commit.obs_gt then
 		local c=D.commit
 		if def.gt<c.obs_gt or def.gt-c.obs_gt>0.60 or c.hero~=hero or c.stage~=(ctx and ctx.encounter or shared.run_stage) then
@@ -122,7 +118,6 @@ function D.tick(hero, ctx)
 	local function filter_fn(hz, tti)
 		if urgent and urgent[hz] and tti and tti >= 0 and tti <= 0.55
 			and not (hz.roshan and ctx and ctx.exit_run and ctx.exit_roshan) then return true end
-		if D.engage_shield(hz,ctx,def) then return false end
 		local want, why = should_dodge(hz, tti, def, diff, rush_door, b_mult, ctx)
 		if not want and not tank_reason then tank_reason = why end
 		return want

@@ -4,7 +4,7 @@ local shared = __require("assets.dc_shared")
 local M = {live = false, mode_at = 0, in_mode = false}
 
 local function live()
-	return M.live and not shared.hazard_off
+	return M.live
 end
 
 local function stop()
@@ -21,7 +21,7 @@ function M.OnUpdate()
 		M.mode_at = tc + 0.4
 		M.in_mode = Engine.IsInGame() and Engine.GetLevelNameShort() == "camp"
 	end
-	local hero = M.in_mode and not shared.hazard_off and Heroes.GetLocal()
+	local hero = M.in_mode and Heroes.GetLocal()
 	if not hero or not Entities.Contains(hero) then return stop() end
 	if tc - (shared.boss_active_at or -99) > 1 then shared.boss_active_name = nil end
 	M.live = true

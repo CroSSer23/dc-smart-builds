@@ -49,7 +49,7 @@ function D.wheel_turn(hero,p,def,filter,lanes,spawns,blocks,lag,ux,uy)
 						local sc=o.score+math.min(s.wheel_gap or 40,late.wheel_gap or 40)*4-math.abs(k)*6-future*0.21
 						if future<1800 and (not best or sc>score) then
 							score=sc
-							best={x=o.x,y=o.y,z=p.z,safe=true,t_reach=o.dt,waypoint=true,
+							best={x=o.x,y=o.y,z=p.z,safe=true,t_reach=o.dt,
 								continuation={x=x,y=y,z=p.z,ft=ft,expires=at+lag+0.23}}
 						end
 					end
@@ -91,7 +91,7 @@ function D.follow_wheel(hero,p,def,filter,c)
 		local dt=leg(p.x,p.y,c.x,c.y,t,face_time(hero,c.x,c.y,p.z),true)
 		if dt and leg(c.x,c.y,goal.x,goal.y,t+dt,goal.ft)
 			and leg(c.x,c.y,goal.x,goal.y,t+dt+lag,goal.ft) then
-			return {x=c.x,y=c.y,z=p.z,t_reach=dt,safe=true,continuation=goal,waypoint=true}
+			return {x=c.x,y=c.y,z=p.z,t_reach=dt,safe=true,continuation=goal}
 		end
 	end
 end
@@ -135,7 +135,7 @@ function D.primal_gap(hero,p,def,h,filter,blocks,ux,uy)
 						local seg=HAZ.eval_segment(p.x,p.y,x,y,def.gt,def.ms,others,turn,WHEEL_ORDER)
 						if seg.end_danger==0 and not (seg.outside_safe or seg.imminent_mid or seg.guarded or seg.other_hit) then
 							local extent=math.min(d,math.sqrt((x-fx)^2+(y-fy)^2))
-							score,best=val,{x=x,y=y,z=p.z,t_reach=travel,safe=extent>h.r+def.hull+32,primal_step=true}
+							score,best=val,{x=x,y=y,z=p.z,t_reach=travel,safe=extent>h.r+def.hull+32}
 							break
 						end
 					end

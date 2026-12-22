@@ -1,15 +1,3 @@
-local function remaining_delay(turn, lag, t, hero)
-	local c = D.commit
-	if not c or not c.sent or not c.wheel_sent or not c.progress or (hero and c.hero~=hero) or not c.hero
-		or t<c.wheel_sent or t-c.wheel_sent>0.75 or not NPC.IsRunning(c.hero) then return turn,lag end
-	local p = Entity.GetAbsOrigin(c.hero)
-	local dx,dy = c.x-p.x,c.y-p.y
-	local fx,fy = hero_forward(c.hero)
-	if not fx or dx*fx+dy*fy < 0.92*math.sqrt(dx*dx+dy*dy) then return turn,lag end
-	local elapsed = t-c.wheel_sent
-	return math.max(0,turn-elapsed),math.min(lag,math.max(0.06,turn+lag-elapsed))
-end
-
 local function volley_window(q)
 	if q.primary and q.primary.wheel then
         return math.min(WHEEL_HORIZON,math.max(HAZ.WHEEL_LOOK,(q.min_tti or 0)+0.96))

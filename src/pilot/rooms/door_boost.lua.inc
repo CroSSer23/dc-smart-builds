@@ -1,7 +1,6 @@
 function plates.blink_safe(dest, t)
 	if shared.dc_dodger_pending or shared.dc_spotlight_active or t < (run.hazard_hold or 0) then return false end
 	if not plates.grid_ok(dest.x, dest.y, dest.z) or (shared.blocked_at and shared.blocked_at(dest.x, dest.y, t)) then return false end
-	if shared.hazard_off then return true end
 	local hz = __require("assets.dc_hazard")
 	local function imminent(h, time)
 		return h.sh ~= "tracking" and time <= 0.60

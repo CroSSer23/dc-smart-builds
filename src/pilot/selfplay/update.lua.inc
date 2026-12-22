@@ -298,7 +298,6 @@ local function selfplay_on_update_body()
 			if not dctx then dctx = {} run._dctx = dctx end
 			local sb = shared.stage_boss
 			dctx.is_boss = sb ~= nil and Entity.IsEntity(sb) and Entity.IsAlive(sb)
-			dctx.attack_shields = ui.fight:Get() and not run.survive_boss and (wants("DefeatBoss") or (run.encounter or ""):find("sven_automaton", 1, true) ~= nil)
 			dctx.items = ui.items:Get()
 			dctx.stop_field = run._is_cm and fight.cm_cancel or nil
 			dctx.cm_mode = run._is_cm and fight.cm_field_mode or nil

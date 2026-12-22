@@ -35,9 +35,6 @@ local function update_moving_units(t)
 					suppress = not m.ground_since or spd2<100^2 or math.abs((p.z or 0)-hero_z)>38
 						or t-m.ground_since < (spd2>=300^2 and 0.085 or 0.22)
 				end
-				if sp.move_min and spd2 < (sp.move_min * sp.move_min) then
-					suppress = true
-				end
 				if suppress then
 					local falling=m.airborne
 					if falling and t<falling.t_exp and t>=falling.t0 then
@@ -170,7 +167,6 @@ local function clear_marks()
 end
 
 function H.tick(hero)
-	if shared.hazard_off then return end
 	if not (hero and Entity.IsEntity(hero)) then return end
 	if GameRules and GameRules.IsPaused and GameRules.IsPaused() then return end
 	hero_ref = hero

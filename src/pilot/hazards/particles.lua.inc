@@ -71,7 +71,7 @@ function H.on_particle_update_ent(data)
 				local ok_p, p = pcall(Entity.GetAbsOrigin, data.entity)
 				if ok_p and p then
 					hz.x, hz.y, hz.z = p.x, p.y, p.z
-					if hz.sh == "spotlight_arena" then hz.ax, hz.ay, hz.az = p.x, p.y, p.z end
+					if hz.sh == "spotlight_arena" then hz.ax, hz.ay = p.x, p.y end
 				end
 			end
 			if hz.sh == "cone" then hz.fx, hz.fy = ent_forward(data.entity) end
