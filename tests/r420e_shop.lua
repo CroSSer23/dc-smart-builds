@@ -262,5 +262,223 @@ check("item 13: route_skip rejects off-role parts, keeps wanted ones, Trident gu
 	assert(not src:find("B.eats_reserved(", 1, true) and not src:find("B.dual_blocks_trident(", 1, true), "Trident reservation guards remain")
 end)
 
+local function spare_env(ids, locks)
+	local hero, part, parent = {id = "hero"}, {id = "part"}, {id = "parent"}
+	local names = {[part] = "item_ogre_axe", [parent] = "item_black_king_bar"}
+	local env = {orders = 0}
+	local buyer = {visit = 1}
+	local B = {spare_part = yes, same_item = function(a, b) return a == b end, extract_locks = locks,
+		read_grid = function() return {cells = {{slot = 3, sockets = {{index = 0, empty = true}}}}} end,
+		AUG = {read_affix_manager = function() return {}, {}, {[41] = 1}, ids end}, game_mode = none}
+	env.B, env.buyer, env.ui, env.shop = B, buyer, {sell_weak = toggle(true)}, {}
+	env.Heroes = {GetLocal = function() return hero end}
+	env.Players = {GetLocal = yes}
+	env.Entity = {IsEntity = yes, IsAlive = yes, GetIndex = function(e) return e == part and 41 or 7 end, GetOwner = function(e) return e.owner end}
+	env.Entities, env.Abilities = {Contains = yes}, {GetAll = function() return {} end}
+	env.NPC = {GetItemByIndex = function(_, i) return i == 0 and parent or i == 3 and part or nil end}
+	env.Ability = {GetName = function(e) return names[e] end}
+	env.Enum, env.Vector, env.Log = {}, zero, LOG
+	env.Player = {PrepareUnitOrders = function() env.orders = env.orders + 1 return true end}
+	fragment("function B.sell_spare_part(", "function B.can_start_part(", env)
+	buyer.direct_parts = {[41] = {hero = hero, item = part, idx = 41, name = "item_ogre_axe", parent = "item_black_king_bar", visit = 1}}
+	return env
+end
+
+check("item 11: spare part is kept while the affix manager still sees an affix or an extract lock", function()
+	local env = spare_env({[41] = {[0] = 77}})
+	assert(not env.B.sell_spare_part(1) and env.orders == 0, "sold a part whose affix the grid had not drawn yet")
+	env = spare_env({}, {[41] = {item_idx = 41, aff_idx = 5}})
+	assert(not env.B.sell_spare_part(1) and env.orders == 0, "sold a part held by an extract lock")
+	env = spare_env({})
+	assert(env.B.sell_spare_part(1) and env.orders == 1, "control: empty spare part not sold")
+end)
+
+check("item 11: spare_part keeps a target relic part and manual pins", function()
+	local relic = false
+	local B = {same_count = function(c, id) return c[id] or 0 end, wanted = no, target_relic = function() return relic end,
+		target_relic_part = no, same_item = function(a, b) return a == b end, is_part_of = function(a, b) return b == "item_bkb2" end}
+	local env = {B = B, shop = {picked = {}}, plan = function() return {items = {}} end}
+	fragment("function B.spare_part(", "function B.sell_spare_part(", env)
+	local row = {name = "item_ogre_axe", parent = "item_black_king_bar"}
+	local c = {six = {slots = {}}}
+	local counts = {item_ogre_axe = 1, item_black_king_bar = 1}
+	assert(B.spare_part(row, c, counts, {}) == true, "control: spare part not sellable")
+	relic = true
+	assert(B.spare_part(row, c, counts, {}) == false, "sold a target relic part")
+	relic = false
+	assert(B.spare_part(row, c, counts, {{item = "item_bkb2", manual_pin = true}}) == false, "sold a part of a manual pin")
+	env.shop.picked = {{live = {item = "item_bkb2"}}}
+	assert(B.spare_part(row, c, counts, {}) == false, "sold a part of a picked live card")
+end)
+
+local function swap_env(o)
+	local items = o.items
+	local costs = o.costs
+	local env = {orders = 0, clicks = 0}
+	local buyer = {skip = {}, visit = 1}
+	local shop = {state = {free = 0}, counts = {}, offers = o.offers, specials = {crafts = o.crafts or {}, offers = o.lto or {}}, strategy = {}}
+	local B = {is_late_shop = no, max_items_cap = function() return 6 end, owned_cap_count = function() return 6 end, free_total_slots = zero,
+		plan_allows = yes, route_blocked = no, NEVER_BUY = {}, EARLY_JUNK = {}, count_owned = zero, target_relic = no,
+		owned_boot_branch = none, item_cost = function(id, price) return costs[id] or price end, purchase_block = no, excluded = no,
+		all_parts_buyable = yes, card_part_counts = function() return 0, 0, 1, 1 end, next_unowned_part = function(c) return c.parts[1] end,
+		AUG = {read_affix_manager = function() return {}, {}, o.counts, o.ids end}, game_mode = none,
+		read_grid = function() return {cells = o.cells} end, current_round = function() return 9 end, is_cap_item = yes,
+		is_part_of = no, plan_keep = no, is_wrong_boot_sibling = no, has_finished_parent_of = none, is_raw_component = yes,
+		run_shop_script = function() env.clicks = env.clicks + 1 return true end, BUY_ROW_JS = "", send_lock_item = yes, orb_on = no}
+	env.B, env.buyer, env.shop = B, buyer, shop
+	env.ui = {sell_weak = toggle(true)}
+	env.hero_key = function() return "axe" end
+	env.ITEM_DATA = {}
+	env.Heroes = {GetLocal = function() return "hero" end}
+	env.Players = {GetLocal = yes}
+	env.Entity = {IsEntity = yes, IsAlive = yes, GetIndex = function(e) return e.idx end}
+	env.NPC = {GetItemByIndex = function(_, i) return items[i] end}
+	env.Ability = {GetName = function(e) return e.name end}
+	env.Item = {GetCost = function(e) return costs[e.name] end}
+	env.Enum, env.Vector, env.Log = {}, zero, LOG
+	env.affix_set = function() return {} end
+	env.Player = {PrepareUnitOrders = function() env.orders = env.orders + 1 return true end}
+	if src:find("function B.extract_destination(", 1, true) then fragment("function B.extract_destination(", "function B.extract_step(", env) end
+	fragment("function B.try_swap_weak_slot(", "function build.OnUnitInventoryUpdated(", env)
+	return env
+end
+
+check("item 10: final shop swaps a 2600g raw item for a 4200g card at mult 1.0", function()
+	local function make()
+		return swap_env({items = {[0] = {name = "item_victim", idx = 17}}, costs = {item_victim = 2600, item_card = 4200},
+			offers = {{item = "item_card", slot = 1, cost = 4200, mult = 1.0, parts = {{item = "item_part"}}}},
+			cells = {{slot = 0, sockets = {{index = 0, empty = true}}}}, counts = {[17] = 1}, ids = {}})
+	end
+	local env = make()
+	assert(env.B.try_swap_weak_slot(5000, true, 10) == true and env.orders == 1 and env.buyer.sale.nm == "item_victim", "final swap not made")
+	env = make()
+	assert(not env.B.try_swap_weak_slot(5000, false, 10) and env.orders == 0, "negative: non-final shop swapped below 6500")
+	env = make()
+	env.shop.specials.crafts = {{item = "item_x", cost = 100}}
+	assert(not env.B.try_swap_weak_slot(5000, true, 10) and env.orders == 0, "negative: swapped while a craft was ready")
+end)
+
+check("item 10: a valuable affix is extracted before the sale, never sold without a safe extraction", function()
+	local function make(lto)
+		return swap_env({items = {[0] = {name = "item_victim", idx = 17}, [2] = {name = "item_dest", idx = 30}},
+			costs = {item_victim = 900, item_card = 5300, item_dest = 5000},
+			offers = {{item = "item_card", slot = 1, cost = 5300, mult = 1.2, parts = {{item = "item_part"}}}},
+			cells = {{slot = 0, sockets = {{index = 0, empty = false, rarity = 4}}}, {slot = 2, sockets = {{index = 0, empty = true}}}},
+			counts = {[17] = 1, [30] = 1}, ids = {[17] = {[0] = 555}}, lto = lto})
+	end
+	local env = make({{item = "item_dark_carnival_socket_tool_extract", price = 300, panel = {IsValid = yes}}})
+	assert(env.B.try_swap_weak_slot(9500, false, 10) == true and env.orders == 0 and env.clicks == 1, "Extract Tool not bought first")
+	assert(env.buyer.tool_job and env.buyer.tool_job.extract_slot == 0 and env.buyer.tool_job.aff_idx == 555, "extract job not set")
+	assert(env.B.extract_locks[17] and env.B.extract_locks[17].aff_idx == 555, "extract lock not set")
+	env = make({})
+	assert(not env.B.try_swap_weak_slot(9500, false, 10) and env.orders == 0, "negative: sold an item with a valuable affix")
+end)
+
+local function tool_env(manager, sockets, rarity_paid)
+	local host = {}
+	local B = {AUG = {read_affix_manager = manager, curse_id = function(r) return type(r) == "string" and r:find("curse", 1, true) ~= nil end,
+		classify = function(_, raw) return (raw or ""):find("extra_charge", 1, true) and "extra_charge" or ((raw or ""):find("curse", 1, true) and "curse" or "other") end},
+		game_mode = none, keep_score = zero, block_auto_affix = no, is_other_hero_ability = no, owned_cap_count = function() return 6 end,
+		is_final_shop = no, tool_revision = 1}
+	local env = {B = B, ui = {cleanse = toggle(true)}, buyer = {cleanse_paid = rarity_paid},
+		Heroes = {GetLocal = function() return "hero" end}, NPC = {GetItemByIndex = function(_, i) return i == 0 and host or nil end},
+		Entities = {Contains = yes}, Ability = {GetName = function() return "item_blink" end}, Entity = {GetIndex = function() return 7 end},
+		augment_worth = function() return 100, false, false end,
+		read_grid = function() return {cells = {{slot = 0, sockets = sockets}}} end}
+	fragment("function B.cleanse_target(state)", "function B.prepare_tool(pick)", env)
+	return B
+end
+
+check("item 19: socket tools use affix-manager ids, special floor, S-tier boost and copy/upgrade constants", function()
+	local function mgr() return {[7] = {[0] = "item_dark_carnival_affix_extra_charge"}}, {}, {[7] = 2}, {[7] = {[0] = 900}} end
+	local B = tool_env(mgr, {{index = 0, empty = false, rarity = 3, ability = ""}, {index = 1, empty = true}})
+	local v = B.socket_value("item_dark_carnival_socket_tool_duplicate", {}, {}, {})
+	assert(math.abs(v - 2525 * 1.15 * 1.35) < 0.01, "duplicate value " .. tostring(v))
+	v = B.socket_value("item_dark_carnival_socket_tool_upgrade", {}, {}, {})
+	assert(math.abs(v - 2198 * 1.15 * 1.35) < 0.01, "upgrade value " .. tostring(v))
+	B = tool_env(mgr, {{index = 0, empty = false, rarity = 8, ability = ""}, {index = 1, empty = true}})
+	assert(B.socket_value("item_dark_carnival_socket_tool_upgrade", {}, {}, {}) == 0, "negative: upgraded a rarity 8 affix")
+	local function cursed() return {[7] = {[0] = "item_dark_carnival_affix_curse_x"}}, {}, {[7] = 2}, {[7] = {[0] = 900}} end
+	B = tool_env(cursed, {{index = 0, empty = false, rarity = 3, ability = ""}, {index = 1, empty = true}})
+	assert(B.socket_value("item_dark_carnival_socket_tool_duplicate", {}, {}, {}) == 0, "negative: duplicated a curse")
+end)
+
+check("item 20: cleanser target and click are keyed by the affix id", function()
+	local id = 901
+	local function mgr() return {[7] = {[1] = "item_dark_carnival_affix_curse_item_gold_cost"}}, {}, {[7] = 2}, {[7] = {[1] = id}} end
+	local panel = {IsValid = yes, IsVisible = yes}
+	local B = tool_env(mgr, {{index = 0, empty = true}, {index = 1, empty = false, rarity = -1, panel = panel}}, {[900] = true})
+	local job = B.cleanse_target({})
+	assert(job and job.key == 901 and job.affix == 901 and job.index == 1 and job.priority == 5, "new curse in a paid socket not targeted")
+	assert(B.tool_panel(job) == panel, "cleanser click not found")
+	id = 902
+	assert(B.tool_panel(job) == nil, "negative: clicked after the curse id changed")
+	id = 901
+	B = tool_env(mgr, {}, {[901] = true})
+	assert(B.cleanse_target({}) == nil, "negative: paid curse targeted again")
+end)
+
+check("item 18: room profile feeds pressure, dry and the hero role into souvenir fit", function()
+	local B = {current_round = function() return 6 end}
+	local env = {B = B, Heroes = {GetLocal = function() return "hero" end}, Entity = {GetIndex = function() return 5 end}}
+	fragment("function B.room_profile(prof)", "function build.OnEntityHurt(", env)
+	local prof = {}
+	B.room = {idx = 5, stage = "combat_6", n = 10, low = 0, dry = 3, deaths = 0, peak = 0.2}
+	B.room_profile(prof)
+	assert(prof.dry == true and prof.pressure == false, "dry room not detected")
+	B.room.deaths = 1
+	B.room_profile(prof)
+	assert(prof.pressure == true, "death not counted as pressure")
+	B.room.stage = "combat_2"
+	B.room_profile(prof)
+	assert(prof.pressure == false and prof.dry == false, "negative: stale room used")
+	assert(src:find("\tB.room_profile(prof)\n\tfor _, entry in ipairs(specials.crafts", 1, true), "shop plan does not read the room profile")
+	local hk = "axe"
+	local SB = {skip_souvenir = no, held_relics = function() return {} end, kunkka_sabre = no, RELIC_ROLE = {},
+		run_vector = function() return {} end, current_round = function() return 5 end}
+	local senv = {B = SB, Heroes = {GetLocal = function() return "hero" end}, Hero = {GetPrimaryAttribute = function() return 2 end},
+		ATTRIBUTE = {[0] = "str", [1] = "agi", [2] = "int"}, hero_key = function() return hk end, strip_dc = function(s) return s end}
+	fragment("B.pve_profiles = {", "function B.shop_mode()", senv)
+	fragment("function B.souvenir_fit(key, prof)", "\nend\n", senv, "\nend\n")
+	assert(SB.souvenir_fit("old_pebble", {attacker = false}) == 1.08, "frontline hero role ignored")
+	hk = "lina"
+	assert(SB.souvenir_fit("old_pebble", {attacker = false}) == 0.90, "negative: ranged hero given the frontline fit")
+end)
+
+local function panel(id, o)
+	o = o or {}
+	local p = {children = o.children or {}, text = o.text, relic = o.relic, classes = o.classes or {}}
+	function p:GetID() return id end
+	function p:IsVisible() return true end
+	function p:IsValid() return true end
+	function p:GetPanelType() return o.type or "Panel" end
+	function p:HasClass(c) return self.classes[c] == true end
+	return p
+end
+
+check("item 2: Crumpy never reads a trade or upgrade card as a souvenir pick", function()
+	local function each_child(p, fn)
+		for _, c in ipairs(p.children) do
+			if fn(c) ~= false then each_child(c, fn) end
+		end
+	end
+	local B = {room_profile = none, souvenir_fit = function() return 1 end, bp_souv = none, kunkka_sabre = no, block_auto_card = no}
+	local env = {B = B, each_child = each_child, text_of = function(p) return p.text end, upper = string.upper,
+		stats_view = function() return {} end, hero_profile = function() return {} end, ACH = {souvenir_mode = no},
+		card_souvenir = function(p) return p.relic end, SOUVENIR_TIER = {gatling_core = "S", moon_glaive = "C"},
+		TIER_POINTS = {S = 5, C = 1}, souvenir_stats = none, read_augment = none, augment_worth = zero}
+	local best = fragment("B.SOUVENIR_REWARDS = {", "\nlocal function option_panel(", env, "\nreturn best_souvenir")
+	local trade = panel("EventOption0", {relic = "gatling_core", children = {panel("t", {text = "Trade your Gatling Core"})}})
+	local plain = panel("EventOption1", {relic = "moon_glaive"})
+	local dlg = panel("dlg", {children = {trade, plain}})
+	assert(best(dlg, "npc_dc_crumpy") == "moon_glaive", "Crumpy trade card picked")
+	assert(best(dlg, "npc_dc_door_prize") == "gatling_core", "control: door prize best souvenir")
+	assert(B.souvenir_reward_kind(trade) == -1)
+	local legend = panel("EventOption2", {children = {panel("l", {text = "Legendary Souvenir Augment"})}})
+	assert(B.souvenir_reward_kind(legend) == 2, "legendary upgrade not classified")
+	legend.classes.Disabled = true
+	assert(B.souvenir_reward_kind(legend) == nil, "negative: disabled upgrade classified")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("r420e shop OK")

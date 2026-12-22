@@ -152,7 +152,7 @@ function B.souvenir_fit(key, prof)
 	if not prof then return 1 end
 	local hero = Heroes.GetLocal()
 	local primary = prof.primary or (hero and ATTRIBUTE[Hero.GetPrimaryAttribute(hero)])
-	local role = prof.role
+	local role = (B.pve_profiles[prof.hero or strip_dc(hero_key())] or {})[1]
 	if key == "berserkers_blood" then
 		if prof.pressure or not prof.attacker then return 0 end
 		return (primary == "str" and prof.surv) and 0.97 or 0.58

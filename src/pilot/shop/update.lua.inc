@@ -316,7 +316,7 @@ function build.OnGameEnd()
 		pcall(Engine.ExecuteCommand, "host_timescale 1")
 		B.autotest_end("autotest: конец игры, стоп, host_timescale 1")
 	end
-	B.orb_probe, B.cheats_state = nil, nil
+	B.orb_probe, B.cheats_state, B.extract_locks = nil, nil, nil
 	B.room, B.cs_at = nil, nil
 	B.orb_pump_total, B.orb_pump_cache, B.orb_pump_next, B.orb_pump_full_warn, B._dc_hud = nil, nil, nil, nil, nil
 	B.orb_pump_lost, B.orb_pump_lost_at, B.orb_pump_nogain = nil, nil, nil

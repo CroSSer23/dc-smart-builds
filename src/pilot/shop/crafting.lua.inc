@@ -147,6 +147,17 @@ function B.observe_combat(t)
 	if mp > 0 and NPC.GetMana(hero) < mp * 0.18 then r.dry = r.dry + 1 end
 end
 
+function B.room_profile(prof)
+	local hero = Heroes.GetLocal()
+	local round_n = B.current_round()
+	local r = B.room
+	if r and (not hero or r.idx ~= Entity.GetIndex(hero) or (round_n > 0 and round_n - (tonumber(r.stage:match("^combat_(%d+)")) or round_n) > 2)) then r = nil end
+	local enough = (r and r.n or 0) >= 8
+	prof.pressure = r and (r.deaths > 0 or (r.peak or 0) >= 1 or (enough and r.low / r.n >= 0.15)) or false
+	prof.dry = enough and r.dry / r.n >= 0.20
+	return round_n, r, enough
+end
+
 function build.OnEntityHurt(data)
 	local r = B.room
 	if not r or r.closed or not data or not data.target or not Entities.Contains(data.target) then return end

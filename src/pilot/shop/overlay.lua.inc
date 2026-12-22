@@ -197,30 +197,67 @@ local function souvenir_stats(v, relic)
 	return st
 end
 
-local function best_souvenir(dialog_panel)
+B.SOUVENIR_REWARDS = {
+	["LEGENDARY SOUVENIR AUGMENT"] = 2, ["ЛЕГЕНДАРНАЯ ПРИМОЧКА ДЛЯ СУВЕНИРА"] = 2,
+	["RARE SOUVENIR AUGMENT"] = 1, ["РЕДКАЯ ПРИМОЧКА ДЛЯ СУВЕНИРА"] = 1,
+}
+
+function B.souvenir_reward_kind(card)
+	local rarity, trade
+	each_child(card, function(p)
+		if not p:IsVisible() then return false end
+		local t = text_of(p)
+		if not t or t == "" then return end
+		local name = upper(t):match("^%s*(.-)%s*$")
+		if name:find("^TRADE YOUR ") or name:find("^ЗАМЕНИТЬ ") then trade = true end
+		rarity = B.SOUVENIR_REWARDS[name] or rarity
+	end)
+	if trade then return -1 end
+	if rarity and not card:HasClass("Disabled") and not card:HasClass("CannotAfford") then return rarity end
+end
+
+local function best_souvenir(dialog_panel, npc)
+	local crumpy = npc and (npc:find("crumpy", 1, true) or npc:find("souvenir_dealer", 1, true))
 	local best, best_points, best_panel
 	local best_new, best_new_points, best_new_panel
 	local v = stats_view()
+	local prof = hero_profile(v)
+	B.room_profile(prof)
 	local ach_sv = ACH.souvenir_mode()
 	each_child(dialog_panel, function(p)
 		if not p:IsValid() or not p:IsVisible() then return false end
 		if not (p:GetID() or ""):match("^EventOption%d+$") then return end
+		if crumpy and B.souvenir_reward_kind(p) then return false end
 		local relic = card_souvenir(p)
-		local tier = relic and SOUVENIR_TIER[relic]
-		local points = tier and TIER_POINTS[tier] or (relic and 1) or 0
-		local st = relic and souvenir_stats(v, relic)
-		if st then
-			points = points + (st.pick or 0) * 5
-			if st.wr and st.runs >= 2 then points = points + (st.wr - v.data.wr) * 100 * st.runs / (st.runs + 25) end
-			points = math.max(0.5, points)
-		end
-		local bp_rank = relic and B.bp_souv(relic)
-		if bp_rank then points = points + 3 - bp_rank * 0.5 end
-		if relic then
-			if not best_points or points > best_points then best, best_points, best_panel = relic, points, p end
-			if ach_sv and not ACH.has_souvenir(relic) and (not best_new_points or points > best_new_points) then
-				best_new, best_new_points, best_new_panel = relic, points, p
+		local fit = relic and B.souvenir_fit(relic, prof) or 0
+		if fit <= 0 then return false end
+		local host, extra, blocked = "item_dark_carnival_relic_" .. relic, 0, false
+		each_child(p, function(d)
+			if blocked or not d:IsVisible() then return false end
+			if d:GetPanelType() ~= "DOTADarkCarnivalAugmentDetails" then return end
+			local aug = read_augment(d)
+			if aug then
+				local w = not B.block_auto_card(aug, host) and augment_worth(aug, host, prof, v) or -1
+				if w < 0 then blocked = true else extra = extra + w / 1000 end
 			end
+			return false
+		end)
+		if blocked then return false end
+		extra = math.min(1.25, extra)
+		local tier = SOUVENIR_TIER[relic]
+		local points = tier and TIER_POINTS[tier] or 1
+		local st = souvenir_stats(v, relic)
+		if st then
+			points = 10 + (st.pick or 0) * 5
+			if v and v.data and v.data.wr and st.wr and st.runs >= 2 then points = points + (st.wr - v.data.wr) * 100 * st.runs / (st.runs + 25) end
+		end
+		points = math.max(0.1, points + extra) * fit
+		local bp_rank = B.bp_souv(relic)
+		if bp_rank then points = points + 3 - bp_rank * 0.5 end
+		if relic == "kraken_shell" and B.kunkka_sabre() then points = points + 20 end
+		if not best_points or points > best_points then best, best_points, best_panel = relic, points, p end
+		if ach_sv and not ACH.has_souvenir(relic) and (not best_new_points or points > best_new_points) then
+			best_new, best_new_points, best_new_panel = relic, points, p
 		end
 		return false
 	end)

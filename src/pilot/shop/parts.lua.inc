@@ -18,7 +18,7 @@ function B.spare_part(row, c, counts, offers)
 	local p = c and c.six
 	local name = row.name
 	if not (p and counts) or B.same_count(counts, row.parent) < 1 or B.same_count(counts, name) < 1 or B.wanted(name)
-		or ACH.is_target_relic(name) or B.target_relic_part(name, counts) then return false end
+		or B.target_relic(name) or B.target_relic_part(name, counts) then return false end
 	for _, r in ipairs(p.slots or {}) do
 		if not r.done and (B.same_item(name, r.id) or B.is_part_of(name, r.id, nil, counts)) then return false end
 	end
@@ -26,9 +26,10 @@ function B.spare_part(row, c, counts, offers)
 		if B.same_count(counts, id) == 0 and (B.same_item(name, id) or B.is_part_of(name, id, nil, counts)) then return false end
 	end
 	for _, o in ipairs(offers or {}) do
-		if o.item and o.pinned and (B.same_item(name, o.item) or B.is_part_of(name, o.item)) then return false end
+		if o.item and (o.pinned or o.manual_pin) and (B.same_item(name, o.item) or B.is_part_of(name, o.item)) then return false end
 	end
-	for _, o in ipairs(shop.picked or {}) do
+	for _, entry in ipairs(shop.picked or {}) do
+		local o = entry.live or entry
 		if o.item and (B.same_item(name, o.item) or B.is_part_of(name, o.item)) then return false end
 	end
 	return true
@@ -52,7 +53,7 @@ function B.sell_spare_part(t)
 				if item and B.same_item(Ability.GetName(item), row.parent) then parent = true end
 				if item == row.item and Entity.GetIndex(item) == idx and Ability.GetName(item) == row.name then slot = i end
 			end
-			if slot and parent then
+			if slot and parent and not (B.extract_locks and B.extract_locks[idx]) then
 				if view == nil then view = B.read_grid and B.read_grid(true) or false end
 				local empty = false
 				for _, cell in ipairs(view and view.cells or {}) do
@@ -73,6 +74,10 @@ function B.sell_spare_part(t)
 							break
 						end
 					end
+				end
+				if empty then
+					local raw, _, sizes, ids = B.AUG.read_affix_manager(B.game_mode())
+					empty = sizes[idx] ~= nil and not next(ids[idx] or {}) and not next(raw[idx] or {})
 				end
 				if empty and NPC.GetItemByIndex(hero, slot) == row.item then
 					local sell_ord = Enum.UnitOrder and Enum.UnitOrder.DOTA_UNIT_ORDER_SELL_ITEM or 17

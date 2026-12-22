@@ -1,33 +1,23 @@
-B.CLEANSE_RANK = {{5, "GOLD", "олот"}, {4, "MOVE", "ередвиж"}, {3, "HEALTH", "доров"}, {2, "ATTRIBUTE", "трибут"}}
-
 function B.cleanse_target(state)
 	if not (ui.cleanse and ui.cleanse:Get()) then return end
 	local hero = Heroes.GetLocal()
-	local view = state and state._grid_view
-	if view == nil then
-		view = hero and read_grid(true) or false
-		if state then state._grid_view = view end
-	end
-	if not hero or not view or view.placing then return end
+	if not hero then return end
+	local aff, _, counts, ids = B.AUG.read_affix_manager(B.game_mode())
 	local best
-	for _, cell in ipairs(view.cells) do
-		local host = cell.slot >= 0 and cell.slot < 6 and NPC.GetItemByIndex(hero, cell.slot)
-		if host and Entities.Contains(host) then
-			local id = Entity.GetIndex(host)
-			for _, sock in ipairs(cell.sockets) do
-				local key = id .. ":" .. sock.index
-				if not sock.empty and sock.rarity and sock.rarity < 0 and not (buyer.cleanse_paid and buyer.cleanse_paid[key]) then
-					local text = ((sock.title or "") .. " " .. table.concat(sock.lines or {}, " ")):upper()
-					local priority = 1
-					for _, rank in ipairs(B.CLEANSE_RANK) do
-						if priority < rank[1] and (text:find(rank[2], 1, true) or text:find(rank[3], 1, true)) then priority = rank[1] end
-					end
-					if not best or priority > best.priority then
-						best = {hero = hero, host = host, id = id, item = Ability.GetName(host), slot = cell.slot, index = sock.index,
-							aug = {ability = sock.ability, rarity = sock.rarity, title = sock.title, lines = sock.lines or {}},
-							priority = priority, key = key, cleanse = true, revision = B.tool_revision,
-							name = "item_dark_carnival_socket_tool_cleanse"}
-					end
+	for slot = 0, 5 do
+		local host = NPC.GetItemByIndex(hero, slot)
+		local idx = host and Entity.GetIndex(host)
+		for socket = 0, (idx and counts[idx] or 0) - 1 do
+			local raw = aff[idx] and aff[idx][socket]
+			local id = ids[idx] and ids[idx][socket]
+			if id and B.AUG.curse_id(raw) and not (buyer.cleanse_paid and buyer.cleanse_paid[id]) then
+				local priority = raw:find("item_gold_cost", 1, true) and 5 or raw:find("move_speed", 1, true) and 4
+					or raw:find("max_health", 1, true) and 3 or raw:find("all_stats", 1, true) and 2 or 1
+				if not best or priority > best.priority then
+					best = {hero = hero, host = host, id = idx, item = Ability.GetName(host), slot = slot, index = socket,
+						raw = raw, affix = id, aug = {ability = raw, rarity = -1, lines = {}},
+						priority = priority, key = id, cleanse = true, revision = B.tool_revision,
+						name = "item_dark_carnival_socket_tool_cleanse"}
 				end
 			end
 		end
@@ -44,46 +34,64 @@ function B.socket_value(name, prof, v, state, price)
 	local copy = name == "item_dark_carnival_socket_tool_duplicate"
 	if not copy and name ~= "item_dark_carnival_socket_tool_upgrade" then return 0 end
 	local hero = Heroes.GetLocal()
+	if not hero then return 0 end
 	local view = state and state._grid_view
 	if view == nil then
-		view = hero and read_grid(true) or false
+		view = read_grid(true) or false
 		if state then state._grid_view = view end
 	end
-	if not view or view.placing then return 0 end
-	local best, rank, space = nil, 0, false
+	if view and view.cells then
+		B._last_grid_snap = view
+	else
+		view = B._last_grid_snap
+	end
+	if not (view and view.cells) or view.placing then return 0 end
+	local by_item = B.AUG.read_affix_manager(B.game_mode())
+	local best, rank, space = nil, -1, 0
 	for _, cell in ipairs(view.cells) do
 		local slot = cell.slot
-		local host = slot >= 0 and slot < 6 and NPC.GetItemByIndex(hero, slot)
+		local host = slot >= 0 and slot <= 5 and NPC.GetItemByIndex(hero, slot)
 		local item = host and Entities.Contains(host) and Ability.GetName(host)
 		if item then
+			local affs = by_item[Entity.GetIndex(host)]
 			local keep = B.keep_score(item, prof, v, nil)
 			for _, sock in ipairs(cell.sockets) do
-				local level, ab = sock.rarity, sock.ability
 				if sock.empty then
-					space = true
-				elseif level and level > 0 and level <= (copy and 8 or 7)
-					and ab and ab ~= "" and not B.is_other_hero_ability(ab) then
-					local aug = {ability = ab, rarity = level, title = sock.title, lines = sock.lines or {}}
-					local worth, main, top = augment_worth(aug, item, prof, v, state)
-					if worth and worth > 0 and (main or top or aug.fit == "great" or (level >= 4 and worth >= 900)) then
-						local score = keep * 0.08 + worth * (top and 1.35 or main and 1.2 or 1)
-						if copy then score = score * (1 + 0.06 * math.min(6, level)) end
-						if score > rank then
-							rank = score
-							best = {hero = hero, host = host, id = Entity.GetIndex(host), item = item,
-								slot = slot, index = sock.index, aug = aug, worth = worth, copy = copy,
-								revision = B.tool_revision, name = name}
+					space = space + 1
+				else
+					local level = sock.rarity or 1
+					local raw = affs and affs[sock.index] or nil
+					local ab = (sock.ability and sock.ability ~= "") and sock.ability or (raw or "")
+					local kind = B.AUG.classify({rarity = level, ability = ab}, raw)
+					local special = kind == "extra_charge" or kind == "support_all" or kind == "support_adjacent" or kind == "active_bonus" or kind == "stat_bonus"
+					if level > 0 and kind ~= "curse" and not B.block_auto_affix(raw) and not B.block_auto_affix(ab)
+						and (copy or level < 8) and not B.is_other_hero_ability(ab) then
+						local aug = {ability = ab, rarity = level, title = sock.title, lines = sock.lines or {}}
+						local worth, main, top = augment_worth(aug, item, prof, v, state)
+						worth = worth or 0
+						if special then worth = math.max(worth, 1300 + level * 240) end
+						if worth > 0 and (top or special or aug.fit == "great" or main or (level >= 4 and worth >= 900)) then
+							local s_tier = level >= 5 or top or kind == "extra_charge" or kind == "support_all"
+							local score = worth * (top and 1.38 or (s_tier and 1.35 or (main and 1.20 or 1.0))) + keep * 0.08
+							if copy then score = score * (1 + math.min(level, 6) * 0.07) end
+							if score > rank then
+								rank = score
+								best = {hero = hero, host = host, id = Entity.GetIndex(host), item = item,
+									slot = slot, index = sock.index, aug = aug, worth = worth, copy = copy, s_tier = s_tier,
+									revision = B.tool_revision, name = name}
+							end
 						end
 					end
 				end
 			end
 		end
 	end
-	if not best or (copy and not space) then return 0 end
+	if not best or (copy and space < 1) then return 0 end
 	local n = B.owned_cap_count(state)
-	local scale = n < 3 and 0.5 or n < 5 and 0.85 or 1.1
-	local value = copy and math.max(1500, best.worth * 1.2) or math.max(1150, 380 + best.worth * 0.88)
-	return value * scale, best
+	local scale = n < 3 and 0.50 or (n < 5 and 0.85 or 1.15)
+	local boost = best.s_tier and 1.35 or 1.0
+	local value = copy and math.max(1500, best.worth * 1.25) or math.max(1150, best.worth * 0.90 + 380)
+	return value * scale * boost, best
 end
 
 function B.tool_panel(job)
@@ -92,6 +100,11 @@ function B.tool_panel(job)
 	local host = NPC.GetItemByIndex(hero, job.slot)
 	if host ~= job.host or not Entities.Contains(host) or Entity.GetIndex(host) ~= job.id
 		or Ability.GetName(host) ~= job.item then return end
+	if job.cleanse then
+		local aff, _, _, ids = B.AUG.read_affix_manager(B.game_mode())
+		local raw = aff[job.id] and aff[job.id][job.index]
+		if (ids[job.id] and ids[job.id][job.index]) ~= job.affix or (raw and raw ~= "" and raw ~= job.raw) then return end
+	end
 	local view = read_grid(true)
 	if not view or view.placing then return end
 	local panel, space
@@ -100,9 +113,10 @@ function B.tool_panel(job)
 			for _, sock in ipairs(cell.sockets) do
 				if sock.empty then
 					space = true
-				elseif cell.slot == job.slot and sock.index == job.index and sock.ability == job.aug.ability
+				elseif cell.slot == job.slot and sock.index == job.index and (job.cleanse and (not sock.rarity or sock.rarity < 0)
+					or (not job.cleanse and sock.ability == job.aug.ability
 					and sock.rarity == job.aug.rarity and sock.title == job.aug.title
-					and table.concat(sock.lines or {}, "\n") == table.concat(job.aug.lines, "\n") then
+					and table.concat(sock.lines or {}, "\n") == table.concat(job.aug.lines, "\n"))) then
 					panel = sock.panel
 				end
 			end
@@ -132,6 +146,7 @@ end
 function B.tool_step(t)
 	local job = buyer.tool_job
 	if not job then return end
+	if job.extract_slot ~= nil then return B.extract_tool_step(job, t) end
 	if t >= job.deadline or Heroes.GetLocal() ~= job.hero or B.socket_move or B.close_grid_plan or buyer.socket then
 		buyer.tool_job = nil
 		if grid_open() and not B.close_grid_plan and not B.socket_move and not buyer.socket then B.schedule_close_grid(t, 0.1) end

@@ -57,6 +57,7 @@ local function read_shop(skip_life, light)
 		return
 	end
 	local specials = read_specials(state.counts)
+	B.room_profile(prof)
 	for _, entry in ipairs(specials.crafts or {}) do options[#options + 1] = B.craft_option(entry, prof, v, state) end
 	for _, entry in ipairs(specials.scrolls) do options[#options + 1] = scroll_option(entry, prof, v, state) end
 	for _, entry in ipairs(specials.offers) do options[#options + 1] = lto_option(entry, prof, v, is_bot) end

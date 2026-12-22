@@ -25,7 +25,8 @@ case("spare part sale waits for confirmed empty sockets", function()
 	local buyer = {visit = 1}
 	local B = {
 		spare_part = yes, same_item = function(a, b) return a == b end,
-		read_grid = function() return {cells = {cell}} end
+		read_grid = function() return {cells = {cell}} end,
+		AUG = {read_affix_manager = function() return {}, {}, {[41] = 2}, {} end}, game_mode = none
 	}
 	fragment("function B.sell_spare_part(", "function B.can_start_part(", {
 		B = B, buyer = buyer, ui = {sell_weak = opt(true)}, shop = {},

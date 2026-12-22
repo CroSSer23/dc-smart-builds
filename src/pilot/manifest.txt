@@ -232,11 +232,13 @@ shop/reroll_controls.lua.inc
 shop/purchase_controls.lua.inc
 shop/parts.lua.inc
 shop/sales.lua.inc
+shop/reroll_rules.lua.inc
 shop/reroll.lua.inc
 shop/socket_moves.lua.inc
 shop/loose_grid.lua.inc
 shop/loose_candidates.lua.inc
 shop/socket_tools.lua.inc
+shop/extract.lua.inc
 shop/dispatch.lua.inc
 shop/pins.lua.inc
 shop/final.lua.inc
