@@ -156,7 +156,7 @@ local function reroll_env(o)
 		card_part_counts = zero, effective_owned_parts = zero, owned_pair_upgrade = none, cap_allows = yes, all_parts_buyable = yes,
 		slots_can_fit = yes, underbuilt = function() return o.underbuilt == true end, count_owned = zero, plan_allows = yes, route_blocked = no,
 		plan_rank = function(_, c) return c.rank or 0 end, life_urgent = no, excluded = no, is_banned_item = no, wanted = no, target_relic = no,
-		scroll_fits = yes}
+		scroll_fits = yes, sword_redundant = no}
 	local ui = {auto_reroll = toggle(true), roll_payment = toggle(o.payment or 2)}
 	local env = {B = B, buyer = buyer, shop = shop, ui = ui, Log = LOG, ACH = {relic_mode = no}}
 	fragment("function B.already_owned(o)", "function B.search_before_purchase(", env)
@@ -199,7 +199,7 @@ check("item 9: final_step buys the best fitting scroll and waits on a placement"
 		{index = 0, price = 400, aug = {worth = 900, fit = "ok"}},
 		{index = 1, price = 300, aug = {worth = 1200, fit = "ok"}},
 		{index = 2, price = 200, aug = {worth = 5000, fit = "ok"}, is_curse = true}}}}
-	local env = {B = {grid_empty_sockets = function() return emp end, scroll_fits = yes}, buyer = buyer, shop = shop,
+	local env = {B = {grid_empty_sockets = function() return emp end, scroll_fits = yes, final_loose = no}, buyer = buyer, shop = shop,
 		Heroes = {GetLocal = function() return 1 end}, Entity = {IsAlive = yes}, __require = function() return {} end}
 	fragment("function B.final_step(", "\nend\n", env, "\nend\n")
 	local key = function(p) return "s" .. p.index end
@@ -544,7 +544,7 @@ check("item 7: a final-shop scroll whose placement timed out blocks a second scr
 		local shop = {specials = {scrolls = {scroll}}, state = {}}
 		local fenv = {B = B, buyer = buyer, shop = shop, Heroes = {GetLocal = function() return "hero" end},
 			Entity = {IsAlive = yes}, __require = function() return {} end}
-		B.grid_empty_sockets, B.scroll_fits = function() return 1 end, yes
+		B.grid_empty_sockets, B.scroll_fits, B.final_loose = function() return 1 end, yes, no
 		fragment("function B.final_step(t, money, key)", "\nend\n", fenv, "\nend\n")
 		local busy, pick = B.final_step(7, 1000, function(p) return "s" .. p.index end)
 		return B, busy, pick

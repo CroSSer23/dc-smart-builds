@@ -246,11 +246,25 @@ do
 		return free
 	end
 
+	M.sabre_space = sabre_space
+
 	local function charge_priority(name, charged)
 		if name == "item_echo_sabre" then return 180 end
 		local rating = ACTIVE_CHARGE_SCORE[name] or 55
 		return charged and rating - 64 or rating
 	end
+
+	M.charge_priority = charge_priority
+
+	M.STAT_STICK_BONUS = {
+		item_dc_trident = 2200, item_skadi = 2000, item_heart = 1950, item_butterfly = 1850, item_greater_crit = 1800,
+		item_bloodthorn = 1750, item_satanic = 1700, item_octarine_core = 1700, item_assault = 1650, item_shivas_guard = 1600,
+		item_kaya_and_sange = 1550, item_yasha_and_kaya = 1550, item_sange_and_yasha = 1550, item_parasma = 1550,
+		item_dc_giants_ring = 1650, item_monkey_king_bar = 1500, item_mjollnir = 1450, item_desolator = 1400,
+		item_dc_stygian_desolator = 1750, item_bloodstone = 1450, item_eternal_shroud = 1350, item_ultimate_scepter = 1200,
+		item_manta = 1300, item_berserkers_sabatons = 1350, item_slippers_of_the_abyss = 1350, item_treads_of_ermacor = 1300,
+		item_boots = -1400, item_blink = -1400, item_refresher = -1400, item_glimmer_cape = -1400, item_force_staff = -1400,
+	}
 
 	function M.socket_host(name) return B.socket_host(name) end
 

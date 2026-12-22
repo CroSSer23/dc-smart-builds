@@ -113,7 +113,11 @@ local function world()
 		"close_socket_grid", "tick_close_grid", "affix_name", "same_augment", "local_scroll", "live_affix", "prune_socket_queue"}) do
 		whole(env, "function B." .. name .. "(")
 	end
-	import(env, "\tlocal function handle_index(h)", "\tlocal function is_active_item(", "", "local M = B.AUG\n")
+	import(env, "B.AUG = B.AUG or {}", "\nend\n", "\nend\n")
+	B.kunkka_sabre, B.curse_id = no, no
+	for _, name in ipairs({"kind_score", "best_empty_socket"}) do
+		if src:find("function B." .. name .. "(", 1, true) then whole(env, "function B." .. name .. "(") end
+	end
 	import(env, "function B.check_socket_moves(t)", "\nfunction B.try_auto_socket_loose(")
 	import(env, "function B.try_auto_socket_loose(", "\nfunction B.cleanse_target(")
 
