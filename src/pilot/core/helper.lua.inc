@@ -19,10 +19,7 @@ local TEXT = {
 	},
 }
 
-local language_setting = Menu.Find("SettingsHidden", "", "", "", "Main", "Language")
-local language_name = language_setting and language_setting:List()[language_setting:Get() + 1]
-local language_code = language_name and language_name:match("%a+")
-local S = TEXT[language_code] or TEXT.en
+local S = PAGES.is_ru and TEXT.ru or TEXT.en
 
 local function group(name, title)
 	local g = PAGES.group(PAGES.service, name)
@@ -32,7 +29,7 @@ end
 
 local ui = {}
 
-local visuals_group = group("Visuals", language_code == "ru" and "Метки (ESP)" or "ESP")
+local visuals_group = group("Visuals", PAGES.is_ru and "Метки (ESP)" or "ESP")
 ui.roshan = visuals_group:Find("R'shan Danger Zone") or visuals_group:Switch("R'shan Danger Zone", true, "\u{f714}")
 ui.roshan:ForceLocalization(S.roshan)
 ui.roshan:ToolTip(__tipwrap(S.roshan_tip))

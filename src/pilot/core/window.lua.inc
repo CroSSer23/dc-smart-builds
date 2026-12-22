@@ -3,9 +3,7 @@ local window = {}
 local PAGES = __require("assets.dc_menu")
 local shared = __require("assets.dc_shared")
 
-local lang_w = Menu.Find("SettingsHidden", "", "", "", "Main", "Language")
-local lang_n = lang_w and lang_w:List()[lang_w:Get() + 1]
-local RU = (lang_n and lang_n:match("%a+")) == "ru"
+local RU = PAGES.is_ru
 local function T(ru, en) return RU and ru or en end
 
 local N = {
