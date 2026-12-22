@@ -252,11 +252,11 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 				if rd.try_item_self(hero, inv, "item_cheese", t, mana, tag, push, reason) then return true end
 				if rd.try_item_self(hero, inv, "item_royale_with_cheese", t, mana, tag, push, reason) then return true end
 			end
-			if inv.item_satanic and enemies_950 > 0 and not self_disarm and not NPC.HasModifier(hero, "modifier_item_satanic_unholy")
+			if (self_only or tag ~= "dc_selfplay") and inv.item_satanic and enemies_950 > 0 and not self_disarm and not NPC.HasModifier(hero, "modifier_item_satanic_unholy")
 				and fight.can_heal(hero) and fight.can_drain(hero, units) then
 				if rd.try_item_self(hero, inv, "item_satanic", t, mana, tag, push, reason) then return true end
 			end
-			if enemies_950 > 0 and not NPC.HasModifier(hero, "modifier_item_bloodstone_active") then
+			if enemies_950 > 0 and not NPC.HasModifier(hero, "modifier_item_bloodstone_active") and fight.need_bloodstone(hero, units) then
 				if rd.try_item_self(hero, inv, "item_bloodstone", t, mana, tag, push, reason) then return true end
 			end
 			if not magic_imm and (self_hp < 0.40 or self_burst >= 0.20 or self_ttk < 1.5) then
@@ -296,8 +296,8 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 			end
 		end
 		if allow_items and inv and not self_muted then
-			if rd.try_item_self(hero, inv, "item_crimson_guard", t, mana, tag, push, reason) then return true end
-			if rd.try_item_self(hero, inv, "item_pipe", t, mana, tag, push, reason) then return true end
+			if tag ~= "dc_selfplay" and rd.try_item_self(hero, inv, "item_crimson_guard", t, mana, tag, push, reason) then return true end
+			if tag ~= "dc_selfplay" and rd.try_item_self(hero, inv, "item_pipe", t, mana, tag, push, reason) then return true end
 			if rd.try_item_self(hero, inv, "item_guardian_greaves", t, mana, tag, push, reason) then return true end
 			if rd.try_item_self(hero, inv, "item_mekansm", t, mana, tag, push, reason) then return true end
 			if rd.try_item_self(hero, inv, "item_caduceus", t, mana, tag, push, reason) then return true end
@@ -332,8 +332,8 @@ function fight.reactive_defense_tick(hero, tag, push, opts)
 		if top_a then
 			local treason = string.format("team_save ally_hp=%.2f b=%.2f d=%.0f", top_a.hp, top_a.burst, top_a.d)
 			if allow_items and inv and not self_muted then
-				if rd.try_item_self(hero, inv, "item_crimson_guard", t, mana, tag, push, treason) then return true end
-				if rd.try_item_self(hero, inv, "item_pipe", t, mana, tag, push, treason) then return true end
+				if tag ~= "dc_selfplay" and rd.try_item_self(hero, inv, "item_crimson_guard", t, mana, tag, push, treason) then return true end
+				if tag ~= "dc_selfplay" and rd.try_item_self(hero, inv, "item_pipe", t, mana, tag, push, treason) then return true end
 				if rd.try_item_self(hero, inv, "item_guardian_greaves", t, mana, tag, push, treason) then return true end
 				if rd.try_item_self(hero, inv, "item_mekansm", t, mana, tag, push, treason) then return true end
 				if top_a.d <= 1000 and rd.try_item_self(hero, inv, "item_caduceus", t, mana, tag, push, treason) then return true end

@@ -1,16 +1,16 @@
 function ext.probe_umbrella()
-	if ext.umb_main and ext.umb_dodge and ext.umb_global then return end
 	local tc = os.clock()
 	if ext.umb_probe_next and tc < ext.umb_probe_next then return end
 	ext.umb_probe_next = tc + 3
-	local function find_switch(paths)
+	local function find_switch(key, paths)
+		if ext.umb_find(key) then return end
 		for _, p in ipairs(paths) do
-			local ok, w = pcall(Menu.Find, p[1], p[2], p[3], p[4], p[5], p[6])
-			if ok and w and w.Get then return w end
+			ext.umb_path[key] = p
+			if ext.umb_find(key) then return end
 		end
-		return nil
+		ext.umb_path[key] = nil
 	end
-	ext.umb_main = ext.umb_main or find_switch({
+	find_switch("umb_main", {
 		{"Miscellaneous", "Other", "Dark Carnival", "Main", "General", "Enable Dark Carnival"},
 		{"Miscellaneous", "Other", "Dark Carnival", "", "Main", "Enable Dark Carnival"},
 		{"Miscellaneous", "Other", "Dark Carnival", "Main", "Main", "Enable Dark Carnival"},
@@ -19,7 +19,7 @@ function ext.probe_umbrella()
 		{"Miscellaneous", "Other", "Dark Carnival", "", "General", "Enable Dark Carnival"},
 		{"Miscellaneous", "Other", "Abuse Mini Games", "Dark Carnival", "Main", "Enable Dark Carnival"},
 	})
-	ext.umb_dodge = ext.umb_dodge or find_switch({
+	find_switch("umb_dodge", {
 		{"Miscellaneous", "Other", "Dark Carnival", "", "Dodger", "Enable Dodger"},
 		{"Miscellaneous", "Other", "Dark Carnival", "", "Main", "Enable Dodger"},
 		{"Miscellaneous", "Other", "Dark Carnival", "Main", "Dodger", "Enable Dodger"},
@@ -28,9 +28,20 @@ function ext.probe_umbrella()
 		{"Miscellaneous", "Dark Carnival", "Main", "", "Dodger", "Enable Dodger"},
 		{"Miscellaneous", "Other", "Abuse Mini Games", "Dark Carnival", "Dodger", "Enable Dodger"},
 	})
-	ext.umb_global = ext.umb_global or find_switch({
+	find_switch("umb_global", {
 		{"General", "Main", "Dodger", "Main", "General", "Enable"},
 	})
+end
+
+ext.umb_path = {}
+
+function ext.umb_find(key)
+	local p = ext.umb_path[key]
+	if p then
+		local ok, w = pcall(Menu.Find, p[1], p[2], p[3], p[4], p[5], p[6])
+		ext[key] = ok and w and w.Get and w or nil
+	end
+	return ext[key]
 end
 
 function ext.running_dodger(t)
@@ -195,8 +206,11 @@ ext.umb_ctl = {{key = "umb_dodge", bit = 1}, {key = "umb_global", bit = 2}}
 
 function ext.umb_apply(c, active)
 	if not active and not c.changed then return true end
-	local w = ext[c.key]
-	if not w then return active or not c.changed end
+	local w = ext.umb_find(c.key)
+	if not w then
+		if ext.umb_path[c.key] then ext.umb_probe_next = nil end
+		return active or not c.changed
+	end
 	local enabled = w:Get()
 	if type(enabled) ~= "boolean" then return false end
 	if active then
@@ -241,7 +255,8 @@ function ext.umb_sync(active)
 	end
 	if mask ~= ext.umb_mask then
 		local wrote, accepted = pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", mask)
-		if wrote and accepted ~= false then ext.umb_mask = mask end
+		local read, kept = pcall(Config.ReadInt, "dc_pilot", "umb_dodge_held", -1)
+		if wrote and accepted ~= false and read and kept == mask then ext.umb_mask = mask end
 	end
 	ext.chg_off, ext.umb_owed = mask > 0 or nil, owed
 	return ok, toggled
@@ -264,7 +279,7 @@ function ext.chg_dodger(off)
 		return ok
 	end
 	if ext.umb_live then ext.umb_live, ext.umb_blocked, ext.chg_chk, ext.umb_retry = nil, nil, 0, tc + 5 end
-	if not ext.chg_off and not ext.umb_owed then return true end
+	if not ext.chg_off and not ext.umb_owed and ext.umb_mask == 0 then return true end
 	if tc < (ext.chg_chk or 0) then return false end
 	ext.chg_chk = tc + (tc > (ext.umb_retry or 0) and 2 or 0.25)
 	local was = ext.chg_off

@@ -95,11 +95,45 @@ local function all_barrier(def, dt)
 	return def.bar_all or 0
 end
 
-local function hero_defenses(hero)
+function D.motion(hero, t)
+	local actual = math.max(1, (NPC.GetMoveSpeed and NPC.GetMoveSpeed(hero)) or 350)
+	local m = D.motion_sample
+	if not m or hero ~= m.hero or t < m.t or t - m.t > 2.2 then
+		m = {hero = hero, t = t, check = t}
+		D.motion_sample = m
+	end
+	if t >= m.check then
+		local ok, fight = pcall(__require, "assets.dc_fight")
+		m.phased = ok and fight.has_relic(hero, "spectral_prowlers")
+		m.oyo = ok and fight.has_relic(hero, "oyo_malt_draught")
+		m.check = t + 0.58
+	end
+	local prev, age = m.last, t - m.t
+	m.t = t
+	if not m.oyo or actual < 170 or actual > 690 or age > 1.3 then
+		m.last, m.changed, m.alt = nil, nil, nil
+		return actual
+	end
+	m.last = actual
+	if prev and prev ~= actual then
+		local ratio = math.max(prev, actual) / math.min(prev, actual)
+		if ratio >= 1.23 and ratio <= 1.49 and (not m.changed or t - m.changed >= 0.76) then
+			m.changed, m.alt = t, prev
+		elseif ratio > 1.09 then
+			m.changed, m.alt = nil, nil
+		end
+	end
+	if not m.changed or t - m.changed > 1.15 then return actual end
+	local fraction = math.min(1, math.max(0, t - m.changed + 0.10))
+	local ms = actual + (math.min(actual, m.alt) - actual) * fraction
+	return ms, actual == ms and m.alt or actual
+end
+
+local function hero_defenses(hero, forecast)
+	local gt = gt_now()
 	local f = GlobalVars and GlobalVars.GetFrameCount and GlobalVars.GetFrameCount()
 	local cached = f and def_cache[hero]
-	if cached and cached.frame == f then return cached end
-	local gt = gt_now()
+	if cached and cached.frame == f and cached.gt == gt then return cached end
 	local cur_hp = math.max(1, Entity.GetHealth(hero) or 1)
 	local max_hp = math.max(1, Entity.GetMaxHealth(hero) or 1)
 	local mr = 0.25
@@ -120,7 +154,9 @@ local function hero_defenses(hero)
 	for i = 1, #SUSTAIN_MODS do
 		if NPC.HasModifier(hero, SUSTAIN_MODS[i]) then sustain_up = true; break end
 	end
-	local ms = math.max(1, (NPC.GetMoveSpeed and NPC.GetMoveSpeed(hero)) or 350)
+	local ms, other_ms
+	if forecast then ms = math.max(1, (NPC.GetMoveSpeed and NPC.GetMoveSpeed(hero)) or 350)
+	else ms, other_ms = D.motion(hero, gt) end
 	local hull = 24
 	if NPC.GetProjectileCollisionSize then
 		local ok_h, hv = pcall(NPC.GetProjectileCollisionSize, hero)
@@ -153,9 +189,9 @@ local function hero_defenses(hero)
 		grave_rem = grave_rem, sustain_up = sustain_up,
 		bar_phys = bar_phys, bar_magic = bar_magic, bar_all = bar_all,
 		bar_end = bar_all > 0 and bex_barrier_end(hero, gt) or nil,
-		ms = ms, hull = hull, tethered = tethered,
+		ms = ms, other_ms = other_ms, hull = hull, tethered = tethered,
 	}
-	if f then d.frame = f; def_cache[hero] = d end
+	if f and not forecast then d.frame = f; def_cache[hero] = d end
 	return d
 end
 
@@ -226,7 +262,7 @@ function D.oracle_lethal(unit, diff)
 		or not Entity.IsEntity(unit) or not Entity.IsAlive(unit) or Entity.IsDormant(unit) then return false end
 	local p = Entity.GetAbsOrigin(unit)
 	if not p then return false end
-	local lethal, _, eta = D.burst(unit, diff, p, hero_defenses(unit))
+	local lethal, _, eta = D.burst(unit, diff, p, hero_defenses(unit, true))
 	return lethal, eta
 end
 
@@ -235,7 +271,7 @@ function D.lethal_impact(unit,diff)
 		or not Entity.IsAlive(unit) or Entity.IsDormant(unit) then return end
 	local p=Entity.GetAbsOrigin(unit)
 	if not p then return end
-	local def=hero_defenses(unit)
+	local def=hero_defenses(unit,true)
 	local hull=def.hull
 	local hits=HAZ.imminent_hits(unit,p.x,p.y,gt_now(),hull)
 	if not hits then return end

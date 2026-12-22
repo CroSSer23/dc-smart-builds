@@ -7,6 +7,7 @@ function D.filter_order_core(hero, kind, target, pos, diff, context, active)
 	local hx, hy, hz_z = hpos.x, hpos.y, hpos.z or 0
 
 	local def = hero_defenses(hero)
+	WHEEL_ORDER.other_ms = def.other_ms
 	local rush_door = context and context.rush_door == true
 	local b_mult = count_nearby_barrage(hx, hy)
 	local function filter_fn(hz, tti)
@@ -342,7 +343,7 @@ function D.cyclone_self(hero, def, ab, eta)
 	mark_sent(ab, t)
 	D.cyclone_until, shared.cyclone_until = gt + 0.15, gt + 0.15
 	D.lift = {at = gt, hero = hero, item = ab}
-	D.commit = nil
+	D.commit, D.last_escape_step, D.volley_path = nil, nil, nil
 	last_move_x, last_move_y = nil, nil
 	D.issued_step = true
 	return true

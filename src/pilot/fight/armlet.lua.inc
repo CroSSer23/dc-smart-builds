@@ -71,84 +71,169 @@ function rd.guard_covered(a, it, kind)
 	return fight.item_buff_active(a, it)
 end
 
-function rd.guard_need(a, kind, units, t)
-	local p = Entity.GetAbsOrigin(a)
-	local hp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
-	if kind ~= "attack" then
-		if kind == "magic" and NPC.HasState(a, MAGIC_IMMUNE) then return false end
-		local ok, H = pcall(__require, "assets.dc_hazard")
-		if not ok or type(H) ~= "table" or not H.query or not H.active_list then return false end
-		if #H.active_list() == 0 and (kind ~= "magic" or #H.safe_zones() == 0) then return false end
-		local q = H.query(p.x, p.y, t, function(h, tti)
-			return h.dt == kind and tti <= 0.9 and not h.precaution and not h.predicted and ((h.t or 0) >= 2 or h.cc or hp < 0.5)
-		end)
-		return q.count > 0 or (kind == "magic" and q.outside_safe == true)
+function rd.guard_target(a, team)
+	return Entity.IsEntity(a) and Entity.IsAlive(a) and not Entity.IsDormant(a) and Entity.GetTeamNum(a) == team and not NPC.IsIllusion(a)
+		and not NPC.HasState(a, INVULNERABLE) and not NPC.HasState(a, OUT_OF_GAME)
+		and not NPC.HasModifier(a, "modifier_dark_carnival_mystery_box_in_box")
+end
+
+function rd.guard_reserved(kind, t)
+	local prev = rd.guard_last[kind]
+	if not prev then return false end
+	local dt = t - prev.at
+	if dt < 0 or dt >= prev.duration then
+		rd.guard_last[kind] = nil
+		return false
 	end
-	local swings, closing, big = 0, 0, false
-	local hull = NPC.GetHullRadius(a) or 24
-	for _, u in ipairs(units) do
-		local e = u.npc
-		if e and u.visible ~= false and not (u.attack_only or u.prio_destroy) then
-			local dx, dy = p.x - u.x, p.y - u.y
-			local reach = math.min(1200, NPC.GetAttackRange(e) or 0) + (u.hull or 24) + hull + 36
-			local d2 = dx * dx + dy * dy
-			if d2 <= reach * reach and not NPC.IsStunned(e) and not NPC.HasState(e, rd.DISARMED) then
-				local d = math.sqrt(d2)
-				if NPC.IsAttacking(e) then
-					local fx, fy
-					local okr, rot = pcall(Entity.GetRotation, e)
-					if okr and rot and rot.GetForward then
-						local okf, f = pcall(rot.GetForward, rot)
-						if okf and f then fx, fy = f.x, f.y end
+	if not prev.spent and Entity.IsEntity(prev.item) then
+		prev.spent = (Ability.GetCooldown(prev.item) or 0) > prev.cd + 0.05 or item_charges(prev.item) < prev.charges
+	end
+	return prev.spent or dt < 0.7
+end
+
+function rd.magic_area(h, eta)
+	return h.dt == "magic" and not (h.precaution or h.predicted) and eta <= 0.55
+		and (h.whip or h.burn or h.bounce or h.ability_name == "dark_carnival_cogliacci_bounce_attack")
+end
+
+function rd.guard_score(hero, item, spec, t, units)
+	local kind = spec.guard
+	local attacks = kind == "attack"
+	local r = special(item, {attacks and "bonus_aoe_radius" or "barrier_radius"})
+	if r <= 0 then r = 1200 end
+	local pos, team = Entity.GetAbsOrigin(hero), Entity.GetTeamNum(hero)
+	local score, why = 0, nil
+	local function offer(points, reason)
+		if points > score then score, why = points, reason end
+	end
+	local H = not attacks and __require("assets.dc_hazard")
+	if H and #H.active_list() == 0 and (kind ~= "magic" or #H.safe_zones() == 0) then return 0 end
+	if attacks and #units == 0 then return 0 end
+	local area = false
+	if kind == "magic" then
+		for _, h in ipairs(H.active_list()) do
+			if rd.magic_area(h, 0) then area = true break end
+		end
+	end
+	local static = rd.shared.static_hits
+	local function consider(a)
+		if not rd.guard_target(a, team) then return end
+		local p = Entity.GetAbsOrigin(a)
+		if (p.x - pos.x) ^ 2 + (p.y - pos.y) ^ 2 > r * r or rd.guard_covered(a, item, kind) then return end
+		local hp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
+		local extra = (1 - hp) * 3
+		local hull = NPC.GetHullRadius(a) or 24
+		if not attacks then
+			if kind == "magic" and NPC.HasState(a, MAGIC_IMMUNE) then return end
+			if #H.active_list() > 0 then
+				for _, hit in ipairs(H.imminent_hits(a, p.x, p.y, t, hull) or {}) do
+					local h = hit.h
+					if h.dt == kind and ((hit.damage or 0) >= 100 or h.hp_pct or hp < 0.5 or h.cc) then
+						offer(12 + extra - hit.tti, kind .. (a == hero and "_self" or "_ally"))
+						break
 					end
-					if not fx or d < 5 or dx * fx + dy * fy >= 0.76 * d then
+				end
+				if kind == "pure" and H.wheel_impact(p.x, p.y, t, hull, 0, 0, 0.55) then
+					offer(12 + extra, "wheel")
+				elseif area and H.query(p.x, p.y, t, rd.magic_area, 0, a, hull).count > 0 then
+					offer(11 + extra, "magic_area")
+				end
+			end
+			if kind == "magic" and #H.safe_zones() > 0 then
+				local outside = true
+				for _, z in ipairs(H.safe_zones()) do
+					if not z.x or not z.y or (p.x - z.x) ^ 2 + (p.y - z.y) ^ 2 <= (z.r or 305) ^ 2 then outside = false break end
+				end
+				if outside then offer(11 + extra, "spotlight") end
+			end
+			return
+		end
+		local swings, closing, big = 0, 0, false
+		for _, u in ipairs(units) do
+			local e = u.npc
+			if e and u.visible ~= false and not (u.attack_only or u.prio_destroy or u.decoy) then
+				local dx, dy = p.x - u.x, p.y - u.y
+				local reach = math.min(1200, NPC.GetAttackRange(e) or 0) + (u.hull or 24) + hull + 36
+				local d2 = dx * dx + dy * dy
+				if d2 <= reach * reach and not NPC.IsStunned(e) and not NPC.HasState(e, rd.DISARMED) then
+					local d = math.sqrt(d2)
+					local hit = static and static[Entity.GetIndex(e)]
+					local swing = false
+					if hit and hit.source == e and t >= hit.at and t - hit.at < 0.65 then
+						swing = hit.unit == a
+					elseif NPC.IsAttacking(e) then
+						local rot = Entity.GetRotation(e)
+						local f = rot and rot:GetForward()
+						swing = not f or d < 5 or dx * f.x + dy * f.y >= 0.76 * d
+					elseif (u.vx or 0) * dx + (u.vy or 0) * dy > 65 * d then
+						closing = closing + 1
+					end
+					if swing then
 						swings = swings + 1
-						big = big or u.big or (NPC.GetMinDamage(e) or 0) >= Entity.GetMaxHealth(a) * 0.08
+						big = big or u.big or u.elite or (NPC.GetMinDamage(e) or 0) >= Entity.GetMaxHealth(a) * 0.08
 					end
-				elseif (u.vx or 0) * dx + (u.vy or 0) * dy > 65 * d then
-					closing = closing + 1
 				end
 			end
 		end
+		if (swings > 0 and (big or swings + closing >= 2 or hp < 0.75)) or closing >= 3 then
+			offer(7 + extra + math.min(2, swings), a == hero and "attacks_self" or "attacks_ally")
+		end
 	end
-	return (swings > 0 and (big or swings + closing >= 2 or hp < 0.75)) or closing >= 3
+	consider(hero)
+	for _, a in ipairs(fight.heroes()) do
+		if a ~= hero then consider(a) end
+	end
+	if spec.flame and not rd.guard_covered(hero, item, kind) then
+		local count = 0
+		for _, u in ipairs(units) do
+			if u.visible ~= false and not (u.attack_only or u.prio_destroy or u.decoy or u.immune)
+				and (u.x - pos.x) ^ 2 + (u.y - pos.y) ^ 2 <= r * r and not fight.transforming(u.npc, u.name, u.hp) then
+				count = count + 1
+				if u.big and fight.boss_available(u) then offer(5, "flame_boss") end
+			end
+		end
+		if count >= 3 then offer(4, "flame_pack") end
+	end
+	return score, why
 end
 
 function rd.guard_step(hero, inv, units, t, push, tag)
-	if t - (rd.guard_t or -99) < 0.065 or t < (rd.guard_t or -99) or __hero_channel_like(hero) then return false end
+	local room = rd.shared.run_stage
+	if rd.guard_hero ~= hero or rd.guard_room ~= room or t < (rd.guard_t or -99) then
+		rd.guard_hero, rd.guard_room, rd.guard_t, rd.guard_last = hero, room, -99, {}
+	end
+	if t - rd.guard_t < 0.065 or __hero_channel_like(hero) or not rd.guard_target(hero, Entity.GetTeamNum(hero)) then return false end
 	rd.guard_t = t
-	local team = Entity.GetTeamNum(hero)
-	local hx, hy = origin(hero)
+	local best, score, reason, chosen, bname, wide = nil, 0
 	for name, it in pairs(inv) do
 		local spec = fight.ITEMS[name]
 		local kind = spec and spec.guard
-		if kind and (kind ~= "attack" or #units > 0) and not Ability.IsHidden(it)
+		if kind and not rd.guard_reserved(kind, t) and not Ability.IsHidden(it)
 			and (not Ability.IsActivated or Ability.IsActivated(it) ~= false)
 			and has(Ability.GetBehavior(it, true) or 0, B_NO_TARGET) and Ability.IsCastable(it, NPC.GetMana(hero)) then
-			local last = sent[Entity.GetIndex(it)]
-			if not last or t < last or t - last >= 0.7 then
-				local need = not rd.guard_covered(hero, it, kind) and rd.guard_need(hero, kind, units, t)
-				if not need then
-					for _, a in ipairs(fight.heroes()) do
-						if a ~= hero and Entity.IsAlive(a) and not Entity.IsDormant(a) and Entity.GetTeamNum(a) == team
-							and not NPC.IsIllusion(a) and not NPC.HasState(a, INVULNERABLE) then
-							local ax, ay = origin(a)
-							if dist(hx, hy, ax, ay) <= 900 and not rd.guard_covered(a, it, kind) and rd.guard_need(a, kind, units, t) then
-								need = true
-								break
-							end
-						end
-					end
+			if kind == "attack" and not wide then
+				rd.shared.static_watch = t + 2
+				for key, hit in pairs(rd.shared.static_hits or {}) do
+					if hit.at > t or t - hit.at > 0.9 then rd.shared.static_hits[key] = nil end
 				end
-				if need and Ability.CastNoTarget(it, false, push, true, tag) ~= false then
-					mark(it)
-					log("reactive", "guard", name, kind)
-					return true
-				end
+				wide = fight.enemies(hero, Entity.GetAbsOrigin(hero), 2600)
+			end
+			local points, why = rd.guard_score(hero, it, spec, t, wide or units)
+			if points > score or (points == score and points > 0 and spec.flame) then
+				best, score, reason, chosen, bname = it, points, why, spec, name
 			end
 		end
 	end
-	return false
+	if not best or fight.busy(hero) or fight.kk_ship_pending(hero, tag) then return false end
+	local attack = chosen.guard == "attack"
+	local duration = special(best, {attack and "duration" or "barrier_duration"})
+	local row = {item = best, at = t, charges = item_charges(best), cd = Ability.GetCooldown(best) or 0,
+		duration = duration > 0 and duration or (attack and 7 or 8)}
+	if Ability.CastNoTarget(best, false, push, true, tag) == false then return false end
+	rd.guard_last[chosen.guard] = row
+	mark(best)
+	log("reactive", "guard", bname, reason)
+	return true
 end
 
 function fight.guard_step(hero, t, tag, push)

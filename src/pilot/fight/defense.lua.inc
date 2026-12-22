@@ -29,8 +29,10 @@ function rd.item_ready(hero, it, t, mana, min_charges)
 end
 
 function rd.cast_item(hero, it, beh, target, tag, push)
+	if fight.item_buff_active(target or hero, it) then return false end
 	if target and target ~= hero then
 		if has(beh, B_UNIT) then
+			if not fight.cast_route_ok(tag, it, Entity.GetAbsOrigin(target)) then return false end
 			if Ability.CastTarget(it, target, false, push, true, tag) == false then return false end
 			mark(it)
 			return true
@@ -90,6 +92,7 @@ function rd.cast_spell_on(hero, ab, target, max_dist, cur_dist, tag, push, dispe
 	local base_rng = Ability.GetCastRange(ab) or 0
 	local rng = base_rng > 0 and (base_rng + (NPC.GetCastRangeBonus(hero) or 0)) or 0
 	if target ~= hero and rng > 0 and cur_dist and cur_dist > rng then return false end
+	if not fight.cast_route_ok(tag, ab, Entity.GetAbsOrigin(target)) then return false end
 	local issued
 	if at_unit then
 		issued = Ability.CastTarget(ab, target, false, push, true, tag)
@@ -136,6 +139,11 @@ end
 
 function fight.wind_ally(hero, t, tag, push)
 	local sh = rd.shared
+	local function unavailable(u)
+		return NPC.HasState(u, INVULNERABLE) or NPC.HasState(u, OUT_OF_GAME) or NPC.HasState(u, UNTARGETABLE)
+			or NPC.HasModifier(u, "modifier_eul_cyclone") or NPC.HasModifier(u, "modifier_wind_waker_cyclone")
+			or NPC.HasModifier(u, "modifier_dark_carnival_mystery_box_in_box")
+	end
 	local wn, cy = rd.wind_next or 0, sh.ally_cyclone_until or 0
 	if sh.in_airlock or sh.dc_dodger_pending or sh.dc_spotlight_active or t < (sh.cyclone_until or 0) or (t < cy and cy - t < 2)
 		or not Entity.IsAlive(hero) then return false end
@@ -151,7 +159,9 @@ function fight.wind_ally(hero, t, tag, push)
 	rd.wind_next = t + 0.03
 	local ok, beh = rd.item_ready(hero, item, t, NPC.GetMana(hero))
 	if not ok or not has(beh, B_UNIT) or NPC.IsStunned(hero) or NPC.HasState(hero, MUTED) or NPC.HasState(hero, HEXED)
-		or Entity.GetHealth(hero) < 0.35 * Entity.GetMaxHealth(hero) or fight.busy(hero) then return false end
+		or unavailable(hero) or Entity.GetHealth(hero) < 0.35 * Entity.GetMaxHealth(hero) or fight.busy(hero) then return false end
+	local targets = Ability.GetTargetTeam and Ability.GetTargetTeam(item) or 0
+	if targets ~= 0 and not has(targets, 1) then return false end
 	local range = Ability.GetCastRange(item) or 0
 	if range <= 0 then return false end
 	range = range + (NPC.GetCastRangeBonus(hero) or 0) - 12
@@ -159,20 +169,26 @@ function fight.wind_ally(hero, t, tag, push)
 	if not (H and H.query) then return false end
 	local p, team = Entity.GetAbsOrigin(hero), Entity.GetTeamNum(hero)
 	local cp = math.max(0, fight.cast_delay(item, 0) or 0)
-	local lead = math.max(0.12, math.min(0.35, cp + 0.12))
-	local function wheel_q(x, y, unit, horizon)
-		local q = H.query(x, y, t, function(hz, tti) return hz.wheel == true and hz.sh == "capsule" and tti <= horizon end, nil, unit, NPC.GetHullRadius(unit) or 24)
+	local window = __require("assets.dc_dodger").cyclone_window
+	local lead = window and window(item, true) or math.max(0.12, math.min(0.35, cp + 0.12))
+	local function wheel_q(x, y, unit, horizon, own)
+		local running = NPC.IsRunning(unit) and not NPC.IsStunned(unit) and not NPC.HasState(unit, rd.ROOTED)
+		local rot = running and Entity.GetRotation(unit)
+		local f, ms = rot and rot:GetForward(), NPC.GetMoveSpeed(unit) or 0
+		if f and ms > 0 then
+			local eta, lane = H.wheel_impact(x, y, t, NPC.GetHullRadius(unit) or 24, f.x * ms, f.y * ms, horizon)
+			if eta or not own then return eta, lane end
+		end
+		local q = H.query(x, y, t, function(hz, tti) return hz.wheel == true and hz.sh == "capsule" and tti <= horizon end, nil, unit, (NPC.GetHullRadius(unit) or 24) - (H.WHEEL_PAD or 0))
 		if q.count > 0 and q.primary and q.primary.wheel then return q.min_tti, q.primary end
 	end
 	local own, _, _, watch = fight.box_eta(hero, t)
 	if (own and own <= 1.1) or (not own and watch) then return false end
-	if wheel_q(p.x, p.y, hero, 0.85) then return false end
+	if wheel_q(p.x, p.y, hero, 0.85, true) then return false end
 	local best, score, hit, turn, why
 	for _, a in ipairs(fight.heroes()) do
 		if a ~= hero and Entity.IsAlive(a) and not Entity.IsDormant(a) and Entity.GetTeamNum(a) == team and not NPC.IsIllusion(a)
-			and not NPC.HasState(a, INVULNERABLE) and not NPC.HasState(a, OUT_OF_GAME) and not NPC.IsChannellingAbility(a)
-			and not NPC.HasModifier(a, "modifier_eul_cyclone") and not NPC.HasModifier(a, "modifier_wind_waker_cyclone")
-			and not NPC.HasModifier(a, "modifier_dark_carnival_mystery_box_in_box") then
+			and not unavailable(a) and not NPC.IsChannellingAbility(a) then
 			local ap = Entity.GetAbsOrigin(a)
 			local d = dist(p.x, p.y, ap.x, ap.y)
 			if d <= range then
@@ -180,6 +196,8 @@ function fight.wind_ally(hero, t, tag, push)
 				if NPC.GetTimeToFacePosition then
 					local okf, ft = pcall(NPC.GetTimeToFacePosition, hero, ap)
 					if okf and type(ft) == "number" then face = math.max(0, math.min(0.36, ft)) end
+				elseif NPC.GetTimeToFace then
+					face = math.max(0, math.min(0.36, NPC.GetTimeToFace(hero, a) or 0))
 				end
 				local eta, lane = wheel_q(ap.x, ap.y, a, lead + face)
 				local stuck = NPC.IsStunned(a) or NPC.HasState(a, rd.ROOTED)

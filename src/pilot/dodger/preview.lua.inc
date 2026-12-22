@@ -66,6 +66,7 @@ function D.reset()
 	D.cyclone_until = nil
 	D.last_escape_step=nil
 	D.volley_path=nil
+	D.motion_sample, D.difficulty = nil, nil
 	D.chain_exit=nil
 	D.edge,D.meteor_exit=nil,nil
 	D.turn_checked=nil

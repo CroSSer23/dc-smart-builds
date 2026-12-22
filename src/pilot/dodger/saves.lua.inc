@@ -110,7 +110,7 @@ function D.cookie_save(hero, pos, def, q, ctx, lat)
 				and Entity.IsSameTeam(hero, ally) and not NPC.IsIllusion(ally) and not NPC.IsChannellingAbility(ally) then
 				local p = Entity.GetAbsOrigin(ally)
 				if p and (p - pos):Length2D() <= range and check_context(ally, ctx) then
-					local ad = hero_defenses(ally)
+					local ad = hero_defenses(ally, true)
 					local aq = HAZ.query(p.x, p.y, def.gt, threat, nil, ally, ad.hull)
 					if aq.primary and not aq.outside_safe then
 						D.cookie_guard = def.gt + 0.12

@@ -198,7 +198,8 @@ local function collect_enemies(hero, hpos, want_anchor, gt, memo)
 	local hx, hy = hpos.x, hpos.y
 	local t_now = gt or gt_now()
 	local ms_e = Enum.ModifierState
-	local phased = ms_e and ms_e.MODIFIER_STATE_NO_UNIT_COLLISION and NPC.HasState(hero, ms_e.MODIFIER_STATE_NO_UNIT_COLLISION)
+	local phased = (ms_e and ms_e.MODIFIER_STATE_NO_UNIT_COLLISION and NPC.HasState(hero, ms_e.MODIFIER_STATE_NO_UNIT_COLLISION))
+		or (D.motion_sample and D.motion_sample.hero == hero and D.motion_sample.phased)
 
 	local anchor_mode = not not want_anchor
 	if memo and memo.hero == hero and memo.team == my_team and memo.t == t_now

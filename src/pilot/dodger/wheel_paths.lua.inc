@@ -68,7 +68,7 @@ function D.follow_wheel(hero,p,def,filter,c)
 	if left>c.remaining+18 or left>45 and t-c.started>0.26 and left>c.initial_dist-16 then return end
 	local lanes,spawns=collect_wheels(t)
 	if #lanes==0 then return end
-	local _,blocks=collect_enemies(hero,p,false,t,true)
+	local _,blocks=collect_enemies(hero,p,false,t,tick_scan)
 	local lag=WHEEL_ORDER.lag
 	local function leg(x,y,x1,y1,start,ft,transit)
 		local ok,line=check_walkable(x,y,x1,y1,p.z)

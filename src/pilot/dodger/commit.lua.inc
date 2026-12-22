@@ -172,7 +172,10 @@
 	end
 
 	local best_pt, t_reach = nil, 99
-	if fast_commit then
+	local resume = q.resume
+	if resume and (D.commit == q.resume_from or resume.second) and q.primary and q.primary.wheel then
+		best_pt, t_reach = resume, resume.t_reach
+	elseif fast_commit then
 		best_pt, t_reach = fast_commit, fast_commit.t_reach
 	elseif can_walk then
 		best_pt, t_reach = find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
