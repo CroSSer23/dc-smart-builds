@@ -49,7 +49,7 @@ local function script_path()
 	local list = {}
 	local getinfo = type(debug) == "table" and debug.getinfo or nil
 	if getinfo then
-		local ok, info = pcall(getinfo, 1, "S")
+		local ok, info = pcall(getinfo, 2, "S")
 		local src = ok and type(info) == "table" and type(info.source) == "string" and info.source or ""
 		if src:match("^@.+%.lua$") then list[#list + 1] = src:sub(2) end
 	end

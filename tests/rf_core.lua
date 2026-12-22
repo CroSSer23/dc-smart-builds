@@ -78,4 +78,22 @@ check("the party pause holds without the client accept option and ends in time",
 	assert(shared.accept_pause_until == nil, "pause survives a disconnect")
 end)
 
+check("the updater finds the running file under any name", function()
+	local i = assert(src:find("local function script_path()", 1, true))
+	local j = assert(src:find("\nlocal function read(path)", i, true))
+	local own, files = "C:\\u\\scripts\\my_pilot.lua", {}
+	local function path_of(chunk)
+		return assert(load(src:sub(i, j) .. "\nreturn script_path()", chunk, "t", setmetatable({
+			DC_VERSION = "1.5.4", NAME = "carnival_pilot.lua", st = {}, Engine = {GetCheatDirectory = function() return "C:\\u" end},
+			io = {open = function(p) return files[p] and {read = function() return files[p] end, close = yes} end},
+		}, {__index = _G})))()
+	end
+	files[own] = 'local DC_VERSION = "1.5.4"'
+	assert(path_of("@" .. own) == own, "renamed script not found")
+	files["C:\\u\\scripts\\carnival_pilot.lua"] = 'local DC_VERSION = "1.4.0"'
+	assert(path_of("@" .. own) == own, "another copy chosen")
+	files[own] = nil
+	assert(path_of("=script") == "C:\\u\\scripts\\carnival_pilot.lua", "default name lost")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
