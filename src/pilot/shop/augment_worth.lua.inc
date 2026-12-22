@@ -261,7 +261,7 @@ end
 
 function B.target_relic_part(item, counts)
 	if not (ACH.relic_mode() and item) then return nil, 0, 0 end
-	if item:find("^item_recipe_") or B.NEVER_BUY[item] or B.purchase_block(item) then return nil, 0, 0 end
+	if item:find("^item_recipe_") or B.NEVER_BUY[item] then return nil, 0, 0 end
 	local rmap = B.relic_part_map()
 	local rel_list = rmap[item]
 	if not rel_list then

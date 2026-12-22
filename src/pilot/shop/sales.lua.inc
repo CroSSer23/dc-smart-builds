@@ -87,7 +87,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 			local mult = o.mult or 0
 			local curse_bad = (o.aug_fit == "curse") and not o.is_core
 			local route_upgrade = late and targets[o.item] and mult >= 1.05 and o.aug_fit ~= "curse"
-				and not B.purchase_block(o.item) and not B.excluded(o.item) and (shop.state.free or 0) == 0
+				and (shop.state.free or 0) == 0
 			local qual_ok = is_ach_r or (full_c >= 3800 and mult >= (final_s and 0.95 or 1.05)
 				and (money >= (final_s and 4000 or 6500) or route_upgrade))
 			if (not is_dup_boot) and (not curse_bad) and qual_ok and need_g > 0 and money >= need_g and B.spend_allowed(shop.strategy, o, money, need_g) and B.all_parts_buyable(o) then

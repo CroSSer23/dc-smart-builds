@@ -99,7 +99,7 @@ function B.pair_upgrade_info(name, counts, v)
 	end
 	local function eval_parent(cname)
 		if not cname or B.NEVER_BUY[cname] or B.EARLY_JUNK[cname] or B.REMOVED_742[cname] then return false end
-		if B.route_skip({item = cname, part_item = name}, true) or B.purchase_block(cname) then return false end
+		if B.route_skip({item = cname, part_item = name}, true) then return false end
 		if cname == "item_trident" and ITEM_DATA.item_dc_trident then return false end
 		if B.same_count(counts, cname) > 0 then return false end
 		local d = ITEM_DATA[cname]

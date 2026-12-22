@@ -10,7 +10,7 @@ function B.free_search_ok(sp, st, can_socket, search_build)
 		if not id then return false end
 		if not o.pinned then
 			open = true
-			if not B.excluded(id) and not B.is_banned_item(id, shop.view) and not B.already_owned(o) then
+			if not B.is_banned_item(id) and not B.already_owned(o) then
 				if B.wanted(id) or B.target_relic(id) or o.is_ach_relic or o.is_ach_relic_part then return false end
 				if not o.defer and B.plan_allows(c, o) and o.aug_fit ~= "curse" and not B.route_blocked(c, o, shop.counts)
 					and (B.plan_rank(c, o) > 0 or ((not c.six or not c.six.strict) and (o.is_core or o.is_upgrade)) or id == c.finish or (not c.six and c.targets and c.targets[id])

@@ -29,7 +29,7 @@ function B.manual_choice(money, final_s)
 	local save
 	for _, o in ipairs(shop.offers or {}) do
 		if B.keep_pin(o) and not buyer.skip[pick_key(o)] and not B.NEVER_BUY[o.item]
-			and not B.purchase_block(o.item) and B.count_owned(o.item) == 0
+			and B.count_owned(o.item) == 0
 			and B.all_parts_buyable(o) and B.slots_can_fit(o) then
 			local owned = math.max(B.card_part_counts(o), B.effective_owned_parts(o, shop.counts))
 			local pair = B.owned_pair_upgrade(o.item, shop.counts or {}, shop.view) ~= nil
@@ -46,7 +46,7 @@ end
 function B.pinned_start(o, money, cost, cur_cap, free)
 	if not o or B.route_blocked(shop.strategy, o, shop.counts, true) or not B.allow_partial_aura(o, money) or not o.pinned or o.aug_fit == "curse" or o.defer or not o.item or not o.parts or #o.parts < 2
 		or (cost or 0) <= money or money < math.max(420, cost * 0.36) or (cur_cap or 6) > 3 or (free or 0) < 3
-		or B.NEVER_BUY[o.item] or B.purchase_block(o.item) or not B.slots_can_fit(o) then return false end
+		or B.NEVER_BUY[o.item] or not B.slots_can_fit(o) then return false end
 	local pt = B.next_unowned_part(o, nil, money)
 	if not pt or pt.recipe or not pt.item or pt.price < 300 or B.purchase_block(pt.item) or B.part_priority(pt) < 0 then return false end
 	return not buyer.skip[(o.item or "?") .. ":" .. tostring(o.slot or 0) .. ":p" .. tostring(pt.index)]

@@ -61,7 +61,6 @@ B.IMMOBILE_HEROES = {
 	largo = true, dark_seer = true, kunkka = true, snapfire = true,
 }
 B.LARGO_CRITS = {"item_lesser_crit", "item_greater_crit", "item_dc_imp_claw", "item_imp_claw", "item_dc_khanda", "item_khanda"}
-B.MOM_ITEMS = {"item_mask_of_madness", "item_dc_mask_of_madness", "item_slippers_of_the_abyss", "item_dc_slippers_of_the_abyss"}
 B.AURA_FAMILY = {
 	item_vladmir = "vladmir", item_ristuls_devotion = "vladmir", item_wraith_pact = "vladmir",
 	item_mekansm = "greaves", item_guardian_greaves = "greaves",
@@ -215,10 +214,8 @@ function B.purchase_block(name, refresh)
 	end
 end
 
-function B.is_banned_item(name, v)
-	if not name then return true end
-	if B.purchase_block(name) then return true end
-	return B.NEVER_BUY[name] == true
+function B.is_banned_item(name)
+	return not name or B.NEVER_BUY[name] == true
 end
 
 function B.mobility_ok(target, v, key)
@@ -289,48 +286,6 @@ function B.dyn_bans()
 	for name, target in pairs(B.MOBILITY_ITEMS) do
 		if not (hero and B.mobility_ok(target, v, key)) and not (hero and mob_on and B.count_owned(name) > 0) then
 			set[name] = true
-		end
-	end
-	if not hero or not B.item_rules_on() then return set end
-	local function started(name)
-		local direct = 0
-		for _, part in ipairs((ITEM_DATA[name] or {}).parts or {}) do
-			if not part:find("^item_recipe_") and B.count_owned(part) > 0 then direct = direct + 1 end
-		end
-		if direct >= 2 then return true end
-		for _, part in ipairs(B.all_parts(name)) do
-			local d = ITEM_DATA[part]
-			if d and d.parts and #d.parts > 0 and not d.boots and not B.SEMI_COMPONENTS[part] and B.count_owned(part) > 0 then return true end
-		end
-		return false
-	end
-	local function ban(name)
-		if B.count_owned(name) == 0 and not B.plan_index(name) and not B.path_step(v, name) and not started(name) then
-			set[name] = true
-			set[name:gsub("^item_", "item_recipe_")] = true
-		end
-	end
-	if key == "largo" then
-		for _, name in ipairs(B.LARGO_CRITS) do ban(name) end
-	end
-	if (key == "venomancer" or key == "snapfire") and not B.safe_slippers() then
-		for _, name in ipairs(B.MOM_ITEMS) do ban(name) end
-	end
-	local has, size = B.scan_ally_auras()
-	if size >= 2 then
-		local groups = {}
-		for name in pairs(has) do
-			local g = B.AURA_FAMILY[name]
-			if g then groups[g] = true end
-		end
-		if next(groups) then
-			local mine = {}
-			for name, g in pairs(B.AURA_FAMILY) do
-				if B.count_owned(name) > 0 then mine[g] = true end
-			end
-			for name, g in pairs(B.AURA_FAMILY) do
-				if groups[g] and not mine[g] and not ACH.is_target_relic(name) then ban(name) end
-			end
 		end
 	end
 	return set

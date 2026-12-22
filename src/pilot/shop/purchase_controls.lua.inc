@@ -119,7 +119,7 @@ function B.boot_step(c, o, counts)
 	local branch = B.owned_boot_branch(counts)
 	if B.same_count(counts, boot) > 0 or B.same_count(counts, id) > 0 or branch == "t3_done"
 		or B.has_finished_parent_of(id, counts) or B.is_wrong_boot_sibling(id, branch, counts)
-		or B.NEVER_BUY[id] or B.excluded(id) or B.excluded(boot) then return false end
+		or B.NEVER_BUY[id] or B.excluded(boot) then return false end
 	return B.pin_affixes_ok(o)
 end
 
@@ -140,7 +140,7 @@ function B.priority_part(c, o, counts)
 	local id = o and o.item
 	if not (id and p and p.core and p.path and B.adaptive_on()) or B.is_raw_component(id) then return nil end
 	if B.boot_step(c, o, counts) then return B.route_boot(c) end
-	if p.core[id] or o.aug_fit == "curse" or B.NEVER_BUY[id] or B.excluded(id) then return nil end
+	if p.core[id] or o.aug_fit == "curse" or B.NEVER_BUY[id] then return nil end
 	counts = counts or shop.counts or {}
 	if B.same_count(counts, id) > 0 or B.has_finished_parent_of(id, counts) or B.sustain_conflict(p, id, counts) then return nil end
 	local row = p.path[id]
@@ -187,7 +187,7 @@ function B.manage_pins(money, review)
 			local eff_owned = math.max(owned_all, B.effective_owned_parts(o, counts))
 			local already_have = B.already_owned(o) or B.flexible_covered(ctx, o, counts)
 			local boot_br, od = B.owned_boot_branch(counts), ITEM_DATA[o.item]
-			local is_banned = B.NEVER_BUY[o.item] == true or B.excluded(o.item) or o.defer ~= nil
+			local is_banned = B.NEVER_BUY[o.item] == true or o.defer ~= nil
 				or (boot_br ~= nil and ((od and od.boots and not o.is_boots_upgrade) or B.is_wrong_boot_sibling(o.item, boot_br, counts)))
 				or not B.allow_partial_aura(o, money) or not B.plan_allows(ctx, o, counts) or (final_s and (o.cost or 0) > money)
 			local is_curse_noncore = (o.aug_fit == "curse") and not o.is_core
@@ -215,7 +215,7 @@ function B.manage_pins(money, review)
 				and (o.cost or 0) <= money + math.min(3, six.visits or 0) * (ctx.income or 1800)
 			local step = prism or primary_part or wind or sword
 			local premium = not final_s and not already_have and route_finish or not final_s and not already_have and step and cap_ok
-				and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and (o.defer == nil or o.defer == "branch" or o.defer == "timing")
+				and not B.NEVER_BUY[o.item] and (o.defer == nil or o.defer == "branch" or o.defer == "timing")
 				and (o.aug_fit ~= "curse" or prism or boot_part) and (wind or sword or o.pinned or started_craft or (o.cost or 0) > money)
 				and (o.cost or 0) <= money + math.min(primary_part and 2 or 3, six and six.visits or 0) * (ctx and ctx.income or 1800)
 			meta[o] = {

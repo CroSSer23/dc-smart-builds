@@ -32,7 +32,7 @@ function B.bp_slots(c, state, p, route, confidence, add)
 	}
 	local strength = confidence * (c.spike and 0.42 or c.hurt and 0.7 or 1)
 	local function allowed(id)
-		if not ITEM_DATA[id] or B.NEVER_BUY[id] or B.excluded(id) then return false end
+		if not ITEM_DATA[id] or B.NEVER_BUY[id] then return false end
 		if branch and ITEM_DATA[id].boots and B.same_count(counts, id) == 0
 			and (branch == "t3_done" or (boots[id] and branch ~= boots[id])) then return false end
 		return not B.is_wrong_boot_sibling(id, branch, counts)
@@ -384,7 +384,7 @@ function B.route_floor(o, g, rep, c, state)
 	local p = c.six
 	local id, price = o.item, o.cost or 0
 	if not (p and p.flexible) or rep or g <= -5000 or not id or price <= 0 or price > (state.money or 0) or (state.free or 0) < 1
-		or o.is_ach_relic or o.is_ach_relic_part or o.aug_fit == "curse" or B.is_banned_item(id, c.view) then return nil end
+		or o.is_ach_relic or o.is_ach_relic_part or o.aug_fit == "curse" or B.is_banned_item(id) then return nil end
 	local grade, counts, fair = p.meta[id], state.counts, B.item_cost(id, price)
 	if o.kind and not (o.kind == "offer" and (grade or B.wind_step(c, o, counts))) then return nil end
 	if B.needs_copy(c, id, counts) and g >= 0 then return math.min(fair, price) * 1.15, "upgrade" end
@@ -565,7 +565,7 @@ function B.strategy_prepare(ctx, state, options, money, prof)
 	if not (c.spike or c.dry or (eq.cores == 0 and not eq.boots)) then
 		local route, best = B.route, 0
 		local function allowed(id)
-			return id and B.same_count(state.counts, id) == 0 and not B.excluded(id) and not B.NEVER_BUY[id] and not B.strat_unsupported(id, c)
+			return id and B.same_count(state.counts, id) == 0 and not B.NEVER_BUY[id] and not B.strat_unsupported(id, c)
 		end
 		for _, e in ipairs(state.equipped or {}) do
 			if not B.is_raw_component(e.name) then
