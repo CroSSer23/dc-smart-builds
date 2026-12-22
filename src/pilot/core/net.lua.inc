@@ -34,26 +34,13 @@ function net.to_base64(blob)
 	return table.concat(out)
 end
 
-local function xor(a, b)
-	local out, bit = 0, 1
-	while a > 0 or b > 0 do
-		if a % 2 ~= b % 2 then out = out + bit end
-		a, b, bit = math.floor(a / 2), math.floor(b / 2), bit * 2
-	end
-	return out
-end
-
 local crc_table
 local function build_table()
 	crc_table = {}
 	for i = 0, 255 do
 		local c = i
 		for _ = 1, 8 do
-			if c % 2 == 1 then
-				c = xor(math.floor(c / 2), 0xEDB88320)
-			else
-				c = math.floor(c / 2)
-			end
+			c = c & 1 == 1 and c >> 1 ~ 0xEDB88320 or c >> 1
 		end
 		crc_table[i] = c
 	end
@@ -63,10 +50,9 @@ function net.crc32(data)
 	if not crc_table then build_table() end
 	local crc = 0xFFFFFFFF
 	for i = 1, #data do
-		local index = xor(crc % 256, data:byte(i))
-		crc = xor(math.floor(crc / 256), crc_table[index])
+		crc = crc >> 8 ~ crc_table[(crc ~ data:byte(i)) & 0xFF]
 	end
-	return xor(crc, 0xFFFFFFFF)
+	return crc ~ 0xFFFFFFFF
 end
 
 function net.encode(name, fields)
