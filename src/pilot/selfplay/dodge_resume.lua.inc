@@ -4,7 +4,7 @@ function ext.dodge_step(t, issued)
 	if issued and run.anim and t < run.anim.t + run.anim.point then run.anim, run.last_shot = nil, nil end
 	run.last_move, run.swing = nil, nil
 	run.next_order = t + 0.06
-	shared.dodge_until = t + 0.06
+	shared.dodge_until, ext.reason = t + 0.06, nil
 end
 
 function ext.resume_after_dodge(t)
@@ -25,7 +25,7 @@ function ext.release_dodge()
 end
 
 function ext.on_order(src, data)
-	if not ext.enabled() or not data or not in_mode() then return end
+	if not data or not in_mode() then return end
 	local id = type(data.identifier) == "string" and data.identifier or ""
 	local hero = Heroes.GetLocal()
 	if not hero or not Entity.IsAlive(hero) then return end
@@ -64,7 +64,7 @@ function ext.on_order(src, data)
 		run.hand = {hero = hero, at = t, move = move, until_t = t + hold}
 		if run.on then
 			run.manual_until = run.hand.until_t
-			run.path, run.last_move, run.walk_direct, run.plate_arrive = nil, nil, nil, nil
+			run.path, run.last_move, run.walk_direct = nil, nil, nil
 			run.recent_dispatch, run.swing, run.mv, run.spot, run.breakout = nil, nil, nil, nil, nil
 		end
 		if not ui.enable:Get() and ext.custom() and ui.manual_dodge:Get() then
@@ -129,7 +129,7 @@ function ext.on_order(src, data)
 		dur = math.max(0.55, dur)
 		if run.in_airlock or (run.dialog and run.dialog.npc == SHOPKEEPER) or run.task == "plate_go" or run.task == "plate" then
 			run.manual_until = t + 2.6
-			run.path, run.last_move, run.walk_direct, run.plate_arrive = nil, nil, nil, nil
+			run.path, run.last_move, run.walk_direct = nil, nil, nil
 		else
 			run.manual_until = math.max(run.manual_until or 0, t + 0.55)
 		end
@@ -201,7 +201,6 @@ function ext.post_dodge(hero, t, locked)
 end
 
 function ext.tick(hero, t)
-	if not ext.enabled() then return end
 	ext.chg_dodger(ext.charging(hero, t) or ext.custom_live or ext.custom())
 	if not Entity.IsAlive(hero) then
 		ext.prev_pos = nil

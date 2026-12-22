@@ -10,7 +10,7 @@ function H.clown_jump(npc,idx,p,t,start,impact)
 	active[id]={id=id,layer="cast",sh="circle",label=name,ability_name=name,source_idx=idx,
 		x=p.x,y=p.y,z=p.z or 0,r=KV_ABILITIES[name].r,src_ent=npc,
 		t=TIER_LETHAL,dt="phys",bkb=true,dmax=4200,cc=true,guarded=true,
-		landing="smash",jump_smash=true,eta=impact,t0=start,t_hit=impact,t_exp=impact+0.14,exact_tti=false}
+		landing="smash",eta=impact,t0=start,t_hit=impact,t_exp=impact+0.14,exact_tti=false}
 	return true
 end
 

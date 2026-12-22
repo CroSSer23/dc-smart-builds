@@ -441,21 +441,6 @@ function E.merge_landings(list,n)
     return compact(list,n,skip)
 end
 
-function E.show_ball(h,x,y,t,ms)
-    local dx,dy=h.x-x,h.y-y
-    local ahead=math.min(1.5,math.max(0,(h.eta or t)-t))
-    if h.sh=="moving_unit" then
-        local vx,vy=h.vx or 0,h.vy or 0
-        local elapsed=math.max(0,t-(h.t0 or t))
-        local limit=h.lead or 0.85
-        if elapsed>limit or (h.t_exp and t>=h.t_exp) then return false end
-        local at=math.max(elapsed,math.min(limit,-(vx*dx+vy*dy)/math.max(1,vx*vx+vy*vy)))
-        dx,dy=dx+vx*at,dy+vy*at
-        ahead=at-elapsed
-    end
-    return dx*dx+dy*dy<=((h.r or 210)+210+math.max(330,ms or 0)*ahead)^2
-end
-
 function E.impact_gap(h,x,y,dx,dy,t,turn,walk,hull,lag,dot)
 	if not ((h.bounce or h.flop or h.lob or h.hammer or h.landing=="smash" or h.landing=="frog") and h.landing and h.eta and h.eta>=t) then return end
 	local rx,ry=x-h.x,y-h.y
@@ -571,7 +556,6 @@ function E.shock_ring(active,ring,t)
 	if ring.r and ring.r>=280 and ring.r<=950 then
 		closest.r=math.max(closest.r,ring.r+math.sqrt(dist)+18)
 	end
-	closest.ring_t=t
 	return true
 end
 

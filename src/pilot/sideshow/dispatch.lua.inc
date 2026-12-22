@@ -36,7 +36,6 @@ local function sideshow_step(hero, forced_kind)
 		if backstage_open() and not spell_active and not in_cannon_mod then
 			if sready.post_round_loot(hero, pos) then return true end
 			side.cannon_done = true
-			side.cannon_ready_since = nil
 			return false
 		end
 
@@ -46,11 +45,9 @@ local function sideshow_step(hero, forced_kind)
 				plates.clear_nav_cache()
 			end
 			side.cannon_mounted = true
-			side.cannon_ready_since = nil
 			set_task("sideshow", "cannonball")
 			return true
 		end
-		side.cannon_ready_since = nil
 
 		if sready.cannon_mount(hero) then return true end
 		if sready.cannon_hill_fallback(hero, pos) then return true end
@@ -195,9 +192,9 @@ local function sideshow_step(hero, forced_kind)
 			rope.logic, rope.derived_origin, rope.logic_scan_t, rope.surveyed, rope.ready_logged, rope.start_seen = nil, nil, 0, false, false, nil
 			rope.curtain_open, rope.was_ready, rope.was_plate_only, rope.ready_pos, rope.pre_curtain_pos, rope.ready_last_t = false, false, false, nil, nil, nil
 			rope.prev_scan_pos, rope.finished, rope.bad_ents, rope.tgt = nil, false, {}, nil
-			rope.mount_id, rope.mount_since, rope.mount_flip = nil, nil, 0
+			rope.mount_id, rope.mount_since, rope.mount_flip, rope.mount_step_t, rope.fwd_next = nil, nil, 0, 0, 0
 			rope.dir, rope.dir_confirmed, rope.cliff_x, rope.entry_airlock, rope.entry_door_x = nil, false, nil, nil, nil
-			rope.block, rope.detour, rope.detour_after, rope.stall_cleared, run.wall_cells = nil, nil, nil, nil, nil
+			rope.block, rope.detour, rope.detour_after, rope.stall_cleared = nil, nil, nil, nil
 			rope.last_nav_clear, rope.ally_ready_cleared, rope.open_t = 0, false, nil
 			plates.clear_nav_cache()
 		end

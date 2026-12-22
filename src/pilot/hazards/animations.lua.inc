@@ -295,15 +295,18 @@ function H.precaution(hero, npc, idx, p, un_s, hpos, t, npcs)
 	end
 end
 
+function H.infest_mod(l)
+	return l:find("infest", 1, true) and not l:find("cooldown", 1, true) and not l:find("ready", 1, true)
+		and not l:find("intrinsic", 1, true) and not l:find("immunity", 1, true) and not l:find("counter", 1, true)
+end
+
 function H.infest_host(u)
 	local ok_m, mods = pcall(NPC.GetModifiers, u)
 	if ok_m and type(mods) == "table" then
 		for i = 1, #mods do
 			local ok_n, n = pcall(Modifier.GetName, mods[i])
 			local l = ok_n and type(n) == "string" and n:lower() or ""
-			if l:find("infest", 1, true) and not l:find("modifier_life_stealer_infest", 1, true)
-				and not l:find("cooldown", 1, true) and not l:find("ready", 1, true) and not l:find("intrinsic", 1, true)
-				and not l:find("immunity", 1, true) and not l:find("counter", 1, true) then
+			if H.infest_mod(l) and not l:find("modifier_life_stealer_infest", 1, true) then
 				return true
 			end
 		end

@@ -404,7 +404,7 @@ local function trainer(o)
 	local hero = {name = "npc_dota_hero_" .. key}
 	local order_list = {}
 	for i, n in ipairs(o.order) do order_list[i] = key .. "_" .. n end
-	local env = setmetatable({run = run, plates = {}, HERO_PLAN = {}, now = function() return 50 end,
+	local env = setmetatable({run = run, plates = {}, ext = {}, HERO_PLAN = {}, now = function() return 50 end,
 		ui = {ported_extra = {Get = function() return o.extra ~= false end}}, fight = {skipped = no, spell_info = none},
 		STATS = {view = function() return {data = {skill_order = order_list}} end},
 		ORDER = {DOTA_UNIT_ORDER_TRAIN_ABILITY = 11}, Log = {Write = none},
@@ -421,7 +421,8 @@ local function trainer(o)
 			HasModifier = function(_, m) return o.relic ~= nil and m == "modifier_item_dark_carnival_relic_" .. o.relic end}}, {__index = _G})
 	whole(env, "local function hero_key(hero)")
 	import(env, "plates.SOUV = {", "\n}\n", "\n}\n")
-	import(env, "function plates.relic_on(", "\nlocal function nearest_npc(")
+	import(env, "function ext.has_relic(", "\nlocal CASTER_REACH = {")
+	import(env, "function plates.skill_open(", "\nlocal function nearest_npc(")
 	run.skill_prize = {hero = hero, start = 1, done = true}
 	env.level_up(hero)
 	return #orders == 1 and orders[1][1] == 11 and orders[1][2] or nil

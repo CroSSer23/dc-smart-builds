@@ -163,7 +163,7 @@ def.gt = 14
 assert(D.harpoon_escape(hero, dodger_pos, def, q, 0.05, {safe = false}, 0.9) == false and #casts == 1,
   "no Harpoon while the player is driving")
 grapple_shared.player_driving = nil
-local renv = chunk(section("function D.reset()", "function D.set_preview(on)"), "dodger_reset", {D = D, shared = {}})
+local renv = chunk(section("function D.reset()", "function D.release()"), "dodger_reset", {D = D, shared = {}})
 D.harp_at, D.intent = 13, "fight"
 D.reset()
 assert(D.harp_at == nil and D.intent == nil and renv.last_move_x == nil, "D.reset must clear harp_at and intent")

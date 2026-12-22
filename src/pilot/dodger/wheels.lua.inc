@@ -179,19 +179,6 @@ local ENRAGE_MODS = {
 	"modifier_dark_carnival_sven_automaton_gods_strength",
 }
 
-local function ent_facing(e)
-	if not (e and Entity.GetRotation) then return nil, nil end
-	local ok_r, rot = pcall(Entity.GetRotation, e)
-	if ok_r and rot and rot.GetForward then
-		local ok_f, fwd = pcall(rot.GetForward, rot)
-		if ok_f and fwd then
-			local fl = math.sqrt(fwd.x * fwd.x + fwd.y * fwd.y)
-			if fl > 0.001 then return fwd.x / fl, fwd.y / fl end
-		end
-	end
-	return nil, nil
-end
-
 local tick_scan = {}
 local function collect_enemies(hero, hpos, want_anchor, gt, memo)
 	local my_team = Entity.GetTeamNum(hero)
@@ -285,7 +272,7 @@ local function collect_enemies(hero, hpos, want_anchor, gt, memo)
 				local efx, efy = nil, nil
 				local ready_cone_r = 0
 				if is_ch or is_heavy or is_enr then
-					efx, efy = ent_facing(e)
+					efx, efy = hero_forward(e)
 				end
 
 				if is_heavy and NPC.GetAbilityByIndex and Ability and Ability.GetCooldown then

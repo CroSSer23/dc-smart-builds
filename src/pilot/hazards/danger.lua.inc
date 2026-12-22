@@ -1,5 +1,5 @@
 local function danger_at_scalar(x, y, no_zone)
-	if shared.hazard_off or shared.in_airlock or (#active_list == 0 and #safe_zones == 0) then return 0 end
+	if shared.in_airlock or (#active_list == 0 and #safe_zones == 0) then return 0 end
 	local t = H._bt or gt_now()
 	local hull = hero_hull or 24
 	local bkb_on = H._bb == true

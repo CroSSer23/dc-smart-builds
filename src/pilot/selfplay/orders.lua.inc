@@ -29,8 +29,6 @@ local function order(kind, target, pos, ability, skip_clip)
 		if not rune_class then return false end
 	end
 	local t = now()
-	local mode = ext.mode()
-	local cb = mode ~= 2
 	if (kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET or kind == ORDER.DOTA_UNIT_ORDER_ATTACK_MOVE) and fight.largo_active(hero) then
 		run.swing, run.anim, run.last_shot = nil, nil, nil
 		if kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET then return false, nil, false, "song" end
@@ -49,7 +47,7 @@ local function order(kind, target, pos, ability, skip_clip)
 			return false
 		end
 	end
-	if not skip_clip and not ability and ui.ported_extra:Get() and ext.can_keep(hero, t, kind, target, pos) then return "kept" end
+	if not skip_clip and not ability and ext.can_keep(hero, t, kind, target, pos) then return "kept" end
 	run.recent_dispatch = nil
 	local redirected = false
 	local requested, original = pos, target
@@ -73,7 +71,7 @@ local function order(kind, target, pos, ability, skip_clip)
 			end
 			if hold then
 				run.hazard_hold = t + 0.15
-				pcall(Player.PrepareUnitOrders, player, ORDER.DOTA_UNIT_ORDER_HOLD_POSITION, nil, Vector(0, 0, 0), nil, ISSUER, hero, false, false, cb, true, TAG)
+				pcall(Player.PrepareUnitOrders, player, ORDER.DOTA_UNIT_ORDER_HOLD_POSITION, nil, Vector(0, 0, 0), nil, ISSUER, hero, false, false, true, true, TAG)
 			end
 			run.last_move, run.redirect_move, shared.goal = nil, nil, nil
 			run.next_order = t + 0.06
@@ -103,7 +101,7 @@ local function order(kind, target, pos, ability, skip_clip)
 		run.next_order = math.max(run.next_order or 0, math.min(step.at + 0.18, t + 0.04))
 		return false, nil, false, "escape"
 	end
-	if cb and ext.block_orders[kind] then
+	if ext.block_orders[kind] then
 		ext.sent_pending = true
 		ext.sent_confirmed = false
 		ext.sent_at = t
@@ -119,7 +117,7 @@ local function order(kind, target, pos, ability, skip_clip)
 	else
 		ext.last_cmd = nil
 	end
-	local ok_po, accepted = pcall(Player.PrepareUnitOrders, player, kind, target, pos or Vector(0, 0, 0), ability, ISSUER, hero, false, false, cb, true, TAG)
+	local ok_po, accepted = pcall(Player.PrepareUnitOrders, player, kind, target, pos or Vector(0, 0, 0), ability, ISSUER, hero, false, false, true, true, TAG)
 	if not ok_po or accepted == false then
 		ext.sent_pending, ext.last_cmd, run.last_move = false, nil, nil
 		run.next_order = t + 0.05
@@ -168,10 +166,6 @@ local function move_to(pos, attack_move, skip_clip)
 	local t = now()
 	if t < (shared.dodge_until or 0) or t < (shared.cog_until or 0) then return end
 	local origin = Entity.GetAbsOrigin(hero)
-	if t < (run.exit_push_ban or 0) and run.exit_blocked_goal and (pos - run.exit_blocked_goal):Length2D() < 48 then
-		pos = run.exit_redirect(origin, run.exit_blocked_goal)
-		if not pos then return end
-	end
 	if (origin - pos):Length2D() < 40 and not run.backstage_since then return end
 	local last = run.last_move
 	attack_move = attack_move == true

@@ -67,7 +67,7 @@ function sready.rope_mount(hero)
 	local t = now()
 	rope.bad_ents = rope.bad_ents or {}
 	local allies = sready.mount_allies(hero, {rope = true})
-	if (ui.ported_extra == nil or ui.ported_extra:Get()) and sready.rope_bypass(hero, pos, allies, t) then return true end
+	if sready.rope_bypass(hero, pos, allies, t) then return true end
 	local room_o_pre = sready.find_room_origin(hero, "rope")
 	local dir = sready.rope_dir(hero, pos, rope.entry_airlock)
 	local al = rope.entry_airlock
@@ -235,7 +235,7 @@ function sready.rope_mount(hero)
 					and not ln:find("dagger", 1, true) and not ln:find("thinker", 1, true)
 					and not ln:find("target", 1, true) and not ln:find("dummy", 1, true)
 					and (ln:find("tight_rope", 1, true) or ln:find("rope", 1, true))
-					and not sready.npc_is_occupied(hero, n, allies, 110) then
+					and not sready.npc_is_occupied(n, allies, 110) then
 					add_cand(Entity.GetIndex(n), n, Entity.GetAbsOrigin(n), 1.8, true)
 				end
 			end
@@ -349,18 +349,7 @@ function sready.rope_mount(hero)
 		if a.prio ~= b.prio then return a.prio < b.prio end
 		return a.d < b.d
 	end)
-	local best = nil
-	local have_free_uncontested = list[1] and not list[1].contested
-	if rope.tgt then
-		for _, c in ipairs(list) do
-			if not c.taken and (not c.contested or not have_free_uncontested) and ((c.npc and rope.tgt.npc and c.npc == rope.tgt.npc)
-				or (rope.tgt.id ~= nil and c.id == rope.tgt.id)
-				or (not c.npc and rope.tgt.pos and (c.pos - rope.tgt.pos):Length2D() < 80)) then
-				best = c
-				break
-			end
-		end
-	end
+	local best = sready.sticky_mount(list, rope.tgt, 80)
 	if not best then
 		best = list[1]
 		local points, by_point = {}, {}
@@ -399,7 +388,6 @@ function sready.rope_mount(hero)
 		if t - (rope.stall_cleared or 0) > 4.0 then
 			rope.stall_cleared = t
 			plates.clear_nav_cache()
-			run.wall_cells, run.path = nil, nil
 			move_to(best.wp, false)
 			return true
 		end

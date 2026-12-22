@@ -274,7 +274,6 @@ function H.on_particle_create(data)
 		cp_pos = rule.cp_pos or 0,
 		cp_rad = rule.cp_rad,
 		cp_rad_any = rule.cp_rad_any == true,
-		cp_dur = rule.cp_dur,
 		cp_end = rule.cp_end,
 		cp_spec = rule.cp_spec,
 		cp_cone_spec = rule.cp_cone_spec,
@@ -282,6 +281,7 @@ function H.on_particle_create(data)
 		static_beam = rule.static_beam == true,
 		sharp_warning = rule.pat == "hoodwink_sharpshooter_range_finder",
 		burn = rule.pat == "cogliacci_bounce_burn",
+		cushion = rule.pat == "ringmaster_innate_whoopee_cushion",
 		follow_ent = rule.follow_ent == true,
 		src_is_thinker = (ent ~= nil and safe_uname(ent) == "npc_dota_thinker"),
 		exact_tti = rule.exact_tti == true,
@@ -513,7 +513,7 @@ local function on_pt_cp(data)
 
 	if hz.sh == "spotlight_arena" then
 		if cp == 0 then
-			hz.ax, hz.ay, hz.az = p.x, p.y, p.z or 0
+			hz.ax, hz.ay = p.x, p.y
 		elseif cp == 7 then
 			local nr = extract_radius(p, true)
 			if nr then
@@ -639,15 +639,6 @@ local function on_pt_cp(data)
 		return
 	end
 
-	if hz.cp_dur and cp == hz.cp_dur then
-		local d = p.x or 0
-		if d >= 0.30 and d <= 6.0 and math.abs(p.y or 0) <= 2 and math.abs(p.z or 0) <= 2 then
-			hz.t_hit = (hz.t0 or t) + d
-			hz.t_exp = math.max(hz.t_hit + 0.25, t + 0.35)
-		end
-		return
-	end
-
 	if hz.cp_cone_spec and cp == hz.cp_cone_spec then
 		local cr, cdeg = p.x or 0, p.y or 0
 		if cr >= 120 and cr <= 1400 then hz.r = cr end
@@ -669,5 +660,4 @@ local function on_pt_cp(data)
 end
 
 H.on_particle_update = on_pt_cp
-H.on_particle_update_fallback = on_pt_cp
 

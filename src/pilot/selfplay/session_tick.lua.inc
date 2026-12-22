@@ -92,7 +92,7 @@ function ext.tick_session()
 	if rt >= ext.sess_idle_since + 5 then
 		ext.sess_safe, ext.sess_safe_reason, ext.sess_want_leave = false, nil, false
 		ext.sess_leave_since, ext.sess_reconn_tries, ext.sess_next_reconn, ext.sess_next_press = nil, 0, 0, 0
-		ext.leave_dash_until, ext.leave_dash_safe_gc, ext.leave_dash_gc_sent = 0, false, false
+		ext.leave_dash_until, ext.leave_dash_safe_gc = 0, false
 		ext.sess_was_dc = false
 		if ext.safe_failed_match == -1 then ext.safe_failed_match = nil end
 	end
@@ -129,14 +129,12 @@ end
 local function order_interact(target)
 	local hero, player = hero_and_player()
 	if not hero or not player or not target then return false end
-	local t = now()
 	local cb = ext.enabled()
 	run.last_move = nil
 	ext.last_cmd = nil
 	local ok, accepted = pcall(Player.PrepareUnitOrders, player, 43, target, Vector(0, 0, 0), nil,
 		Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_HERO_ONLY, hero, false, false, cb, true, TAG)
 	if not ok or accepted == false then return false end
-	run.interact_last = {t = t}
 	local ok_nm, nm = pcall(NPC.GetUnitName, target)
 	log("order", 43, (ok_nm and nm) or "")
 	return true

@@ -35,9 +35,6 @@ local function update_moving_units(t)
 					suppress = not m.ground_since or spd2<100^2 or math.abs((p.z or 0)-hero_z)>38
 						or t-m.ground_since < (spd2>=300^2 and 0.085 or 0.22)
 				end
-				if sp.move_min and spd2 < (sp.move_min * sp.move_min) then
-					suppress = true
-				end
 				if suppress then
 					local falling=m.airborne
 					if falling and t<falling.t_exp and t>=falling.t0 then
@@ -170,7 +167,6 @@ local function clear_marks()
 end
 
 function H.tick(hero)
-	if shared.hazard_off then return end
 	if not (hero and Entity.IsEntity(hero)) then return end
 	if GameRules and GameRules.IsPaused and GameRules.IsPaused() then return end
 	hero_ref = hero
@@ -464,7 +460,7 @@ function H.on_entity_hurt(data)
 		H.cov_add(name, not lead and "unseen" or (lead < 0.10 and "late" or "seen"))
 	end
 	local ring = shared.hazard_hits
-	if not ring then ring = {}; shared.hazard_hits = ring end
+	if not ring or (#ring > 0 and ring[#ring].time > t) then ring = {}; shared.hazard_hits = ring end
 	if #ring >= 24 then table.remove(ring, 1) end
 	local dd = shared.dc_dodger_native_active and __require("assets.dc_dodger")
 	ring[#ring + 1] = {time = t, spell = name, damage = data.damage, lead = lead,

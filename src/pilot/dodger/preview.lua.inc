@@ -1,5 +1,4 @@
 function D.draw_preview()
-	if not cfg.show_preview then return end
 	if font and HAZ.coverage then
 		local det, miss, pct = HAZ.coverage()
 		if det + miss > 0 then
@@ -31,7 +30,6 @@ function D.draw_preview()
 end
 
 function D.reset()
-	D.prec_hit, D.prec_block_t, D.prec_last, D.prec_free_until = false, nil, nil, nil
 	D.issued_step = false
 	D.step_order, D.step_dest = nil, nil
 	D.running = false
@@ -71,10 +69,6 @@ function D.reset()
 	D.edge,D.meteor_exit=nil,nil
 	D.turn_checked=nil
 	D.trample_clear,D.after_control=nil,nil
-end
-
-function D.set_preview(on)
-	cfg.show_preview = on == true
 end
 
 function D.release()

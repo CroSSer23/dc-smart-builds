@@ -209,7 +209,7 @@ end)
 check("D.reset clears the escape timers", function()
 	local D = {force_next = 1, cm_until = 2, mirana_stopped = 3, last_mirana = 4, cyclone_attempted = true, cyclone_until = 5}
 	local shared = {cyclone_until = 5}
-	fragment("function D.reset()", "function D.set_preview(on)", {D = D, shared = shared})
+	fragment("function D.reset()", "function D.release()", {D = D, shared = shared})
 	D.reset()
 	assert(D.force_next == nil and D.cm_until == nil and D.mirana_stopped == nil and D.last_mirana == nil
 		and D.cyclone_attempted == nil and D.cyclone_until == nil and shared.cyclone_until == nil)

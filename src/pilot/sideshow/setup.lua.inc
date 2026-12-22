@@ -1,5 +1,5 @@
 local function rope_setup(hero, pos, is_ready)
-	if (is_ready or NPC.HasModifier(hero, ROPE_READY)) and (ui.ported_extra ~= nil and not ui.ported_extra:Get() or sready.rope_hold(hero, pos)) then
+	if (is_ready or NPC.HasModifier(hero, ROPE_READY)) and sready.rope_hold(hero, pos) then
 		if rope.logic and not rope_pad_offset then
 			rope_pad_offset = pos - rope.logic
 		end

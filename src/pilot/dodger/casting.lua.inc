@@ -307,19 +307,13 @@ local function order_segment(hx,hy,x,y,def,filter,turn)
 	return seg
 end
 
-function D.engage_shield(h, ctx, def)
-	if h.precaution and D.prec_free_until and def.gt < D.prec_free_until then return true end
-	return ctx and ctx.attack_shields and def.hp_frac >= 0.55 and h.sh == "moving_unit"
-		and h.ability_name == "dark_carnival_sven_automaton_warcry_orbit"
-end
-
 function D.breakout_clear(hero,dest,ctx)
 	local enabled,mobile=check_context(hero,ctx)
 	if not enabled or not mobile then return false end
 	local p,def=Entity.GetAbsOrigin(hero),hero_defenses(hero)
 	local barrage=count_nearby_barrage(p.x,p.y)
 	local function filter(h,tti)
-		return h.sh~="tracking" and not D.engage_shield(h,ctx,def) and should_dodge(h,tti,def,ctx and ctx.diff or 3,false,barrage)
+		return h.sh~="tracking" and should_dodge(h,tti,def,ctx and ctx.diff or 3,false,barrage)
 	end
 	local seg=order_segment(p.x,p.y,dest.x,dest.y,def,filter,face_time(hero,dest.x,dest.y,p.z))
 	return seg.end_danger==0 and not (seg.imminent_mid or seg.wheel_hits or seg.bounce

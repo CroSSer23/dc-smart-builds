@@ -159,7 +159,6 @@ local LINEAR_RULES = {
 	{pat = "ringmaster_wheel_dagger",   t = TIER_LETHAL, dt = "magic", cc = true,  w = 95,  dmax = 2800, d = 2000, ability = "dark_carnival_cogliacci_impalement_arts"},
 	{pat = "impalement",                t = TIER_LETHAL, dt = "magic", cc = true,  w = 95,  dmax = 2800, d = 2000, ability = "dark_carnival_cogliacci_impalement_arts"},
 	{pat = "scuttle_dagger",            t = TIER_HEAVY,  dt = "phys",  bkb = true, w = 95,  dmax = 1100, d = 1200, ability = "dark_carnival_cogliacci_unicycle_move"},
-	{pat = "tidehunter_carnival_gush",  t = TIER_HEAVY,  dt = "magic", w = 250,    dmax = 575, d = 5000, ability = "dark_carnival_tidehunter_automaton_gush"},
 	{pat = "gush",                      t = TIER_HEAVY,  dt = "magic", w = 250,    dmax = 575, d = 5000, ability = "dark_carnival_tidehunter_automaton_gush"},
 	{pat = "clinkz_searing_arrow",      t = TIER_HEAVY,  dt = "phys",  bkb = true, w = 140, dmax = 280, d = 1400, ability = "jester_arrow_barrage", volley=true},
 	{pat = "splitting_horror_eldritch", t = TIER_LETHAL, dt = "magic", cc = true,  w = 125, dmax = 350, d = 1100, ability = "dark_carnival_splitting_horror_eldritch_grasp"},

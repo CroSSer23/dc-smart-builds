@@ -197,7 +197,7 @@ local function farm_env(o)
 		log = function(...) logs[#logs + 1] = {...} end, set_task = function(a, b) orders.task = a .. ":" .. b end,
 		plates = {}, ext = {swing_note = function() end},
 	}
-	fragment("function plates.exit_farm(", "function plates.escort_live(", env, nil, "local plates = plates\n")
+	fragment("function plates.exit_farm(", "local function stage_step(", env, nil, "local plates = plates\n")
 	return env, orders, logs
 end
 
@@ -219,6 +219,8 @@ check("negative: Farm Open Gate leaves on threat, Roshan, health or toggle", fun
 	assert(farm_env({}).plates.exit_farm("hero", route(), "rosh", vec(-2600, 0), 10, 3) == false, "farmed past the phase timer")
 end)
 
+local boss_a, boss_b = span("\t\tlocal enc_c = (run.encounter or \"\"):lower()\n\t\tlocal is_boss_room_now", "\t\tlocal boss_just_died")
+local BOSS_ROOM = src:sub(boss_a, boss_b - 1)
 local function vest(o)
 	local calls, logs = {}, {}
 	local route = o.route or {phase = "approach", goal = vec(500, 0), depth = -300}
@@ -230,7 +232,7 @@ local function vest(o)
 		hp_frac = function() return 0.9 end, PILOT = {yielding = no}, log = function(...) logs[#logs + 1] = {...} end,
 	}
 	local r = fragment("local route = plates.exit_plan(hero, exit_goal, t_now)", "\t\tlocal past_threshold = route.phase", env,
-		"\nreturn 'fell'\nend", HEAD)()
+		"\nreturn 'fell'\nend", HEAD .. BOSS_ROOM)()
 	return r, calls, route, env, logs
 end
 
@@ -273,7 +275,7 @@ local function boost(o)
 		fight = {item_buff_active = no, shukuchi = no, note_blink = function() end, enemies = function() return {} end,
 			cast_delay = zero, nether_ward = no}, spell_user_enabled = yes, log = function() end, set_task = function() end, TAG = "dc_selfplay",
 	}
-	fragment("function plates.door_boost(", "function plates.escort_live(", env, nil, "local plates = plates\n")
+	fragment("function plates.door_boost(", "function plates.exit_farm(", env, nil, "local plates = plates\n")
 	return env.plates.door_boost("hero", vec(0, 0), vec(800, 0), o.dist or 800, 10), casts
 end
 

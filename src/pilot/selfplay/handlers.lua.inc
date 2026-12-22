@@ -9,11 +9,14 @@ function selfplay.OnUpdate()
 		end
 	end
 	if ok then
-		if run.err_since and os.clock() - (run.err_last or 0) > 1.0 then run.err_since = nil end
+		if run.err_since and os.clock() - (run.err_last or 0) > 1.0 then run.err_since, run.err_umb = nil, nil end
 		return
 	end
 	local key = tostring(err)
-	if ext.chg_off then pcall(ext.chg_dodger, false) end
+	if ext.chg_off and run.err_since then
+		local called, back = pcall(ext.chg_dodger, false)
+		run.err_umb = called and back or nil
+	end
 	local rt = os.clock()
 	run.err_last = rt
 	run.err_since = run.err_since or rt
@@ -243,7 +246,7 @@ function selfplay.OnGameEnd()
 	fight.void_phase = nil
 	fight.largo_results(true)
 	TEAM.reset()
-	run.party_shape, run.party_t, run.door_boost_at = nil, nil, nil
+	run.party_shape, run.party_t = nil, nil
 	run.guard_zone, run.frontline, run.manual_until, run.hand = nil, false, nil, nil
 	run.cm_unpin_after, run.team_goal, run.last_combat_room, run.interaction, run.interact_retry = nil, nil, nil, nil, nil
 	shared.cyclone_until, shared.ally_cyclone_until = nil, nil
@@ -274,26 +277,28 @@ function selfplay.OnGameEnd()
 	run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until, run.cap_peel_until = nil, nil, nil, nil, nil, nil
 	run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
 	run.plate_unmet_since, run.shop_click_at = nil, nil
-	run.stage_chest_at, run.pickup_skip, run.spot_mv, run.len_path, run.roshan_steer, run.died_at = nil, nil, nil, nil, nil, nil
+	run.pickup_skip, run.spot_mv, run.len_path, run.roshan_steer, run.died_at = nil, nil, nil, nil, nil
 	run.rune_watch, run.rune_busy_since, run.rune_fail, run.pickup_skip_temp = nil, nil, nil, nil
 	run.aw_scan_at, run.aw_runes, fight.aw_rune_spawn_t = nil, nil, nil
 	run.pt_cycle, run.pt_next, run.pt_press, run.pt_scan, run.cog_identity = nil, 0, nil, nil, nil
 	rope_pad_offset = nil
 	run.marci_throw_at, rope.block, rope.detour, rope.detour_after = nil, nil, nil, nil
 	run.explore_steps, run.plate_settled, run.plate_recheck, run.plate_ready_cnt = 0, nil, nil, 0
-	run.revive_cast, run.revive_step, run.revive_at, run.revive_done_at, run.next_fast_dodge_cast = nil, 0, nil, nil, nil
-	run.next_think, run.next_order, run.revived, run.outpost_abort_at, run.anim, run.swing, run.last_order_t = 0, 0, nil, nil, nil, nil, nil
+	run.revive_cast, run.revive_step, run.revive_at, run.revive_done_at = nil, 0, nil, nil
+	run.next_think, run.next_order, run.revived, run.anim, run.swing, run.last_order_t = 0, 0, nil, nil, nil, nil
 	run.spot, run.mv, run.stuck_dirs, run.ground, run.last_move, run.buff_check = nil, nil, nil, nil, nil, nil
 	run.next_beat, run.next_ground, run.next_dodge_cast, run.next_pickup_scan, run.boss_walk_next = nil, nil, nil, nil, nil
-	run.rush_commit_until, run.rush_blk_at, run.door_hyst, run.last_boss_pos, run.last_boss_seen, run.boss_killed_at = nil, nil, nil, nil, nil, nil
-	run.next_gm_scan, run.gamemode, run.roshan_cache, run.hazard_hold, run.hazard_slide, run.chest_stick = nil, nil, nil, nil, nil, nil
+	run.rush_commit_until, run.rush_blk_at, run.last_boss_pos, run.last_boss_seen, run.boss_killed_at = nil, nil, nil, nil, nil
+	run.next_gm_scan, run.gamemode, run.roshan_cache, run.hazard_hold, run.chest_stick = nil, nil, nil, nil, nil
 	run.last_train, run.train_fails, run.train_blocked, run.walk, run.nav_stick, run.pickup_watch, run.boss_samples, run.boss_hopeless = nil, nil, {}, nil, nil, nil, nil, nil
 	run.survive_boss, run.rope_skip_until, run.boss_block_until, run.no_shoot_until = nil, nil, nil, nil
 	run.boss_appr, run.rescue_samples, run.coffin_tgt, run.boss_dps_t = nil, nil, nil, nil
+	run.boss_stop_at, run.light_stop_at, run.ring_stop, run.phase_retry_at, run.last_orbit_t, run.last_cast_t = nil, nil, nil, nil, nil, nil
+	run.curtain_hold_t, run.greedy_until = nil, nil
 	run.cog_hit_next, run.cog_hit_log, run.cog_since, run.cog_pos, run.cog_release_until = nil, nil, nil, nil, nil
 	run.crystal_click_t, run.crystal_yield_until, run.had_crystal_at = nil, nil, nil
-	run.channel_wait, run.nav_far_log, run.skirt, run.exit_min_dist, run.finale_commit_until = nil, nil, nil, nil, nil
-	run.route_grid, run.exit_blocked_goal, run.route_deadline = nil, nil, nil
+	run.channel_wait, run.skirt, run.finale_commit_until = nil, nil, nil
+	run.route_grid, run.route_deadline = nil, nil
 	run.exit_push, run.exit_push_ban, run.combat_since = nil, nil, nil
 	run.globe_was, run.globe_from, run.globe_at, run.j_exit_path = nil, nil, nil, nil
 	run.final_transition, run.cog_chase, run.supernova, run.supernova_gate, run.crystal_wait, run.crystal_budget = nil, nil, nil, nil, nil, nil
@@ -309,7 +314,7 @@ function selfplay.OnGameEnd()
 	run.wall_cells, run.walls, run.path, run.progress, run.hold_override, run.goal_stuck, run.safe, run.hold = nil, nil, nil, nil, nil, nil, nil, nil
 	run.exit_cache, run.exit_last, run.wall_reset_at, run.bad_targets, run.wd = nil, nil, nil, nil, nil
 	run.last_exit_goal, run.exit_route, run.door_side_t = nil, nil, nil
-	run.plate_avoid, run.plate_entered_at, run.plate_overlap_since, run.plate_peer_t, run.plate_stop_at, run.skill_prize = nil, nil, nil, nil, nil, nil
+	run.plate_avoid, run.plate_entered_at, run.plate_overlap_since, run.skill_prize = nil, nil, nil, nil
 	ext.last_ds_all, ext.cb_dodger_next, ext.sess_reconn_tries, ext._cam_next = 0, 0, 0, nil
 	shared.in_airlock = nil
 	if STATS and STATS.check_version then STATS.check_version(false) end

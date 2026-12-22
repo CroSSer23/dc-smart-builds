@@ -1,7 +1,6 @@
 function plates.blink_safe(dest, t)
 	if shared.dc_dodger_pending or shared.dc_spotlight_active or t < (run.hazard_hold or 0) then return false end
 	if not plates.grid_ok(dest.x, dest.y, dest.z) or (shared.blocked_at and shared.blocked_at(dest.x, dest.y, t)) then return false end
-	if shared.hazard_off then return true end
 	local hz = __require("assets.dc_hazard")
 	local function imminent(h, time)
 		return h.sh ~= "tracking" and time <= 0.60
@@ -169,13 +168,5 @@ function plates.exit_farm(hero, route, roshan, rpos, t, left)
 	run.exit_push, run.mv, run.spot, shared.goal = nil, nil, nil, nil
 	set_task("fight", "exit farm")
 	return true
-end
-
-function plates.escort_live(hero)
-	if carrying_crystal(hero) then return true end
-	local v = run.escort_vip
-	if not v or not Entities.Contains(v) or not Entity.IsAlive(v) then return false end
-	if now() - (run.escort_since or 0) >= 90 then return false end
-	return (Entity.GetAbsOrigin(v) - Entity.GetAbsOrigin(hero)):Length2D() <= 900
 end
 

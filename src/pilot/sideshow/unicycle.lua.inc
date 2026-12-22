@@ -56,7 +56,7 @@ function sready.unicycle_mount(hero, only_reachable)
 				or ln:find("motorbike", 1, true) ~= nil
 				or (ln:find("bike", 1, true) ~= nil and not ln:find("spike", 1, true))
 				or ln:find("vehicle", 1, true) ~= nil)
-			if is_veh and not sready.npc_is_occupied(hero, n, allies, 175) then
+			if is_veh and not sready.npc_is_occupied(n, allies, 175) then
 				add_cand(Entity.GetIndex(n), n, Entity.GetAbsOrigin(n), 3)
 			end
 		end
@@ -172,7 +172,7 @@ function sready.spot_status(hero, pos, pt, allies, free_r, mounted_r, contest_r)
 	return false, contested
 end
 
-function sready.npc_is_occupied(hero, n, allies, rad)
+function sready.npc_is_occupied(n, allies, rad)
 	if not n then return false end
 	if NPC.IsRunning(n) then return true end
 	for _, m in ipairs(NPC.GetModifiers(n) or {}) do
@@ -249,7 +249,7 @@ function sready.globe_mount(hero, only_reachable)
 			if ok_m then
 				local bo = Entity.GetAbsOrigin(n)
 				if bo then
-					if sready.npc_is_occupied(hero, n, allies, 140) then
+					if sready.npc_is_occupied(n, allies, 140) then
 						occupied_balls[#occupied_balls + 1] = bo
 					else
 						free_ball_npcs[#free_ball_npcs + 1] = {npc = n, pos = bo, id = Entity.GetIndex(n)}

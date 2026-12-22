@@ -44,6 +44,7 @@ loadpart("function ext.rune_class(", "local function order(")
 loadpart("function plates.is_regen(", "function plates.classify_pickup(")
 loadpart("function plates.grab_nearby_rune(", "local function combat_step(")
 loadpart("function plates.step_safe(", "function spot.point_hazard(")
+loadpart("function plates.breakout_lane(", "function plates.breakout_safe(")
 loadpart("function plates.loot_route(", "function plates.loot_low(")
 loadpart("function ext.loot_unsafe(", "function ext.has_relic(")
 env.hp_frac = function() return env.hp end

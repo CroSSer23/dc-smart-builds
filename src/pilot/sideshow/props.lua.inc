@@ -22,15 +22,10 @@ sready.MAP_OFFSETS = {
 	rope = {
 		logic = "npc_dota_dark_carnival_tight_rope",
 		pts = { {-3520, -291, 0}, {-3520, -102, 0}, {-3520, 104, 0}, {-3520, 296, 0} },
-		exit_pts = { {3372, -291, 0}, {3372, -102, 0}, {3372, 104, 0}, {3372, 296, 0} },
 	},
 	brawl = {
 		logic = "npc_dota_dark_carnival_player_battle_arena",
 		pts = { {640, -704, 384}, {-704, -640, 384}, {640, 704, 384}, {-640, 640, 384} },
-	},
-	holdout = {
-		bridges_pts = { {128, 576, 128}, {-128, 576, 128}, {128, 832, 128}, {-128, 832, 128} },
-		stadium_pts = { {128, -128, 391}, {-128, -128, 391}, {128, 128, 391}, {-128, 128, 391} },
 	},
 }
 
@@ -520,12 +515,7 @@ function sready._find_room_origin_raw(hero, kind)
 				if o and (o - pos):Length2D() < 5500 then
 					local m = plates.prop_model(e)
 					if m then
-						if (m:find("canival_cannon", 1, true) or m:find("cannon", 1, true) or m:find("launcher", 1, true))
-							and not m:find("target", 1, true) and not m:find("duck", 1, true)
-							and not m:find("ring", 1, true) and not m:find("balloon", 1, true)
-							and not m:find("dummy", 1, true) and not m:find("gold", 1, true)
-							and not m:find("button", 1, true) and not m:find("plate", 1, true)
-							and not m:find("debris", 1, true) and not m:find("projectile", 1, true) then
+						if sready.cannon_unit_name(m) then
 							sx, sy, sz, cnt = sx + o.x, sy + o.y, sz + o.z, cnt + 1
 						else
 							local g = by_m[m]

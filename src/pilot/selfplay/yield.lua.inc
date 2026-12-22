@@ -36,7 +36,7 @@
 			ext.stuck_pos = nil
 		end
 		if not broke_stuck then
-			local dtask = ext.enabled() and (ext.reason == "manual" and "dodge_manual" or "dodge_ext") or "dodge"
+			local dtask = ext.reason == "manual" and "dodge_manual" or "dodge_ext"
 			if run.task ~= dtask then log("yield to dodger", dtask) end
 			run.last_move = nil
 			set_task(dtask)
@@ -139,6 +139,10 @@ function ext.release_manual()
 	shared.in_airlock, shared.run_stage = false, nil
 end
 
+function ext.manual_exit_shot(hero, t)
+	return fight.sniper_evade(hero, t, "dc_sniper") or fight.hw_evade(hero, t, "dc_sniper")
+end
+
 function ext.manual_dodge()
 	if not run._manual_dctx and run._dodger and run._dodger.running then
 		run._dodger.reset()
@@ -172,7 +176,7 @@ function ext.manual_dodge()
 		ext.chg_dodger(false)
 		return
 	end
-	ctx.manual_play = true
+	ctx.manual_play, ctx.exit_shot = true, ext.manual_exit_shot
 	ctx.items = ui.manual_saves:Get()
 	ctx.attack_range = (NPC.GetAttackRange(hero) or 180) + (NPC.GetAttackRangeBonus(hero) or 0)
 	run._dodger = run._dodger or __require("assets.dc_dodger")
@@ -196,8 +200,8 @@ function plates.cm_cycle(hero, t)
 	end
 	local scep = NPC.HasModifier(hero, "modifier_item_ultimate_scepter_consumed") or NPC.HasModifier(hero, "modifier_item_ultimate_scepter")
 		or (NPC.HasScepter and NPC.HasScepter(hero))
-	if not scep or plates.relic_on(hero, "arctic_coat") or run.dialog then return false end
-	if not riding and not cyc and not (ui.items:Get() and plates.relic_on(hero, "unicycle")) then return false end
+	if not scep or ext.has_relic(hero, "arctic_coat") or run.dialog then return false end
+	if not riding and not cyc and not (ui.items:Get() and ext.has_relic(hero, "unicycle")) then return false end
 	if not cyc or t < cyc.start or t - cyc.start > 13 then
 		cyc = {start = t, auto = false}
 		run.cm_cycle = cyc
@@ -248,7 +252,7 @@ function plates.cm_field_step(hero, t)
 		or shared.dc_spotlight_active or shared.dc_dodger_pending or t < (shared.dodge_until or 0)
 		or ext.control_locked(hero) or not fight.cm_field_actions(hero, t) then return false end
 	local fixed, riding = fight.cm_field_steers(hero), fight.cm_riding(hero)
-	local mount = ui.items:Get() and ui.exp_tactics:Get() and plates.relic_on(hero, "unicycle")
+	local mount = ui.items:Get() and ui.exp_tactics:Get() and ext.has_relic(hero, "unicycle")
 	if not (fixed or riding or run.cm_cycle or mount or NPC.IsChannellingAbility(hero)) then return false end
 	if t < (run.next_order or 0) or (run.cm_action_at and t < run.cm_action_at and t >= run.cm_action_at - 0.09) then return true end
 	run.cm_action_at = t + 0.055

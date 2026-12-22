@@ -154,11 +154,11 @@ function sready.step(hero, label, anchor, opts)
 	end
 
 	if not sready.cur then
-		local cands, found, _, ready_peers = sready.gather(hero, pos, anchor, opts)
+		local cands, _, _, ready_peers = sready.gather(hero, pos, anchor, opts)
 		if #cands == 0 then
 			if not (opts and opts.strict) and (#sready.tried > 0 or #(sready.cooldown or {}) > 0) then
 				sready.tried, sready.cooldown = {}, {}
-				cands, found, _, ready_peers = sready.gather(hero, pos, anchor, opts)
+				cands, _, _, ready_peers = sready.gather(hero, pos, anchor, opts)
 			end
 			if #cands == 0 then
 				if not (opts and opts.strict) and t - sready.started > 4 then
@@ -203,7 +203,7 @@ function sready.advance_into_room(hero, label, opts)
 	local function is_old(pt)
 		if not pt then return true end
 		if start_p and (pt - start_p):Length2D() < (is_rope and 560 or (is_near and 180 or 560)) then return true end
-		if plates.is_old_point and plates.is_old_point(pt, is_rope and 560 or (is_mys and 430 or (is_near and 240 or (start_p and 520 or 320)))) then return true end
+		if plates.is_old_point(pt, is_rope and 560 or (is_mys and 430 or (is_near and 240 or (start_p and 520 or 320)))) then return true end
 		return false
 	end
 	local dest = nil

@@ -1,9 +1,3 @@
-function plates.relic_on(hero, key)
-	local stem = "dark_carnival_relic_" .. key
-	return NPC.HasModifier(hero, "modifier_item_" .. stem) or NPC.HasModifier(hero, "modifier_" .. stem)
-		or NPC.GetItem(hero, "item_" .. stem, true) ~= nil
-end
-
 function plates.skill_open(hero, key, lvl, t)
 	local function get(id)
 		local nm = key .. "_" .. id
@@ -16,7 +10,7 @@ function plates.skill_open(hero, key, lvl, t)
 	end
 	local function first(id) return free(get(id)) end
 	local function any(id) return free(get(id), true) end
-	local has = plates.relic_on
+	local has = ext.has_relic
 	if key == "marci" and lvl >= 2 then
 		local ab = any("unleash") or first("companion_run")
 		if ab then return ab, "marci" end

@@ -116,7 +116,7 @@
 		if is_boss_stage and live_boss and not is_brawl and not run.survive_boss
 			and ui.exp_tactics:Get() and spot.follow_cog(hero, live_boss, live_boss_inv, raw_units, pos, now()) then return true end
 		local units, has_reach = spot.filter_reachable(pos, raw_units, now(), hero)
-		if (ui.ported_extra == nil or ui.ported_extra:Get()) then units = spot.phase_targets(units, now()) end
+		units = spot.phase_targets(units, now())
 		run.team_goal = nil
 		if free_wave and not (push_goal or is_boss_stage or is_brawl or open or run.minigame
 			or run.in_airlock or run.guard_zone or run.survive_boss or fight.lc_duel_live(hero, now()) or carrying_crystal(hero))
@@ -187,9 +187,8 @@
 	end
 	local quiet_no_enemies = #fight.enemies(hero, pos, 3200) == 0
 	local enc_low = (run.encounter or ""):lower()
-	local bonus_done = run.brawl_done or side.brawl_done or side.mbox_done or side.cannon_done or side.globe_done or side.uni_done or side.rope_done
 	local pads_allowed = open or wants("StandOnPressurePlate") or (not wants("DefeatBoss") and not is_boss_stage and not is_boss_enc)
-	local may_have_start_pads = pads_allowed and (not open) and (not bonus_done) and (not is_brawl) and (wants("StandOnPressurePlate")
+	local may_have_start_pads = pads_allowed and (not open) and (not bonus_done_early) and (not is_brawl) and (wants("StandOnPressurePlate")
 		or enc_low:find("^bonus_") ~= nil
 		or enc_low:find("stage_3", 1, true) ~= nil or enc_low:find("act2_3", 1, true) ~= nil
 		or enc_low:find("holdout", 1, true) ~= nil)
@@ -207,7 +206,7 @@
 				end
 			end
 		end
-		if #valid_rpeers > 0 and (open or (not bonus_done and not is_brawl)) then
+		if #valid_rpeers > 0 and (open or (not bonus_done_early and not is_brawl)) then
 			if open then
 				local rp_d = (valid_rpeers[1].pos - pos):Length2D()
 				if rp_d > 520 then
@@ -220,7 +219,7 @@
 				if stand_on_plate(hero) then return true end
 				if sready.step(hero, "plate", valid_rpeers[1].pos, {rect_ok = true, quad_ok = true}) then return true end
 			end
-		elseif quiet_no_enemies and not open and not bonus_done and not is_brawl then
+		elseif quiet_no_enemies and not open and not bonus_done_early and not is_brawl then
 			local team_ahead = team_c and (team_c - pos):Length2D() > 500
 			if may_have_start_pads or team_ahead then
 				local cl_anchor = team_ahead and team_c or (hint_spot(hero) or run.arrow or pos)

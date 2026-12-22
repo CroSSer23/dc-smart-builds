@@ -52,7 +52,6 @@ local TEXT = {
 		leave_dc_wait_tip = "Wait time before treating a disconnected ally as a leaver.",
 		leave_abandon = "Confirm in Menu",
 		leave_abandon_tip = "Clicks Safe Leave in the main menu after disconnecting (never Abandon).",
-		umb_off_warn = " · Dodger off",
 		debug = "Console Log", debug_tip = "Prints bot actions to the Umbrella console.",
 		state = {
 			off = "paused", idle = "waiting", barrier = "waiting at barrier", fight = "fighting", approach = "closing in", hunt = "roaming", talk = "NPC: %s",
@@ -103,7 +102,6 @@ local TEXT = {
 		leave_dc_wait_tip = "Через сколько секунд считать вылетевшего игрока ливером.",
 		leave_abandon = "Подтверждать в меню",
 		leave_abandon_tip = "После disconnect жмёт безопасный выход в меню (без Abandon).",
-		umb_off_warn = " · Dodger выкл",
 		debug = "Лог в консоль", debug_tip = "Выводит подробные действия бота в консоль Umbrella.",
 		state = {
 			off = "пауза", idle = "ждёт", barrier = "ждёт у барьера", fight = "бой", approach = "сближается", hunt = "ищет мобов", talk = "NPC: %s",

@@ -168,7 +168,7 @@ local function scan_casts_and_units(hero, t)
 							local ok_mn, mn = pcall(Modifier.GetName, m)
 							if ok_mn and type(mn) == "string" then
 								local lmn = mn:lower()
-								if lmn:find("infest", 1, true) and not lmn:find("cooldown", 1, true) then
+								if H.infest_mod(lmn) then
 									local ok_dt, die_t = pcall(Modifier.GetDieTime, m)
 									local has_die = ok_dt and type(die_t) == "number" and die_t > t and die_t < t + 6.0
 									local id = "infest:" .. tostring(idx)

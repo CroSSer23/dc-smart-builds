@@ -33,8 +33,8 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 				if ((hz.ability_name == GUSH or hz.slide) and tti < 1.35) or not (hz.exact_tti == true and tti > 0) then
 					all_exact_tti = false
 				end
-				local w = hz.t == TIER_LETHAL and 3.0 or (hz.t == TIER_HEAVY and 1.8 or 0.9)
-				if hz.cc then has_cc = true; w = math.max(w, 2.2) end
+				if hz.cc then has_cc = true end
+				local w = H.weight(hz)
 				if w > danger then danger = w end
 				if hz.t > max_tier then max_tier = hz.t end
 				if tti < min_tti or (tti == min_tti and (not primary or hz.t > primary.t

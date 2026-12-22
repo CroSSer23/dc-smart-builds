@@ -27,34 +27,10 @@ function plates.exit_deadline(left, travel, dist, hp, weight)
 	return left <= travel + (hp < 0.44 and 4 or (weight >= 6 and 2.8 or 1.25))
 end
 
-function plates.gate_late(hero, pos, hold, left)
-	if not hold or not left then return false end
-	local d = (hold - pos):Length2D()
-	return d > 170 and d <= 360 and left <= 1.3 + 1.25 * d / math.max(100, NPC.GetMoveSpeed(hero) or 300)
-end
-
 function plates.step_safe(pos, dest, hull)
 	if not GridNav.IsTraversable(dest) or not plates.clear_line_wide(pos, dest, math.max(12, hull - 3)) then return false end
 	if spot.active and spot.best and not spot.point_inside(dest.x, dest.y, 42) then return false end
 	return not (shared.danger_at and (shared.danger_at(dest.x, dest.y) or 0) > 0)
-end
-
-function plates.lane_gap(pos, dest, near, hull)
-	local dx, dy = dest.x - pos.x, dest.y - pos.y
-	local len2 = dx * dx + dy * dy
-	if len2 < 36 ^ 2 then return nil end
-	local nearest = 360
-	for _, u in ipairs(near) do
-		local x, y = u.x - pos.x, u.y - pos.y
-		local pad = hull + (u.hull or 24) + 4
-		local proj = (dx * x + dy * y) / len2
-		local f = math.max(0, math.min(1, proj))
-		if proj > 0 and (x - dx * f) ^ 2 + (y - dy * f) ^ 2 < pad * pad then return nil end
-		local gap = math.sqrt((x - dx) ^ 2 + (y - dy) ^ 2) - pad
-		if gap < 10 then return nil end
-		nearest = math.min(nearest, gap)
-	end
-	return nearest
 end
 
 function spot.point_hazard(x, y)

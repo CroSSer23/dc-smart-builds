@@ -65,9 +65,10 @@ end
 
 function plates.get_tree_cache()
 	local f = GlobalVars.GetFrameCount()
-	local temp = plates.refresh_trees()
 	local tc = run.tree_cache
 	if tc and tc.last_f == f then return tc end
+	local temp = plates.refresh_trees()
+	tc = run.tree_cache
 	local t = now()
 	local hero = Heroes.GetLocal()
 	local hpos = hero and Entity.GetAbsOrigin(hero) or nil

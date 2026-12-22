@@ -219,8 +219,7 @@ function H.eval_segment(x0, y0, x1, y1, t0, ms, filter_fn, turn, wheels)
 				if h.guarded then seg.guarded = true end
 				if h.wheel then seg.wheel_hits = (seg.wheel_hits or 0)+1 end
 				if not gap then seg.other_hit = true end
-				local w = h.t == TIER_LETHAL and 3 or (h.t == TIER_HEAVY and 1.8 or 0.9)
-				if h.cc then w = math.max(w,2.2) end
+				local w = H.weight(h)
 				seg.max_danger = math.max(seg.max_danger,w)
 				seg.max_tier = math.max(seg.max_tier,h.t)
 				if impact < seg.min_tti then

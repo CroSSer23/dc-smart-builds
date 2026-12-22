@@ -173,7 +173,7 @@ end)
 
 check("dodger reset clears cookie and light state", function()
 	local D = {cookie_guard = 1, cookie_until = 2, cookie_poll = 3, light_until = 4}
-	fragment("function D.reset()", "function D.set_preview(on)", {D = D, shared = {}})
+	fragment("function D.reset()", "function D.release()", {D = D, shared = {}})
 	D.reset()
 	assert(D.cookie_guard == nil and D.cookie_until == nil and D.cookie_poll == nil and D.light_until == nil and D.state == "idle")
 end)

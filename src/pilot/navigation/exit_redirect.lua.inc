@@ -1,9 +1,3 @@
-function run.exit_redirect(pos, goal)
-	local step = waypoint(pos, goal)
-	if (step - goal):Length2D() >= 48 and (step - pos):Length2D() >= 40 then return step end
-	return pick_skirt_detour(pos, goal, run.detour_side or 1)
-end
-
 walk_to = function(goal, attack_move)
 	local hero = Heroes.GetLocal()
 	local pos = Entity.GetAbsOrigin(hero)

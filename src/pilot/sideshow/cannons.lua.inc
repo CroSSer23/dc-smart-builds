@@ -60,12 +60,7 @@ function sready.cannon_hill_fallback(hero, pos)
 	for _, e in ipairs(all_props) do
 		if Entities.Contains(e) then
 			local m = sready.prop_model(e)
-			if m and (m:find("canival_cannon", 1, true) or m:find("cannon", 1, true) or m:find("launcher", 1, true))
-				and not m:find("target", 1, true) and not m:find("duck", 1, true)
-				and not m:find("ring", 1, true) and not m:find("balloon", 1, true)
-				and not m:find("dummy", 1, true) and not m:find("gold", 1, true)
-				and not m:find("button", 1, true) and not m:find("plate", 1, true)
-				and not m:find("debris", 1, true) and not m:find("projectile", 1, true) then
+			if m and sready.cannon_unit_name(m) then
 				local o = Entity.GetAbsOrigin(e)
 				local d = (o - pos):Length2D()
 				if d > 110 and d < 4600 and not plates.is_old_point(o, 240) then
@@ -211,12 +206,7 @@ function sready.cannon_mount(hero, only_reachable)
 				local m = (ignore_bad or not is_bad_id(eid)) and sready.prop_model(e) or nil
 				local o = Entity.GetAbsOrigin(e)
 				if m and o and (o - pos):Length2D() < 4800 then
-					if (m:find("canival_cannon", 1, true) or m:find("cannon", 1, true) or m:find("launcher", 1, true))
-						and not m:find("target", 1, true) and not m:find("duck", 1, true)
-						and not m:find("ring", 1, true) and not m:find("balloon", 1, true)
-						and not m:find("dummy", 1, true) and not m:find("gold", 1, true)
-						and not m:find("button", 1, true) and not m:find("plate", 1, true)
-						and not m:find("debris", 1, true) and not m:find("projectile", 1, true) then
+					if sready.cannon_unit_name(m) then
 						add_cand(eid, nil, o, 1.0)
 					else
 						local g = by_m[m]
@@ -263,7 +253,7 @@ function sready.cannon_mount(hero, only_reachable)
 		end
 		for _, npc in ipairs(fight.world()) do
 			if npc ~= hero and Entity.IsAlive(npc) and not Entity.IsDormant(npc) and not NPC.IsHero(npc) and not plates.is_old_npc(npc) then
-				if scan(npc) and not sready.npc_is_occupied(hero, npc, allies, 135) then
+				if scan(npc) and not sready.npc_is_occupied(npc, allies, 135) then
 					add_cand(Entity.GetIndex(npc), npc, Entity.GetAbsOrigin(npc), 2.5)
 				end
 			end

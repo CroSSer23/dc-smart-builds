@@ -132,7 +132,7 @@ function plates.retire_airlock(origin_override)
 					local o = Entity.GetAbsOrigin(n)
 					local vis = plates.point_visible(o)
 					local is_lit = not Entity.IsDormant(n) and vis ~= false
-					local in_cur = (is_lit and near_room(o, 2600) and (not plates.near_path_ok or plates.near_path_ok(anchor_p, o, 220)))
+					local in_cur = (is_lit and near_room(o, 2600) and plates.near_path_ok(anchor_p, o, 220))
 						or near_room(o, 650)
 					if in_cur then
 						run.old_npcs[Entity.GetIndex(n)] = o
@@ -194,13 +194,13 @@ local function find_airlock(hero)
 			if plates.is_old_npc(n) or plates.is_bad_npc(n) then return false end
 			local no = Entity.GetAbsOrigin(n)
 			if plates.point_visible(no) == false then return false end
-			if plates.near_path_ok and not plates.near_path_ok(hpos, no, 150) then return false end
+			if not plates.near_path_ok(hpos, no, 150) then return false end
 			return not entry or (no - entry):Length2D() > 380
 		end, 4600) or nearest_npc(hero, function(name, n)
 			if not (name:find(NPC_PREFIX, 1, true) == 1 or name == SHOPKEEPER) then return false end
 			if plates.is_old_npc(n) or plates.is_bad_npc(n) then return false end
 			local no = Entity.GetAbsOrigin(n)
-			if plates.near_path_ok and not plates.near_path_ok(hpos, no, 150) then return false end
+			if not plates.near_path_ok(hpos, no, 150) then return false end
 			return true
 		end, 4600)
 		if team_c and entry and (team_c - entry):Length2D() > 500 then
@@ -250,7 +250,7 @@ local function find_airlock(hero)
 		local sc = c.d
 		if run.in_airlock then
 			if (c.entry or c.old or c.bad) and not ready_near(c.o) then skip = true end
-			if not skip and not ready_near(c.o) and plates.near_path_ok and not plates.near_path_ok(hpos, c.o, 220) then
+			if not skip and not ready_near(c.o) and not plates.near_path_ok(hpos, c.o, 220) then
 				sc = sc + 3400
 			end
 		elseif not ready[1] then

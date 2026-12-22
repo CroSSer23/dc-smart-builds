@@ -128,7 +128,6 @@ function spot.scan(hero, t)
 		spot.active, spot.best, spot.aim = false, nil, nil
 		return
 	end
-	if not spot.active then spot.last_phase = t end
 	spot.active = true
 
 	local pos = Entity.GetAbsOrigin(hero)

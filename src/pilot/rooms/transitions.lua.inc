@@ -78,7 +78,7 @@ local function read_hud()
 	run.in_airlock = ext.airlock_hud(game_hud ~= nil and game_hud:HasClass("Airlock"))
 	shared.in_airlock = run.in_airlock
 	if run.in_airlock and not was_airlock then
-		run.exit_push, run.exit_push_ban, run.exit_blocked_goal, run.route_deadline = nil, nil, nil, nil
+		run.exit_push, run.exit_push_ban, run.route_deadline = nil, nil, nil
 		run.route_grid, run.bad_targets, run.nav_stick = nil, nil, nil
 		local hero = Heroes.GetLocal()
 		ext.clear_dodge()
@@ -89,14 +89,13 @@ local function read_hud()
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until = nil, nil, nil, nil, nil
 		run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
 		run.plate_unmet_since, run.shop_click_at = nil, nil
-		run.wall_cells, run.path, run.last_move = nil, nil, nil
 		run.plate_try, run.plate_spot, run.plate_arrived = 0, nil, nil
 		run.backstage_open, run.ten_left, run.timed_stage = false, nil, nil
 		run.boss_samples, run.boss_hopeless, run.survive_boss = nil, nil, nil
 		run.stage_teleported = false
 		run.airlock, run.arrow, run.exit_cache, run.exit_last = nil, nil, nil, nil
 		run.last_exit_goal, run.exit_route, run.door_side_t = nil, nil, nil
-		run.exit_min_dist, run.finale_commit_until = nil, nil
+		run.finale_commit_until = nil
 		run.wall_cells, run.wall_version = nil, (run.wall_version or 0) + 1
 		run.path, run.progress, run.spot, run.last_move = nil, nil, nil, nil
 		run.bad_airlocks, run.entry_airlocks = {}, {}
@@ -105,11 +104,11 @@ local function read_hud()
 		run.plate_lock_until = nil
 		run.opened_chests, run.chest_watch, run.chest_loot_until = {}, nil, nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_skip, run.pickup_meta = nil, {}, {}, nil
-		run.loot_crate_skip, run.quest_chest_retry = nil, nil
+		run.loot_crate_skip = nil
 		run.chest_site, run.chest_opened, run.next_pickup_scan = nil, nil, 0
 		run.airlock_entry = hero and Entity.GetAbsOrigin(hero) or nil
 		run.last_al_pos = run.airlock_entry
-		if run.airlock_entry and plates.mark_entry_airlock then
+		if run.airlock_entry then
 			plates.mark_entry_airlock(run.airlock_entry)
 		end
 		Config.WriteString("dc_shared", "shop_done", "")
@@ -118,7 +117,7 @@ local function read_hud()
 		if hero then
 			local hpos = Entity.GetAbsOrigin(hero)
 			if run.last_al_pos and (hpos - run.last_al_pos):Length2D() > 1400 then
-				if plates.retire_airlock then plates.retire_airlock() end
+				plates.retire_airlock()
 				run.airlock_entry = hpos
 				run.bad_airlocks, run.entry_airlocks, run.bad_airlock_npcs = {}, {}, {}
 				run.cur_airlock_seen, run.approach_watch, run.explore_pt = {npcs = {}, als = {}}, nil, nil
@@ -127,19 +126,19 @@ local function read_hud()
 				run.plate_spot, run.plate_arrived, run.path = nil, nil, nil
 			run.nav_stick = nil
 				run.nav_cache, run.nav_cache_n, run.path_ok_cache, run.ent_cache, run.walk_detour, run.walk_osc = nil, 0, nil, nil, nil, nil
-				if plates.mark_entry_airlock then plates.mark_entry_airlock(hpos) end
+				plates.mark_entry_airlock(hpos)
 			end
 			run.last_al_pos = hpos
-			if plates.track_airlock_entities then plates.track_airlock_entities(hero) end
+			plates.track_airlock_entities(hero)
 		end
 	elseif was_airlock and not run.in_airlock then
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until = nil, nil, nil, nil, nil
 		run.airlock_clock_seen, run.airlock_open_at, run.shop_timeout_at, run.opt_open_since = nil, nil, nil, nil
 		run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
-		run.exit_min_dist, run.finale_commit_until = nil, nil
+		run.finale_commit_until = nil
 		run.plate_unmet_since, run.shop_click_at = nil, nil
-		run.wall_cells, run.path, run.last_move, run.channel_wait = nil, nil, nil, nil
-		if plates.retire_airlock then plates.retire_airlock() end
+		run.channel_wait = nil
+		plates.retire_airlock()
 		local lh = Heroes.GetLocal()
 		run.stage_start_at = now()
 		run.stage_start_pos = lh and Entity.GetAbsOrigin(lh) or run.last_al_pos
@@ -149,7 +148,7 @@ local function read_hud()
 		run.boss_samples, run.boss_hopeless, run.survive_boss = nil, nil, nil
 		run.last_boss_pos, run.boss_center_pt = nil, nil
 		run.opened_chests, run.chest_watch, run.chest_loot_until = {}, nil, nil
-		run.loot_crate_skip, run.quest_chest_retry = nil, nil
+		run.loot_crate_skip = nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_skip, run.pickup_meta = nil, {}, {}, nil
 		run.airlock, run.arrow, run.exit_cache, run.exit_last = nil, nil, nil, nil
 		run.last_exit_goal, run.exit_route, run.door_side_t = nil, nil, nil
@@ -169,7 +168,7 @@ local function read_hud()
 		fight.hurt_by = nil
 		if run.side_reset then run.side_reset() end
 		if run.sready_reset then run.sready_reset(run.encounter or "") end
-		if plates.get_scene_lists then plates.get_scene_lists(true) end
+		plates.get_scene_lists(true)
 	end
 	local prev_enc = run.encounter or ""
 	run.encounter = ""
@@ -195,7 +194,7 @@ local function read_hud()
 					and (hp_tp.x - blink.x)^2 + (hp_tp.y - blink.y)^2 <= 160^2
 				if not run.in_airlock and (room_changed or not landed) then
 					run.prev_room_pos = Vector(run.last_hero_pos.x, run.last_hero_pos.y, run.last_hero_pos.z or 0)
-					if plates.retire_airlock then plates.retire_airlock(run.prev_room_pos) end
+					plates.retire_airlock(run.prev_room_pos)
 					run.stage_start_pos = hp_tp
 					run.stage_start_at = now()
 					run.stage_teleported = true
@@ -205,7 +204,7 @@ local function read_hud()
 					run.boss_center_pt, run.pickup_watch, run.pickup_meta = nil, nil, nil
 					if run.side_reset then run.side_reset() end
 					if run.sready_reset then run.sready_reset(run.encounter or "") end
-					if plates.get_scene_lists then plates.get_scene_lists(true) end
+					plates.get_scene_lists(true)
 					run._obj_hud_next = 0
 				elseif landed then
 					run.path, run.progress, run.walk_detour, run.walk_direct = nil, nil, nil, nil
@@ -239,9 +238,9 @@ local function read_hud()
 			run.side_reset()
 		end
 		if entering_bonus then
-			if plates.retire_airlock and run.prev_room_pos then plates.retire_airlock(run.prev_room_pos) end
+			if run.prev_room_pos then plates.retire_airlock(run.prev_room_pos) end
 			if run.sready_reset then run.sready_reset(run.encounter) end
-			if plates.clear_nav_cache then plates.clear_nav_cache() elseif plates.get_scene_lists then plates.get_scene_lists(true) end
+			plates.clear_nav_cache()
 			local lh_b = Heroes.GetLocal()
 			if lh_b then run.stage_start_pos = Entity.GetAbsOrigin(lh_b) end
 			run.stage_start_at = now()

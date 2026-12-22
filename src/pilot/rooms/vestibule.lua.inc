@@ -6,10 +6,7 @@
 		route.roshan_at = roshan_live and t_now or nil
 		if not route.farm_done and (route.farm_at or (dist_exit <= 700 and roshan_live)) then
 			local enc_c = (run.encounter or ""):lower()
-			local boss_room = run.boss_killed or run.objectives.DefeatBoss == true or run.had_boss_obj
-				or enc_c:find("automaton", 1, true) or enc_c:find("boss", 1, true) or enc_c:find("cogliacci", 1, true)
-				or enc_c:find("ringmaster", 1, true) or enc_c:find("puppet", 1, true)
-			if open and not boss_room and not enc_c:find("^bonus_") and not enc_c:find("^sideshow_") and not enc_c:find("^minigame_")
+			if open and not is_boss_room_now and not enc_c:find("^bonus_") and not enc_c:find("^sideshow_") and not enc_c:find("^minigame_")
 				and plates.exit_farm(hero, route, roshan, roshan_pos, t_now, fleft) then return true end
 			route.farm_done = true
 			if route.farm_at then

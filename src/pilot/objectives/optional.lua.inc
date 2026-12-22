@@ -83,7 +83,6 @@ local function optional_step(hero)
 			if unsafe then
 				__reset_pchan()
 				run.channel_wait = nil
-				run.outpost_abort_at = now()
 				local cx, cy = 0, 0
 				for _, f in ipairs(foes_now) do cx = cx + f.x; cy = cy + f.y end
 				local away = pos
