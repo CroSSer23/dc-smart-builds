@@ -29,9 +29,7 @@ local TEXT = {
 	},
 }
 
-local language_setting = Menu.Find("SettingsHidden", "", "", "", "Main", "Language")
-local language_name = language_setting and language_setting:List()[language_setting:Get() + 1]
-local S = TEXT[language_name and language_name:match("%a+")] or TEXT.en
+local S = PAGES.is_ru and TEXT.ru or TEXT.en
 
 local st = {busy = false, last = -100, reset_at = nil}
 
@@ -218,7 +216,7 @@ local function persist()
 	if not ok or not saved then note("PENDING_WRITE_ERROR") end
 end
 
-local function enqueue(record, line, tries)
+local function add(record, line, tries)
 	local hero = record.hero
 	if type(hero) ~= "string" or not hero:match("^npc_dota_hero_[%w_]+$") or type(record.deaths) ~= "table" then
 		note("SKIP_INVALID_RECORD")
@@ -235,10 +233,12 @@ local function enqueue(record, line, tries)
 	for _, r in ipairs(queue) do if r.id == id then return end end
 	rep.summary = string.format("%s, round %s, deaths %d, %s", tostring(record.result), tostring(record.round or "?"), #record.deaths, hero)
 	queue[#queue+1] = rep
-	if (tries or 0) == 0 then persist() end
 	note(tries and "RESTORED" or "QUEUED", rep, rep.summary, ru and "в очереди" or "queued")
+	return true
 end
-shared.enqueue_report = enqueue
+function shared.enqueue_report(record, line, tries)
+	if add(record, line, tries) then persist() end
+end
 
 local function restore_pending()
 	if not io or not io.open then return end
@@ -251,7 +251,7 @@ local function restore_pending()
 		local tries, line = row:match("^(%d+)\t({.+})$")
 		local ok, record = pcall(codec.decode, codec, line or "")
 		if tries and ok and type(record)=="table" then
-			enqueue(record, line, math.min(tonumber(tries), 3))
+			add(record, line, math.min(tonumber(tries), 3))
 		else note("PENDING_READ_ERROR") end
 	end
 	persist()

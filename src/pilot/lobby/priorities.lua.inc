@@ -108,7 +108,7 @@ local gc = {
 }
 
 local pick = {tried = {}, current = nil, since = 0, done = false, ready_sent = false, ready_at = 0}
-local post = {in_match_since = nil, saw_in_progress = false, end_seen_at = nil, next_dc = 0, tries = 0, next_ui_scan = 0}
+local post = {saw_in_progress = false, end_seen_at = nil, next_dc = 0, tries = 0}
 
 local function now() return os.clock() end
 
@@ -139,7 +139,7 @@ local function account_id(force)
 	if gc.account_epoch ~= epoch then
 		gc.account, gc.account_epoch = id, epoch
 		gc.known, gc.saved, gc.pending, gc.points_at = false, false, nil, nil
-		gc.level, gc.cogs, gc.spent, gc.unlocked, gc.diff5 = 0, 0, 0, {}, {}
+		gc.level, gc.cogs, gc.spent, gc.unlocked = 0, 0, 0, {}
 		gc.asked_at = -100
 	end
 	return id

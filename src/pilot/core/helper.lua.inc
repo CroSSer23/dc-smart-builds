@@ -4,14 +4,14 @@ local PAGES = __require("assets.dc_menu")
 
 local TEXT = {
 	en = {
-		visuals = "Visuals", roshan = "R'shan Danger Zone", objectives = "Objective Labels",
+		roshan = "R'shan Danger Zone", objectives = "Objective Labels",
 		roshan_tip = "R'shan's grab kills anything within 400.\nThe ring is drawn at 600 so there is time to turn away.",
 		roshan_label = "R'shan %.0f",
 		shrine = "Shrine", chest = "Chest", vip = "Pogo", crystal = "Crystal", cage = "Cage", outpost = "Outpost",
 		button = "Button", egg = "Egg", tombstone = "Tombstone", lantern = "Lantern",
 	},
 	ru = {
-		visuals = "Визуал", roshan = "Зона Р'шана", objectives = "Метки целей",
+		roshan = "Зона Р'шана", objectives = "Метки целей",
 		roshan_tip = "Захват Р'шана убивает в радиусе 400.\nКруг рисуется на 600, чтобы успеть отвернуть.",
 		roshan_label = "Р'шан %.0f",
 		shrine = "Святыня", chest = "Сундук", vip = "Пого", crystal = "Кристалл", cage = "Клетка", outpost = "Аванпост",
@@ -19,10 +19,7 @@ local TEXT = {
 	},
 }
 
-local language_setting = Menu.Find("SettingsHidden", "", "", "", "Main", "Language")
-local language_name = language_setting and language_setting:List()[language_setting:Get() + 1]
-local language_code = language_name and language_name:match("%a+")
-local S = TEXT[language_code] or TEXT.en
+local S = PAGES.is_ru and TEXT.ru or TEXT.en
 
 local function group(name, title)
 	local g = PAGES.group(PAGES.service, name)
@@ -32,7 +29,7 @@ end
 
 local ui = {}
 
-local visuals_group = group("Visuals", language_code == "ru" and "Метки (ESP)" or "ESP")
+local visuals_group = group("Visuals", PAGES.is_ru and "Метки (ESP)" or "ESP")
 ui.roshan = visuals_group:Find("R'shan Danger Zone") or visuals_group:Switch("R'shan Danger Zone", true, "\u{f714}")
 ui.roshan:ForceLocalization(S.roshan)
 ui.roshan:ToolTip(__tipwrap(S.roshan_tip))

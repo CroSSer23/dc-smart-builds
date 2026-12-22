@@ -4,6 +4,7 @@ local function accept_widget()
 end
 
 function gc_party.pause_auto_accept(reason)
+	shared.accept_pause_until=os.clock()+15
 	local w=accept_widget()
 	if not w then return end
 	local ok,cur=pcall(w.Get,w)
@@ -20,6 +21,7 @@ function gc_party.pause_auto_accept(reason)
 end
 
 function gc_party.tick_auto_accept_restore(t)
+	if t>=(shared.accept_pause_until or 0) then shared.accept_pause_until=nil end
 	if not aq_state.restore_accept_at or t<aq_state.restore_accept_at then return end
 	local w=accept_widget()
 	aq_state.restore_accept_at=os.clock()+1
@@ -61,7 +63,7 @@ function gc_party.scan_dashboard_wrong_queue(t)
 	if not (dash and pcall1(dash.IsValid, dash)) then return end
 	local ids = {"FindMatchStatusLabel", "SearchStatusLabel", "FindingMatchLabel", "MatchmakingStatusLabel", "QueueStatusLabel"}
 	for _, id in ipairs(ids) do
-		local lbl = cached_dash_child(dash, id, pcall1)
+		local lbl = cached_dash_child(dash, id)
 		if lbl and pcall1(lbl.IsValid, lbl) and pcall1(lbl.IsVisible, lbl) == true and pcall1(lbl.GetPanelType, lbl) == "Label" then
 			local txt = tostring(pcall1(lbl.GetText, lbl) or "")
 			if txt ~= "" then

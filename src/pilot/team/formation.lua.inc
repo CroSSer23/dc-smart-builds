@@ -15,7 +15,6 @@ local function norm_hero_name(hero_or_name)
 	s = s:lower():gsub("^npc_dota_hero_", "")
 	return s == "largo_dc" and "largo" or s
 end
-team.hero_key = norm_hero_name
 team.ROLE_AFFINITY = {
 	TANK_AURA = {
 		axe = 100, legion_commander = 95, largo = 90, shredder = 90, mars = 88,
@@ -300,7 +299,6 @@ function team.formation(hero, units)
 		team_x = sum_x / cnt, team_y = sum_y / cnt,
 		ideal_x = ideal_x, ideal_y = ideal_y,
 		intercept_x = int_x, intercept_y = int_y,
-		allies_n = cnt,
 	}
 end
 function team.formation_cost(fctx, x, y)

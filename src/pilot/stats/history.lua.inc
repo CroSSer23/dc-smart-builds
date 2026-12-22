@@ -109,6 +109,13 @@ local function refresh(record)
 	end
 end
 
+local function put(path, text)
+	local f = io.open(path, "wb")
+	if not f then return false end
+	local wrote = f:write(text)
+	return f:close() and wrote and true or false
+end
+
 local function rotate()
 	local f = io.open(file, "rb")
 	if not f then return end
@@ -119,15 +126,16 @@ local function rotate()
 	f:close()
 	local nl = keep:find("\n", 1, true)
 	keep = nl and keep:sub(nl + 1) or ""
-	local w = io.open(file, "wb")
-	if w then
-		w:write(keep)
-		w:close()
-	end
+	if not (os.rename and os.remove) then put(file, keep) return end
+	local temp = file .. ".tmp"
+	if put(temp, keep) and os.remove(file) and not os.rename(temp, file) and not put(file, keep) then return end
+	os.remove(temp)
 end
 
 local function probe()
 	if not (io and io.open) then write_err = "io disabled" return end
+	local old = io.open(file, "rb")
+	if old then old:close() elseif os.rename then os.rename(file .. ".tmp", file) end
 	local f, e = io.open(file, "ab")
 	if not f then write_err = tostring(e) return end
 	f:close()
@@ -215,21 +223,27 @@ local function finish(reason)
 	record.team = nil
 	local line = json:encode(record)
 	local f = io and io.open and io.open(file, "ab")
+	local saved = false
 	if f then
 		local ok = f:write(line, "\n")
-		local closed = f:close()
-		if ok and closed then
-			clear_checkpoint()
-			if memory then pcall(memory.note_run, record) end
-			pcall(rotate)
-			pcall(refresh, record)
-			if reason ~= "reload" or record.result == "win" or record.result == "loss" then
-				if not pcall(shared.enqueue_report, record, line) then shared.report_note("QUEUE_ERROR") end
-			else shared.report_note("SKIP_RELOAD") end
-			return
-		end
+		saved = f:close() and ok
 	end
-	shared.report_note("HISTORY_WRITE_ERROR")
-	Log.Write("[CarnivalPilot] Cannot save dc_pilot_runs.jsonl")
+	if saved then
+		clear_checkpoint()
+	else
+		current = record
+		checkpoint()
+		current = nil
+		shared.report_note("HISTORY_WRITE_ERROR")
+		Log.Write("[CarnivalPilot] Cannot save dc_pilot_runs.jsonl")
+	end
+	if memory then pcall(memory.note_run, record) end
+	if saved then
+		pcall(rotate)
+		pcall(refresh, record)
+	end
+	if reason ~= "reload" or record.result == "win" or record.result == "loss" then
+		if not pcall(shared.enqueue_report, record, line) then shared.report_note("QUEUE_ERROR") end
+	else shared.report_note("SKIP_RELOAD") end
 end
 

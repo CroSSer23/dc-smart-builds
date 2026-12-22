@@ -2,7 +2,6 @@ local function finalize_boss_stats(killed, closing)
 	local bc = match.boss_cur
 	if not bc then return end
 	match.boss_cur = nil
-	shared.boss_hazards = nil
 	local dur = math.max(0, os.clock() - (bc.start_t or os.clock()))
 	local game_ok, game_t
 	if not closing and GameRules then game_ok, game_t = pcall(GameRules.GetGameTime) end
@@ -32,10 +31,10 @@ local function finalize_boss_stats(killed, closing)
 		boss_resume_ms = bc.resume_count and math.floor(bc.resume_total*1000/bc.resume_count+0.5) or nil,
 		hurt_events = bc.hurt_events or 0,
 		metrics_version = 2,
-		hazard_detected = bc.hazards.detected,
-		hazard_missed = bc.hazards.missed,
-		hazard_late = bc.hazards.late,
-		hazard_ambiguous = bc.hazards.ambiguous,
+		hazard_detected = 0,
+		hazard_missed = 0,
+		hazard_late = 0,
+		hazard_ambiguous = 0,
 		coboss = bc.coboss,
 		boss_dmg_taken = math.floor(bc.dmg_taken or 0),
 	}
@@ -48,13 +47,10 @@ local function finalize_boss_stats(killed, closing)
 		rec.boss_kill_sec, rec.boss_dps_uptime_pct, rec.boss_dodge_pct, rec.boss_dodge_count,
 		rec.boss_move_pct, rec.boss_dmg_dealt, rec.boss_dmg_taken
 	)
-	line = line .. string.format(" | threats=%d missed=%d late=%d ambiguous=%d",
-		rec.hazard_detected,rec.hazard_missed,rec.hazard_late,rec.hazard_ambiguous)
 	line = line .. string.format(" | boss_hits=%d adds=%d total=%d hit_pct=%s resume_ms=%s n=%d hurt_events=%d",
 		rec.boss_hit_count,rec.add_dmg_dealt,rec.encounter_dmg_dealt,tostring(rec.boss_hit_pct or "-"),
 		tostring(rec.boss_resume_ms or "-"),rec.boss_resume_count,rec.hurt_events)
 	if Log and Log.Write then Log.Write(line) end
-	if shared.push_log then pcall(shared.push_log, line) end
 end
 
 local function boss_stats_tick(hero, t)
@@ -104,8 +100,6 @@ local function boss_stats_tick(hero, t)
 			dmg_taken = 0,
 		}
 		match.boss_cur = bc
-		bc.hazards={detected=0,missed=0,late=0,ambiguous=0}
-		shared.boss_hazards=bc.hazards
 	end
 	bc.last_seen_t = t
 	if bc.raw_name~=bname then bc.coboss=short_bn end
@@ -221,33 +215,13 @@ local HERO_DISPLAY_ALIASES = {
 	dawnbreaker = "dawnbreaker",
 }
 
-local function parse_lobby_outcome(raw_or_tbl)
-	local tbl = type(raw_or_tbl) == "table" and raw_or_tbl or (type(raw_or_tbl) == "string" and j_decode(raw_or_tbl) or nil)
-	local mo, mid = nil, ""
-	if tbl then
-		mo = tbl.match_outcome
-		if tbl.match_id and tostring(tbl.match_id) ~= "0" then mid = tostring(tbl.match_id) end
-	elseif type(raw_or_tbl) == "string" then
-		mo = raw_or_tbl:match('"match_outcome"%s*:%s*"([^"]+)"') or tonumber(raw_or_tbl:match('"match_outcome"%s*:%s*(%d+)'))
-		mid = raw_or_tbl:match('"match_id"%s*:%s*"?(%d+)"?') or ""
-	end
-	local out = nil
-	mo = tonumber(mo) or mo
-	if mo == 2 or (type(mo) == "string" and mo:find("RadVictory", 1, true)) then
-		out = "win"
-	elseif mo == 3 or (type(mo) == "string" and mo:find("DireVictory", 1, true)) then
-		out = "loss"
-	end
-	return out, mid
-end
-
 local function pcall1(fn, ...) local ok, r = pcall(fn, ...); return ok and r or nil end
 
 local function read_engine_outcome(allow_hud_end)
 	if GameRules and GameRules.GetLobbyObjectJson then
 		local ok_l, raw_l = pcall(GameRules.GetLobbyObjectJson)
 		if ok_l and type(raw_l) == "string" and raw_l ~= "" then
-			local lout, lmid = parse_lobby_outcome(raw_l)
+			local lout, lmid = ACH.parse_lobby_outcome(raw_l)
 			if lout then
 				local cur_mid = (match.match_id and match.match_id ~= 0) and tostring(match.match_id) or ""
 				if cur_mid == "" or lmid == "" or lmid == "0" or lmid == cur_mid then

@@ -3,17 +3,14 @@ local window = {}
 local PAGES = __require("assets.dc_menu")
 local shared = __require("assets.dc_shared")
 
-local lang_w = Menu.Find("SettingsHidden", "", "", "", "Main", "Language")
-local lang_n = lang_w and lang_w:List()[lang_w:Get() + 1]
-local RU = (lang_n and lang_n:match("%a+")) == "ru"
+local RU = PAGES.is_ru
 local function T(ru, en) return RU and ru or en end
 
 local N = {
-	BG = Color(0, 0, 0, 250), PANEL = Color(12, 12, 13, 255), SLOT = Color(22, 22, 24, 255), LINE = Color(32, 32, 34, 255),
-	HOT = Color(255, 255, 255, 12), TEXT = Color(242, 242, 242, 255), MUTED = Color(142, 142, 146, 255), DIM = Color(88, 88, 92, 255),
-	TRACK = Color(44, 44, 47, 255), ACCENT = Color(255, 90, 44, 255), ACCENT_HOT = Color(255, 122, 84, 255), ACCENT_SOFT = Color(255, 90, 44, 36),
+	SLOT = Color(22, 22, 24, 255), LINE = Color(32, 32, 34, 255),
+	TEXT = Color(242, 242, 242, 255), MUTED = Color(142, 142, 146, 255), DIM = Color(88, 88, 92, 255),
+	ACCENT = Color(255, 90, 44, 255), ACCENT_HOT = Color(255, 122, 84, 255),
 	WIN = Color(104, 214, 150, 255), LOSE = Color(240, 100, 110, 255), WARN = Color(255, 185, 70, 255), SHADOW = Color(0, 0, 0, 130),
-	KNOB = Color(255, 255, 255, 255),
 }
 
 local function load_font(name, weight, fallback)
@@ -24,7 +21,6 @@ end
 local F = {}
 F.w500 = load_font("Inter", Enum.FontWeight.MEDIUM)
 F.w600 = load_font("Inter", Enum.FontWeight.SEMIBOLD, F.w500)
-F.d500 = load_font("Bahnschrift", Enum.FontWeight.MEDIUM, F.w500)
 F.d600 = load_font("Bahnschrift", Enum.FontWeight.SEMIBOLD, F.w600)
 F.icon = load_font("FontAwesomeEx", 400, F.w500)
 
@@ -60,19 +56,21 @@ local DODGE_PATHS = {
 	{"Miscellaneous", "Dark Carnival", "Main", "", "Dodger", "Enable Dodger"},
 	{"Miscellaneous", "Other", "Abuse Mini Games", "Dark Carnival", "Dodger", "Enable Dodger"},
 }
-local dodge_sw, dodge_retry = nil, 0
+local dodge_path, dodge_retry = nil, 0
 local function dodger()
-	if dodge_sw then return dodge_sw end
+	if dodge_path then
+		local ok, w = pcall(Menu.Find, table.unpack(dodge_path))
+		if ok and w and w.Get then return w end
+	end
 	if os.clock() < dodge_retry then return nil end
 	dodge_retry = os.clock() + 2
 	for _, p in ipairs(DODGE_PATHS) do
 		local ok, w = pcall(Menu.Find, table.unpack(p))
 		if ok and w and w.Get then
-			dodge_sw = w
-			break
+			dodge_path = p
+			return w
 		end
 	end
-	return dodge_sw
 end
 dmode_w:SetCallback(function()
 	if dmode_w:Get() ~= 1 then

@@ -14,7 +14,6 @@ local M = {
 	mode_diff5 = false,
 	mode_diff5_autobuy = false,
 	first_boss_cleared = false,
-	gc_meta = {},
 }
 
 M.DIFF5_HERO_ORDER = {

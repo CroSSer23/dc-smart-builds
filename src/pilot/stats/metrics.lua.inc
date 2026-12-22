@@ -24,9 +24,7 @@ local M = {
 	views = {},
 	difficulty = nil,
 	bar = {},
-	status = "idle",
 	MIN_BUYS = 5,
-	MIN_OFFERS = 10,
 }
 
 local CACHE_DIR = Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\assets\\data\\"
@@ -147,7 +145,6 @@ end
 function M.force_refresh()
 	invalidate_all_cache()
 	ver_state.checked_at = 0
-	M.status = "updating"
 	M.check_version(true)
 	reload_known()
 	local hero = Heroes and Heroes.GetLocal and Heroes.GetLocal() or nil
@@ -183,7 +180,6 @@ local function load(file, store)
 		else
 			st.failed_at = os.clock()
 		end
-		M.status = data and "ok" or (st.cached and "cached" or "offline")
 	end)
 end
 
@@ -395,16 +391,6 @@ function M.view(npc)
 	v = make_view(by[key], key)
 	M.views[cache_key] = v
 	return v
-end
-
-function M.augments_for(v, ability)
-	local base = ability:gsub("_dc$", "")
-	local list = {}
-	for _, a in ipairs(v.by_ability) do
-		if a.augment:sub(1, #ability + 1) == ability .. "_" or a.augment:sub(1, #base + 1) == base .. "_" then list[#list + 1] = a end
-	end
-	table.sort(list, function(a, b) return a.wr > b.wr end)
-	return list
 end
 
 local function words(text, into)

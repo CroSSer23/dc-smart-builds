@@ -256,7 +256,7 @@ check("Largo takes the healer role", function()
 		Entities = {Contains = yes}, Entity = {IsEntity = yes, GetTeamNum = function() return 2 end, GetIndex = function(e) return e.idx end, GetMaxHealth = function() return 1000 end},
 		NPC = {GetUnitName = function(e) return e.n end, IsRanged = function(e) return e ~= axe end}, GlobalVars = {GetFrameCount = function() return 1 end},
 	}
-	env.norm_hero_name = fragment("local function norm_hero_name(hero_or_name)", "team.hero_key = norm_hero_name", env, "\nreturn norm_hero_name")
+	env.norm_hero_name = fragment("local function norm_hero_name(hero_or_name)", "team.ROLE_AFFINITY = {", env, "\nreturn norm_hero_name")
 	assert(env.norm_hero_name("npc_dota_hero_largo_dc") == "largo")
 	team.role_score = function(k, role) return (scores[k] or {})[role] or 0 end
 	fragment("function team.roles(hero)", "function team.formation(hero, units)", env)

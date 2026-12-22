@@ -10,9 +10,7 @@ local EVERY, RETRY, MIN_SIZE = 3600, 600, 500000
 local AUTO_RETRY, AUTO_RETRY_MAX = 90, 3
 local PART, PART_TRIES, STALE_RETRY = 262144, 5, 20
 
-local lang_w = Menu.Find("SettingsHidden", "", "", "", "Main", "Language")
-local lang_n = lang_w and lang_w:List()[lang_w:Get() + 1]
-local RU = (lang_n and lang_n:match("%a+")) == "ru"
+local RU = PAGES.is_ru
 local S = RU and {
 	group = "Обновления", auto = "Обновлять автоматически", auto_tip = "Проверяет сервер при запуске и раз в час. Вне матча сразу перезагружает скрипты.",
 	idle = "Проверить обновления", checking = "Проверяю...", latest = "Последняя версия %s", available = "Обновить до %s",
@@ -49,7 +47,7 @@ local function script_path()
 	local list = {}
 	local getinfo = type(debug) == "table" and debug.getinfo or nil
 	if getinfo then
-		local ok, info = pcall(getinfo, 1, "S")
+		local ok, info = pcall(getinfo, 2, "S")
 		local src = ok and type(info) == "table" and type(info.source) == "string" and info.source or ""
 		if src:match("^@.+%.lua$") then list[#list + 1] = src:sub(2) end
 	end
