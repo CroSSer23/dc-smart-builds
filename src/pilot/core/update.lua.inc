@@ -39,9 +39,9 @@ local function plan_retry(delay)
 end
 
 local function num(v)
-	local a, b, c = tostring(v or ""):gsub("%-local%d+$", ""):match("^(%d+)%.(%d+)%.(%d+)$")
+	local a, b, c, d = tostring(v or ""):gsub("%-local%d+$", ""):match("^(%d+)%.(%d+)%.(%d+)%.?(%d*)$")
 	if not a then return 0 end
-	return tonumber(a) * 1000000 + tonumber(b) * 1000 + tonumber(c)
+	return tonumber(a) * 1000000 + tonumber(b) * 10000 + tonumber(c) * 100 + (tonumber(d) or 0)
 end
 
 local function script_path()
@@ -130,7 +130,7 @@ local function check(manual)
 	st.st, st.err, st.since = "checking", nil, os.clock()
 	st.job = (st.job or 0) + 1
 	get("latest.txt", function(body)
-		local v = body and body:match("^%s*(%d+%.%d+%.%d+)%s*$")
+		local v = body and body:match("^%s*(%d+%.%d+%.[%d%.]*%d)%s*$")
 		if not v then
 			st.st, st.err = manual and "error" or "idle", "err_net"
 			return
@@ -227,7 +227,7 @@ install = function()
 	st.job = (st.job or 0) + 1
 	st.st, st.err, st.since, st.pct, st.limit = "loading", nil, os.clock(), nil, 130
 	get("manifest.txt", function(m)
-		local v, size, sum = (m or ""):match("^%s*(%d+%.%d+%.%d+)%s+(%d+)%s+(%x%x%x%x%x%x%x%x)%s*$")
+		local v, size, sum = (m or ""):match("^%s*(%d+%.%d+%.[%d%.]*%d)%s+(%d+)%s+(%x%x%x%x%x%x%x%x)%s*$")
 		size = tonumber(size)
 		if v and num(v) < num(want) then return fail(want, "stale", "manifest " .. v) end
 		if v ~= want or not size or size < MIN_SIZE then return fail(want, "err_net", "manifest " .. tostring(m and m:sub(1, 60))) end

@@ -43,9 +43,9 @@ def main() -> None:
     cli.add_argument("--check", action="store_true", help="Compare with pilot/ without writing")
     args = cli.parse_args()
     result = assemble(SOURCE)
-    version = (ROOT / "pilot/latest.txt").read_text(encoding="utf-8").strip()
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version) or not result.startswith(
-            f'\r\nlocal DC_VERSION = "{version}"\r\n'.encode("ascii")):
+    head = re.match(rb'\r\nlocal DC_VERSION = "(\d+(?:\.\d+){2,3})"\r\n', result)
+    version = head[1].decode("ascii") if head else ""
+    if not version or args.check and version != (ROOT / "pilot/latest.txt").read_text(encoding="utf-8").strip():
         raise SystemExit("Version mismatch")
     if not result.endswith(b"return suite"):
         raise SystemExit("Incomplete bundle")

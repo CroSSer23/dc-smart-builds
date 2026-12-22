@@ -285,5 +285,24 @@ check("manifest without hash is refused", function()
 	assert(r and r:find("^fail"), "installed without manifest: " .. tostring(r))
 end)
 
+check("versions with a fourth number are ordered and not rolled back", function()
+	local order = {"1.4.15", "1.5.0", "1.5.2", "1.5.2.1", "1.5.2.10", "1.5.3", "1.10.0", "2.0.0"}
+	for i = 2, #order do assert(U.num(order[i]) > U.num(order[i - 1]), order[i] .. " is not newer than " .. order[i - 1]) end
+	assert(U.num("1.5.2.1-local3") == U.num("1.5.2.1") and U.num("junk") == 0)
+	local first = 'local v = body and body:match("^%s*('
+	local latest = fragment(first, "\n\t\tif not v then", {body = "1.5.2.1\n"}, "\nreturn v")
+	assert(latest == "1.5.2.1", "latest.txt: " .. tostring(latest))
+	assert(fragment(first, "\n\t\tif not v then", {body = "1.5.3\n"}, "\nreturn v") == "1.5.3")
+	assert(fragment(first, "\n\t\tif not v then", {body = "<html>1.5.3</html>"}, "\nreturn v") == nil)
+	local own = U.DC_VERSION
+	U.DC_VERSION = "1.5.2.1"
+	U.st, outcome = {latest = "1.5.2", tries = {}}, nil
+	served = {["manifest.txt"] = "1.5.2 " .. #good .. " " .. sum .. "\n", [U.NAME] = good}
+	install()
+	assert(outcome == nil, "older server build replaced the newer one: " .. tostring(outcome))
+	assert(update("1.5.3 " .. #good .. " " .. sum .. "\n", good) == "write good", "next release is not offered")
+	U.DC_VERSION = own
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("r153 stats, outcomes and update integrity OK")
