@@ -62,7 +62,8 @@ end
 
 function plates.clear_nav_cache()
 	run.nav_cache, run.nav_cache_n, run.path_ok_cache, run.tree_cache, run.gnav_fast = nil, 0, nil, nil, nil
-	run.path, run.nav_stick, run.walk_detour, run.walk_direct = nil, nil, nil, nil
+	run.path, run.len_path, run.nav_stick, run.walk_detour, run.walk_direct = nil, nil, nil, nil, nil
+	run.temp_trees, run.roshan_steer = nil, nil
 	run.wall_cells, run.wall_version = nil, (run.wall_version or 0) + 1
 	run.ent_cache = nil
 	if plates.get_scene_lists then plates.get_scene_lists(true) end

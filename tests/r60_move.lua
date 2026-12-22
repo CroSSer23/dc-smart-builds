@@ -180,5 +180,145 @@ check("control: a missing journal finishes the import", function()
 	eq(w2.opened, 0)
 end)
 
+local function cut(first, last, from)
+	local a = assert(src:find(first, from or 1, true), first)
+	return src:sub(a, assert(src:find(last, a + #first, true), last) - 1)
+end
+local function no() return false end
+local V = {}
+V.__index = V
+local function vec(x, y, z) return setmetatable({x = x, y = y, z = z or 0}, V) end
+V.__sub = function(a, b) return vec(a.x - b.x, a.y - b.y, a.z - b.z) end
+V.__add = function(a, b) return vec(a.x + b.x, a.y + b.y, a.z + b.z) end
+function V:Length2D() return math.sqrt(self.x ^ 2 + self.y ^ 2) end
+
+local NAV = "local path_length\n" .. cut("local function cell_of(v)", "function plates.roshan_escape_pt(")
+	.. cut("function plates.roshan_escape_pt(", "local pick_skirt_detour") .. cut("local function exit_spot(", "local function hint_spot(")
+	.. "\nreturn {ensure = ensure_path, length = path_length, exit = exit_spot, blocked = wall_cell_blocked}"
+local function nav_world(o)
+	o = o or {}
+	local W = {t = 100, f = 1, builds = 0, pos = vec(0, 0), temp = {}, trees = {}, units = {}, banned = {}, old = {}}
+	local run = {encounter = "combat_1", stage_start_at = 50}
+	local plates = {
+		route_scale = function() return 0 end, hot_segment = no, point_visible = yes, is_old_npc = no, is_bad_npc = no,
+		is_old_point = function(p, r)
+			for _, q in ipairs(W.old) do if (p - q):Length2D() < r then return true end end
+			return false
+		end,
+		ban_npc = function(n) W.banned[#W.banned + 1] = n end, ally_info = function() return {}, W.ready or {}, nil end
+	}
+	local function count() return #W.temp end
+	local env = setmetatable({
+		run = run, plates = plates, shared = {}, fight = {world = function() return W.units end}, GRID = 64, Vector = vec,
+		SHOPKEEPER = "shop", NPC_PREFIX = "npc_dota_dark_carnival_event", log = noop, now = function() return W.t end,
+		phase_left = function() return W.left end, wants = function(k) return W.want == k end, hero_restricted = no,
+		find_airlock = noop, spot = {}, ui = {},
+		nearest_npc = function(_, ok) for _, u in ipairs(W.units) do if ok(u.name, u) then return u end end end,
+		GlobalVars = {GetFrameCount = function() return W.f end},
+		Heroes = {GetLocal = function() return W end},
+		Entity = {GetAbsOrigin = function(e) return e.pos end, IsEntity = yes, IsAlive = yes, IsDormant = no, GetIndex = function(e) return e.idx end},
+		Entities = {Contains = yes},
+		NPC = {IsRunning = no, GetUnitName = function(e) return e.name end},
+		Tree = {IsActive = function(t) return not t.cut end},
+		Trees = {GetAll = function() return W.trees end},
+		TempTrees = {Count = count, GetAll = function() return W.temp end},
+		GridNav = {IsTraversable = yes, BuildPath = function(a, b) W.builds = W.builds + 1 return W.path and W.path(a, b) or {b} end}
+	}, {__index = _G})
+	W.run, W.plates, W.env = run, plates, env
+	W.api = assert(load(NAV, "nav", "t", env))()
+	function W.step(dt) W.t, W.f = W.t + dt, W.f + 1 end
+	return W
+end
+
+check("a tree planted across the route drops the stored route at once", function()
+	local W = nav_world()
+	local goal = vec(1200, 0)
+	W.api.ensure(W.pos, goal)
+	W.step(0.3)
+	W.api.ensure(W.pos, goal)
+	eq(W.builds, 1, "control: the unchanged room rebuilds the route")
+	W.temp = {{pos = vec(600, 0)}}
+	W.step(0.3)
+	W.api.ensure(W.pos, goal)
+	assert(W.builds >= 2, "the route through the new tree is kept")
+	eq(W.plates.path_hits_walls({goal}, W.t, W.pos), true)
+	W.temp = {{pos = vec(600, 900)}}
+	W.step(0.3)
+	eq(W.plates.path_hits_walls({goal}, W.t, W.pos), false, "a moved tree still blocks")
+end)
+
+check("a route does not survive a new room", function()
+	local W = nav_world()
+	local goal = vec(1200, 0)
+	W.api.ensure(W.pos, goal)
+	W.step(0.1)
+	W.run.encounter, W.run.stage_start_at = "combat_2", 100
+	W.api.ensure(W.pos, goal)
+	eq(W.builds, 2)
+end)
+
+check("a learned wall beside the line blocks the hero's shoulder", function()
+	local W = nav_world()
+	W.env.shared.learn_wall(480, 80, 30)
+	eq(W.plates.path_hits_walls({vec(960, 50)}, W.t, vec(0, 50)), true)
+	eq(W.plates.clear_line_wide(vec(0, 50), vec(960, 50), 22), false)
+	eq(W.plates.path_hits_walls({vec(960, 20)}, W.t, vec(0, 20)), false, "control: a clear lane")
+	eq(W.plates.clear_line_wide(vec(0, 20), vec(960, 20), 22), true, "control: a clear lane")
+end)
+
+check("trees two map sections away are known", function()
+	local W = nav_world()
+	W.pos = vec(100, 0)
+	W.trees = {{pos = vec(-2400, 0)}}
+	eq(W.plates.tree_blocked_pt(-2400, 0), true)
+	W.trees[1].cut = true
+	W.step(3)
+	eq(W.plates.tree_blocked_pt(-2400, 0), false, "control: a felled tree")
+end)
+
+check("a route that stops short counts the remaining gap", function()
+	local W = nav_world()
+	W.path = function(_, b) return {vec(b.x - 200, 0)} end
+	local ok, len = W.plates.path_ok(vec(0, 0), vec(1000, 0))
+	eq(ok, true)
+	eq(len, 1000)
+	W.path = nil
+	eq(select(2, W.plates.path_ok(vec(0, 0), vec(2000, 0))), 2000, "control: a full route")
+end)
+
+local function walk_to_shop(left, label)
+	local W = nav_world()
+	local shop = {name = "shop", idx = 7, pos = vec(900, 0)}
+	W.run.in_airlock, W.left, W.want = true, left, "GoShopping"
+	local ok = true
+	for _ = 1, 20 do ok = ok and W.plates.watch_approach(W, shop, label) W.step(0.5) end
+	return ok, #W.banned
+end
+check("the shop behind the closed barrier is not given up", function()
+	eq(select(2, walk_to_shop(nil, "shopkeeper")), 0)
+	eq(select(2, walk_to_shop(100, "shopkeeper")), 1, "control: an open barrier")
+end)
+
+check("the marker of the previous room is not an exit", function()
+	local W = nav_world()
+	local name = "npc_dota_building_airlock_indicator"
+	W.old = {vec(3000, 0)}
+	W.run.safe = vec(0, 0)
+	W.units = {{name = name, idx = 1, pos = vec(3000, 100)}}
+	eq(W.api.exit(W), nil)
+	W.units[2] = {name = name, idx = 2, pos = vec(0, 2600)}
+	W.step(3)
+	eq(W.api.exit(W).y, 2600, "control: the new marker")
+end)
+
+check("an open gate looks for the exit again after an empty search", function()
+	local W = nav_world()
+	eq(W.api.exit(W), nil)
+	W.units = {{name = "npc_dota_building_airlock_indicator", idx = 2, pos = vec(0, 2600)}}
+	W.step(0.2)
+	eq(W.api.exit(W), nil, "control: a closed gate uses the stored answer")
+	eq((W.api.exit(W, true) or vec(0, 0)).y, 2600)
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("run memory storage and movement checks OK")

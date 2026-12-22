@@ -35,21 +35,50 @@ shared.blocked_at = function(x, y)
 	return wall_cell_blocked(run.wall_cells, grid_key(cell_of(x), cell_of(y)), now())
 end
 
+function plates.refresh_trees()
+	local f, t = GlobalVars.GetFrameCount(), now()
+	local seen = run.temp_trees
+	if seen and seen.f == f then return seen.coords end
+	local n = TempTrees and TempTrees.GetAll and (not TempTrees.Count and -1 or TempTrees.Count()) or 0
+	if seen and seen.n == n and t >= seen.at and (n == 0 or t < seen.at + 0.25) then
+		seen.f = f
+		return seen.coords
+	end
+	local coords = {}
+	for _, tr in ipairs(n ~= 0 and TempTrees.GetAll() or {}) do
+		local live = tr and Entity.IsEntity(tr)
+		if live and Tree and Tree.IsActive then
+			local ok, act = pcall(Tree.IsActive, tr)
+			live = ok and act
+		end
+		local o = live and Entity.GetAbsOrigin(tr)
+		if o then coords[#coords + 1], coords[#coords + 2] = o.x, o.y end
+	end
+	if seen and (t < seen.at or table.concat(seen.coords, ",") ~= table.concat(coords, ",")) then
+		run.path, run.len_path, run.path_ok_cache, run.nav_stick, run.walk_detour = nil, nil, nil, nil, nil
+		run.nav_cache, run.nav_cache_n, run.gnav_fast, run.tree_cache = nil, 0, nil, nil
+		run.wall_version = (run.wall_version or 0) + 1
+	end
+	run.temp_trees = {n = n, at = t, coords = coords, f = f}
+	return coords
+end
+
 function plates.get_tree_cache()
 	local f = GlobalVars.GetFrameCount()
+	local temp = plates.refresh_trees()
 	local tc = run.tree_cache
 	if tc and tc.last_f == f then return tc end
 	local t = now()
 	local hero = Heroes.GetLocal()
 	local hpos = hero and Entity.GetAbsOrigin(hero) or nil
-	if tc and t < tc.until_t then
+	if tc and t < tc.until_t and t >= tc.until_t - 2.5 then
 		if not hpos or not tc.hx then tc.last_f = f; return tc end
 		local dx, dy = hpos.x - tc.hx, hpos.y - tc.hy
 		if dx * dx + dy * dy <= 750 * 750 then tc.last_f = f; return tc end
 	end
 	if not run._map_tree_chunks and Trees and Trees.GetAll then
 		local chunks = {}
-		for _, tr in ipairs(Trees.GetAll()) do
+		for _, tr in ipairs(Trees.GetAll() or {}) do
 			if tr and Entity.IsEntity(tr) then
 				local o = Entity.GetAbsOrigin(tr)
 				if o then
@@ -87,12 +116,11 @@ function plates.get_tree_cache()
 	local chunks = run._map_tree_chunks
 	if chunks and hpos then
 		local hx, hy = hpos.x, hpos.y
-		local cx0, cy0 = math.floor(hx / 2048), math.floor(hy / 2048)
 		local check_act = Tree and Tree.IsActive or nil
 		local r2 = 2600 * 2600
-		for dx = -1, 1 do
-			for dy = -1, 1 do
-				local list = chunks[grid_key(cx0 + dx, cy0 + dy)]
+		for cx = math.floor((hx - 2600) / 2048), math.floor((hx + 2600) / 2048) do
+			for cy = math.floor((hy - 2600) / 2048), math.floor((hy + 2600) / 2048) do
+				local list = chunks[grid_key(cx, cy)]
 				if list then
 					for i = 1, #list, 3 do
 						local ox, oy = list[i + 1], list[i + 2]
@@ -108,21 +136,8 @@ function plates.get_tree_cache()
 			end
 		end
 	end
-	if TempTrees and TempTrees.GetAll and ((not TempTrees.Count) or TempTrees.Count() > 0) then
-		local hx, hy = hpos and hpos.x or 0, hpos and hpos.y or 0
-		for _, tr in ipairs(TempTrees.GetAll()) do
-			local live = tr and Entity.IsEntity(tr)
-			if live and Tree and Tree.IsActive then
-				local ok_a, act = pcall(Tree.IsActive, tr)
-				live = ok_a and act
-			end
-			if live then
-				local o = Entity.GetAbsOrigin(tr)
-				if o and ((not hpos) or ((o.x - hx) ^ 2 + (o.y - hy) ^ 2 <= 2600 * 2600)) then
-					stamp_xy(o.x, o.y)
-				end
-			end
-		end
+	for i = 1, #temp, 2 do
+		if not hpos or (temp[i] - hpos.x) ^ 2 + (temp[i + 1] - hpos.y) ^ 2 <= 2600 * 2600 then stamp_xy(temp[i], temp[i + 1]) end
 	end
 	tc = {
 		cells = cells, buckets = buckets, empty = (next(buckets) == nil),
@@ -163,7 +178,7 @@ function plates.grid_ok(x, y, z)
 		run.gnav_fast = gc
 	elseif gc.last_f ~= f then
 		local t = now()
-		if t >= gc.until_t then
+		if t >= gc.until_t or t < gc.until_t - 0.5 then
 			gc = {map = {}, n = 0, last_f = f, until_t = t + 0.5}
 			run.gnav_fast = gc
 		else

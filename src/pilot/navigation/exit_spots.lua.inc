@@ -2,13 +2,14 @@ local function exit_spot(hero, allow_fallback)
 	if run.arrow then return run.arrow end
 	local cached = run.exit_cache
 	local spot = nil
-	if cached and now() < cached.until_t then
+	if cached and now() < cached.until_t and (cached.pos or not allow_fallback) then
 		spot = cached.pos
 	else
 		local safe = run.safe
 		local pick = nearest_npc(hero, function(name, npc)
 			if name ~= "npc_dota_building_airlock_indicator" or plates.is_old_npc(npc) then return false end
-			return not safe or (Entity.GetAbsOrigin(npc) - safe):Length2D() > 1500
+			local p = Entity.GetAbsOrigin(npc)
+			return not plates.is_old_point(p, 420) and (not safe or (p - safe):Length2D() > 1500)
 		end)
 		if not pick and safe then
 			local farthest, far_d = nil, 450

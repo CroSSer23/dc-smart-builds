@@ -28,6 +28,7 @@ function plates.clear_line_wide(a, b, half_w)
 		if not plates.traversable_xyz(x, y, z, 66) then return false end
 		if cells and wall_cell_blocked(cells, grid_key(cell_of(x), cell_of(y)), t) then return false end
 		if i < steps then
+			if cells and (shared.blocked_at(x + px, y + py) or shared.blocked_at(x - px, y - py)) then return false end
 			if not plates.traversable_xyz(x + px, y + py, z, 52) then return false end
 			if not plates.traversable_xyz(x - px, y - py, z, 52) then return false end
 		end
@@ -40,7 +41,7 @@ function plates.nudge_center(pt)
 	local z = pt.z or 0
 	local ox, oy, blocked = 0, 0, 0
 	for _, d in ipairs({{42, 0}, {-42, 0}, {0, 42}, {0, -42}}) do
-		if plates.traversable_xyz(pt.x + d[1], pt.y + d[2], z, 66) then
+		if plates.traversable_xyz(pt.x + d[1], pt.y + d[2], z, 66) and not shared.blocked_at(pt.x + d[1], pt.y + d[2]) then
 			ox, oy = ox + d[1], oy + d[2]
 		else
 			blocked = blocked + 1
@@ -49,7 +50,7 @@ function plates.nudge_center(pt)
 	if blocked == 0 or (ox == 0 and oy == 0) then return pt end
 	local len = math.sqrt(ox * ox + oy * oy)
 	local nx, ny = pt.x + (ox / len) * 26, pt.y + (oy / len) * 26
-	return plates.traversable_xyz(nx, ny, z, 66) and Vector(nx, ny, z) or pt
+	return plates.traversable_xyz(nx, ny, z, 66) and not shared.blocked_at(nx, ny) and Vector(nx, ny, z) or pt
 end
 
 function plates.simplify_path(pos, raw_path)
@@ -87,16 +88,19 @@ function plates.path_hits_walls(raw_path, t, from)
 	if not raw_path then return false end
 	local cells = run.wall_cells
 	local has_walls = cells and next(cells) ~= nil
-	local trees = TempTrees and TempTrees.Count and TempTrees.Count() > 0 and plates.get_tree_cache().cells
+	local trees = #plates.refresh_trees() > 0 and plates.get_tree_cache().cells
 	if not has_walls and not trees then return false end
 	local prev = from or raw_path[1]
 	for _, pt in ipairs(raw_path) do
 		local dx, dy = pt.x - prev.x, pt.y - prev.y
-		local steps = math.max(1, math.ceil(math.sqrt(dx * dx + dy * dy) / 24))
+		local len = math.sqrt(dx * dx + dy * dy)
+		local steps, side = math.max(1, math.ceil(len / 24)), 18 / math.max(1, len)
 		for i = 1, steps do
 			local x, y = prev.x + dx * i / steps, prev.y + dy * i / steps
-			local k = grid_key(cell_of(x), cell_of(y))
-			if (has_walls and wall_cell_blocked(cells, k, t)) or (trees and trees[k]) then return true end
+			if trees and trees[grid_key(cell_of(x), cell_of(y))] then return true end
+			for s = -1, has_walls and 1 or -2 do
+				if wall_cell_blocked(cells, grid_key(cell_of(x - dy * side * s), cell_of(y + dx * side * s)), t) then return true end
+			end
 		end
 		prev = pt
 	end
@@ -155,8 +159,10 @@ end
 
 local function ensure_path(pos, goal, force, slot)
 	slot = slot or "path"
+	plates.refresh_trees()
 	local t = now()
 	local c = run[slot]
+	if c and (t < c.built_at or c.room ~= run.encounter or c.stage ~= run.stage_start_at or c.exit ~= run.backstage_since) then c = nil end
 	local d_goal = (goal - pos):Length2D()
 	local goal_tol = math.min(180, math.max(55, d_goal * 0.14))
 	local scale = plates.route_scale(t)
@@ -242,6 +248,7 @@ local function ensure_path(pos, goal, force, slot)
 	c = {goal = goal, until_t = t + ttl, built_at = t, points = points, idx = 1, len = plen,
 		walls = run.wall_version or 0, native = used_native, scale = scale,
 		engine = used_native and native_path or nil, from = pos,
+		room = run.encounter, stage = run.stage_start_at, exit = run.backstage_since,
 		dead = points ~= nil and (points[#points] - pos):Length2D() < 40 and d_goal > 140}
 	run[slot] = c
 	return c

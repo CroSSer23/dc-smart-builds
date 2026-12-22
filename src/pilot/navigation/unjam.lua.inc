@@ -276,6 +276,7 @@ function plates.exit_bend(owner, pos, goal, t)
 		or (run.encounter or ""):find("^bonus_") or not ui.ported_extra:Get())) then return end
 	if (goal - pos):Length2D() < 420 then owner.bend = nil return end
 	local r = owner.bend
+	plates.refresh_trees()
 	local stale = r and (r.room ~= run.encounter or r.stage ~= run.stage_start_at or r.exit ~= run.backstage_since
 		or r.walls ~= run.wall_version or t < r.seen or t - r.seen > 0.75
 		or (r.goal - goal):Length2D() > 64 or (pos - r.pos):Length2D() > 480)
