@@ -216,9 +216,11 @@ function B.boss_hint(c)
 	return nil
 end
 
-function B.paid_toward(id, counts)
-	local pool = {}
-	for k, n in pairs(counts or {}) do pool[k] = n end
+function B.paid_toward(id, counts, spend)
+	local pool = spend and counts or {}
+	if not spend then
+		for k, n in pairs(counts or {}) do pool[k] = n end
+	end
 	local function walk(x, depth)
 		local d = ITEM_DATA[x]
 		if depth > 5 or not (d and d.parts) then return 0 end

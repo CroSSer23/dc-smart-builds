@@ -250,7 +250,7 @@ check("item 13: route_skip rejects off-role parts, keeps wanted ones, Trident gu
 		end
 		return words[text]
 	end
-	local env = {B = B}
+	local env = {B = B, plan = function() return {} end}
 	fragment("B.ROUTE_RANGED_ONLY", "function B.plan_allows(", env)
 	assert(B.route_skip({item = "item_hydras_breath"}) == true, "melee hero kept a ranged-only item")
 	wanted.item_hydras_breath = true

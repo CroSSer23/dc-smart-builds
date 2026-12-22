@@ -11,6 +11,15 @@ function B.sustain_conflict(p, id, counts)
 		and not (id == "item_vladmir" and (B.wanted("item_ristuls_devotion") or B.wanted("item_wraith_pact")))
 end
 
+function B.route_sustain(route)
+	local aura, drain = false, false
+	for _, name in ipairs(route.core or {}) do
+		aura = aura or name == "vladmir" or name == "ristuls_devotion" or name == "wraith_pact"
+		drain = drain or name == "satanic"
+	end
+	return aura and drain
+end
+
 function B.bp_slots(c, state, p, route, confidence, add)
 	local counts = state.counts
 	local branch = B.owned_boot_branch(counts)
@@ -32,16 +41,10 @@ function B.bp_slots(c, state, p, route, confidence, add)
 		c.edges[id] = (c.edges[id] or 0) + amount * strength
 	end
 	p.core, p.open = {}, {}
-	local aura, drain = false, false
-	for _, name in ipairs(route.core or {}) do
-		aura = aura or name == "vladmir" or name == "ristuls_devotion" or name == "wraith_pact"
-		drain = drain or name == "satanic"
-	end
-	p.sustain_pair = aura and drain
 	for i, name in ipairs(route.core or {}) do
 		local id = "item_" .. name
 		if allowed(id) then
-			local late = i > 3 and id == "item_bfury" and not c.crowd and (counts.item_pers or 0) == 0
+			local late = not p.strict and i > 3 and id == "item_bfury" and not c.crowd and (counts.item_pers or 0) == 0
 			p.core[id] = i
 			add(id, 135 - 9 * i - (late and 28 or 0), "meta")
 			boost(id, late and 0.10 or (i <= 3 and 0.79 - i * 0.07 or 0.53 - i * 0.045))
@@ -56,7 +59,7 @@ function B.bp_slots(c, state, p, route, confidence, add)
 	if c.round <= 3 then
 		for i, name in ipairs(route.open or {}) do
 			local id = "item_" .. name
-			if allowed(id) then
+			if allowed(id) and (not p.flexible or p.meta[id]) then
 				p.open[id] = i
 				boost(id, 0.12)
 			end
@@ -71,7 +74,16 @@ function B.plan_six(c, state, options, money)
 	local hk = strip_dc(hero_key())
 	local flex = B.STRAT.flex[hk]
 	local income = math.max(1, c.income or 1800)
-	local p = {slots = {}, by = {}, path = {}, visits = math.max(0, 13 - c.round), reserve = 0}
+	local mode = c.mode_req
+	local build_plan = plan()
+	local bias = B.build_bias()
+	local rule = bias and B.hero_route(hk)
+	local on_route = build_plan.bp_route ~= nil and B.adaptive_on()
+	local strict = on_route and mode == "strict"
+	local attack = c.attack
+	if c.focus then attack = c.focus == "attack" end
+	local p = {slots = {}, by = {}, path = {}, alternatives = {}, visits = math.max(0, 13 - c.round), reserve = 0,
+		strict = strict, flexible = strict or (on_route and mode == "adaptive") or false}
 	p.budget = money + income * p.visits
 	local prices = {}
 	for _, o in ipairs(options) do
@@ -79,6 +91,11 @@ function B.plan_six(c, state, options, money)
 			prices[o.item] = math.min(prices[o.item] or math.huge, o.cost)
 		end
 	end
+	if on_route then
+		p.sustain_pair = B.route_sustain(build_plan.bp_route)
+		if p.flexible then B.route_meta(c, state, p, build_plan.bp_route) end
+	end
+	local boot_branch = B.owned_boot_branch(state.counts)
 	local pool, by = {}, {}
 	local function add(id, w, why)
 		local d = id and ITEM_DATA[id]
@@ -88,8 +105,10 @@ function B.plan_six(c, state, options, money)
 			return
 		end
 		local done = B.same_count(state.counts, id) > 0
+		if bias and B.route_reject(id, bias) then return end
 		if not done then
-			if B.NEVER_BUY[id] or B.sustain_conflict(p, id, state.counts) then return end
+			if B.NEVER_BUY[id] or B.sustain_conflict(p, id, state.counts) or B.conflicting_boot(id, state.counts) then return end
+			if p.flexible and not p.meta[id] and why ~= "priority" and why ~= "fallback" then return end
 			for key, n in pairs(state.counts) do
 				if n > 0 and key ~= id and B.is_part_of(id, key, 1, state.counts) then return end
 			end
@@ -99,8 +118,7 @@ function B.plan_six(c, state, options, money)
 		by[id] = row
 	end
 	for i, id in ipairs(B.wanted_list()) do add(id, 180 - i, "priority") end
-	local build_plan = plan()
-	if build_plan.bp_route and B.adaptive_on() then
+	if on_route then
 		B.bp_slots(c, state, p, build_plan.bp_route, build_plan.confidence, add)
 	else
 		for i, id in ipairs(build_plan.items or {}) do add(id, 135 - 9 * i, "plan") end
@@ -109,24 +127,61 @@ function B.plan_six(c, state, options, money)
 		local d = ITEM_DATA[e.name]
 		if d and d.boots then
 			add(e.name, p.core and B.owned_boot_branch(state.counts) == "t3_done" and 155 or 42, "owned")
-		elseif d and (d.c or 0) >= 3000 and not B.is_raw_component(e.name) then
+		elseif not strict and d and (d.c or 0) >= 3000 and not B.is_raw_component(e.name) then
 			add(e.name, 85, "owned")
 		end
 	end
-	if flex then
-		if c.hurt or c.spike or c.mode_req == "survival" then add("item_" .. flex[1], c.spike and 195 or 132, "health") end
+	local route_boot = on_route and build_plan.bp_route.boots
+	if route_boot and boot_branch and not by["item_" .. route_boot] then
+		for _, id in ipairs({"item_treads_of_ermacor", "item_berserkers_sabatons", "item_guardian_greaves", "item_dc_boots_of_bearing"}) do
+			add(id, 130, "boots")
+		end
+	end
+	if B.kunkka_sabre() then
+		add("item_echo_sabre", 205, "priority")
+		if B.wanted("item_dc_penta_edged_sword") then add("item_dc_penta_edged_sword", 195, "priority") end
+	end
+	if flex and not strict then
+		if c.hurt or c.spike or c.mode_req == "survival" then
+			add("item_" .. flex[1], c.spike and 195 or 132, "health")
+			if rule then add(rule.defense, mode == "survival" and 124 or 87, "health") end
+		end
 		if c.round >= 10 or c.pre_boss or c.mode_req == "survival" then
 			add("item_" .. flex[4], (c.round >= 12 or c.mode_req == "survival") and 121 or 101, "dodge")
 		end
-		add("item_" .. flex[c.attack and 2 or 3], c.mode_req == "damage" and 143 or 89, c.attack and "damage" or "spells")
+		add("item_" .. flex[attack and 2 or 3], c.mode_req == "damage" and 143 or 89, attack and "damage" or "spells")
+		if c.dry and not attack then add("item_octarine_core", 119, "mana") end
+		local held = bias and bias.held or {}
+		if held.raging_rotor then add("item_octarine_core", 124, "cooldown") end
+		if held.frosty_locket then add("item_dc_spell_prism", 126, "cooldown") end
+		if held.conifer_caltrops then add("item_treads_of_ermacor", 152, "boots") end
+		if (held.flak_bombs and c.crowd) or held.moonstrider_saddle then add("item_mjollnir", 124, "affix") end
+		if hk == "ursa" and c.crowd and not c.pre_boss then add("item_bfury", 111, "packs") end
+	end
+	if on_route and rule and not p.flexible then
+		for i, id in ipairs(rule.core) do add(id, 51 - i, "fallback") end
+		for i, id in ipairs(rule[attack and "attack" or "spell"]) do add(id, 48 - i, "fallback") end
+		add(rule.defense, 37, "fallback")
+		for _, id in ipairs({"item_ultimate_scepter", "item_heart", "item_black_king_bar", "item_shivas_guard", "item_assault", "item_force_staff"}) do
+			add(id, 25, "fallback")
+		end
 	end
 	for _, r in ipairs(pool) do
 		local full = ITEM_DATA[r.id].c
-		r.paid = r.done and full or B.paid_toward(r.id, state.counts)
-		r.cost = r.done and 0 or (prices[r.id] or math.max(0, full - r.paid))
-		local adjust = math.min(19, (c.edges[r.id] or 0) * 20) + math.min(21, r.paid / math.max(1, full) * 24)
-		if not r.done and r.cost > p.budget then adjust = adjust - 32 end
-		r.weight = r.base + (r.base < 175 and adjust or 0)
+		r.possible = r.done and full or B.paid_toward(r.id, state.counts)
+		local cost = prices[r.id] or math.max(0, full - r.possible)
+		local adjust = 0
+		if not strict and r.base < 180 then
+			adjust = math.min(19, ((c.edges[r.id] or 0) + (c.pref and c.pref[r.id] or 0)) * 20) + math.min(21, r.possible / math.max(1, full) * 24)
+			if not r.done and cost > p.budget then adjust = adjust - 32 end
+			if mode == "damage" and c.baseline and c.metrics then
+				local group = c.crowd and not c.pre_boss and c.metrics.group or "boss"
+				local gain = B.strat_estimate(c, r.id)[group] - c.baseline[group]
+				adjust = adjust + B.clamp(gain / math.max(50, c.baseline[group]) * 36, 0, 24)
+			end
+		end
+		r.weight = r.base + adjust
+		if p.flexible and not strict and p.meta[r.id] == 2 and r.base < 180 then r.weight = r.weight + 44 end
 	end
 	table.sort(pool, function(a, b)
 		if a.weight == b.weight then return a.id < b.id end
@@ -145,10 +200,16 @@ function B.plan_six(c, state, options, money)
 			p.slots[#p.slots + 1] = r
 			r.index = #p.slots
 			p.by[r.id] = r
+		elseif not clash and r.base >= 70 then
+			p.alternatives[r.id] = true
 		end
 	end
-	local top, forecast = -math.huge, 0
+	local top, forecast, left = -math.huge, 0, {}
+	for k, n in pairs(state.counts) do left[k] = n end
 	for _, r in ipairs(p.slots) do
+		local full = ITEM_DATA[r.id].c
+		r.paid = r.done and full or B.paid_toward(r.id, left, true)
+		r.cost = r.done and 0 or prices[r.id] and prices[r.id] + math.max(0, r.possible - r.paid) or math.max(0, full - r.paid)
 		if not r.done then
 			forecast = forecast + r.cost
 			r.visits = math.ceil(math.max(0, forecast - money) / income)
@@ -156,6 +217,7 @@ function B.plan_six(c, state, options, money)
 				if not p.path[part] then p.path[part] = r end
 			end
 			local score = r.weight + (r.paid > 0 and 24 or 0) + (prices[r.id] and 10 or 0)
+			if ITEM_DATA[r.id].boots and boot_branch and c.round > 3 then score = score - 36 end
 			if r.cost > p.budget then score = score - 120 end
 			if score > top then top, p.next = score, r end
 		end
@@ -312,7 +374,11 @@ function B.strategy_score(o, g, rep, c, state, prof)
 		o.defer = "covered"
 		return -9999
 	end
-	if c.mode == "strict" and not B.strict_allows(o, c) then
+	if B.plan_covered(c, o, state.counts) then
+		o.defer = "covered_part"
+		return -9999
+	end
+	if not B.plan_allows(c, o, state.counts) or (c.mode == "strict" and not c.six and not B.strict_allows(o, c)) then
 		o.defer = "strict"
 		return -9999
 	end
@@ -371,7 +437,7 @@ function B.strategy_prepare(ctx, state, options, money, prof)
 		if S.spell[e.name] then eq.spell = true end
 	end
 	c.eq = eq
-	if mode == "strict" then
+	if mode == "strict" and not (plan().bp_route and B.adaptive_on()) then
 		c.mode = mode
 		return
 	end
@@ -457,9 +523,11 @@ function B.strategy_prepare(ctx, state, options, money, prof)
 		c.metrics = B.strat_metrics(hero, c, state)
 		c.baseline = B.strat_estimate(c, nil)
 	end
+	local bias = B.build_bias()
+	if bias and B.hero_route(bias.hero) and bias.attack then
+		c.route_targets = B.route_prefer(c, bias, B.hero_route(bias.hero), plan().bp_route, state.counts)
+	end
 	c.six = B.plan_six(c, state, options, money)
 	c.mode, c.strat = mode, true
-	local route = plan().bp_route
-	if c.six and route and B.adaptive_on() then B.route_meta(c, state, c.six, route) end
 end
 

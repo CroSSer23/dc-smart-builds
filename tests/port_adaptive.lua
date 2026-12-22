@@ -43,6 +43,7 @@ run(cut("B.BP_ALIASES = {","function B.owned_affixes") ..
 	cut("function B.strategy_veto(","function B.strategy_bonus("),env)
 
 B.kunkka_sabre, B.is_part_of, B.is_wrong_boot_sibling, B.strat_unsupported = no,no,no,no
+B.build_bias, B.conflicting_boot = no, no
 B.adaptive_on, B.is_cap_item = yes,yes
 B.owned_affixes = function() return affixes end
 B.learned_spells = function() return learned end
@@ -155,7 +156,7 @@ do
 	assert(restricted == 11)
 	local shop = {NEVER_BUY={}, EARLY_JUNK={}, SUPPORT_AURA={}, STANDALONE_NO_PARTS={},
 		STRAT={flex={}}, wanted_list=function() return {} end, excluded=no, clamp=B.clamp,
-		stats_view=no, eats_reserved=no, dual_blocks_trident=no, is_cap_item=yes, sustain_conflict=no, route_skip=no, purchase_block=no}
+		stats_view=no, build_bias=no, conflicting_boot=no, adaptive_on=no, kunkka_sabre=no, eats_reserved=no, dual_blocks_trident=no, is_cap_item=yes, sustain_conflict=no, route_skip=no, purchase_block=no}
 	local match, predict = run(cut("B.RECIPE_VARIANTS = {", "B.REPEAT_CRAFT =") ..
 		cut("function B.item_cost(", "function B.alias_lookup(") ..
 		cut("B.REMOVED_742 = {", "function B.owned_pair_upgrade(") ..
