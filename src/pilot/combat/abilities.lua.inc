@@ -617,7 +617,7 @@ function sustain(hero)
 	local sup_next = run.support_next or 0
 	local in_combat_tick = not run.in_airlock and Entity.IsAlive(hero)
 		and (spot.boss ~= nil or wants("DefeatBoss") or #fight.enemies(hero, Entity.GetAbsOrigin(hero), 1200) > 0)
-	if fight.support_idle and not in_combat_tick and (t_sup >= sup_next or sup_next - t_sup > 0.3) and ui.fight:Get() and (ui.ported_extra == nil or ui.ported_extra:Get()) and not ext.safe_no_dodge(t_sup)
+	if fight.support_idle and not in_combat_tick and (t_sup >= sup_next or sup_next - t_sup > 0.3) and ui.fight:Get() and not ext.safe_no_dodge(t_sup)
 		and run.task ~= "to_exit" and run.task ~= "backstage" and not backstage_open() and t_sup >= (shared.dodge_until or 0)
 		and not hero_restricted(hero) and not fight.busy(hero) then
 		run.support_next = t_sup + 0.22

@@ -37,7 +37,7 @@ function PILOT.room_prio(tm, u, d, t, priority)
 		return priority + (1 - math.min(mx, u.hp or mx) / mx) * 0.6 + (cur and 0.3 or 0)
 	end
 	if not hero then return priority end
-	if nm:find("broodmother_egg", 1, true) and ui.ported_extra:Get() and PILOT.egg_guard(hero, t) then
+	if nm:find("broodmother_egg", 1, true) and PILOT.egg_guard(hero, t) then
 		if run.focus == u.npc then run.focus = nil end
 		return -1
 	end

@@ -219,7 +219,7 @@
 				a.since, a.route_until = t, t + 1.6
 				run.path, run.nav_stick, run.last_move, run.mv = nil, nil, nil, nil
 			end
-			if not is_boss_stage and not prio_chase and not spot.active and (pull or 0) < 0.9 and d > range + 100 and ui.ported_extra:Get() then
+			if not is_boss_stage and not prio_chase and not spot.active and (pull or 0) < 0.9 and d > range + 100 then
 				local lane = plates.approach_lane(hero, pos, nvec, anchor, t)
 				if lane then
 					set_task("approach", "detour")

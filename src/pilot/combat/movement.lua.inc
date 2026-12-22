@@ -396,7 +396,7 @@
 		if ox then return move(ox, oy, "boss") end
 		if hold then return true end
 	end
-	if pump and pump_target and not prio_chase and not evade and not pinched and not boss_near and (not ui.ported_extra:Get() or not (pump_target.big and spot.is_stage_boss(pump_target.npc, pump_target.name)) or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) and not fight.largo_active(hero) then
+	if pump and pump_target and not prio_chase and not evade and not pinched and not boss_near and (not (pump_target.big and spot.is_stage_boss(pump_target.npc, pump_target.name)) or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) and not fight.largo_active(hero) then
 		set_task(fight.brawl and "arena" or "boss")
 		local issued, _, redirected = ext.swing_order(hero, pump_target.npc, t, point, units)
 		if issued ~= true or redirected then return true end

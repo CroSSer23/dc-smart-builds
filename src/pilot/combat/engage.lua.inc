@@ -144,7 +144,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		goal, pull = Vector(run.guard_zone.x, run.guard_zone.y, pos.z), 1.3
 	end
 	local finish = not (goal and (pull or 0) >= 1.4 or exit_rush or door_left or run.guard_zone or run.minigame or fight.brawl or wants("DefeatBoss")
-		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending) and ui.ported_extra:Get() and ext.elite_finish(hero, units, pos, range)
+		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending) and ext.elite_finish(hero, units, pos, range)
 	local drain = (wants("DefeatBoss") or run.encounter == "combat_4_pugna_automaton")
 		and not (exit_rush or door_left or goal or run.guard_zone or fight.brawl or shared.dc_dodger_pending)
 		and spot.drain_target(hero, units, t)
