@@ -7,40 +7,41 @@ local shared = __require("assets.dc_shared")
 
 local TEXT = {
 	en = {
-		group = "Sniper", enable = "Kill-Steal Captains",
-		enable_tip = "With Training Scope, auto-casts Assassinate on captains in range when it secures the kill (+3 agi stack).",
 		finish_group = "Captains", finish = "Finish Captains",
-		finish_tip = "While you play yourself, casts the finisher on a captain only when it is sure to kill.\nAxe leaps in with Culling Blade.\nWindranger: Powershot, needs Behemoth's Sinew.\nMirana: Arrow, needs Moonlit Fletching.\nHoodwink: Sharpshooter, needs Squirrel Scope.",
+		finish_tip = "While you play yourself, casts the finisher on a captain only when it is sure to kill.\nSniper: Assassinate, needs Training Scope.\nAxe leaps in with Culling Blade.\nWindranger: Powershot, needs Behemoth's Sinew.\nMirana: Arrow, needs Moonlit Fletching.\nHoodwink: Sharpshooter, needs Squirrel Scope.",
 	},
 	ru = {
-		group = "Снайпер", enable = "Добивать капитанов",
-		enable_tip = "С Training Scope сам даёт Assassinate в капитана, когда хватает урона (+3 ловкости за стак).",
 		finish_group = "Капитаны", finish = "Добивать капитанов",
-		finish_tip = "Когда вы играете сами, даёт добивающий скилл в капитана, только если он точно убьёт.\nAxe прыгает с Culling Blade.\nWindranger: Powershot, нужен Behemoth's Sinew.\nMirana: Arrow, нужен Moonlit Fletching.\nHoodwink: Sharpshooter, нужен Squirrel Scope.",
+		finish_tip = "Когда вы играете сами, даёт добивающий скилл в капитана, только если он точно убьёт.\nSniper: Assassinate, нужен Training Scope.\nAxe прыгает с Culling Blade.\nWindranger: Powershot, нужен Behemoth's Sinew.\nMirana: Arrow, нужен Moonlit Fletching.\nHoodwink: Sharpshooter, нужен Squirrel Scope.",
 	},
 }
 
 local S = PAGES.is_ru and TEXT.ru or TEXT.en
 
-local menu = PAGES.group(PAGES.fight, "Sniper")
-menu:ForceLocalization(S.group)
 local ui = {}
-ui.enable = menu:Find("Assassinate Captains") or menu:Switch("Assassinate Captains", true, "\u{f05b}")
-ui.enable:ForceLocalization(S.enable)
-ui.enable:ToolTip(__tipwrap(S.enable_tip))
 
-local RELIC = {axe = false, windrunner = "behemoths_sinew", mirana = "moonlit_fletching", hoodwink = "squirrel_scope"}
+local RELIC = {sniper = "training_scope", axe = false, windrunner = "behemoths_sinew", mirana = "moonlit_fletching", hoodwink = "squirrel_scope"}
 do
+	local before = PAGES.group(PAGES.fight, "Sniper")
+	local saved = before:Find("Assassinate Captains") or before:Switch("Assassinate Captains", true)
+	pcall(saved.Visible, saved, false)
+	pcall(before.Visible, before, false)
 	local captains = PAGES.group(PAGES.fight, "Captains")
 	captains:ForceLocalization(S.finish_group)
 	local list = {}
-	for _, key in ipairs({"axe", "windrunner", "mirana", "hoodwink"}) do
-		list[#list + 1] = {key, "panorama/images/heroes/icons/npc_dota_hero_" .. key .. "_png.vtex_c", false}
+	for _, key in ipairs({"sniper", "axe", "windrunner", "mirana", "hoodwink"}) do
+		list[#list + 1] = {key, "panorama/images/heroes/icons/npc_dota_hero_" .. key .. "_png.vtex_c", key == "sniper" and saved:Get()}
 	end
 	ui.finish = captains:Find("Finish Captains") or captains:MultiSelect("Finish Captains", list, false)
+	if #(ui.finish:List() or list) < #list then
+		for i = 2, #list do list[i][3] = ui.finish:Get(list[i][1]) end
+		ui.finish:Update(list, false, true)
+	end
 	ui.finish:Icon("\u{f05b}")
 	ui.finish:ForceLocalization(S.finish)
 	ui.finish:ToolTip(__tipwrap(S.finish_tip))
+	ui.finish:Set("sniper", saved:Get())
+	ui.finish:SetCallback(function() saved:Set(ui.finish:Get("sniper")) end)
 end
 
 local TAG = "dc_sniper"
@@ -83,9 +84,7 @@ function sniper.OnUpdate()
 	local hero = Heroes.GetLocal()
 	if not hero or not Entity.IsAlive(hero) then return end
 	local key = (NPC.GetUnitName(hero) or ""):gsub("^npc_dota_hero_", ""):gsub("_dc$", "")
-	if key == "sniper" then
-		if not ui.enable:Get() then return end
-	elseif RELIC[key] == nil or not ui.finish:Get(key) then return end
+	if RELIC[key] == nil or not ui.finish:Get(key) then return end
 	local now = GameRules.GetGameTime()
 	if now < (shared.dodge_until or 0) or shared.dc_spotlight_active then
 		fight.sniper_evade(hero, now, TAG)
@@ -94,7 +93,7 @@ function sniper.OnUpdate()
 	if shared.globe_active(hero) or shared.cog_wheels(hero, now) then return end
 	if key ~= "sniper" then return finish_captain(hero, key, t) end
 	if fight.sniper_recheck(hero, now, TAG) then return end
-	if NPC.IsStunned(hero) or NPC.IsSilenced(hero) or NPC.IsChannellingAbility(hero) or not fight.has_relic(hero, "training_scope") then return end
+	if NPC.IsStunned(hero) or NPC.IsSilenced(hero) or NPC.IsChannellingAbility(hero) or not fight.has_relic(hero, RELIC.sniper) then return end
 	local ability = NPC.GetAbility(hero, "sniper_assassinate_dc") or NPC.GetAbility(hero, "sniper_assassinate")
 	if not ability or Ability.GetLevel(ability) <= 0 or t - last_cast < 1 then return end
 	if Ability.IsInAbilityPhase(ability) or Ability.GetCooldown(ability) > 0 or not Ability.IsCastable(ability, NPC.GetMana(hero)) then return end

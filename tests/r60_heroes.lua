@@ -44,8 +44,8 @@ local function world(key, language)
 	local function widget(name, default, list)
 		local w = api({name = name, default = default, list = list})
 		function w.Get(_, id)
+			if id == "sniper" or name == "Assassinate Captains" then return W.enabled end
 			if id then return W.picked[id] == true end
-			if name == "Assassinate Captains" then return W.enabled end
 			return default
 		end
 		return w

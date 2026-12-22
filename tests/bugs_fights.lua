@@ -44,8 +44,8 @@ local function world(key, language)
 	local function widget(name, default, list)
 		local w = api({name = name, default = default, list = list})
 		function w.Get(_, id)
+			if id == "sniper" or name == "Assassinate Captains" then return W.enabled end
 			if id then return W.picked[id] == true end
-			if name == "Assassinate Captains" then return W.enabled end
 			return default
 		end
 		return w
@@ -533,14 +533,36 @@ check("a cancelled order drops the charge", function()
 	assert(W.fight.hw_charge(W.hero, W.t, "dc_sniper", function() return false end, W.shared.danger_at) == false, "still tracked")
 end)
 
-check("menu offers four finishers, all off, in both languages", function()
+check("menu keeps every captain finisher in one list, only Sniper on, in both languages", function()
 	for _, language in ipairs({"en", "ru"}) do
 		local W = world("axe", language)
 		local w = assert(rawget(W.menu, "Finish Captains"), "no option")
-		assert(#w.list == 4, "hero list")
-		for _, row in ipairs(w.list) do assert(kits[row[1]] and row[3] == false, row[1]) end
+		assert(#w.list == 5 and w.list[1][1] == "sniper" and w.list[1][3] == true, "hero list")
+		for i = 2, 5 do assert(kits[w.list[i][1]] and w.list[i][3] == false, w.list[i][1]) end
 		assert(W.menu["Assassinate Captains"].default == true, "Sniper default changed")
 		assert(W.menu["group:Captains"] == (language == "ru" and "Капитаны" or "Captains"), "title")
+	end
+end)
+
+check("Sniper's saved captain switch moves into the list and stays in step", function()
+	local first, last = "\tlocal before = PAGES.group(PAGES.fight, \"Sniper\")\n", "\nlocal TAG = \"dc_sniper\"\n"
+	for _, on in ipairs({true, false}) do
+		local shown, groups, finish = {}, {}, {value = {mirana = true}, ids = {"axe", "windrunner", "mirana", "hoodwink"}}
+		local saved = {value = on, Get = function(w) return w.value end, Set = function(w, v) w.value = v end, Visible = function(_, v) shown.switch = v end}
+		for _, k in ipairs({"Icon", "ForceLocalization", "ToolTip"}) do finish[k] = function() end end
+		function finish.List(w) return w.ids end
+		function finish.Update(w, rows) w.ids, w.value = {}, {} for i, r in ipairs(rows) do w.ids[i], w.value[r[1]] = r[1], r[3] end end
+		function finish.Get(w, id) return w.value[id] == true end
+		function finish.Set(w, id, v) w.value[id] = v if w.cb then w.cb(w) end end
+		function finish.SetCallback(w, cb) w.cb = cb end
+		groups.Sniper = {Find = function() end, Switch = function() return saved end, Visible = function(_, v) shown.group = v end}
+		groups.Captains = {ForceLocalization = function() end, Find = function() return finish end}
+		assert(load("do\n" .. cut(first, last), "menu", "t", setmetatable({PAGES = {group = function(_, name) return groups[name] end}, ui = {}, S = {finish_tip = ""}, __tipwrap = function(v) return v end}, {__index = _G})))()
+		assert(#finish.ids == 5 and finish:Get("mirana") and not finish:Get("axe"), "an older list lost its heroes")
+		assert(finish:Get("sniper") == on, "saved choice lost")
+		assert(shown.switch == false and shown.group == false, "the old switch is still shown")
+		finish:Set("sniper", not on)
+		assert(saved.value == not on, "the choice is not saved")
 	end
 end)
 
