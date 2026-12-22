@@ -140,7 +140,8 @@
 			run.breakout = nil
 			return true
 		end
-		local moving, pinned = plates.breakout_step(hero, pos, close_n, t, retreat_hint or goal or anchor or goal_final, press)
+		local moving, pinned = plates.breakout_step(hero, pos, close_n, t, retreat_hint or goal or anchor or goal_final, press,
+			not (run._is_largo or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED)))
 		if moving then return true end
 		if pinned and not (NPC.GetUnitName(hero) or ""):find("largo", 1, true)
 			and plates.make_gap(hero, pos, close_n, t, range, ready, swinging) then return true end

@@ -151,7 +151,7 @@
 				local p_pull = corridor_goal and 1.15 or 1.45
 				if combat_step(hero, units, waypoint(pos, push_goal), p_pull, nil, push_goal, false) then return true end
 			else
-				local anchor_ok = (not free_wave or greedy_stay == true) and (not is_boss_stage or run.survive_boss)
+				local anchor_ok = not free_wave and (not is_boss_stage or run.survive_boss)
 				local eff_hold = anchor_ok and hold or nil
 				local eff_pull = anchor_ok and anchor_pull or nil
 				if run.survive_boss and eff_hold and (eff_hold - pos):Length2D() > 515 then

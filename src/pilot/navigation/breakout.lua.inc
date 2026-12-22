@@ -1,4 +1,4 @@
-function plates.breakout_step(hero, pos, near, t, goal, press)
+function plates.breakout_step(hero, pos, near, t, goal, press, can_hold)
 	local ms = Enum.ModifierState
 	local phased = (ms.MODIFIER_STATE_NO_UNIT_COLLISION and NPC.HasState(hero, ms.MODIFIER_STATE_NO_UNIT_COLLISION))
 		or NPC.HasModifier(hero, "modifier_item_phase_boots_active") or NPC.HasModifier(hero, "modifier_item_spider_legs_active")
@@ -15,6 +15,16 @@ function plates.breakout_step(hero, pos, near, t, goal, press)
 		jam.at, jam.pos = t, pos
 	end
 	local old = run.breakout
+	local tr = run.breakout_try
+	if phased or not can_hold then run.breakout_try, tr = nil, nil end
+	if tr and (tr.room ~= run.encounter or t < tr.last or t - tr.last > 2 or fight.dist(pos.x, pos.y, tr.pos.x, tr.pos.y) >= math.min(220, 0.84 * (NPC.GetMoveSpeed(hero) or 300))) then
+		run.breakout_try, tr = nil, nil
+	end
+	if tr and tr.hold and t >= tr.hold then run.breakout_try, tr = nil, nil end
+	if tr and not tr.hold and not (old and old.wait) and t - tr.t >= 1.2 then
+		tr.hold = t + 1.6
+		run.breakout, old = nil, nil
+	end
 	if old and (t >= old.until_t or (old.t and t < old.t) or old.room ~= run.encounter) then
 		run.breakout, old = nil, nil
 	end
@@ -38,6 +48,11 @@ function plates.breakout_step(hero, pos, near, t, goal, press)
 			run.body_jam = jam
 		end
 		run.breakout = {pos = pos, dest = dest, t = t, until_t = t + 0.65, room = run.encounter}
+		if can_hold and not phased then
+			tr = tr or {pos = pos, t = t, room = run.encounter}
+			tr.last, tr.a = t, math.atan(dest.y - pos.y, dest.x - pos.x)
+			run.breakout_try = tr
+		end
 		run.peel = nil
 		run.flee_lock, run.mv, run.spot, run.swing = nil, nil, nil, nil
 		if run.anim and t < run.anim.t + run.anim.point then run.anim, run.last_shot = nil, nil end
@@ -67,7 +82,7 @@ function plates.breakout_step(hero, pos, near, t, goal, press)
 	local candidates = {}
 	local goal_d = goal and fight.dist(goal.x, goal.y, pos.x, pos.y) or 0
 	local heading = peel and peel.pos and peel.room == run.encounter and t >= peel.at and t < peel.until_t
-		and math.atan(peel.dest.y - peel.pos.y, peel.dest.x - peel.pos.x)
+		and math.atan(peel.dest.y - peel.pos.y, peel.dest.x - peel.pos.x) or (tr and not tr.hold and tr.a)
 	for j = 0, 23 do
 		local a = j * math.pi / 12
 		local ux, uy = math.cos(a), math.sin(a)
@@ -75,7 +90,7 @@ function plates.breakout_step(hero, pos, near, t, goal, press)
 			for dist = 275, 155, -120 do
 				local dest = Vector(pos.x + ux * dist, pos.y + uy * dist, pos.z)
 				local gap, needs_phase = plates.breakout_lane(pos, dest, near, hull, phased or try_phase)
-				if gap and plates.grid_ok(dest.x, dest.y, pos.z) then
+				if gap and (gap >= 120 or needs_phase or not (tr and tr.hold)) and plates.grid_ok(dest.x, dest.y, pos.z) then
 					local score = gap + dist * 0.16
 					if goal_d > 160 then score = score + (goal_d - fight.dist(goal.x, goal.y, dest.x, dest.y)) * 0.68 end
 					if heading then score = score + math.cos(a - heading) * 86 end
@@ -104,14 +119,14 @@ function plates.breakout_step(hero, pos, near, t, goal, press)
 				if accepted ~= false then
 					run.body_jam = nil
 					run.breakout = {wait = t + 0.15, until_t = t + 0.2, room = run.encounter}
-					run.last_move, run.flee_lock = nil, nil
+					run.last_move, run.flee_lock, run.breakout_try = nil, nil, nil
 					set_task("breakout")
 					return true
 				end
 			end
 		end
 	end
-	return false, pinned
+	return false, pinned or (tr ~= nil and tr.hold ~= nil)
 end
 
 function plates.make_gap(hero, pos, near, t, range, ready, swinging)

@@ -38,7 +38,6 @@ local function on_event(name, data)
 		if math.abs(ax) + math.abs(ay) <= 64 then
 			log("show_airlock_arrow ignored: junk coordinates", string.format("%.0f,%.0f", ax, ay))
 		else
-			if not run.arrow then run.arrow_at = now() end
 			run.arrow = Vector(ax, ay, az)
 			run.exit_last = run.arrow
 			run.exit_cache = {pos = run.arrow, until_t = now() + 2.5}
