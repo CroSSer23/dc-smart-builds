@@ -315,6 +315,7 @@
 			local busy
 			busy, pick = B.final_step(t, money, pick_key)
 			if busy then return end
+			pick = B.final_life(life, money) or pick
 		end
 	end
 	if not pick or B.search_before_purchase(pick, money) then
@@ -345,17 +346,7 @@
 			end
 		end
 	end
-	if not pick and final_s then
-		if B.last_shop_check(t, money, true) then return end
-		if life and ui.final_hearts:Get() and (ui.max_lives:Get() or ui.boss_lives:Get())
-			and ui.hearts_boss:Get() > 0 and not buyer.life_blocked and not buyer.skip[life_key] then
-			local check = B.read_lives({})
-			local f = check.life
-			if f and f.price and f.price > 0 and f.price <= money and check.measured_hearts
-				and f.filled >= life.filled and f.filled >= (B._life_visit_floor or 0)
-				and f.filled < (f.raw_total or 0) then pick = f end
-		end
-	end
+	if not pick and final_s and B.last_shop_check(t, money, true) then return end
 	if not pick then
 		local why = shop.save_target
 			and string.format("копим на %s (%d%s)", (shop.save_target.item or "?"):gsub("^item_", ""),

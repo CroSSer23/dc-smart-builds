@@ -237,10 +237,18 @@ local function shop_hud(o)
 				panel("EnchantmentScrollsContainer", "Panel", nil, {}),
 				panel("LimitedTimeOffersContainer", "Panel", nil, {}),
 				panel("RerollItem", "Button", nil, {label("Заменить товары:"), label(o.reroll or "БЕСПЛАТНО (2)")}),
-				panel("PlayerGold", "Label", {text = "2 306"}),
+				o.life or panel("NoLife"),
+				panel("PlayerGold", "Label", {text = o.gold or "2 306"}),
 			}),
 		}),
+		o.portraits or panel("NoPortraits"),
 	})
+end
+
+local function hearts(n, class, inner)
+	local t = {}
+	for i = 1, 3 do t[i] = panel("", "Panel", {cls = {[class] = true, Missing = not inner and i > n or nil}}, inner and {panel("", "Panel", {cls = {ShopLifeHeartFilled = true}})} or {}) end
+	return t
 end
 _G.whole_world, _G.whole_shop = world, shop_hud
 
@@ -268,6 +276,54 @@ for _, reroll in ipairs({"БЕСПЛАТНО (2)", "FREE (1)", "150"}) do
 		W.tick(120)
 		W.clean()
 		assert(#W.scripts > 0, "nothing was pressed in the shop")
+	end)
+end
+
+for _, have in ipairs({0, 2, 3}) do
+	check("the last shop with " .. have .. " of 3 lives buys the missing ones before rerolling", function()
+		local W = world({})
+		local kids = hearts(3, "ShopLifeHeart", true)
+		kids[4] = label("800")
+		local top = hearts(have, "LifeHeart")
+		W.hud = shop_hud({reroll = "190", gold = "2 538", life = panel("LifeItem", "Button", nil, kids),
+			portraits = panel("PlayerPortraits", "Panel", nil, {panel("", "Panel", {cls = {LocalPlayer = true}}, top)})})
+		W.hud:FindChildTraverse("BasicItemsContainer").kids = {card("Desolator", "9 803", {{"Mithril Hammer", "3 906"}, {"Mithril Hammer", "3 648"}, {"Orb of Blight", "2 649"}})}
+		W.widgets["Miscellaneous|Other|Dark Carnival|Autoplay|Self-Play|Enable"].value = true
+		local seen = 0
+		for path, w in pairs(W.widgets) do
+			if path:find("|Hearts Boss", 1, true) or path:find("|Hearts Regular", 1, true) then w.value, seen = 0, seen + 1 end
+		end
+		assert(seen == 2, "life targets not found: " .. seen)
+		local gm = {name = "CDOTA_DarkCarnival_GameMode", idx = 3, pos = vec(), hp = 1, max = 1, team = 5}
+		W.env.Entities.GetAll = function() return {W.hero, gm} end
+		local field = W.env.Entity.GetField
+		W.env.Entity.GetField = function(e, k) if e == gm and k == "m_nCurrentRoundNumber" then return 13 end return field(e, k) end
+		local gold, lives, order, money = 2538, have, {}, W.hud:FindChildTraverse("PlayerGold")
+		local run = W.env.Engine.RunScript
+		W.env.NetChannel.SendNetMessage = function(_, msg)
+			if msg:find("dark_carnival_purchase_life", 1, true) and gold >= 800 and lives < 3 then
+				gold, lives = gold - 800, lives + 1
+				top[lives].cls.Missing, order[#order + 1] = nil, "life"
+				money.text = tostring(gold)
+			end
+			return true
+		end
+		W.env.Engine.RunScript = function(js, p)
+			run(js, p)
+			while p and p.id ~= "RerollItem" do p = p.parent end
+			if p and gold >= 190 then
+				gold, order[#order + 1] = gold - 190, "reroll"
+				money.text = tostring(gold)
+			end
+			return true
+		end
+		W.tick(300)
+		W.clean()
+		local read
+		for _, l in ipairs(W.logs) do read = read or l:match("Life read: filled (%d)/3") end
+		assert(read == tostring(have), "shop reads " .. tostring(read) .. " lives")
+		assert(lives == 3, "left with " .. lives .. " lives: " .. table.concat(order, " "))
+		for n = 1, 3 - have do assert(order[n] == "life", "spent on something else first: " .. table.concat(order, " ")) end
 	end)
 end
 

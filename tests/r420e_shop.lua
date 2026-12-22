@@ -90,18 +90,21 @@ check("item 8: final surplus buys a measured heart above the target", function()
 	local ui = {final_hearts = toggle(true), max_lives = toggle(true), boss_lives = toggle(false), hearts_boss = toggle(4)}
 	local fresh = {price = 500, filled = 3, raw_total = 4}
 	local env
-	env = {B = {last_shop_check = no, read_lives = function(c) c.life, c.measured_hearts = fresh, fresh.filled return c end},
-		ui = ui, buyer = {skip = {}}, life_key = "life:0", t = 0, money = 900, final_s = true}
-	local function run()
-		env.pick, env.life = nil, {price = 500, filled = 3}
-		fragment("\tif not pick and final_s then\n\t\tif B.last_shop_check(t, money, true) then return end",
-			"\n\tif not pick then\n\t\tlocal why = shop.save_target", env, "", "")
-		return env.pick
-	end
+	env = {B = {read_lives = function(c) c.life, c.measured_hearts = fresh, fresh.filled return c end},
+		ui = ui, buyer = {skip = {}}}
+	fragment("function B.final_life(", "function B.settle_life(", env)
+	local function run() return env.B.final_life({price = 500, filled = 3}, 900) end
 	assert(run() == fresh, "final surplus heart not bought")
 	ui.final_hearts = toggle(false)
 	assert(run() == nil, "negative: switch off still buys")
 	ui.final_hearts = toggle(true)
+	ui.hearts_boss = toggle(0)
+	assert(run() == fresh, "target 0 stops the final surplus")
+	env.buyer.life_blocked = true
+	assert(run() == nil, "negative: blocked lives still bought")
+	env.buyer.life_blocked = nil
+	assert(env.B.final_life({price = 500, filled = 3}, 400) == nil, "negative: life bought without the gold")
+	assert(env.B.final_life(nil, 900) == nil, "negative: life bought without an offer")
 	fresh.filled = 4
 	assert(run() == nil, "negative: bought past the last heart slot")
 end)

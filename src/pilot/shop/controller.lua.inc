@@ -156,7 +156,7 @@ do
 		if old_bl and old_bl.Visible then pcall(old_bl.Visible, old_bl, false) end
 		ui.final_hearts = life_gear:Find("Spend spare gold on final lives") or life_gear:Switch("Spend spare gold on final lives", true)
 		ui.final_hearts:ForceLocalization(language_code == "ru" and "Остаток на жизни перед финалом" or "Buy extra lives with final surplus")
-		ui.final_hearts:ToolTip(__tipwrap(language_code == "ru" and "Если закупка и поиск завершены, докупает доступные жизни сверх цели перед боссом. Требуется включённая покупка жизней." or "After purchases and searches, use spare gold to fill remaining hearts above the boss target. Requires life purchases."))
+		ui.final_hearts:ToolTip(__tipwrap(language_code == "ru" and "В последней лавке после покупки предметов докупает недостающие жизни, даже если цель перед боссом меньше. Свитки и замены товаров идут после жизней. Требуется включённая покупка жизней." or "In the last shop, buys missing lives after items, even above the boss target. Scrolls and rerolls come after lives. Requires life purchases."))
 	end
 	ui.boss_lives = ab_menu:Find("Lives Only Before Boss") or ab_menu:Switch("Lives Only Before Boss", true, "\u{f6e2}")
 	ui.boss_lives:ForceLocalization(language_code == "ru" and "Сердца только перед боссом" or "Hearts only before a boss")

@@ -29,6 +29,8 @@ function B.read_lives(specials)
 		price = price or fallback_price
 		local at_max = saw_max_lbl or life:HasClass("FullLives")
 		local raw_filled = filled
+		local ok_h, have, cap = pcall(__require("assets.dc_shared").hud_lives)
+		if ok_h and have and cap then filled, total = have, cap end
 		local life_unknown = false
 		if total > 0 and filled >= total then
 			local dis_only = life:HasClass("Disabled") and not life:HasClass("CannotAfford")
@@ -44,8 +46,8 @@ function B.read_lives(specials)
 		local diag_k = string.format("%s|%d/%d|%d|%s", tostring(dialog and dialog.opened or 0), filled, total, raw_filled, tostring(at_max))
 		if B.life_diag_key ~= diag_k then
 			B.life_diag_key = diag_k
-			Log.Write(string.format("[Build] Life read: filled %d/%d (raw %d, hearts counted by ShopLifeHeart/ShopLifeHeartFilled), at_max %s, max_lbl %s, FullLives %s, Disabled %s, CannotAfford %s, price %s",
-				filled, total, raw_filled, tostring(at_max), tostring(saw_max_lbl), tostring(life:HasClass("FullLives")),
+			Log.Write(string.format("[Build] Life read: filled %d/%d (raw %d, hud %s), at_max %s, max_lbl %s, FullLives %s, Disabled %s, CannotAfford %s, price %s",
+				filled, total, raw_filled, tostring(ok_h and have), tostring(at_max), tostring(saw_max_lbl), tostring(life:HasClass("FullLives")),
 				tostring(life:HasClass("Disabled")), tostring(life:HasClass("CannotAfford")), tostring(price)))
 		end
 	end
@@ -94,6 +96,16 @@ end
 
 function B.life_urgent(life)
 	return not buyer.life_blocked and (B.want_life_priority(life)) == true
+end
+
+function B.final_life(life, money)
+	if not (life and ui.final_hearts:Get() and (ui.max_lives:Get() or ui.boss_lives:Get()))
+		or buyer.life_blocked or buyer.skip["life:0"] then return nil end
+	local check = B.read_lives({})
+	local f = check.life
+	if f and f.price and f.price > 0 and f.price <= money and check.measured_hearts
+		and f.filled >= life.filled and f.filled >= (B._life_visit_floor or 0)
+		and f.filled < (f.raw_total or 0) then return f end
 end
 
 function B.settle_life(t, money, work)

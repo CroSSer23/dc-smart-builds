@@ -141,10 +141,11 @@ local function hud_lives()
 			end
 			walk(p, 0)
 			if total == 0 then return end
-			return p:HasClass("OutOfLives") and 0 or filled
+			return p:HasClass("OutOfLives") and 0 or filled, total
 		end
 	end
 end
+shared.hud_lives = hud_lives
 
 local function record_death(t)
 	local death = {}
