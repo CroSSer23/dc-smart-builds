@@ -38,7 +38,6 @@ function hb.kez(hero, ctx, allow_fn)
 			local score = (u.weight or 1) + (u == ctx.focus and 1 or 0) - d * 0.0002
 			if d >= (kraw and 155 or 220) and d <= rng and (not top or score > top)
 				and fight.volley_target(u) and fight.live_target(hero, u.npc)
-				and not hb.unsafe(ctx, u.x, u.y) and hb.enemies_in(units, u.x, u.y, 350) < 4
 				and fight.safe_dash(ctx, u.x, u.y, false, cp + d / (speed > 0 and speed or 1800)) then
 				best, top = u, score
 			end

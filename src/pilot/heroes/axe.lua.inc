@@ -374,7 +374,10 @@ do
 				local hp = fight.expected_health(u, Entity.GetHealth(u.npc), t, dt)
 				if hp > 0 then
 					active[#active + 1] = u
-					if ctx.captains_only then hp = Entity.GetHealth(u.npc) + hb.barriers(u.npc) end
+					if ctx.captains_only then
+						local regen = NPC.GetHealthRegen and NPC.GetHealthRegen(u.npc) or 0
+						hp = Entity.GetHealth(u.npc) + hb.barriers(u.npc) + math.max(0, regen) * dt
+					end
 					local boss = boss_unit(u)
 					local captain = u.elite or (u.name or ""):find("captain", 1, true) or fight.captain(u)
 					if (captain and not boss and hp * 100 <= Entity.GetMaxHealth(u.npc) * execute)

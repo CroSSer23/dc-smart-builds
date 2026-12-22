@@ -201,7 +201,7 @@ function fight.invoker_step(hero, ctx, allow_fn)
 		fight.i3_unit_intent(ctx)
 	end
 
-	local candidates = ctx.tag == "dc_selfplay" and fight.invoker_plan(ctx) or fight.INVOKER_ALL_SPELLS
+	local candidates = fight.invoker_plan(ctx)
 	local escape = candidates == fight.INVOKER_ESCAPE_PLAN
 	local quick = candidates == fight.INVOKER_PACK_PLAN and #(ctx.units or {}) < 6
 	local want = invoker_mem.want

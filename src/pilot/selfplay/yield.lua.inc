@@ -242,3 +242,67 @@ function plates.cm_cycle(hero, t)
 	return false
 end
 
+function plates.cm_field_step(hero, t)
+	if run.in_airlock or run.dialog or run.interaction or run.minigame or run.backstage_since
+		or shared.dc_spotlight_active or shared.dc_dodger_pending or t < (shared.dodge_until or 0)
+		or ext.control_locked(hero) or not fight.cm_field_actions(hero, t) then return false end
+	local fixed, riding = fight.cm_field_steers(hero), fight.cm_riding(hero)
+	local mount = ui.items:Get() and ui.exp_tactics:Get() and plates.relic_on(hero, "unicycle")
+	if not (fixed or riding or run.cm_cycle or mount or NPC.IsChannellingAbility(hero)) then return false end
+	if t < (run.next_order or 0) or (run.cm_action_at and t < run.cm_action_at and t >= run.cm_action_at - 0.09) then return true end
+	run.cm_action_at = t + 0.055
+	local p = Entity.GetAbsOrigin(hero)
+	if shared.danger_at and (shared.danger_at(p.x, p.y) or 0) > 0 then return false end
+	local reach = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0)
+	local anim, swing, point = run.anim, run.swing, attack_point(hero)
+	if anim and t < anim.t + anim.point + 0.03 then return true end
+	if swing and (not anim or anim.t < swing.t) and t < swing.release and (t < swing.release - point or NPC.IsAttacking(hero))
+		and Entity.IsEntity(swing.target) and Entity.IsAlive(swing.target) then return true end
+	run.swing = nil
+	if ui.exp_tactics:Get() and plates.cm_cycle(hero, t) then return true end
+	if not (fixed or riding or NPC.IsChannellingAbility(hero)) then return false end
+	local all, valid, focus = fight.enemies(hero, p, math.max(1300, reach + 90)), {}, nil
+	local near, best = fight.engage_radius.crystal_maiden or 700, -math.huge
+	for _, u in ipairs(all) do
+		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
+			valid[#valid + 1] = u
+			local d = fight.dist(p.x, p.y, u.x, u.y)
+			local close = d <= near and fight.dist(p.x, p.y, u.x + (u.vx or 0) * 0.25, u.y + (u.vy or 0) * 0.25) <= near + 60
+			local score = (u.weight or 1) + (u.hero and 2 or 0) + (close and 3 or 0) + (u.npc == run.focus and 0.65 or 0) - d / near
+			if score > best then best, focus = score, u end
+		end
+	end
+	local ctx = fight.context(hero, valid, focus, TAG, ext.enabled(), all)
+	ctx.caster, ctx.no_dash, ctx.danger_fn = true, fixed or riding, shared.danger_at
+	ctx.allow_spell, ctx.allow_item, ctx.enabled = spell_user_enabled, PILOT.brain_item_ok, spell_user_enabled
+	local fired, cp = false, nil
+	if not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_SILENCED) then
+		if #valid > 0 then fired, cp = fight.hero_brain_step(hero, ctx, PILOT.combat_spell_ok)
+		else
+			fired, cp = fight.cm_rescue(hero, ctx, PILOT.combat_spell_ok)
+			if not fired then fired, cp = fight.cm_mana(hero, ctx, PILOT.combat_spell_ok) end
+		end
+	end
+	if fired then
+		run.last_move, run.next_order = nil, t + (cp or 0) + 0.085
+		fight.cm_hold_steer(run.next_order)
+		ext.pt_on_cast(hero, cp or 0)
+		log("brain", "cm_field", fight.last_cast_nm or "cm")
+		return true
+	end
+	if (not anim or t >= anim.t + attack_interval(hero) - 0.05) and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) then
+		local target = ext.elite_finish(hero, all, p, reach) or target_in_range(hero, all, p.x, p.y, reach, p.z)
+		if target and target.npc and Entity.IsAlive(target.npc) and (target.hp or 1) > 0
+			and fight.dist(p.x, p.y, target.x, target.y) <= reach + (target.hull or 0) then
+			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc)
+			if issued == true and not redirected then
+				run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
+				run.last_shot, run.last_move = t, nil
+				ext.swing_note(hero, target.npc, t)
+				fight.cm_hold_steer(run.swing.release)
+			end
+			if issued then return true end
+		end
+	end
+	return fixed or riding
+end

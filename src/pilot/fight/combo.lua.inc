@@ -200,6 +200,9 @@ function combo.OnUpdate()
 	local is_invoker = hname_l:find("invoker", 1, true) ~= nil
 	local is_bex = hname_l:find("bex", 1, true) ~= nil
 	if not Entity.IsAlive(hero) or now < (shared.dodge_until or 0) or shared.globe_active(hero) or shared.cog_wheels(hero, now) then return end
+	if fight.hw_charge(hero, GameRules.GetGameTime(), TAG, function(ab) return ui.abilities:Get(Ability.GetName(ab)) end, shared.danger_at) then
+		return
+	end
 	if is_invoker and fight.invoker_fast_tick then
 		fight.invoker_fast_tick(hero, TAG, false)
 	end
@@ -221,10 +224,6 @@ function combo.OnUpdate()
 			state.next_action = now + 0.08
 			return
 		end
-	end
-	if fight.hw_charge(hero, GameRules.GetGameTime(), TAG, function(ab) return ui.abilities:Get(Ability.GetName(ab)) end, shared.danger_at) then
-		state.next_action = now + 0.05
-		return
 	end
 	if fight.busy(hero) then return end
 	if fight.recall_chakram(hero, TAG, push) then

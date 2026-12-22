@@ -95,7 +95,8 @@ for name in pairs(__names) do
 				end
 			else
 				if __err_msg[key] then __err_msg[key], __err_at[key] = nil, nil end
-				if r == false then result = false end
+				if r == false then result = false
+				elseif r == true and result == nil then result = true end
 			end
 		end
 		return result
