@@ -290,7 +290,7 @@ local function live_bundle()
 	local W = whole_world({})
 	W.widgets["Miscellaneous|Other|Dark Carnival|Autoplay|Self-Play|Enable"].value = true
 	W.tick(10)
-	local want = {run = "next_order", spot = "hold_in_range", selfplay = "OnGameEnd", plates = "path_ok"}
+	local want = {run = "next_order", spot = "hold_in_range", selfplay = "OnGameEnd", plates = "path_ok", shared = "learn_wall"}
 	local seen, found = {}, {W = W}
 	local function walk(fn)
 		if seen[fn] then return end
@@ -335,6 +335,29 @@ check("a new rope room forgets when the last step onto the rope was", function()
 	fragment("\t\tif run.rope_fresh then\n", "\t\tlocal jump_ab = NPC.GetAbility(hero, \"dark_carnival_tight_rope_jump\")",
 		{run = {rope_fresh = true}, rope = rope, plates = {clear_nav_cache = noop}})
 	assert((rope.mount_step_t or 0) == 0 and (rope.fwd_next or 0) == 0, "the step times of the last room stayed")
+end)
+
+check("walls forgotten at the airlock barrier no longer block routes", function()
+	local run, plates, env = bundle.run, bundle.plates, bundle.W.env
+	local hero = env.Heroes.GetLocal()
+	local a = env.Entity.GetAbsOrigin(hero)
+	local b = env.Vector(a.x + 700, a.y, a.z)
+	local blocked = {}
+	for x = 300, 420, 32 do for y = -3000, 3000, 32 do blocked[#blocked + 1] = {a.x + x, a.y + y} end end
+	run.wall_cells, run.path_ok_cache, run.task = nil, nil, nil
+	assert(plates.path_ok(a, b), "negative: the way is closed without walls")
+	for _, p in ipairs(blocked) do bundle.shared.learn_wall(p[1], p[2], 30) end
+	assert(not plates.path_ok(a, b), "negative: the learned walls do not close the way")
+	local peers, done = plates.ally_info, plates.backstage_interior_done
+	plates.backstage_interior_done = no
+	plates.ally_info = function() return {{pos = env.Vector(a.x + 900, a.y, a.z)}} end
+	local moved = plates.step_to_barrier(hero, a)
+	local version = run.wall_version
+	local again = plates.step_to_barrier(hero, a)
+	plates.ally_info, plates.backstage_interior_done = peers, done
+	assert(moved == false and again == false and run.wall_cells == nil, "negative: the walls were not forgotten")
+	assert(plates.path_ok(a, b), "the route stayed closed by walls that are gone")
+	assert(run.wall_version == version, "routes are thrown away on every tick at the barrier")
 end)
 
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))

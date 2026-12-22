@@ -157,6 +157,10 @@ function plates.backstage_interior_done()
 	return false
 end
 
+function plates.forget_walls()
+	if run.wall_cells then run.wall_cells, run.wall_version = nil, (run.wall_version or 0) + 1 end
+end
+
 function plates.step_to_barrier(hero, entry_ref)
 	if not hero then return false end
 	local t = now()
@@ -170,7 +174,8 @@ function plates.step_to_barrier(hero, entry_ref)
 	local my_de = entry_ref and (pos - entry_ref):Length2D() or 0
 	for _, pe in ipairs(peers) do
 		if pe.pos and entry_ref and (pe.pos - entry_ref):Length2D() > my_de + 220 and (pe.pos - pos):Length2D() > 180 then
-			run.barrier_locked, run.barrier_cache, run.wall_cells = nil, nil, nil
+			run.barrier_locked, run.barrier_cache = nil, nil
+			plates.forget_walls()
 			return false
 		end
 	end
@@ -184,7 +189,8 @@ function plates.step_to_barrier(hero, entry_ref)
 		local new_de = entry_ref and (bspot - entry_ref):Length2D() or (bspot - pos):Length2D()
 		local old_de = entry_ref and (bl.spot - entry_ref):Length2D() or 0
 		if (entry_ref and new_de > old_de + 160) or ((not entry_ref) and (bspot - bl.spot):Length2D() > 210) then
-			run.barrier_locked, run.wall_cells = nil, nil
+			run.barrier_locked = nil
+			plates.forget_walls()
 			bl = nil
 		end
 	end
