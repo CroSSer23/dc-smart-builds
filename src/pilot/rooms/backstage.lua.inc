@@ -271,6 +271,8 @@ function selfplay.OnEntityHurt(data)
 		and Entity.GetIndex(data.source) ~= hidx then
 		local t = now()
 		run.hit_at = t
+		fight.hurt_by = fight.hurt_by or {}
+		fight.hurt_by[Entity.GetIndex(data.source)] = t
 		if not data.ability and data.damage >= math.max(1, Entity.GetMaxHealth(data.target)) * 0.12 and not NPC.IsRanged(data.source) then
 			local old, sidx = run.heavy_melee, Entity.GetIndex(data.source)
 			if not old or old.room ~= run.encounter or t < old.t or t - old.t > 1.3 or old.amount <= data.damage or old.idx == sidx then
@@ -285,8 +287,6 @@ function selfplay.OnEntityHurt(data)
 			p.last, p.now, p.start = p.now, 0, p.start + 0.60
 			p.hits, p.current_hits = p.current_hits or 0, 0
 		end
-		fight.hurt_by = fight.hurt_by or {}
-		fight.hurt_by[Entity.GetIndex(data.source)] = t
 		p.now = p.now + data.damage
 		p.hits, p.current_hits = (p.hits or 0) + 1, (p.current_hits or 0) + 1
 		local cap = math.max(1, Entity.GetMaxHealth(data.target))

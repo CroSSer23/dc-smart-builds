@@ -165,7 +165,7 @@ do
 	local act, accepted, t, calls, last, keep = "redirect", true, 1, 0, nil, false
 	local dest, redirect = vec(500,0,0),vec(0,220,0)
 	local env={now=function() return t end,Vector=vec,log=yes,hero_and_player=function() return 1,2 end,
-		Heroes={GetLocal=yes}, Entities={Contains=yes}, Entity={GetAbsOrigin=function() return vec(0,0,0) end}, fight={},
+		Heroes={GetLocal=yes}, Entities={Contains=yes}, Entity={GetAbsOrigin=function() return vec(0,0,0) end}, fight={largo_active=no},
 		ext={mode=function() return 2 end,custom=yes,attackable=yes,swing_unsafe=no,block_orders={},PURSUIT={},
 			can_keep=function() return keep end}, ui={ported_extra={Get=yes}}, shared={dc_dodger_native_active=true},
 		run={task="backstage",encounter="room",_dodger={filter_order=function() return act, redirect end}},
@@ -180,6 +180,7 @@ do
 	local r, sh=env.run,env.shared
 	move(dest,true)
 	assert(last.kind==1 and last.pos==redirect and r.last_move.pos==redirect and not r.last_move.attack and sh.goal.y==220)
+	r.redirect_move=nil
 	attack(7)
 	assert(last.kind==1 and not r.last_move.attack_target and not r.swing)
 	act="allow"

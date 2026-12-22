@@ -28,7 +28,7 @@
 		or (hp >= (careful and 0.82 or 0.78) and (careful and 1.15 or 1.30))
 		or (hp >= 0.45 and (careful and 0.92 or 1.04))
 		or (careful and 0.78 or (ranged or hp < 0.40) and 0.58 or 0.92)
-	if has_sustain and hp >= 0.42 then allow_mul = allow_mul + 0.22 end
+	if has_sustain and hp >= 0.42 then allow_mul = allow_mul + (steady and 0.38 or 0.22) end
 	local allowance = limit * allow_mul * bold
 	run.care = (shared.memory_level and shared.memory_level("crowd") or 0)
 	if run.care > 0 and (goal or exit_rush or door_left or run.guard_zone or run.minigame or run.survive_boss or fight.brawl
@@ -68,7 +68,7 @@
 		and spot.wave_recover(hero, units, pos, target, t, hp, press, run.pack_stand == t, swinging, ready) then return true end
 	local boxed = press >= 2 and (stuck_bodies or (ring_walls >= 3 and blocked >= 6)
 		or (press >= 3 and blocked >= 8 and (ranged or hp < 0.75 or press >= 4)))
-	trapped = is_rooted or (run.pack_stand ~= t and not exit_rush and not fight.brawl and boxed)
+	trapped = is_rooted or (run.pack_stand ~= t and not field and not exit_rush and not is_tethered and not fight.brawl and boxed)
 	if trapped then kiting_now, cast_max_cp = false, nil end
 	run.dbg = (run.dbg or "") .. string.format(" allow %.1f shut %d%s%s", allowance, blocked, evade and " EVADE" or "", trapped and " TRAP" or "")
 
@@ -76,10 +76,6 @@
 		set_task(goal and "to_exit" or "fight")
 		local issued, _, redirected = ext.swing_order(hero, target.npc, t, point, units)
 		if issued ~= true or redirected then return true end
-		run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
-		run.last_shot = t
-		ext.swing_note(hero, target.npc, t)
-		if run.snap_physical then run.snap_target = target.npc end
 		run.spot = nil
 		run.mv = nil
 		ext.satanic_step(hero, t, target)
@@ -87,14 +83,17 @@
 	end
 
 	if hp < 0.85 and not (is_rooted or exit_rush or fight.brawl or run.in_airlock or run.backstage_since
-		or run.survive_boss or spot.active or shared.dc_spotlight_active or type(door_left) == "number")
+		or run.survive_boss or spot.active or shared.dc_spotlight_active or type(door_left) == "number" or pending_attack)
 		and (left == nil or left > 12) and not NPC.HasModifier(hero, PLATE)
 		and not (hp >= 0.45 and ((run.hw_arc and run.hw_arc.hero == hero and t >= run.hw_arc.last and t - run.hw_arc.last < 0.3)
 		or (run._is_hoodwink and NPC.HasModifier(hero, "modifier_hoodwink_scurry_active") and fight.has_relic(hero, "conifer_caltrops")))) then
 		local tight = trapped or evade or pinched or (run.flee_lock and t < run.flee_lock.t)
 		if plates.grab_nearby_rune(hero, tight and 95 or 185, {regen = true, near = close_u}) then return true end
 	end
-	if not (exit_rush or is_rooted or fight.brawl or NPC.IsStunned(hero)) and run.pack_stand ~= t
+	if run._is_troll and not (exit_rush or door_left or (goal and (pull or 0) >= 1.4) or retreat_hint or run.minigame or run.guard_zone or is_tethered
+		or fight.brawl or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or box_chaser or run.survive_boss)
+		and t >= (shared.dodge_until or 0) and spot.troll_contact(hero, units, target, pos, range, t, hp, ranged, boxed) then return true end
+	if not (exit_rush or is_rooted or fight.brawl or NPC.IsStunned(hero)) and run.pack_stand ~= t and not (field or is_tethered)
 		and (boxed or (run.breakout and run.breakout.dest and t < run.breakout.until_t and press > 0)) then
 		if boxed and spot.point_hazard(hx, hy) < 0.5 and plates.arc_cover(hero, units, t, math.huge, hp, true) then return true end
 		if boxed and (NPC.GetUnitName(hero) or ""):find("gyrocopter", 1, true) and not (shared.dc_dodger_pending
@@ -118,9 +117,6 @@
 			if victim and (NPC.HasModifier(hero, "modifier_gyrocopter_flak_cannon") or blocked >= 10 or stuck_bodies or hp < 0.44) then
 				local issued, _, redirected = ext.swing_order(hero, victim.npc, t, point, close_u)
 				if issued == true and not redirected then
-					run.swing = {target = victim.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, victim.npc) + point + 0.05}
-					ext.swing_note(hero, victim.npc, t)
-					run.last_shot = t
 					run.breakout = nil
 					set_task("fight")
 					return true
@@ -151,10 +147,22 @@
 	else
 		run.breakout, run.body_jam = nil, nil
 	end
+	if pending_attack then return true end
+	if ready and not (exit_rush or goal or door_left or trapped or is_tethered or run.guard_zone or fight.brawl or spot.active
+		or shared.dc_spotlight_active or shared.dc_dodger_pending or NPC.IsStunned(hero) or fight.busy(hero))
+		and t >= (shared.dodge_until or 0) and hp > 0.20 and (close_melee < 2 or hp >= 0.58) and spot.point_hazard(hx, hy, t) < 0.8
+		and ((run.encounter or ""):find("lich_automaton", 1, true) or (target and target.name == "npc_dota_lich_ice_spire")) then
+		local spire = spot.spire_shot(hero, pos, units, t, point)
+		if spire and spot.boss_swing(hero, spire, t, point) then
+			run.focus = spire.npc
+			set_task("boss", "ice_spire")
+			return true
+		end
+	end
 	if ready and spot.resume_boss(hero, units, pos, target, t, hp, ranged, kiting_now, point,
-		exit_rush or goal or trapped or run.guard_zone or fight.brawl or door_left or box_chaser or retreat_hint or run.survive_boss) then return true end
+		exit_rush or goal or trapped or is_tethered or run.guard_zone or fight.brawl or door_left or box_chaser or retreat_hint or run.survive_boss) then return true end
 	local shield = not (drain or exit_rush or goal or fight.brawl or door_left or run.guard_zone or trapped or run.survive_boss
-		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending
+		or is_tethered or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending
 		or (run.flee_lock and t < run.flee_lock.t) or (target and (target.prio_destroy or 0) > 1380))
 		and hp >= 0.40 and t >= (shared.dodge_until or 0) and (wants("DefeatBoss") or run.encounter == "combat_4_pugna_automaton")
 		and spot.point_hazard(hx, hy) < 0.25 and spot.ward_in_reach(hero, units, pos, range, t)
@@ -162,10 +170,20 @@
 		target, run.focus = shield, shield.npc
 		if not (evade or pinched) and spot.ward_shot(hero, units, pos, range, t, ready, point) then return true end
 	end
+	if not (shield or exit_rush or goal or fight.brawl or is_tethered or run.survive_boss or spot.active or shared.dc_spotlight_active
+		or (run.flee_lock and t < run.flee_lock.t) or (target and (target.prio_destroy or 0) > 1180)) and hp >= 0.38
+		and (wants("DefeatBoss") or (run.encounter or ""):lower():find("sven_automaton", 1, true)) then
+		local orb, inside = spot.sven_shield(units, pos, range, t, is_rooted)
+		if orb and (inside or not (boxed or stuck_bodies)) then
+			shield, target, run.focus = orb, inside and orb or nil, orb.npc
+			if not (evade or pinched) and spot.point_hazard(hx, hy, t) < 0.8 then
+				return spot.shield_hit(hero, pos, orb, inside, range, t, ready, point, move)
+			end
+		end
+	end
 	if run._is_hoodwink and hp >= 0.45 and not (swinging or exit_rush or door_left or goal or run.guard_zone or run.minigame
 		or fight.brawl or trapped or is_rooted or shield or (target and target.prio_destroy)
-		or (Enum.ModifierState.MODIFIER_STATE_TETHERED and NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED))
-		or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or run.survive_boss)
+		or is_tethered or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or run.survive_boss)
 		and t >= (shared.dodge_until or 0) and not NPC.IsStunned(hero) then
 		local dest = spot.caltrops_step(hero, units, pos, t)
 		if dest then
@@ -182,11 +200,15 @@
 		end
 	end
 	if not (trapped or is_rooted or exit_rush or shield) and hp > 0.42 and fight.aw_rune_spawn_t and t >= fight.aw_rune_spawn_t and t - fight.aw_rune_spawn_t < 7
-		and plates.grab_nearby_rune(hero, kiting_now and 240 or 560, {in_spot = spot.active, avoid_mobs = true}) then return true end
-	local tide = run.cleave and ready and target and not (kiting_now or goal or run.guard_zone
-		or (Enum.ModifierState.MODIFIER_STATE_TETHERED and NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED))
+		and plates.grab_nearby_rune(hero, field and 98 or kiting_now and 240 or 560, {in_spot = spot.active, avoid_mobs = true}) then return true end
+	local tide = run.cleave and ready and target and not (kiting_now or goal or run.guard_zone or is_tethered
 		or spot.active or run.survive_boss or shared.dc_spotlight_active or (run.flee_lock and t < run.flee_lock.t))
 		and hp >= 0.40 and spot.point_hazard(hx, hy, t) < 0.8 and target.npc
+	if not (shield or exit_rush or door_left or run.guard_zone or run.survive_boss or fight.brawl or trapped or shared.dc_spotlight_active
+		or spot.active or shared.dc_dodger_pending or run.minigame or (target and target.prio_destroy))
+		and t >= (shared.dodge_until or 0) and ext.light_satanic(hero, pos, t) then return true end
+	if not (exit_rush or door_left or shield or kiting_now) and hp >= 0.42
+		and spot.hit_shodo(hero, pos, units, target, range, ready, point, t, not (goal or is_rooted or is_tethered or trapped) and close_melee == 0) then return true end
 	local volley = run.snap_physical and ext.snap_volley(hero, t)
 	if volley and target and hp >= 0.48 and not (exit_rush or shield or run.survive_boss or run.minigame
 		or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or NPC.IsStunned(hero))
@@ -195,28 +217,35 @@
 		and (not goal or (pull or 0) < 1.4) then
 		run.mv, run.spot, run.flee_lock = nil, nil, nil
 		set_task("fight")
-		if ready and not fight.largo_active(hero) and not fight.kk_ship_pending(hero, TAG) then
-			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc)
-			if issued == true and not redirected then
-				run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
-				run.last_shot, run.last_move = t, nil
-				ext.swing_note(hero, target.npc, t)
-				run.snap_target = target.npc
-			else
-				run.swing = nil
-			end
-		end
+		if ready then ext.swing_order(hero, target.npc, t, point) end
 		return true
 	end
 	if (not shield and attack_cast(nil, tide, volley, ready)) or pending_attack then return true end
+	if run.pack_stand == t and not ranged and target and not shield and not fight.busy(hero) and not NPC.IsStunned(hero) and fight.can_strike(hero, target, 0.10) then
+		run.focus = target.npc
+		if not ready then return spot.hold_in_range(hero, t, true) end
+		if ext.swing_order(hero, target.npc, t, point) == true then
+			run.spot, run.mv = nil, nil
+			set_task("fight", "frontline")
+			return true
+		end
+	end
+	if field and not shield and fight.volley_target(field, true) then
+		run.mv, run.spot, run.flee_lock = nil, nil, nil
+		set_task("fight", "magnetic_field")
+		if ready or NPC.IsRunning(hero) then
+			local issued, _, redirected = ext.swing_order(hero, field.npc, t, point, units)
+			return issued == true and not redirected
+		end
+		return true
+	end
 	if not (exit_rush or is_rooted or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED) or NPC.HasModifier(hero, "modifier_tidehunter_dead_in_the_water")
 		or shield or (target and target.prio_destroy))
 		and (spot.burst_pressure(t, hp) or (not trapped and not (ranged and run.pack_stand == t) and (hp < 0.49 + 0.02 * run.care or run.peel or box_chaser)))
 		and spot.peel(hero, pos, units, close_u, t, hp, goal or anchor or goal_final or retreat_hint, retreat_hint ~= nil, nil,
 			not trapped and box_chaser or nil) then return true end
 	if run._is_largo and not (shield or exit_rush or door_left or trapped or run.guard_zone or fight.brawl or shared.dc_dodger_pending
-		or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_TETHERED) or NPC.HasModifier(hero, "modifier_tidehunter_dead_in_the_water")
-		or NPC.IsStunned(hero) or (target and target.prio_destroy))
+		or is_tethered or NPC.IsStunned(hero) or (target and target.prio_destroy))
 		and close_melee > 0 and (hp < 0.50 or (close_melee >= 2.5 and hp < 0.80) or (not ready and close_melee >= 2))
 		and (hp < 0.50 or not ready or not target or fight.dist(hx, hy, target.x, target.y) > range + (target.hull or 24))
 		and spot.largo_position(hero, units, pos, nil, anchor, t, hp, true) then return true end
@@ -226,7 +255,7 @@
 		local hit
 		if focus_sp and focus_sp.visible ~= false and focus_sp.npc then
 			local action, dest = dd.spotlight_action(hero, focus_sp.x, focus_sp.y, focus_sp.npc)
-			if action == "move" and dest and not is_rooted then return move(dest.x, dest.y, "approach") end
+			if action == "move" and dest and not is_rooted and not is_tethered then return move(dest.x, dest.y, "approach") end
 			if action == "attack" then
 				if not ready then
 					set_task("fight")
@@ -248,9 +277,7 @@
 			set_task("fight")
 			local issued, _, redirected = ext.swing_order(hero, hit.npc, t, point, units)
 			if issued == true and not redirected then
-				run.swing = {target = hit.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, hit.npc) + point + 0.05}
-				ext.swing_note(hero, hit.npc, t)
-				run.last_shot, run.spot, run.mv = t, nil, nil
+				run.spot, run.mv = nil, nil
 				ext.satanic_step(hero, t, hit)
 			end
 			return true
@@ -267,7 +294,56 @@
 		set_task("spotlight_in")
 		return true
 	end
-	if boss_fight_mode and boss_tgt and target == boss_tgt and not evade and not pinched
+	if not (ranged or exit_rush or door_left or goal or run.guard_zone or run.minigame or fight.brawl or evade or pinched or kiting_now
+		or trapped or is_tethered or is_rooted or shield or prio_chase or (target and target.prio_destroy) or spot.active or shared.dc_spotlight_active
+		or shared.dc_dodger_pending or boss_tgt or boss_fight_mode) and hp >= 0.55 and hero_key(hero):find("dark_seer", 1, true) then
+		local dest = spot.seer_step(hero, units, pos, target, t, range, ready, spa)
+		if dest then return move(dest.x, dest.y, "approach") end
+	end
+	if boss_fight_mode and boss_tgt and target ~= boss_tgt and not ranged and not spot.active and not shared.dc_spotlight_active
+		and (spot.cog_first(boss_tgt) or (spot.resume_window(hero, t) and hp >= 0.55 and (boss_tgt.name or ""):find("_automaton$") and not kiting_now
+			and close_melee <= 2.5 and (run.frontline or hero_key(hero):find("dark_seer", 1, true))
+			and not (boss_tgt.boss_state and (boss_tgt.boss_state.enraged or (boss_tgt.boss_state.aura_r or 0) > 0 or (boss_tgt.boss_state.cast_r or 0) > 0))))
+		and not (evade or pinched or is_tethered or is_rooted or prio_chase or (target and target.prio_destroy) or trapped or goal or run.guard_zone or run.coffin_tgt)
+		and hp >= 0.35 and spot.point_hazard(hx, hy, t) < 0.8 and not shared.dc_dodger_pending and fight.boss_available(boss_tgt)
+		and ext.boss_attack_safe(hero, boss_tgt, pos, hp, false) then
+		local done = spot.melee_boss_step(hero, boss_tgt, target, pos, range, t, ready, point, units, move)
+		if done ~= nil then return done end
+	end
+	if run.guard_zone and run.guard_zone == fight.lc_arena and not (evade or pinched or is_tethered or shared.dc_spotlight_active or (target and target.prio_destroy))
+		and spot.point_hazard(hx, hy, t) < 0.8 then
+		local done = spot.ring_step(hero, run.guard_zone, ring_focus, pos, range, t, hp, ranged, ready, point, units, is_rooted, move)
+		if done ~= nil then return done end
+	end
+	if boss_tgt and not (exit_rush or evade or is_rooted or is_tethered or shared.dc_spotlight_active or (target and target.prio_destroy)
+		or (run.flee_lock and t < run.flee_lock.t)) and hp >= 0.30 then
+		local gx, gy = spot.finale_gap(hero, boss_tgt, units, pos, range, ranged, buffer, t)
+		if gy then return move(gx, gy, "boss") elseif gx then return true end
+	end
+	if ready and target and target.prio_destroy and not exit_rush and (shared.dc_dodger_native_active or spot.point_hazard(hx, hy, t) < 1.1)
+		and (is_tethered or not (evade or pinched) and hp >= 0.28 and not (hp < 0.55 and threatened > limit * 1.4)) then
+		set_task("boss")
+		run.spot, run.mv = nil, nil
+		ext.swing_order(hero, target.npc, t, point, units)
+		return true
+	end
+	local front, contact
+	if boss_fight_mode and boss_tgt and not (fight.brawl or ranged or goal or evade or pinched or is_tethered or is_rooted or prio_chase or run.coffin_tgt
+			or (target and target.prio_destroy) or spot.active or shared.dc_spotlight_active or (run.flee_lock and t < run.flee_lock.t))
+		and ext.is_melee_brawler(hero) and hp >= 0.55 and t - (run.revived or -99) >= 3 and spot.point_hazard(hx, hy, t) < 0.8 then
+		front, contact = spot.frontline_boss(units, hx, hy, range, t)
+		if front and (contact or not trapped) then
+			run.front_boss, run.front_until, run.focus = front.npc, t + 0.85, front.npc
+			if contact then
+				set_task("boss")
+				if ready and ext.boss_attack_safe(hero, front, pos, hp, false) then spot.boss_swing(hero, front, t, point) end
+				return true
+			end
+		else
+			front = nil
+		end
+	end
+	if boss_fight_mode and boss_tgt and target == boss_tgt and not prio_chase and not is_tethered and not evade and not pinched
 		and spot.point_hazard(hx, hy) < 0.8 and add_threat <= limit * 0.75
 		and ext.boss_attack_safe(hero, target, pos, hp, ranged)
 		and not (ranged and spot.boss_ranged_close(boss_tgt, hx, hy, hp, range, hero)) then
@@ -313,24 +389,38 @@
 		end
 		return spot.hold_in_range(hero, t)
 	end
-	if boss_fight_mode and boss_tgt and target == boss_tgt and not evade and not pinched
+	if boss_fight_mode and boss_tgt and target == boss_tgt and not prio_chase and not is_tethered and not evade and not pinched
 		and hp >= 0.25 and blocked < 9 and allowance > 0 and not goal
 		and threatened <= allowance * 1.35 + (boss_tgt.threat or 0) then
 		local ox, oy, hold = spot.boss_orbit_spot(boss_tgt, hx, hy, pos.z, units, buffer, range, ranged, t, ready)
 		if ox then return move(ox, oy, "boss") end
 		if hold then return true end
 	end
-	if pump and pump_target and not evade and not pinched and not boss_near and (not ui.ported_extra:Get() or not (pump_target.big and spot.is_stage_boss(pump_target.npc, pump_target.name)) or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) and not fight.largo_active(hero) then
+	if pump and pump_target and not prio_chase and not evade and not pinched and not boss_near and (not ui.ported_extra:Get() or not (pump_target.big and spot.is_stage_boss(pump_target.npc, pump_target.name)) or ext.boss_attack_safe(hero, pump_target, pos, hp, ranged)) and not fight.largo_active(hero) then
 		set_task(fight.brawl and "arena" or "boss")
 		local issued, _, redirected = ext.swing_order(hero, pump_target.npc, t, point, units)
 		if issued ~= true or redirected then return true end
-		run.swing = {target = pump_target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, pump_target.npc) + point + 0.05}
-		ext.swing_note(hero, pump_target.npc, t)
-		run.last_shot = t
 		run.spot, run.mv = nil, nil
 		return true
 	end
 
+	if trapped and not is_rooted and not fight.brawl and not NPC.IsStunned(hero) and not (target and target.prio_destroy) then
+		local blk, cost
+		local dmg = math.max(1, (NPC.GetMinDamage(hero) or 0) + (NPC.GetBonusDamage(hero) or 0))
+		for _, u in ipairs(close_n) do
+			local d = fight.dist(hx, hy, u.x, u.y)
+			if not u.big and d <= math.min(185, range) + (u.hull or 24) and clear_line(pos, Vector(u.x, u.y, pos.z)) then
+				local c = math.ceil((u.hp or 1000) / dmg) * 40 + d
+				if not cost or c < cost then blk, cost = u, c end
+			end
+		end
+		if blk then
+			set_task("cornered")
+			run.spot, run.mv, run.flee_lock = nil, nil, nil
+			if ready then ext.swing_order(hero, blk.npc, t, point, units) end
+			return true
+		end
+	end
 	if hp < 0.35 and goal and (not evade or exit_rush) and blocked < 8
 		and (threatened > allowance * 0.62 or blocked >= 5 or adjacent >= 2.3) then
 		local bd = fight.dist(hx, hy, goal.x, goal.y)
@@ -348,8 +438,15 @@
 	end
 
 	local here_haz = (shared.dc_dodger_native_active == true) and 0 or spot.point_hazard(hx, hy, t)
+	if ready and target and hp >= 0.45 and here_haz < 0.45 and adjacent < 1 and (evade or kiting_now)
+		and not (exit_rush or door_left or trapped or shield or shared.dc_dodger_pending or spot.active or shared.dc_spotlight_active
+			or run.minigame or boss_tgt or fight.brawl)
+		and t >= (shared.dodge_until or 0) and hero_key(hero):find("arc_warden", 1, true)
+		and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED)
+		and fight.dist(hx, hy, target.x, target.y) <= range - 15 and fight.volley_target(target, true)
+		and clear_line(pos, Vector(target.x, target.y, pos.z)) and point + face_time(hero, target.npc) <= 0.50 then return shoot() end
 	if target and ranged and hp >= 0.48 and adjacent == 0 and threatened <= allowance
-		and not (goal or door_left or run.guard_zone or evade or pinched or trapped
+		and not (goal or door_left or run.guard_zone or prio_chase or evade or pinched or trapped or is_tethered
 			or run.minigame or run.flee_lock or boss_tgt or spot.active
 			or shared.dc_dodger_pending or shared.dc_spotlight_active or target.closing)
 		and (NPC.HasModifier(hero, "modifier_gyrocopter_flak_cannon")
@@ -366,7 +463,7 @@
 		end
 	end
 	if run.snap_physical and target and hp >= 0.58 and adjacent == 0 and threatened <= allowance and here_haz < 0.7
-		and not (goal or door_left or run.guard_zone or evade or pinched or trapped or run.minigame or exit_rush or kiting_now
+		and not (goal or door_left or run.guard_zone or prio_chase or evade or pinched or trapped or is_tethered or run.minigame or exit_rush or kiting_now
 			or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or run.survive_boss)
 		and t >= (shared.dodge_until or 0) and spot.point_hazard(hx, hy, t) < 0.7 then
 		if ready then return shoot() end
@@ -498,8 +595,10 @@
 			if ready and target and adjacent == 0 and threatened <= math.max(1.5, limit * 0.25) then return shoot() end
 		elseif ready and target and blocked < 9 and not hold_fire and (orb and (adjacent == 0 or threatened <= allowance * 0.6 or one_hit) or not orb and (threatened <= allowance or (adjacent <= 2.2 and hp >= 0.4)
 			or easy_pack
+			or (steady and hp >= 0.36 and adjacent < limit * (brawler and 1.55 or 1.15))
+			or (steady and brawler and has_sustain and hp >= 0.48 and adjacent < limit * 2.15)
 			or (hp >= 0.56 and adjacent < limit * 0.65)
-			or (hp >= 0.4 and attack_buff_up(hero)))) then return shoot() end
+			or (hp >= 0.4 and adjacent < limit * (ext.is_melee_brawler(hero) and 1.85 or 0.85) and attack_buff_up(hero)))) then return shoot() end
 	end
 
 	if hug and buffer then buffer = buffer + 80 end

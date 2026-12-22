@@ -256,7 +256,7 @@ fight.DC_BOSS_NAMES = {
 	npc_dota_giga_melee_clown = true, npc_dota_giga_melee_frog = true,
 }
 
-function fight.spire_blocked(hero, npc, now_t)
+function fight.spire_blocked(hero, npc, now_t, hold)
 	if not (NPC.HasModifier(npc, "modifier_lich_frost_shield")
 		or NPC.HasModifier(npc, "modifier_dark_carnival_lich_automaton_lich_frost_shield")) then return false end
 	if not NPC.IsRanged(hero) then return true end
@@ -266,9 +266,10 @@ function fight.spire_blocked(hero, npc, now_t)
 	local x, y, vx, vy = motion(npc, nil, now_t)
 	local dx, dy = x - p.x, y - p.y
 	local d = math.sqrt(dx * dx + dy * dy)
-	local lt = math.max(0, math.min(0.46, -(dx * vx + dy * vy) / math.max(1, vx * vx + vy * vy)))
+	local lock = math.max(0.35, hold or 0.46)
+	local lt = math.max(0, math.min(lock, -(dx * vx + dy * vy) / math.max(1, vx * vx + vy * vy)))
 	local pad = 400 + hull + 26
-	return d > reach or d < pad + 34.5 or (dx + vx * lt) ^ 2 + (dy + vy * lt) ^ 2 < pad * pad
+	return d > reach or d < pad + 75 * lock or (dx + vx * lt) ^ 2 + (dy + vy * lt) ^ 2 < pad * pad
 end
 
 function fight.hittable(npc)

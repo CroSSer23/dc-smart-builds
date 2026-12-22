@@ -130,6 +130,7 @@ local function next_skill(hero)
 	local function train_skipped(nm)
 		if not nm or nm == "" then return false end
 		local ln = nm:lower()
+		if ln:gsub("_dc$", "") == "marci_companion_run" then return false end
 		if ln:find("largo", 1, true) and (ln:find("frogstomp", 1, true) or ln:find("croak", 1, true)
 			or ln:find("lick", 1, true) or ln:find("amphibian", 1, true) or ln:find("rhapsody", 1, true)) then
 			return false

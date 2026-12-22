@@ -56,7 +56,7 @@ function spot.scan(hero, t)
 		if t < h.t0 or t > h.ends then spot.hooks[k] = nil end
 	end
 	for k, p in pairs(spot.particles) do
-		if t < (p.created or t) then
+		if p.created and t < p.created then
 			spot.particles[k] = nil
 		elseif p.kind == "light" and t - (p.seen or p.created or t) > 6.0 then
 			spot.particles[k] = nil
@@ -66,8 +66,11 @@ function spot.scan(hero, t)
 	end
 
 	local boss = spot.boss
-	if not (boss and Entity.IsEntity(boss) and Entity.IsAlive(boss) and not Entity.IsDormant(boss) and not Entity.IsSameTeam(hero, boss) and fight.room_boss(NPC.GetUnitName(boss), run.encounter)) then
-		spot.boss = nil
+	if boss and not (Entity.IsEntity(boss) and Entity.IsAlive(boss) and not Entity.IsDormant(boss) and not Entity.IsSameTeam(hero, boss)
+		and fight.room_boss(NPC.GetUnitName(boss), run.encounter)) then
+		spot.boss, spot.boss_next = nil, 0
+	end
+	if not spot.boss then
 		if t >= spot.boss_next or t < spot.boss_next - 0.8 then
 			spot.boss_next = t + 0.8
 			for _, npc in ipairs(fight.world()) do
@@ -89,11 +92,10 @@ function spot.scan(hero, t)
 	end
 
 	local lights, live_keys = {}, {}
-	local native = __require("assets.dc_hazard").safe_zones()
-	for i = 1, #native do lights[i] = native[i] end
-	native = #native > 0
-	local want_scan = spot.boss ~= nil or wants("DefeatBoss") or next(spot.particles) ~= nil or spot.active
-	if not native and want_scan then
+	local zones = __require("assets.dc_hazard").safe_zones()
+	for i, light in ipairs(zones) do lights[i] = light end
+	local want_scan = #lights == 0 and (spot.boss ~= nil or wants("DefeatBoss") or next(spot.particles) ~= nil or spot.active)
+	if want_scan then
 		local hpos_sp = Entity.GetAbsOrigin(hero)
 		for _, npc in ipairs(fight.world()) do
 			if not Entity.IsDormant(npc) and NPC.GetUnitName(npc) == "npc_dota_thinker" and spot.is_spotlight_thinker(npc) then
@@ -134,7 +136,7 @@ function spot.scan(hero, t)
 	for _, l in ipairs(lights) do
 		local d = fight.dist(pos.x, pos.y, l.x, l.y)
 		local sc = d
-		if not native and spot.in_hook(l, t, 10) then sc = sc + 160 end
+		if #zones == 0 and spot.in_hook(l, t, 10) then sc = sc + 160 end
 		if not best or sc < best_score then best, best_score = l, sc end
 	end
 	spot.best = best
@@ -292,6 +294,7 @@ function spot.filter_reachable(pos, units, t, hero)
 	for _, u in ipairs(units) do
 		if u.npc and Entities.Contains(u.npc) then
 			local bad = spot.is_bad_target(u.npc, t)
+			local far = u.prio_destroy or u.big and spot.is_boss_unit(u.name, u.npc)
 			if bad then
 				local hit = false
 				if hero and u.visible ~= false and Entities.Contains(hero) then
@@ -303,7 +306,7 @@ function spot.filter_reachable(pos, units, t, hero)
 				elseif run.bad_targets[u.npc] - t <= 1.25 then
 					rest[#rest + 1] = u
 				end
-			elseif (u.big and spot.is_boss_unit(u.name, u.npc)) or u.prio_destroy or spot.is_reachable(pos, u) then
+			elseif far or spot.is_reachable(pos, u) then
 				good[#good + 1] = u
 			else
 				spot.mark_bad_target(u.npc, t, 1.2)

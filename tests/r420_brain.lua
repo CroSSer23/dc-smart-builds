@@ -180,7 +180,7 @@ end)
 
 check("combat finish prefers the drain interrupt", function()
 	local env = {run = {encounter = "combat_4_pugna_automaton"}, fight = {brawl = false}, shared = {}, wants = no,
-		spot = {active = false}, ui = {ported_extra = toggle(true)}, ext = {elite_finish = function() return "elite" end}}
+		spot = {active = false}, ui = {ported_extra = toggle(true)}, ext = {formation_focus = no, elite_finish = function() return "elite" end}}
 	local fn = fragment('set_task("fight", "duel")\n\t\treturn true\n\tend\n\n', "\tlocal target = finish or target_in_range", env,
 		"\nreturn finish end", "return function(hero, units, pos, range, goal, exit_rush, door_left, t)\n", true)
 	env.spot.drain_target = function() return "pugna" end
@@ -425,12 +425,12 @@ check("Umbrella Minigames switch", function()
 	assert(made[2][4] == "Мини-игры через Umbrella", "RU label")
 end)
 
-local DRAIN = "\tif drain and t >= (shared.dodge_until or 0) and hp >= 0.35 and not NPC.IsStunned(hero)\n"
+local DRAIN = "\tif finish and t >= (shared.dodge_until or 0) and hp >= 0.35 and not NPC.IsStunned(hero)\n"
 local function drain_env(o)
 	local orders, tasks, logs = {}, {}, {}
 	local st = {stunned = false, states = {}}
 	local env = {run = {}, shared = {dodge_until = o.dodge_until or 0, danger_at = function() return o.danger or 0 end},
-		NPC = {IsStunned = function() return st.stunned end, HasState = function(_, s) return st.states[s] == true end},
+		NPC = {GetUnitName = function(u) return u end, IsBoss = no, IsStunned = function() return st.stunned end, HasState = function(_, s) return st.states[s] == true end},
 		Enum = {ModifierState = {MODIFIER_STATE_DISARMED = "disarm", MODIFIER_STATE_TETHERED = "teth"}},
 		fight = {busy = no, largo_active = no, dist = d2, kk_ship_pending = no}, spot = {point_hazard = function() return o.hazard or 0 end},
 		ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4}, face_time = zero, Entity = {GetHealth = function() return 900 end},
@@ -439,7 +439,7 @@ local function drain_env(o)
 		log = function(m) logs[#logs + 1] = m end, ext = {swing_note = function() end}}
 	fragment("function ext.swing_order(hero, npc, t, point, units)", "function ext.swing_note(hero, npc, t)", env)
 	local fn = fragment(DRAIN, "\tlocal left = phase_left()\n", env, "\nreturn 'flow' end",
-		"return function(drain, hero, hx, hy, hp, t, swinging, ready, point)\n")
+		"return function(finish, hero, hx, hy, hp, t, swinging, ready, point) local drain = finish\n")
 	return fn, env, orders, tasks, logs, st
 end
 
@@ -466,9 +466,9 @@ check("Life Drain is interrupted by a committed attack even while kiting", funct
 	assert(fn(pugna, "hero", 0, 0, 0.5, 5, false, true, 0.3) == "flow" and #orders == 0, "attacked inside danger")
 	local st
 	fn, env, orders, tasks, logs, st = drain_env({})
-	st.states.teth = true
+	st.states.teth, env.is_tethered = true, true
 	assert(fn(pugna, "hero", 0, 0, 0.5, 5, false, true, 0.3) == "flow" and #orders == 0, "attacked while tethered")
-	st.states.teth, st.states.disarm = nil, true
+	st.states.teth, env.is_tethered, st.states.disarm = nil, nil, true
 	assert(fn(pugna, "hero", 0, 0, 0.5, 5, false, true, 0.3) == "flow" and #orders == 0, "attacked while disarmed")
 end)
 

@@ -1,31 +1,37 @@
+local function unit_depth(u, d, rm)
+	return (d < rm and u.threat * (rm - d) / 100 or 0) + (d < 900 and u.threat * 0.08 * (900 - d) / 900 or 0)
+end
+
 local function spot_cost(x, y, units, margin, focus, range, want)
-	local c = (shared.danger_at and shared.danger_at(x, y) * 6 or 0) + spot.outside_penalty(x, y)
-	local stand = run and run.standoff
+	local c = spot.point_hazard(x, y) + spot.outside_penalty(x, y)
+	local zone = run.guard_zone
+	if zone then
+		c = c + math.min(10, math.max(0, fight.dist(x, y, zone.x, zone.y) - zone.r + 80) / 55)
+	end
+	local stand = run.standoff
 	local m = margin or 0
 	for i = 1, #units do
 		local u = units[i]
-		local dx, dy = x - u.x, y - u.y
-		local d2 = dx * dx + dy * dy
-		local rm = u.reach + m
-		local need_d = d2 < 810000 or d2 < rm * rm
-		if need_d then
-			local d = math.sqrt(d2)
-			local depth = rm - d
-			if depth > 0 then c = c + u.threat * depth / 100 end
-			if d < 900 then c = c + u.threat * 0.08 * (900 - d) / 900 end
-			if stand and not u.ranged and d > rm + 140 then
-				local extra = (d - rm - 140) / 420
-				if extra > 1.6 then extra = 1.6 end
-				c = c - u.threat * 0.05 * extra
-			end
-		elseif stand and not u.ranged then
-			local cap_d = rm + 812
-			if d2 >= cap_d * cap_d then
-				c = c - u.threat * 0.08
+		if not (u.prio_destroy or u.decoy) then
+			local d = math.sqrt((x - u.x) ^ 2 + (y - u.y) ^ 2)
+			if u.caster_boss then
+				local aura, body = u.reach or 0, (u.hull or 48) + 95
+				if aura > 0 and d < aura + 25 then c = c + 2.8 * (aura + 25 - d) / 100 end
+				if d < body then c = c + 5.5 * (1 - d / body) end
 			else
-				local d = math.sqrt(d2)
-				if d > rm + 140 then
-					c = c - u.threat * 0.05 * ((d - rm - 140) / 420)
+				local rm = u.reach + m
+				local pen, near = unit_depth(u, d, rm), d
+				local body = (u.hull or 48) + 120
+				if u.big and u.threat >= 2 and d < body then pen = pen + 6.5 * (1 - d / body) end
+				local sx, sy = (u.vx or 0) * 0.45, (u.vy or 0) * 0.45
+				if sx ~= 0 or sy ~= 0 then
+					local k = math.min(1, 450 / math.sqrt(sx * sx + sy * sy))
+					local fd = math.sqrt((x - u.x - sx * k) ^ 2 + (y - u.y - sy * k) ^ 2)
+					pen, near = math.max(pen, unit_depth(u, fd, rm) * 0.85), math.min(d, fd)
+				end
+				c = c + pen
+				if stand and not u.ranged and near > rm + 140 then
+					c = c - u.threat * 0.05 * math.min(1.6, (near - rm - 140) / 420)
 				end
 			end
 		end
@@ -33,6 +39,12 @@ local function spot_cost(x, y, units, margin, focus, range, want)
 	if focus then
 		local gap = fight.dist(x, y, focus.x, focus.y) - range
 		if gap > 0 then c = c + want * gap / 150 end
+	end
+	local t = now()
+	local field, arena = fight.aw_field, fight.lc_arena
+	if field and t < field.until_t and c < 0.35 and fight.dist(x, y, field.x, field.y) <= (field.r or 325) - 10 then c = c - 0.55 end
+	if arena and t < (arena.until_t or 0) and c < 1.8 and fight.dist(x, y, arena.x, arena.y) <= math.max(120, (arena.r or 450) - 40) then
+		c = c - 0.75
 	end
 	return c
 end
@@ -212,7 +224,7 @@ local function walkable(x, y, z, fx, fy, now_t)
 	return not near_wall(x, y, fx, fy, now_t)
 end
 
-local AOE_ATTACK_BUFFS = {"flak"}
+local AOE_ATTACK_BUFFS = {"flak", "magnetic_field", "overwhelming_odds", "gladiators_unite"}
 local function attack_buff_up(hero)
 	local t = now()
 	if run.buff_check and t < run.buff_check.until_t then return run.buff_check.up end

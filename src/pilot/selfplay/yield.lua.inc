@@ -254,11 +254,8 @@ function plates.cm_field_step(hero, t)
 	local p = Entity.GetAbsOrigin(hero)
 	if shared.danger_at and (shared.danger_at(p.x, p.y) or 0) > 0 then return false end
 	local reach = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0)
-	local anim, swing, point = run.anim, run.swing, attack_point(hero)
-	if anim and t < anim.t + anim.point + 0.03 then return true end
-	if swing and (not anim or anim.t < swing.t) and t < swing.release and (t < swing.release - point or NPC.IsAttacking(hero))
-		and Entity.IsEntity(swing.target) and Entity.IsAlive(swing.target) then return true end
-	run.swing = nil
+	local swinging, can_swing = ext.attack_clock(hero, t, p.x, p.y, reach, attack_interval(hero))
+	if swinging then return true end
 	if ui.exp_tactics:Get() and plates.cm_cycle(hero, t) then return true end
 	if not (fixed or riding or NPC.IsChannellingAbility(hero)) then return false end
 	local all, valid, focus = fight.enemies(hero, p, math.max(1300, reach + 90)), {}, nil
@@ -287,21 +284,18 @@ function plates.cm_field_step(hero, t)
 		run.last_move, run.next_order = nil, t + (cp or 0) + 0.085
 		fight.cm_hold_steer(run.next_order)
 		ext.pt_on_cast(hero, cp or 0)
+		set_task("fight", "field_cast")
 		log("brain", "cm_field", fight.last_cast_nm or "cm")
 		return true
 	end
-	if (not anim or t >= anim.t + attack_interval(hero) - 0.05) and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) then
+	if can_swing and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) then
 		local target = ext.elite_finish(hero, all, p, reach) or target_in_range(hero, all, p.x, p.y, reach, p.z)
 		if target and target.npc and Entity.IsAlive(target.npc) and (target.hp or 1) > 0
-			and fight.dist(p.x, p.y, target.x, target.y) <= reach + (target.hull or 0) then
-			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc)
-			if issued == true and not redirected then
-				run.swing = {target = target.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, target.npc) + point + 0.05}
-				run.last_shot, run.last_move = t, nil
-				ext.swing_note(hero, target.npc, t)
-				fight.cm_hold_steer(run.swing.release)
-			end
-			if issued then return true end
+			and fight.dist(p.x, p.y, target.x, target.y) <= reach + (target.hull or 0)
+			and ext.swing_order(hero, target.npc, t, attack_point(hero), valid) then
+			if run.swing then fight.cm_hold_steer(run.swing.release) end
+			set_task("fight", "field_shot")
+			return true
 		end
 	end
 	return fixed or riding

@@ -369,7 +369,7 @@ local function maiden(o)
 	local run = {_is_cm = true, encounter = "combat_1"}
 	local orders = W.env.Enum.UnitOrder
 	local env = setmetatable({fight = W.fight, shared = W.shared, run = run, TAG = "dc_selfplay", ORDER = orders,
-		ui = {fight = get(true), items = get(true), exp_tactics = get(true)}, spot = {}, log = function() end,
+		ui = {fight = get(true), items = get(true), exp_tactics = get(true)}, spot = {}, log = function() end, set_task = function() end,
 		ext = {enabled = function() return false end, control_locked = function() return false end, pt_on_cast = function() end,
 			swing_note = function() end, elite_finish = function() end},
 		PILOT = {combat_spell_ok = function() return o.allowed ~= false end, brain_item_ok = function() return true end},
@@ -380,6 +380,7 @@ local function maiden(o)
 		order = function(kind, npc) swings[#swings + 1] = {kind = kind, npc = npc, t = W.t} return true end}, {__index = W.env})
 	if src:find("function plates.cm_field_step(", 1, true) then
 		assert(load((cut("function plates.cm_field_step(", "function selfplay.OnUpdate()")), "field", "t", env))()
+		assert(load((cut("function ext.swing_order(", "function ext.swing_note(")), "swing", "t", env))()
 	end
 	local body = cut("\t\telseif ui.fight:Get() and (NPC.IsChannellingAbility(hero) or fight.cm_field_active(hero)) then", "\t\tend\n\tend\n\tif alive and not globe")
 	local tick = assert(load("return function(hero, t, yld)\nif false then\n" .. body .. "\nend\nreturn 'free'\nend", "tick", "t", env))()

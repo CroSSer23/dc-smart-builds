@@ -86,7 +86,7 @@ function rd.guard_reserved(kind, t)
 		return false
 	end
 	if not prev.spent and Entity.IsEntity(prev.item) then
-		prev.spent = (Ability.GetCooldown(prev.item) or 0) > prev.cd + 0.05 or item_charges(prev.item) < prev.charges
+		prev.spent = (Ability.GetCooldown(prev.item) or 0) > prev.cd + 0.05 or receipt_charges(prev.item) < prev.charges
 	end
 	return prev.spent or dt < 0.7
 end
@@ -153,7 +153,7 @@ function rd.guard_score(hero, item, spec, t, units)
 			local e = u.npc
 			if e and u.visible ~= false and not (u.attack_only or u.prio_destroy or u.decoy) then
 				local dx, dy = p.x - u.x, p.y - u.y
-				local reach = math.min(1200, NPC.GetAttackRange(e) or 0) + (u.hull or 24) + hull + 36
+				local reach = math.min(1200, u.reach or NPC.GetAttackRange(e) or 0) + (u.hull or 24) + hull + 36
 				local d2 = dx * dx + dy * dy
 				if d2 <= reach * reach and not NPC.IsStunned(e) and not NPC.HasState(e, rd.DISARMED) then
 					local d = math.sqrt(d2)
@@ -172,6 +172,10 @@ function rd.guard_score(hero, item, spec, t, units)
 						swings = swings + 1
 						big = big or u.big or u.elite or (NPC.GetMinDamage(e) or 0) >= Entity.GetMaxHealth(a) * 0.08
 					end
+				end
+				if swing then
+					swings = swings + 1
+					big = big or u.big or u.elite or (NPC.GetMinDamage(e) or 0) >= Entity.GetMaxHealth(a) * 0.08
 				end
 			end
 		end
@@ -227,7 +231,7 @@ function rd.guard_step(hero, inv, units, t, push, tag)
 	if not best or fight.busy(hero) or fight.kk_ship_pending(hero, tag) then return false end
 	local attack = chosen.guard == "attack"
 	local duration = special(best, {attack and "duration" or "barrier_duration"})
-	local row = {item = best, at = t, charges = item_charges(best), cd = Ability.GetCooldown(best) or 0,
+	local row = {item = best, at = t, charges = receipt_charges(best), cd = Ability.GetCooldown(best) or 0,
 		duration = duration > 0 and duration or (attack and 7 or 8)}
 	if Ability.CastNoTarget(best, false, push, true, tag) == false then return false end
 	rd.guard_last[chosen.guard] = row

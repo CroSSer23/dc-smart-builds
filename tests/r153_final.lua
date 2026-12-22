@@ -104,7 +104,7 @@ check("solo boss uptime needs a safe boss and no tether or hazard", function()
 	local tether, safe, haz = false, true, 0
 	local function solo()
 		return fragment("		local snap = snap_physical and target ~= nil", "		return fight_step(hero, units, mv, true, {kiting = mv", {
-			snap_physical = false, target = {}, hp = 0.9, exit_rush = false, kiting_now = false, trapped = false, shared = {}, run = {},
+			snap_physical = false, target = {}, hp = 0.9, exit_rush = false, kiting_now = false, trapped = false, is_tethered = tether, shared = {}, run = {},
 			spot = {active = false, point_hazard = function() return haz end}, now = zero, hx = 0, hy = 0, units = {{}}, pos = {x = 0, y = 0},
 			ranged = true, hero = "hero", ext = {boss_attack_safe = function() return safe end},
 			Enum = {ModifierState = {MODIFIER_STATE_TETHERED = 7}}, NPC = {HasState = function(_, s) return s == 7 and tether end},
@@ -284,7 +284,7 @@ end)
 
 check("live Duel holds the focus", function()
 	local tasks = {}
-	local env = {fight = {lc_duel_live = yes, lc_duel = {npc = "duelist"}}, hero = "hero", t = 1, exit_rush = false, shared = {},
+	local env = {fight = {lc_duel_live = yes, lc_duel = {npc = "duelist"}}, ext = {formation_focus = no}, hero = "hero", t = 1, exit_rush = false, shared = {},
 		spot = {active = false}, run = {}, set_task = function(a, b) tasks[#tasks + 1] = b end}
 	local r = fragment("	if fight.lc_duel_live(hero, t) and not (exit_rush", "	local finish = not (goal", env, "\nreturn 'none'")
 	assert(r == true and env.run.focus == "duelist" and tasks[1] == "duel")

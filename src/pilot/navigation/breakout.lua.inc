@@ -135,9 +135,6 @@ function plates.make_gap(hero, pos, near, t, range, ready, swinging)
 	if not victim then return false end
 	local issued, _, redirected = ext.swing_order(hero, victim.npc, t, attack_point(hero))
 	if issued ~= true or redirected then return issued ~= false end
-	run.swing = {target = victim.npc, t = t, in_range = true, release = t + 0.12 + face_time(hero, victim.npc) + attack_point(hero) + 0.05}
-	ext.swing_note(hero, victim.npc, t)
-	run.last_shot = t
 	run.breakout = nil
 	set_task("fight", "breakout_hit")
 	return true

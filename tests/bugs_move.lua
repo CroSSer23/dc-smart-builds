@@ -234,7 +234,7 @@ check("a hero pinned at the open gate breaks out while Roshan is still 1200 away
 end)
 
 local COMBAT_HEAD = "return function(units, target, close_melee)\n\tlocal nearest, trapped, is_rooted, exit_rush, stuck_bodies = target, false, false, false, false\n"
-	.. "\tlocal goal, box_chaser, boss_tgt, door_left, retreat_hint, anchor, goal_final, drain, swinging, pending_attack, boss_chase\n\tlocal cast_max_cp, ally, ally_a, steer_goal, focus, pull\n"
+	.. "\tlocal goal, box_chaser, boss_tgt, door_left, retreat_hint, anchor, goal_final, drain, swinging, pending_attack, boss_chase\n\tlocal cast_max_cp, ally, ally_a, steer_goal, focus, pull, is_tethered, prio_chase, field, ring_focus\n"
 local kite_line, kite_at = cut("\tlocal kiting_now = box_chaser ~= nil", "\n\tif kiting_now and not exit_rush")
 local COMBAT = COMBAT_HEAD .. kite_line .. "\n"
 	.. "\tlocal function attack_cast() env_casts[#env_casts + 1] = kiting_now return false end\n"
@@ -291,6 +291,7 @@ local function combat(o)
 	put("ext", stub())
 	rawset(env.ext, "swing_order", function(_, u) log[#log + 1] = "ATTACK " .. u return true end)
 	rawset(env.ext, "diff_cfg", function() return {engage = 1, buffer = 1} end)
+	rawset(env.ext, "DIFF_TABLE", {{engage = 1, buffer = 1, tank_ehp = 1800, tank_run = 0.34}})
 	put("hero_key", function() return key end)
 	put("order", function() log[#log + 1] = "MOVE " .. tostring(env.run.task) return true end)
 	put("set_task", function(k) env.run.task = k end)

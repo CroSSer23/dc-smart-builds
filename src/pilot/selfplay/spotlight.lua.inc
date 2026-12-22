@@ -8,7 +8,7 @@ function spot.reset()
 	spot.boss, spot.boss_next, spot.radius = nil, 0, 230
 	spot.lights, spot.tracks, spot.particles, spot.hooks = {}, {}, {}, {}
 	spot.active, spot.aim, spot.best, spot.logged_far, spot.last_phase = false, nil, nil, 0, 0
-	spot._any_boss = nil
+	spot._any_boss, run.front_boss = nil, nil
 	run.cog_wheels_next, run.cog_wheels_until = nil, nil
 	run.cog_owner, run.boss_orbit, shared.cog_until = nil, nil, 0
 end

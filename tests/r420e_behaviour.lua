@@ -98,7 +98,7 @@ check("heavy melee hits are tracked and reset per room", function()
 	local env = {run = {_hero_idx = 1, encounter = "r"}, now = function() return 10 end,
 		Entity = {IsEntity = yes, IsNPC = yes, GetIndex = function(e) return e.id end, GetMaxHealth = function() return MAX end,
 			GetHealth = function() return 900 end},
-		NPC = {IsRanged = function(e) return e.ranged == true end}, selfplay = {}}
+		NPC = {IsRanged = function(e) return e.ranged == true end}, selfplay = {}, fight = {}}
 	env.run.pressure_time = function() return 9 end
 	fragment("function selfplay.OnEntityHurt(data)\n", "\t\tlocal p = run.pressure\n", env, "end end", "")
 	env.selfplay.OnEntityHurt({target = hero, source = src_npc, damage = 150})

@@ -166,6 +166,7 @@ local function read_hud()
 		run.plate_avoid, run.plate_entered_at, run.plate_overlap_since = nil, nil, nil
 		run.escort_vip, run.escort_since, run.escort_rocks, run.escort_watch, run.escort_roam, run.escort_waiting = nil, nil, nil, nil, nil, nil
 		run.hit_at, run.pressure, run.heavy_melee = nil, nil, nil
+		fight.hurt_by = nil
 		if run.side_reset then run.side_reset() end
 		if run.sready_reset then run.sready_reset(run.encounter or "") end
 		if plates.get_scene_lists then plates.get_scene_lists(true) end

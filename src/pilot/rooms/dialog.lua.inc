@@ -239,7 +239,7 @@ local SHOOTERS = {
 	npc_dota_dark_carnival_bubble_frog = true,
 }
 
-local DECOY_KEYS = {"coffin", "casket", "tombstone", "crypt", "summon_box", "summoning"}
+local DECOY_KEYS = {"coffin", "casket", "tombstone", "crypt", "summon_box", "summoning", "ringmaster_box"}
 
 local DANGER_W = {
 	{"death_prophet", 2.0},
@@ -251,7 +251,11 @@ local DANGER_W = {
 	{"cosmic_horror", 1.6},
 	{"side_gunner", 1.35},
 	{"stun_frog", 1.5},
+	{"undead_ogre_seal", 1.9},
+	{"undead_tusk", 1.7},
 	{"pugna_automaton", 1.2},
+	{"sven_automaton", 1.55},
+	{"tidehunter_automaton", 1.45},
 	{"automaton", 1.5},
 }
 
@@ -266,6 +270,7 @@ local function size_up(units, hero)
 		hfrac_big = (Entity.GetHealth(hero) or hmax) / math.max(1, hmax)
 	end
 	local big_push_base = (hmax < 1500) and 1.8 or ((hfrac_big < 0.35) and 1.5 or 1.0)
+	local danger = not fight.brawl and ui.exp_tactics and ui.exp_tactics:Get() and ext.diff_cfg().danger or 1
 	local t_now = now()
 	local sc = run._unit_stat_c
 	if not sc or sc.n > 450 then sc = {n = 0}; run._unit_stat_c = sc end
@@ -287,8 +292,8 @@ local function size_up(units, hero)
 			dmg, ranged, atk_rng = st.dmg, st.ranged, st.atk_rng
 		else
 			dmg = (NPC.GetMinDamage(npc) or 0) + (NPC.GetBonusDamage(npc) or 0)
-			ranged = NPC.IsRanged(npc) or SHOOTERS[name] == true
 			atk_rng = NPC.GetAttackRange(npc) or 100
+			ranged = NPC.IsRanged(npc) or SHOOTERS[name] == true or not u.big and (atk_rng >= 320 or lname:find("tendril", 1, true) ~= nil)
 			if not st then sc.n = sc.n + 1 end
 			sc[idx] = {npc = npc, dmg = dmg, ranged = ranged, atk_rng = atk_rng, until_t = t_now + 0.75}
 		end
@@ -303,18 +308,19 @@ local function size_up(units, hero)
 			elseif htk <= 2.2 then w = w * 0.55
 			elseif htk <= 4.2 then w = w * 0.76 end
 		end
-		if not u.hero and htk >= 8 and dmg >= dmg_div * 1.1 then w = w * 1.6 end
+		if not u.hero and not u.big and htk >= 8 and dmg >= dmg_div * 1.1 then w = w * 1.6 end
 		if ranged then w = w * 0.6 end
 		local dw = 1
 		for _, kw in ipairs(DANGER_W) do
 			if name and name:find(kw[1], 1, true) then dw = kw[2] break end
 		end
-		if dw ~= 1 then w = w * dw end
+		if dw ~= 1 then w = w * dw * danger end
+		w = math.min(w, u.big and 10.5 or 9.0)
 		u.reach = atk_rng + (u.hull or 24) + (ranged and 0 or 60)
 		local cast = CASTER_REACH[name]
 		if cast then
 			u.reach = math.max(u.reach, cast)
-			w = math.max(w, 2.5)
+			w = math.max(w, 2.5 * danger)
 		end
 		u.aoe_r, u.boss_prof, u.boss_state, u.boss_style, u.caster_boss = 0, nil, nil, nil, false
 		if u.big and not u.hero then
@@ -362,11 +368,24 @@ local function size_up(units, hero)
 		end
 		u.threat, u.ranged, u.caster = w, ranged, cast ~= nil
 		if u.prio_destroy then
-			u.hits_to_kill = u.attack_only and 4 or htk
-			u.reach, u.threat, u.ranged, u.caster = 0, 0.25, true, false
+			u.hits_to_kill = u.attack_only and ((Entity.GetMaxHealth(npc) or uhp) <= 30 and uhp or 4) or htk
+			u.reach, u.aoe_r, u.threat, u.ranged, u.caster = 0, 0, 0.25, true, false
+		elseif u.decoy then
+			u.reach, u.aoe_r, u.threat, u.ranged, u.caster = 0, 0, 0, false, false
 		end
 		if u.caster_boss then run.jl("j_caster_boss", 10, (lname:gsub("^npc_dota_", "")), string.format("threat %.1f reach %.0f", w, u.reach)) end
 	end
-	if hero then fight.i3_unit_intent({hero = hero, units = units}) end
+	if not hero then return end
+	fight.i3_unit_intent({hero = hero, units = units})
+	for _, u in ipairs(units) do
+		if not (u.prio_destroy or u.decoy) then
+			local st = u.boss_state
+			if u.big and not u.hero and not u.ranged and not u.on_me and not u.closing
+				and not (st and (st.enraged or (st.cast_r or 0) > 0 or (st.aura_r or 0) > 0)) then
+				u.reach = math.min(u.reach, (NPC.GetAttackRange(u.npc) or 100) + (u.hull or 48) + 65)
+			end
+			u.threat = u.threat * (u.aggro_w or 1)
+		end
+	end
 end
 

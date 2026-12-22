@@ -31,11 +31,12 @@ local function held(npc, radius, me)
 end
 
 local function attack(npc)
-	local last = run.last_move
-	if last and last.attack_target == npc and now() < (last.until_t or 0) then return true end
+	local last, t, hero = run.last_move, now(), Heroes.GetLocal()
+	if last and last.issued_attack and last.attack_target == npc and t >= last.sent_t and t < last.until_t
+		and (NPC.IsRunning(hero) or NPC.IsAttacking(hero) or t < last.sent_t + 0.18) then return true end
 	local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, npc)
 	if issued ~= true or redirected or not Entities.Contains(npc) then return false end
-	run.last_move = {attack_target = npc, pos = Entity.GetAbsOrigin(npc), until_t = now() + 3}
+	run.last_move = {issued_attack = true, attack_target = npc, pos = Entity.GetAbsOrigin(npc), sent_t = t, until_t = t + 1}
 	return true
 end
 
