@@ -86,6 +86,7 @@ function build.OnUpdate()
 			buyer.card_fail, buyer.scroll_buys, buyer.sale, buyer.sale_blocked = nil, nil, nil, nil
 			for k in pairs(B.craft_fail or {}) do if tostring(k):find("^item_dc_craft_") then B.craft_fail[k] = nil end end
 		buyer.swaps, buyer.next_swap_t = 0, 0
+		buyer.final_since = nil
 			buyer.reroll_wait, buyer.reroll_blocked, buyer.acc_rerolls = nil, false, 0
 			B.reroll_visit(B.current_round(), Heroes.GetLocal(), GameRules.GetGameTime())
 			buyer.direct_parts, buyer.before_offer, buyer.review_seen = nil, nil, nil
@@ -118,14 +119,15 @@ end
 
 B.TEAM = __require("assets.dc_team")
 B.TEAM_AURAS = {
-	item_pipe = {dup = 0.55, need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true},
-	item_crimson_guard = {dup = 0.55, need_role = "TANK_AURA", also_role = "SUPPORT_HEAL", core_diff3 = true},
-	item_vladmir = {dup = 0.56, need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true},
+	item_pipe = {dup = 0.55, need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true, non_attacker = true},
+	item_crimson_guard = {dup = 0.55, need_role = "TANK_AURA", also_role = "SUPPORT_HEAL", core_diff3 = true, non_attacker = true},
+	item_vladmir = {dup = 0.56, need_role = "SUPPORT_HEAL", also_role = "TANK_AURA", core_diff3 = true, non_attacker = true},
 	item_guardian_greaves = {dup = 0.58, need_role = "SUPPORT_HEAL", core_diff3 = true, boots = true},
-	item_assault = {dup = 0.62, need_role = "TANK_AURA", core_diff3 = true},
-	item_shivas_guard = {dup = 0.66},
+	item_assault = {dup = 0.62, need_role = "TANK_AURA", also_role = "CARRY_BOSS", core_diff3 = true, debuff_round = 8},
+	item_shivas_guard = {dup = 0.66, need_role = "TANK_AURA", also_role = "SUPPORT_HEAL", debuff_round = 8},
 	item_veil_of_discord = {dup = 0.60, part_exempt = "item_bloodstone"},
-	item_desolator = {dup = 0.64},
+	item_desolator = {dup = 0.64, need_role = "CARRY_BOSS", also_role = "TANK_AURA", debuff_round = 8, physical = true},
+	item_bloodthorn = {dup = 0.72, need_role = "CARRY_BOSS", also_role = "CARRY_AOE", debuff_round = 8},
 	item_ristuls_devotion = {dup = 0.64},
 	item_boots_of_bearing = {dup = 0.62, family = "bearing"},
 	item_dc_boots_of_bearing = {dup = 0.62, family = "bearing"},
@@ -170,9 +172,10 @@ function B.scan_ally_auras(refresh)
 	if not refresh and cache and cache.hero == hero and now < cache.expires then return cache.has, cache.size end
 	local has, size = {}, 1
 	if not hero or not Entity.IsEntity(hero) then return has, size end
-	local team = Entity.GetTeamNum(hero)
+	local team, fight = Entity.GetTeamNum(hero), __require("assets.dc_fight")
 	for _, ally in ipairs(Heroes.GetAll() or {}) do
-		if ally ~= hero and Entity.IsEntity(ally) and Entity.GetTeamNum(ally) == team and not NPC.IsIllusion(ally) then
+		if ally ~= hero and Entity.IsEntity(ally) and Entity.GetTeamNum(ally) == team and not NPC.IsIllusion(ally)
+			and not fight.is_double(ally) then
 			size = size + 1
 			for slot = 0, 8 do
 				local item = NPC.GetItemByIndex(ally, slot)
@@ -191,18 +194,33 @@ function B.scan_ally_auras(refresh)
 			end
 		end
 	end
+	if not has.vladmir then
+		local upgraded = NPC.HasModifier(hero, "modifier_item_ristuls_devotion_aura")
+		if upgraded or NPC.HasModifier(hero, "modifier_item_vladmir_aura") then
+			local own = false
+			for slot = 0, 8 do
+				local item = NPC.GetItemByIndex(hero, slot)
+				local id = item and Entities.Contains(item) and Ability.GetName(item) or ""
+				if B.aura_family(id) == "vladmir" and (not upgraded or id:find("ristuls", 1, true)) then own = true break end
+			end
+			has.vladmir = not own or nil
+		end
+	end
 	B._ally_aura_c = {hero = hero, expires = now + 1, has = has, size = size}
 	return has, size
 end
 
 function B.team_aura_wanted(name, prof, counts)
 	local spec = B.TEAM_AURAS[name]
-	if not spec or not spec.core_diff3 or B.match_difficulty() < 3 then return false end
+	if not spec then return false end
+	local round_n, support = B.current_round(), not (prof and prof.attacker)
+	if not (spec.core_diff3 and B.match_difficulty() >= 3) and not (spec.debuff_round and round_n >= spec.debuff_round) then return false end
+	if (spec.physical and support) or (spec.non_attacker and (not support or (round_n > 0 and round_n < 3))) then return false end
 	local has, size = B.scan_ally_auras()
-	if size < 2 or has[name] or B.same_count(counts, name) > 0 then return false end
+	if size < 2 or has[name] or has[B.aura_family(name) or ""] or B.same_count(counts, name) > 0 then return false end
 	if spec.boots then
 		local branch = B.owned_boot_branch(counts)
-		if (prof and prof.attacker) or (branch and branch ~= "arcane") then return false end
+		if not support or (branch and branch ~= "arcane") or B.held_relics().berserkers_blood then return false end
 	end
 	local hero = Heroes.GetLocal()
 	if name == "item_assault" and prof and not prof.attacker and NPC.IsRanged(hero) then return false end
@@ -213,7 +231,9 @@ end
 function B.team_aura_adjust(name, mult, tag, core, parent, prof, counts)
 	local spec = B.TEAM_AURAS[name]
 	if spec then
-		local has = B.scan_ally_auras()
+		local has, size = B.scan_ally_auras()
+		if size < 2 then return mult, tag, core end
+		if has[B.aura_family(name) or ""] then return 0, "ally_aura", false end
 		if has[name] then
 			if not spec.part_exempt or parent ~= spec.part_exempt then
 				return mult * spec.dup, tag .. "+ally_dup", false
@@ -229,6 +249,9 @@ function B.ehp_survival_boost(name, mult, tag, owned)
 	if B.SURVIVAL[name] and mult >= 0.85 and (owned or 0) == 0
 		and B.match_difficulty() >= 3 and B.current_round() >= 4 then
 		return mult + 0.30, tag .. "+ehp_chk"
+	elseif B.SURVIVAL[name] and mult >= 0.85 and (owned or 0) == 0
+		and B.match_difficulty() < 3 and B.current_round() >= 5 then
+		return mult + 0.18, tag .. "+ehp_chk"
 	end
 	return mult, tag
 end
@@ -249,7 +272,7 @@ function B.run_vector()
 		local function stat(key)
 			return id:find("%f[%a]" .. key .. "%f[%A]") ~= nil
 		end
-		local spell = has("spell magic cooldown cdr cast_range aoe mana arcane octarine kaya intellect") or stat("int")
+		local spell = has("spell magic cooldown cdr cast_range aoe mana arcane octarine kaya intellect bex_eldritch_grasp rocket_barrage homing_missile") or stat("int")
 		if spell then vec.spell = vec.spell + 1 end
 		if stat("agi") or has("agility attack crit cleave physical flak marksman")
 			or (not spell and has("damage lifesteal")) then vec.phys = vec.phys + 1 end
@@ -258,9 +281,14 @@ function B.run_vector()
 		end
 		if has("ward summon totem illusion clone golem forge_spirit eidolon") then vec.summon = vec.summon + 1 end
 	end
+	local held = B.held_relics()
+	for key in pairs(held) do
+		local role = B.RELIC_ROLE[key]
+		if role then vec[role] = vec[role] + 1 elseif not B.skip_souvenir(key) then classify(key) end
+	end
 	for _, mod in ipairs(NPC.GetModifiers(hero) or {}) do
 		local id = (Modifier.GetName(mod) or ""):lower()
-		if id:find("relic") or id:find("souvenir") or id:find("dark_carnival_buff") then classify(id) end
+		if id:find("dark_carnival_buff", 1, true) then classify(id) end
 	end
 	local handles, inventory = {}, {}
 	for slot = 0, 8 do
@@ -273,6 +301,9 @@ function B.run_vector()
 			local ent = handles[idx]
 			local owner = ent and Entities.Contains(ent) and Entity.GetOwner(ent)
 			if owner == hero or inventory[owner] then classify(id) end
+		else
+			local role = B.RELIC_ROLE[B.augment_relic(id) or ""]
+			if role and held[B.augment_relic(id)] then vec[role] = vec[role] + 1 end
 		end
 	end
 	B._run_vec_c = {hero = hero, expires = now + 1.5, vec = vec}
