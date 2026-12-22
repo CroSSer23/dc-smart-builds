@@ -65,7 +65,7 @@ function D.fire_tangents(list, hx, hy, hull, t, add)
 end
 
 function D.lane_volley(h)
-	return h and ((h.chain_frost and h.sh == "capsule") or h.bubble_lane or h.ranged_shot or h.volley or h.ability_name == "jester_arrow_barrage"
+	return h and ((h.chain_frost and h.sh == "capsule") or h.volley or h.ability_name == "jester_arrow_barrage"
 		or h.label == "clinkz_searing_arrow_l" or h.ability_name == "ranged_clown_attack"
 		or h.ability_name == "dark_carnival_bubble_cannon" or h.label == "bubble_cannon"
 		or h.label == "ranged_tower_good_linear")
@@ -83,11 +83,13 @@ function D.exit_angles(add, hx, hy, hull, p, ctx)
 	if beam then
 		local nx, ny = -p.uy, p.ux
 		local off = (hx - p.x) * nx + (hy - p.y) * ny
+		local along = (hx - p.x) * p.ux + (hy - p.y) * p.uy
 		local sign = ex * p.ux + ey * p.uy >= 0 and 1 or -1
 		for _, side in ipairs({1, -1}) do
 			for _, advance in ipairs({85, 171, 275}) do
 				local f = math.min(dist, advance) * sign
-				local cut = ((p.w or p.r or 140) + hull + 48) * side - off
+				local half = p.flame and HAZ.line_radius(p, along + f) or p.w or p.r or 140
+				local cut = (half + hull + 48) * side - off
 				local dx, dy = nx * cut + p.ux * f, ny * cut + p.uy * f
 				if dx * dx + dy * dy < (p.flame and 580 ^ 2 or 465 ^ 2) and (ex - dx) ^ 2 + (ey - dy) ^ 2 < dist * dist then
 					add(hx + dx, hy + dy, 370)
@@ -99,6 +101,9 @@ function D.exit_angles(add, hx, hy, hull, p, ctx)
 		for _, side in ipairs({-1, 1}) do
 			add(hx + (0.8 * ex - 0.6 * ey * side) * step / dist, hy + (0.8 * ey + 0.6 * ex * side) * step / dist, 270)
 		end
+	end
+	for _, d in ipairs({130, 240, 345}) do
+		if d <= dist then add(hx + ex * d / dist, hy + ey * d / dist, 200) end
 	end
 end
 

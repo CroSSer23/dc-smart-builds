@@ -52,9 +52,7 @@ function plates.roshan_escape_pt(pos, goal, rpos)
 		local rx, ry = rpos.x - pos.x, rpos.y - pos.y
 		local proj = rx * ux + ry * uy
 		local perp = math.abs(rx * (-uy) + ry * ux)
-		local cp = math.max(0, math.min(glen, proj))
-		local seg_d = math.sqrt((rx - ux * cp) ^ 2 + (ry - uy * cp) ^ 2)
-		if (glen < rdist and seg_d >= 460) or (rdist > 1 and -proj / rdist > 0.35) then
+		if rdist > 1 and -proj / rdist > 0.35 then
 			local clear = true
 			local chk = math.min(320, glen)
 			for i = 1, math.ceil(chk / 48) do

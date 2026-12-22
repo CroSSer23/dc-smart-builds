@@ -238,6 +238,11 @@ local function selfplay_on_update_body()
 			dctx.mirana_enabled = run._is_mirana and ui.fight:Get() and not backstage_open() and spell_user_enabled or nil
 			local door = (run.backstage_since or run.backstage_event) and backstage_open() and ui.objectives:Get()
 				and (run.arrow or run.last_exit_goal or run.exit_last) or nil
+			if not door and run.gate_lane and ui.objectives:Get() and wants("Survive") and not (run.guard_zone or run.minigame
+				or run.dialog or run.interaction or run.in_airlock or run.survive_boss or carrying_crystal(hero)) then
+				local approach = plates.exit_approach(t)
+				door = approach and approach.door
+			end
 			plates.exit_dodge_ctx(dctx, hero, door, run.exit_route, t)
 			local an, sw = run.anim, run.swing
 			if an and t < an.t + an.point then

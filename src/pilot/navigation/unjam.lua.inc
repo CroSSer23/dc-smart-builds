@@ -272,8 +272,8 @@ function plates.grapple_exit(hero, pos, goal, t, rosh)
 end
 
 function plates.exit_bend(owner, pos, goal, t)
-	if not owner or run.in_airlock or fight.brawl or spot.active or shared.dc_spotlight_active
-		or (run.encounter or ""):find("^bonus_") or not ui.ported_extra:Get() then return end
+	if not owner or (owner ~= run.exit_route and (run.in_airlock or fight.brawl or spot.active or shared.dc_spotlight_active
+		or (run.encounter or ""):find("^bonus_") or not ui.ported_extra:Get())) then return end
 	if (goal - pos):Length2D() < 420 then owner.bend = nil return end
 	local r = owner.bend
 	local stale = r and (r.room ~= run.encounter or r.stage ~= run.stage_start_at or r.exit ~= run.backstage_since
@@ -432,6 +432,11 @@ local function next_exit_turn(b, p, t)
 	return step
 end
 
+function plates.exit_approach(t)
+	local lane = run.gate_lane
+	if lane and lane.room == run.encounter and t >= lane.t and t <= (lane.until_t or lane.t + 1.5) then return lane end
+end
+
 function plates.exit_dodge_ctx(ctx, hero, door, route, t)
 	ctx.rush_door, ctx.exit_x, ctx.exit_y, ctx.exit_run, ctx.exit_roshan = false, nil, nil, false, false
 	ctx.exit_lane, ctx.exit_swarm, ctx.exit_flow, ctx.exit_stalled = false, false, false, false
@@ -440,12 +445,16 @@ function plates.exit_dodge_ctx(ctx, hero, door, route, t)
 	if not p then return end
 	local dist = (door - p):Length2D()
 	local hp = hp_frac(hero)
+	local approach = plates.exit_approach(t)
+	if approach and (approach.door - door):Length2D() >= 180 then approach = nil end
+	local recent_lane = approach ~= nil and approach.final ~= false and t - approach.t <= 1.5
 	local on_route = run.backstage_since ~= nil and route ~= nil and route.goal ~= nil and (door - route.goal):Length2D() < 180
-	local target = (on_route and route.phase == "approach" and next_exit_turn(route.bend, p, t)) or door
+	local bend = on_route and route.phase == "approach" and route.bend or (not run.backstage_since and approach and approach.path)
+	local target = next_exit_turn(bend, p, t) or (approach and not run.backstage_since and not bend and approach.via) or door
 	ctx.exit_x, ctx.exit_y = target.x, target.y
-	ctx.exit_flow = dist > 110 and on_route
-	ctx.exit_lane = dist <= 2300 and run.backstage_since ~= nil
-	ctx.exit_swarm = ctx.exit_lane and hp < 0.54
+	ctx.exit_flow = dist > 110 and (on_route or approach ~= nil)
+	ctx.exit_lane = dist <= 2300 and (run.backstage_since ~= nil or recent_lane)
+	ctx.exit_swarm = ctx.exit_lane and ((recent_lane and approach.swarm == true) or (run.backstage_since ~= nil and hp < 0.54))
 	ctx.rush_door = run.backstage_since ~= nil and dist <= 540 and hp > 0.25
 	if not on_route then return end
 	local trail = route.dodge_progress

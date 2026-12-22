@@ -167,17 +167,27 @@ local function ensure_path(pos, goal, force, slot)
 	local old = not force and c and c.points and #c.points > 0 and not c.dead and c.walls == (run.wall_version or 0)
 		and (c.goal - goal):Length2D() < goal_tol and (c.points[#c.points] - pos):Length2D() >= 40 and (scale > 0 or (c.scale or 0) <= 0) and c or nil
 	local points, plen, used_native
+	local exiting = run.backstage_since ~= nil
 	local native_path = GridNav.BuildPath(pos, goal, false)
-	if not (native_path and #native_path > 0 and ((native_path[#native_path] - goal):Length2D() < 520 or (native_path[#native_path] - goal):Length2D() < d_goal - 200)) then
-		local snapped = snap_goal_traversable(pos, goal, 480)
+	local function near(np)
+		local d = np and #np > 0 and (np[#np] - goal):Length2D()
+		return d and (d < (exiting and 720 or 520) or d < d_goal - (exiting and 90 or 200))
+	end
+	if not near(native_path) and exiting and run.last_exit_goal and (run.last_exit_goal - goal):Length2D() > 40 then
+		local np_arch = GridNav.BuildPath(pos, run.last_exit_goal, false)
+		if np_arch and #np_arch > 0 then native_path = np_arch end
+	end
+	if not near(native_path) then
+		local snapped = snap_goal_traversable(pos, goal, exiting and 560 or 480)
 		if snapped ~= goal then
 			local np2 = GridNav.BuildPath(pos, snapped, false)
 			if np2 and #np2 > 0 then native_path = np2 end
 		end
 	end
 	local native_last = native_path and #native_path > 0 and native_path[#native_path] or nil
-	local native_progress = native_last and ((native_last - goal):Length2D() < d_goal - 180 and (native_last - pos):Length2D() > 150) or false
-	local native_ok = native_last and ((native_last - goal):Length2D() < 540 or native_progress)
+	local native_progress = native_last and ((native_last - goal):Length2D() < d_goal - (exiting and 90 or 180)
+		and (native_last - pos):Length2D() > (exiting and 90 or 150)) or false
+	local native_ok = native_last and ((native_last - goal):Length2D() < (exiting and 740 or 540) or native_progress)
 		and (d_goal <= 140 or (native_last - pos):Length2D() >= 40)
 		and not plates.path_hits_walls(native_path, t, pos)
 	local hot = false

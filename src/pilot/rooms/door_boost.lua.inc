@@ -26,7 +26,7 @@ function plates.door_boost(hero, pos, goal, dist, t)
 		return true
 	end
 	if ui.items:Get() and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_MUTED) then
-		local dest = plates.door_through_pt(hero, goal, 0)
+		local dest = plates.door_through_pt(hero, goal, run.exit_route and run.exit_route.step or 0)
 		local d = (dest - pos):Length2D()
 		if d < 1150 and d > 300 and #fight.enemies(hero, dest, 360) == 0
 			and not (shared.danger_at and (shared.danger_at(dest.x, dest.y) or 0) > 0) and plates.blink_safe(dest, t) then

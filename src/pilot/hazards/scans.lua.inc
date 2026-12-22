@@ -271,7 +271,7 @@ local function scan_casts_and_units(hero, t)
 										x = sp.x, y = sp.y, z = sp.z or 0,
 
 										r = siphon and 650 or (is_ward and 1260 or 1460),
-										src_ent = src, break_tether = true,
+										src_ent = src, break_tether = true, siphon = siphon or nil,
 										exact_tti = false,
 										t0 = t, t_hit = 0, t_exp = t + (siphon and 0.12 or 0.35),
 										label = siphon and "spirit_siphon" or "pugna_life_drain",

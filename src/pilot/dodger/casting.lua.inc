@@ -415,7 +415,7 @@ end
 
 function D.lich_step(hero, p, def, ctx, filter)
 	local src, left = HAZ.lich_pull(def.gt)
-	if not src or def.tethered or def.bkb_rem > left + 0.14 or (ctx and (ctx.manual_play or ctx.exit_x or ctx.rush_door)) then return false end
+	if not src or def.tethered or def.bkb_rem > left + 0.14 or (ctx and (ctx.manual_play or ctx.exit_run or ctx.exit_lane)) then return false end
 	local dx, dy = p.x - src.x, p.y - src.y
 	local dist = math.sqrt(dx * dx + dy * dy)
 	if dist < 1 or dist > 1700 then return false end

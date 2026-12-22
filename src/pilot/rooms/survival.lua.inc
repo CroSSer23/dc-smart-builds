@@ -51,7 +51,7 @@
 				retreat_hint = bend or (corridor and waypoint(pos, hold)) or hold
 			end
 			if free_wave then
-				run.exit_commit_until, run.to_exit_lock, run.hold_override = nil, nil, nil
+				run.exit_commit_until, run.to_exit_lock, run.hold_override, run.gate_lane = nil, nil, nil, nil
 			end
 			local flood_raw = exit_priority or (not free_wave and not greedy_stay and left < travel + buf)
 			local t_fl = now()
@@ -60,6 +60,11 @@
 			end
 			if flood_raw then
 				run.exit_commit_until = t_fl + 4.0
+				run.gate_lane = not greedy_stay and left < travel + buf and not (run.guard_zone or run.minigame or run.dialog
+					or run.interaction or run.in_airlock or fight.brawl or run.survive_boss or carrying_crystal(hero))
+					and {room = run.encounter, t = t_fl, door = exit, via = bend or exit, path = bend and run.hold and run.hold.bend or nil,
+						until_t = t_fl + math.min(4, math.max(1.5, left - 10 + 0.6)), final = left - 10 <= 7,
+						swarm = overwhelmed or cw >= lim_s * 1.6} or nil
 			elseif run.exit_commit_until and ((t_fl >= run.exit_commit_until and left > travel + buf + 5) or (eff_d <= 600 and left > (in_danger and 9 or 6))) then
 				run.exit_commit_until = nil
 			end

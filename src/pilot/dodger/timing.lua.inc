@@ -112,7 +112,8 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 	local t = def.gt
 	local ms = def.ms
 	local pull, pull_in = HAZ.lich_pull(t)
-	if ctx and (ctx.manual_play or ctx.exit_x or ctx.rush_door) then pull = nil end
+	if ctx and (ctx.manual_play or ctx.exit_run or ctx.rush_door) then pull = nil end
+	local seg_fn = ctx and ctx.exit_roshan and function(h, tti) return h.roshan or filter_fn(h, tti) end or filter_fn
 	local w_lag = math.max(WHEEL_DELAY, math.min(0.18, auto_latency() + 0.05))
 	local wheels = {lag=w_lag,look=volley_window(q)}
 	local flying_w, spawn_w, w_ax, w_ay = collect_wheels(t)
@@ -176,6 +177,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 	local outward
 	local lane_shot = ctx and ctx.exit_lane and q.primary and (q.primary.whoopie or D.lane_volley(q.primary))
 		and not (spot_sz or is_wheel or has_wheels or q.outside_safe or def.tethered or tether_anchor)
+	local spray = D.lane_volley(q.primary) and not (spot_sz or is_wheel or has_wheels or q.outside_safe or def.tethered or tether_anchor)
 	local compare_back = #stall_dirs>0 and not (spot_sz or has_wheels or def.tethered
 		or is_tether_break or pugna or q.spread or q.outside_safe or (ctx and ctx.rush_door))
 	for i = 1, #cands do
@@ -202,7 +204,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 				if c.is_commit and is_wheel then ft,wheels.lag=remaining_delay(ft,w_lag,clock_now) end
 			local t_reach = dist / ms + ft
 			wheels.safe_only = best_rank == 3
-			local seg = HAZ.eval_segment(hx,hy,cx,cy,t,ms,filter_fn,ft,wheels)
+			local seg = HAZ.eval_segment(hx,hy,cx,cy,t,ms,seg_fn,ft,wheels)
 
 			local bonus = c.bonus
 			if (q.danger > 0 or q.outside_safe) and not is_wheel and not spot_sz and not c.is_commit and dist < 32 then
@@ -217,7 +219,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 			local reach_w = pugna and 750 or (spot_sz and q.danger <= 0) and 150 or (is_tether_break and 320 or ((is_wheel or has_wheels) and 520 or (multi_whip and 950 or 1850)))
 			local sc = bonus + roshan_bonus - t_reach*reach_w - seg.exposure*2000
 			if strictly_safe and not pull and dist > 10 and q.primary and q.primary.chain_frost
-				and q.primary.layer == "cast" and not (ctx and (ctx.manual_play or ctx.exit_x or ctx.rush_door)) then
+				and q.primary.layer == "cast" and not (ctx and (ctx.manual_play or ctx.exit_run or ctx.rush_door)) then
 				local rx, ry = hx - q.primary.x, hy - q.primary.y
 				local radius = math.sqrt(rx * rx + ry * ry)
 				if radius > 150 then sc = sc - 180 * math.abs(rx * dx + ry * dy) / (radius * dist) end
@@ -318,7 +320,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 
 				if rank < 2.5 then
 					local f = math.min(1,0.65/math.max(0.01,t_reach))
-					local step = HAZ.eval_segment(hx,hy,hx+dx*f,hy+dy*f,t,ms,filter_fn,ft,{lag=wheels.lag,look=0.65})
+					local step = HAZ.eval_segment(hx,hy,hx+dx*f,hy+dy*f,t,ms,seg_fn,ft,{lag=wheels.lag,look=0.65})
 					if step.wheel_gap then
 						sc = sc - math.max(0,12-step.wheel_gap)*320
 						if step.wheel_gap < -12 then rank = math.min(rank,1.9) end
@@ -336,6 +338,13 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 
 			if is_wheel then crowd_pen=math.max(-520,math.min(0,crowd_pen)) end
 			sc = sc + crowd_pen
+			if strictly_safe and not is_wheel and not spot_sz and (spray or (ctx and ctx.exit_swarm)) then
+				local risk = D.melee_pressure(cx, cy, enemies, def.hp_frac)
+				if risk < -320 then
+					sc = sc + 2 * risk
+					rank = math.min(rank, 2.86)
+				end
+			end
 
 			if enr_allies and #enr_allies > 0 and not spot_sz then
 				local ad_e = nearest_ally_dist(enr_allies, cx, cy)
@@ -361,8 +370,7 @@ local function find_best_escape(hero, hpos, def, q, filter_fn, ctx, spot_sz)
 						rank = math.min(rank, 2.88)
 					end
 				else
-					local ex_k = (q.primary and q.primary.roshan) and 2 or 1
-					sc = sc + math.max(-600 * ex_k, math.min(600 * ex_k, gain * 2.2 * ex_k))
+					sc = sc + math.max(-600, math.min(600, gain * 2.2))
 				end
 			end
 

@@ -3,7 +3,6 @@
 		run.last_exit_goal = exit_goal
 		local rush_s = t_now - (run.backstage_since or t_now)
 		local dist_exit = (exit_goal - pos):Length2D()
-		route.roshan_at = roshan_live and t_now or nil
 		if run._dctx then plates.exit_dodge_ctx(run._dctx, hero, exit_goal, route, t_now) end
 		local hp = hp_frac(hero)
 		if PILOT.yielding(t_now) then return true end
@@ -89,6 +88,16 @@
 		local skip_door_clip = finale_phase == 3 and dist_exit <= 360
 		run.finale_commit_until = skip_door_clip and (t_now + 0.25) or nil
 		if route.phase == "cross" then
+			if roshan_live and roshan_dist < 920 then
+				local esc_pt = plates.roshan_escape_pt(pos, through_pt, roshan_pos)
+				if esc_pt then
+					route.roshan_at = t_now
+					sustain(hero)
+					set_task("backstage")
+					move_to(esc_pt, false)
+					return true
+				end
+			end
 			set_task("backstage", "cross")
 			shared.goal = {x = through_pt.x, y = through_pt.y, until_t = t_now + 0.5}
 			local direct = plates.clear_line_wide(pos, through_pt, 22)
@@ -138,11 +147,14 @@
 				end
 			end
 		end
-		if not roshan_live and t_now >= (run.exit_push_ban or 0)
-			and plates.door_boost(hero, pos, exit_goal, dist_exit, t_now) then return true end
+		if t_now >= (route.mobility_at or 0) and plates.door_boost(hero, pos, exit_goal, dist_exit, t_now) then
+			route.mobility_at = t_now + 0.5
+			return true
+		end
 		if roshan_live and roshan_dist < 920 then
 			local esc_pt = plates.roshan_escape_pt(pos, exit_wp, roshan_pos)
 			if esc_pt then
+				route.roshan_at = t_now
 				sustain(hero)
 				set_task("backstage")
 				move_to(esc_pt, false)

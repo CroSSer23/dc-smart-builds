@@ -93,7 +93,8 @@ local function stage_step(hero)
 	local want_exit = ui.objectives:Get() and (open or roshan_live)
 		and (roshan_live or wants("GetBackstage") or run.backstage_open or run.boss_killed
 			or run.objectives.Survive == true or run.objectives.DefeatBoss == true or run.arrow ~= nil)
-	local exit_goal = want_exit and (run.arrow or exit_spot(hero, true) or hint_spot(hero)) or nil
+	local exit_goal = want_exit and (run.arrow or (run.exit_route and run.exit_route.arrow and run.exit_route.goal)
+		or exit_spot(hero, true) or hint_spot(hero) or run.last_exit_goal) or nil
 	if want_exit and exit_goal then
 		local t_now = now()
 		local fleft = phase_left()

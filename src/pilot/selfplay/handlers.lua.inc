@@ -288,6 +288,7 @@ function selfplay.OnGameEnd()
 	Config.WriteString("dc_shared", "shop_done", "")
 	run.wall_cells, run.walls, run.path, run.progress, run.hold_override, run.goal_stuck, run.safe, run.hold = nil, nil, nil, nil, nil, nil, nil, nil
 	run.exit_cache, run.exit_last, run.wall_reset_at, run.bad_targets, run.wd = nil, nil, nil, nil, nil
+	run.last_exit_goal, run.exit_route, run.door_side_t = nil, nil, nil
 	run.plate_avoid, run.plate_entered_at, run.plate_overlap_since, run.plate_peer_t, run.plate_stop_at, run.skill_prize = nil, nil, nil, nil, nil, nil
 	ext.last_ds_all, ext.cb_dodger_next, ext.sess_reconn_tries, ext._cam_next = 0, 0, 0, nil
 	shared.in_airlock = nil

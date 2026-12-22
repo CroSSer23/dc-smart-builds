@@ -103,7 +103,7 @@
 		run.backstage_since = nil
 		run.rush_commit_until, run.rush_blk_at = nil, nil
 		run.in_vestibule, run.barrier_locked, run.door_hyst = nil, nil, nil
-		run.exit_route, run.finale_commit_until = nil, nil
+		run.exit_route, run.finale_commit_until, run.last_exit_goal = nil, nil, nil
 		run.exit_push, run.exit_push_ban, run.roshan_steer = nil, nil, nil
 		run.gate_open_at = nil
 	end

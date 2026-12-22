@@ -288,7 +288,6 @@ local function should_dodge(hz, tti, def, diff, rush_door, barrage_mult, ctx)
 		if hz.siphon and ctx.exit_swarm then return false, "exit_swarm" end
 	end
 	if ctx and ctx.exit_run then
-		if hz.precaution and (hz.pulverize or hz.swipe_reach or hz.flop_ready or hz.jump_ready or hz.smash_ready) then return false, "exit_reach" end
 		if ctx.exit_roshan and hz.roshan then return false, "exit_steer" end
 	end
 	if hz.sh == "safe_zone" then return true, "spotlight" end

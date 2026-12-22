@@ -249,5 +249,251 @@ check("brain feeds the full exit context to the dodger", function()
 	assert(#calls == 2 and calls[2][3] == nil, "negative: closed gate still reports a door")
 end)
 
+local function vest_head()
+	local route = {phase = "approach", goal = vec(1000, 0)}
+	local env = {
+		plates = {exit_plan = function() return route end, exit_dodge_ctx = function() end},
+		hero = "hero", exit_goal = vec(1000, 0), t_now = 10, run = {}, pos = vec(0, 0),
+		roshan_live = true, hp_frac = function() return 0.9 end, PILOT = {yielding = no},
+	}
+	return fragment("local route = plates.exit_plan(hero, exit_goal, t_now)", "\t\tlocal past_threshold = route.phase", env,
+		"\nreturn route\nend", "return function()\n")()
+end
+
+local function cross_env(esc)
+	local moves = {}
+	local env = {
+		path_length = function() return 0 end, finale_phase = 1, dist_exit = 200, t_now = 10, run = {}, pos = vec(1800, 0),
+		hero = "hero", exit_goal = vec(2000, 0), route = {phase = "cross", step = 0, depth = -50},
+		roshan_live = true, roshan_dist = 600, roshan_pos = vec(2000, 300), shared = {},
+		set_task = function() end, sustain = function() end, carrying_crystal = no,
+		plates = {door_through_pt = function() return vec(2200, 0) end, clear_line_wide = yes,
+			roshan_escape_pt = function() return esc end, door_side_step = function() end},
+		move_to = function(p) moves[#moves + 1] = p end, walk_to = function(p) moves[#moves + 1] = p end,
+	}
+	local fn = fragment("\t\tlocal eff_exit = path_length(pos, exit_goal)\n", "\t\tlocal exit_wp = waypoint(pos, through_pt)\n", env,
+		"\nreturn 'fell'\nend", "return function()\n")
+	return fn, env, moves
+end
+
+check("Roshan body goes to the exit brain only while the brain steers around him", function()
+	assert(vest_head().roshan_at == nil, "every exit tick hands Roshan to the brain")
+	local esc = vec(1700, -300)
+	local fn, env, moves = cross_env(esc)
+	assert(fn() == true and moves[1] == esc and env.route.roshan_at == 10, "crossing walks into Roshan without a steer")
+	fn, env, moves = cross_env(nil)
+	assert(fn() == true and moves[1].x == 2200 and env.route.roshan_at == nil, "negative: no steer still hands Roshan over")
+	local tail = between("\t\tlocal exit_wp = waypoint(pos, through_pt)\n", "\t\tlocal ep = run.exit_push\n")
+	assert(tail:find("if esc_pt then\n\t\t\t\troute.roshan_at = t_now", 1, true), "open-room Roshan steer does not hand over")
+end)
+
+check("escape segments still see Roshan while the brain owns his body", function()
+	local make = fragment("\tlocal seg_fn = ", "\n", {}, "\nreturn seg_fn\nend", "return function(ctx, filter_fn)\n")
+	local sf = make({exit_roshan = true}, no)
+	assert(sf({roshan = true}, 0.3) == true and sf({}, 0.3) == false, "Roshan dropped from escape checks")
+	assert(make({}, no) == no and make(nil, no) == no, "negative: plain filter replaced")
+	assert(src:find("HAZ.eval_segment(hx,hy,cx,cy,t,ms,seg_fn,ft,wheels)", 1, true)
+		and src:find("HAZ.eval_segment(hx,hy,hx+dx*f,hy+dy*f,t,ms,seg_fn,ft,", 1, true), "escape segments use the dodge filter")
+end)
+
+check("spirit siphon tether carries the siphon flag for the exit swarm rule", function()
+	local i = assert(src:find("(siphon or not (H.can_interrupt_drain", 1, true))
+	local j = assert(src:find("} or nil", i, true))
+	local hz = assert(load("return " .. src:sub(i, j + 7), "drain", "t", setmetatable({siphon = true, H = {}, id = "drain:1",
+		TIER_LETHAL = 3, sp = vec(0, 0), src = "dp", t = 1, is_ward = false}, {__index = _G})))()
+	assert(hz.siphon == true and hz.label == "spirit_siphon", "siphon tether has no siphon flag")
+	local sd = dodge_fn()
+	local want, why = sd(hz, 0.3, DEF, 3, false, 1, {exit_lane = true, exit_swarm = true})
+	assert(want == false and why == "exit_swarm", "exit swarm still breaks the tether: " .. tostring(why))
+	assert(select(2, sd(hz, 0.3, DEF, 3, false, 1, {exit_lane = true})) ~= "exit_swarm", "negative: healthy lane drops the tether")
+end)
+
+check("door mobility runs during the Roshan chase and after a push ban", function()
+	local boosts = {}
+	local env = {
+		pos = vec(0, 0), through_pt = vec(900, 0), t_now = 10, shared = {}, hero = "hero",
+		exit_goal = vec(800, 0), dist_exit = 800, eff_exit = 800, hp = 0.8,
+		run = {exit_push_ban = 12}, route = {step = 1},
+		roshan_live = true, roshan_dist = 600, roshan_pos = vec(400, 300),
+		waypoint = function(_, g) return g end, carrying_crystal = yes, ui = {items = {Get = no}},
+		set_task = function() end, sustain = function() end, move_to = function() end,
+		plates = {door_boost = function(...) boosts[#boosts + 1] = {...} return true end,
+			roshan_escape_pt = function() return vec(1, 1) end},
+	}
+	local fn = fragment("\t\tlocal exit_wp = waypoint(pos, through_pt)\n", "\t\tlocal ep = run.exit_push\n", env,
+		"\nreturn 'fell'\nend", "return function()\n")
+	assert(fn() == true and #boosts == 1, "no door mobility beside Roshan or under a push ban")
+	assert(env.route.mobility_at == 10.5, "door mobility not throttled on the route")
+	env.t_now = 10.2
+	fn()
+	assert(#boosts == 1, "negative: mobility retried inside its throttle")
+	local db = between("function plates.door_boost(", "function plates.escort_live(")
+	assert(db:find("plates.door_through_pt(hero, goal, run.exit_route and run.exit_route.step or 0)", 1, true), "door boost ignores the route step")
+end)
+
+local function angles_env()
+	local H = {}
+	fragment("function H.line_radius(h,along)", "local function eval_one(", {H = H})
+	local D = {}
+	fragment("function D.lane_volley(h)", "local function build_candidates(", {D = D, HAZ = H})
+	return D
+end
+
+check("exit angles add on-axis door steps after a disk or beam cut", function()
+	local D = angles_env()
+	local pts = {}
+	local function add(x, y, b) pts[#pts + 1] = {x = x, y = y, b = b} end
+	local function axis()
+		local n = 0
+		for _, p in ipairs(pts) do if p.y == 0 and p.b == 200 then n = n + 1 end end
+		return n
+	end
+	D.exit_angles(add, 0, 0, 30, {roshan = true, r = 540}, {exit_flow = true, exit_x = 1000, exit_y = 0})
+	assert(axis() == 3, "no straight candidates toward the door: " .. axis())
+	pts = {}
+	D.exit_angles(add, 0, 0, 30, {roshan = true, r = 540}, {exit_flow = true, exit_x = 200, exit_y = 0})
+	assert(axis() == 1, "negative: steps beyond the door added")
+end)
+
+check("flame exit cuts use the cone width at the cut point", function()
+	local D = angles_env()
+	local pts = {}
+	local function add(x, y) pts[#pts + 1] = {x = x, y = y} end
+	local flame = {flame = true, x = -300, y = 0, ux = 1, uy = 0, w = 195, dist = 600}
+	flame.ew = flame.w + flame.dist * 0.4142
+	D.exit_angles(add, 0, 0, 30, flame, {exit_lane = true, exit_x = 2000, exit_y = 0})
+	local p = assert(pts[1], "no flame cut")
+	local half = flame.w + (flame.ew - flame.w) * (300 + p.x) / 600
+	assert(math.abs(math.abs(p.y) - (half + 78)) < 0.01, "flame cut inside the cone: " .. p.y)
+end)
+
+check("exit swarm caps dodges into a melee pack on the door line", function()
+	local risk = -400
+	local env = {strictly_safe = true, is_wheel = false, spray = false, ctx = {exit_swarm = true},
+		cx = 0, cy = 0, enemies = {}, def = {hp_frac = 0.4}, D = {melee_pressure = function() return risk end}}
+	local fn = fragment("\t\t\tif strictly_safe and not is_wheel and not spot_sz and (spray or (ctx and ctx.exit_swarm)) then",
+		"\t\t\tif enr_allies", env, "\nreturn sc, rank\nend", "return function()\nlocal sc, rank = 0, 3\n")
+	local sc, rank = fn()
+	assert(sc == -800 and rank == 2.86, "melee pack on the door line not capped")
+	risk = -100
+	sc, rank = fn()
+	assert(sc == 0 and rank == 3, "negative: light pressure capped")
+	env.ctx, risk = {}, -400
+	sc, rank = fn()
+	assert(sc == 0 and rank == 3, "negative: cap without swarm or spray")
+	assert(src:find("local spray = D.lane_volley(q.primary) and not (spot_sz or is_wheel or has_wheels or q.outside_safe or def.tethered or tether_anchor)", 1, true), "spray missing")
+end)
+
+check("Lich pull handling follows exit_run and exit_lane, not any open door", function()
+	local HAZ = {lich_pull = function() return {x = 0, y = 0}, 1 end}
+	local pull_of = fragment("\tlocal pull, pull_in = HAZ.lich_pull(t)\n", "\tlocal w_lag", {HAZ = HAZ}, "\nreturn pull\nend", "return function(t, ctx)\n")
+	assert(pull_of(1, {exit_x = 5}) ~= nil, "a far door drops the Lich pull")
+	assert(pull_of(1, {exit_run = true}) == nil, "negative: exit run keeps the Lich pull")
+	local D = {}
+	fragment("function D.lich_step(hero, p, def, ctx, filter)", "\tlocal dx, dy = p.x - src.x", {D = D, HAZ = HAZ}, "\treturn 'step'\nend")
+	local def = {gt = 1, bkb_rem = 0}
+	assert(D.lich_step("h", vec(0, 0), def, {exit_x = 5, rush_door = true}) == "step", "a far door skips the Lich pre-step")
+	assert(D.lich_step("h", vec(0, 0), def, {exit_lane = true}) == false and D.lich_step("h", vec(0, 0), def, {exit_run = true}) == false,
+		"negative: exit lane still pre-steps")
+	assert(src:find('q.primary.layer == "cast" and not (ctx and (ctx.manual_play or ctx.exit_run or ctx.rush_door)) then', 1, true),
+		"Chain Frost sidestep still keyed on exit_x")
+end)
+
+check("exit goal keeps the locked arrow goal and the last exit goal", function()
+	local G = vec(3000, 0)
+	local env = {want_exit = true, run = {exit_route = {arrow = true, goal = G}}, exit_spot = function() return vec(100, 0) end, hint_spot = function() end}
+	local fn = fragment("\tlocal exit_goal = want_exit and (", "\tif want_exit and exit_goal then", env, "\nreturn exit_goal\nend", "return function()\n")
+	assert(fn() == G, "lost arrow jumps to the scanned spot")
+	env.run, env.exit_spot = {last_exit_goal = G}, function() end
+	assert(fn() == G, "no spot drops the exit goal")
+	env.run, env.exit_spot = {exit_route = {goal = G}}, function() return vec(100, 0) end
+	assert(fn().x == 100, "negative: unlocked route beats the scan")
+end)
+
+check("pre-open gate lane feeds the dodger door, lane and swarm", function()
+	local lane = {room = "r", t = 10, door = vec(1000, 0), via = vec(300, 200), until_t = 12, final = true, swarm = true}
+	local env = {run = {encounter = "r", gate_lane = lane}, Entity = {GetAbsOrigin = function() return vec(0, 0) end},
+		hp_frac = function() return 0.9 end, plates = {}}
+	fragment("local function next_exit_turn(", "function plates.follow_exit_bend(", env)
+	local ctx = {}
+	env.plates.exit_dodge_ctx(ctx, "hero", lane.door, nil, 10.5)
+	assert(ctx.exit_flow and ctx.exit_lane and ctx.exit_swarm and ctx.exit_x == 300 and ctx.exit_y == 200, "pre-open approach not fed")
+	assert(not ctx.exit_run and not ctx.rush_door, "negative: closed gate treated as the run")
+	env.plates.exit_dodge_ctx(ctx, "hero", lane.door, nil, 12.5)
+	assert(not ctx.exit_lane and not ctx.exit_flow, "negative: expired lane kept")
+	local calls = {}
+	local uenv = {dctx = {}, hero = "hero", t = 11, backstage_open = no, ui = {objectives = {Get = yes}},
+		run = {gate_lane = lane}, wants = function(k) return k == "Survive" end, carrying_crystal = no,
+		plates = {exit_approach = function() return lane end, exit_dodge_ctx = function(...) calls[#calls + 1] = {...} end}}
+	fragment("\t\t\tlocal door = (run.backstage_since", "\t\t\tlocal an, sw = run.anim, run.swing", uenv)
+	assert(calls[1][3] == lane.door, "brain drops the pre-open door")
+	uenv.run.in_airlock = true
+	fragment("\t\t\tlocal door = (run.backstage_since", "\t\t\tlocal an, sw = run.anim, run.swing", uenv)
+	assert(calls[2][3] == nil, "negative: airlock keeps the gate lane door")
+	assert(src:find("run.gate_lane = not greedy_stay and left < travel + buf", 1, true), "flood does not record the gate lane")
+	assert(src:find("run.exit_commit_until, run.to_exit_lock, run.hold_override, run.gate_lane = nil, nil, nil, nil", 1, true),
+		"free wave keeps the gate lane")
+end)
+
+check("exit route follows the corridor bend in bonus rooms, brawls and spotlights", function()
+	local R, hold = {}, {}
+	local env = {run = {exit_route = R, hold = hold, in_airlock = true, encounter = "bonus_tight_rope"}, fight = {brawl = true},
+		spot = {active = true}, shared = {dc_spotlight_active = true}, ui = {ported_extra = {Get = no}}, plates = {}}
+	fragment("function plates.exit_bend(owner, pos, goal, t)", "\tlocal r = owner.bend", env, "\treturn 'bend'\nend")
+	assert(env.plates.exit_bend(R, vec(0, 0), vec(1000, 0), 1) == "bend", "exit route bend gated off")
+	assert(env.plates.exit_bend(hold, vec(0, 0), vec(1000, 0), 1) == nil, "negative: survival bend ignores its gates")
+	assert(env.plates.exit_bend(R, vec(0, 0), vec(300, 0), 1) == nil, "negative: close door still bends")
+end)
+
+local function path_env(o)
+	local env = {
+		now = function() return 5 end, run = {backstage_since = o.exiting and 1 or nil, last_exit_goal = o.last},
+		plates = {route_scale = function() return 0 end, path_hits_walls = no},
+		GridNav = {BuildPath = function(_, g) return o.paths(g) end},
+		snap_goal_traversable = function(_, g) return g end,
+	}
+	return fragment("local function ensure_path(pos, goal, force, slot)", "\tlocal hot = false", env, "\nreturn native_ok\nend\nreturn ensure_path")
+end
+
+check("backstage engine paths accept a short arch tail and retry the last exit goal", function()
+	local goal = vec(700, 0)
+	local short = function() return {vec(30, 0), vec(60, 0)} end
+	assert(path_env({exiting = true, paths = short})(vec(0, 0), goal, true), "short engine path rejected on the exit run")
+	assert(not path_env({paths = short})(vec(0, 0), goal, true), "negative: normal rooms accept a short engine path")
+	local arch = vec(650, 0)
+	local retry = function(g) if g == arch then return {vec(300, 0), vec(640, 0)} end return {} end
+	assert(path_env({exiting = true, last = arch, paths = retry})(vec(0, 0), goal, true), "no retry toward the last exit goal")
+end)
+
+check("open-room exit bias is not doubled for a Roshan primary", function()
+	local env = {ctx = {exit_x = 0, exit_y = 0}, is_wheel = false, hx = 1000, hy = 0, cx = 500, cy = 0, q = {primary = {roshan = true}}}
+	local fn = fragment("\t\t\tif ctx and ctx.exit_x and ctx.exit_y and not is_wheel then", "\t\t\tif kiting and kx", env,
+		"\nreturn sc\nend", "return function()\nlocal sc, rank = 0, 3\n")
+	assert(fn() == 600, "Roshan primary doubles the far-door bias: " .. fn())
+	env.cx = 900
+	assert(math.abs(fn() - 220) < 1e-9, "negative: small gain scaled")
+end)
+
+check("Roshan within 560 always gets a steer beside a short leg", function()
+	local env = {GridNav = {IsTraversable = yes}, shared = {blocked_at = no}, plates = {tree_blocked_pt = no}, Vector = Vector, run = {}}
+	local fn = fragment("\tlocal function open_xy(x, y)", "\tif not need_steer then", env, "\nreturn need_steer\nend",
+		"return function(pos, goal, rpos)\nlocal rdist, z = (rpos - pos):Length2D(), 0\n")
+	assert(fn(vec(0, 0), vec(300, 0), vec(100, 500)) == true, "Roshan beside a short leg skipped")
+	assert(fn(vec(0, 0), vec(300, 0), vec(-500, 0)) == nil, "negative: Roshan behind with an open lane still steers")
+end)
+
+check("room changes drop the previous door goal and route", function()
+	local _, n = src:gsub("run%.last_exit_goal, run%.exit_route, run%.door_side_t = nil, nil, nil", "")
+	assert(n >= 3, "stale exit goal survives room changes: " .. n)
+	assert(src:find("run.exit_route, run.finale_commit_until, run.last_exit_goal = nil, nil, nil", 1, true), "closed gate keeps the last exit goal")
+end)
+
+check("no dead exit_reach clause or never-set lane flags", function()
+	local sd = dodge_fn()
+	local reach = {sh = "circle", t = 3, dt = "magic", precaution = true, pulverize = true}
+	assert(select(2, sd(reach, 0.3, DEF, 3, false, 1, {exit_run = true})) ~= "exit_reach", "exit_reach claims producers that do not exist")
+	assert(not src:find("h.bubble_lane or h.ranged_shot", 1, true), "lane_volley keeps never-set flags")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("r420 exit OK")

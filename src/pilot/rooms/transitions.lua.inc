@@ -94,6 +94,7 @@ local function read_hud()
 		run.boss_samples, run.boss_hopeless, run.survive_boss = nil, nil, nil
 		run.stage_teleported = false
 		run.airlock, run.arrow, run.exit_cache, run.exit_last = nil, nil, nil, nil
+		run.last_exit_goal, run.exit_route, run.door_side_t = nil, nil, nil
 		run.exit_min_dist, run.finale_commit_until = nil, nil
 		run.wall_cells, run.wall_version = nil, (run.wall_version or 0) + 1
 		run.path, run.progress, run.spot, run.last_move = nil, nil, nil, nil
@@ -147,6 +148,7 @@ local function read_hud()
 		run.loot_crate_skip, run.quest_chest_retry = nil, nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_skip, run.pickup_meta = nil, {}, {}, nil
 		run.airlock, run.arrow, run.exit_cache, run.exit_last = nil, nil, nil, nil
+		run.last_exit_goal, run.exit_route, run.door_side_t = nil, nil, nil
 		run.hold, run.hold_override, run.safe = nil, nil, nil
 		run.plate_try, run.plate_spot, run.plate_arrived, run.plate_direct_until, run.plate_lock_until = 0, nil, nil, nil, nil
 		run.wall_cells, run.wall_version = nil, (run.wall_version or 0) + 1
