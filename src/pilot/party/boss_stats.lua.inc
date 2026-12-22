@@ -2,7 +2,6 @@ local function finalize_boss_stats(killed, closing)
 	local bc = match.boss_cur
 	if not bc then return end
 	match.boss_cur = nil
-	shared.boss_hazards = nil
 	local dur = math.max(0, os.clock() - (bc.start_t or os.clock()))
 	local game_ok, game_t
 	if not closing and GameRules then game_ok, game_t = pcall(GameRules.GetGameTime) end
@@ -32,10 +31,10 @@ local function finalize_boss_stats(killed, closing)
 		boss_resume_ms = bc.resume_count and math.floor(bc.resume_total*1000/bc.resume_count+0.5) or nil,
 		hurt_events = bc.hurt_events or 0,
 		metrics_version = 2,
-		hazard_detected = bc.hazards.detected,
-		hazard_missed = bc.hazards.missed,
-		hazard_late = bc.hazards.late,
-		hazard_ambiguous = bc.hazards.ambiguous,
+		hazard_detected = 0,
+		hazard_missed = 0,
+		hazard_late = 0,
+		hazard_ambiguous = 0,
 		coboss = bc.coboss,
 		boss_dmg_taken = math.floor(bc.dmg_taken or 0),
 	}
@@ -48,8 +47,6 @@ local function finalize_boss_stats(killed, closing)
 		rec.boss_kill_sec, rec.boss_dps_uptime_pct, rec.boss_dodge_pct, rec.boss_dodge_count,
 		rec.boss_move_pct, rec.boss_dmg_dealt, rec.boss_dmg_taken
 	)
-	line = line .. string.format(" | threats=%d missed=%d late=%d ambiguous=%d",
-		rec.hazard_detected,rec.hazard_missed,rec.hazard_late,rec.hazard_ambiguous)
 	line = line .. string.format(" | boss_hits=%d adds=%d total=%d hit_pct=%s resume_ms=%s n=%d hurt_events=%d",
 		rec.boss_hit_count,rec.add_dmg_dealt,rec.encounter_dmg_dealt,tostring(rec.boss_hit_pct or "-"),
 		tostring(rec.boss_resume_ms or "-"),rec.boss_resume_count,rec.hurt_events)
@@ -104,8 +101,6 @@ local function boss_stats_tick(hero, t)
 			dmg_taken = 0,
 		}
 		match.boss_cur = bc
-		bc.hazards={detected=0,missed=0,late=0,ambiguous=0}
-		shared.boss_hazards=bc.hazards
 	end
 	bc.last_seen_t = t
 	if bc.raw_name~=bname then bc.coboss=short_bn end

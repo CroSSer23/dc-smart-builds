@@ -209,7 +209,6 @@ local function reset_match()
 	match.death_log = {}
 	match.team_auras = {}
 	match.boss_cur = nil
-	shared.boss_hazards = nil
 	match.boss_stats = {}
 	match.next_boss_tick = 0
 	shared.tg_safe_leave = nil

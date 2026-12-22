@@ -114,4 +114,15 @@ check("the dodger key follows a rebuilt client menu", function()
 	assert(dodger() == nil, "removed switch still used")
 end)
 
+check("the boss log line has no counters that nothing measures", function()
+	local lines = {}
+	local match = {boss_stats = {}, boss_cur = {short_name = "cog", start_t = 0, hazards = {detected = 0, missed = 0, late = 0, ambiguous = 0}}}
+	local finalize = fragment("local function finalize_boss_stats(killed, closing)", "local function boss_stats_tick(hero, t)",
+		{match = match, shared = {}, os = {clock = function() return 10 end}, Log = {Write = function(s) lines[#lines + 1] = s end}}, "\nreturn finalize_boss_stats")
+	finalize(true, true)
+	assert(#lines == 1 and lines[1]:find("boss_hits=0", 1, true) and not lines[1]:find("threats=", 1, true), lines[1])
+	local rec = match.boss_stats[1]
+	for _, k in ipairs({"hazard_detected", "hazard_missed", "hazard_late", "hazard_ambiguous"}) do assert(rec[k] == 0, k .. " left the report") end
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
