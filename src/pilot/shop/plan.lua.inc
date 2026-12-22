@@ -1,3 +1,28 @@
+function B.finish_value(o, net, money, lambda)
+	if not (o.item and o.cost and net and net > 0) or o.defer or o.order or (o.kind and o.kind ~= "craft" and o.kind ~= "offer")
+		or not (o.kind == "craft" or o.is_upgrade or o.is_boots_upgrade) then return nil end
+	local need = math.max(o.cost, o.parts_sum or 0)
+	if need > money or (o.kind ~= "craft" and need <= 0) or B.purchase_block(o.item) or (o.parts and not B.all_parts_buyable(o)) then return nil end
+	return net + (lambda or 0) * o.cost
+end
+
+function B.compare_finish(best, net, finish, value, money, lambda, ctx)
+	if not (best and finish and value and best.cost) or best == finish then return best end
+	local need = math.max(finish.cost, finish.parts_sum or 0)
+	local paid = (net or 0) + (lambda or 0) * best.cost
+	if best.kind == "scroll" then
+		return (best.cost + need <= money or finish.pinned or value >= paid) and finish or best
+	end
+	local relic = best.item and best.item:match("^item_dark_carnival_relic_(.+)$")
+	local core = ctx.six and ctx.six.core
+	if not (relic and core) or best.tag == "ach_souvenir" or best.pinned or best.is_ach_relic or finish.aug_fit == "curse"
+		or best.cost + need <= money then return best end
+	local rank = B.bp_souv(relic)
+	if finish.pinned or B.wanted(finish.item) or ctx.finish == finish.item
+		or ((core[finish.item] or finish.is_core) and value >= paid * (rank == 1 and 1.15 or rank and 0.90 or 0.70)) then return finish end
+	return best
+end
+
 local function plan_shop(options, money, inventory, prof)
 	local function copy_state(t)
 		local copy = {}
@@ -80,7 +105,7 @@ local function plan_shop(options, money, inventory, prof)
 		if g and g > 0 and o.kind ~= "life" then
 			g = g * B.shop_adjust(ctx, have, o, st, prof, shop.view, rep)
 		end
-		if g and g > 0 and o.item and o.kind ~= "affix" and o.kind ~= "life" then
+		if g and g > 0 and o.item and o.kind ~= "affix" and o.kind ~= "life" and not (ctx.six and ctx.six.flexible) then
 			local iname = o.item
 			if plan_set[iname] then
 				g = g * 1.18
@@ -99,22 +124,26 @@ local function plan_shop(options, money, inventory, prof)
 		o.order, o.replaced_then = nil, nil
 		score(o)
 	end
+	local reserve = B.finish_reserve(ctx, options, money, final_s)
 	local synth = {}
 	local part_slots_free = ((state and state.free) or 0) + ((state and state.bp_free) or 0)
 	for _, o in ipairs(options) do
-		if o.kind == nil and o.parts and o.slot ~= nil and (o.cost or 0) > money and part_slots_free > 0 then
+		if o.kind == nil and o.parts and o.slot ~= nil and (o.cost or 0) > money and part_slots_free > 0
+			and B.partial_useful(ctx, o, money, final_s) then
+			local mask = (state.free or 0) > 0 and B.late_mask(ctx, o, money, state.counts)
 			local boots_step = not final_s and B.boot_step(ctx, o, state.counts)
-			local want = o.pinned or o.is_core or boots_step
+			local want = mask or o.pinned or o.is_core or boots_step or (ctx.strat and B.plan_rank(ctx, o) > 0)
 				or (o.is_upgrade and (o.mult or 0) >= 0.85)
 				or (o.mult or 0) >= 0.90
 				or (final_s and (o.mult or 0) >= 0.78 and (o.gain or 0) > 0)
-			if want and o.gain > 0 and o.aug_fit ~= "curse" and not B.NEVER_BUY[o.item] and B.allow_partial_aura(o, money) then
-				local part = B.next_unowned_part and B.next_unowned_part(o, nil, money) or nil
+			if want and (mask or o.gain > 0) and o.aug_fit ~= "curse" and not B.NEVER_BUY[o.item] and B.allow_partial_aura(o, money) then
+				local budget = boots_step and reserve and reserve.craft and money - reserve.amount or money
+				local part = mask or B.next_unowned_part and B.next_unowned_part(o, nil, budget) or nil
 				if boots_step and part and B.part_priority(part) < 0 then part = nil end
 				local _, owned = B.card_part_counts(o)
 				if part and not part.recipe and not B.NEVER_BUY[part.item] and (part.price or 0) > 0 and part.price <= money
-					and B.can_start_part(o, part, owned, B.owned_cap_count(state), B.max_items_cap(), part_slots_free,
-						money, math.max(o.cost or 0, o.parts_sum or 0), o.pinned and o.item, final_s) then
+					and (mask or B.can_start_part(o, part, owned, B.owned_cap_count(state), B.max_items_cap(), part_slots_free,
+						money, math.max(o.cost or 0, o.parts_sum or 0), o.pinned and o.item, final_s)) then
 					local unowned_non_recipe = 0
 					for _, p in ipairs(o.parts) do
 						if not p.owned and not p.recipe then unowned_non_recipe = unowned_non_recipe + 1 end
@@ -130,10 +159,12 @@ local function plan_shop(options, money, inventory, prof)
 					if boots_step and part.price <= B.item_cost(part.item, 0) * 1.65 then
 						pw = math.max(pw, part.price + 300)
 					end
+					if mask then pw = math.max(pw, part.price + 450) end
 					local pin = part.item or ("row:" .. tostring(part.index))
 					local ptag = string.format("шаг->%s:%s",
 						tostring(o.item):gsub("^item_", ""), tostring(pin):gsub("^item_", ""))
-					local popt = { kind = "part", item = o.item, slot = o.slot, parts = o.parts,
+					local popt = { kind = "part", item = o.item, slot = o.slot, parts = mask and {part} or o.parts,
+						is_ach_relic = o.is_ach_relic, is_ach_relic_part = o.is_ach_relic_part,
 						cost = part.price, tag = ptag, mult = o.mult, is_core = o.is_core,
 						is_upgrade = true, is_save_step = true, pinned = o.pinned,
 						parent_cost = o.cost, parent_item = o.item, part_item = part.item }
@@ -176,19 +207,23 @@ local function plan_shop(options, money, inventory, prof)
 		local cap_sv = B.max_items_cap()
 		for _, o in ipairs(options) do
 			local ach_r_sv = ACH.is_target_relic(o.item) and o.aug_fit ~= "curse" and B.count_owned(o.item) == 0
-			local high_prio = o.is_core or (o.is_upgrade and (o.mult or 0) >= 0.95) or ((o.mult or 0) >= 1.15 and o.parts) or ach_r_sv
+			local rank_sv = ctx.strat and B.plan_rank(ctx, o) or 0
+			local high_prio = rank_sv > 0 or o.is_core or (o.is_upgrade and (o.mult or 0) >= 0.95) or ((o.mult or 0) >= 1.15 and o.parts) or ach_r_sv
 			if final_s then high_prio = (o.pinned == true) end
 			local allowed_sv = ((cur_cap_sv < cap_sv) or o.is_upgrade or (not B.is_cap_item(o.item))) or (final_s and o.pinned) or ach_r_sv
-			if allowed_sv and high_prio and not TOOL_GOLD[o.item] and o.kind ~= "craft" and o.item and o.cost and o.cost > money and o.gain and o.gain > lambda * o.cost and o.aug_fit ~= "curse" then
+			if allowed_sv and high_prio and not TOOL_GOLD[o.item] and o.kind ~= "craft" and o.item and o.cost and o.cost > money and o.gain and o.gain > lambda * o.cost and o.aug_fit ~= "curse"
+				and (not ctx.strat or B.save_ok(o, ctx, money)) then
 				local min_frac = o.parts and 0.30 or 0.58
 				if money >= o.cost * min_frac or (o.cost - money) <= 2000 or o.pinned then
 					local sn = (o.gain - lambda * o.cost) + (o.pinned and 300 or 0) + (o.is_core and 430 or 0) + (o.is_upgrade and 350 or 0)
+						+ rank_sv * 110 - (ctx.strat and B.save_delay(o, ctx, money) or 0)
 					if not save_target or sn > save_net then save_target, save_net = o, sn end
 				end
 			end
 		end
 	end
 	if save_target and ctx.strat and not B.save_ok(save_target, ctx, money) then save_target = nil end
+	if reserve and reserve.price > money then save_target = reserve.offer end
 	shop.save_target = save_target
 
 	local picked, invalid, life = {}, {}, nil
@@ -218,13 +253,14 @@ local function plan_shop(options, money, inventory, prof)
 		local urgent = priority and B.life_urgent(life)
 		state.money = money
 		local lam = eff_lambda(money, state)
-		local best, best_net
+		local best, best_net, ready, recipe, finish, finish_value
 		for _, o in ipairs(options) do
 			if o.kind ~= "life" and not invalid[o] and not o.order and o.cost and (o.cost > 0 or (o.kind == "craft" and o.cost == 0)) and o.cost <= money then
 				if #picked > 0 then score(o) end
 				local blocked_by_save = save_target and TOOL_GOLD[o.item] ~= nil
 				local same_save_step = o.is_save_step and save_target and o.parent_item == save_target.item
-				if save_target and o.kind ~= "life" and o.kind ~= "craft" and not same_save_step then
+				if save_target and o.kind ~= "life" and o.kind ~= "craft" and not same_save_step
+					and (save_target.kind == "craft" or B.meta_grade(ctx, o) == 0) then
 					if save_target.kind == "craft" then
 						local keep_need = save_target.cost * 0.85
 						if (money - o.cost) < keep_need and not (o.item == "item_aghanims_shard" and money >= o.cost + save_target.cost * 0.5) then
@@ -246,8 +282,14 @@ local function plan_shop(options, money, inventory, prof)
 						end
 					end
 				end
-				if not blocked_by_save then
+				if not blocked_by_save and B.spend_allowed(ctx, o, money, nil, state.counts) then
 					local net = quality_ok(o) and (o.gain - lam * o.cost) or -9999
+					if net > 0 and not urgent and B.meta_grade(ctx, o) == 2 and o.aug_fit ~= "curse" then
+						if o.kind == "craft" and (not recipe or net > recipe.net) then recipe = o end
+						if not ready or net > ready.net then ready = o end
+					end
+					local value = ctx.strat and not urgent and B.finish_value(o, net, money, lam)
+					if value and (not finish or value > finish_value) then finish, finish_value = o, value end
 					if net > 0 and not urgent and (not best or net > best_net) then
 						best, best_net = o, net
 					end
@@ -255,7 +297,16 @@ local function plan_shop(options, money, inventory, prof)
 				end
 			end
 		end
-		if best and best.kind == nil and #picked == 0 and ctx.strat then best = B.best_pair(options, best, best_net, money, state, eff_lambda, copy_state, score, invalid) end
+		ready = recipe or ready
+		if best and ready and not best.is_ach_relic and not best.is_ach_relic_part and best.tag ~= "ach_souvenir" and not B.wanted(best.item) then
+			best, best_net = ready, ready.net
+		end
+		local initial = best
+		best = B.compare_finish(best, best_net, finish, finish_value, money, lam, ctx)
+		if best and best == initial and best.kind == nil and #picked == 0 and ctx.strat then
+			local pair = B.best_pair(options, best, best_net, money, state, eff_lambda, copy_state, score, invalid)
+			if not ready or B.meta_grade(ctx, pair) == 2 then best = pair end
+		end
 		if not best and urgent then best = life end
 		if not best then break end
 		commit(best)

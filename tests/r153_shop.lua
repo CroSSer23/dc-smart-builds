@@ -71,7 +71,7 @@ case("pinned or started fallback purchase honours defer", function()
 		pick_key = function(o) return o.item .. ":" .. o.slot end,
 		B = {NEVER_BUY = {}, excluded = no, count_owned = zero, effective_owned_parts = zero, owned_pair_upgrade = none,
 			cap_allows = yes, all_parts_buyable = yes, slots_can_fit = yes, owned_cap_count = zero, max_items_cap = function() return 6 end,
-			plan_allows = yes, purchase_block = no, route_blocked = no}
+			plan_allows = yes, purchase_block = no, route_blocked = no, already_owned = no, spend_allowed = yes, meta_grade = zero}
 	}
 	local run = function() env.pick = nil fragment("\tif not pick then\n\t\tlocal best_pin, best_pm", "\n\tlocal last_life = want_max_life", env) return env.pick end
 	env.B.card_part_counts = fragment("function B.card_part_counts(", "function B.send_lock_item(", {B = {}}, "return B.card_part_counts")
@@ -89,6 +89,7 @@ case("partial craft honours defer", function()
 	local B = {free_total_slots = function() return 3 end, max_items_cap = function() return 6 end, owned_cap_count = function() return 2 end,
 		is_final_shop = no, count_owned = zero, excluded = no, item_cost = function(_, c) return c end, NEVER_BUY = {},
 		is_cap_item = yes, is_raw_component = no, part_priority = zero,
+		plan_allows = yes, already_owned = no, partial_useful = yes, spend_allowed = yes,
 		next_unowned_part = function(o) for _, p in ipairs(o.parts) do if not p.owned then return p end end end}
 	B.card_part_counts = fragment("function B.card_part_counts(", "function B.send_lock_item(", {B = {}}, "return B.card_part_counts")
 	fragment("function B.can_start_part(", "function B.slot_aug_worth(", {B = B, shop = shop, buyer = {skip = {}, crafted_items = {}}, ITEM_DATA = {}})

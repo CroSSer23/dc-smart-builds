@@ -1,5 +1,5 @@
 function B.already_owned(o)
-	return B.count_owned(o.item) > 0
+	return B.count_owned(o.item) > 0 and not B.needs_copy(shop.strategy, o.item, shop.counts)
 end
 
 function B.free_search_ok(sp, st, can_socket, search_build)

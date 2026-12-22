@@ -128,7 +128,7 @@ function B.pick_partial_craft(money)
 	local active_started, active_next_need = nil, 0
 	if not final_s then
 		for _, o in ipairs(shop.offers or {}) do
-			if o.item and o.parts and B.count_owned(o.item) == 0 then
+			if o.item and not o.defer and o.parts and B.plan_allows(shop.strategy, o) and not B.already_owned(o) then
 				local _, or_n, miss_n = B.card_part_counts(o)
 				local is_st = (or_n > 0) or (buyer.crafted_items ~= nil and buyer.crafted_items[o.item] == true)
 				local is_tgt = st_item ~= nil and o.item == st_item and (o.pinned or o.is_core or B.plan_index(o.item) ~= nil)
@@ -147,7 +147,8 @@ function B.pick_partial_craft(money)
 	local best_offer, best_part, best_score
 	for _, o in ipairs(shop.offers or {}) do
 		local k = (o.item or "?") .. ":" .. tostring(o.slot or 0)
-		if not o.defer and o.parts and #o.parts >= 2 and o.slot ~= nil and not buyer.skip[k] and not B.excluded(o.item) and B.count_owned(o.item) == 0 then
+		if not o.defer and o.parts and #o.parts >= 2 and o.slot ~= nil and not buyer.skip[k] and not B.excluded(o.item) and not B.already_owned(o)
+			and B.partial_useful(shop.strategy, o, money, final_s) then
 			local owned_n, owned_real, _, non_rec_miss = B.card_part_counts(o)
 			local is_curse_noncore = (o.aug_fit == "curse") and not o.is_core
 			local is_save_card = (st_item ~= nil and o.item == st_item) or (active_started ~= nil and o.item == active_started.item)
@@ -178,7 +179,8 @@ function B.pick_partial_craft(money)
 				local slot_ok = (non_rec_miss == 1 and owned_n > 0) or (free_tot >= 2)
 				if slot_ok then
 					local pt = B.next_unowned_part(o, nil, money)
-					if pt and not pt.recipe and (pt.price or 0) > 0 and (pt.price or 0) <= money and not B.excluded(pt.item) and not B.NEVER_BUY[pt.item] then
+					if pt and not pt.recipe and (pt.price or 0) > 0 and (pt.price or 0) <= money and not B.excluded(pt.item) and not B.NEVER_BUY[pt.item]
+						and B.spend_allowed(shop.strategy, o, money, pt.price) then
 						local pk = k .. ":p" .. tostring(pt.index)
 						if not buyer.skip[pk] and B.can_start_part(o, pt, owned_real, cur_cap, cap, free_tot, money, need_all, st_item, final_s) then
 							local sc = (is_save_card and 2600 or 0)

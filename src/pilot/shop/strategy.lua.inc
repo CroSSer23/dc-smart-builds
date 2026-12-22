@@ -75,9 +75,15 @@ function B.save_ok(o, c, cash)
 	local visits = math.ceil(math.max(0, (o.cost or 0) - cash) / c.income)
 	if visits > math.min(3, 13 - c.round) then return false end
 	if visits > 1 and not o.is_upgrade and (c.pre_boss or c.hurt or c.round <= 3) then
-		return c.six ~= nil and c.six.by[o.item] ~= nil
+		return (c.six ~= nil and c.six.by[o.item] ~= nil) or B.trident_part(c, o) ~= nil or B.wind_step(c, o) or B.prism_step(c, o)
+			or (visits <= 2 and B.priority_part(c, o) ~= nil)
 	end
 	return true
+end
+
+function B.save_delay(o, c, cash)
+	local gap = math.max(0, (o.cost or 0) - cash)
+	return gap * (c.pre_boss and 0.55 or 0.30) + math.max(0, math.ceil(gap / (c.income or 1800)) - 1) * 380
 end
 
 function B.late_fill(id, c, prof, st, cost)
@@ -191,13 +197,13 @@ function B.wanted_list()
 end
 
 function B.strat_can_drain(c, physical)
-	if not (c.attack or physical) or c.spike or (c.share and c.share < 0.24) or (c.uptime and c.uptime < 0.20) then return false end
+	if not (c.attack or physical) or c.spike or c.gem or (c.share and c.share < 0.24) or (c.uptime and c.uptime < 0.20) then return false end
 	return not c.aps or c.aps == 0 or c.aps >= 0.65
 end
 
 function B.strat_unsupported(id, c)
 	local S = B.STRAT
-	if not c.attack or not S.mana_branch[id] or c.plan[id] then return false end
+	if not c.attack or not S.mana_branch[id] or c.plan[id] or (c.six and c.six.flexible and c.six.meta[id]) then return false end
 	local path = B.path_step(c.view, id)
 	for _, parent in ipairs(S.mana_parents[id] or {}) do
 		if c.plan[parent] then return false end

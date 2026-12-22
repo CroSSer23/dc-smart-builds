@@ -44,7 +44,8 @@ function B.trident_part(c, o, counts)
 	if not (p and p.flexible and p.meta and (p.meta.item_dc_trident == 2 or p.by.item_dc_trident))
 		or o.aug_fit == "curse" or B.purchase_block("item_dc_trident") then return end
 	counts = counts or p.counts
-	if B.same_count(counts, "item_dc_trident") > 0 or B.same_count(counts, id) > 0 or B.has_finished_parent_of(id, counts) then return end
+	if B.same_count(counts, "item_dc_trident") > 0 or B.same_count(counts, id) > 0
+		or (B.has_finished_parent_of(id, counts) and not B.brine_kaya(p, id, counts)) then return end
 	local need, missing = false, 0
 	for _, key in ipairs(B.recipe_parts("item_dc_trident", counts)) do
 		if not key:find("^item_recipe_") and B.same_count(counts, key) == 0 then
@@ -122,6 +123,58 @@ function B.plan_covered(c, o, counts)
 		if n > 0 and B.is_part_of(id, key) then return true end
 	end
 	return false
+end
+
+function B.brine_kaya(p, id, counts)
+	return id == "item_kaya" and p ~= nil and p.parents ~= nil and p.parents[id] ~= nil and p.parents[id].item_wand_of_the_brine == true
+		and B.same_count(counts, "item_wand_of_the_brine") == 0 and B.open_component(p, id, counts)
+end
+
+function B.flexible_covered(c, o, counts)
+	if B.plan_covered(c, o, counts) then return true end
+	local p = c and c.six
+	if not (p and p.flexible) then return false end
+	counts = counts or p.counts
+	for _, id in ipairs({o.item or false, o.part_item or false}) do
+		if id and B.sword_redundant(id, counts) and not B.brine_kaya(p, id, counts) then return true end
+	end
+	return false
+end
+
+function B.late_mask(c, o, money, counts)
+	local p = c and c.six
+	if o.item ~= "item_satanic" or not (p and p.flexible and p.meta.item_satanic == 2) or (c.round or 0) < 12
+		or B.sustain_conflict(p, o.item, counts or p.counts) or B.excluded("item_lifesteal") or B.purchase_block(o.item) or B.excluded(o.item) then return nil end
+	counts = counts or p.counts
+	if B.same_count(counts, "item_lifesteal") > 0 or B.same_count(counts, o.item) > 0 then return nil end
+	for _, part in ipairs(o.parts or {}) do
+		if part.item == "item_lifesteal" and not part.owned and not part.recipe and not part.disabled
+			and (part.price or 0) > 0 and part.price <= money and part.price <= 1250 then
+			for _, aug in ipairs(part.augments or {}) do
+				if (aug.rarity or 0) < 0 then return nil end
+			end
+			return B.next_unowned_part({item = o.item, parts = {part}}, nil, money)
+		end
+	end
+end
+
+function B.partial_useful(c, o, money, final_s)
+	local p = c and c.six
+	if not (p and p.flexible) or B.keep_pin(o) or B.wanted(o.item) or o.is_ach_relic or o.is_ach_relic_part then return true end
+	if B.late_mask(c, o, money) then return true end
+	local cost = math.max(o.parent_cost or o.cost or 0, o.parts_sum or 0)
+	if cost <= money then return true end
+	if final_s or cost > money + math.max(0, p.visits or 0) * (c.income or 1800) then return false end
+	return B.meta_grade(c, o) > 0
+end
+
+function B.wind_step(c, o, counts)
+	local p = c and c.six
+	if not o or o.item ~= "item_cyclone" or o.aug_fit == "curse"
+		or not (p and p.flexible and p.meta.item_wind_waker == 2 and p.required.item_cyclone) then return false end
+	counts = counts or p.counts
+	return B.same_count(counts, "item_cyclone") == 0 and B.same_count(counts, "item_wind_waker") == 0
+		and not B.purchase_block("item_wind_waker") and not B.purchase_block("item_cyclone")
 end
 
 function B.finish_reserve(c, options, money, final_s)

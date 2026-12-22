@@ -318,7 +318,7 @@ local function swap_env(o)
 	local buyer = {skip = {}, visit = 1}
 	local shop = {state = {free = 0}, counts = {}, offers = o.offers, specials = {crafts = o.crafts or {}, offers = o.lto or {}}, strategy = {}}
 	local B = {is_late_shop = no, max_items_cap = function() return 6 end, owned_cap_count = function() return 6 end, free_total_slots = zero,
-		plan_allows = yes, route_blocked = no, NEVER_BUY = {}, EARLY_JUNK = {}, count_owned = zero, target_relic = no,
+		plan_allows = yes, spend_allowed = yes, route_blocked = no, NEVER_BUY = {}, EARLY_JUNK = {}, count_owned = zero, target_relic = no,
 		owned_boot_branch = none, item_cost = function(id, price) return costs[id] or price end, purchase_block = no, excluded = no,
 		all_parts_buyable = yes, card_part_counts = function() return 0, 0, 1, 1 end, next_unowned_part = function(c) return c.parts[1] end,
 		AUG = {read_affix_manager = function() return {}, {}, o.counts, o.ids end}, game_mode = none,
@@ -483,7 +483,7 @@ end)
 check("send_purchase refuses route-blocked, plan-rejected, ally-aura and partial-aura picks before any click", function()
 	local sent, logs = {}, {}
 	local route, plan, block, partial = false, true, {}, true
-	local B = {plan_allows = function() return plan end, route_blocked = function() return route end,
+	local B = {plan_allows = function() return plan end, spend_allowed = yes, route_blocked = function() return route end,
 		purchase_block = function(name, refresh) assert(refresh == true, "purchase_block not refreshed") return block[name] end,
 		allow_partial_aura = function() return partial end, protect_part = yes,
 		wr_begin = function() end, wr_end = function() end, next_unowned_part = none, count_owned = zero,

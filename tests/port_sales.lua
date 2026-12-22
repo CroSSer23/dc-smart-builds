@@ -21,7 +21,7 @@ local B = {
 	read_grid = function() return {cells = {}} end,
 	owned_boot_branch = function() end, is_cap_item = yes, is_wrong_boot_sibling = no,
 	has_finished_parent_of = function() end, is_raw_component = yes,
-	plan_allows = yes, route_blocked = no, target_relic = no, purchase_block = no, plan_keep = no, is_late_shop = no,
+	plan_allows = yes, spend_allowed = yes, route_blocked = no, target_relic = no, purchase_block = no, plan_keep = no, is_late_shop = no,
 	next_unowned_part = function(o) return o.parts[1] end, game_mode = function() end,
 	AUG = {read_affix_manager = function() return {}, {}, {[17] = 0}, {} end}
 }

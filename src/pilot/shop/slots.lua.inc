@@ -241,15 +241,20 @@ function B.plan_gain(o, g, rep, c, state)
 		return -9999
 	end
 	local mult = 1
+	local flex = p.flexible
 	if row and not row.done then
 		local main = p.by[id] ~= nil and o.kind ~= "part"
-		mult = 1 + (main and 0.32 or 0.17) * (1 - 0.07 * row.index)
-		if row == p.next then mult = mult + 0.14 end
-		if row.paid > 0 and main then mult = mult + 0.06 end
+		mult = 1 + (main and (flex and 0.63 or 0.32) or (flex and 0.34 or 0.17)) * (1 - 0.07 * row.index)
+		if row == p.next then mult = mult + (flex and 0.28 or 0.14) end
+		if row.paid > 0 and main then mult = mult + (flex and 0.12 or 0.06) end
 		if c.spike and row.reason ~= "health" and row.reason ~= "dodge" then mult = 1 + (mult - 1) * 0.20 end
 		o.plan_reason = row.reason
-	elseif p.open and p.open[id] and not c.spike and not c.hurt then
+	elseif flex and B.meta_grade(c, o) == 2 then
+		mult, o.plan_reason = 1.48, "meta"
+	elseif p.open and p.open[id] and (flex or not c.spike and not c.hurt) then
 		mult, o.plan_reason = 1.20, "opening"
+	elseif flex and p.meta[id] == 1 and not B.is_raw_component(id) then
+		mult, o.plan_reason = 1.08, "meta_part"
 	elseif not o.is_upgrade and not o.pinned and not o.signature_aug and not B.wanted(id) and not c.spike and not c.hurt and not c.dry
 		and p.visits > 0 and B.is_cap_item(id) and not c.plan[id] then
 		mult = 0.86
@@ -293,7 +298,7 @@ function B.strategy_veto(o, c, state)
 	local S, eq = B.STRAT, c.eq
 	local price = o.cost or 0
 	local cost = B.item_cost(id, price)
-	if B.strat_unsupported(id, c) and not o.is_upgrade and not o.pinned then return "branch" end
+	if B.strat_unsupported(id, c) and not o.is_upgrade and not o.pinned and not B.trident_part(c, o, state.counts) then return "branch" end
 	local upgrade = o.is_upgrade and price <= cost * 0.60
 	local standout = o.aug_fit == "great" or (price <= cost * 0.65 and not o.is_upgrade)
 	local fit = c.plan[id] or c.need[id] or (c.six and c.six.by[id])
@@ -362,6 +367,34 @@ function B.strategy_bonus(o, g, rep, c, state, prof)
 	return gain + bonus
 end
 
+function B.route_floor(o, g, rep, c, state)
+	local p = c.six
+	local id, price = o.item, o.cost or 0
+	if not (p and p.flexible) or rep or g <= -5000 or not id or price <= 0 or price > (state.money or 0) or (state.free or 0) < 1
+		or o.is_ach_relic or o.is_ach_relic_part or o.aug_fit == "curse" or B.is_banned_item(id, c.view) then return nil end
+	local grade, counts, fair = p.meta[id], state.counts, B.item_cost(id, price)
+	if o.kind and not (o.kind == "offer" and (grade or B.wind_step(c, o, counts))) then return nil end
+	if B.needs_copy(c, id, counts) and g >= 0 then return math.min(fair, price) * 1.15, "upgrade" end
+	if B.same_count(counts, id) > 0 or (B.has_finished_parent_of(id, counts) and not B.open_component(p, id, counts)) then return nil end
+	local mult, slot = o.mult or 0, p.by[id]
+	if grade == 1 and p.open[id] and p.required[id] and state.free >= 3 and B.is_raw_component(id) and mult > 0 and price <= fair * 1.12 then
+		return price + 150, "opening"
+	end
+	if slot and not slot.done and mult >= 0.65 then
+		return math.min(price, fair) * (slot == p.next and 1.32 or 1.12), slot.reason
+	end
+	if id == "item_dc_quickening_charm" and B.same_count(counts, "item_pers") > 0 and price <= 900 and p.meta.item_dc_spell_prism == 2 then
+		return price + 700, "cooldown"
+	end
+	if B.wind_step(c, o, counts) and price <= fair * 1.25 then return price + 700, "wind_waker" end
+	if id == "item_cyclone" and price <= 3000 and c.round >= 10 then return price + 550, "dodge" end
+	if grade == 1 and p.visits > 0 and not c.spike and mult >= 0.85 and price <= fair * 1.12 then
+		if B.priority_part(c, o, counts) then return price + 180, "meta_part" end
+		if p.required[id] and state.free >= 2 and not B.is_raw_component(id) then return math.min(price, fair) * 1.12, "meta_part" end
+	end
+	return nil
+end
+
 function B.strategy_score(o, g, rep, c, state, prof)
 	if o.kind == "life" or g <= -9999 then return g end
 	o.defer, o.strategy, o.plan_reason = nil, nil, nil
@@ -374,7 +407,7 @@ function B.strategy_score(o, g, rep, c, state, prof)
 		o.defer = "covered"
 		return -9999
 	end
-	if B.plan_covered(c, o, state.counts) then
+	if B.flexible_covered(c, o, state.counts) then
 		o.defer = "covered_part"
 		return -9999
 	end
@@ -388,8 +421,14 @@ function B.strategy_score(o, g, rep, c, state, prof)
 			o.defer = veto
 			return -9999
 		end
-		if g > 0 then
+		if (o.is_ach_relic or o.is_ach_relic_part) and type(rep) == "table" and not rep.raw and (rep.cost or 0) >= 1500 then
+			o.defer = "relic_delay"
+			return -9999
+		end
+		local floor, source = B.route_floor(o, g, rep, c, state)
+		if g > 0 or floor then
 			g = B.strategy_bonus(o, g, rep, c, state, prof)
+			if floor and g < floor then g, o.strategy = floor, source end
 			g = B.adaptive_gain(o, g, rep, c, state)
 			g = B.plan_gain(o, g, rep, c, state)
 			if c.mode_req == "collection" and (o.is_ach_relic or o.is_ach_relic_part or o.tag == "ach_souvenir") then g = g * 1.35 end
@@ -449,6 +488,7 @@ function B.strategy_prepare(ctx, state, options, money, prof)
 	c.primary = hero and ATTRIBUTE[Hero.GetPrimaryAttribute(hero)] or nil
 	c.income = B.shop_budget(c.round, money)
 	c.edges = {}
+	c.gem = B.held_relics().gorgons_gem ~= nil
 	local need = {}
 	if c.round <= 6 and (state.real_items or 0) < 2 and (state.free or 0) >= 2 and ((c.attack and not eq.damage) or (not c.attack and not eq.spell)) then
 		for id in pairs(B.item_set(c.attack and (c.ranged and S.alt_ranged or S.alt_melee) or S.alt_magic)) do need[id] = true end

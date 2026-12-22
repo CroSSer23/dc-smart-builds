@@ -119,6 +119,7 @@
 	local life_key = life and pick_key(life) or "life:0"
 	local want_life_prio = B.want_life_priority(life)
 	local want_max_life = want_life_prio and not buyer.life_blocked and not buyer.skip[life_key]
+		and B.spend_allowed(shop.strategy, life, money, life and life.price)
 	local pick
 	if want_max_life and money >= life.price then
 		local fresh = B.read_lives({}).life
@@ -126,7 +127,7 @@
 			fresh.filled = math.max(fresh.filled, life.filled)
 			life = fresh
 		end
-		want_max_life = B.want_life_priority(fresh)
+		want_max_life = B.want_life_priority(fresh) and B.spend_allowed(shop.strategy, life, money, life.price)
 	end
 	if want_max_life and money >= life.price then
 		pick = life
@@ -161,7 +162,8 @@
 	if not pick then
 		for i, p in ipairs(shop.picked or {}) do
 			local k = pick_key(p)
-			if not buyer.skip[k] and p.kind ~= "life" and not (final_s and p.kind == "scroll") then
+			if not buyer.skip[k] and p.kind ~= "life" and not (final_s and p.kind == "scroll")
+				and B.spend_allowed(shop.strategy, p, money) and (p.kind ~= "part" or B.partial_useful(shop.strategy, p, money, final_s)) then
 				if p.kind == "craft" and (p.cost or 0) <= money then
 					if buyer.craft_disabled then
 						buyer.skip[k] = true
@@ -222,7 +224,7 @@
 		local best_pin, best_pm
 		for _, o in ipairs(shop.offers or {}) do
 			local k = pick_key(o)
-			if not o.defer and o.item and o.parts and o.slot ~= nil and not buyer.skip[k] and B.plan_allows(shop.strategy, o) and not B.purchase_block(o.item) and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and B.count_owned(o.item) == 0 then
+			if not o.defer and o.item and o.parts and o.slot ~= nil and not buyer.skip[k] and B.plan_allows(shop.strategy, o) and not B.purchase_block(o.item) and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and not B.already_owned(o) then
 				local owned_all, owned_real = B.card_part_counts(o)
 				local eff_owned = math.max(owned_all, B.effective_owned_parts(o, shop.counts))
 				local started = owned_real > 0 or (buyer.crafted_items and buyer.crafted_items[o.item] == true)
@@ -230,10 +232,10 @@
 				if (o.pinned or started) and not B.route_blocked(shop.strategy, o, shop.counts) and not curse_bad and ((o.mult or 0) >= ((final_s and started) and 0.60 or 0.80) or o.is_ach_relic or o.is_ach_relic_part) then
 					local need_gold = math.max(o.cost or 0, o.parts_sum or 0)
 					local has_pair = B.owned_pair_upgrade(o.item, shop.counts or {}, shop.view) ~= nil
-					if need_gold > 0 and money >= need_gold
+					if need_gold > 0 and money >= need_gold and B.spend_allowed(shop.strategy, o, money, need_gold)
 						and B.cap_allows(o.item, eff_owned, shop.state, o.is_core, o.cost, has_pair, o.pinned, shop.view)
 						and B.all_parts_buyable(o) and B.slots_can_fit(o) then
-						local pm = (started and 2.0 or 0) + (o.is_core and 1.0 or 0) + (o.mult or 0)
+						local pm = B.meta_grade(shop.strategy, o) * 5 + (started and 2.0 or 0) + (o.is_core and 1.0 or 0) + (o.mult or 0)
 						if not best_pin or pm > best_pm then best_pin, best_pm = o, pm end
 					end
 				end
