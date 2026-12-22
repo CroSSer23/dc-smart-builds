@@ -205,4 +205,24 @@ check("a late match log does not open the next run's souvenirs", function()
 	assert(posts == 2 and commits == 1, "live win no longer commits")
 end)
 
+check("restoring unsent reports keeps every row on disk", function()
+	local rows = '1\t{"started":1}\n0\t{"started":2}\n0\t{"started":3}\n'
+	local files, writes, shared = {pending = rows}, {}, {}
+	local io = disk(files)
+	local open = io.open
+	io.open = function(path, mode)
+		local f = open(path, mode)
+		local write = f and f.write
+		if f then f.write = function(self, text) writes[#writes + 1] = select(2, text:gsub("\n", "\n")) return write(self, text) end end
+		return f
+	end
+	local restore = fragment("local function persist()", "local function complete(", {queue = {}, pending = "pending", note = noop, shared = shared, io = io,
+		ui = {auto = {Get = yes}}, codec = {decode = function(_, s) return {started = tonumber(s:match("%d+")), hero = "npc_dota_hero_axe", deaths = {}} end}}, "\nreturn restore_pending")
+	restore()
+	assert(table.concat(writes, ",") == "3" and files.pending == rows, "rows per write " .. table.concat(writes, ","))
+	shared.enqueue_report({started = 4, hero = "npc_dota_hero_axe", deaths = {}}, '{"started":4}')
+	shared.enqueue_report({started = 5, hero = "npc_dota_hero_axe", deaths = {}}, '{"started":5}', 0)
+	assert(table.concat(writes, ",") == "3,4,5", "new report not saved")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
