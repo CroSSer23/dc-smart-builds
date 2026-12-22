@@ -110,6 +110,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	ctx.landing_safe = spot.landing_safe
 	ctx.spotlight = spot.active or shared.dc_spotlight_active
 	ctx.items_enabled = ui.items:Get() and not (run.minigame or run.in_airlock or run.in_vestibule)
+	ctx.minigame = run.minigame and true or false
 	ctx.skip_solar = (opts.exit_rush or opts.breakout or opts.local_defense) and true or false
 	ctx.wave_age = run.stage_start_at and math.max(0, now() - run.stage_start_at)
 	ctx.strict_unit_range = true

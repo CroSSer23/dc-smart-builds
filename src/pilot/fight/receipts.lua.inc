@@ -4,9 +4,17 @@ function fight.item_receipt_id(it, target)
 	return Entity.GetIndex(it) * 65536 + Entity.GetIndex(target)
 end
 
+local function receipt_charges(item)
+	if Ability.GetCurrentCharges then
+		local ok, n = pcall(Ability.GetCurrentCharges, item)
+		if ok and type(n) == "number" and n > 0 then return n end
+	end
+	return item_charges(item)
+end
+
 function fight.item_receipt(item, target, duration)
 	return {item = item, unit = target, at = GameRules.GetGameTime(), duration = duration,
-		count = item_charges(item), cooldown = Ability.GetCooldown(item) or 0}
+		count = receipt_charges(item), cooldown = Ability.GetCooldown(item) or 0}
 end
 
 function fight.item_active_on(unit, item)
@@ -21,7 +29,7 @@ function fight.item_active_on(unit, item)
 	if dt < 0 or dt >= row.duration then fight._receipts[key] = nil return false end
 	if row.spent then return true end
 	if Entity.IsEntity(row.item)
-		and ((Ability.GetCooldown(row.item) or 0) > row.cooldown + 0.05 or item_charges(row.item) < row.count) then
+		and ((Ability.GetCooldown(row.item) or 0) > row.cooldown + 0.05 or receipt_charges(row.item) < row.count) then
 		row.spent = true
 		return true
 	end
@@ -34,7 +42,7 @@ function fight.item_sprint(item, beh, ctx)
 	local hero = ctx.hero
 	if not has(beh, B_NO_TARGET) or has(beh, B_UNIT) or has(beh, B_POINT) or has(beh, B_TOGGLE)
 		or (not has(beh, 2048) and (Ability.GetCastPoint and Ability.GetCastPoint(item) or 0) > 0)
-		or ctx.in_airlock or NPC.IsStunned(hero)
+		or ctx.in_airlock or ctx.minigame or NPC.IsStunned(hero)
 		or (not ctx.sprint_move and #ctx.units == 0 and not NPC.IsRunning(hero) and not NPC.IsAttacking(hero))
 		or fight.item_active_on(hero, item) or fight.busy(hero) then return false end
 	local duration = special(item, {"sprint_duration", "duration", "active_duration"})
@@ -48,7 +56,7 @@ function fight.item_sprint(item, beh, ctx)
 end
 
 function fight.static_charge(item, beh, ctx)
-	if not has(beh, B_UNIT) or ctx.dodge_only or ctx.exit_rush then return false end
+	if not has(beh, B_UNIT) or ctx.dodge_only or ctx.dodge_pending or ctx.exit_rush or ctx.spotlight then return false end
 	local hero, t = ctx.hero, GameRules.GetGameTime()
 	local hx, hy = origin(hero)
 	local range = Ability.GetCastRange(item) or 0
@@ -69,9 +77,7 @@ function fight.static_charge(item, beh, ctx)
 	for _, a in ipairs(fight.heroes()) do
 		if a ~= hero then consider(a) end
 	end
-	local sh = __require("assets.dc_shared")
-	sh.static_watch = t + 2
-	local confirmed = sh.static_hits
+	local confirmed = __require("assets.dc_shared").static_hits
 	if confirmed then
 		for id, hit in pairs(confirmed) do
 			if t < hit.at or t - hit.at > 0.9 then
@@ -85,9 +91,10 @@ function fight.static_charge(item, beh, ctx)
 	for _, u in ipairs(ctx.units) do
 		local e = u.npc
 		local hit = e and confirmed and confirmed[Entity.GetIndex(e)]
-		if e and Entity.IsEntity(e) and Entity.IsAlive(e) and not Entity.IsDormant(e) and u.x and u.y and not (hit and hit.source == e) then
+		if e and Entity.IsEntity(e) and Entity.IsAlive(e) and not Entity.IsDormant(e)
+			and Entity.GetTeamNum(e) ~= team and u.x and u.y and not (hit and hit.source == e) then
 			local attacking = NPC.IsAttacking(e)
-			local reach = math.min(1200, math.max(145, NPC.GetAttackRange(e) or 0)) + 72
+			local reach = math.min(1200, math.max(145, u.reach or NPC.GetAttackRange(e) or 0)) + 72
 			local fx, fy
 			if attacking then
 				local ok, rot = pcall(Entity.GetRotation, e)
@@ -115,20 +122,21 @@ function fight.static_charge(item, beh, ctx)
 					end
 				end
 			end
-			if victim then victim.score = victim.score + value * ((u.big or u.hero) and 1.65 or 1) end
+			if victim then victim.score = victim.score + value * ((u.big or u.caster_boss or u.hero) and 1.65 or 1) end
 		end
 	end
 	local pick, high
 	for _, a in ipairs(cands) do
 		local s = a.score + math.max(0, 1 - Entity.GetHealth(a.npc) / math.max(1, Entity.GetMaxHealth(a.npc))) * 1.5
-		if not a.blocked and a.score >= 2.5 and (not high or s > high) then pick, high = a.npc, s end
+		if not a.blocked and a.score >= 2.5 and (not high or s > high)
+			and fight.cast_route_ok(ctx.tag, item, Entity.GetAbsOrigin(a.npc)) then pick, high = a.npc, s end
 	end
 	if not pick then return false end
 	local duration = special(item, {"static_duration", "static_charge_duration", "duration"})
 	local row = fight.item_receipt(item, pick, duration > 0 and duration or 12)
 	if ctx.double_order then
 		if not ctx.double_order(item, pick) then return false end
-	elseif Ability.CastTarget(item, pick, false, ctx.push == true, true, ctx.tag) == false then return false end
+	elseif fight.target_order(ctx, item, pick) == false then return false end
 	fight._receipts[fight.item_receipt_id(item, pick)] = row
 	mark(item)
 	return true
@@ -267,8 +275,10 @@ end
 function fight.use_item(item, ctx)
 	if fight.lc_item_managed and fight.lc_item_managed(item, ctx) then return false end
 	local hero = ctx.hero
+	if ctx.free_window and not fight.fits_before_dodge(hero, item, ctx.free_window) then return false end
 	local spec, name = fight.item_spec(item)
-	if not spec or fight.nothl_on(hero) or NPC.HasState(hero, MUTED) or not Ability.IsCastable(item, fight.order_mana(hero)) then return false end
+	if spec and spec.when == "static_charge" then __require("assets.dc_shared").static_watch = GameRules.GetGameTime() + 2 end
+	if not spec or fight.nothl_on(hero) or NPC.HasState(hero, MUTED) or not Ability.IsCastable(item, fight.order_mana(hero, ctx)) then return false end
 	if spec.guard and ctx.tag == "dc_selfplay" then return false end
 	local active, beh = item_is_active(item)
 	if not active or (ctx.dodge_only and not fight.safe_moving_item(item, name, spec, beh)) then return false end
@@ -290,16 +300,16 @@ function fight.use_item(item, ctx)
 	local hx, hy = origin(hero)
 	local target = ctx.focus or fight.best_unit(hx, hy, ctx.units, 99999, 0, nil, false)
 	local boss_u = fight.boss_item(ctx, name)
-	if boss_u then
-		if not fight.boss_available(boss_u) then return false end
+	if boss_u ~= nil then
+		if not boss_u or not fight.boss_available(boss_u) then return false end
 		target = boss_u
 	end
 	if not gate(spec, ctx, target, item) then return false end
 	local role = spec.role
-	local range = Ability.GetCastRange(item) + NPC.GetCastRangeBonus(hero)
+	local range = (Ability.GetCastRange(item) or 0) + (NPC.GetCastRangeBonus(hero) or 0)
 
 	if role == "blink" then
-		local escape_mode = (ctx.kiting == true) or (ctx.hp or 1) <= 0.30
+		local escape_mode = ctx.kiting == true or ctx.trapped == true or (ctx.hp or 1) <= 0.30
 		if not escape_mode then return false end
 		local sx, sy, sc = 0, 0, 0
 		for _, u in ipairs(ctx.units) do
@@ -317,8 +327,9 @@ function fight.use_item(item, ctx)
 			if dist(x, y, u.x, u.y) < 550 then contested = contested + 1 end
 		end
 		if contested >= 2 then return false end
+		if not cast_point(item, x, y, ctx) then return false end
 		fight.note_blink(hero, x, y)
-		return cast_point(item, x, y, ctx)
+		return true
 	elseif role == "toggle" then
 		if Ability.GetToggleState(item) then return false end
 		local iname = Ability.GetName(item) or ""
@@ -346,7 +357,7 @@ function fight.use_item(item, ctx)
 			local x, y = fight.best_circle(hx, hy, ctx.units, math.max(radius, 180), math.max(range, 250), 0, ctx.focus)
 			return x ~= nil and cast_point(item, x, y, ctx)
 		end
-		Ability.CastNoTarget(item, false, ctx.push == true, true, ctx.tag)
+		if Ability.CastNoTarget(item, false, ctx.push == true, true, ctx.tag) == false then return false end
 		mark(item)
 		return true
 	elseif role == "ground" then
@@ -357,41 +368,50 @@ function fight.use_item(item, ctx)
 		return cast_point(item, x, y, ctx)
 	elseif role == "midas" then
 		local best_u, best_hp = nil, -1
-		local lim = math.max(range, 550) + 120
+		local lim = range > 0 and range or 550
 		for _, c in ipairs(ctx.units) do
-			if not c.big and not c.hero and not c.immune and dist(hx, hy, c.x, c.y) <= lim and (c.hp or 0) > best_hp then
+			if not c.big and not c.hero and fight.volley_target(c) and not fight.reflecting(hero, c.npc) and dist(hx, hy, c.x, c.y) <= lim and (c.hp or 0) > best_hp then
 				best_u, best_hp = c, c.hp or 0
 			end
 		end
-		if not best_u then return false end
-		Ability.CastTarget(item, best_u.npc, false, ctx.push == true, true, ctx.tag)
+		if not best_u or not fight.cast_route_ok(ctx.tag, item, Entity.GetAbsOrigin(best_u.npc))
+			or fight.target_order(ctx, item, best_u.npc) == false then return false end
 		mark(item)
 		return true
 	elseif role == "disable" or role == "nuke" or role == "pull" then
 		if has(beh, B_NO_TARGET) and not has(beh, B_UNIT) then
 			if not target or dist(hx, hy, target.x, target.y) > math.max(fighting_range(ctx), 950) then return false end
-			Ability.CastNoTarget(item, false, ctx.push == true, true, ctx.tag)
+			if Ability.CastNoTarget(item, false, ctx.push == true, true, ctx.tag) == false then return false end
 			mark(item)
 			return true
 		end
+		if role == "pull" and (ctx.dodge_pending or ctx.no_dash or ctx.exit_rush or ctx.kiting or ctx.spotlight) then return false end
+		local function eligible(c)
+			if not c or c.visible == false or c.decoy or c.immune or c.attack_only or c.prio_destroy or (c.hp or 0) <= 0
+				or (role ~= "nuke" and not (c.big or c.hero or c.elite)) or (spec.when == "hero" and not c.hero)
+				or not fight.live_target(hero, c.npc) then return false end
+			local x, y = origin(c.npc)
+			local d = dist(hx, hy, x, y)
+			if d > range then return false end
+			if role == "disable" then return not disabled(c.npc) and not (c.hero and fight.bex_is_mad and fight.bex_is_mad(c.npc)) end
+			if role == "pull" then return d > fighting_range(ctx) and fight.safe_dash(ctx, x, y) end
+			return c.big or c.hp > attack_damage(hero) * 1.2
+		end
 		local u = target
-		if boss_u and role ~= "nuke" and not (u and not u.immune and dist(hx, hy, u.x, u.y) <= range + 150 and not disabled(u.npc)) then return false end
-		if role ~= "nuke" and not (u and (u.big or u.hero) and not u.immune and dist(hx, hy, u.x, u.y) <= range + 150 and not (role == "disable" and disabled(u.npc))) then
+		if not eligible(u) then
+			if boss_u then return false end
 			u = nil
 			for _, c in ipairs(ctx.units) do
-				if c.big and not c.immune and dist(hx, hy, c.x, c.y) <= range + 150 and not (role == "disable" and disabled(c.npc)) and (not u or c.weight > u.weight) then u = c end
+				if c ~= target and (not u or (c.weight or 1) > (u.weight or 1)) and eligible(c) then u = c end
 			end
 		end
-		if not u or u.immune or dist(hx, hy, u.x, u.y) > range + 150 then return false end
-		if role == "disable" and (disabled(u.npc) or (u.hero and fight.bex_is_mad and fight.bex_is_mad(u.npc))) then return false end
-		if role == "nuke" and not u.big and u.hp <= attack_damage(hero) * 1.2 then return false end
-		if role == "pull" and dist(hx, hy, u.x, u.y) <= fighting_range(ctx) then return false end
-		Ability.CastTarget(item, u.npc, false, ctx.push == true, true, ctx.tag)
+		if not u or not fight.cast_route_ok(ctx.tag, item, Entity.GetAbsOrigin(u.npc))
+			or fight.target_order(ctx, item, u.npc) == false then return false end
 		mark(item)
 		return true
 	elseif role == "refresh" then
 		if not ctx.big or not refresh_worth(hero, item, ctx) then return false end
-		Ability.CastNoTarget(item, false, ctx.push == true, true, ctx.tag)
+		if Ability.CastNoTarget(item, false, ctx.push == true, true, ctx.tag) == false then return false end
 		mark(item)
 		return true
 	end
