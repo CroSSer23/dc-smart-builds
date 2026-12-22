@@ -22,6 +22,18 @@ local function retain_landing(hz, t)
 	active[hz.id] = hz
 end
 
+function H.lich_room()
+	return tostring(shared.boss_active_name or ""):find("lich_automaton",1,true)
+		or tostring(shared.run_stage or ""):find("lich_automaton",1,true)
+end
+
+function H.ice_mark(hz,r)
+	if hz.landing~="marker" or hz.label~="calldown_marker" or math.abs(r-275)>3 or not H.lich_room() then return r end
+	hz.icicle_warning,hz.guarded,hz.t,hz.dmax=true,true,TIER_LETHAL,1350
+	hz.ability_name,hz.linger="dark_carnival_lich_automaton_icicle_bomb",0.25
+	return hz.icicle_burst and 275 or 655
+end
+
 function H.on_particle_create(data)
 	if not (data and data.index) then return end
 	if shared.in_airlock then return end
@@ -297,7 +309,8 @@ local function on_pt_cp(data)
 						if hz.cc then ohz.cc = true end
 						if hz.linger and (hz.linger > (ohz.linger or 0)) then ohz.linger = hz.linger end
 						if (hz.dmax or 0) > (ohz.dmax or 0) then ohz.dmax = hz.dmax end
-						ohz.label = hz.label
+						ohz.label, ohz.ability_name = hz.label, hz.ability_name
+						if hz.icicle_warning then ohz.icicle_warning, ohz.guarded = true, true end
 						active[hz.id] = nil
 						return
 					end
@@ -313,7 +326,8 @@ local function on_pt_cp(data)
 						if ohz.cc then hz.cc = true end
 						if ohz.linger and (ohz.linger > (hz.linger or 0)) then hz.linger = ohz.linger end
 						if (ohz.dmax or 0) > (hz.dmax or 0) then hz.dmax = ohz.dmax end
-						hz.label = ohz.label
+						hz.label, hz.ability_name = ohz.label, ohz.ability_name
+						if ohz.icicle_warning then hz.icicle_warning, hz.guarded = true, true end
 						active[oid] = nil
 						break
 					end
@@ -379,7 +393,9 @@ local function on_pt_cp(data)
 		end
 		if nr then
 
-			if hz.nether_pre then
+			if hz.icicle_warning then
+				nr = hz.icicle_burst and 275 or 655
+			elseif hz.nether_pre then
 				nr = math.max(nr, hz.r)
 			elseif hz.label and hz.label:find("bounce_burn", 1, true) then
 				nr = math.max(nr+16,215)
@@ -396,9 +412,9 @@ local function on_pt_cp(data)
 			elseif hz.label and hz.label:find("pugna_dc_decrepify_war", 1, true) then
 				nr = math.max(nr, 680)
 			elseif hz.label and hz.label:find("icicle_bomb", 1, true) then
-				nr = math.max(nr, 540)
+				nr = math.max(nr, hz.icicle_burst and 275 or 655)
 			end
-			hz.r = nr
+			hz.r = H.ice_mark(hz,nr)
 			if hz.landing then update_landing(hz, cp, p) end
 		end
 		return

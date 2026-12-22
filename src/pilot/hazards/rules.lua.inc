@@ -246,6 +246,64 @@ function H.on_start_sound(data)
 end
 
 local WHOOPIE_RULE = match_rule(LINEAR_RULES, "whoopie_blast")
+local RANGED_RULE = match_rule(LINEAR_RULES, "ranged_tower_good_linear")
+local GUSH = "dark_carnival_tidehunter_automaton_gush"
+do
+	local ability="dark_carnival_frogmen_tendrils_of_the_deep"
+	local unit="npc_dota_dark_carnival_stun_frog"
+	local hex,shaman="dark_carnival_frog_shaman_fish_hex","npc_dota_dark_carnival_frog_shaman"
+	local wave=match_rule(LINEAR_RULES,"hex_shockwave")
+	local rule=match_rule(LINEAR_RULES,"frogmen_arm_of_the_deep")
+	local co,si=math.cos(math.rad(17)),math.sin(math.rad(17))
+	function H.clear_tendrils(idx)
+		local id="cast:"..idx
+		if active[id] and active[id].tendril then active[id]=nil end
+		active[id..":left"],active[id..":right"]=nil,nil
+	end
+	function H.tendrils_shot(source,src,name,p,ux,uy,speed,t)
+		local is_hex=name==hex or (not name and math.abs(speed-900)<=35)
+		if not is_hex and name~=ability and math.abs(speed-400)>40 then return end
+		local kind=is_hex and hex or ability
+		local idx=source==(is_hex and shaman or unit) and src and Entity.GetIndex(src)
+		if not idx and (name==kind or not src) then
+			local best=140^2
+			for _,h in pairs(active) do
+				if h.tendril and h.ability_name==kind and h.ux*ux+h.uy*uy>0.92 and math.abs(t-h.launch)<0.32 then
+					local d=(h.x-p.x)^2+(h.y-p.y)^2
+					if d<best then best,idx=d,h.caster_idx end
+				end
+			end
+		end
+		if not idx then return end
+		H.clear_tendrils(idx)
+		cast_seen["shot:"..idx]=t
+		return is_hex and wave or rule
+	end
+	function H.tendrils_aim(idx,p,fx,fy,known,kv,t,kind)
+		if not known or t-(cast_seen["shot:"..idx] or -99)<0.4 then return false end
+		local id="cast:"..idx
+		local old=active[id]
+		if old and old.tendril and old.ability_name~=kind then H.clear_tendrils(idx);old=nil end
+		local launch=(old and old.tendril and t<old.t_exp and old.launch) or t+(kv.cp or 0.75)
+		if t>launch+0.12 then return false end
+		local function lane(key,ux,uy)
+			local h=active[key]
+			if not h or not h.tendril then
+				h={id=key,layer="cast",sh="capsule",tendril=true,frog_fan=kind==ability,windup=true,guarded=true,cc=true,
+					t=TIER_HEAVY,dt="magic",dmax=kind==hex and 300 or 240,label=kind==hex and "hex_windup" or "tendrils_windup",ability_name=kind,
+					caster_idx=idx,source_idx=idx,exact_tti=false,dist=kv.d,spd=kv.spd,w=kv.w or kv.r}
+				active[key]=h
+			end
+			h.x,h.y,h.z,h.ux,h.uy=p.x,p.y,p.z or 0,ux,uy
+			h.launch,h.t0,h.t_hit,h.t_exp=launch,launch,launch,math.min(t+0.18,launch+0.12)
+		end
+		lane(id,fx,fy)
+		if kind==hex then return true end
+		lane(id..":left",fx*co-fy*si,fy*co+fx*si)
+		lane(id..":right",fx*co+fy*si,fy*co-fx*si)
+		return true
+	end
+end
 local ignored_linear = {}
 local function linear_range(d)
 	if type(d) == "number" and d > 50 and d <= 20000 then return d end
@@ -284,6 +342,9 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 		return
 	end
 	local ux, uy = vx/spd, vy/spd
+	if not rule or rule.ability=="dark_carnival_frogmen_tendrils_of_the_deep" or rule.ability=="dark_carnival_frog_shaman_fish_hex" then
+		rule=H.tendrils_shot(safe_uname(data.source),data.source,rule and rule.ability,start,ux,uy,spd,t) or rule
+	end
 	local whoopie = whoopie_shot(data.source, rule, start.x, start.y, ux, uy, t)
 	if whoopie then rule = WHOOPIE_RULE end
 	local fow = data.fowRadius or data.fow_radius
@@ -309,7 +370,9 @@ local function register_linear(id, data, p, start, t, vx, vy, spd, traveled, nam
 	end
 	active[id] = {
 		id=id, layer="lin", sh="capsule", handle=data.handle, wheel=rule and rule.wheel,
-		whoopie=whoopie, barrage=rule and rule.barrage==true, radial_ray=rule and rule.radial_ray, chain_frost=rule and rule.pat=="chain_frost" or nil,
+		whoopie=whoopie, ranged_shot=rule==RANGED_RULE, barrage=rule and rule.barrage==true, radial_ray=rule and rule.radial_ray, chain_frost=rule and rule.pat=="chain_frost" or nil,
+		frog_fan=rule and rule.ability=="dark_carnival_frogmen_tendrils_of_the_deep",
+		ice_shot=rule and (rule.pat=="icicle_bomb" or rule.pat=="lich_icicle"),ice_aim=rule and rule.pat=="lich_icicle",volley=rule and rule.volley, gush=rule and rule.ability==GUSH, guarded=rule and (rule.nyx or rule.ability==GUSH or rule.ability=="dark_carnival_sven_automaton_cleave_wave" or rule==RANGED_RULE or rule.volley or rule.whoopie or rule.pat=="hex_shockwave" or rule.ability=="dark_carnival_frogmen_tendrils_of_the_deep" or rule.pat=="mini_rosh_fire" or rule.pat=="chain_frost" or rule.pat=="icicle_bomb" or rule.pat=="lich_icicle"),
 		launch=launch, ox=start.x, oy=start.y, range=range, classified=rule~=nil, pending_wave=pending_wave,
 		t=(rule and rule.t) or TIER_HEAVY, dt=(rule and rule.dt) or "magic",
 		bkb=rule and rule.bkb==true or false, cc=rule and rule.cc==true or false,
