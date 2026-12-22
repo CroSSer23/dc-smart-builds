@@ -1,3 +1,19 @@
+function B.parts_fit(o, state)
+	local used, missing, recipe = {}, 0, false
+	for _, p in ipairs(o.parts or {}) do
+		if p.owned and p.item then
+			if B.same_count(state.counts, p.item) <= B.same_count(used, p.item) then return false end
+			used[p.item] = (used[p.item] or 0) + 1
+		elseif not p.owned and p.recipe then
+			recipe = true
+		elseif not p.owned then
+			missing = missing + 1
+		end
+	end
+	if missing <= 1 and next(used) then return true end
+	return missing - (not recipe and missing >= 2 and 1 or 0) <= (state.free or 0) + (state.bp_free or 0)
+end
+
 function B.best_pair(options, best, best_net, money, state, lam_fn, copy_fn, rescore, invalid)
 	local cards = {}
 	for _, o in ipairs(options) do
@@ -21,7 +37,7 @@ function B.best_pair(options, best, best_net, money, state, lam_fn, copy_fn, res
 					dead = first.apply(sim) == false
 					sim._ph = nil
 				end
-				if not dead and (sim.free or 0) + (sim.bp_free or 0) > 0 then
+				if not dead and (sim.free or 0) + (sim.bp_free or 0) > 0 and B.parts_fit(second, sim) then
 					touched[second] = true
 					local keep2 = second.net
 					rescore(second, sim)
@@ -72,7 +88,7 @@ function B.craft_option(entry, prof, v, init_state)
 		entry.is_core = true
 		entry.worth = function(state)
 			local cap_n = B.owned_cap_count(state)
-			return cap_n >= 6 and 2200 or 1400
+			return (entry.price or 0) * 1.45 + (cap_n >= 6 and 2200 or 1400)
 		end
 		entry.apply = function() end
 		return entry
@@ -91,7 +107,7 @@ function B.craft_option(entry, prof, v, init_state)
 		local cap_n = B.owned_cap_count(state)
 		local slot_relief = (un >= 2 and (cap_n >= 6 and 2400 or 1650) or (cap_n >= 6 and 1100 or 750))
 		entry.is_core = is_core or ((mult or 0) >= 0.80) or (un >= 2 and (mult or 0) >= 0.68)
-		local floor_val = ((mult or 0) >= 0.72) and slot_relief or (gain + slot_relief)
+		local floor_val = ((mult or 0) >= 0.72) and (entry.price or 0) * 1.38 + slot_relief or (gain + slot_relief)
 		local ach_c = (ACH.is_target_relic(item) and B.count_owned(item) == 0) and 2400 or 0
 		return math.max(gain + slot_relief, floor_val) + ach_c, replaced
 	end
@@ -200,9 +216,9 @@ function B.shop_context(round_num)
 	if room and room.idx == Entity.GetIndex(hero) and (round_num <= 0 or (room.round or 0) <= 0 or round_num - room.round <= 2) then
 		local n = room.n
 		if room.deaths > 0 or (n >= 8 and room.low / n >= 0.15) then ctx.hurt, ctx.fragile = true, true end
-		if n >= 8 and room.dry / n >= 0.25 then ctx.dry = true end
+		if n >= 8 and room.dry / n >= 0.20 then ctx.dry = true end
 		if n >= 8 and room.crowd / n >= 0.35 then ctx.crowd = true end
-		if room.incoming >= 600 and room.spells / room.incoming >= 0.5 then ctx.magic = true end
+		if room.incoming >= 300 and room.spells / room.incoming >= 0.6 then ctx.magic = true end
 		ctx.room = room
 		ctx.uptime = n >= 8 and (room.attacks or 0) / n or nil
 		if n >= 8 and (room.events or 0) >= 8 and room.hit_dmg then ctx.share = room.hit_dmg / math.max(1, room.hit_dmg + (room.cast_dmg or 0)) end
