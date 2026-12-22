@@ -475,6 +475,31 @@ check("Invoker picks the spell set by the situation in the manual combo", functi
 	assert(plan == W.fight.INVOKER_ALL_SPELLS, "captain")
 end)
 
+check("an enemy that has just hit the hero counts as attacking him", function()
+	local function intent(o)
+		local W = world("muerta")
+		W.env.Entity.GetRotation = function() return {GetForward = function() return vec(1, 0) end} end
+		local foe = W.unit({x = 700, hp = 900})
+		if o.ally then
+			local ally = {name = "npc_dota_hero_lina", x = 900, y = 0, hp = 900, max = 1000, mana = 100, team = 2, hero = true, id = 77, mods = {}, relics = {}, abs = {}}
+			W.env.Heroes.GetAll = function() return {W.hero, ally} end
+		end
+		local env = setmetatable({fight = W.fight, selfplay = {}, now = function() return W.t end,
+			run = {_hero_idx = W.hero.id, encounter = "combat_1", pressure_time = function() return math.huge end}}, {__index = W.env})
+		assert(load((cut("function selfplay.OnEntityHurt(", "\n\tif not (run._ui_debug or jr) then return end")) .. "\nend", "hurt", "t", env))()
+		if o.hit then env.selfplay.OnEntityHurt({target = W.hero, source = foe, damage = 40}) end
+		W.step(o.wait or 0.3)
+		local u = {npc = foe, x = 700, y = 0, vx = o.away and 200 or 0, vy = 0, hull = 24}
+		W.fight.i3_unit_intent({hero = W.hero, units = {u}})
+		return u.on_me
+	end
+	assert(intent({}) == false, "control: looks away")
+	assert(intent({hit = true}) == true, "the attacker is ignored")
+	assert(intent({hit = true, wait = 2}) == false, "remembered for too long")
+	assert(intent({hit = true, ally = true}) == true, "the attacker next to an ally is ignored")
+	assert(intent({hit = true, ally = true, away = true}) == false, "left for the ally")
+end)
+
 check("a rescue goes to the ally under pressure that can receive it", function()
 	local function save(change)
 		local W = world("slark")

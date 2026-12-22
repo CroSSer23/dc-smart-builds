@@ -261,7 +261,9 @@ do
 						end
 					end
 				end
-				if closing then
+				local hurt = fight.hurt_by and fight.hurt_by[Entity.GetIndex(u.npc)]
+				local since = hurt and GameRules.GetGameTime() - hurt
+				if closing or (since and since >= 0 and since <= 1.8 and not (engaged and away and dm > contact)) then
 					on_me = true
 				elseif dm <= contact then
 					on_me = fx == nil or fdot >= 0.30
