@@ -233,8 +233,9 @@ function B.team_aura_adjust(name, mult, tag, core, parent, prof, counts)
 	if spec then
 		local has, size = B.scan_ally_auras()
 		if size < 2 then return mult, tag, core end
-		if has[B.aura_family(name) or ""] then return 0, "ally_aura", false end
-		if has[name] then
+		local dup = B.item_rules_on() and has or {}
+		if dup[B.aura_family(name) or ""] then return 0, "ally_aura", false end
+		if dup[name] then
 			if not spec.part_exempt or parent ~= spec.part_exempt then
 				return mult * spec.dup, tag .. "+ally_dup", false
 			end

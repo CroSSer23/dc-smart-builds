@@ -257,7 +257,7 @@ check("item 17: scroll worth uses late-shop and build multipliers", function()
 end)
 
 check("item 18: souvenir fit and purchase blocks", function()
-	local B = {skip_souvenir = no, held_relics = function() return {} end, kunkka_sabre = no, RELIC_ROLE = {},
+	local B = {skip_souvenir = no, held_relics = function() return {} end, kunkka_sabre = no, item_rules_on = function() return true end, RELIC_ROLE = {},
 		run_vector = function() return {} end, current_round = function() return 5 end, pve_profiles = {}}
 	local env = {B = B, Heroes = {GetLocal = function() return "hero" end}, Hero = {GetPrimaryAttribute = function() return 0 end},
 		hero_key = function() return "axe" end, strip_dc = function(s) return s end,
@@ -268,7 +268,7 @@ check("item 18: souvenir fit and purchase blocks", function()
 	assert(B.souvenir_fit("old_pebble", {attacker = true, primary = "agi"}) == 0.58, "early agility pebble fit")
 	assert(B.souvenir_fit("veil_of_avernus", {pressure = true}) == 0.80, "pressured Veil fit")
 	local kunkka = false
-	local penv = {B = {LARGO_CRITS = {"item_greater_crit"}, excluded = no, kunkka_sabre = function() return kunkka end,
+	local penv = {B = {LARGO_CRITS = {"item_greater_crit"}, item_rules_on = function() return true end, excluded = no, kunkka_sabre = function() return kunkka end,
 		count_owned = function() return 0 end, skip_souvenir = no, safe_slippers = no, AURA_FAMILY = {}, scan_ally_auras = function() return {} end},
 		strip_dc = function(s) return s end, hero_key = function() return kunkka and "kunkka" or "axe" end}
 	fragment("function B.largo_crit(name)", "\nfunction B.is_banned_item(", penv)

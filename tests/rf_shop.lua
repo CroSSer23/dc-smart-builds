@@ -1,0 +1,51 @@
+local f = assert(io.open(assert(arg[1]), "rb"))
+local src = f:read("a"):gsub("\r\n", "\n")
+f:close()
+local function fragment(first, last, env, tail, head)
+	local i, stop = src:find(first, 1, true)
+	assert(i, first)
+	local j = assert(src:find(last, stop + 1, true), last)
+	return assert(load((head or "") .. src:sub(i, j - 1) .. (tail or ""), "shop", "t", setmetatable(env, {__index = _G})))()
+end
+local failed = {}
+local function check(name, fn)
+	local ok, err = pcall(fn)
+	if ok then print("ok   " .. name) else print("FAIL " .. name) failed[#failed + 1] = name .. ": " .. tostring(err) end
+end
+local function yes() return true end
+local function no() return false end
+local function zero() return 0 end
+local function none() return nil end
+
+check("the hero and team item rules switch lifts every rule it names and nothing else", function()
+	local function make(hero, rules, team)
+		local B = {LARGO_CRITS = {"item_greater_crit"}, NEVER_BUY = {item_static = true}, MOBILITY_ITEMS = {}, MOM_ITEMS = {"item_mask_of_madness"}, SEMI_COMPONENTS = {},
+			AURA_FAMILY = {item_pipe = "pipe"}, RELIC_ROLE = {jaw = "tank"}, TEAM_AURAS = {item_pipe = {dup = 0.5}, item_desolator = {dup = 0.5}}, pve_profiles = {},
+			excluded = function(n) return n == "item_banned" end, kunkka_sabre = no, count_owned = zero, held_relics = function() return {} end,
+			skip_souvenir = function(n) return n == "skipped" end, all_parts = function() return {} end, stats_view = none, plan_index = none, path_step = none,
+			item_rules_on = function() return rules end, run_vector = function() return {} end, current_round = function() return 5 end, team_aura_wanted = no,
+			scan_ally_auras = function() return team and {pipe = true, vladmir = true, item_pipe = true, item_desolator = true} or {}, team and 2 or 1 end}
+		local env = {B = B, ui = {}, Heroes = {GetLocal = function() return "hero" end}, Hero = {GetPrimaryAttribute = zero}, ATTRIBUTE = {[0] = "str"},
+			hero_key = function() return hero end, strip_dc = function(s) return s end, ITEM_DATA = {}, ACH = {is_target_relic = no}, os = {clock = zero}}
+		fragment("function B.souvenir_fit(key, prof)", "\nfunction B.allow_partial_aura(", env)
+		fragment("function B.team_aura_adjust(", "\nfunction B.ehp_survival_boost(", env)
+		return B
+	end
+	for _, row in ipairs({{"largo", "item_greater_crit", "largo_crit"}, {"largo", "item_recipe_greater_crit", "largo_crit"}, {"snapfire", "item_mask_of_madness", "snap_mom"},
+		{"venomancer", "item_slippers_of_the_abyss", "veno_mom"}, {"sven", "item_pipe", "ally_aura", true}}) do
+		local on, off = make(row[1], true, row[4]), make(row[1], false, row[4])
+		assert(on.purchase_block(row[2]) == row[3] and on.NEVER_BUY[row[2]] == true, "control: " .. row[2] .. " allowed with the rules on")
+		assert(off.purchase_block(row[2]) == nil and not off.NEVER_BUY[row[2]], row[2] .. " blocked with the rules off: " .. tostring((off.purchase_block(row[2]))))
+	end
+	local on, off = make("sven", true, true), make("sven", false, true)
+	assert(on.team_aura_adjust("item_pipe", 1.2, "x", true) == 0 and on.team_aura_adjust("item_desolator", 1.2, "x", true) == 0.6, "control: ally copy kept its value")
+	assert(off.team_aura_adjust("item_pipe", 1.2, "x", true) == 1.2 and off.team_aura_adjust("item_desolator", 1.2, "x", true) == 1.2, "ally copy devalued with the rules off")
+	assert(on.souvenir_fit("berserkers_blood", {attacker = false}) == 0 and on.souvenir_fit("jaw", {surv = true}) == 1.18, "control: role fit lost")
+	assert(off.souvenir_fit("berserkers_blood", {attacker = false}) == 1 and off.souvenir_fit("jaw", {surv = true}) == 1, "souvenirs weighed by role with the rules off")
+	for _, B in ipairs({on, off}) do
+		assert(B.purchase_block("item_banned") == "user_ban" and B.NEVER_BUY.item_banned and B.NEVER_BUY.item_static, "user or static ban lifted")
+		assert(B.purchase_block("skipped") == "skip_souvenir" and B.souvenir_fit("skipped", {}) == 0, "skipped souvenir allowed")
+	end
+end)
+
+if #failed > 0 then error(table.concat(failed, "\n")) end

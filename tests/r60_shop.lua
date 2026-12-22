@@ -593,7 +593,7 @@ local function same_count(c, id) return c and c[id] or 0 end
 
 local function auras(opts)
 	local hero, ally = {id = "hero"}, {id = "ally", item = opts.ally}
-	local B = {AURA_FAMILY = {item_vladmir = "vladmir", item_ristuls_devotion = "vladmir", item_pipe = "pipe"}, held_relics = function() return {} end,
+	local B = {AURA_FAMILY = {item_vladmir = "vladmir", item_ristuls_devotion = "vladmir", item_pipe = "pipe"}, held_relics = function() return {} end, item_rules_on = yes,
 		same_count = same_count, owned_boot_branch = none, current_round = function() return opts.round or 8 end,
 		TEAM = {roles = function() return opts.role or "TANK_AURA", nil, {} end}, augment_relic = none, RELIC_ROLE = {}, SURVIVAL = {item_heart = true}}
 	local env = {B = B, STATS = {read_difficulty = function() return opts.difficulty or 1 end}, os = {clock = function() return 0 end},

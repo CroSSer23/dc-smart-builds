@@ -149,7 +149,7 @@ end
 function B.souvenir_fit(key, prof)
 	if B.skip_souvenir(key) or B.held_relics()[key] then return 0 end
 	if key == "kraken_shell" and B.kunkka_sabre() then return 1.45 end
-	if not prof then return 1 end
+	if not prof or not B.item_rules_on() then return 1 end
 	local hero = Heroes.GetLocal()
 	local primary = prof.primary or (hero and ATTRIBUTE[Hero.GetPrimaryAttribute(hero)])
 	local role = (B.pve_profiles[prof.hero or strip_dc(hero_key())] or {})[1]
@@ -190,7 +190,8 @@ function B.aura_family(name)
 end
 
 function B.purchase_block(name, refresh)
-	if B.largo_crit(name) then return "largo_crit" end
+	local rules = B.item_rules_on()
+	if rules and B.largo_crit(name) then return "largo_crit" end
 	if type(name) ~= "string" then return end
 	if name:sub(1, 12) == "item_recipe_" then name = "item_" .. name:sub(13) end
 	if B.excluded(name) then return "user_ban" end
@@ -199,6 +200,7 @@ function B.purchase_block(name, refresh)
 		if name == "item_echo_sabre" and B.count_owned("item_dragon_lance") > 0 then return "lance_owned" end
 	end
 	if B.skip_souvenir(name) then return "skip_souvenir" end
+	if not rules then return end
 	if name == "item_mask_of_madness" or name == "item_dc_mask_of_madness"
 		or name == "item_slippers_of_the_abyss" or name == "item_dc_slippers_of_the_abyss" then
 		local key = strip_dc(hero_key())
