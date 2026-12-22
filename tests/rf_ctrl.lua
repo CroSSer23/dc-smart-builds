@@ -281,5 +281,61 @@ check("dodging without autoplay releases a finisher shot the bot itself is holdi
 	assert(dodge() == true and stops == 1, "the aimed Assassinate was not stopped")
 end)
 
+local function live_bundle()
+	local w = assert(io.open("tests/whole_bundle.lua", "rb"))
+	local base, cuts = w:read("a"):gsub('\ncheck%("every callback runs in the camp.*$', "\n")
+	w:close()
+	assert(cuts == 1, "tests/whole_bundle.lua no longer has the checks this file cuts off")
+	assert(load(base))()
+	local W = whole_world({})
+	W.widgets["Miscellaneous|Other|Dark Carnival|Autoplay|Self-Play|Enable"].value = true
+	W.tick(10)
+	local want = {run = "next_order", spot = "hold_in_range", selfplay = "OnGameEnd", plates = "path_ok"}
+	local seen, found = {}, {W = W}
+	local function walk(fn)
+		if seen[fn] then return end
+		seen[fn] = true
+		for i = 1, 255 do
+			local name, v = debug.getupvalue(fn, i)
+			if not name then return end
+			if type(v) == "function" then walk(v)
+			elseif type(v) == "table" then
+				if want[name] and v[want[name]] ~= nil then found[name] = found[name] or v end
+				if not seen[v] then
+					seen[v] = true
+					for _, x in next, v do if type(x) == "function" then walk(x) end end
+				end
+			end
+		end
+	end
+	for _, fn in pairs(W.suite) do if type(fn) == "function" then walk(fn) end end
+	for name in pairs(want) do assert(found[name], name .. " is not reachable from the callbacks") end
+	return found
+end
+
+local bundle
+
+check("retry times of one game do not hold the hero back in the next", function()
+	bundle = live_bundle()
+	local run = bundle.run
+	local keys = {"boss_stop_at", "light_stop_at", "ring_stop", "phase_retry_at", "last_orbit_t", "last_cast_t", "curtain_hold_t", "greedy_until"}
+	for _, k in ipairs(keys) do run[k] = 5000 end
+	bundle.selfplay.OnGameEnd()
+	local left = {}
+	for _, k in ipairs(keys) do if (run[k] or 0) > 0 then left[#left + 1] = k end end
+	assert(#left == 0, "left from the last game: " .. table.concat(left, ", "))
+	local env = bundle.W.env
+	env.NPC.IsRunning, env.NPC.IsAttacking = yes, no
+	bundle.spot.hold_in_range(env.Heroes.GetLocal(), 20, false)
+	assert(run.boss_stop_at and run.boss_stop_at < 21, "the first stop in range of the new game was not sent")
+end)
+
+check("a new rope room forgets when the last step onto the rope was", function()
+	local rope = {mount_step_t = 5000, fwd_next = 5000}
+	fragment("\t\tif run.rope_fresh then\n", "\t\tlocal jump_ab = NPC.GetAbility(hero, \"dark_carnival_tight_rope_jump\")",
+		{run = {rope_fresh = true}, rope = rope, plates = {clear_nav_cache = noop}})
+	assert((rope.mount_step_t or 0) == 0 and (rope.fwd_next or 0) == 0, "the step times of the last room stayed")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("rf ctrl OK")

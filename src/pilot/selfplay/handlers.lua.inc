@@ -293,6 +293,8 @@ function selfplay.OnGameEnd()
 	run.last_train, run.train_fails, run.train_blocked, run.walk, run.nav_stick, run.pickup_watch, run.boss_samples, run.boss_hopeless = nil, nil, {}, nil, nil, nil, nil, nil
 	run.survive_boss, run.rope_skip_until, run.boss_block_until, run.no_shoot_until = nil, nil, nil, nil
 	run.boss_appr, run.rescue_samples, run.coffin_tgt, run.boss_dps_t = nil, nil, nil, nil
+	run.boss_stop_at, run.light_stop_at, run.ring_stop, run.phase_retry_at, run.last_orbit_t, run.last_cast_t = nil, nil, nil, nil, nil, nil
+	run.curtain_hold_t, run.greedy_until = nil, nil
 	run.cog_hit_next, run.cog_hit_log, run.cog_since, run.cog_pos, run.cog_release_until = nil, nil, nil, nil, nil
 	run.crystal_click_t, run.crystal_yield_until, run.had_crystal_at = nil, nil, nil
 	run.channel_wait, run.nav_far_log, run.skirt, run.exit_min_dist, run.finale_commit_until = nil, nil, nil, nil, nil
