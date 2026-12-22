@@ -7,7 +7,7 @@ local function dash_root()
 	end
 	return dash
 end
-local function cached_dash_child(dash, id, pcall1)
+local function cached_dash_child(dash, id)
 	local p = dash_cache[id]
 	if p and pcall1(p.IsValid, p) then return p end
 
@@ -45,7 +45,7 @@ local function read_party_snapshot()
 	if Panorama and Panorama.GetPanelByName then
 		local dash = dash_root()
 		if dash and pcall1(dash.IsValid, dash) then
-			local pm = cached_dash_child(dash, "PartyMembers", pcall1)
+			local pm = cached_dash_child(dash, "PartyMembers")
 			if pm and pcall1(pm.IsValid, pm) and pcall1(pm.IsVisible, pm) == true then
 				local cnt = 0
 				local n = pcall1(pm.GetChildCount, pm) or 0
@@ -70,7 +70,7 @@ local function read_party_snapshot()
 			if #members > 1 then
 
 				is_leader = false
-				local wt = cached_dash_child(dash, "WeekendTourneySetup", pcall1)
+				local wt = cached_dash_child(dash, "WeekendTourneySetup")
 				if wt and pcall1(wt.IsValid, wt) then
 					if pcall1(wt.HasClass, wt, "LocalPlayerIsPartyLeader") == true then
 						is_leader = true
@@ -79,9 +79,9 @@ local function read_party_snapshot()
 					end
 				end
 			end
-			local inv_sec = cached_dash_child(dash, "PendingInvitesSection", pcall1)
+			local inv_sec = cached_dash_child(dash, "PendingInvitesSection")
 			if inv_sec and pcall1(inv_sec.IsValid, inv_sec) and not pcall1(inv_sec.HasClass, inv_sec, "Hidden") and pcall1(inv_sec.IsVisible, inv_sec) == true then
-				local inv_lbl = cached_dash_child(dash, "PendingInvitesLabel", pcall1)
+				local inv_lbl = cached_dash_child(dash, "PendingInvitesLabel")
 				local txt = (inv_lbl and pcall1(inv_lbl.IsValid, inv_lbl) and pcall1(inv_lbl.GetPanelType, inv_lbl) == "Label") and pcall1(inv_lbl.GetText, inv_lbl) or ""
 				local inv_n = tonumber(tostring(txt):match("(%d+)")) or 1
 				if inv_n > 0 then

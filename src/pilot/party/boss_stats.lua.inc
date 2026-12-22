@@ -215,33 +215,13 @@ local HERO_DISPLAY_ALIASES = {
 	dawnbreaker = "dawnbreaker",
 }
 
-local function parse_lobby_outcome(raw_or_tbl)
-	local tbl = type(raw_or_tbl) == "table" and raw_or_tbl or (type(raw_or_tbl) == "string" and j_decode(raw_or_tbl) or nil)
-	local mo, mid = nil, ""
-	if tbl then
-		mo = tbl.match_outcome
-		if tbl.match_id and tostring(tbl.match_id) ~= "0" then mid = tostring(tbl.match_id) end
-	elseif type(raw_or_tbl) == "string" then
-		mo = raw_or_tbl:match('"match_outcome"%s*:%s*"([^"]+)"') or tonumber(raw_or_tbl:match('"match_outcome"%s*:%s*(%d+)'))
-		mid = raw_or_tbl:match('"match_id"%s*:%s*"?(%d+)"?') or ""
-	end
-	local out = nil
-	mo = tonumber(mo) or mo
-	if mo == 2 or (type(mo) == "string" and mo:find("RadVictory", 1, true)) then
-		out = "win"
-	elseif mo == 3 or (type(mo) == "string" and mo:find("DireVictory", 1, true)) then
-		out = "loss"
-	end
-	return out, mid
-end
-
 local function pcall1(fn, ...) local ok, r = pcall(fn, ...); return ok and r or nil end
 
 local function read_engine_outcome(allow_hud_end)
 	if GameRules and GameRules.GetLobbyObjectJson then
 		local ok_l, raw_l = pcall(GameRules.GetLobbyObjectJson)
 		if ok_l and type(raw_l) == "string" and raw_l ~= "" then
-			local lout, lmid = parse_lobby_outcome(raw_l)
+			local lout, lmid = ACH.parse_lobby_outcome(raw_l)
 			if lout then
 				local cur_mid = (match.match_id and match.match_id ~= 0) and tostring(match.match_id) or ""
 				if cur_mid == "" or lmid == "" or lmid == "0" or lmid == cur_mid then

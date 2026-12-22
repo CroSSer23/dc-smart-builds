@@ -63,7 +63,7 @@ function gc_party.scan_dashboard_wrong_queue(t)
 	if not (dash and pcall1(dash.IsValid, dash)) then return end
 	local ids = {"FindMatchStatusLabel", "SearchStatusLabel", "FindingMatchLabel", "MatchmakingStatusLabel", "QueueStatusLabel"}
 	for _, id in ipairs(ids) do
-		local lbl = cached_dash_child(dash, id, pcall1)
+		local lbl = cached_dash_child(dash, id)
 		if lbl and pcall1(lbl.IsValid, lbl) and pcall1(lbl.IsVisible, lbl) == true and pcall1(lbl.GetPanelType, lbl) == "Label" then
 			local txt = tostring(pcall1(lbl.GetText, lbl) or "")
 			if txt ~= "" then

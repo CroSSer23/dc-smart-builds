@@ -24,7 +24,7 @@ function tg.OnGCMessage(msg)
 						end
 					end
 
-					if mt == 7033 and gc_party.is_auto_party_active and gc_party.is_auto_party_active() then
+					if mt == 7033 and gc_party.is_auto_party_active() then
 						local tbl_s = j_decode(js_s)
 						local bad_s, bad_desc = gc_party.check_search_mode(tbl_s, false)
 						if bad_s then
@@ -83,9 +83,7 @@ function tg.OnGCMessage(msg)
 			local ok, js = pcall(protobuf.decodeToJSON, "CMsgStartFindingMatchResult", msg.binary_buffer_recv, msg.size)
 			if ok and type(js) == "string" then
 				local tbl = j_decode(js)
-				if tbl and gc_party.parse_queue_result then
-					gc_party.parse_queue_result(tbl)
-				end
+				if tbl then gc_party.parse_queue_result(tbl) end
 			end
 		elseif mt == 4502 then
 			local ok, js = pcall(protobuf.decodeToJSON, "CMsgInvitationCreated", msg.binary_buffer_recv, msg.size)

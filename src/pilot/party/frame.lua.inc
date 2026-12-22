@@ -113,15 +113,15 @@ function tg.OnUpdateEx()
 	end
 	if auth.force_sync then auth.force_sync, next_sync_t = nil, 0 end
 
-	if gc_party.tick_auto_accept_restore then gc_party.tick_auto_accept_restore(t) end
+	gc_party.tick_auto_accept_restore(t)
 	if gc_party.pending_wrong_action then
 		local pwa = gc_party.pending_wrong_action
 		gc_party.pending_wrong_action = nil
-		if gc_party.is_auto_party_active and gc_party.is_auto_party_active() then
+		if gc_party.is_auto_party_active() then
 			gc_party.handle_wrong_queue(pwa.mode, pwa.leader, pwa.from_lobby)
 		end
 	end
-	if gc_party.scan_dashboard_wrong_queue then gc_party.scan_dashboard_wrong_queue(t) end
+	gc_party.scan_dashboard_wrong_queue(t)
 
 	if gc_party.pending_decline_pid then
 		local dpid = gc_party.pending_decline_pid
@@ -222,7 +222,7 @@ function tg.OnUpdateEx()
 	local ui_ov = auth.ui_override
 	auth.ui_override = false
 
-	local avoid_list = gc_party.get_avoid_list and gc_party.get_avoid_list() or {}
+	local avoid_list = gc_party.get_avoid_list()
 	local now_u = os.time()
 	local mm_ban_until = (gc_party.self_mm_ban_until and gc_party.self_mm_ban_until > now_u) and gc_party.self_mm_ban_until or nil
 	local qf_payload = nil

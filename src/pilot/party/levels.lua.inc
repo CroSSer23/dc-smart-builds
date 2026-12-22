@@ -100,7 +100,7 @@ local function leave_party()
 	run_dash_js(js, "DotaDashboard")
 end
 
-gc_party.avoid_peers = gc_party.avoid_peers or {}
+gc_party.avoid_peers = {}
 
 function gc_party.search_requested()
 	return (ui.party_on:Get() == true and not auth.remote_stopped) or auth.remote_search == true

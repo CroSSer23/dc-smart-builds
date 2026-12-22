@@ -139,7 +139,7 @@ local function parse_gc_invite_json(tbl)
 			return
 		end
 
-		if sid ~= "" and gc_party.is_peer_avoided and gc_party.is_peer_avoided(sid) then
+		if sid ~= "" and gc_party.is_peer_avoided(sid) then
 			Log.Write(string.format("[DC-Party] Игнорируем инвайт от %s (%s) — в списке избегания (не-ивент поиск)", sname, sid))
 			return
 		end
@@ -242,7 +242,7 @@ local function decode_so_object(type_id, obj_data, is_remove, owner)
 				gc_party.parse_account_client(parsed)
 			elseif tid == 2003 then
 				parse_gc_party_json(parsed)
-				if gc_party.is_auto_party_active and gc_party.is_auto_party_active() then
+				if gc_party.is_auto_party_active() then
 					local bad_q, bad_desc = gc_party.check_search_mode(parsed, true)
 					if bad_q then
 						gc_party.pending_wrong_action = {
@@ -253,7 +253,7 @@ local function decode_so_object(type_id, obj_data, is_remove, owner)
 					end
 				end
 			elseif tid == 2004 then
-				if gc_party.is_auto_party_active and gc_party.is_auto_party_active() then
+				if gc_party.is_auto_party_active() then
 					local bad_l, bad_ldesc = gc_party.check_lobby_mode(parsed)
 					if bad_l then
 						shared.accept_pause_until = os.clock() + 15
@@ -264,7 +264,7 @@ local function decode_so_object(type_id, obj_data, is_remove, owner)
 						}
 					end
 				end
-				local lout, lmid = parse_lobby_outcome(parsed)
+				local lout, lmid = ACH.parse_lobby_outcome(parsed)
 				if lmid and lmid ~= "" and lmid ~= "0" and match.match_id == 0 and match.active then
 					local mid_n = tonumber(lmid)
 					if mid_n and mid_n > 0 then match.match_id = mid_n end
