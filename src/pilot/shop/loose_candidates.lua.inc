@@ -101,7 +101,7 @@
 			if outside then
 				gen_out = gen_out + 1
 				local ok_own, pid = pcall(Item.GetPlayerOwnerID, ent)
-				own = ok_own and my_pid >= 0 and pid == my_pid
+				own = (ok_own and my_pid >= 0 and pid == my_pid) or (B.freed_affixes ~= nil and B.freed_affixes[idx] == ent)
 			end
 			if mgr_slotted[idx] or (outside and not (own and mgr_ok)) then settled[idx] = true end
 			if outside and not mgr_slotted[idx] and not (own and mgr_ok) then

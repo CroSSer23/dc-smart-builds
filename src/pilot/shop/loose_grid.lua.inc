@@ -1,3 +1,43 @@
+function B.release_extracted(t, handles)
+	local hero = Heroes.GetLocal()
+	if not hero then return end
+	local _, slotted, counts, ids = B.AUG.read_affix_manager(B.game_mode())
+	local hosts = B.affix_hosts or {}
+	B.affix_hosts = hosts
+	B.freed_affixes = B.freed_affixes or {}
+	local mine = {}
+	for slot = 0, 14 do
+		local item = NPC.GetItemByIndex(hero, slot)
+		if item then mine[Entity.GetIndex(item)] = item end
+	end
+	for index, item in pairs(mine) do
+		for socket, id in pairs(ids[index] or {}) do
+			if handles[id] then
+				hosts[id] = {ent = handles[id], item = item, index = index, socket = socket}
+				B.freed_affixes[id] = nil
+			end
+		end
+	end
+	for id, row in pairs(hosts) do
+		if handles[id] ~= row.ent then
+			hosts[id], B.freed_affixes[id] = nil, nil
+		elseif slotted[id] or mine[row.index] ~= row.item or not counts[row.index] then
+			row.missing = nil
+		elseif not row.missing then
+			row.missing = t
+			B.loose_rescan_at = math.min(B.loose_rescan_at or t, t + 0.5)
+		elseif t - row.missing >= 0.5 then
+			hosts[id], B.freed_affixes[id] = nil, row.ent
+			if B.slotted_affixes then B.slotted_affixes[id] = nil end
+			if B.filled_socks then B.filled_socks[row.index .. ":" .. row.socket] = nil end
+			B.sockets_full_sig, B._inv_grid_c = nil, nil
+			B.shop_new_affixes = B.shop_new_affixes or {}
+			B.shop_new_affixes[#B.shop_new_affixes + 1] = id
+			Log.Write("[Build] Affix left its socket, free to place again: " .. tostring(Ability.GetName(row.ent)))
+		end
+	end
+end
+
 function B.try_auto_socket_loose(sync_only)
 	if buyer.pending_tool or buyer.tool_job or buyer.socket or B.socket_move or B.close_grid_plan then return end
 	local t = os.clock()
@@ -60,6 +100,7 @@ function B.try_auto_socket_loose(sync_only)
 		end
 	end
 	B.seen_affixes = handles
+	B.release_extracted(t, handles)
 	if sync_only then return end
 
 	local kept, queued = {}, {}

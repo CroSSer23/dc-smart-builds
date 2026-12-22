@@ -315,6 +315,7 @@ function build.OnGameEnd()
 	B.seen_affixes, B.loose_queue, B.loose_grid_since, B.loose_next = nil, nil, nil, 0
 	B.loose_open_tries, B.loose_open_next, B.close_grid_plan, B.match_seen_at = {}, 0, nil, nil
 	B.slotted_affixes, B.shop_new_affixes = {}, {}
+	B.affix_hosts, B.freed_affixes = nil, nil
 	B.loose_miss = {}
 	B.socket_move, B.socket_check_at, B.socket_retry_at = nil, nil, nil
 	B.final_unplaced = nil
