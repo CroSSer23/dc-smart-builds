@@ -255,7 +255,7 @@ function B.manage_pins(money, review)
 	local kept_pins, kept_relic_pins = 0, 0
 	local user_pin = {}
 	for _, o in ipairs(shop.offers or {}) do
-		if o.pinned and o.item and (review or not (B.bot_pins and B.bot_pins[o.item])) and B.count_owned(o.item) == 0 then
+		if o.item and (B.keep_pin(o) or (review and o.pinned)) then
 			user_pin[o] = true
 			kept_pins = kept_pins + 1
 			if review and o.slot ~= nil then review[o.slot] = o.item end
@@ -287,7 +287,7 @@ function B.manage_pins(money, review)
 	local forced_unpin = {}
 	for _, pl in ipairs(pinned_list) do
 		if excess <= 0 then break end
-		if not want_map[pl.o] and B.bot_pins and B.bot_pins[pl.o.item] then
+		if not want_map[pl.o] then
 			forced_unpin[pl.o] = true
 			excess = excess - 1
 		end
@@ -296,9 +296,9 @@ function B.manage_pins(money, review)
 	for pass = 1, 2 do
 		for _, o in ipairs(shop.offers or {}) do
 			local m = meta[o]
-			if m and o.item and o.slot ~= nil then
+			if m and o.item and o.slot ~= nil and not B.keep_pin(o) then
 				local want_pin = want_map[o] == true
-				local bot_pin = B.bot_pins ~= nil and B.bot_pins[o.item] == true
+				local bot_pin = (B.bot_pins ~= nil and B.bot_pins[o.item] == true) or not B.keep_pin(o)
 				local group = B.pin_group(ctx, o.item)
 				local conflict = bot_pin and not want_pin and group ~= nil and reserved[group] == true and not m.started_craft and not m.ach_keep
 				local hard_invalid = m.already_have or m.is_banned or conflict
@@ -359,7 +359,7 @@ function B.manage_pins(money, review)
 			end
 		end
 		local apk = "aug:" .. (want_aug_pin and "1" or "0")
-		if (want_aug_pin and not sp.aug_pinned) or (sp.aug_pinned and B.bot_aug_pin and all_weak_or_curse and not want_aug_pin) then
+		if (want_aug_pin and not sp.aug_pinned) or (sp.aug_pinned and (B.bot_aug_pin or not ui.manual_pin:Get()) and all_weak_or_curse and not want_aug_pin) then
 			local tries = buyer.pin_tries[apk] or 0
 			if tries < 2 then
 				buyer.pin_tries[apk] = tries + 1

@@ -155,7 +155,7 @@ do
 	assert(restricted == 11)
 	local shop = {NEVER_BUY={}, EARLY_JUNK={}, SUPPORT_AURA={}, STANDALONE_NO_PARTS={},
 		STRAT={flex={}}, wanted_list=function() return {} end, excluded=no, clamp=B.clamp,
-		stats_view=no, eats_reserved=no, dual_blocks_trident=no, is_cap_item=yes, sustain_conflict=no}
+		stats_view=no, eats_reserved=no, dual_blocks_trident=no, is_cap_item=yes, sustain_conflict=no, route_skip=no, purchase_block=no}
 	local match, predict = run(cut("B.RECIPE_VARIANTS = {", "B.REPEAT_CRAFT =") ..
 		cut("function B.item_cost(", "function B.alias_lookup(") ..
 		cut("B.REMOVED_742 = {", "function B.owned_pair_upgrade(") ..

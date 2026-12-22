@@ -1,4 +1,9 @@
 local function send_purchase(pick, way, forced_part)
+	if ui.protect:Get() and (forced_part or pick.item) then
+		local ready = B.protect_part(pick, forced_part, shop.view, shop.counts)
+		if ready == false then return false, nil, "wait_lock" end
+		if ready == nil then return false end
+	end
 	pcall(B.wr_begin, pick, forced_part, tostring(pick.kind or "card") .. ":" .. tostring(way))
 	local act = buyer.active
 	local component = act and (forced_part or (pick.parts and B.next_unowned_part(pick)))

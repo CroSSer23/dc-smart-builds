@@ -69,7 +69,8 @@ case("pinned or started fallback purchase honours defer", function()
 		shop = shop, money = 5000, buyer = {skip = {}, crafted_items = {}}, Log = {Write = yes},
 		pick_key = function(o) return o.item .. ":" .. o.slot end,
 		B = {NEVER_BUY = {}, excluded = no, count_owned = zero, effective_owned_parts = zero, owned_pair_upgrade = none,
-			cap_allows = yes, all_parts_buyable = yes, slots_can_fit = yes, owned_cap_count = zero, max_items_cap = function() return 6 end}
+			cap_allows = yes, all_parts_buyable = yes, slots_can_fit = yes, owned_cap_count = zero, max_items_cap = function() return 6 end,
+			plan_allows = yes, purchase_block = no, route_blocked = no}
 	}
 	local run = function() env.pick = nil fragment("\tif not pick then\n\t\tlocal best_pin, best_pm", "\n\tlocal last_life = want_max_life", env) return env.pick end
 	env.B.card_part_counts = fragment("function B.card_part_counts(", "function B.send_lock_item(", {B = {}}, "return B.card_part_counts")
@@ -89,7 +90,7 @@ case("partial craft honours defer", function()
 		is_cap_item = yes, is_raw_component = no, part_priority = zero,
 		next_unowned_part = function(o) for _, p in ipairs(o.parts) do if not p.owned then return p end end end}
 	B.card_part_counts = fragment("function B.card_part_counts(", "function B.send_lock_item(", {B = {}}, "return B.card_part_counts")
-	fragment("function B.can_start_part(", "function B.trident_target(", {B = B, shop = shop, buyer = {skip = {}, crafted_items = {}}, ITEM_DATA = {}})
+	fragment("function B.can_start_part(", "function B.slot_aug_worth(", {B = B, shop = shop, buyer = {skip = {}, crafted_items = {}}, ITEM_DATA = {}})
 	local o = card("item_satanic", {cost = 5000, parts_sum = 5000, defer = "covered"})
 	o.parts[2] = {item = "item_reaver", index = 1, price = 2800}
 	o.parts[3] = {item = "item_recipe_satanic", index = 2, recipe = true, price = 1300}
@@ -120,10 +121,11 @@ case("reroll budget is based on gold at shop entry", function()
 end)
 
 case("signature augment keeps a card out of search rerolls", function()
-	local B = {roll_enabled = yes, underbuilt = yes, is_cap_item = yes, wanted = no, path_step = none, plan_index = none}
+	local B = {roll_enabled = yes, underbuilt = yes, is_cap_item = yes, wanted = no, path_step = none, plan_index = none,
+		bp_plan = function() return {items = {}} end}
 	fragment("function B.search_before_purchase(", "function B.can_reroll(", {B = B, TOOL_GOLD = {}, ITEM_DATA = {},
 		ui = {roll_priority = opt(2)}, buyer = {crafted_items = {}},
-		shop = {picked = {}, specials = {reroll_ready = true, reroll = 0, reroll_panel = {IsValid = yes}}}})
+		shop = {strategy = {}, picked = {}, specials = {reroll_ready = true, reroll = 0, reroll_panel = {IsValid = yes}}}})
 	local p = {item = "item_heart", kind = "offer", cost = 3000}
 	assert(B.search_before_purchase(p, 4000))
 	p.signature_aug = true
@@ -173,13 +175,14 @@ case("conflicting pins are released before new ones", function()
 		owned_boot_branch = none, is_wrong_boot_sibling = no, allow_partial_aura = yes, core_part_of = none,
 		owned_pair_upgrade = none, cap_allows = yes, target_relic_part = none, prism_step = no, priority_part = none,
 		pin_affixes_ok = yes, is_raw_component = no, REPEAT_CRAFT = {}}
+	function B.keep_pin(o) return o.pinned == true and not B.bot_pins[o.item] end
 	B.card_part_counts = fragment("function B.card_part_counts(", "function B.send_lock_item(", {B = {}}, "return B.card_part_counts")
 	function B.send_lock_item(slot, item, want)
 		calls[#calls + 1] = item .. (want and "+" or "-")
 		B.bot_pins[item] = want or nil
 		return true
 	end
-	local env = {B = B, shop = shop, buyer = buyer, ui = {auto_pin = opt(true)}, ITEM_DATA = {}, ACH = {is_target_relic = no},
+	local env = {B = B, shop = shop, buyer = buyer, ui = {auto_pin = opt(true), manual_pin = opt(true)}, ITEM_DATA = {}, ACH = {is_target_relic = no},
 		Log = {Write = yes}, os = {clock = zero}}
 	fragment("function B.pin_group(", "function B.review_shop_pins(", env)
 	fragment("function B.manage_pins(", "function B.direct_parts(", env)

@@ -70,6 +70,7 @@ local function auto_buy()
 
 	local money = gold()
 	B.wr_settle()
+	if B.settle_life(t, money, work) then return end
 
 	if buyer.reroll_wait then
 		local rw = buyer.reroll_wait
@@ -91,7 +92,7 @@ local function auto_buy()
 			end
 			buyer.reroll_wait = nil
 			buyer.gold = nil
-			buyer.skip = {["life:0"] = buyer.skip["life:0"]}
+			buyer.skip = {}
 			for fk in pairs(buyer.card_fail or {}) do buyer.skip[fk] = true end
 			buyer.scroll_buys = nil
 			buyer.pin_tries = {}
@@ -130,14 +131,6 @@ local function auto_buy()
 					or ((ce.price or 0) > 0 and math.abs(spent - ce.price) <= math.max(80, ce.price * 0.25))
 				if receipt ~= "delivered" or (ce.unknown and not price_ok) then
 					B.wr_end("unverified", true)
-					if B.DISASM_FOR[ce.item] and B.unlock_reserved_parts(t, ce.item) then
-						Log.Write("[Build] craft " .. tostring(ce.item) .. ": части заблокированы — включаем сборку и ждём")
-						buyer.skip[ce.key or buyer.key or "?"] = true
-						buyer.misses, buyer.way, buyer.gold = 0, 1, nil
-						force_read_shop(t)
-						buyer.next = t + 0.80
-						return
-					end
 					Log.Write(string.format("[Build] СТОП craft: списано %dg (ожидалось %dg), но %s не появился в инвентаре — отключаем craft в этой лавке!",
 						math.floor(spent), math.floor(ce.price or 0), tostring(ce.item or "?")))
 					buyer.skip[ce.key or buyer.key or "?"] = true
@@ -233,10 +226,7 @@ local function auto_buy()
 			buyer.misses, buyer.way = 0, 1
 			buyer.j_bought = (buyer.j_bought or 0) + 1
 			buyer.gold = nil
-			if bought_life then
-				buyer.skip["life:0"] = true
-				buyer.plan_logged = false
-			end
+			if bought_life then buyer.plan_logged = false end
 			if buyer.active then
 				buyer.active.wait_ui_until = t + 1.8
 				buyer.active.last_spent_at = t

@@ -8,25 +8,13 @@ function B.is_pre_boss_shop()
 	local stg = tostring(__require("assets.dc_shared").run_stage or ""):lower()
 	local sn = tonumber(stg:match("^combat_(%d+)"))
 	if sn == 1 or rnd == 1 then return false end
-	if rnd >= 13 then return true end
+	if B.is_final_shop() then return true end
 	if sn then return sn == 3 or sn == 8 or sn >= 13 end
-	return rnd == 3 or rnd == 8
+	return rnd == 3 or rnd == 8 or rnd >= 13
 end
 
 function B.boss_lives_only()
 	return not ui.max_lives:Get() and ui.boss_lives ~= nil and ui.boss_lives:Get() == true and B.is_pre_boss_shop()
-end
-
-function B.life_target(life)
-	local keep = ui.max_lives:Get() == true
-	local n = 0
-	if B.is_pre_boss_shop() and (keep or (ui.boss_lives and ui.boss_lives:Get() == true)) then
-		n = ui.hearts_boss and math.floor(ui.hearts_boss:Get()) or 0
-		if n == 0 and not keep then n = 4 end
-	elseif keep then
-		n = ui.hearts_regular and math.floor(ui.hearts_regular:Get()) or 0
-	end
-	return math.min(n, life and life.total or 4)
 end
 
 function B.record_departure(left)

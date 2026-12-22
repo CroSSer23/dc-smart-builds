@@ -43,6 +43,8 @@ local function read_shop(skip_life, light)
 				elseif tracked ~= nil and tracked ~= offer.item then
 					B.locked_slots[i] = nil
 				end
+				if not pend then B.remember_pin(i, offer.pinned and offer.item) end
+				offer.manual_pin = offer.pinned == true and not (B.bot_pins and B.bot_pins[offer.item])
 				offers[#offers + 1] = card_option(offer, prof, v, state)
 				options[#options + 1] = offer
 			elseif tracked ~= nil then
