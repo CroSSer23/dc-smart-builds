@@ -715,7 +715,6 @@ do
 					ctx.aim_log = string.format(" field=%d center=%.0f,%.0f coat=%d agh=%d", plan.hits,
 						plan.x, plan.y, plan.arctic and 1 or 0, fight.has_scepter(hero) and 1 or 0)
 					hb.cm_field = plan
-					if plan.arctic then hb.arctic_ff_t = t end
 				end
 				return sent, cp, inst
 			end

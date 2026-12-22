@@ -144,7 +144,7 @@ end
 function fight.forget()
 	seen, seen_n = {}, 0
 	fight.invalidate_world()
-	fight._ecache, fight.hurt_by = nil, nil
+	fight.hurt_by = nil
 	fight._sinfo = nil
 	fight._ispec = nil
 	fight._skip_cache = nil

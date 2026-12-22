@@ -23,7 +23,6 @@ end
 
 fragment("function fight.elite(u)", "function fight.boss_available(u)", env())
 fragment("function hb.enemies_in(units, px, py, r)", "function hb.best_ally(", env())
-fragment("function hb.eliteu(u)", "function hb.allyok(hero, a)", env())
 
 local troll_hero, abilities_asked = {}, 0
 hb.find_ab = function() abilities_asked = abilities_asked + 1 end
@@ -58,7 +57,6 @@ local aid_env = env({
 fragment("function hb.allyok(hero, a)", "function hb.fhits(", aid_env)
 fragment("function hb.trows(hero, ctx)", "function hb.icept(", aid_env)
 fragment("function hb.aw_aid_target(", "function hb.aw_cast_flux(", aid_env)
-fragment("function hb.aid_target(hero, ctx, rng, limit, dispel, with_self, filter)", "function hb.urgent_save(", aid_env)
 
 local me, a, b = {idx = 1}, {idx = 2}, {idx = 3}
 pos[me], pos[a], pos[b] = {0, 0}, {300, 0}, {-300, 0}

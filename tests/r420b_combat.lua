@@ -56,7 +56,7 @@ local function refresh_env(mana)
 		ctx.boss_fight, ctx.boss_u = true, nil
 		for _, u in ipairs(ctx.units) do if u.ok then ctx.boss_u = u end end
 	end
-	local worth = fragment("function fight.refresh_followup(ctx, ab)", "local PANIC_DMG_KEYS", env, "\nreturn refresh_worth")
+	local worth = fragment("function fight.refresh_followup(ctx, ab)", "function fight.boss_item(", env, "\nreturn refresh_worth")
 	fragment("PILOT.spell_ok = spell_user_enabled", "function fight_step(", env)
 	return worth, env
 end

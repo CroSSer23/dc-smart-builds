@@ -270,7 +270,7 @@ function spot.boss_orbit_spot(b, hx, hy, z, units, buffer, range, ranged, t, rea
 		local d = fight.dist(x, y, b.x, b.y)
 		local dot = ((x - b.x) * fx + (y - b.y) * fy) / math.max(1, d)
 		local gap = math.min(d, fight.dist(x, y, bx, by))
-		return spot_cost(x, y, units, (buffer or 0) * 0.65, nil, 0, 0)
+		return spot_cost(x, y, units, (buffer or 0) * 0.65)
 			+ math.abs(radius - d) / 180 + math.max(0, radius - gap - 35) / 65
 			+ (cone and (ranged and 1.8 or 3.4) * math.max(0, dot - 0.57) / 0.43 or 0)
 			- (cone and dot < -0.34 and 0.6 or 0)
@@ -435,7 +435,7 @@ function spot.ward_in_reach(hero, units, pos, range, t)
 	local prev = run.last_move
 	for _, u in ipairs(units) do
 		if u.name == "npc_dota_pugna_nether_ward" and u.attack_only and u.visible ~= false
-			and not (u.decoy or u.no_basic_attack) and (u.hp or 0) > 0 and u.npc and Entity.IsEntity(u.npc)
+			and not u.decoy and (u.hp or 0) > 0 and u.npc and Entity.IsEntity(u.npc)
 			and Entity.IsAlive(u.npc) and not Entity.IsDormant(u.npc) and (Entity.GetHealth(u.npc) or 0) > 0
 			and not Entity.IsSameTeam(hero, u.npc) and (not NPC.IsVisible or NPC.IsVisible(u.npc))
 			and not NPC.HasState(u.npc, Enum.ModifierState.MODIFIER_STATE_INVULNERABLE)

@@ -173,9 +173,9 @@ function fight.volley_target(u, physical)
 end
 
 function fight.can_strike(hero, u, delay)
-	if not u or u.los_me == false or u.no_basic_attack then return false end
+	if not u or u.los_me == false then return false end
 	local reach = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0)
-	if (u.no_melee and reach <= 325) or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) then return false end
+	if NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) then return false end
 	reach = reach + (NPC.GetHullRadius(hero) or 24) + (u.hull or 24)
 	local x, y = origin(hero)
 	local dx, dy = u.x - x, u.y - y
@@ -302,7 +302,7 @@ function fight.engagement(ctx)
 			end
 		end
 	end
-	ctx.big_any, ctx.engage_reach, ctx.near_count = ctx.big, reach, near
+	ctx.near_count = near
 	if fight.opt_on("dc_engage_gate_ui") then ctx.big = major or near >= 4 end
 	local fu = ctx.focus
 	ctx.last_hit = false

@@ -110,7 +110,6 @@ local function cast_point(ability, x, y, ctx)
 	local name = Ability.GetName(ability)
 	if name:find("^shredder_chakram") or name == "shredder_twisted_chakram" then
 		chakram_spot[name] = Vector(x, y, Entity.GetAbsOrigin(ctx.hero).z)
-		if fight._ch_empty then fight._ch_empty[name] = nil end
 	end
 	return true
 end

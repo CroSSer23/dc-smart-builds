@@ -8,7 +8,7 @@ local function stuck_cost(hx, hy, x, y, now_t)
 	return c
 end
 
-local function best_spot(hx, hy, z, units, margin, goal, pull, ally, recovering)
+local function best_spot(hx, hy, z, units, margin, goal, pull, ally)
 	local t = now()
 	local pushing = goal ~= nil and (pull or 0) >= 0.8
 	local unknown_pen = pushing and 0.08 or 0.6
@@ -46,17 +46,16 @@ local function best_spot(hx, hy, z, units, margin, goal, pull, ally, recovering)
 		lanes[i] = lane_cost(hx, hy, z, RING[i], near_u, pushing, rcos[i], rsin[i], t)
 		lane_sum = lane_sum + lanes[i]
 	end
-	local shape = run.party_t == t and not recovering and not pushing and run.party_shape or nil
+	local shape = run.party_t == t and not pushing and run.party_shape or nil
 	if shape and cw > 0 and shape.my_role == "TANK_AURA" then shape = nil end
 	local LANE = 0.25
 	local here_gc = has_goal and (gscale * fight.dist(hx, hy, gx, gy)) or 0
-	local here = spot_cost(hx, hy, near_u, margin, nil, 0, 0) + LANE * lane_sum / n_ring + here_gc + closed_cost(hx, hy, z, pushing, t)
+	local here = spot_cost(hx, hy, near_u, margin) + LANE * lane_sum / n_ring + here_gc + closed_cost(hx, hy, z, pushing, t)
 		+ hug_k * hug_cost(hx, hy, z, t) + (shape and TEAM.formation_cost(shape, hx, hy) * 0.6 or 0)
 	local best_x, best_y, best_c = hx, hy, here
 	local move_x, move_y, move_c
 	local mv_prev = run.mv
 	local mv_a = (mv_prev and (t - (mv_prev.t or 0)) < 1.6) and mv_prev.a or nil
-	local alt_x, alt_y, alt_c
 	local radii = {170, 340, 520}
 	for i = 1, n_ring do
 		local ca, sa = rcos[i], rsin[i]
@@ -76,7 +75,7 @@ local function best_spot(hx, hy, z, units, margin, goal, pull, ally, recovering)
 			local gc = has_goal and (gscale * fight.dist(x, y, gx, gy)) or 0
 			local stuck = stuck_cost(hx, hy, x, y, t)
 			local dir_bias = (not pushing) and (mom_pen * 0.45) or 0
-			local c = spot_cost(x, y, near_u, margin, nil, 0, 0) + r / 600 + lcost + gc + stuck
+			local c = spot_cost(x, y, near_u, margin) + r / 600 + lcost + gc + stuck
 				+ closed_cost(x, y, z, pushing, t) + (known_ground(x, y) and 0 or unknown_pen)
 				+ hug_k * hug_cost(x, y, z, t) + (shape and TEAM.formation_cost(shape, x, y) * 0.6 or 0) + dir_bias
 			if use_ally then
@@ -86,10 +85,8 @@ local function best_spot(hx, hy, z, units, margin, goal, pull, ally, recovering)
 			if c < best_c then best_x, best_y, best_c = x, y, c end
 			local mc = c - dir_bias + mom_pen - (ri >= 2 and 0.22 or 0)
 			if not move_c or mc < move_c then move_x, move_y, move_c = x, y, mc end
-			if recovering and stuck == 0 and (not alt_c or c < alt_c) then alt_x, alt_y, alt_c = x, y, c end
 		end
 	end
-	if alt_c and alt_c <= here + 3 then return alt_x, alt_y, here, alt_c, alt_x, alt_y end
 	local spot = run.spot
 	if spot and t < spot.until_t and fight.dist(hx, hy, spot.x, spot.y) > 60 and walkable(spot.x, spot.y, z, hx, hy, t) then
 		local pulls_back = has_goal and (pull or 0) >= 2.2
@@ -97,7 +94,7 @@ local function best_spot(hx, hy, z, units, margin, goal, pull, ally, recovering)
 		if not pulls_back then
 			local a = math.atan(spot.y - hy, spot.x - hx)
 			local gc = has_goal and (gscale * fight.dist(spot.x, spot.y, gx, gy)) or 0
-			local c = spot_cost(spot.x, spot.y, near_u, margin, nil, 0, 0) + LANE * lane_cost(hx, hy, z, a, near_u, pushing, nil, nil, t) + gc
+			local c = spot_cost(spot.x, spot.y, near_u, margin) + LANE * lane_cost(hx, hy, z, a, near_u, pushing, nil, nil, t) + gc
 				+ stuck_cost(hx, hy, spot.x, spot.y, t) + closed_cost(spot.x, spot.y, z, pushing, t)
 				+ hug_k * hug_cost(spot.x, spot.y, z, t) + (shape and TEAM.formation_cost(shape, spot.x, spot.y) * 0.6 or 0)
 			if use_ally then

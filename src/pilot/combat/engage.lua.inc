@@ -139,7 +139,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 
 	local ring_focus = ext.formation_focus(hero, units, pos, hp, t, exit_rush or (goal and (pull or 0) >= 1.4), range)
 	if run.guard_zone and not (is_tethered or exit_rush or (type(door_left) == "number" and door_left < 3))
-		and spot.legion_guard(hero, units, ring_focus, pos, t, hp, range, is_rooted) then return true end
+		and spot.legion_guard(hero, ring_focus, pos, t, hp, range, is_rooted) then return true end
 	if run.guard_zone and not goal and fight.dist(hx, hy, run.guard_zone.x, run.guard_zone.y) > run.guard_zone.r - 115 then
 		goal, pull = Vector(run.guard_zone.x, run.guard_zone.y, pos.z), 1.3
 	end

@@ -182,12 +182,13 @@ function hb.mc_rebound(hero, ctx, ab, spring, sash)
 		for _, p in ipairs(allies) do test(p.npc, p.x, p.y) end
 	end
 	local f = ctx.focus
-	if has(team, TEAM_ENEMY_BIT) and f and fight.volley_target(f) then
+	if has(team, TEAM_ENEMY_BIT) and f and fight.volley_target(f) and fight.live_target(hero, f.npc) then
 		test(f.npc, f.x, f.y)
 	end
 	if not best then return false end
-	ctx.aim_log = string.format(" rebound=%d at=(%.0f,%.0f)", best.n, best.x, best.y)
-	return hb.castvt(ab, best.anchor, best.x, best.y, ctx)
+	local ok, cp, inst = hb.cast_vec_tgt(ab, best.anchor, best.x, best.y, ctx)
+	if ok then ctx.aim_log = string.format(" rebound=%d at=(%.0f,%.0f)", best.n, best.x, best.y) end
+	return ok, cp, inst
 end
 function hb.marci(hero, ctx, allow_fn)
 	if ctx.dodge_pending or ctx.dodge_only then return false end

@@ -54,7 +54,6 @@ do
 			GetAttackRange = function() return 150 end, GetAttackRangeBonus = zero},
 		Ability = {GetLevel = function() return 1 end},
 	}
-	fragment("function hb.aid_target(hero, ctx, rng", "function hb.urgent_save(", env)
 	fragment("function hb.aw_aid_target(", "function hb.aw_cast_flux(", env)
 	fragment("function hb.dawnbreaker(hero, ctx, allow_fn)", "function hb.sb_charging(hero)", env)
 	local abs = {

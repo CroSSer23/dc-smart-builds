@@ -72,16 +72,7 @@ do
 		for _, m in ipairs(NPC.GetModifiers(npc) or {}) do
 			if (Modifier.GetName(m) or ""):find("bulwark", 1, true) then scale = 0.25 end
 		end
-		local guard = 0
-		if NPC.GetBarriers then
-			local ok, bar = pcall(NPC.GetBarriers, npc)
-			if not ok then return end
-			if type(bar) == "table" then
-				guard = (bar.physical and tonumber(bar.physical.current) or 0)
-					+ (bar.magic and tonumber(bar.magic.current) or 0)
-					+ (bar.all and tonumber(bar.all.current) or 0)
-			end
-		end
+		local guard = hb.barriers(npc)
 		local regen = math.max(0, NPC.GetHealthRegen and NPC.GetHealthRegen(npc) or 0)
 		local safe = math.floor((phys + magic) * scale * 0.88 - guard - regen * (eta + 0.2))
 		if math.max(hp, u.hp or 0) <= safe then return safe end

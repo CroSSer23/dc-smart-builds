@@ -148,7 +148,7 @@ function fight.largo_results(finish)
 		m.phase_off, m.phase_seq_idx, m.miss_streak = 0, 1, 0
 		m.on, m.last_toggle, m.pending_toggle, m.in_fight_until = false, 0, nil, nil
 		m.retry_until, m.failures, m.basic = nil, 0, nil
-		m.next_beat, m.diag, m.diag_song, m.toggled_on_at, m.song_since = 0, false, false, 0, nil
+		m.diag, m.diag_song, m.song_since = false, false, nil
 		m.beat_t0, m.last_beat_idx, m.last_prev_tick, m.using_pt = nil, 0, 0, false
 	end
 end
@@ -158,7 +158,7 @@ local function largo_strum_on_beat(hero, ult, blitz, hustle, elixir, ctx, t)
 	if switching and switching.hero == hero and not switching.want and t - switching.at < 0.45 then return false end
 	if NPC.IsStunned(hero) or NPC.HasState(hero, SILENCED) or NPC.HasState(hero, HEXED) then return false end
 	local rmod = largo_rhapsody_mod(hero, largo_mem.song_since or t)
-	local beat = largo_beat_interval(hero, ult, rmod)
+	local beat = largo_beat_interval(ult, rmod)
 
 	resolve_note(hero, t, false)
 	if largo_mem.pending_note or (largo_mem.order_hero == hero and t >= largo_mem.last_strum_at
@@ -213,8 +213,7 @@ local function largo_strum_on_beat(hero, ult, blitz, hustle, elixir, ctx, t)
 	local speed = escaping and not largo_has_buff(hero, {"hotfeet", "hustle", "speed_song", "double_time"})
 		and (not largo_mem.speed_at or t < largo_mem.speed_at or t - largo_mem.speed_at >= 2.4 * beat)
 	local heal = team.urgent or min_hp < 0.76
-	local scepter = (NPC.HasScepter and NPC.HasScepter(hero)) or NPC.HasModifier(hero, "modifier_item_ultimate_scepter_consumed")
-		or NPC.HasModifier(hero, "modifier_item_ultimate_scepter")
+	local scepter = fight.has_scepter(hero)
 	local pref
 	if ctx.travel then
 		local wounded = elixir and (heal or min_hp < 0.95)
@@ -320,6 +319,6 @@ local function song_state(hero, ult, blitz, hustle, elixir, t, active)
 		m.retry_until, m.failures = nil, 0
 		m.song_since, m.beat_t0 = t, (rmod and Modifier.GetCreationTime(rmod)) or t
 		m.speed_at, m.last_hit_fx_t = nil, nil
-		largo_dump_song_diag(hero, ult, blitz, hustle, elixir, t, rmod)
+		largo_dump_song_diag(hero, ult, blitz, hustle, elixir, rmod)
 	end
 end

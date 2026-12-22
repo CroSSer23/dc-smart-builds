@@ -16,7 +16,7 @@ local function fighting_range(ctx)
 	return NPC.GetAttackRange(ctx.hero) + NPC.GetAttackRangeBonus(ctx.hero) + 250
 end
 
-local function spell_worth(ability, ctx, score, burn)
+local function spell_worth(ability, ctx, burn)
 	if clone_spell(ability) then return true end
 	if precious(ability) and not precious_ok(ctx) then return false end
 	if burn <= 0 then return false end
@@ -92,7 +92,6 @@ function fight.cast_spell(ability, ctx)
 	local ab_nm_chk = Ability.GetName(ability) or ""
 	if ctx.tag == "dc_selfplay" and (fight.managed_spell(ab_nm_chk) or fight.hold_damage(ability, ctx)) then return false end
 	if fight.ward_hold(ability, ctx) then return false end
-	if ctx.tag == "dc_selfplay" and (ab_nm_chk:match("^snapfire_firesnap_cookie") or ab_nm_chk:match("^snapfire_lil_shredder")) then return false end
 	if fight.GENERIC_BLOCK[ab_nm_chk] then return false end
 	local info = fight.spell_info(ability)
 	if not info and Ability.IsUltimate(ability) then
@@ -152,7 +151,7 @@ function fight.cast_spell(ability, ctx)
 				if not ok_cast and info.radius > 0 then
 					local bf_score, bf_hits = circle_score(units, hx, hy, info.radius, info.delay)
 					ok_cast = worth(bf_score, bf_hits, ctx, ability)
-						and spell_worth(ability, ctx, bf_score, hp_in(units, function(u) return dist(hx, hy, u.x, u.y) <= info.radius end, hero))
+						and spell_worth(ability, ctx, hp_in(units, function(u) return dist(hx, hy, u.x, u.y) <= info.radius end, hero))
 				end
 			else
 				ok_cast = near_d <= 950 and (ctx.hp <= 0.48 or (ctx.big and near_d <= 650))
@@ -318,7 +317,7 @@ function fight.cast_spell(ability, ctx)
 		if not near or dist(hx, hy, near.x, near.y) > reach then return false end
 		local burn = hp_in(units, function(u) return dist(hx, hy, u.x, u.y) <= math.max(920, reach) end, hero)
 		local need_n = (clone_spell(ability) or ctx.kiting or ctx.hp < 0.65 or (ctx.caster and ctx.mana >= 0.4)) and 1 or 2
-		if not (ctx.big or #units >= need_n) or not spell_worth(ability, ctx, near.weight, burn) then return false end
+		if not (ctx.big or #units >= need_n) or not spell_worth(ability, ctx, burn) then return false end
 		if info.kind == "self" then
 			local tgt = hero
 			local ahp, _, au = ally_stats(ctx)
@@ -340,13 +339,9 @@ function fight.cast_spell(ability, ctx)
 	elseif info.kind == "around" then
 		if info.radius > 0 and info.radius <= 500
 			and fight.contact_targets(ability, units, hx, hy, info.radius) == 0 then return false end
-		local ab_nm = (Ability.GetName(ability) or ""):lower()
-		if ab_nm:find("freezing_field", 1, true) and ctx.hp < 0.34 and not NPC.HasState(hero, MAGIC_IMMUNE) then
-			return false
-		end
 		local score, hits = circle_score(units, hx, hy, info.radius, info.delay)
 		local burn = hp_in(units, function(u) return dist(hx, hy, u.x, u.y) <= info.radius end, hero)
-		if not worth(score, hits, ctx, ability) or not spell_worth(ability, ctx, score, burn) then return false end
+		if not worth(score, hits, ctx, ability) or not spell_worth(ability, ctx, burn) then return false end
 		if Ability.CastNoTarget(ability, false, ctx.push == true, true, ctx.tag) == false then return false end
 		mark(ability)
 		return true
@@ -356,30 +351,29 @@ function fight.cast_spell(ability, ctx)
 		if bu and not bu.immune and not bu.cs and fight.boss_available(bu) and dist(hx, hy, bu.x, bu.y) <= math.max(range, 150) + 50 then u = bu end
 		if not u or not fight.target_ready(ctx, ability, u.npc) then return false end
 		if dist(hx, hy, u.x, u.y) > math.max(range, 150) + 150 then return false end
-		local area_score, area_hits = 0, 0
-		if info.radius > 0 then area_score, area_hits = circle_score(units, u.x, u.y, info.radius, 0) end
+		local _, area_hits = nil, 0
+		if info.radius > 0 then _, area_hits = circle_score(units, u.x, u.y, info.radius, 0) end
 		if precious(ability) and not u.big and not u.hero and (area_hits or 0) < 4 and (u.hp or 0) < attack_damage(hero) * 2.5 then
 			return false
 		end
-		local score, burn = u.weight, hp_in({u}, function() return true end, hero)
+		local burn = hp_in({u}, function() return true end, hero)
 		if info.radius > 0 then
-			score = area_score
 			burn = hp_in(units, function(o) return dist(u.x, u.y, o.x, o.y) <= info.radius end, hero)
 		end
-		if not spell_worth(ability, ctx, score, burn) then return false end
+		if not spell_worth(ability, ctx, burn) then return false end
 		return target_cast(ability, u.npc, ctx)
 	elseif info.kind == "ground" then
 		local radius = math.max(info.radius, 150)
 		local x, y, score, hits = fight.best_circle(hx, hy, units, radius, math.max(range, 200), info.delay, ctx.focus)
 		if not x or not worth(score, hits, ctx, ability) then return false end
 		local burn = hp_in(units, function(u) return dist(x, y, u.x, u.y) <= radius end, hero)
-		if not single_ok_spell(ability) and not spell_worth(ability, ctx, score, burn) then return false end
+		if not single_ok_spell(ability) and not spell_worth(ability, ctx, burn) then return false end
 		if single_ok_spell(ability) and not leaves_ult_mana(hero, ability, ctx) then return false end
 		return cast_point(ability, x, y, ctx)
 	elseif info.kind == "line" then
 		local x, y, score, hits = fight.best_line(hx, hy, units, info.width, info.length, info.speed, info.delay, ctx.focus)
 		if not x or not worth(score, hits, ctx, ability) then return false end
-		if not spell_worth(ability, ctx, score, math.huge) then return false end
+		if not spell_worth(ability, ctx, math.huge) then return false end
 		return cast_point(ability, x, y, ctx)
 	elseif info.kind == "self_point" then
 		local near = fight.nearest(hx, hy, units)
@@ -411,7 +405,7 @@ function fight.cast_spell(ability, ctx)
 	elseif info.kind == "vector" and fight.cast_vector then
 		local ab_nm = (Ability.GetName(ability) or ""):lower()
 		local x, y, score, hits = fight.best_circle(hx, hy, units, math.max(info.radius, 260), math.max(range, 700), info.delay, ctx.focus)
-		if not x or not worth(score, hits, ctx, ability) or not spell_worth(ability, ctx, score, math.huge) then return false end
+		if not x or not worth(score, hits, ctx, ability) or not spell_worth(ability, ctx, math.huge) then return false end
 		local dx, dy = x - hx, y - hy
 		local dl = math.sqrt(dx * dx + dy * dy)
 		if dl < 1 then dx, dy, dl = 1, 0, 1 end

@@ -471,7 +471,7 @@ do
 		local cp = Ability.GetCastPoint(ab, false) or 0.3
 		local speed = value(ab, "spawn_projectile_speed", 2000)
 		local pool, focus = ctx.units, ctx.focus
-		if ctx.boss_fight and not ctx.bex_retreat and fight.boss_available(ctx.boss_u)
+		if ctx.boss_fight and fight.boss_available(ctx.boss_u)
 			and not ctx.boss_u.immune and dist(x, y, ctx.boss_u.x, ctx.boss_u.y) <= range + r * 0.68 then
 			for _, v in ipairs(ctx.units) do
 				if v.npc == ctx.boss_u.npc then

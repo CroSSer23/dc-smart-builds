@@ -38,7 +38,6 @@ function hb.aw_is_my_double(hero, npc)
 	end
 	return not NPC.IsIllusion(npc)
 end
-fight.is_tempest_double = hb.aw_is_my_double
 function hb.aw_ready(hero, ab, ctx, loose)
 	if not loose then return hb.ready_ok(hero, ab, ctx) end
 	local cap = ctx.max_cast_point
@@ -125,7 +124,6 @@ function hb.aw_record_field(x, y, r, dur, t, source)
 	hb.aw_fields = kept
 	hb.aw_mf_cast_t = t
 	fight.aw_field = kept[#kept]
-	hb.aw_field = {x = x, y = y, t = t, r = r or 325, dur = until_t - t}
 end
 function hb.aw_field_need(unit, units, t, dbl, ctx, partner)
 	if ctx.dodge_pending or ctx.exit_rush or ctx.last_hit or (ctx.wave_left and ctx.wave_left <= 2) then return false end
@@ -850,7 +848,7 @@ function hb.aw_clone_spells(player, clone, hero, hero_alive, hp3, cp3, cmana, c_
 			acted = hb.aw_clone_order(player, clone, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_POSITION, nil, Vector(rx, ry, rz), sr, ctx)
 		end
 		if acted and hero_alive and dist(hx, hy, drop.x, drop.y) <= 560 then
-			hb.aw_rune_spawn_t, fight.aw_rune_spawn_t, fight.aw_drop = t, t, drop
+			fight.aw_rune_spawn_t = t
 		end
 	end
 	if not acted and flx and ready(clone, flx) and Ability.IsCastable(flx, cmana) then
@@ -1000,7 +998,6 @@ function hb.arc_warden_micro_clone(hero, ctx)
 	if t < hb.clone_micro_t then hb.clone_micro_t, hb.clone_atk_t, hb.clone_busy_until = -99, -99, {} end
 	if t - hb.clone_micro_t < 0.06 then return false end
 	hb.clone_micro_t = t
-	fight.clone_micro_t = t
 	local player = ctx.player or Players.GetLocal()
 	if not player then return false end
 	if ctx.danger_fn == nil then ctx.danger_fn = rd.shared.danger_at end
@@ -1205,12 +1202,12 @@ end
 function hb.aw_cast_runes(sr, hx, hy, hz, ctx, t)
 	if has(hb.ab_beh(sr), B_NO_TARGET) and not has(hb.ab_beh(sr), B_POINT) then
 		local ok, cp, inst = hb.cast_nt(sr, ctx)
-		if ok then hb.aw_rune_spawn_t, fight.aw_rune_spawn_t, fight.aw_drop = t, t, {x = hx, y = hy} end
+		if ok then fight.aw_rune_spawn_t = t end
 		return ok, cp, inst
 	end
 	if not hb.aw_safe_pt(hx, hy, hz, ctx.danger_fn) then return false end
 	local ok, cp, inst = hb.cast_pos(sr, hx, hy, ctx)
-	if ok then hb.aw_rune_spawn_t, fight.aw_rune_spawn_t, fight.aw_drop = t, t, {x = hx, y = hy} end
+	if ok then fight.aw_rune_spawn_t = t end
 	return ok, cp, inst
 end
 function hb.aw_aid_target(hero, ctx, range, limit, dispel)
@@ -1322,14 +1319,3 @@ function hb.arc_warden(hero, ctx, allow_fn)
 	return false
 end
 hb.DISPATCH.arc_warden = hb.arc_warden
-do
-	local prev_reset = fight._reset_brains
-	fight._reset_brains = function()
-		if prev_reset then prev_reset() end
-		hb.clone_target, hb.clone_busy_until, hb.aw_fields, hb.aw_escape = {}, {}, {}, {}
-		hb.aw_mf_cast_t, hb.aw_main_sw_t, hb.aw_rune_spawn_t = -99, -99, -99
-		hb.aw_peel_t, hb.aw_flux_at, hb.aw_field = nil, nil, nil
-		hb.aw_pending_debuffs = setmetatable({}, {__mode = "k"})
-		fight.aw_drop, fight.aw_field = nil, nil
-	end
-end

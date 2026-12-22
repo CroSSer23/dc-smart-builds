@@ -18,43 +18,39 @@ end
 local hb = {
 	DISPATCH = {},
 	vac_x = nil, vac_y = nil, vac_t = -99,
-	acorn_x = nil, acorn_y = nil, acorn_t = -99,
 	ward_x = nil, ward_y = nil, ward_t = -99,
-	shrap_zones = {},
-	mine_x = nil, mine_y = nil, mine_t = -99,
 	stance_t = -99,
 	last_ac_t = -99,
 	last_cane_t = -99,
 	chan_stop_t = -99,
-	arctic_ff_t = -99,
 	clone_micro_t = -99,
 	clone_atk_t = -99,
 	summon_micro_t = -99,
 }
 function hb.reset()
 	hb.vac_x, hb.vac_y, hb.vac_t = nil, nil, -99
-	hb.acorn_x, hb.acorn_y, hb.acorn_t = nil, nil, -99
 	hb.ward_x, hb.ward_y, hb.ward_t = nil, nil, -99
-	hb.shrap_zones = {}
-	hb.mine_x, hb.mine_y, hb.mine_t = nil, nil, -99
 	hb.stance_t = -99
 	hb.last_ac_t = -99
 	hb.last_cane_t = -99
 	hb.chan_stop_t = -99
-	hb.arctic_ff_t = -99
 	hb.clone_micro_t = -99
-	fight.clone_micro_t = -99
 	hb.clone_atk_t = -99
 	hb.summon_micro_t = -99
 	hb.ship, hb.kk_pending, hb.marci_lift, hb.shell, hb.void_pull, hb.tmad, hb.tazer_buff = nil, nil, nil, nil, nil, nil, nil
 	hb.medic_windup_t, hb.leap_t, hb.zones, hb.gyro_mis, hb.gyro_flak, hb.oracle_edict = nil, nil, nil, nil, nil, nil
 	hb.sb_ward_check, hb.sb_ward_at, hb.axe_rotor, hb.axe_drum, hb.tide_hit = nil, nil, nil, nil, nil
 	hb.axe_gather = nil
-	hb.tc_next, hb.tc_esc, hb.aw_field, hb.aw_tick_t, hb.bul_t = nil, nil, nil, nil, nil
+	hb.bul_t = nil
 	hb.cm_field, hb.cm_clone, hb.cm_observe, hb.cm_team = nil, nil, nil, nil
 	hb.spear, hb.troll_hatchet_t, hb.support_samples, hb.summon_target = nil, nil, nil, {}
 	fight.void_phase, fight.lc_arena = nil, nil
 	hb.hw, hb.sniper_aim, hb.sniper_retry, hb.tide_charged, hb.techies_flight = nil, nil, nil, nil, nil
+	hb.clone_target, hb.clone_busy_until, hb.aw_fields, hb.aw_escape = {}, {}, {}, {}
+	hb.aw_mf_cast_t, hb.aw_main_sw_t = -99, -99
+	hb.aw_peel_t, hb.aw_flux_at = nil, nil
+	hb.aw_pending_debuffs = setmetatable({}, {__mode = "k"})
+	fight.aw_field = nil
 end
 function hb.valid_ab(ab)
 	if not ab or not Entities.Contains(ab) then return false end
@@ -158,15 +154,7 @@ function hb.best_ally(hero, rng, mode, units)
 	end
 	return best
 end
-function hb.hero_forward(hero)
-	local ok_r, rot = pcall(Entity.GetRotation, hero)
-	if not (ok_r and rot and rot.GetForward) then return nil, nil end
-	local ok_f, fwd = pcall(rot.GetForward, rot)
-	if not (ok_f and fwd) then return nil, nil end
-	local fl = math.sqrt(fwd.x * fwd.x + fwd.y * fwd.y)
-	if fl < 0.001 then return nil, nil end
-	return fwd.x / fl, fwd.y / fl
-end
+hb.hero_forward = inv_hero_forward
 function hb.reject(ab, ctx)
 	ctx.rejected = ctx.rejected or {}
 	ctx.rejected[ab] = true

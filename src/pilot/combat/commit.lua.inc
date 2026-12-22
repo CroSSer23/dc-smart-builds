@@ -27,8 +27,7 @@
 			end
 			if blocker and ready and not fight.largo_active(hero) then
 				set_task("to_exit")
-				local issued, _, redirected = ext.swing_order(hero, blocker.npc, t, point, units)
-				if issued ~= true or redirected then return true end
+				ext.swing_order(hero, blocker.npc, t, point, units)
 				return true
 			end
 			if gs.tries >= 2 then
@@ -279,8 +278,7 @@
 			return move(tx, ty, "approach")
 		elseif d <= range + (nearest.hull or 24) + 55 and nearest.visible ~= false and ready and not fight.largo_active(hero) then
 			set_task("fight")
-			local issued, _, redirected = ext.swing_order(hero, nearest.npc, t, point, units)
-			if issued ~= true or redirected then return true end
+			ext.swing_order(hero, nearest.npc, t, point, units)
 			return true
 		end
 	elseif not target and nearest and threatened == 0 and hp < min_chase_hp and not evade then
