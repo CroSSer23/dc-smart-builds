@@ -84,5 +84,60 @@ check("a toggle stamp from before a clock restart does not block the next one", 
 	assert(w.tick(20) == true and w.marks == 2, "old stamp blocks the toggle")
 end)
 
+local function rebound(o)
+	local w = {orders = 0, marks = 0}
+	local function npc(team, x) return {team = team, x = x, hp = 500} end
+	w.foe, w.mate, w.hero = npc(3, 300), npc(2, 260), npc(2, 0)
+	local env = setmetatable({
+		OUT_OF_GAME = 1, INVULNERABLE = 2, UNTARGETABLE = 3, TEAM_FRIENDLY_BIT = 1, TEAM_ENEMY_BIT = 2,
+		has = function(bits, flag) return bits & flag ~= 0 end, special = zero, mark = function() w.marks = w.marks + 1 end,
+		dist = function(a, b, c, d) return math.sqrt((a - c) ^ 2 + (b - d) ^ 2) end, origin = function(u) return u.x, 0 end,
+		Vector = function(x, y, z) return {x = x, y = y, z = z} end, Entities = {Contains = yes},
+		Players = {GetLocal = function() return "player" end},
+		Entity = {IsAlive = yes, IsDormant = no, IsNPC = yes, GetTeamNum = function(u) return u.team end, GetHealth = function(u) return u.hp end,
+			GetAbsOrigin = function(u) return {x = u.x, y = 0, z = 0} end},
+		NPC = {HasState = no}, Ability = {GetName = function() return "marci_companion_run_dc" end, GetTargetTeam = function() return 3 end},
+		Enum = {ModifierState = {}, PlayerOrderIssuer = {}, UnitOrder = {DOTA_UNIT_ORDER_CAST_TARGET = 6, DOTA_UNIT_ORDER_VECTOR_TARGET_POSITION = 30}},
+		Player = {PrepareUnitOrders = function(_, kind, target)
+			w.orders = w.orders + 1
+			if target then w.target = target end
+			return o.accept ~= false
+		end},
+	}, {__index = _G})
+	env.hb = {ab_range = function() return 600 end, dashok = yes, unsafe = no, mc_open = yes,
+		mc_allies = function() return o.mate and {{npc = w.mate, x = 260, y = 0, hp = 1}} or {} end}
+	env.fight = {cast_delay = zero, volley_target = yes, safe_dash = yes, transforming = no, elite = yes,
+		cast_route_ok = function() return o.route ~= false end, reflecting = function() return o.shell == true end,
+		best_circle = function() return 300, 0, 1, 1 end}
+	local old = src:find("function hb.castvt(", 1, true) and cut("function hb.castvt(", "\nend\n") .. "\nend\n" or ""
+	assert(load(old .. cut("function hb.cast_vec_tgt(", "fight.cast_vec_tgt = ") .. cut("function fight.live_target(", "function fight.order_mana(")
+		.. cut("function hb.reject(", "function hb.cast_nt(") .. cut("function hb.mc_rebound(", "function hb.marci("), "rebound", "t", env))()
+	w.ctx = {hero = w.hero, hp = 1, tag = "dc_selfplay", units = {{npc = w.foe, x = 300, y = 0}}}
+	w.ctx.focus = w.ctx.units[1]
+	w.fired = env.hb.mc_rebound(w.hero, w.ctx, "run", true, false)
+	return w
+end
+
+check("Marci rebound jumps from a normal enemy", function()
+	local w = rebound({})
+	assert(w.fired == true and w.orders == 2 and w.marks == 1 and w.target == w.foe, "rebound not sent")
+	assert(w.ctx.cast_name == "marci_companion_run_dc" and w.ctx.aim_log, "cast not described")
+end)
+check("Marci rebound does not target an enemy that reflects spells", function()
+	local w = rebound({shell = true})
+	assert(not w.fired and w.orders == 0 and w.marks == 0, "rebound sent into the shell")
+	w = rebound({shell = true, mate = true})
+	assert(w.fired == true and w.target == w.mate, "ally jump lost because of the shell")
+end)
+check("Marci rebound waits when the dodger closes the route", function()
+	local w = rebound({route = false})
+	assert(not w.fired and w.orders == 0, "rebound sent through danger")
+end)
+check("a refused Marci rebound is remembered for the pass", function()
+	local w = rebound({accept = false})
+	assert(not w.fired and w.marks == 0 and w.ctx.rejected and w.ctx.rejected.run == true, "refusal forgotten")
+	assert(w.ctx.aim_log == nil, "refused rebound left in the log text")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("rf fight OK")

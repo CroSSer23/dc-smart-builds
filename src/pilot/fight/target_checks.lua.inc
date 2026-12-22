@@ -130,17 +130,3 @@ function hb.icept(u, hx, hy, prep, speed, range)
 	if flight * speed > range then return nil end
 	return dx + vx * flight, dy + vy * flight, prep + flight
 end
-function hb.castvt(ab, tgt, ex, ey, ctx)
-	local player = ctx.player or Players.GetLocal()
-	if not player or not (tgt and Entities.Contains(tgt)) then return false end
-	local hz = Entity.GetAbsOrigin(ctx.hero).z
-	local push = ctx.push == true
-	local issuer = Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY
-	local v_ord = (Enum and Enum.UnitOrder and Enum.UnitOrder.DOTA_UNIT_ORDER_VECTOR_TARGET_POSITION) or 30
-	local ok1, r1 = pcall(Player.PrepareUnitOrders, player, v_ord, nil, Vector(ex, ey, hz), ab, issuer, ctx.hero, false, false, push, true, ctx.tag)
-	if not ok1 or r1 == false then return false end
-	local ok2, r2 = pcall(Player.PrepareUnitOrders, player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET, tgt, Vector(0, 0, 0), ab, issuer, ctx.hero, false, false, push, true, ctx.tag)
-	if not ok2 or r2 == false then return false end
-	mark(ab)
-	return true, fight.cast_delay(ab, 0), false
-end
