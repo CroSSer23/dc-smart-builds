@@ -228,6 +228,7 @@ local function auto_buy()
 				work.money = money
 				work.gear = true
 			end
+			if buyer.last_part_name == "item_aghanims_shard" then B.shard_bought_at = t end
 			if buyer.last_mode then B.preferred_buy_way = buyer.last_mode end
 			Log.Write(string.format("[Build] Куплено %s за %d (осталось %d%s)",
 				buyer.last_part_name or buyer.key or "?", math.floor(spent), math.floor(money),

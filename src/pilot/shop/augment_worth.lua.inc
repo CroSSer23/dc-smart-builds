@@ -14,6 +14,7 @@ augment_worth = function(aug, host, prof, v, state)
 end
 
 local function shard_worth()
+	if B.shard_bought_at then return 0, S.why_have_shard end
 	local hero = Heroes.GetLocal()
 	if hero and (NPC.GetItem(hero, "item_aghanims_shard", true) or NPC.GetItem(hero, "item_aghanims_shard_roshan", true)
 		or (NPC.HasShard and NPC.HasShard(hero)) or NPC.HasModifier(hero, "modifier_item_aghanims_shard")

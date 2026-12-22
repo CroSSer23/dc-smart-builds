@@ -760,6 +760,7 @@ check("unknown balance after a purchase is waited for before the shop is closed"
 	buyer.gold, env.B.last_gold_src = 3000, "label"
 	assert(run(6, 0) == "go", "control: a real zero balance waited")
 end)
+
 check("a charge affix goes only into an item with an active ability", function()
 	local function placed(items)
 		local w = world()
@@ -809,6 +810,7 @@ check("parts of every recipe variant count toward a wanted relic", function()
 	assert(map.item_reaver and #map.item_dc_vambrace == 1, "control: basic recipe lost")
 	assert(map.item_eagle and map.item_eagle[1] == "item_dc_apex", "variant part ignored")
 end)
+
 check("the first boots of a route plan follow the build and the offers", function()
 	local env, B = route_kit({hero = "sniper"})
 	B.pve_profiles = {sniper = {"carry", "power_treads"}}
@@ -864,5 +866,42 @@ check("the last shop starts a card by parts only into an active slot", function(
 	end
 	assert(first(true, 0) == nil, "part bought without an active slot in the last shop")
 	assert(first(true, 2) == "part" and first(false, 0) == "part", "control: part refused")
+end)
+check("an occupied slot is not swapped from the backpack in a fight or while stunned", function()
+	local function moved(o)
+		local names = {[0] = "item_branches", [1] = "item_a", [2] = "item_b", [3] = "item_c", [4] = "item_d", [5] = "item_e", [6] = "item_heart"}
+		if o.free then names[3] = nil end
+		local items = {}
+		for slot, name in pairs(names) do items[slot] = {name = name, idx = 10 + slot} end
+		local sent
+		local B = {swap_tried = {}, is_raw_component = no, EARLY_JUNK = {}, stats_view = none, swap_locked = no,
+			keep_score = function(n) return n == "item_heart" and 5000 or n == "item_branches" and 50 or 4000 end,
+			run_shop_script = function(js) sent = tonumber(js:match("TargetIndex:(%d+)")) return true end}
+		local shared = {in_airlock = o.airlock, globe_active = no, cog_wheels = no}
+		local env = {B = B, ITEM_DATA = {}, selfplay_on = yes, shop_open = no, hero_profile = none, read_grid = none,
+			Engine = {IsInGame = yes, GetLevelNameShort = function() return "camp" end}, os = {clock = function() return 10 end},
+			Heroes = {GetLocal = function() return {idx = 1} end}, Entities = {Contains = yes},
+			Entity = {GetIndex = function(e) return e.idx end, GetAbsOrigin = function() return {x = 0, y = 0} end},
+			Ability = {GetName = function(e) return e.name end}, Item = {IsRecipe = no}, GameRules = {GetGameTime = function() return 10 end},
+			NPC = {GetItemByIndex = function(_, i) return items[i] end, IsStunned = function() return o.stunned == true end, IsChannellingAbility = no},
+			Panorama = {GetPanelByName = function() return {IsValid = yes} end},
+			__require = function(name) return name == "assets.dc_fight" and {enemies = function() return o.foes and {1} or {} end} or shared end}
+		fragment("function B.try_swap_backpack(", "\nend\n", env, "\nend\n")
+		B.try_swap_backpack()
+		return sent
+	end
+	assert(moved({}) == 0 and moved({foes = true, airlock = true}) == 0, "control: weak slot not swapped in a safe place")
+	assert(moved({foes = true}) == nil, "occupied slot swapped in a fight")
+	assert(moved({foes = true, free = true}) == 3, "empty slot not filled in a fight")
+	assert(moved({stunned = true}) == nil, "swap ordered while stunned")
+end)
+
+check("a bought Shard is not wanted again before its modifier appears", function()
+	local B = {}
+	local env = {B = B, S = {why_have_shard = "have"}, Heroes = {GetLocal = none}, SHARD_OF = {}, hero_key = function() return "axe" end}
+	local worth = fragment("local function shard_worth()", "\nend\n", env, "\nend\nreturn shard_worth\n")
+	assert(worth() == 1400, "control: Shard without value")
+	B.shard_bought_at = 5
+	assert(worth() == 0, "Shard wanted twice")
 end)
 if #failed > 0 then error(table.concat(failed, "\n"), 0) end

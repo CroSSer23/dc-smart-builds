@@ -82,7 +82,10 @@ function B.try_swap_backpack()
 			main[#main + 1] = {slot = slot, name = "<empty>", keep = 0}
 		end
 	end
-	if #bp_cands == 0 then return end
+	if #bp_cands == 0 or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) then return end
+	local shared = __require("assets.dc_shared")
+	local fighting = not shared.in_airlock and #__require("assets.dc_fight").enemies(hero, Entity.GetAbsOrigin(hero), 1600) > 0
+	if fighting and not main_free then return end
 
 	local v = B.stats_view()
 	local prof = hero_profile(v)
@@ -111,7 +114,7 @@ function B.try_swap_backpack()
 	for _, src in ipairs(bp_cands) do
 		local keep = B.keep_score(src.name, prof, v, nil) + (sock_bonus[src.slot] or 0)
 		for _, dst in ipairs(main) do
-			local legal = not dst.lock and not (src.filler and dst.idx)
+			local legal = not dst.lock and not (fighting and dst.idx) and not (src.filler and dst.idx)
 				and not (src.boots and boots_main > 0 and not dst.boots)
 				and not (dst.boots and boots_main == 1 and not src.boots)
 			local gain = keep - dst.keep
@@ -124,7 +127,7 @@ function B.try_swap_backpack()
 		end
 	end
 	if not best_bp or not Entities.Contains(hero) then return end
-	local shared, now = __require("assets.dc_shared"), GameRules.GetGameTime()
+	local now = GameRules.GetGameTime()
 	if now < (shared.dodge_until or 0) or now < (shared.cog_until or 0) or shared.globe_active(hero) or shared.cog_wheels(hero, now)
 		or (shared.wheels_busy and shared.wheels_busy()) then return end
 	local item_idx, hero_idx = best_bp.idx, Entity.GetIndex(hero)
