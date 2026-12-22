@@ -231,7 +231,7 @@ function B.free_search_ok(sp, st, can_socket, search_build)
 	end
 	if sp and not sp.aug_pinned and can_socket then
 		for _, sc in ipairs(sp.scrolls or {}) do
-			if not sc.is_curse and sc.top_scroll then return false end
+			if not sc.is_curse and B.scroll_fits(sc, st) and (sc.top_scroll or (sc.extra_charge and (st.sabre_socket or 0) > 0)) then return false end
 		end
 	end
 	return open

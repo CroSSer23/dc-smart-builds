@@ -72,6 +72,27 @@ local function inventory_state(prof, v)
 	end
 	state.free = 6 - #state.equipped
 	state.bp_free = math.max(0, 3 - #state.backpack - (B.orb_on() and 1 or 0))
+	if gview and gview.cells then
+		local at = {}
+		for _, e in ipairs(state.equipped) do at[e.slot] = e end
+		state.charge_sockets, state.sabre_socket = 0, 0
+		for _, cell in ipairs(gview.cells) do
+			local e = at[cell.slot or 9]
+			local d = e and B.socket_host(e.name) and ITEM_DATA[e.name]
+			if d and d.act and not B.TOGGLE_ONLY_ACT[e.name] and (e.cost or 0) >= 1800 then
+				for _, sock in ipairs(cell.sockets or {}) do
+					if sock.empty then state.charge_sockets = state.charge_sockets + 1 end
+				end
+			elseif e and e.name == "item_echo_sabre" and B.kunkka_sabre() and B.socket_host(e.name) then
+				local free, held = 0, false
+				for _, sock in ipairs(cell.sockets or {}) do
+					if sock.empty then free = free + 1
+					elseif not sock.ability or sock.ability == "" or sock.ability:find("extra_charge", 1, true) then held = true end
+				end
+				if free > 0 and not held then state.sabre_socket = 1 end
+			end
+		end
+	end
 	return state
 end
 

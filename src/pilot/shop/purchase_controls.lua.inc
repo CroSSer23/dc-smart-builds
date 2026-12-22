@@ -348,7 +348,7 @@ function B.manage_pins(money, review)
 		local emp = st and (st.empty_sockets or 0) or 1
 		local want_aug_pin, all_weak_or_curse = false, true
 		for _, sc in ipairs(sp.scrolls or {}) do
-			if not sc.is_curse and sc.price and sc.price > 0 then
+			if not sc.is_curse and sc.price and sc.price > 0 and B.scroll_fits(sc, st) then
 				local strong = sc.top_scroll or (sc.aug and (sc.aug.worth or 0) >= sc.price * 1.05)
 				if strong and emp > 0 and sc.price > money then
 					want_aug_pin = true
