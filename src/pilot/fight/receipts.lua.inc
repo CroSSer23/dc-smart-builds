@@ -213,7 +213,6 @@ function fight.meteor_cast(item, ctx, range)
 		if q and (q.outside_safe or (q.danger > 0 and q.min_tti <= channel + 0.25)) then return false end
 		if haz and haz.finale_channel_unsafe and haz.finale_channel_unsafe(hero, t) then return false end
 		if haz and haz.wheel_unresolved and haz.wheel_unresolved(hero, t) then return false end
-		if not fight.brawl and __require("assets.dc_shared").dc_spotlight_active then return false end
 	end
 	if not cast_point(item, x, y, ctx) then return false end
 	fight.meteor = {hero = hero, at = t, until_t = t + channel + 0.55}

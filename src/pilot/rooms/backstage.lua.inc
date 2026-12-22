@@ -170,7 +170,7 @@ local function on_event(name, data)
 		run.last_boss_pos, run.boss_center_pt = nil, nil
 		run.opened_chests, run.chest_watch, run.chest_loot_until, run.channel_wait = {}, nil, nil, nil
 		run.loot_crate_skip, run.quest_chest_retry = nil, nil
-		run.obj_done, run.outpost_abort_at, run.op_target, run.op_tries = nil, nil, nil, nil
+		run.outposts_cleared, run.obj_done, run.outpost_abort_at, run.op_target, run.op_tries = nil, nil, nil, nil, nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_skip, run.pickup_meta = nil, {}, {}, nil
 		run.stage_start_at = now()
 		run.curtain_opened_at = run.stage_start_at
@@ -210,7 +210,7 @@ local function on_event(name, data)
 		run.survey_optional_at = now() + 2
 	elseif name == "ui_notification" and (data.notification_type == 16 or data.notification_type == 21 or data.notification_type == 22) then
 		if data.notification_type == 16 and tonumber(data.objective_type) == 5 then
-			run.outposts_cleared = (run.encounter or "") .. "@" .. tostring(run.stage_start_at)
+			run.outposts_cleared = true
 			if run.interaction and run.interaction.kind == "outpost" then run.interaction = nil end
 			run.channel_wait, run.op_target, run.op_hp = nil, nil, nil
 			__reset_pchan(1.0)
@@ -271,6 +271,12 @@ function selfplay.OnEntityHurt(data)
 		and Entity.GetIndex(data.source) ~= hidx then
 		local t = now()
 		run.hit_at = t
+		if not data.ability and data.damage >= math.max(1, Entity.GetMaxHealth(data.target)) * 0.12 and not NPC.IsRanged(data.source) then
+			local old, sidx = run.heavy_melee, Entity.GetIndex(data.source)
+			if not old or old.room ~= run.encounter or t < old.t or t - old.t > 1.3 or old.amount <= data.damage or old.idx == sidx then
+				run.heavy_melee = {room = run.encounter, idx = sidx, npc = data.source, amount = data.damage, t = t}
+			end
+		end
 		local p = run.pressure
 		if not p or t < p.start or t - p.start >= 1.2 or p.room ~= run.encounter then
 			p = {room = run.encounter, start = t, first = t, last = 0, now = 0}

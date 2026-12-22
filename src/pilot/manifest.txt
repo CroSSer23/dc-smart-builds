@@ -137,6 +137,7 @@ rooms/dialog.lua.inc
 selfplay/spotlight_scan.lua.inc
 combat/positions.lua.inc
 combat/targeting.lua.inc
+combat/peel.lua.inc
 combat/pressure.lua.inc
 loot/nearby_rune.lua.inc
 combat/engage.lua.inc

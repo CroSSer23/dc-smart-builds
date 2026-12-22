@@ -3,6 +3,7 @@
 		run.last_exit_goal = exit_goal
 		local rush_s = t_now - (run.backstage_since or t_now)
 		local dist_exit = (exit_goal - pos):Length2D()
+		route.roshan_at = roshan_live and t_now or nil
 		if not route.farm_done and (route.farm_at or (dist_exit <= 700 and roshan_live)) then
 			local enc_c = (run.encounter or ""):lower()
 			local boss_room = run.boss_killed or run.objectives.DefeatBoss == true or run.had_boss_obj

@@ -86,10 +86,10 @@
 		and not sready.has_ready_mod(hero) and not ext.busy_at_rest(hero, t)
 		and not NPC.HasModifier(hero, "modifier_dark_carnival_mystery_box_in_box")
 		and not __hero_channel_like(hero)
-		and not (run.task == "sideshow" and tostring(run.detail):sub(1, 7) == "mystery")
+		and not (run.task == "sideshow" and (run.detail == "mystery shuffle" or run.detail == "mystery opening" or run.detail == "mystery done"))
 		and not enc_now:find("tight_rope", 1, true) and not enc_now:find("rope", 1, true)
 		and not NPC.HasModifier(hero, ROPE_WALKING) and not NPC.HasModifier(hero, ROPE_READY)
-		and run.task ~= "hold" and run.task ~= "spotlight_in" and run.task ~= "dodge_manual" and run.task ~= "dodge_ext" then
+		and run.task ~= "hold" and run.task ~= "spotlight_in" and run.task ~= "dodge_manual" then
 		local hpos = Entity.GetAbsOrigin(hero)
 		local moving = NPC.IsAttacking(hero) or fight.busy(hero)
 		local wd = run.wd

@@ -46,7 +46,11 @@ function hb.radius(ab, default)
 end
 function hb.can_channel(ctx, clearance)
 	if ctx.dodge_pending or ctx.dodge_only or ctx.kiting or ctx.trapped or ctx.spotlight or ctx.finale_volley then return false end
-	if ctx.tag == "dc_selfplay" and not fight.brawl and rd.shared and rd.shared.dc_spotlight_active then return false end
+	if ctx.tag == "dc_selfplay" and not fight.brawl then
+		local H, t = __require("assets.dc_hazard"), GameRules.GetGameTime()
+		if (rd.shared and rd.shared.dc_spotlight_active) or H.finale_channel_unsafe(ctx.hero, t)
+			or H.wheel_unresolved(ctx.hero, t) then return false end
+	end
 	local x, y = origin(ctx.hero)
 	local danger = ctx.danger_fn or (rd.shared and rd.shared.danger_at)
 	if danger and (danger(x, y) or 0) > 0.25 then return false end

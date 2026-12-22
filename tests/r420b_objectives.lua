@@ -302,6 +302,8 @@ check("outpost stays done after the team event until the stage changes", functio
 	local done = fragment("local function outpost_done(npc)", "\nlocal function carrying_crystal(hero)", env, "\nreturn outpost_done")
 	assert(done({}) == true, "outpost picked again after the completion event")
 	run.stage_start_at = 9
+	assert(done({}) == true, "outpost key drops on a timestamp change without the stage reset")
+	fragment("\t\trun.outposts_cleared, run.obj_done, run.outpost_abort_at", "\t\trun.pickup_watch, run.pickup_skip_temp", {run = run})
 	assert(done({}) == false, "negative: next stage outpost still done")
 end)
 
