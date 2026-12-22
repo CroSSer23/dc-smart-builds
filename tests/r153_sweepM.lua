@@ -23,7 +23,6 @@ end
 
 fragment("function fight.elite(u)", "function fight.boss_available(u)", env())
 fragment("function hb.enemies_in(units, px, py, r)", "function hb.best_ally(", env())
-fragment("function hb.eliteu(u)", "function hb.allyok(hero, a)", env())
 
 local troll_hero, abilities_asked = {}, 0
 hb.find_ab = function() abilities_asked = abilities_asked + 1 end

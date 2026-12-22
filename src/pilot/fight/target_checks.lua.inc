@@ -4,11 +4,6 @@ function hb.kvr(ab, def, keys)
 	if v >= 60 and v <= 1600 then return v end
 	return def
 end
-function hb.eliteu(u)
-	if not u or u.prio_destroy or u.visible == false then return false end
-	if u.big or u.hero then return true end
-	return (u.name or ""):find("captain", 1, true) ~= nil
-end
 function hb.allyok(hero, a)
 	if not a or not Entities.Contains(a) or not Entity.IsAlive(a) or Entity.IsDormant(a) or NPC.IsIllusion(a)
 		or Entity.GetTeamNum(a) ~= Entity.GetTeamNum(hero) then return false end
