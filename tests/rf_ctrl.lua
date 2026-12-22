@@ -1,0 +1,131 @@
+local f = assert(io.open(assert(arg[1]), "rb"))
+local src = f:read("a"):gsub("\r\n", "\n")
+f:close()
+local function span(first, last)
+	local i = assert(src:find(first, 1, true), first)
+	return i, assert(src:find(last, i + #first, true), last)
+end
+local function cut(first, last)
+	local i, j = span(first, last)
+	return src:sub(i, j - 1)
+end
+local function fragment(first, last, env, tail, head)
+	return assert(load((head or "") .. cut(first, last) .. (tail or ""), "ctrl", "t", setmetatable(env, {__index = _G})))()
+end
+local failed = {}
+local function check(name, fn)
+	local ok, err = pcall(fn)
+	if ok then print("ok   " .. name) else print("FAIL " .. name) failed[#failed + 1] = name .. ": " .. tostring(err) end
+end
+local function noop() end
+local function yes() return true end
+local function no() return false end
+
+local chunk = "local __loaders, __loaded = {}, {}\nlocal function __require(name)\n local m = __loaded[name]\n if m == nil then m = assert(__loaders[name], name)() __loaded[name] = m end\n return m\nend\n"
+	.. cut('__loaders["assets.dc_shared"]', '__loaders["assets.dc_net"]')
+	.. cut('__loaders["assets.dc_escape"]', "local __modules = {}")
+	.. "\n__loaded[\"assets.dc_fight\"] = setmetatable({world=function() return {} end}, {__index=function() return function() return nil end end})\nreturn __require"
+local function stub()
+	return setmetatable({}, {__index = function(t, k) local fn = function() return nil end rawset(t, k, fn) return fn end})
+end
+local V = {}
+V.__index = V
+local function vec(x, y, z) return setmetatable({x = x, y = y, z = z or 0}, V) end
+V.__sub = function(a, b) return vec(a.x - b.x, a.y - b.y, (a.z or 0) - (b.z or 0)) end
+V.__add = function(a, b) return vec(a.x + b.x, a.y + b.y, (a.z or 0) + (b.z or 0)) end
+function V:Length2D() return math.sqrt(self.x ^ 2 + self.y ^ 2) end
+function V:Length() return math.sqrt(self.x ^ 2 + self.y ^ 2 + (self.z or 0) ^ 2) end
+function V:Normalized() local l = self:Length2D() return vec(self.x / l, self.y / l, 0) end
+
+local function boot()
+	local T = {now = 100}
+	local ents = {}
+	local env = {}
+	local B = {T = T, env = env}
+	function B.unit(o) o.__ent = true; ents[#ents + 1] = o; return o end
+	env.Vector = vec
+	env.GameRules = setmetatable({GetGameTime = function() return T.now end}, getmetatable(stub()))
+	env.Engine = setmetatable({GetLevelNameShort = function() return "dc_room" end, IsInGame = function() return true end}, getmetatable(stub()))
+	env.Entity = setmetatable({
+		IsEntity = function(e) return type(e) == "table" and e.__ent == true end,
+		IsAbility = function(e) return type(e) == "table" and e.__ab == true end,
+		GetIndex = function(e) return e.idx end,
+		GetAbsOrigin = function(e) return vec(e.x, e.y, e.z or 0) end,
+		IsAlive = function(e) return not e.dead end,
+		GetTeamNum = function(e) return e.team or 3 end,
+		IsSameTeam = function(a, b) return (a.team or 3) == (b.team or 3) end,
+		GetHealth = function(e) return e.hp or 1000 end,
+		GetMaxHealth = function(e) return e.maxhp or 1000 end,
+		IsHero = function(e) return e.hero == true end,
+		IsNPC = function() return true end,
+		IsDormant = function() return false end,
+		GetRotation = function(e) return {GetForward = function() return vec(e.fx or 1, e.fy or 0) end} end,
+	}, getmetatable(stub()))
+	env.NPC = setmetatable({
+		GetUnitName = function(e) return e.name end,
+		HasModifier = function(e, m) return e.mods and e.mods[m] or false end,
+		GetModifiers = function() return {} end,
+		GetHullRadius = function() return 24 end,
+		GetMoveSpeed = function() return 320 end,
+		GetAttackRange = function() return 150 end,
+		GetAttackRangeBonus = function() return 0 end,
+		IsRanged = function() return false end,
+		HasState = function() return false end,
+		IsChannellingAbility = function(e) return e.channel == true end,
+		GetAbility = function() return nil end,
+		GetItem = function() return nil end,
+		GetAbilityByIndex = function(e, slot) return e.abs and e.abs[slot] end,
+		IsStunned = function() return false end,
+		IsRooted = function() return false end,
+	}, getmetatable(stub()))
+	env.Ability = setmetatable({
+		GetName = function(a) return a.name end,
+		IsPassive = function() return false end,
+		IsInAbilityPhase = function(a) return a.phase == true end,
+		IsChannelling = function(a) return a.ch == true end,
+		GetLevel = function() return 1 end,
+		GetCooldown = function() return 0 end,
+		IsHidden = function() return false end,
+	}, getmetatable(stub()))
+	env.Heroes = {GetLocal = function() return T.hero end, GetAll = function() return {T.hero} end}
+	env.Players = stub()
+	env.NPCs = {GetAll = function() return ents end, InRadius = function() return ents end}
+	env.Entities = setmetatable({Contains = function() return true end}, getmetatable(stub()))
+	env.Enum = setmetatable({}, {__index = function(t, k) local s = setmetatable({}, {__index = function(t2, k2) local n = #k2 rawset(t2, k2, n) return n end}) rawset(t, k, s) return s end})
+	env.Color = function(...) return {...} end
+	env.Log = {Write = function() end}
+	env.Menu, env.Render = stub(), stub()
+	env.Modifier, env.Particle, env.Abilities, env.Trees, env.GridNav, env.World = stub(), stub(), stub(), stub(), stub(), stub()
+	env.Config = {ReadString = function(_, _, d) return d end, ReadInt = function(_, _, d) return d end, WriteString = function() end, WriteInt = function() end}
+	setmetatable(env, {__index = _G})
+	local req = assert(load(chunk, "bundle", "t", env))()
+	B.H, B.D, B.shared = req("assets.dc_hazard"), req("assets.dc_dodger"), req("assets.dc_shared")
+	B.hero = B.unit({name = "npc_dota_hero_axe", idx = 1, x = 0, y = 0, team = 2, hero = true})
+	T.hero = B.hero
+	B.H.tick(B.hero)
+	function B.step(dt) T.now = T.now + (dt or 0.01) B.H.tick(B.hero) end
+	function B.rows(pred)
+		local out = {}
+		for _, h in ipairs(B.H.active_list()) do if pred(h) then out[#out + 1] = h end end
+		return out
+	end
+	return B
+end
+
+check("a cushion attached to the whoopie clown after it was created is not a hazard", function()
+	local B = boot()
+	local clown = B.unit({name = "npc_dota_dark_carnival_whoopie_clown", idx = 9, x = 100, y = 0, team = 3})
+	local other = B.unit({name = "npc_dota_thinker", idx = 10, x = 100, y = 0, team = 3})
+	local function attach(index, ent)
+		B.H.on_particle_create({index = index, fullName = "particles/units/heroes/hero_ringmaster/ringmaster_innate_whoopee_cushion.vpcf"})
+		B.step()
+		B.H.on_particle_update_ent({index = index, controlPoint = 0, entity = ent})
+		B.step()
+		return #B.rows(yes)
+	end
+	assert(attach(71, clown) == 0, "the clown's own cushion stayed a hazard")
+	assert(attach(72, other) == 1, "negative: a cushion on the ground was dropped")
+end)
+
+assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
+print("rf ctrl OK")

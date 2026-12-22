@@ -49,8 +49,7 @@ function H.on_particle_update_ent(data)
 			active[hz.id] = nil
 			return
 		end
-		if hz.label and hz.label:find("whoopee_cushion", 1, true)
-			and safe_uname(data.entity) == "npc_dota_dark_carnival_whoopie_clown" then
+		if hz.cushion and safe_uname(data.entity) == "npc_dota_dark_carnival_whoopie_clown" then
 			active[hz.id] = nil
 			return
 		end
