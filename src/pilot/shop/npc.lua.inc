@@ -8,6 +8,7 @@ local function npc_target(panel)
 		local rarity
 		relic, points, souvenir_panel, rarity = best_souvenir(panel, dnpc)
 		if rarity then return souvenir_panel, language_code == "ru" and "Улучшить сувенир" or "Upgrade souvenir", false end
+		if not relic then return nil, nil, false end
 	end
 	if relic and points and points > 0 then
 		local tier = SOUVENIR_TIER[relic]
@@ -83,9 +84,14 @@ local function npc_target(panel)
 	return opt, hint, false
 end
 
+local function souvenir_npc()
+	local npc = dialog.npc
+	return npc:find("door_prize", 1, true) or npc:find("crumpy", 1, true) or npc:find("souvenir_dealer", 1, true)
+end
+
 local published = nil
 local publish_next = 0
-function B.safe_dismiss_index(panel)
+function B.safe_dismiss_index(panel, explicit_only)
 	local leave_words = {"LEAVE", "DECLINE", "WALK AWAY", "NO THANKS", "NEVERMIND", "NEVER MIND",
 		"NOTHING", "CANCEL", "SKIP", "CLOSE", "PASS", "BACK", "GOODBYE", "KEEP",
 		"УЙТИ", "ОТКАЗА", "НИЧЕГО", "НЕ НАДО", "ОТМЕНА", "ПРОПУСТ", "ЗАКРЫТЬ", "НАЗАД",
@@ -99,6 +105,7 @@ function B.safe_dismiss_index(panel)
 		local id = p:GetID() or ""
 		local idx = tonumber(id:match("^EventOption(%d+)$"))
 		if not idx then return end
+		if explicit_only and card_souvenir(p) then return false end
 		local has_leave, has_danger = false, false
 		each_child(p, function(c)
 			if not c:IsVisible() then return false end
@@ -121,7 +128,7 @@ function B.safe_dismiss_index(panel)
 		return false
 	end)
 	if leave_idx ~= nil then return leave_idx end
-	return opt0_danger and -1 or 0
+	return (explicit_only or opt0_danger) and -1 or 0
 end
 
 function B.dialog_opts(panel)
@@ -164,6 +171,10 @@ local function publish_npc_pick()
 				text = string.format("%d:%d", dialog.entindex or -1, B.safe_dismiss_index(panel))
 			elseif index then
 				text = string.format("%d:%d", dialog.entindex or -1, index)
+			elseif souvenir_npc() then
+				if now - (dialog.opened or now) > 1.8 then
+					text = string.format("%d:%d", dialog.entindex or -1, B.safe_dismiss_index(panel, true))
+				end
 			elseif npc_name:find("augment_tuner", 1, true) and (now - (dialog.opened or now)) >= 0.65 then
 				text = string.format("%d:%d", dialog.entindex or -1, B.safe_dismiss_index(panel))
 			end
@@ -173,11 +184,6 @@ local function publish_npc_pick()
 		published = text
 		Config.WriteString("dc_shared", "npc_pick", text)
 	end
-end
-
-local function souvenir_npc()
-	local npc = dialog.npc
-	return npc:find("door_prize", 1, true) or npc:find("crumpy", 1, true) or npc:find("souvenir_dealer", 1, true)
 end
 
 local function option_stats(panel)
