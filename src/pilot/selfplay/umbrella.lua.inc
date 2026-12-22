@@ -1,5 +1,5 @@
 function ext.probe_umbrella()
-	if ext.umb_main and ext.umb_dodge then return end
+	if ext.umb_main and ext.umb_dodge and ext.umb_global then return end
 	local tc = os.clock()
 	if ext.umb_probe_next and tc < ext.umb_probe_next then return end
 	ext.umb_probe_next = tc + 3
@@ -27,6 +27,9 @@ function ext.probe_umbrella()
 		{"Miscellaneous", "Dark Carnival", "", "", "Main", "Enable Dodger"},
 		{"Miscellaneous", "Dark Carnival", "Main", "", "Dodger", "Enable Dodger"},
 		{"Miscellaneous", "Other", "Abuse Mini Games", "Dark Carnival", "Dodger", "Enable Dodger"},
+	})
+	ext.umb_global = ext.umb_global or find_switch({
+		{"General", "Main", "Dodger", "Main", "General", "Enable"},
 	})
 end
 
@@ -188,53 +191,94 @@ function ext.draw_umb_note()
 	Render.Text(font, 14, txt, Vec2(x, 156), n.off and Color(255, 200, 90, a) or Color(120, 225, 120, a))
 end
 
-function ext.chg_dodger(off)
-	if off then
-		if ext.chg_off then
-			local tc = os.clock()
-			if not ext.custom() or tc < (ext.chg_chk or 0) then return end
-			ext.chg_chk = tc + 0.5
-			local w = ext.umb_dodge
-			local ok, v = pcall(w.Get, w)
-			if ok and v == true then pcall(w.Set, w, false) end
-			return
+ext.umb_ctl = {{key = "umb_dodge", bit = 1}, {key = "umb_global", bit = 2}}
+
+function ext.umb_apply(c, active)
+	if not active and not c.changed then return true end
+	local w = ext[c.key]
+	if not w then return active or not c.changed end
+	local enabled = w:Get()
+	if type(enabled) ~= "boolean" then return false end
+	if active then
+		if enabled then
+			c.changed = true
+			w:Set(false)
+			local after = w:Get()
+			if after == true then c.changed, c.held = nil, nil end
+			if after ~= false then return false end
+			c.held = true
+			return true, true
 		end
-		ext.probe_umbrella()
-		local w = ext.umb_dodge
-		if not w then return end
-		local ok, v = pcall(w.Get, w)
-		if ok and v == true and pcall(w.Set, w, false) then
-			ext.chg_off = true
-			pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 1)
-			log("charge: umbrella dodger paused")
-			ext.umb_note = {at = os.clock(), off = true, why = ext.custom_live and "custom" or "charge"}
-			ext.umb_notice()
-		end
-	elseif ext.chg_off then
-		local w = ext.umb_dodge
-		if w and not pcall(w.Set, w, true) then return end
-		ext.chg_off = nil
-		pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 0)
-		log("charge: umbrella dodger resumed")
-		ext.umb_note = {at = os.clock(), off = false}
-		ext.umb_notice()
-	elseif not ext.held_chk then
-		local ok, v = pcall(Config.ReadInt, "dc_pilot", "umb_dodge_held", 0)
-		if not ok or v ~= 1 then ext.held_chk = true return end
-		if ext.custom() then
-			ext.held_chk = true
-			pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 0)
-			return
-		end
-		ext.probe_umbrella()
-		local w = ext.umb_dodge
-		if w and pcall(w.Set, w, true) then
-			ext.held_chk = true
-			pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 0)
-			log("umbrella dodger restored after unclean exit")
-			ext.umb_note = {at = os.clock(), off = false}
-		end
+		if c.changed then c.held = true end
+	else
+		if not enabled then w:Set(true) end
+		if w:Get() ~= true then return false end
+		c.held, c.changed = nil, nil
 	end
+	return true
+end
+
+function ext.umb_load()
+	if ext.umb_mask then return end
+	ext.umb_mask = 0
+	local ok, v = pcall(Config.ReadInt, "dc_pilot", "umb_dodge_held", 0)
+	if not ok or not (v == 1 or v == 2 or v == 3) then return end
+	ext.umb_mask, ext.chg_off, ext.umb_retry = v, true, os.clock() + 5
+	for _, c in ipairs(ext.umb_ctl) do
+		if v == 3 or v == c.bit then c.changed, c.held = true, true end
+	end
+end
+
+function ext.umb_sync(active)
+	ext.probe_umbrella()
+	local ok, toggled, owed, mask = true, false, false, 0
+	for _, c in ipairs(ext.umb_ctl) do
+		local called, matched, flip = pcall(ext.umb_apply, c, active)
+		if flip then toggled = true end
+		if not called or not matched then ok = false end
+		if c.held then mask = mask + c.bit end
+		if c.changed then owed = true end
+	end
+	if mask ~= ext.umb_mask then
+		local wrote, accepted = pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", mask)
+		if wrote and accepted ~= false then ext.umb_mask = mask end
+	end
+	ext.chg_off, ext.umb_owed = mask > 0 or nil, owed
+	return ok, toggled
+end
+
+function ext.chg_dodger(off)
+	ext.umb_load()
+	local tc = os.clock()
+	if off then
+		if ext.umb_live and tc < (ext.chg_chk or 0) then return not ext.umb_blocked end
+		ext.chg_chk, ext.umb_live = tc + 0.25, true
+		local ok, toggled = ext.umb_sync(true)
+		if not ok and not ext.umb_blocked then Log.Write("[CarnivalPilot] Waiting for exclusive control of movement.") end
+		ext.umb_blocked = not ok
+		if toggled then
+			log("charge: umbrella dodger paused")
+			ext.umb_note = {at = tc, off = true, why = ext.custom_live and "custom" or "charge"}
+		end
+		ext.umb_notice()
+		return ok
+	end
+	if ext.umb_live then ext.umb_live, ext.umb_blocked, ext.chg_chk, ext.umb_retry = nil, nil, 0, tc + 5 end
+	if not ext.chg_off and not ext.umb_owed then return true end
+	if tc < (ext.chg_chk or 0) then return false end
+	ext.chg_chk = tc + (tc > (ext.umb_retry or 0) and 2 or 0.25)
+	local was = ext.chg_off
+	local ok = ext.umb_sync(false)
+	if ok and was then
+		log("charge: umbrella dodger resumed")
+		ext.umb_note = {at = tc, off = false}
+	end
+	ext.umb_notice()
+	return ok
+end
+
+function shared.umbrella_hold()
+	return ext.chg_dodger(true)
 end
 
 function ext.umb_notice()
@@ -252,16 +296,9 @@ end
 pcall(function()
 	ui.umb_back:SetCallback(function()
 		if ext.custom() then shared.dodger_custom_off = true end
-		pcall(ext.chg_dodger, false)
-		ext.umb_probe_next = nil
-		ext.probe_umbrella()
-		local w = ext.umb_dodge
-		if w and pcall(w.Set, w, true) then
-			ext.chg_off, ext.held_chk = nil, true
-			pcall(Config.WriteInt, "dc_pilot", "umb_dodge_held", 0)
-			Log.Write("[CarnivalPilot] Umbrella dodger restored")
-		end
-		ext.umb_notice()
+		ext.umb_probe_next, ext.chg_chk = nil, 0
+		local ok, restored = pcall(ext.chg_dodger, false)
+		if ok and restored then Log.Write("[CarnivalPilot] Umbrella dodger restored") end
 	end)
 end)
 

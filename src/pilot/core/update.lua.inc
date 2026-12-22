@@ -252,7 +252,7 @@ pcall(upd.ui_auto.ToolTip, upd.ui_auto, S.auto_tip)
 upd.ui_btn = g:Find("Pilot Update Action") or g:Button("Pilot Update Action", function() end)
 upd.ui_btn:SetCallback(function()
 	if st.st == "done" then
-		st.reload_at = os.clock() + 0.2
+		st.reload_at, st.reload_manual = os.clock() + 0.2, true
 	elseif st.st == "available" or (st.st == "error" and st.latest and num(st.latest) > num(DC_VERSION) and st.err ~= "err_path") then
 		install()
 	else
@@ -280,9 +280,12 @@ function upd.OnFrame()
 		if st.st == "error" and upd.ui_auto:Get() then install() end
 	end
 	if st.reload_at and now >= st.reload_at then
-		st.reload_at = nil
-		pcall(Engine.ReloadScriptSystem)
-		return
+		local manual = st.reload_manual
+		st.reload_at, st.reload_manual = nil, nil
+		if manual or (upd.ui_auto:Get() and not in_game()) then
+			pcall(Engine.ReloadScriptSystem)
+			return
+		end
 	end
 	if st.st == "done" and upd.ui_auto:Get() and not in_game() and not st.reload_at then
 		st.reload_at = now + 2
