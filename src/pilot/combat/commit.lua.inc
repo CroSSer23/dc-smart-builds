@@ -76,16 +76,17 @@
 	local is_boss_stage = wants("DefeatBoss") or spot.boss ~= nil
 	local _, any_good, chase_pool = spot.filter_reachable(pos, units, t, hero)
 	local cands = {}
-	if target or evade then chase_pool = {} end
+	if target and not prio_chase or evade then chase_pool = {} end
 	for _, u in ipairs(chase_pool) do
 		local ud = fight.dist(hx, hy, u.x, u.y)
 		local same_lane = ud <= 160 or clear_line(pos, Vector(u.x, u.y, pos.z))
 		local sc = 0
 		if run.progress and fight.dist(run.progress.goal.x, run.progress.goal.y, u.x, u.y) < 125 then sc = sc - 100 end
 		if u.decoy then sc = sc + (u == run.coffin_tgt and -1800 or 2600) end
-		if is_boss_stage and u.big and spot.is_boss_unit(u.name, u.npc) then sc = sc - (same_lane and 1600 or 900)
+		if u.prio_destroy and ud <= 2100 then sc = sc - 2800 - math.max(0, u.prio_destroy - 1100)
+		elseif is_boss_stage and u.big and spot.is_boss_unit(u.name, u.npc) then sc = sc - (same_lane and 1600 or 900)
 		elseif is_boss_stage and u.big and same_lane then sc = sc - 550 end
-		if u.ranged and ud < 1000 and same_lane then sc = sc - 250 end
+		if u.ranged and not u.prio_destroy and ud < 1000 and same_lane then sc = sc - 250 end
 		if anchor and not u.ranged then
 			sc = sc + 0.8 * math.max(0, fight.dist(anchor.x, anchor.y, u.x, u.y) - 900)
 		end
@@ -128,7 +129,7 @@
 		if not keep or keep.npc ~= best_u.npc then run.chase_keep = {npc = best_u.npc, until_t = t + 2.5}
 		else keep.until_t = t + 2.5 end
 	end
-	nearest = best_u or nearest
+	nearest = front or best_u or nearest
 	if boss_chase then
 		local in_pool = false
 		for _, u in ipairs(chase_pool) do if u.npc == boss_chase.npc then in_pool = true break end end
@@ -149,9 +150,15 @@
 		set_task("spotlight_in")
 		return true
 	end
-	local min_chase_hp = (threatened == 0 and (ranged or is_boss_stage)) and (ranged and 0.18 or 0.24)
+	if not target and nearest and hp < 0.28 and threatened == 0 and not evade and is_boss_stage then
+		local drop, info = nearest_pickup(hero, 1800, {fast = true, safe_only = true, heal_priority = true, heal_only = true, hp_thresh = 0.62, include_physical = true})
+		if drop and info and (not spot.active or spot.point_inside(info.pos.x, info.pos.y, 44)) and plates.approach_pickup(hero, drop, info, 3.2) then return true end
+	end
+	local min_chase_hp = nearest and nearest.caster_boss and threatened == 0 and here_haz < 0.8 and 0
+		or is_boss_stage and ranged and adjacent == 0 and boss_tgt and not (boss_tgt.on_me or boss_tgt.closing or (boss_tgt.boss_state and boss_tgt.boss_state.enraged)) and 0.12
+		or (threatened == 0 and (ranged or is_boss_stage)) and (ranged and 0.18 or 0.24)
 		or (is_boss_stage and not run.survive_boss and 0.32 or 0.42)
-	if not target and nearest and hp >= min_chase_hp and not evade then
+	if (not target or prio_chase) and nearest and hp >= min_chase_hp and not evade then
 		if spot.active and not spot.point_inside(nearest.x, nearest.y, 44) then
 			return step_into_spotlight()
 		end
@@ -168,7 +175,7 @@
 			end
 		end
 		local nvec = Vector(nearest.x, nearest.y, nearest.z or pos.z)
-		if d > stop + 30 then
+		if d > stop + 30 or (ranged and not target and d > stop and d > range + (nearest.hull or 24)) then
 			local f = (d - stop) / d
 			local tx, ty = hx + (nearest.x - hx) * f, hy + (nearest.y - hy) * f
 			if anchor and (pull or 0) >= 0.9 then
@@ -213,7 +220,7 @@
 				a.since, a.route_until = t, t + 1.6
 				run.path, run.nav_stick, run.last_move, run.mv = nil, nil, nil, nil
 			end
-			if not is_boss_stage and not spot.active and (pull or 0) < 0.9 and d > range + 100 and ui.ported_extra:Get() then
+			if not is_boss_stage and not prio_chase and not spot.active and (pull or 0) < 0.9 and d > range + 100 and ui.ported_extra:Get() then
 				local lane = plates.approach_lane(hero, pos, nvec, anchor, t)
 				if lane then
 					set_task("approach", "detour")
@@ -259,7 +266,7 @@
 			if (run.walk_detour and t < run.walk_detour.until_t) or t < (a.route_until or 0)
 				or dir_blocked or run.walk_direct or not plates.clear_line_wide(pos, dest, 22)
 				or plates.hot_segment(pos, dest, nvec, plates.route_scale(t)) then
-				if anchor and not is_boss_stage and not clear_line(pos, nvec)
+				if anchor and not is_boss_stage and not prio_chase and not clear_line(pos, nvec)
 					and fight.dist(nearest.x, nearest.y, anchor.x, anchor.y) > fight.dist(hx, hy, anchor.x, anchor.y) + 120 then
 					set_task("to_exit")
 					walk_to(anchor, false)

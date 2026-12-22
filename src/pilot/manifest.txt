@@ -149,6 +149,7 @@ combat/positions.lua.inc
 combat/targeting.lua.inc
 combat/peel.lua.inc
 combat/pressure.lua.inc
+combat/contact.lua.inc
 loot/nearby_rune.lua.inc
 combat/engage.lua.inc
 combat/movement.lua.inc

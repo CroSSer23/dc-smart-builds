@@ -180,7 +180,7 @@ end)
 
 check("combat finish prefers the drain interrupt", function()
 	local env = {run = {encounter = "combat_4_pugna_automaton"}, fight = {brawl = false}, shared = {}, wants = no,
-		spot = {active = false}, ui = {ported_extra = toggle(true)}, ext = {elite_finish = function() return "elite" end}}
+		spot = {active = false}, ui = {ported_extra = toggle(true)}, ext = {formation_focus = no, elite_finish = function() return "elite" end}}
 	local fn = fragment('set_task("fight", "duel")\n\t\treturn true\n\tend\n\n', "\tlocal target = finish or target_in_range", env,
 		"\nreturn finish end", "return function(hero, units, pos, range, goal, exit_rush, door_left, t)\n", true)
 	env.spot.drain_target = function() return "pugna" end
@@ -466,9 +466,9 @@ check("Life Drain is interrupted by a committed attack even while kiting", funct
 	assert(fn(pugna, "hero", 0, 0, 0.5, 5, false, true, 0.3) == "flow" and #orders == 0, "attacked inside danger")
 	local st
 	fn, env, orders, tasks, logs, st = drain_env({})
-	st.states.teth = true
+	st.states.teth, env.is_tethered = true, true
 	assert(fn(pugna, "hero", 0, 0, 0.5, 5, false, true, 0.3) == "flow" and #orders == 0, "attacked while tethered")
-	st.states.teth, st.states.disarm = nil, true
+	st.states.teth, env.is_tethered, st.states.disarm = nil, nil, true
 	assert(fn(pugna, "hero", 0, 0, 0.5, 5, false, true, 0.3) == "flow" and #orders == 0, "attacked while disarmed")
 end)
 

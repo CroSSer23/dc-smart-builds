@@ -212,7 +212,7 @@ local function walkable(x, y, z, fx, fy, now_t)
 	return not near_wall(x, y, fx, fy, now_t)
 end
 
-local AOE_ATTACK_BUFFS = {"flak"}
+local AOE_ATTACK_BUFFS = {"flak", "magnetic_field", "overwhelming_odds", "gladiators_unite"}
 local function attack_buff_up(hero)
 	local t = now()
 	if run.buff_check and t < run.buff_check.until_t then return run.buff_check.up end

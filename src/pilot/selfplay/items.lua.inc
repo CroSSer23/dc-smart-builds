@@ -388,9 +388,11 @@ function ext.light_satanic(hero, pos, t, light)
 	if not best then return false end
 	local point = attack_point(hero)
 	local dt = face_time(hero, best.npc) + point + 0.16
-	local limit = math.max(0, (light.r or 305) - (NPC.GetHullRadius(hero) or 24) - 55)
-	local x, y = pos.x - light.x, pos.y - light.y
-	if x * x + y * y > limit ^ 2 or (x - (light.vx or 0) * dt) ^ 2 + (y - (light.vy or 0) * dt) ^ 2 > limit ^ 2 then return false end
+	if light then
+		local limit = math.max(0, (light.r or 305) - (NPC.GetHullRadius(hero) or 24) - 55)
+		local x, y = pos.x - light.x, pos.y - light.y
+		if x * x + y * y > limit ^ 2 or (x - (light.vx or 0) * dt) ^ 2 + (y - (light.vy or 0) * dt) ^ 2 > limit ^ 2 then return false end
+	end
 	local anim, sw = run.anim, run.swing
 	local swinging = anim and t < anim.t + anim.point + 0.03
 	if not swinging and type(ZHelpers) == "table" and type(ZHelpers.get_attack_phase_left_time) == "function" then
@@ -442,7 +444,7 @@ function ext.jam_breakout(hero, t, units, range, no_hit)
 			best, bhp = u, u.hp or 0
 		end
 	end
-	if best and order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, best.npc) then
+	if best and ext.swing_order(hero, best.npc, t, attack_point(hero)) then
 		log("jam breakout", "make gap")
 		return true
 	end
@@ -470,41 +472,64 @@ function ext.lc_arena(hero, t)
 	return nil
 end
 
+function ext.arena_victim(arena, units, pos, range)
+	local best, cost
+	local inside = {}
+	for _, u in ipairs(units) do
+		if u.npc and u.visible ~= false and not (u.decoy or u.attack_only or u.prio_destroy) and Entity.IsAlive(u.npc) and (u.hp or 1) > 0
+			and not NPC.HasState(u.npc, Enum.ModifierState.MODIFIER_STATE_INVULNERABLE)
+			and fight.dist(arena.x, arena.y, u.x, u.y) <= arena.r - 8 then
+			inside[#inside + 1] = u
+			local d = fight.dist(pos.x, pos.y, u.x, u.y)
+			local walk = math.max(0, d - range - (u.hull or 24))
+			local hits = math.min(10, u.hits_to_kill or math.max(1, (u.hp or 1) / 160))
+			local s = walk * 1.35 + d * 0.18 + hits * 68
+			if walk < 1 then s = s - 260 end
+			if arena.victim == u.npc then s = s - 132 end
+			if hits <= 1.15 then s = s - 178 end
+			if not cost or s < cost then best, cost = u, s end
+		end
+	end
+	arena.victim, arena.targets = best and best.npc, inside
+	return best
+end
+
 function ext.formation_focus(hero, units, pos, hp, t, rush, range)
 	run.frontline, run.guard_zone = false, nil
 	local own = fight.lc_arena
-	if own and (own.owner ~= hero or t >= (own.until_t or 0) or (own.started and t < own.started)) then own = nil end
+	if own and (own.owner ~= hero or t >= (own.until_t or 0) or (own.started and t < own.started)
+		or (own.verify_at and t >= own.verify_at and own.ability and (Ability.GetCooldown(own.ability) or 0) <= 0
+			and not NPC.HasModifier(hero, "modifier_legion_commander_gladiators_unite"))) then
+		fight.lc_arena, own = nil, nil
+	end
 	if not (ui.arena_tactics and ui.arena_tactics:Get()) or rush or hp < (own and 0.30 or 0.40) or fight.brawl or spot.active or run.in_airlock
 		or backstage_open() or (run.encounter or ""):find("^bonus_") then return nil end
 	local left = phase_left()
 	if left and left > 0 and left < (own and 3 or 8) then return nil end
-	if own and fight.dist(pos.x, pos.y, own.x, own.y) <= own.r + 620 then run.guard_zone, run.frontline = own, true end
+	if own and fight.dist(pos.x, pos.y, own.x, own.y) <= own.r + 620 then
+		run.frontline = true
+		local victim = ext.arena_victim(own, units, pos, range)
+		if not victim then
+			for _, u in ipairs(units) do
+				if spot.cog_first(u) and u.visible ~= false and not u.decoy and u.npc and (u.hp or 0) > 1 and fight.boss_available(u) then return u end
+			end
+		end
+		run.guard_zone = own
+		return victim
+	end
 	run.frontline = run.frontline or ext.FRONTLINE[(hero_key(hero):gsub("_dc$", ""))] == true
 	local arena = ext.lc_arena(hero, t)
 	if arena and run.frontline and not run.guard_zone and fight.dist(pos.x, pos.y, arena.x, arena.y) <= arena.r + 320 then run.guard_zone = arena end
 	if arena and fight.dist(pos.x, pos.y, arena.x, arena.y) <= arena.r + 320 then
-		local best, cost
-		for _, u in ipairs(units) do
-			if u.npc and u.visible ~= false and not (u.decoy or u.attack_only or u.prio_destroy) and Entity.IsAlive(u.npc)
-				and fight.dist(arena.x, arena.y, u.x, u.y) <= arena.r - 8 then
-				local d = fight.dist(pos.x, pos.y, u.x, u.y)
-				local walk = math.max(0, d - range - (u.hull or 24))
-				local hits = math.min(10, math.max(1, (u.hp or 1) / 160))
-				local s = walk * 1.35 + d * 0.18 + hits * 68
-				if walk < 1 then s = s - 260 end
-				if arena.victim == u.npc then s = s - 132 end
-				if hits <= 1.15 then s = s - 178 end
-				if not cost or s < cost then best, cost = u, s end
-			end
-		end
-		arena.victim = best and best.npc
+		local best = ext.arena_victim(arena, units, pos, range)
 		if best then return best end
 	end
 	if not run.frontline then return nil end
 	local best, bd
 	for _, u in ipairs(units) do
 		local d = fight.dist(pos.x, pos.y, u.x, u.y)
-		if d < 1450 and u.big and u.visible ~= false and not u.decoy and (not bd or d < bd) then best, bd = u, d end
+		if d < 1450 and (u.big or fight.elite(u)) and u.visible ~= false and not u.decoy and (not bd or d < bd)
+			and (not run.guard_zone or fight.dist(arena.x, arena.y, u.x, u.y) <= arena.r + 60) then best, bd = u, d end
 	end
 	return best
 end
