@@ -1,8 +1,4 @@
-function hb.rlc(hero, key)
-	local stem = "dark_carnival_relic_" .. key
-	return NPC.HasModifier(hero, "modifier_item_" .. stem) or NPC.HasModifier(hero, "modifier_" .. stem)
-		or NPC.GetItem(hero, "item_" .. stem, true) ~= nil
-end
+hb.rlc = fight.has_relic
 function hb.kvr(ab, def, keys)
 	local v = special(ab, keys or {"radius"})
 	if v >= 60 and v <= 1600 then return v end

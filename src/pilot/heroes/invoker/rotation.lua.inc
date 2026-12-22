@@ -76,6 +76,11 @@ function fight.invoker_auto_orbs(hero, tag, push, allow_fn, plan)
 	return false
 end
 
+function fight.invoker_drop_want()
+	invoker_mem.want, invoker_mem.presses, invoker_mem.idx, invoker_mem.invoked_at, invoker_mem.orbs_done_at = nil, nil, 1, nil, nil
+	invoker_mem.retries = 0
+end
+
 function fight.invoker_fast_tick(hero, tag, push)
 	if not hero or not Entity.IsAlive(hero) then return false end
 	local hname = (NPC.GetUnitName(hero) or ""):lower()
@@ -102,18 +107,16 @@ function fight.invoker_fast_tick(hero, tag, push)
 			invoker_mem.cast_broken[want] = true
 		end
 		invoker_mem.fail_until[want] = t + 6.0
-		invoker_mem.want, invoker_mem.presses, invoker_mem.idx, invoker_mem.invoked_at, invoker_mem.orbs_done_at = nil, nil, 1, nil, nil
-		invoker_mem.retries = 0
+		fight.invoker_drop_want()
 		return false
 	end
 	if NPC.HasState(hero, SILENCED) or NPC.IsStunned(hero) or NPC.HasState(hero, HEXED) then
-		invoker_mem.want = nil
+		fight.invoker_drop_want()
 		return false
 	end
 	local d_c, f_c = inv_slots(hero)
 	if d_c == want or f_c == want then
-		invoker_mem.want, invoker_mem.presses, invoker_mem.idx, invoker_mem.invoked_at, invoker_mem.orbs_done_at = nil, nil, 1, nil, nil
-		invoker_mem.retries = 0
+		fight.invoker_drop_want()
 		invoker_mem.fail_until[want] = nil
 		invoker_mem.last_invoke_ok = t
 		return false
@@ -125,7 +128,7 @@ function fight.invoker_fast_tick(hero, tag, push)
 	local orbs, lv = inv_orb_info(hero)
 	local recipe = INVOKER_SPELLS[want]
 	if not recipe or not inv_recipe_learned(recipe, lv) then
-		invoker_mem.want = nil
+		fight.invoker_drop_want()
 		return false
 	end
 	local lat = inv_latency()
@@ -215,7 +218,7 @@ function fight.invoker_step(hero, ctx, allow_fn)
 			end
 		end
 		if not keep then
-			invoker_mem.want, invoker_mem.presses, invoker_mem.idx, invoker_mem.invoked_at, invoker_mem.orbs_done_at = nil, nil, 1, nil, nil
+			fight.invoker_drop_want()
 		end
 	end
 	if invoker_mem.want then

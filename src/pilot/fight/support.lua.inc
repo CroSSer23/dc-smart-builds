@@ -17,9 +17,7 @@ function hb.unsafe(ctx, x, y)
 	return f ~= nil and (f(x, y) or 0) > 0
 end
 function hb.protected(a)
-	return hb.has_mod(a, "modifier_dazzle_shallow_grave") or hb.has_mod(a, "modifier_dazzle_shallow_grave_dc")
-		or hb.has_mod(a, "modifier_oracle_false_promise") or hb.has_mod(a, "modifier_oracle_false_promise_dc")
-		or hb.has_mod(a, "modifier_oracle_false_promise_timer") or hb.has_mod(a, "modifier_oracle_false_promise_timer_dc")
+	return hb.graved(a) or hb.promised(a)
 end
 function hb.lethal(a, ctx)
 	if fight.brawl then return false end

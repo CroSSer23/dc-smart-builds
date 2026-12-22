@@ -213,8 +213,7 @@ local function largo_strum_on_beat(hero, ult, blitz, hustle, elixir, ctx, t)
 	local speed = escaping and not largo_has_buff(hero, {"hotfeet", "hustle", "speed_song", "double_time"})
 		and (not largo_mem.speed_at or t < largo_mem.speed_at or t - largo_mem.speed_at >= 2.4 * beat)
 	local heal = team.urgent or min_hp < 0.76
-	local scepter = (NPC.HasScepter and NPC.HasScepter(hero)) or NPC.HasModifier(hero, "modifier_item_ultimate_scepter_consumed")
-		or NPC.HasModifier(hero, "modifier_item_ultimate_scepter")
+	local scepter = fight.has_scepter(hero)
 	local pref
 	if ctx.travel then
 		local wounded = elixir and (heal or min_hp < 0.95)

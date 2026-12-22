@@ -1319,14 +1319,3 @@ function hb.arc_warden(hero, ctx, allow_fn)
 	return false
 end
 hb.DISPATCH.arc_warden = hb.arc_warden
-do
-	local prev_reset = fight._reset_brains
-	fight._reset_brains = function()
-		if prev_reset then prev_reset() end
-		hb.clone_target, hb.clone_busy_until, hb.aw_fields, hb.aw_escape = {}, {}, {}, {}
-		hb.aw_mf_cast_t, hb.aw_main_sw_t = -99, -99
-		hb.aw_peel_t, hb.aw_flux_at = nil, nil
-		hb.aw_pending_debuffs = setmetatable({}, {__mode = "k"})
-		fight.aw_field = nil
-	end
-end
