@@ -243,7 +243,7 @@ local function read_grid(force)
 								sock.ability = src and src:match("spellicons/([%w_]+)%.png")
 							end
 						end)
-						if sock.empty and fs_key and fs_now < (B.filled_socks[fs_key .. s] or 0) then sock.empty = false end
+						if sock.empty and fs_key and fs_now < (B.filled_socks[fs_key .. s] or 0) and not grid_open() then sock.empty = false end
 						entry.sockets[#entry.sockets + 1] = sock
 					end
 				end

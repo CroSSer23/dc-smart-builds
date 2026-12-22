@@ -71,7 +71,7 @@ local function plan_shop(options, money, inventory, prof)
 
 	state.money = money
 	local function quality_ok(o)
-		return o.orb or not o.replaced or o.kind == "craft" or o.is_core or (o.mult or 0) >= 0.92 or ACH.is_target_relic(o.item)
+		return not o.replaced or o.kind == "craft" or o.is_core or (o.mult or 0) >= 0.92 or ACH.is_target_relic(o.item)
 	end
 	local function score(o, st)
 		st = st or state
@@ -239,7 +239,6 @@ local function plan_shop(options, money, inventory, prof)
 						and not o.is_ach_relic
 						and not o.is_ach_relic_part
 						and not o.is_boots_upgrade
-						and not o.orb
 						and not (o.is_upgrade and (o.mult or 0) >= 0.96)
 						and not (o.item and B.is_part_of(o.item, save_target.item)) then
 						if (money - o.cost) < save_target.cost * 0.62 then

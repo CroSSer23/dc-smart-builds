@@ -52,37 +52,10 @@
 		end
 	end
 
-	local mgr_slotted, mgr_ok = {}, false
-	if Entity.GetField then
-		if not (B._gm and Entities.Contains(B._gm)) then B.current_round() end
-		local gm_ent = (B._gm and Entities.Contains(B._gm)) and B._gm or nil
-		if gm_ent then
-			pcall(function()
-				local mgr = Entity.GetField(gm_ent, "m_hAffixManager")
-				if type(mgr) == "number" and mgr > 0 and mgr ~= 16777215 and mgr ~= 4294967295 then
-					mgr = Entity.Get(mgr & 0x3fff)
-				end
-				if type(mgr) == "userdata" then
-					local n_it = tonumber(Entity.GetField(mgr, "m_vecItemState"))
-					if not n_it or n_it < 0 then return end
-					for ii = 0, math.min(n_it - 1, 64) do
-						local base = string.format("m_vecItemState.%04d.m_vecSocketState", ii)
-						local n_sk = tonumber(Entity.GetField(mgr, base)) or 0
-						for jj = 0, math.min(n_sk - 1, 6) do
-							local ah = Entity.GetField(mgr, string.format("%s.%04d.m_hAffix", base, jj))
-							if type(ah) == "userdata" then
-								local ai = Entity.GetIndex(ah)
-								if ai and ai > 0 then mgr_slotted[ai] = true end
-							elseif type(ah) == "number" and ah > 0 and ah ~= 16777215 then
-								mgr_slotted[ah & 0x3fff] = true
-							end
-						end
-					end
-					mgr_ok = true
-				end
-			end)
-		end
-	end
+	local _, mgr_slotted, mgr_counts = B.AUG.read_affix_manager(B.game_mode())
+	local mgr_ok = next(mgr_counts) ~= nil
+	local ok_pid, my_pid = pcall(function() return Player.GetPlayerID(Players.GetLocal()) end)
+	my_pid = ok_pid and tonumber(my_pid) or -1
 
 	local in_queue = {}
 	for _, qidx in ipairs(B.loose_queue or {}) do in_queue[qidx] = true end
@@ -123,14 +96,20 @@
 				hero_sock[#hero_sock + 1] = nm
 			end
 			local mine = hero_pref and nm:sub(1, #hero_pref) == hero_pref
-			if ent and (ow == nil or ow == hero) and not mgr_slotted[idx] and not in_inv[idx] and not mine then
-				B.slotted_affixes[idx] = handles[idx]
+			local outside = ent and (ow == nil or ow == hero) and not in_inv[idx] and not mine
+			local own = false
+			if outside then
 				gen_out = gen_out + 1
+				local ok_own, pid = pcall(Item.GetPlayerOwnerID, ent)
+				own = ok_own and my_pid >= 0 and pid == my_pid
+			end
+			if outside and not mgr_slotted[idx] and not (own and mgr_ok) then
+				if not own then B.slotted_affixes[idx] = handles[idx] end
 			elseif ent and (ow == nil or ow == hero) and not mgr_slotted[idx] then
 				if in_inv[idx] and ((B.loose_miss or {})[idx] or 0) < 6 then B.slotted_affixes[idx] = nil end
 				if mine then
 					hero_affs[#hero_affs + 1] = {idx = idx, name = nm, queued = in_queue[idx] == true}
-				elseif (in_queue[idx] or (B.deferred_loose and B.deferred_loose[idx]) or allow_unqueued_gen)
+				elseif (own or in_queue[idx] or (B.deferred_loose and B.deferred_loose[idx]) or allow_unqueued_gen)
 					and (not B.slotted_affixes[idx]) and ((B.loose_fail or {})[idx] or 0) <= t then
 					local is_ally = false
 					for _, ap in ipairs(ally_prefs) do

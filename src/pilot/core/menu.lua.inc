@@ -12,7 +12,6 @@ local M = {
 	pick = ru and "Лобби" or "Lobby",
 	service = ru and "Выход и сервис" or "Leave & Service",
 	goals = ru and "Цели" or "Goals",
-	tricks = ru and "Абузы" or "Tricks",
 	is_ru = ru,
 	folds = {},
 	moved = {},
@@ -77,7 +76,6 @@ pcall(function()
 	for _, l in ipairs({
 		{"Go to fight", "\u{f71d}", ru and "Бой: поведение и комбо" or "Fight: behaviour and combo", M.fight, "What It Does"},
 		{"Go to shop", "\u{f290}", ru and "Лавка: авто-закуп" or "Shop: auto-buy", M.shop, "Auto-Buy"},
-		{"Go to tricks", "\u{f0d0}", ru and "Абузы" or "Tricks", M.tricks, "Item tricks"},
 		{"Go to lobby", "\u{f007}", ru and "Лобби: выбор героя" or "Lobby: hero select", M.pick, "Hero Select"},
 		{"Go to party", "\u{f0c0}", ru and "Telegram и пати" or "Telegram & party", M.pick, "Telegram & Party"},
 		{"Go to leave", "\u{f2f5}", ru and "Выход и ливеры" or "Leave & leavers", M.service, "Auto-Leave"},

@@ -1,6 +1,6 @@
 augment_worth = function(aug, host, prof, v, state)
 	local w, main, great = B.augment_worth_raw(aug, host, prof, v, state)
-	if aug.orb or (aug.rarity or 1) < 0 then return w, main, great end
+	if (aug.rarity or 1) < 0 then return w, main, great end
 	local id = aug.ability or ""
 	if id:find("extra_charge", 1, true) and B.kunkka_sabre()
 		and (host == "item_echo_sabre" or (host == nil and B.count_owned("item_echo_sabre") > 0)) then
@@ -126,7 +126,7 @@ end
 
 function B.socket_host(name)
 	return name ~= nil and name ~= "" and name ~= "item_moon_shard" and name ~= "item_ultimate_scepter_roshan"
-		and name ~= "item_dark_carnival_fragile_egg" and name ~= "item_dark_carnival_souvenir_activator" and name ~= "item_boots"
+		and name ~= "item_dark_carnival_fragile_egg" and name ~= "item_dark_carnival_souvenir_activator"
 		and B.is_cap_item(name)
 end
 
@@ -291,10 +291,9 @@ function B.target_relic_part(item, counts)
 	return best_relic, math.max(0, best_sib), best_tot
 end
 
-function B.cap_allows(item, consumed_n, state, is_core, cost, has_pair, is_pinned, view, is_orb)
+function B.cap_allows(item, consumed_n, state, is_core, cost, has_pair, is_pinned, view)
 	if not B.is_cap_item(item) then return true end
 	local bp_free0 = (state and state.bp_free) or 0
-	if is_orb and B.orb_on() and bp_free0 >= 1 and not B.is_raw_component(item) and not B.EARLY_JUNK[item] then return true end
 	if ACH.is_target_relic(item) and B.count_owned(item) == 0
 		and ((state and (state.free or 0) > 0) or bp_free0 >= 1 or B.is_final_shop()) then
 		return true

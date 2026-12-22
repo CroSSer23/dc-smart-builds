@@ -90,11 +90,12 @@ function B.check_socket_moves(t)
 		B.loose_miss[move.idx] = (B.loose_miss[move.idx] or 0) + 1
 		if B.loose_miss[move.idx] >= 6 then B.prune_socket_queue(hero, move.idx, affix) end
 		B.loose_fail = B.loose_fail or {}
-		B.loose_fail[move.idx] = t + math.min(90, 20 * B.loose_miss[move.idx])
-		B.sock_hide_until = t + 20
+		local hold = t + math.min(90, 20 * B.loose_miss[move.idx])
+		B.loose_fail[move.idx] = hold
+		B.sock_hide_until = math.max(B.sock_hide_until or 0, hold)
 		requeue(move.idx)
 		B.filled_socks = B.filled_socks or {}
-		B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = t + 180
+		B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = hold
 		Log.Write(string.format("[Build] Loose affix move unconfirmed (try %d), socket %d on %s", B.loose_miss[move.idx], move.index, Ability.GetName(move.item)))
 		if not move.job and not move.inv and selfplay_on() and not grid_open() then B.open_loose_ui("loose#" .. move.idx, t) end
 	elseif state == "elsewhere" then

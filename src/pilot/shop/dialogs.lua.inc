@@ -175,14 +175,12 @@ local function card_option(offer, prof, v, init_state)
 
 	local aug_pos, aug_neg, has_great_aug, best_fit = 0, 0, false, nil
 	local fit_rank = {curse = 4, great = 3, good = 2, weak = 1, bad = 0}
-	offer.orb = nil
 	offer.signature_aug = nil
 	for _, aug in ipairs(offer.augments) do
 		if owned_rows[aug.row] then
 			aug.worth, aug.fit = 0, nil
 		else
 			local aw, main, is_great = augment_worth(aug, offer.item, prof, v, init_state)
-			if aug.orb then offer.orb = true end
 			if aw > 0 and (main or (aug.rarity or 0) >= 4) then offer.signature_aug = true end
 			aug.worth = aw
 			if aw >= 0 then
@@ -199,9 +197,7 @@ local function card_option(offer, prof, v, init_state)
 	offer.cost, offer.aug_total, offer.aug_fit = cost, aug_pos + aug_neg, best_fit
 	offer.worth = function(state)
 		offer.aug_credit = nil
-		B.cap_orb = offer.orb and offer.item or nil
 		local gain, _, replaced, _, _, _, mult, tag, is_core, used_n = slot_change(offer.item, consumed, state, prof, v, cost, offer.pinned)
-		B.cap_orb = nil
 		local pair_p_co, pair_auto_co = B.pair_upgrade_info(offer.item, state and state.counts, v)
 		offer.tag, offer.mult, offer.is_core = tag, mult, is_core
 		offer.pair_target = pair_p_co
@@ -222,7 +218,6 @@ local function card_option(offer, prof, v, init_state)
 			min_m = 0.35
 			offer.tag = "ach_part->" .. tostring(ach_rp):gsub("^item_dc_", ""):gsub("^item_", "")
 		end
-		if offer.orb then min_m = 0.0 end
 		if mult < min_m then return gain + aug_neg * 1.65, replaced end
 		if aug_neg < 0 and not is_core and mult < 1.15 then
 			return gain + aug_pos * 0.45 + aug_neg * 1.95 - 450, replaced

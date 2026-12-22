@@ -180,7 +180,7 @@
 					local fits, free_tot = B.slots_can_fit(p)
 					local owned_all = math.max(B.card_part_counts(p), B.effective_owned_parts(p, shop.counts))
 					local has_pair = B.owned_pair_upgrade(p.item, shop.counts or {}, shop.view) ~= nil
-					if not B.cap_allows(p.item, owned_all, shop.state, p.is_core, p.cost, has_pair, p.pinned, shop.view, p.orb) then
+					if not B.cap_allows(p.item, owned_all, shop.state, p.is_core, p.cost, has_pair, p.pinned, shop.view) then
 						buyer.skip[k] = true
 						Log.Write(string.format("[Build] Пропуск %s: лимит предметов (%d/%d, только апгрейды)",
 							tostring(p.item):gsub("^item_", ""), math.floor(B.owned_cap_count(shop.state)), math.floor(B.max_items_cap())))
@@ -202,7 +202,7 @@
 						and not p.item:find("^item_dark_carnival_relic_")
 						and not TOOL_GOLD[p.item]
 					local lto_pair = is_equip_lto and B.owned_pair_upgrade(p.item, shop.counts or {}, shop.view) ~= nil
-					if is_equip_lto and not B.cap_allows(p.item, 0, shop.state, p.is_core, p.cost, lto_pair, false, shop.view, p.orb) then
+					if is_equip_lto and not B.cap_allows(p.item, 0, shop.state, p.is_core, p.cost, lto_pair, false, shop.view) then
 						buyer.skip[k] = true
 						Log.Write(string.format("[Build] Пропуск LTO %s: лимит предметов (%d/%d, только апгрейды)",
 							tostring(p.item):gsub("^item_", ""), math.floor(B.owned_cap_count(shop.state)), math.floor(B.max_items_cap())))
@@ -231,7 +231,7 @@
 					local need_gold = math.max(o.cost or 0, o.parts_sum or 0)
 					local has_pair = B.owned_pair_upgrade(o.item, shop.counts or {}, shop.view) ~= nil
 					if need_gold > 0 and money >= need_gold
-						and B.cap_allows(o.item, eff_owned, shop.state, o.is_core, o.cost, has_pair, o.pinned, shop.view, o.orb)
+						and B.cap_allows(o.item, eff_owned, shop.state, o.is_core, o.cost, has_pair, o.pinned, shop.view)
 						and B.all_parts_buyable(o) and B.slots_can_fit(o) then
 						local pm = (started and 2.0 or 0) + (o.is_core and 1.0 or 0) + (o.mult or 0)
 						if not best_pin or pm > best_pm then best_pin, best_pm = o, pm end

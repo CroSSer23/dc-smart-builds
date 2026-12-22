@@ -73,7 +73,6 @@ function B.free_total_slots()
 	for slot = 0, 8 do
 		if not NPC.GetItemByIndex(hero, slot) then free = free + 1 end
 	end
-	if free > 0 and B.orb_on() and #B.orb_pump_free_bp(hero) > 0 then free = free - 1 end
 	return free
 end
 

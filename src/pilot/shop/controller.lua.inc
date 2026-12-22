@@ -248,28 +248,10 @@ do
 	ui.plan_panel:ToolTip(__tipwrap(language_code == "ru" and "Рядом с лавкой: золото, лимит предметов, рероллы, цель накопления и план покупок с кодом причины у каждой строки." or "Next to the shop: gold, item cap, rerolls, saving target and the buy plan with a reason code on each row."))
 	local ru = language_code == "ru"
 	if DC_DEV_BUILD then
-		ui.orb_probe = dbg_menu:Find("Invoker Orb Probe") or dbg_menu:Button("Invoker Orb Probe", function() end)
-		ui.orb_probe:SetCallback(function() ui.orb_probe_req = true end)
-		ui.orb_probe:ForceLocalization(ru and "Проба сфер Инвокера (БЕТА, непротестовано)" or "Invoker orb probe (BETA, untested)")
-		ui.orb_probe:ToolTip(__tipwrap(ru and "Убирает предмет с примочкой на сферу в рюкзак и возвращает (число циклов и паузу задают ползунки ниже), пишет статы в лог [OrbProbe]" or "Moves the orb-augment item to the backpack and back (cycles and delay from the sliders below), logs stats as [OrbProbe]"))
 		ui.local_cheats = dbg_menu:Find("Local Test Cheats") or dbg_menu:Switch("Local Test Cheats", false, "\u{f0e7}")
 		ui.local_cheats:ForceLocalization(ru and "Читы для локального теста" or "Local test cheats")
 		ui.local_cheats:ToolTip(__tipwrap(ru and "sv_cheats, god mode, host_timescale 3. Только в своём лобби. Выключение возвращает timescale 1" or "sv_cheats, god mode, host_timescale 3. Own lobby only. Off restores timescale 1"))
-		ui.orb_auto = dbg_menu:Find("Invoker Orb Autotest") or dbg_menu:Button("Invoker Orb Autotest", function() end)
-		ui.orb_auto:SetCallback(function() ui.orb_auto_req = true end)
-		ui.orb_auto:ForceLocalization(ru and "Автотест сфер Инвокера (БЕТА, непротестовано)" or "Invoker orb autotest (BETA, untested)")
-		ui.orb_auto:ToolTip(__tipwrap(ru and "Своё лобби: читы и timescale 3, бот фармит, пока примочка на сферу не встанет в предмет и не будет свободного слота рюкзака, потом timescale 1 и проба N циклов, лог [OrbProbe]" or "Own lobby: cheats and timescale 3, bot farms until an orb augment is socketed and a backpack slot is free, then timescale 1 and an N-cycle probe, log [OrbProbe]"))
-		ui.orb_cycles = dbg_menu:Find("Orb Probe Cycles") or dbg_menu:Slider("Orb Probe Cycles", 1, 300, 20, "%d")
-		ui.orb_cycles:ForceLocalization(ru and "Циклов перекладки" or "Probe cycles")
-		ui.orb_cycles:ToolTip(__tipwrap(ru and "Сколько раз убрать и вернуть предмет: и для пробы, и для автотеста" or "How many move-out/move-back cycles, for both probe and autotest"))
 	end
-	ui.orb_delay = dbg_menu:Find("Orb Probe Delay") or dbg_menu:Slider("Orb Probe Delay", 1, 500, 80, "%dms")
-	ui.orb_delay:ForceLocalization(ru and "Пауза перекладки" or "Move delay")
-	ui.orb_delay:ToolTip(__tipwrap(ru and "Пауза после каждой команды перемещения. Меньше = быстрее. Если статы начнут отставать или предмет не успевает переехать, подними" or "Pause after each move order. Lower = faster. Raise it if stats lag or moves fail"))
-	ui.orb_pump = PAGES.moved_switch(ab_menu, PAGES.group(PAGES.tricks, "Item tricks"), "Invoker Orb Abuse", false, "\u{f0e7}")
-	pcall(function() PAGES.group(PAGES.tricks, "Item tricks"):ForceLocalization(language_code == "ru" and "Предметы" or "Items") end)
-	ui.orb_pump:ForceLocalization(ru and "Абуз сфер Инвокера" or "Invoker orb abuse")
-	ui.orb_pump:ToolTip(__tipwrap(ru and "Invoker: магазин в приоритете берёт примочки QUAS/WEX/EXORT LEVELS, бережёт предметы с ними и держит слот рюкзака свободным, а в шлюзе между раундами бот сам перекладывает эти предметы в рюкзак и обратно (каждая перекладка даёт статы). Покупает только при включённом Self-Play. Это эксплойт, его могут заметить и наказать. Стоп при враге в 1300, смерти, старте раунда, магазине, диалоге NPC или если статы не растут, предмет возвращается на место" or "Invoker: the shop prioritizes QUAS/WEX/EXORT LEVELS augments, protects the items holding them and keeps a backpack slot free; in the airlock between rounds the bot moves those items to the backpack and back by itself (each move gives stats). Buys only with Self-Play on. This is an exploit and may be detected. Stops on an enemy within 1300, death, round start, shop, NPC dialog or when stats do not grow; items are put back"))
 end
 
 local font = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600)

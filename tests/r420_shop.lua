@@ -125,7 +125,7 @@ check("Ermacor room counts its free sockets, not the item", function()
 		hero = "hero", NPC = {GetItemByIndex = function(_, slot) return ({[0] = "erm", [1] = "bkb"})[slot] end},
 		Ability = {GetName = function(it) return it == "erm" and "item_treads_of_ermacor" or "item_black_king_bar" end}}
 	aug_lib(env)
-	local fn = fragment("\t\tlocal by, _, counts, ids = B.AUG.read_affix_manager(B.game_mode())\n", "\t\tB._emp_view = gview\n", env, "\nend", "return function(gview)\n")
+	local fn = fragment("\t\tlocal by, _, counts, ids = B.AUG.read_affix_manager(B.game_mode())\n", "\tend\n\tlocal seen = {}\n", env, "\nend", "return function(gview)\n")
 	fn({cells = {{slot = 0, sockets = {{index = 0, empty = false}, {index = 1, empty = true}}}, {slot = 1, sockets = {{index = 0, empty = true}, {index = 1, empty = true}}}}})
 	assert(env.state.empty_sockets == 3 and env.state.ermacor_sockets == 1, "Ermacor sockets " .. tostring(env.state.ermacor_sockets))
 	env.state = {empty_sockets = 0}

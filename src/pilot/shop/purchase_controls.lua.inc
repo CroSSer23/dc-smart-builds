@@ -182,7 +182,7 @@ function B.manage_pins(money, review)
 			local c_pair = B.owned_pair_upgrade(o.item, counts, v)
 			local is_guided_boot = o.is_boots_upgrade and (o.is_core or c_boot_p or (o.mult or 0) >= 1.0)
 			local started_craft = owned_real > 0 or buyer.crafted_items[o.item] == true
-			local cap_ok = B.cap_allows(o.item, eff_owned, st, o.is_core, o.cost, c_pair ~= nil, o.pinned, v, o.orb)
+			local cap_ok = B.cap_allows(o.item, eff_owned, st, o.is_core, o.cost, c_pair ~= nil, o.pinned, v)
 			local is_save = save_it ~= nil and o.item == save_it
 			local is_ach_relic = ACH.is_target_relic(o.item) and o.aug_fit ~= "curse" and not already_have
 			local ach_rp_pin, ach_rp_sib_pin = nil, 0
@@ -218,7 +218,6 @@ function B.manage_pins(money, review)
 				local is_wanted = started_craft
 					or is_ach_relic
 					or is_ach_part
-					or o.orb == true
 					or (gain_ok and (
 						(save_it ~= nil and o.item == save_it)
 						or (o.is_core and (o.mult or 0) >= 0.88)
