@@ -8,6 +8,7 @@ function H.on_modifier_destroy(npc, mod)
 		local ok_w, wname = pcall(Modifier.GetName, mod)
 		if ok_w and wname == H.wheel_marker then H.wheel_anchors[npc] = nil return end
 	end
+	if H.infest_zones and next(H.infest_zones) then H.infest_next = 0 end
 	local f = carriers[npc]
 	if f then
 		local ok, name = pcall(Modifier.GetName, mod)

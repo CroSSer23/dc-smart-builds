@@ -331,11 +331,12 @@ function H.on_particle_create(data)
 	if active[id].wheel then wheel_until = t + 1.25 end
 	if rule.sh == "wheel_proj" then
 		if not wheel_batch or t-wheel_batch.spawn > 0.10 then
-			wheel_batch = {spawn=t,n=0,lanes={},members={}}
+			wheel_batch = {spawn=t,n=0,version=0,lanes={},members={}}
 		end
 		wheel_batch.n = wheel_batch.n+1
 		active[id].batch,active[id].ordinal = wheel_batch,wheel_batch.n
 		wheel_batch.members[wheel_batch.n]={}
+		a.x,a.y = nil,nil
 	end
 	if rule.nether_pre then merge_blast(active[id]) end
 	if rule.landing then update_landing(active[id], -1, {}) end
@@ -532,7 +533,9 @@ local function on_pt_cp(data)
 	if hz.wheel and hz.sh == "wheel_proj" or (hz.wheel and hz.layer == "pt" and hz.sh == "capsule") then
 		if cp == 0 and not hz.x then
 			hz.x, hz.y, hz.z = p.x, p.y, p.z or 0
-			local origin=hz.batch.members[hz.ordinal]
+			local batch=hz.batch
+			local origin=batch.members[hz.ordinal]
+			batch.version=batch.version+1
 			origin.x,origin.y=p.x,p.y
 		elseif cp == 4 then
 			hz.ax, hz.ay = p.x, p.y

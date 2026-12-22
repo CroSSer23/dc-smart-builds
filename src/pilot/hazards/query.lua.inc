@@ -3,7 +3,7 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 	local hull = (radius or hero_hull or 24) + (extra_pad or 0)
 	local danger, max_tier, min_tti, max_dout = 0, 0, 99, 0
 	local primary, has_cc, count, wheel_count = nil, false, 0, 0
-	local tracking_soon, escape = nil,nil
+	local tracking_soon, escape, stomp, live_lane, lane_t = nil,nil,nil,nil,nil
 	local all_exact_tti = true
 	local prec_only = true
 
@@ -19,21 +19,26 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 		end
 		if hit then
 
-			if hz.pie_size and hz.eta then tti=math.max(0,hz.eta-t) end
+			if (hz.pie_size or (hz.bounce and hz.landing=="marker")) and hz.eta then tti=math.max(0,hz.eta-t) end
 			if (not filter_fn) or filter_fn(hz, tti) then
 				count = count + 1
 				if not hz.precaution then prec_only = false end
+				if hz.trample then stomp = hz end
 				if H.escape.urgent(hz) then escape = hz end
 
-				if hz.wheel and hz.sh == "capsule" then wheel_count = wheel_count+1 end
-				if not (hz.exact_tti == true and tti > 0) then
+				if hz.wheel and hz.sh == "capsule" then
+					wheel_count = wheel_count+1
+					if not lane_t or tti < lane_t then live_lane,lane_t = hz,tti end
+				elseif hz.unicycle and (not lane_t or tti < lane_t) then live_lane,lane_t = hz,tti end
+				if ((hz.ability_name == GUSH or hz.slide) and tti < 1.35) or not (hz.exact_tti == true and tti > 0) then
 					all_exact_tti = false
 				end
 				local w = hz.t == TIER_LETHAL and 3.0 or (hz.t == TIER_HEAVY and 1.8 or 0.9)
 				if hz.cc then has_cc = true; w = math.max(w, 2.2) end
 				if w > danger then danger = w end
 				if hz.t > max_tier then max_tier = hz.t end
-				if tti < min_tti or (tti == min_tti and (not primary or hz.t > primary.t)) then
+				if tti < min_tti or (tti == min_tti and (not primary or hz.t > primary.t
+					or (hz.t == primary.t and primary.precaution and not hz.precaution))) then
 					min_tti = tti
 					primary = hz
 				end
@@ -43,6 +48,11 @@ function H.query(px, py, t_eval, filter_fn, extra_pad, recipient, radius, sample
 				end
 			end
 		end
+	end
+
+	if primary and primary.wheel_ring and lane_t and lane_t <= 0.45 then primary = live_lane end
+	if stomp and primary and primary.pulverize and primary.precaution and primary.src_ent == stomp.src_ent then
+		primary,escape = stomp,stomp
 	end
 
 	local outside_safe, best_sz = false, nil
@@ -190,6 +200,7 @@ local function wheel_phase(x,y,vx,vy,r,dt)
 end
 
 local function wheel_path(x,y,vx,vy,dx,dy,r,life,turn,walk,finish)
+	life = math.min(life,finish)
 	local best,hit = x*x+y*y,nil
 	if turn > 0 then best,hit = wheel_phase(x,y,-vx,-vy,r,math.min(turn,life)) end
 	if life <= turn then return best,hit end
@@ -201,7 +212,7 @@ local function wheel_path(x,y,vx,vy,dx,dy,r,life,turn,walk,finish)
 	end
 	local arrive = turn+walk
 	if life > arrive then
-		local d2,dt = wheel_phase(x+dx-vx*walk,y+dy-vy*walk,-vx,-vy,r,math.min(life,finish)-arrive)
+		local d2,dt = wheel_phase(x+dx-vx*walk,y+dy-vy*walk,-vx,-vy,r,life-arrive)
 		best = math.min(best,d2)
 		if dt and not hit then hit = arrive+dt end
 	end

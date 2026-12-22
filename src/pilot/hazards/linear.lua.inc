@@ -196,16 +196,30 @@ function H.fill_ice(t)
 	end
 end
 
+function H.wheel_slot(batch,lane,i)
+	if lane.version~=batch.version then
+		local slots,n={},0
+		for k,p in ipairs(batch.members) do
+			if p.x and math.abs((p.x-lane.x)*lane.ux+(p.y-lane.y)*lane.uy)<=110 then
+				n=n+1
+				slots[k]=n
+			end
+		end
+		lane.slots,lane.version=slots,batch.version
+	end
+	return lane.slots[i]
+end
+
 local function observe_release(h,t,vx,vy,speed)
 	local batch=h.batch
-	if not batch or not h.x or not h.y then return end
+	if not batch or not h.x or h.vx then return end
 	local ux,uy=vx/speed,vy/speed
 	local b
 	for _,lane in ipairs(batch.lanes) do
-		local dx,dy=h.x-lane.x,h.y-lane.y
-		if math.abs(dx*lane.ux+dy*lane.uy)<=110 then
-			if ux*lane.ux+uy*lane.uy>0.998 then b=lane; break end
-			if dx*dx+dy*dy<110^2 then lane.invalid=true; return end
+		local slot=H.wheel_slot(batch,lane,h.ordinal)
+		if slot then
+			if lane.ux*ux+lane.uy*uy>0.998 then b=lane; break end
+			if (lane.x-h.x)^2+(lane.y-h.y)^2<110^2 then lane.invalid=true; return end
 		end
 	end
 	if not b then
@@ -213,47 +227,42 @@ local function observe_release(h,t,vx,vy,speed)
 		batch.lanes[#batch.lanes+1]=b
 	end
 	if b.invalid then return end
-	local slot=0
-	for i=1,h.ordinal do
-		local p=batch.members[i]
-		if p.x and math.abs((p.x-b.x)*ux+(p.y-b.y)*uy)<=110 then slot=slot+1 end
-	end
-	if not b.first then
-		b.first,b.start,b.vx,b.vy,b.speed = slot,t,vx,vy,speed
-	elseif math.abs(speed-b.speed)>0.05*b.speed or slot<=b.last then
-		b.invalid = true
+	if not b.first_id then
+		b.first_id,b.start,b.vx,b.vy,b.speed=h.ordinal,t,vx,vy,speed
+	elseif math.abs(speed-b.speed)>0.05*b.speed or h.ordinal<=b.last_id then
+		b.invalid=true
 		return
 	end
-	b.last,b.time,b.seen,b.ordinal = slot,t,b.seen+1,h.ordinal
+	b.last_id,b.time,b.seen=h.ordinal,t,b.seen+1
 end
 
 function H.wheel_forecast(h,t)
-	local batch=h.batch
-	if not batch or h.sh~="wheel_proj" or not h.x then return end
-	local b
-	for _,lane in ipairs(batch.lanes) do
-
-		local pair=lane.seen==2 and lane.speed>=1100 and lane.last==lane.first+1
-			and lane.time>lane.start and lane.time-lane.start<=0.10
-		if not lane.invalid and (lane.seen>=3 or pair) and h.ordinal>lane.ordinal and t-lane.time<0.7
-			and math.abs((h.x-lane.x)*lane.ux+(h.y-lane.y)*lane.uy)<=110 then
-			if b then return end
-			b=lane
+	local b,slot=h.batch,h.ordinal
+	if not b or h.sh~="wheel_proj" or not h.x then return end
+	local first,last=b.first,b.last
+	if b.lanes then
+		local batch=b
+		b=nil
+		for _,lane in ipairs(batch.lanes) do
+			if not lane.invalid and lane.last_id and h.ordinal>lane.last_id and t-lane.time<0.7 then
+				local n=H.wheel_slot(batch,lane,h.ordinal)
+				if n then
+					if b then return end
+					b,slot=lane,n
+					first,last=b.slots[b.first_id],b.slots[b.last_id]
+				end
+			end
 		end
 	end
-	if not b then return end
-	local slot=b.last
-	for i=b.ordinal+1,h.ordinal do
-		local p=batch.members[i]
-		if p.x and math.abs((p.x-b.x)*b.ux+(p.y-b.y)*b.uy)<=110 then slot=slot+1 end
-	end
-
-	local span = b.last-b.first
-	if b.seen==2 and slot~=b.last+1 then return end
-	local period = b.seen==2 and b.time-b.start or (b.time-b.start+6*0.042)/(span+6)
-	if period < 0.015 or period > 0.12 then return end
-	local launch = b.start+(slot-b.first)*period
-	if launch < t-0.20 then return end
+	if not b or b.invalid or not first or not last or slot<=last or b.time<=b.start then return end
+	local span=last-first
+	if b.seen==2 then
+		if b.speed<1100 or span~=1 or slot~=last+1 or b.time-b.start>0.10 then return end
+	elseif b.seen<3 or span<2 then return end
+	local period=(b.time-b.start)/span
+	if period<0.015 or period>0.12 then return end
+	local launch = b.start+(slot-first)*period
+	if launch < t-0.12 or launch > t+1.6 then return end
 	return {sh="capsule",wheel=true,predicted=true,x=h.x,y=h.y,w=h.w,ax=h.ax,ay=h.ay,
 		vx=b.vx,vy=b.vy,ux=b.vx/b.speed,uy=b.vy/b.speed,spd=b.speed,
 		dist=4.5*b.speed,t0=math.max(t,launch),t=h.t,dt=h.dt,bkb=h.bkb,label=h.label}
