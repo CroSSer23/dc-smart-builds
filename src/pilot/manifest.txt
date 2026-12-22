@@ -267,6 +267,7 @@ core/hud.lua.inc
 stats/history.lua.inc
 stats/outcomes.lua.inc
 stats/choices.lua.inc
+core/memory_page.lua.inc
 party/controller.lua.inc
 party/encoding.lua.inc
 party/saves.lua.inc

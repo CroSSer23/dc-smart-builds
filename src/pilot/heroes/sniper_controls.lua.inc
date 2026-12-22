@@ -71,6 +71,7 @@ local function finish_captain(hero, key, now, t)
 end
 
 function sniper.OnUpdate()
+	if shared.halted then charging = false return end
 	local t = os.clock()
 	if charging then
 		local owner = Heroes.GetLocal()

@@ -47,7 +47,7 @@ end
 
 local function selfplay_on_update_body()
 	fight.largo_results(false)
-	local manual = not ui.enable:Get() and ext.custom() and ui.manual_dodge:Get()
+	local manual = not ui.enable:Get() and not shared.halted and ext.custom() and ui.manual_dodge:Get()
 	if not manual then ext.release_manual() end
 	if not ui.enable:Get() then
 		fight.void_phase = nil
@@ -66,6 +66,7 @@ local function selfplay_on_update_body()
 		return
 	end
 	run._ui_en = true
+	shared.halted = nil
 	if not run.armed then run.on, run.armed = true, true end
 	if ui.key:IsPressed() and (run.on or not ((Input.IsInputCaptured and Input.IsInputCaptured()) or (Input.IsPopupOpen and Input.IsPopupOpen()))) then
 		run.on = not run.on
