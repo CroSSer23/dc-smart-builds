@@ -141,4 +141,28 @@ check("a started item stops counting as started when none of its parts are left"
 	assert(B.crafted_items.item_bfury == nil, "still started with no parts left")
 end)
 
+check("a pin the player takes off stays off", function()
+	local now, panel = 10, true
+	local B = {bot_pins = {item_heart = true}, locked_slots = {[0] = "item_heart"}, remember_pin = none, settle_started = none}
+	local env = {B = B, os = {clock = function() return now end}, state = {counts = {}}}
+	local pass = fragment("\t\t\tB.locked_slots = B.locked_slots or {}\n\t\t\tB.lock_pending = B.lock_pending or {}\n", "\t\t\t\toffers[#offers + 1] = card_option(", env, "\nend\nend", "return function(offer, i)\n")
+	local function read(t, shown)
+		now = t
+		local offer = {item = "item_heart", slot = 0, pinned = shown}
+		pass(offer, 0)
+		return offer
+	end
+	assert(read(10, nil).pinned == true, "control: a pin the card never showed was dropped")
+	assert(read(30, nil).pinned == true, "control: a pin the card never showed was dropped later")
+	assert(read(31, true).pinned == true, "control: a shown pin was not read")
+	assert(read(31.2, nil).pinned == true, "control: one missed read dropped the pin")
+	local off = read(32, nil)
+	assert(not off.pinned and B.locked_slots[0] == nil and not B.bot_pins.item_heart, "the pin the player took off still counts")
+	assert(off.released and read(33, nil).released, "the bot may pin the item again")
+	assert(src:find("if (pass == 2 and want_pin and not o.pinned and not o.released)", 1, true), "auto-pin ignores the player's choice")
+	assert(not read(34, true).released, "control: a new pin by the player is not read")
+	B.lock_pending[0] = {item = "item_heart", want = true, until_t = 36}
+	assert(read(35, nil).pinned == true and read(35.9, nil).pinned == true, "control: a pin on its way was dropped")
+end)
+
 if #failed > 0 then error(table.concat(failed, "\n")) end

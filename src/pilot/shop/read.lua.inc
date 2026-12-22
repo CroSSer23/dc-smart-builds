@@ -27,6 +27,9 @@ local function read_shop(skip_life, light)
 			B.lock_pending = B.lock_pending or {}
 			local tracked = B.locked_slots[i]
 			local pend = B.lock_pending[i]
+			B.pin_shown = B.pin_shown or {}
+			local shown = B.pin_shown[i]
+			if shown and shown.item ~= offer.item then shown = nil end
 			if pend and os.clock() >= (pend.until_t or 0) then
 				B.lock_pending[i] = nil
 				pend = nil
@@ -36,14 +39,22 @@ local function read_shop(skip_life, light)
 				B.settle_started(offer, state.counts, os.clock())
 				if pend and pend.item == offer.item then
 					offer.pinned = pend.want
+					if shown then shown.gone = nil end
 					if pend.want then B.locked_slots[i] = offer.item else B.locked_slots[i] = nil end
 				elseif offer.pinned then
-					B.locked_slots[i] = offer.item
+					B.locked_slots[i], shown = offer.item, {item = offer.item}
 				elseif tracked == offer.item then
-					offer.pinned = true
+					if shown then shown.gone = shown.gone or os.clock() end
+					if shown and os.clock() - shown.gone >= 0.5 then
+						B.locked_slots[i], shown.released = nil, true
+						if B.bot_pins then B.bot_pins[offer.item] = nil end
+					else
+						offer.pinned = true
+					end
 				elseif tracked ~= nil and tracked ~= offer.item then
 					B.locked_slots[i] = nil
 				end
+				B.pin_shown[i], offer.released = shown, shown and shown.released
 				if not pend then B.remember_pin(i, offer.pinned and offer.item) end
 				offer.manual_pin = offer.pinned == true and not (B.bot_pins and B.bot_pins[offer.item])
 				offers[#offers + 1] = card_option(offer, prof, v, state)

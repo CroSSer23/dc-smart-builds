@@ -345,7 +345,7 @@ function B.manage_pins(money, review)
 					want_unpin = false
 				end
 				local pk = string.format("slot:%d:%s:%s", math.floor(o.slot), o.item, want_pin and "1" or "0")
-				if (pass == 2 and want_pin and not o.pinned) or (pass == 1 and want_unpin) then
+				if (pass == 2 and want_pin and not o.pinned and not o.released) or (pass == 1 and want_unpin) then
 					local tries = buyer.pin_tries[pk] or 0
 					if tries < 1 then
 						buyer.pin_tries[pk] = 1

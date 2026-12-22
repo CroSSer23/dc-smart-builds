@@ -355,7 +355,7 @@ function build.OnGameEnd()
 	B.unlock_parts(true)
 	buyer.life_job, buyer.life_blocked = nil, nil
 	B._life_visit_id, B._life_visit_floor, B._life_log_sig = nil, nil, nil
-	B.locked_slots = {}
+	B.locked_slots, B.pin_shown = {}, nil
 	B.bot_pins = {}
 	B.bot_aug_pin = nil
 	B.lock_pending = {}
