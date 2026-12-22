@@ -127,5 +127,23 @@ check("a cushion attached to the whoopie clown after it was created is not a haz
 	assert(attach(72, other) == 1, "negative: a cushion on the ground was dropped")
 end)
 
+check("an infest that is only ready does not count as an infest about to burst", function()
+	local B = boot()
+	B.shared.boss_active_name = "npc_dota_life_stealer_automaton"
+	local boss = B.unit({name = "npc_dota_life_stealer_automaton", idx = 21, x = 300, y = 0, team = 3})
+	B.env.NPC.GetModifiers = function(e) return e == boss and {"m"} or {} end
+	local function bursts(name)
+		B.env.Modifier.GetName = function() return name end
+		for _ = 1, 60 do B.step(0.05) end
+		return #B.rows(function(h) return h.id == "infest:21" end)
+	end
+	local base = "modifier_dark_carnival_life_stealer_automaton_infest"
+	assert(bursts(base) == 1, "negative: the real infest is not a hazard")
+	for _, tail in ipairs({"_ready", "_cooldown", "_immunity", "_counter", "_intrinsic"}) do
+		assert(bursts(base .. tail) == 0, tail .. " was read as a burst")
+	end
+	assert(bursts(base .. "_ally") == 1, "negative: the infest on an ally is not a hazard")
+end)
+
 assert(#failed == 0, "\n" .. table.concat(failed, "\n"))
 print("rf ctrl OK")

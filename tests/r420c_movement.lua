@@ -47,6 +47,7 @@ local function infest_env(host)
 			GetAbsOrigin = function() return vec(300, 0) end, GetIndex = function(u) return u == "ally" and 4 or 1 end},
 		NPC = {IsIllusion = no, HasState = no, GetModifiers = function(u) return mods[u] or {} end},
 		Modifier = {GetName = function(m) return m end}, H = {}}
+	fragment("function H.infest_mod(l)", "\nend\n", env, "\nend\n")
 	fragment("function H.infest_host(u)", "\nend\n", env, "\nend\n")
 	fragment("function H.infest_party(hero, t)", "\nend\n", env, "\nend\n")
 	return env.H, active
