@@ -27,7 +27,7 @@ local function queue_module(shared, live)
 	end
 	local group = {Find = function() end, ForceLocalization = noop, Switch = function(_, id, v) return widget(id, v) end,
 		MultiCombo = function(_, id) return widget(id, {}) end, Label = function(_, id) return widget(id) end}
-	local pages = setmetatable({find = noop}, {__index = function() return function() return group end end})
+	local pages = setmetatable({find = noop, is_ru = false}, {__index = function() return function() return group end end})
 	local queue = fragment("local queue = {}\n", "\nreturn queue\nend)()}", {
 		os = {clock = function() return live.clock end}, io = {open = noop}, __tipwrap = function(s) return s end,
 		__require = function(name) return name == "assets.dc_shared" and shared or name == "assets.dc_menu" and pages or {encode = noop, decode = noop} end,

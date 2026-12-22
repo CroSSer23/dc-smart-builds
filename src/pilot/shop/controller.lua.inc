@@ -71,10 +71,8 @@ local TEXT = {
 	},
 }
 
-local language_setting = Menu.Find("SettingsHidden", "", "", "", "Main", "Language")
-local language_name = language_setting and language_setting:List()[language_setting:Get() + 1]
-local language_code = language_name and language_name:match("%a+")
-local S = TEXT[language_code] or TEXT.en
+local language_code = PAGES.is_ru and "ru" or "en"
+local S = TEXT[language_code]
 
 local BP = __require("assets.dc_bp")
 local menu = PAGES.group(PAGES.shop, "Build Helper")

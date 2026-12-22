@@ -48,9 +48,7 @@ local TEXT = {
 	},
 }
 
-local language_setting = Menu.Find("SettingsHidden", "", "", "", "Main", "Language")
-local language_name = language_setting and language_setting:List()[language_setting:Get() + 1]
-local S = TEXT[language_name and language_name:match("%a+")] or TEXT.en
+local S = PAGES.is_ru and TEXT.ru or TEXT.en
 
 local g = PAGES.group(PAGES.pick, "Auto Search")
 g:ForceLocalization(S.group)
