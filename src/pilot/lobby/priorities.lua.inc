@@ -212,10 +212,10 @@ local function fit_for(hero)
 	if relic_fit[hero] then return relic_fit[hero] end
 	local paths = {}
 	for _, name in ipairs((HERO_PLAN[hero] or {}).items or {}) do
-		if ACH.is_relic(name) then paths[name] = 12 end
+		if ACH.ACH_RELICS[name] then paths[name] = 12 end
 	end
 	for name, heroes in pairs(RELIC_FITS) do
-		if heroes[hero] and not paths[name] and ACH.is_relic(name) then paths[name] = 4 end
+		if heroes[hero] and not paths[name] and ACH.ACH_RELICS[name] then paths[name] = 4 end
 	end
 	if hero == "largo" or hero == "venomancer" or hero == "snapfire" then
 		paths.item_slippers_of_the_abyss, paths.item_dc_vindicators_axe = nil, nil
@@ -242,7 +242,7 @@ local function collection_order(names, mode)
 				if not ACH.has_souvenir(key) then unique = unique + 1 end
 			end
 		end
-		if mode ~= 4 then
+		if mode ~= 4 and not ACH.relics_done() then
 			for name, w in pairs(fit_for(hero)) do
 				if not ACH.has_relic(name) then rel, score = rel + 1, score + w end
 			end

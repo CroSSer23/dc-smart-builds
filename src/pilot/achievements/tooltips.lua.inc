@@ -1,4 +1,4 @@
-local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
+local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt, live)
 	local changed = false
 	local prog_done, prog_total = parse_progress_nums(prog_txt)
 	local rows = {}
@@ -50,11 +50,18 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 		or ltitle:find("каждого героя", 1, true) ~= nil
 		or ltitle:find("каждым героем", 1, true) ~= nil
 		or ltitle:find("every hero", 1, true) ~= nil)
-	local is_relic_tip = ltitle:find("реликв", 1, true) ~= nil or ltitle:find("relic", 1, true) ~= nil
+	local is_relic_tip = ltitle:find("реликв", 1, true) ~= nil or ltitle:find("relic", 1, true) ~= nil or ltitle:find("antiqu", 1, true) ~= nil
 	local is_souvenir_tip = (prog_total and prog_total >= 100)
 		or ltitle:find("сувенир", 1, true) ~= nil
 		or ltitle:find("souvenir", 1, true) ~= nil
+	if not is_relic_tip and prog_total == 22 then
+		for _, r in ipairs(rows) do
+			if M.ACH_RELICS[r.itn] then is_relic_tip = true break end
+		end
+	end
 	local seen_sv, seen_n = {}, 0
+	local seen_rl, seen_r = {}, 0
+	local open = {}
 	local function mark_sv(sv)
 		if not sv or sv == "" then return end
 		sv = sv_base(sv)
@@ -65,6 +72,7 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 	end
 	local function mark_rel(iname)
 		if not (iname and M.RELIC_ITEMS[iname]) then return end
+		if M.ACH_RELICS[iname] and not seen_rl[iname] then seen_rl[iname], seen_r = true, seen_r + 1 end
 		if not M.relics[iname] then M.relics[iname] = true; changed = true end
 	end
 	for _, r in ipairs(rows) do
@@ -76,6 +84,15 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 				if cls == token then found = true; break end
 			end
 			is_done = (inferred_pos_cls ~= nil) == found
+		end
+		if is_done == false then
+			local stem = texture_stem((r.src or ""):lower())
+			local name = r.itn ~= "" and r.itn or r.abn ~= "" and r.abn or stem or ""
+			local sv = (r.src or ""):lower():match("dark_carnival_relic_([%w_]+)") or name:match("dark_carnival_relic_([%w_]+)") or is_souvenir_tip and name
+			sv = is_souvenir_tip and sv and sv_base((sv:gsub("_png$", "")))
+			local rel = is_relic_tip and not is_souvenir_tip and (M.RELIC_ITEMS[name] and name or TEX_TO_RELIC[name])
+			if sv and sv_valid()[sv] then open[sv] = true end
+			if rel and M.ACH_RELICS[rel] then open[rel] = true end
 		end
 		if is_done then
 			if r.hn ~= "" and is_diff5_tip then
@@ -111,6 +128,21 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 	if is_souvenir_tip and prog_done and prog_total and prog_total >= 100 then
 		if M.panel_sv ~= prog_done then M.panel_sv, changed = prog_done, true end
 		if seen_n == prog_done then M.souvenirs, changed = seen_sv, true end
+	end
+	if is_relic_tip and prog_total == 22 and prog_done and M.panel_rl ~= prog_done then M.panel_rl, changed = prog_done, true end
+	local own, have, n, all = M.souvenirs, seen_sv, seen_n, prog_total
+	if not is_souvenir_tip then own, have, n, all = M.relics, seen_rl, seen_r, prog_total == 22 and is_relic_tip and tbl_count(M.ACH_RELICS) or nil end
+	if live and prog_done and all and all >= 22 and n > 0 and n <= prog_done then
+		local wrong = 0
+		for k in pairs(open) do if not have[k] then wrong = wrong + 1 end end
+		if wrong <= all - prog_done then
+			for k in pairs(open) do
+				if own[k] and not have[k] then
+					own[k], changed = nil, true
+					Log.Write("[DC-Ach] Снята ошибочная отметка: " .. k)
+				end
+			end
+		end
 	end
 	return changed
 end
@@ -248,7 +280,7 @@ function M.capture_live_tooltip(force_all)
 					end
 					local bridge_txt = (tip_bridge_lbl and p_call(tip_bridge_lbl.IsValid, tip_bridge_lbl)) and p_call(tip_bridge_lbl.GetText, tip_bridge_lbl) or ""
 					if type(bridge_txt) == "string" and bridge_txt ~= "" then
-						if apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt) then changed = true end
+						if apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt, c.active) then changed = true end
 					end
 					captured_any = true
 				end

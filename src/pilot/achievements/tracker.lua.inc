@@ -58,6 +58,8 @@ end
 M.utf8_lower = utf8_lower
 
 M.RELIC_ITEMS = {
+	item_dc_apex = true,
+	item_dc_arcanists_armor = true,
 	item_dc_ballista = true,
 	item_dc_bandits_arbalest = true,
 	item_dc_bronze_legion_gauntlets = true,
@@ -97,6 +99,8 @@ M.RELIC_ITEMS = {
 	item_dc_trickster_cloak = true,
 	item_dc_trident = true,
 	item_dc_vambrace = true,
+	item_dc_vermillion_robe = true,
+	item_dc_vindicators_axe = true,
 	item_hydras_breath = true,
 	item_necronomicon_4 = true,
 	item_ristuls_devotion = true,

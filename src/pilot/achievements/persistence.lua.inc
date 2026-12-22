@@ -49,6 +49,7 @@ function M.save()
 		pending_diff5 = M.pending_diff5,
 		collection_recent = M.collection_recent,
 		panel_sv = M.panel_sv,
+		panel_rl = M.panel_rl,
 		updated_at = os.time(),
 	})
 	if not payload then return end
@@ -78,6 +79,7 @@ function M.load(force)
 	M.souvenirs, M.relics, M.diff5_heroes, M.gc_actions = {}, {}, {}, {}
 	M.pending_souvenirs, M.first_boss_cleared, M.gc_synced = {}, false, false
 	M.pending_diff5, M.collection_recent = {}, {}
+	M.panel_sv, M.panel_rl = nil, nil
 	last_tip_times, seen_inactive_tips = {}, {}
 	scanned_inactive_panels = setmetatable({}, {__mode = "k"})
 	if not id then return nil, account_epoch end
@@ -107,6 +109,7 @@ function M.load(force)
 		end
 		M.gc_synced = data.gc_synced == true
 		M.panel_sv = math.tointeger(tonumber(data.panel_sv))
+		M.panel_rl = math.tointeger(tonumber(data.panel_rl))
 		migrate = not raw
 		local norm = {}
 		for k, v in pairs(M.souvenirs) do
@@ -172,7 +175,14 @@ function M.counts()
 	for k, v in pairs(M.relics) do if v and relic_counts(k) then rl = rl + 1 end end
 	local svn = tbl_count(sv)
 	if M.panel_sv and svn > M.panel_sv then svn = M.panel_sv end
-	return svn, rl, tbl_count(M.diff5_heroes), tbl_count(M.pending_souvenirs)
+	return svn, math.min(22, math.max(rl, M.panel_rl or 0)), tbl_count(M.diff5_heroes), tbl_count(M.pending_souvenirs)
+end
+
+function M.relics_done()
+	M.load()
+	local n = 0
+	for k, v in pairs(M.relics) do if v and relic_counts(k) then n = n + 1 end end
+	return math.max(n, M.panel_rl or 0) >= 22
 end
 
 function M.souvenir_mode() return M.mode_souvenirs == true end
@@ -245,7 +255,7 @@ function M.has_relic(item_name)
 end
 
 function M.is_target_relic(item_name)
-	return M.mode_relics == true and M.ACH_RELICS[item_name] == true and not M.has_relic(item_name)
+	return M.mode_relics == true and M.ACH_RELICS[item_name] == true and not M.has_relic(item_name) and not M.relics_done()
 end
 
 function M.mark_relic(item_name)
