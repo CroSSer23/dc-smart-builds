@@ -67,10 +67,15 @@ function parse(doc) {
   const round = Number(num) || 0;
   const at = Date.parse(doc.at);
   if (!Number.isFinite(at) || round>50) return;
-  const lines = doc.log.slice(0,1050000).split('\n');
-  if (lines[0].trim() !== '===== RUNS dc_pilot_runs.jsonl =====') return;
+  let pos = doc.log.indexOf('\n');
+  if (pos < 0 || doc.log.slice(0,pos).trim() !== '===== RUNS dc_pilot_runs.jsonl =====') return;
   let run;
-  for (const l of lines.slice(1)) {
+  while (pos < doc.log.length) {
+    let next = doc.log.indexOf('\n',pos+1);
+    if (next < 0) next = doc.log.length;
+    const l = doc.log.slice(pos+1,next);
+    pos = next;
+    if (!l.trim()) continue;
     if (!l.startsWith('{')) break;
     let x;
     try { x = JSON.parse(l); } catch { continue; }
@@ -88,7 +93,8 @@ function parse(doc) {
   const real = run.deaths.filter(d=>!(d?.minigame===true || d?.context==='minigame' || /^(bonus|sideshow|minigame)_/.test(String(d?.room||''))));
   const dd = real.slice(-40).map(d=>[roomOf(d?.room),unit(d?.source),unit(d?.ability),word(d?.task,/^[a-z][a-z_]*$/,32),Number(d?.round)||0,Math.round(Number(d?.time))||0]);
   const key = word(run.key,/^[\w.:-]+$/,80);
-  const id = createHash('sha256').update(JSON.stringify(key ? ['k',key] : [hero,run.started])).digest('hex');
+  const mid = word(String(run.match_id ?? ''),/^\w+$/,40);
+  const id = createHash('sha256').update(JSON.stringify(key ? ['k',key] : mid ? [hero,run.started,mid] : [hero,run.started])).digest('hex');
   const ver = word(run.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20) || word(doc.version,/^\d{1,3}(?:\.\d{1,4}){1,3}$/,20);
   const out = {id,at:new Date(at).toISOString().slice(0,16)+'Z',day:new Date(at).toISOString().slice(0,10),hero,level,round,room,result,deaths:real.length,ver,items,dd,it:timeline(run,items),dur:Math.round(Number(run.last))||0};
   if (run.cfg && typeof run.cfg === 'object') {
