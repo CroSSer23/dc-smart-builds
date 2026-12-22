@@ -75,53 +75,7 @@ local function read_specials(counts)
 		end
 	end
 
-	local life = find("LifeItem")
-	if life and life:IsVisible() and not life:HasClass("AtMaxLives") and not life:HasClass("MaxLives") and not life:HasClass("Purchased") then
-		local filled, total = 0, 0
-		each_child(life, function(p)
-			if p:HasClass("ShopLifeHeart") then
-				total = total + 1
-				local full
-				for j = 0, p:GetChildCount() - 1 do
-					local c = p:GetChild(j)
-					if c and c:HasClass("ShopLifeHeartFilled") then full = c end
-				end
-				if full and full:IsVisible() then filled = filled + 1 end
-				return false
-			end
-		end)
-		local price, fallback_price, saw_max_lbl = nil, nil, false
-		for _, t in ipairs(visible_labels(life)) do
-			local up_l = upper(t)
-			if up_l == "MAX" or up_l:find("MAX ", 1, true) or up_l:find("FULL", 1, true)
-				or up_l:find("МАКС", 1, true) or up_l:find("ПОЛН", 1, true) then
-				saw_max_lbl = true
-			elseif is_number(t) then
-				local n = number_of(t)
-				if n and n >= 50 then price = n elseif n and n > 0 then fallback_price = n end
-			end
-		end
-		price = price or fallback_price
-		local at_max = saw_max_lbl or life:HasClass("FullLives")
-		local raw_filled = filled
-		local life_unknown = false
-		if total > 0 and filled >= total then
-			local dis_only = life:HasClass("Disabled") and not life:HasClass("CannotAfford")
-			if at_max or dis_only then
-				at_max = true
-			else
-				life_unknown = true
-			end
-		end
-		if price and not at_max then specials.life = {price = price, filled = filled, total = total, unknown = life_unknown, rect = bounds(life), panel = life, kind = "life"} end
-		local diag_k = string.format("%s|%d/%d|%d|%s", tostring(dialog and dialog.opened or 0), filled, total, raw_filled, tostring(at_max))
-		if B.life_diag_key ~= diag_k then
-			B.life_diag_key = diag_k
-			Log.Write(string.format("[Build] Life read: filled %d/%d (raw %d, hearts counted by ShopLifeHeart/ShopLifeHeartFilled), at_max %s, max_lbl %s, FullLives %s, Disabled %s, CannotAfford %s, price %s",
-				filled, total, raw_filled, tostring(at_max), tostring(saw_max_lbl), tostring(life:HasClass("FullLives")),
-				tostring(life:HasClass("Disabled")), tostring(life:HasClass("CannotAfford")), tostring(price)))
-		end
-	end
+	B.read_lives(specials)
 
 	local reroll = find("RerollItem")
 	if reroll and reroll:IsVisible() then

@@ -48,21 +48,13 @@ function B.best_pair(options, best, best_net, money, state, lam_fn, copy_fn, res
 	return pick
 end
 
-function B.life_urgent(life)
-	if life.unknown or (life.total or 0) == 0 then return false end
-	local left = life.filled or 0
-	if left < B.life_target(life) then return true end
-	return left <= 1 or (left == 2 and B.is_late_shop())
-end
-
 local function life_option(life)
-	local urgent = B.life_urgent(life)
 	life.cost = life.price
 	life.note = string.format(S.why_life, life.filled, life.total)
 	life.tag = string.format("life %d/%d", life.filled or 0, life.total or 0)
 	life.worth = function()
-		if urgent then return math.max(50000, life.price * 10) end
-		return life.price + ((life.filled == 2 and not life.unknown) and 300 or 100)
+		if B.life_urgent(life) then return math.max(50000, (life.price or 0) * 10) end
+		return 0
 	end
 	life.apply = function() end
 	return life
@@ -86,7 +78,7 @@ function B.craft_option(entry, prof, v, init_state)
 		return entry
 	end
 	local sc = B.smart_step(v, item)
-	local is_banned = B.NEVER_BUY[item] == true or B.EARLY_JUNK[item] == true or B.dual_blocks_trident(item, v) or B.eats_reserved(item, v)
+	local is_banned = B.NEVER_BUY[item] == true or (B.EARLY_JUNK[item] == true and not entry.recipe_only)
 		or (B.SUPPORT_AURA[item] and #consumed < 2 and not B.path_step(v, item) and not B.plan_index(item) and not ACH.is_target_relic(item)
 		and not B.core_part_of(item, v)
 		and not (sc and (sc.rank or 99) <= 3 and (sc.rate or 0) >= 0.16 and (sc.delta or 0) >= 0.07))
@@ -153,6 +145,17 @@ function B.observe_combat(t)
 	if Entity.GetHealth(hero) < Entity.GetMaxHealth(hero) * 0.32 then r.low = r.low + 1 end
 	local mp = NPC.GetMaxMana(hero) or 0
 	if mp > 0 and NPC.GetMana(hero) < mp * 0.18 then r.dry = r.dry + 1 end
+end
+
+function B.room_profile(prof)
+	local hero = Heroes.GetLocal()
+	local round_n = B.current_round()
+	local r = B.room
+	if r and (not hero or r.idx ~= Entity.GetIndex(hero) or (round_n > 0 and round_n - (tonumber(r.stage:match("^combat_(%d+)")) or round_n) > 2)) then r = nil end
+	local enough = (r and r.n or 0) >= 8
+	prof.pressure = r and (r.deaths > 0 or (r.peak or 0) >= 1 or (enough and r.low / r.n >= 0.15)) or false
+	prof.dry = enough and r.dry / r.n >= 0.20
+	return round_n, r, enough
 end
 
 function build.OnEntityHurt(data)

@@ -46,7 +46,7 @@ function B.has_finished_parent_of(name, counts)
 	local list = name and counts and B.NON_STACK_BASE[name]
 	if not list then return nil end
 	for _, p in ipairs(list) do
-		if B.same_count(counts, p) > 0 and not (B.DUAL_SWORDS[p] and B.trident_target(nil)) then return p end
+		if B.same_count(counts, p) > 0 then return p end
 	end
 	return nil
 end
@@ -92,18 +92,9 @@ function B.pair_upgrade_info(name, counts, v)
 	end
 	local function eval_parent(cname)
 		if not cname or B.NEVER_BUY[cname] or B.EARLY_JUNK[cname] or B.REMOVED_742[cname] then return false end
+		if B.route_skip({item = cname, part_item = name}, true) or B.purchase_block(cname) then return false end
 		if cname == "item_trident" and ITEM_DATA.item_dc_trident then return false end
-		if B.eats_reserved(cname, v) then return false end
 		if B.same_count(counts, cname) > 0 then return false end
-		if B.DISASM_FOR[cname] then
-			for dn in pairs(B.DISASM_FOR[cname]) do
-				if B.same_count(counts, dn) > 0 then
-					for _, dp in ipairs((ITEM_DATA[dn] or {}).parts or {}) do
-						if B.same_item(dp, name) then return false end
-					end
-				end
-			end
-		end
 		local d = ITEM_DATA[cname]
 		if not (d and d.parts and #d.parts >= 2) or d.offer_only then return false end
 		if d.boots and owned_boot_c >= 900 and owned_boot and not B.is_part_of(owned_boot, cname, 1, counts) then

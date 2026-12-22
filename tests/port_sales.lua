@@ -20,14 +20,17 @@ local B = {
 	item_cost = function(id, price) return id == "item_heart" and 5300 or price end, part_panel_valid = no,
 	read_grid = function() return {cells = {}} end,
 	owned_boot_branch = function() end, is_cap_item = yes, is_wrong_boot_sibling = no,
-	has_finished_parent_of = function() end, is_raw_component = yes
+	has_finished_parent_of = function() end, is_raw_component = yes,
+	plan_allows = yes, route_blocked = no, target_relic = no, purchase_block = no, plan_keep = no, is_late_shop = no,
+	next_unowned_part = function(o) return o.parts[1] end, game_mode = function() end,
+	AUG = {read_affix_manager = function() return {}, {}, {[17] = 0}, {} end}
 }
 fragment("function B.all_parts_buyable(", "function B.slots_can_fit(", {
 	B = B, ITEM_IDS = {item_reaver = 53, item_ring_of_tarrasque = 279, item_recipe_heart = 113}
 })
 fragment("function B.card_part_counts(", "function B.send_lock_item(", {B = B})
 fragment("function B.sale_present(", "function B.underbuilt(", {
-	B = B, buyer = buyer, shop = shop, build = build, ui = {}, ITEM_DATA = {},
+	B = B, buyer = buyer, shop = shop, build = build, ui = {}, ITEM_DATA = {}, hero_key = function() return "ursa" end,
 	Heroes = {GetLocal = function() return hero end}, Players = {GetLocal = yes},
 	Entity = {IsEntity = function(e) return e and not e.invalid end, IsAlive = yes,
 		GetIndex = function(e) assert(not e.invalid) return e.idx end},

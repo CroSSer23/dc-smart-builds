@@ -258,8 +258,9 @@ end)
 
 check("item 18: souvenir fit and purchase blocks", function()
 	local B = {skip_souvenir = no, held_relics = function() return {} end, kunkka_sabre = no, RELIC_ROLE = {},
-		run_vector = function() return {} end, current_round = function() return 5 end}
+		run_vector = function() return {} end, current_round = function() return 5 end, pve_profiles = {}}
 	local env = {B = B, Heroes = {GetLocal = function() return "hero" end}, Hero = {GetPrimaryAttribute = function() return 0 end},
+		hero_key = function() return "axe" end, strip_dc = function(s) return s end,
 		ATTRIBUTE = {[0] = "str", [1] = "agi", [2] = "int"}}
 	fragment("function B.souvenir_fit(key, prof)", "\nend\n", env, "\nend\n")
 	assert(B.souvenir_fit("gorgons_gem", {attacker = false}) == 0, "strength hero took Gorgon's Gem")

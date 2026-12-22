@@ -43,6 +43,8 @@ local function read_shop(skip_life, light)
 				elseif tracked ~= nil and tracked ~= offer.item then
 					B.locked_slots[i] = nil
 				end
+				if not pend then B.remember_pin(i, offer.pinned and offer.item) end
+				offer.manual_pin = offer.pinned == true and not (B.bot_pins and B.bot_pins[offer.item])
 				offers[#offers + 1] = card_option(offer, prof, v, state)
 				options[#options + 1] = offer
 			elseif tracked ~= nil then
@@ -55,6 +57,7 @@ local function read_shop(skip_life, light)
 		return
 	end
 	local specials = read_specials(state.counts)
+	B.room_profile(prof)
 	for _, entry in ipairs(specials.crafts or {}) do options[#options + 1] = B.craft_option(entry, prof, v, state) end
 	for _, entry in ipairs(specials.scrolls) do options[#options + 1] = scroll_option(entry, prof, v, state) end
 	for _, entry in ipairs(specials.offers) do options[#options + 1] = lto_option(entry, prof, v, is_bot) end

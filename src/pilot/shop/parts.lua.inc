@@ -18,7 +18,7 @@ function B.spare_part(row, c, counts, offers)
 	local p = c and c.six
 	local name = row.name
 	if not (p and counts) or B.same_count(counts, row.parent) < 1 or B.same_count(counts, name) < 1 or B.wanted(name)
-		or ACH.is_target_relic(name) or B.target_relic_part(name, counts) then return false end
+		or B.target_relic(name) or B.target_relic_part(name, counts) then return false end
 	for _, r in ipairs(p.slots or {}) do
 		if not r.done and (B.same_item(name, r.id) or B.is_part_of(name, r.id, nil, counts)) then return false end
 	end
@@ -26,9 +26,10 @@ function B.spare_part(row, c, counts, offers)
 		if B.same_count(counts, id) == 0 and (B.same_item(name, id) or B.is_part_of(name, id, nil, counts)) then return false end
 	end
 	for _, o in ipairs(offers or {}) do
-		if o.item and o.pinned and (B.same_item(name, o.item) or B.is_part_of(name, o.item)) then return false end
+		if o.item and (o.pinned or o.manual_pin) and (B.same_item(name, o.item) or B.is_part_of(name, o.item)) then return false end
 	end
-	for _, o in ipairs(shop.picked or {}) do
+	for _, entry in ipairs(shop.picked or {}) do
+		local o = entry.live or entry
 		if o.item and (B.same_item(name, o.item) or B.is_part_of(name, o.item)) then return false end
 	end
 	return true
@@ -52,7 +53,7 @@ function B.sell_spare_part(t)
 				if item and B.same_item(Ability.GetName(item), row.parent) then parent = true end
 				if item == row.item and Entity.GetIndex(item) == idx and Ability.GetName(item) == row.name then slot = i end
 			end
-			if slot and parent then
+			if slot and parent and not (B.extract_locks and B.extract_locks[idx]) then
 				if view == nil then view = B.read_grid and B.read_grid(true) or false end
 				local empty = false
 				for _, cell in ipairs(view and view.cells or {}) do
@@ -73,6 +74,10 @@ function B.sell_spare_part(t)
 							break
 						end
 					end
+				end
+				if empty then
+					local raw, _, sizes, ids = B.AUG.read_affix_manager(B.game_mode())
+					empty = sizes[idx] ~= nil and not next(ids[idx] or {}) and not next(raw[idx] or {})
 				end
 				if empty and NPC.GetItemByIndex(hero, slot) == row.item then
 					local sell_ord = Enum.UnitOrder and Enum.UnitOrder.DOTA_UNIT_ORDER_SELL_ITEM or 17
@@ -196,59 +201,6 @@ function B.pick_partial_craft(money)
 	return best_offer, best_part
 end
 
-function B.trident_target(v, tgt)
-	tgt = tgt or "item_dc_trident"
-	if B.count_owned(tgt) > 0 then return false end
-	if B.plan_index(tgt) then return true end
-	for _, p in ipairs((ITEM_DATA[tgt] or {}).parts or {}) do
-		if p:find("^item_recipe_") and B.count_owned(p) > 0 then return true end
-	end
-	if buyer.crafted_items and buyer.crafted_items[tgt] then return true end
-	for _, o in ipairs(shop.offers or {}) do
-		if o.item == tgt and o.pinned then return true end
-	end
-	return false
-end
-
-function B.dual_blocks_trident(name, v)
-	if not name then return false end
-	for tgt, set in pairs(B.DISASM_FOR) do
-		if set[name] and B.trident_target(v, tgt) then
-			if not B.DUAL_SWORDS[name] then return not B.part_wanted(name), tgt end
-			return not B.plan_index(name), tgt
-		end
-	end
-	return false
-end
-
-function B.eats_reserved(name, v)
-	if name and B.DUAL_SWORDS[name] and (B.count_owned("item_dc_trident") > 0 or B.count_owned("item_trident") > 0) then return true, "item_dc_trident" end
-	if name and (name == "item_yasha" or name == "item_sange" or name == "item_kaya")
-		and (B.count_owned("item_dc_trident") > 0 or B.count_owned("item_trident") > 0) then
-		for _, o in ipairs({"item_yasha", "item_sange", "item_kaya"}) do
-			if o ~= name and B.count_owned(o) > 0 then return true, "item_dc_trident" end
-		end
-	end
-	local d = name and ITEM_DATA[name]
-	if not (d and d.parts) then return false end
-	for tgt, set in pairs(B.DISASM_FOR) do
-		local td = ITEM_DATA[tgt]
-		if name ~= tgt and not set[name] and td and td.parts then
-			local hit = false
-			for _, p in ipairs(td.parts) do
-				if p == name then hit = false break end
-				if not hit and not p:find("^item_recipe_") then
-					for _, q in ipairs(d.parts) do
-						if q == p then hit = B.count_owned(p) > 0 break end
-					end
-				end
-			end
-			if hit and B.trident_target(v, tgt) then return true, tgt end
-		end
-	end
-	return false
-end
-
 function B.slot_aug_worth(slot, nm, v)
 	local gview = B.read_grid and B.read_grid(true) or nil
 	local best = 0
@@ -303,71 +255,3 @@ function B.recipe_owned(tgt)
 	end
 	return true
 end
-
-function B.unlock_reserved_parts(t, only)
-	local hero = Heroes.GetLocal()
-	local player = Players and Players.GetLocal and Players.GetLocal() or nil
-	if not (hero and player and Entity.IsAlive(hero)) then return false end
-	local inv, have = {}, {}
-	for slot = 0, 14 do
-		local it = NPC.GetItemByIndex(hero, slot)
-		local nm = it and Ability.GetName(it)
-		if nm then
-			inv[#inv + 1] = {it, nm}
-			have[nm] = true
-		end
-	end
-	buyer.unlock = buyer.unlock or {}
-	local found = false
-	for tgt in pairs(only and {[only] = true} or B.DISASM_FOR) do
-		local td = ITEM_DATA[tgt]
-		if td and td.parts and (not only or only == tgt) and not have[tgt] then
-			local rk = (tgt:gsub("^item_", ""):gsub("^dc_", ""))
-			local full, part = true, {}
-			for _, p in ipairs(td.parts) do
-				if p:find("^item_recipe_") then
-					local rec = have[p] == true
-					for nm in pairs(have) do
-						if not rec and nm:find("^item_recipe_") and nm:sub(-#rk) == rk then rec = true end
-					end
-					full = full and rec
-				else
-					part[p] = true
-					full = full and have[p] == true
-				end
-			end
-			if full then
-				for _, e in ipairs(inv) do
-					local it, nm = e[1], e[2]
-					local ok_l, lk = pcall(Item.IsCombineLocked, it)
-					if part[nm] and ok_l and lk then
-						found = true
-						local key = Entity.GetIndex(it)
-						local rec = buyer.unlock[key] or {at = 0, n = 0}
-						buyer.unlock[key] = rec
-						if rec.n < 4 and t >= rec.at then
-							rec.at, rec.n = t + 1.0, rec.n + 1
-							local issuer = Enum.PlayerOrderIssuer and Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY or 3
-							local ord = Enum.UnitOrder.DOTA_UNIT_ORDER_SET_ITEM_COMBINE_LOCK or 32
-							local sent = false
-							local hud = rec.n > 2 and Panorama.GetPanelByName("DotaHud", false)
-							if hud and hud:IsValid() then
-								local ok_r, r = pcall(Engine.RunScript, string.format("try{Game.PrepareUnitOrders({OrderType:%d,AbilityIndex:%d,TargetIndex:0,UnitIndex:%d,OrderIssuer:%d,Queue:false,ShowEffects:false});}catch(e){$.Msg('dc unlock: '+e)}", math.floor(ord), math.floor(key), math.floor(Entity.GetIndex(hero)), math.floor(issuer)), hud)
-								sent = ok_r and r ~= false
-							else
-								sent = pcall(Player.PrepareUnitOrders, player, ord, nil, Vector(0, 0, 0), it, issuer, hero, false, false, false, true, "dc_build")
-							end
-							if sent then
-								Log.Write("[Build] shop: unlock combine " .. nm .. " for " .. tgt)
-							else
-								Log.Write("[Build] shop: unlock combine FAILED " .. nm .. " for " .. tgt)
-							end
-						end
-					end
-				end
-			end
-		end
-	end
-	return found
-end
-

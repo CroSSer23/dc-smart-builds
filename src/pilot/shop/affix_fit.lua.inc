@@ -221,7 +221,6 @@ function B.is_part_of(part, parent, depth, counts)
 end
 
 B.DUAL_SWORDS = {item_yasha_and_kaya = true, item_kaya_and_sange = true, item_sange_and_yasha = true}
-B.DISASM_FOR = {item_dc_trident = B.DUAL_SWORDS, item_satanic = {item_mask_of_madness = "item_lifesteal"}}
 
 function B.part_wanted(name)
 	for _, id in ipairs(plan().items or {}) do
@@ -300,7 +299,7 @@ function B.core_part_of(name, v, counts)
 	end
 	local function consider(cname, sh)
 		if B.same_count(counts, cname) > 0 or B.dazzle_crit(cname) then return end
-		if B.DUAL_SWORDS[cname] and B.eats_reserved(cname, v) then return end
+		if B.route_skip({item = cname, part_item = name}, true) then return end
 		local ok, depth = B.is_part_of(name, cname, 1, counts)
 		if not ok then return end
 		local cd = ITEM_DATA[cname]

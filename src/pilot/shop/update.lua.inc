@@ -48,6 +48,8 @@ function build.OnUpdate()
 			Log.Write("[OrbProbe] Подсказки были выключены, включил для пробы")
 		end
 	end
+	if ui.unlock_req then ui.unlock_req = nil B.unlock_parts(true) end
+	B.unlock_parts(not ui.enable:Get() or not in_mode())
 	if not ui.enable:Get() or not in_mode() then B.wr_end("unverified") B.cancel_tool() return end
 	local t_upd = os.clock()
 	pcall(B.observe_combat, t_upd)
@@ -71,12 +73,6 @@ function build.OnUpdate()
 	local is_shop = shop_open()
 	if not (dialog and is_shop) then publish_npc_pick() end
 	B.tick_close_grid()
-	if selfplay_on() and t_upd >= (B._unlock_next or 0) then
-		B._unlock_next = t_upd + 0.5
-		if not B.unlock_reserved_parts(t_upd) and not is_shop and not B.trident_target(nil) then
-			for dual in pairs(B.DUAL_SWORDS) do B.unlock_reserved_parts(t_upd, dual) end
-		end
-	end
 	B.check_socket_moves(t_upd)
 	if buyer.pending_tool or buyer.tool_job or (buyer.socket and buyer.socket.tool_visit) then
 		if not selfplay_on() or not is_shop or not dialog or buyer.visit ~= dialog.opened
@@ -98,6 +94,8 @@ function build.OnUpdate()
 	end
 	if buying then
 		if buyer.visit ~= dialog.opened then
+			buyer.life_job, buyer.life_blocked = nil, nil
+			B._life_visit_id, B._life_visit_floor = dialog.opened, 0
 			buyer.visit, buyer.done, buyer.gold, buyer.key, buyer.misses, buyer.way, buyer.skip = dialog.opened, false, nil, nil, 0, 1, {}
 			buyer.bought_at = {}
 			buyer.j_bought = 0
@@ -318,7 +316,7 @@ function build.OnGameEnd()
 		pcall(Engine.ExecuteCommand, "host_timescale 1")
 		B.autotest_end("autotest: конец игры, стоп, host_timescale 1")
 	end
-	B.orb_probe, B.cheats_state = nil, nil
+	B.orb_probe, B.cheats_state, B.extract_locks = nil, nil, nil
 	B.room, B.cs_at = nil, nil
 	B.orb_pump_total, B.orb_pump_cache, B.orb_pump_next, B.orb_pump_full_warn, B._dc_hud = nil, nil, nil, nil, nil
 	B.orb_pump_lost, B.orb_pump_lost_at, B.orb_pump_nogain = nil, nil, nil
@@ -342,6 +340,9 @@ function build.OnGameEnd()
 	B.slotted_affixes, B.shop_new_affixes = {}, {}
 	B.loose_miss = {}
 	B.socket_move, B.socket_check_at, B.socket_retry_at = nil, nil, nil
+	B.unlock_parts(true)
+	buyer.life_job, buyer.life_blocked = nil, nil
+	B._life_visit_id, B._life_visit_floor, B._life_log_sig = nil, nil, nil
 	B.locked_slots = {}
 	B.bot_pins = {}
 	B.bot_aug_pin = nil

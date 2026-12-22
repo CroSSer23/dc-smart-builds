@@ -199,7 +199,9 @@ local function sales_env(st, scrolls)
 	local _, B2 = shop_env()
 	local env = {B = {roll_enabled = yes, underbuilt = yes, scroll_fits = B2.scroll_fits, charge_room = B2.charge_room,
 		affix_name = B2.affix_name, TOGGLE_ONLY_ACT = B2.TOGGLE_ONLY_ACT, kunkka_sabre = B2.kunkka_sabre,
-		NEVER_BUY = {}, count_owned = function() return 1 end, path_step = no, plan_index = no, is_cap_item = yes, wanted = no},
+		NEVER_BUY = {}, count_owned = function() return 1 end, path_step = no, plan_index = no, is_cap_item = yes, wanted = no,
+		bp_plan = function() return {items = {}} end, excluded = no, is_banned_item = no, already_owned = yes, target_relic = no,
+		plan_allows = yes, route_blocked = no, plan_rank = function() return 0 end},
 		ITEM_DATA = ITEM_DATA, TOOL_GOLD = {}, buyer = {},
 		ui = {roll_priority = toggle(2)},
 		shop = {strategy = {}, state = st, offers = {{item = "item_greater_crit", pinned = false}},

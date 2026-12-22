@@ -25,6 +25,10 @@
 			return
 		end
 		local offer = B.find_offer(act.slot, act.item)
+		if act.manual_pin and offer and not B.keep_pin(offer) then
+			buyer.active = nil
+			return
+		end
 		if not offer then
 			Log.Write("[Build] Карточка завершена/закрыта: " .. tostring(act.item))
 			buyer.active = nil
@@ -72,6 +76,7 @@
 		buyer.key = pick_key(offer)
 		buyer.last_part_name = next_part.item or ("part#" .. tostring(next_part.index))
 		local ok_s, sent, mode = send_purchase(offer, buyer.way, next_part)
+		if mode == "wait_lock" then return end
 		if ok_s and sent then
 			act.last_part_idx = sent.index
 			act.price = sent.price
@@ -111,11 +116,38 @@
 		sh_act.wr_life, sh_act.wr_life_at = life.filled, GameRules.GetGameTime()
 	end
 	local life_key = life and pick_key(life) or "life:0"
-	local want_max_life = (ui.max_lives:Get() or B.boss_lives_only()) and life and life.price and life.price > 0 and not buyer.skip[life_key]
-	local can_buy_life = want_max_life and money >= life.price
+	local want_life_prio = B.want_life_priority(life)
+	local want_max_life = want_life_prio and not buyer.life_blocked and not buyer.skip[life_key]
 	local pick
-	if can_buy_life and B.life_urgent(life) then
+	if want_max_life and money >= life.price then
+		local fresh = B.read_lives({}).life
+		if fresh then
+			fresh.filled = math.max(fresh.filled, life.filled)
+			life = fresh
+		end
+		want_max_life = B.want_life_priority(fresh)
+	end
+	if want_max_life and money >= life.price then
 		pick = life
+	end
+	if not pick then
+		local save
+		pick, save = B.manual_choice(money, final_s)
+		if save then
+			if B.manage_pins(money) then
+				if sh_act then sh_act.shop_active_at = t end
+				buyer.next = t + 0.45
+				return
+			end
+			if not want_max_life and B.pinned_start(save, money, math.max(save.cost or 0, save.parts_sum or 0), B.owned_cap_count(shop.state), B.free_total_slots()) then
+				pick = {}
+				for k, v in pairs(save) do pick[k] = v end
+				pick.kind = "part"
+			else
+				finish_shopping("копим на закреплённый вручную " .. save.item)
+				return
+			end
+		end
 	end
 	if not pick and not buyer.craft_disabled then
 		for _, p in ipairs(shop.picked or {}) do
@@ -128,7 +160,7 @@
 	if not pick then
 		for i, p in ipairs(shop.picked or {}) do
 			local k = pick_key(p)
-			if not buyer.skip[k] and p.kind ~= "life" then
+			if not buyer.skip[k] and p.kind ~= "life" and not (final_s and p.kind == "scroll") then
 				if p.kind == "craft" and (p.cost or 0) <= money then
 					if buyer.craft_disabled then
 						buyer.skip[k] = true
@@ -184,18 +216,17 @@
 			end
 		end
 	end
-	if can_buy_life and not pick then pick = life end
 
 	if not pick then
 		local best_pin, best_pm
 		for _, o in ipairs(shop.offers or {}) do
 			local k = pick_key(o)
-			if not o.defer and o.item and o.parts and o.slot ~= nil and not buyer.skip[k] and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and B.count_owned(o.item) == 0 then
+			if not o.defer and o.item and o.parts and o.slot ~= nil and not buyer.skip[k] and B.plan_allows(shop.strategy, o) and not B.purchase_block(o.item) and not B.NEVER_BUY[o.item] and not B.excluded(o.item) and B.count_owned(o.item) == 0 then
 				local owned_all, owned_real = B.card_part_counts(o)
 				local eff_owned = math.max(owned_all, B.effective_owned_parts(o, shop.counts))
 				local started = owned_real > 0 or (buyer.crafted_items and buyer.crafted_items[o.item] == true)
 				local curse_bad = (o.aug_fit == "curse") and not o.is_core
-				if (o.pinned or started) and not curse_bad and ((o.mult or 0) >= ((final_s and started) and 0.60 or 0.80) or o.is_ach_relic or o.is_ach_relic_part) then
+				if (o.pinned or started) and not B.route_blocked(shop.strategy, o, shop.counts) and not curse_bad and ((o.mult or 0) >= ((final_s and started) and 0.60 or 0.80) or o.is_ach_relic or o.is_ach_relic_part) then
 					local need_gold = math.max(o.cost or 0, o.parts_sum or 0)
 					local has_pair = B.owned_pair_upgrade(o.item, shop.counts or {}, shop.view) ~= nil
 					if need_gold > 0 and money >= need_gold
@@ -215,7 +246,7 @@
 		end
 	end
 
-	local last_life = want_max_life and not life.unknown and (life.total or 0) > 0 and (life.filled or 0) <= 1
+	local last_life = want_max_life and life and (life.filled or 0) <= 1
 	local saving_last_life = (not final_s) and last_life and life.price and money < life.price
 		and money >= life.price * 0.75 and (life.price - money) <= 1000
 	if pick and saving_last_life and pick.kind ~= "life" and pick.kind ~= "craft" then
@@ -229,6 +260,7 @@
 	end
 
 	if not pick then
+		if not final_s and not saving_last_life and B.last_shop_check(t, money, false) then return end
 		if not saving_last_life and B.try_swap_weak_slot and B.try_swap_weak_slot(money, final_s, t) then
 			if sh_act then sh_act.shop_active_at = t end
 			buyer.next = t + 0.65
@@ -255,6 +287,7 @@
 					(buyer.last_part_name):gsub("^item_", ""),
 					math.floor(p_part.price or 0), math.floor(money)))
 				local ok_s, sent, mode = send_purchase(p_offer, buyer.way, p_part)
+				if mode == "wait_lock" then buyer.active = nil return end
 				if ok_s and sent then
 					if sh_act then sh_act.shop_active_at = t end
 					buyer.active.last_part_idx = sent.index
@@ -269,17 +302,25 @@
 			end
 		end
 
+		if final_s then
+			local busy
+			busy, pick = B.final_step(t, money, pick_key)
+			if busy then return end
+		end
+	end
+	if not pick or B.search_before_purchase(pick, money) then
 		if B.manage_pins(money) then
 			if sh_act then sh_act.shop_active_at = t end
 			buyer.next = t + 0.45
 			return
 		end
-
 		local do_reroll, rcost = B.can_reroll(money, life, want_max_life)
 		if do_reroll then
 			local sig_before = B.shop_signature()
 			if B.wr_reroll(1) then
+				if pick then Log.Write("[Build] Замена до покупки альтернативы " .. tostring(pick.item or pick.kind)) end
 				if sh_act then sh_act.shop_active_at = t end
+				buyer.gold, buyer.shop_sig = nil, nil
 				buyer.reroll_wait = {
 					sig = sig_before,
 					gold = money,
@@ -291,9 +332,22 @@
 				return
 			else
 				buyer.reroll_blocked = true
+				Log.Write("[Build] Замена отменена при повторной проверке кнопки или отказе интерфейса")
 			end
 		end
-		if B.last_shop_check(t, money, final_s) then return end
+	end
+	if not pick and final_s then
+		if B.last_shop_check(t, money, true) then return end
+		if life and ui.final_hearts:Get() and (ui.max_lives:Get() or ui.boss_lives:Get())
+			and ui.hearts_boss:Get() > 0 and not buyer.life_blocked and not buyer.skip[life_key] then
+			local check = B.read_lives({})
+			local f = check.life
+			if f and f.price and f.price > 0 and f.price <= money and check.measured_hearts
+				and f.filled >= life.filled and f.filled >= (B._life_visit_floor or 0)
+				and f.filled < (f.raw_total or 0) then pick = f end
+		end
+	end
+	if not pick then
 		local why = shop.save_target
 			and string.format("копим на %s (%d%s)", (shop.save_target.item or "?"):gsub("^item_", ""),
 				math.floor(shop.save_target.cost or 0), shop.save_target.pinned and ", закреплён" or "")
@@ -307,23 +361,6 @@
 		Log.Write("[Build] Пропуск " .. tostring(pick.item or (pick.aug and pick.aug.ability) or pick.kind) .. ": карточка уже куплена или закрыта")
 		buyer.next = t + 0.25
 		return
-	end
-	if B.search_before_purchase(pick, money) then
-		if sh_act then sh_act.shop_active_at = t end
-		if B.manage_pins(money) then
-			buyer.next = t + 0.45
-			return
-		end
-		local sig_before = B.shop_signature()
-		if B.wr_reroll(1) then
-			local rcost = shop.specials and shop.specials.reroll or 0
-			Log.Write(string.format("[Build] Поиск до покупки: откладываем %s (%dg), обновляем лавку за %d",
-				(tostring(pick.item or pick.kind):gsub("^item_", "")), math.floor(pick.cost or pick.price or 0), math.floor(rcost)))
-			buyer.reroll_wait = {sig = sig_before, gold = money, cost = rcost, way = 1, until_t = t + 1.15}
-			buyer.next = t + 0.70
-			return
-		end
-		buyer.reroll_blocked = true
 	end
 	if sh_act then sh_act.shop_active_at = t end
 
@@ -340,10 +377,12 @@
 			last_part_idx = nil,
 			wait_ui_until = 0,
 			partial = is_part_step,
+			manual_pin = B.keep_pin(pick),
 		}
 		local first_part = B.next_unowned_part(pick, nil, is_part_step and money or nil)
 		buyer.last_part_name = first_part and (first_part.item or ("part#" .. tostring(first_part.index))) or pick.item
 		local ok_s, sent, mode = send_purchase(pick, buyer.way, first_part)
+		if mode == "wait_lock" then buyer.active = nil return end
 		if ok_s and sent then
 			buyer.active.last_part_idx = sent.index
 			buyer.active.price = sent.price
@@ -377,9 +416,13 @@
 			buyer.craft_expect = nil
 		end
 		local ok_sv, record_sv = pcall(B.wr_sv_offer, pick)
-		local ok_s = send_purchase(pick, buyer.way)
+		local ok_s, _, mode = send_purchase(pick, buyer.way)
+		if mode == "wait_lock" then buyer.craft_expect = nil return end
 		if ok_s then
 			if ok_sv and record_sv then pcall(record_sv) end
+			if pick.kind == "life" then
+				buyer.life_job = {sent = t, visit = buyer.visit, filled = pick.filled, before = money, price = pick.price}
+			end
 			buyer.gold, buyer.shop_sig = money, B.shop_signature()
 		else
 			Log.Write("[Build] Невозможно купить " .. key)

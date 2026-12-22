@@ -222,6 +222,9 @@ shop/read.lua.inc
 shop/icons.lua.inc
 shop/overlay.lua.inc
 shop/npc.lua.inc
+shop/lives.lua.inc
+shop/locks.lua.inc
+shop/routing.lua.inc
 shop/owned_items.lua.inc
 shop/between_rounds.lua.inc
 shop/orbs.lua.inc
@@ -229,12 +232,16 @@ shop/reroll_controls.lua.inc
 shop/purchase_controls.lua.inc
 shop/parts.lua.inc
 shop/sales.lua.inc
+shop/reroll_rules.lua.inc
 shop/reroll.lua.inc
 shop/socket_moves.lua.inc
 shop/loose_grid.lua.inc
 shop/loose_candidates.lua.inc
 shop/socket_tools.lua.inc
+shop/extract.lua.inc
 shop/dispatch.lua.inc
+shop/pins.lua.inc
+shop/final.lua.inc
 shop/confirm.lua.inc
 shop/checkout.lua.inc
 shop/update.lua.inc

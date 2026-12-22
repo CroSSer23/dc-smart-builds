@@ -302,15 +302,11 @@ local function read_craftable_specials(specials, counts)
 			if cr.item then have_craft[cr.item] = true end
 		end
 		local boot_br = B.owned_boot_branch and B.owned_boot_branch(counts) or nil
-		local sv = B.stats_view()
 		for cname, d in pairs(ITEM_DATA) do
 			if d and not d.offer_only and d.parts and #d.parts >= 2 and not have_craft[cname]
 				and not (B.NEVER_BUY and B.NEVER_BUY[cname])
 				and not (B.EARLY_JUNK and B.EARLY_JUNK[cname])
-				and not (B.DUAL_SWORDS[cname] and B.dual_blocks_trident(cname, sv))
-				and not (B.DISASM_FOR.item_satanic[cname] and B.dual_blocks_trident(cname, sv))
 				and not (cname == "item_trident" and ITEM_DATA.item_dc_trident)
-				and not B.eats_reserved(cname, sv)
 				and not (B.same_count and B.same_count(counts, cname) > 0)
 				and not (boot_br and B.is_wrong_boot_sibling and B.is_wrong_boot_sibling(cname, boot_br, counts)) then
 				local rec_p, need_ok, non_rec_n, parts_sum = nil, true, 0, 0

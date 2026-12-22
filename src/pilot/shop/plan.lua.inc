@@ -256,7 +256,7 @@ local function plan_shop(options, money, inventory, prof)
 			end
 		end
 		if best and best.kind == nil and #picked == 0 and ctx.strat then best = B.best_pair(options, best, best_net, money, state, eff_lambda, copy_state, score, invalid) end
-		if not best and priority then best = life end
+		if not best and urgent then best = life end
 		if not best then break end
 		commit(best)
 	end

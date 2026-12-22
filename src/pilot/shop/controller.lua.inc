@@ -146,19 +146,36 @@ do
 		or "Adaptive modes only. In the shop before the boss, items that counter it are worth more. Auto: Cogliacci from round 13, otherwise a generic set (BKB, Force Staff, Pike, Satanic)"))
 	do
 		local life_gear = ui.max_lives:Gear("Lives Settings")
-		ui.hearts_regular = life_gear:Find("Hearts Regular") or life_gear:Slider("Hearts Regular", 0, 4, 0, "%d")
+		ui.hearts_regular = life_gear:Find("Hearts Regular") or life_gear:Slider("Hearts Regular", 0, 4, 2, "%d")
 		ui.hearts_regular:ForceLocalization(language_code == "ru" and "Сердец в обычной лавке" or "Hearts in a regular shop")
-		ui.hearts_regular:ToolTip(__tipwrap(language_code == "ru" and "Покупать сердце в первую очередь, пока их меньше этого числа. 0: как раньше" or "Buy a heart first while you have fewer than this. 0: as before"))
-		ui.hearts_boss = life_gear:Find("Hearts Boss") or life_gear:Slider("Hearts Boss", 0, 4, 0, "%d")
+		ui.hearts_regular:ToolTip(__tipwrap(language_code == "ru" and "Покупать сердце в первую очередь, пока их меньше этого числа" or "Buy a heart first while you have fewer than this"))
+		ui.hearts_boss = life_gear:Find("Hearts Boss") or life_gear:Slider("Hearts Boss", 0, 4, 4, "%d")
 		ui.hearts_boss:ForceLocalization(language_code == "ru" and "Сердец перед боссом" or "Hearts before a boss")
-		ui.hearts_boss:ToolTip(__tipwrap(language_code == "ru" and "То же для лавки перед боссом. 0: как раньше, а в режиме только перед боссом: 4" or "Same for the shop before a boss. 0: as before, or 4 in boss-only mode"))
-		ui.boss_lives = life_gear:Find("Lives Only Before Boss") or life_gear:Switch("Lives Only Before Boss", false, "\u{f54c}")
-		ui.boss_lives:ForceLocalization(language_code == "ru" and "Сердца только перед боссом" or "Hearts only before a boss")
-		ui.boss_lives:ToolTip(__tipwrap(language_code == "ru" and "Работает, когда основной переключатель сердец выключен: покупать сердца только в лавке перед боссом" or "Works when the main hearts switch is off: buy hearts only in the shop before a boss"))
+		ui.hearts_boss:ToolTip(__tipwrap(language_code == "ru" and "То же для лавки перед боссом" or "Same for the shop before a boss"))
+		local old_bl = life_gear:Find("Lives Only Before Boss")
+		if old_bl and old_bl.Visible then pcall(old_bl.Visible, old_bl, false) end
+		ui.final_hearts = life_gear:Find("Spend spare gold on final lives") or life_gear:Switch("Spend spare gold on final lives", true)
+		ui.final_hearts:ForceLocalization(language_code == "ru" and "Остаток на жизни перед финалом" or "Buy extra lives with final surplus")
+		ui.final_hearts:ToolTip(__tipwrap(language_code == "ru" and "Если закупка и поиск завершены, докупает доступные жизни сверх цели перед боссом. Требуется включённая покупка жизней." or "After purchases and searches, use spare gold to fill remaining hearts above the boss target. Requires life purchases."))
+	end
+	ui.boss_lives = ab_menu:Find("Lives Only Before Boss") or ab_menu:Switch("Lives Only Before Boss", true, "\u{f6e2}")
+	ui.boss_lives:ForceLocalization(language_code == "ru" and "Сердца только перед боссом" or "Hearts only before a boss")
+	ui.boss_lives:ToolTip(__tipwrap(language_code == "ru" and "Работает, когда основной переключатель сердец выключен: покупать сердца только в лавке перед боссом" or "Works when the main hearts switch is off: buy hearts only in the shop before a boss"))
+	do
+		local function sync_lives_vis()
+			local show_boss = not (ui.max_lives and ui.max_lives:Get() == true)
+			if ui.boss_lives and ui.boss_lives.Visible then pcall(ui.boss_lives.Visible, ui.boss_lives, show_boss) end
+		end
+		ui.max_lives:SetCallback(sync_lives_vis)
+		sync_lives_vis()
 	end
 	ui.auto_pin = ab_menu:Find("Auto-Pin Build Items") or ab_menu:Switch("Auto-Pin Build Items", true, "\u{f08d}")
 	ui.auto_pin:ForceLocalization(S.auto_pin)
 	ui.auto_pin:ToolTip(__tipwrap(S.auto_pin_tip))
+	ui.manual_pin = ab_menu:Find("Build Manually Pinned Items") or ab_menu:Switch("Build Manually Pinned Items", true, "\u{f08d}")
+	ui.manual_pin:ForceLocalization(language_code == "ru" and "Собирать закреплённые вручную" or "Build manually pinned items")
+	ui.manual_pin:ToolTip(__tipwrap(language_code == "ru" and "Сохраняет закреп при обновлении лавки. В режимах меты другие предметы сборки можно купить раньше. В остальных режимах копит на закреп."
+		or "Keep your pin across rerolls. Meta modes can buy other build items first. Other modes save for the pinned item."))
 	ui.auto_reroll = ab_menu:Find("Auto-Reroll Shop") or ab_menu:Switch("Auto-Reroll Shop", true, "\u{f021}")
 	ui.auto_reroll:ForceLocalization(S.auto_reroll)
 	ui.auto_reroll:ToolTip(__tipwrap(S.auto_reroll_tip .. (language_code == "ru" and " Откройте шестерёнку, чтобы задать способ, приоритет и бюджет." or " Open the gear to set payment, priority and budget.")))
@@ -203,6 +220,11 @@ do
 	ui.cleanse:ForceLocalization(language_code == "ru" and "Снимать проклятия примочек" or "Cleanse cursed augments")
 	ui.cleanse:ToolTip(__tipwrap(language_code == "ru" and "Покупает очиститель для подтверждённой жуткой примочки в основных слотах. Перед применением перепроверяет предмет и гнездо."
 		or "Buy a cleanser for a confirmed curse in equipped gear. Recheck the item and socket before use."))
+	ui.protect = ab_menu:Find("Protect Components") or ab_menu:Switch("Protect Components", true, "\u{f023}")
+	ui.protect:ForceLocalization(language_code == "ru" and "Защита от автосборки" or "Protect Components from Auto-Combine")
+	ui.protect:ToolTip(__tipwrap(language_code == "ru" and "Временно блокировать конфликтующую сборку Kaya, Yasha и Sange. Ручные блокировки сохраняются."
+		or "Prevent unintended Kaya, Yasha and Sange combinations. Manual locks are preserved."))
+	ui.protect:SetCallback(function() if not ui.protect:Get() then ui.unlock_req = true end end)
 	ui.sell_weak = ab_menu:Find("Sell a Weak Item for a Strong One") or ab_menu:Switch("Sell a Weak Item for a Strong One", true, "\u{f155}")
 	ui.sell_weak:ForceLocalization(language_code == "ru" and "Продавать слабые предметы" or "Sell a weak item for a strong one")
 	ui.sell_weak:ToolTip(__tipwrap(language_code == "ru" and "Освобождает место для более сильной покупки. После покупки готовой вещи продаёт лишние базовые части без примочек, если они не нужны в других рецептах или закрепах."

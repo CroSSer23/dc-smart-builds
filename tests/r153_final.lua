@@ -157,7 +157,7 @@ check("Harpoon treats burn fields as fields", function()
 end)
 
 check("final shop finishes a started craft at mult 0.60", function()
-	local cond = between("				if (o.pinned or started) and not curse_bad and ", " then\n					local need_gold")
+	local cond = between("				if (o.pinned or started) and not B.route_blocked(shop.strategy, o, shop.counts) and not curse_bad and ", " then\n					local need_gold")
 	local env = {o = {mult = 0.65}, started = true, curse_bad = false, final_s = true}
 	assert(expr(cond, env), "started craft skipped in final shop")
 	env.final_s = false
