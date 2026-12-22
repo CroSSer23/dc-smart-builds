@@ -7,9 +7,6 @@ local gc_party = {
 	outgoing = {},
 	skipped = {},
 	unconfirmed = {},
-	msg_counts = {},
-	last_party_json = nil,
-	last_invite_json = nil,
 	client_version = nil,
 	pending_accept_pid = nil,
 	last_logged_sig = nil,
@@ -242,7 +239,6 @@ function gc_party.parse_queue_result(tbl)
 		party_id = tostring(gc_party.party_id or ""),
 		leader_id = tostring(gc_party.leader_id or ""),
 		ts = os.clock(),
-		wall_ts = os.time(),
 	}
 	if is_in_game_err and #culprits > 0 then
 		gc_party.pending_in_game_culprits = culprits

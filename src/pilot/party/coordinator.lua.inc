@@ -1,7 +1,6 @@
 function tg.OnGCMessage(msg)
 	if not msg then return true end
 	local mt = msg.msg_type
-	if mt then gc_party.msg_counts[mt] = (gc_party.msg_counts[mt] or 0) + 1 end
 
 	if msg.binary_buffer_send then
 		if mt and mt >= 4500 and mt <= 4525 and ((ui.party_on and ui.party_on:Get()) or auth.remote_search) then

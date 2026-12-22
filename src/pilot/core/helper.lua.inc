@@ -4,14 +4,14 @@ local PAGES = __require("assets.dc_menu")
 
 local TEXT = {
 	en = {
-		visuals = "Visuals", roshan = "R'shan Danger Zone", objectives = "Objective Labels",
+		roshan = "R'shan Danger Zone", objectives = "Objective Labels",
 		roshan_tip = "R'shan's grab kills anything within 400.\nThe ring is drawn at 600 so there is time to turn away.",
 		roshan_label = "R'shan %.0f",
 		shrine = "Shrine", chest = "Chest", vip = "Pogo", crystal = "Crystal", cage = "Cage", outpost = "Outpost",
 		button = "Button", egg = "Egg", tombstone = "Tombstone", lantern = "Lantern",
 	},
 	ru = {
-		visuals = "Визуал", roshan = "Зона Р'шана", objectives = "Метки целей",
+		roshan = "Зона Р'шана", objectives = "Метки целей",
 		roshan_tip = "Захват Р'шана убивает в радиусе 400.\nКруг рисуется на 600, чтобы успеть отвернуть.",
 		roshan_label = "Р'шан %.0f",
 		shrine = "Святыня", chest = "Сундук", vip = "Пого", crystal = "Кристалл", cage = "Клетка", outpost = "Аванпост",

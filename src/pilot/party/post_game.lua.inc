@@ -1,6 +1,6 @@
 local function read_post_game_ui(want_hero, want_persona, want_match_id, expect_diff, expect_dur)
 	local info = {
-		outcome = nil, dmg = 0, boss_dmg = 0, heal = 0, dur = 0, diff = 0,
+		outcome = nil, dmg = 0, heal = 0, dur = 0, diff = 0,
 		kills = 0, deaths = 0, gold = 0,
 		has_dmg = false, has_heal = false, has_kills = false, has_deaths = false, has_gold = false,
 		has_col = false, has_dc_pg = false, pg_mid = nil, last_stage = nil,
@@ -126,7 +126,7 @@ local function read_post_game_ui(want_hero, want_persona, want_match_id, expect_
 				if rid == "damagestat" or (pcall1(row.HasClass, row, "Damage") and not pcall1(row.HasClass, row, "BossDamage") and not pcall1(row.HasClass, row, "DamageTaken")) then
 					info.dmg = val; info.has_dmg = true; parsed_any = true
 				elseif rid == "bossdamagestat" or pcall1(row.HasClass, row, "BossDamage") then
-					info.boss_dmg = val; parsed_any = true
+					parsed_any = true
 				elseif rid == "killsstat" or pcall1(row.HasClass, row, "Kills") then
 					info.kills = val; info.has_kills = true; parsed_any = true
 				elseif rid == "healingstat" or pcall1(row.HasClass, row, "Healing") then
@@ -164,7 +164,7 @@ local function read_post_game_ui(want_hero, want_persona, want_match_id, expect_
 				if lo == "урон" or lo == "damage" or lo == "total damage" or lo == "общий урон" or lo == "нанесённый урон" or lo == "damage dealt" then
 					info.dmg = val; info.has_dmg = true; parsed_any = true
 				elseif lo == "урон боссам" or lo == "boss damage" then
-					info.boss_dmg = val; parsed_any = true
+					parsed_any = true
 				elseif lo == "лечение" or lo == "healing" or lo == "healed" or lo == "исцеление" then
 					info.heal = val; info.has_heal = true; parsed_any = true
 				elseif lo == "убийства" or lo == "kills" or lo == "убито" then
@@ -337,7 +337,7 @@ local function read_post_game_ui(want_hero, want_persona, want_match_id, expect_
 	end
 
 	local empty = {
-		outcome = nil, dmg = 0, boss_dmg = 0, heal = 0, dur = 0, diff = 0,
+		outcome = nil, dmg = 0, heal = 0, dur = 0, diff = 0,
 		kills = 0, deaths = 0, gold = 0,
 		has_dmg = false, has_heal = false, has_kills = false, has_deaths = false, has_gold = false,
 		has_col = false, has_dc_pg = false, pg_mid = info.pg_mid, last_stage = nil,

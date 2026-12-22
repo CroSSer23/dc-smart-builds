@@ -9,11 +9,10 @@ local RU = (lang_n and lang_n:match("%a+")) == "ru"
 local function T(ru, en) return RU and ru or en end
 
 local N = {
-	BG = Color(0, 0, 0, 250), PANEL = Color(12, 12, 13, 255), SLOT = Color(22, 22, 24, 255), LINE = Color(32, 32, 34, 255),
-	HOT = Color(255, 255, 255, 12), TEXT = Color(242, 242, 242, 255), MUTED = Color(142, 142, 146, 255), DIM = Color(88, 88, 92, 255),
-	TRACK = Color(44, 44, 47, 255), ACCENT = Color(255, 90, 44, 255), ACCENT_HOT = Color(255, 122, 84, 255), ACCENT_SOFT = Color(255, 90, 44, 36),
+	SLOT = Color(22, 22, 24, 255), LINE = Color(32, 32, 34, 255),
+	TEXT = Color(242, 242, 242, 255), MUTED = Color(142, 142, 146, 255), DIM = Color(88, 88, 92, 255),
+	ACCENT = Color(255, 90, 44, 255), ACCENT_HOT = Color(255, 122, 84, 255),
 	WIN = Color(104, 214, 150, 255), LOSE = Color(240, 100, 110, 255), WARN = Color(255, 185, 70, 255), SHADOW = Color(0, 0, 0, 130),
-	KNOB = Color(255, 255, 255, 255),
 }
 
 local function load_font(name, weight, fallback)
@@ -24,7 +23,6 @@ end
 local F = {}
 F.w500 = load_font("Inter", Enum.FontWeight.MEDIUM)
 F.w600 = load_font("Inter", Enum.FontWeight.SEMIBOLD, F.w500)
-F.d500 = load_font("Bahnschrift", Enum.FontWeight.MEDIUM, F.w500)
 F.d600 = load_font("Bahnschrift", Enum.FontWeight.SEMIBOLD, F.w600)
 F.icon = load_font("FontAwesomeEx", 400, F.w500)
 

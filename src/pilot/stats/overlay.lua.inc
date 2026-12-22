@@ -294,10 +294,8 @@ local function update_next_skill(hero, view)
 	local free = Hero.GetAbilityPoints(hero)
 	if not free or free <= 0 or not view then
 		hud._skill_rect = nil
-		hud._skill_free = 0
 		return
 	end
-	hud._skill_free = free
 	local on_bar = {}
 	for _, a in ipairs(hud.abilities) do
 		local file = a.src:match("([%w_]+)%.png$")
@@ -364,7 +362,6 @@ local function tick()
 		hide_plus(hud._skill_rect ~= nil)
 	else
 		hud._skill_rect = nil
-		hud._skill_free = 0
 	end
 end
 
@@ -398,7 +395,7 @@ end
 function stats_mod.OnGameEnd()
 	DATA.reset()
 	hud.cards, hud.allies, hud.abilities, hud.nodes, hud.me = {}, {}, {}, {}, nil
-	hud._skill_rect, hud._skill_t, hud._skill_free, hud._hide_next, hud._in_camp_t, hud._hud_next = nil, nil, nil, nil, nil, nil
+	hud._skill_rect, hud._hide_next, hud._in_camp_t, hud._hud_next = nil, nil, nil, nil
 	found = {}
 	found_retry = {}
 end

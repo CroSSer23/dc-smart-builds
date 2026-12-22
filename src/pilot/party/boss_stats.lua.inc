@@ -51,7 +51,6 @@ local function finalize_boss_stats(killed, closing)
 		rec.boss_hit_count,rec.add_dmg_dealt,rec.encounter_dmg_dealt,tostring(rec.boss_hit_pct or "-"),
 		tostring(rec.boss_resume_ms or "-"),rec.boss_resume_count,rec.hurt_events)
 	if Log and Log.Write then Log.Write(line) end
-	if shared.push_log then pcall(shared.push_log, line) end
 end
 
 local function boss_stats_tick(hero, t)

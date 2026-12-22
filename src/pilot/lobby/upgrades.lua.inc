@@ -225,13 +225,8 @@ end
 local function read_points(actions, expected)
 	local spent = actions[ACTION_COGS_OUT] or 0
 	gc.spent = math.max(spent, gc.spent)
-	local diff5 = {}
 	for id, times in pairs(actions) do
-		if times > 0 then
-			if id > ACTION_LEVEL and id < ACTION_LEVEL + 100 then gc.unlocked[id] = true end
-			local hero = ACH.GC_DIFF5_HEROES[id] or ACH.DIFF5_HERO_ORDER[id - 14400 + 1]
-			if hero then diff5[hero] = true end
-		end
+		if times > 0 and id > ACTION_LEVEL and id < ACTION_LEVEL + 100 then gc.unlocked[id] = true end
 	end
 	if not expected then
 		gc.points_at = nil
@@ -239,7 +234,7 @@ local function read_points(actions, expected)
 	end
 	gc.level = actions[ACTION_LEVEL] or 0
 	gc.cogs = (actions[ACTION_COGS_IN] or 0) - spent
-	gc.diff5, gc.known = diff5, true
+	gc.known = true
 	gc.points_at = spent >= gc.spent and os.time() or nil
 	Log.Write(string.format("[DCAutoplay] " .. S.status_points, math.floor(gc.level), math.floor(gc.cogs)))
 end

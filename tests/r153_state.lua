@@ -146,7 +146,7 @@ ts_env.goal_final = ts_env.goal
 ts_env.run.team_goal = ts_env.goal
 fragment("	local cur_tk = run.task\n	if exit_rush then", "	local steer_goal = goal or", ts_env)
 assert(task == "regroup", "regroup walk is labelled regroup")
-local key = fragment("local function norm_hero_name(hero_or_name)", "team.hero_key = norm_hero_name", {Entity = ENT, Entities = {Contains = yes}}, "\nreturn norm_hero_name")
+local key = fragment("local function norm_hero_name(hero_or_name)", "team.ROLE_AFFINITY = {", {Entity = ENT, Entities = {Contains = yes}}, "\nreturn norm_hero_name")
 assert(key("npc_dota_hero_largo_dc") == "largo" and key("npc_dota_hero_axe") == "axe", "Carnival Largo maps to the largo role key")
 local st_run, st_shared = {encounter = "combat_9"}, {}
 fragment("	run.encounter = \"\"\n	for _, class in ipairs(game_hud", "	do\n		local lh_tp = Heroes.GetLocal()", {

@@ -169,7 +169,6 @@ local gc_heroes = {
 	[14260] = "ursa",
 	[14261] = "windrunner",
 }
-M.GC_DIFF5_HEROES = gc_heroes
 
 function M.on_gc_event_points(response)
 	local owner = M.load(true)
@@ -194,15 +193,6 @@ function M.on_gc_event_points(response)
 			complete = false
 		end
 	end
-	local meta = {}
-	for k, v in pairs(response) do
-		if type(v) ~= "table" then
-			meta[tostring(k)] = v
-		elseif k ~= "completed_actions" then
-			meta[tostring(k) .. "_len"] = #v
-		end
-	end
-	M.gc_meta = meta
 	local changed = false
 	for id, times in pairs(actions) do
 		if times and times > 0 then

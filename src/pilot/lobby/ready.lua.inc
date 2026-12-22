@@ -213,7 +213,7 @@ function autoplay.OnFrame()
 	if selecting and not was_selecting then
 		gc.known, gc.saved, gc.pending = false, false, nil
 		pick.tried, pick.current, pick.since, pick.done, pick.ready_sent, pick.ready_at, pick.ready_tries = {}, nil, 0, false, false, 0, 0
-		pick.sel_at, pick.select_started, pick.rot_order, pick.last_order = t, t, nil, nil
+		pick.select_started, pick.rot_order, pick.last_order = t, nil, nil
 		tickets.account = nil
 		pool_status(nil)
 		local m = pick_mode()
@@ -239,7 +239,7 @@ function autoplay.OnFrame()
 		try_pick()
 	end
 	if ui.ready:Get() and selected_hero_id() > 0 then
-		local upgrades_busy = protobuf ~= nil and ((ui.apply:Get() and not gc.saved and gc.level > 0 and t - gc.asked_at < 12 and t - (pick.sel_at or 0) < 20) or (gc.pending ~= nil and t - gc.pending_since <= 6))
+		local upgrades_busy = protobuf ~= nil and ((ui.apply:Get() and not gc.saved and gc.level > 0 and t - gc.asked_at < 12 and t - (pick.select_started or 0) < 20) or (gc.pending ~= nil and t - gc.pending_since <= 6))
 		if not upgrades_busy then
 			if not pick.ready_sent then
 				pick.ready_sent = true

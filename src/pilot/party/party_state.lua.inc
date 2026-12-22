@@ -153,13 +153,13 @@ local function parse_gc_invite_json(tbl)
 end
 
 local function decode_proto_b64(proto, b64)
-	if type(b64) ~= "string" or b64 == "" or not (protobuf and protobuf.decodeToJSONfromString) then return nil, nil end
+	if type(b64) ~= "string" or b64 == "" or not (protobuf and protobuf.decodeToJSONfromString) then return nil end
 
 	local ok, inner = pcall(protobuf.decodeToJSONfromString, proto, b64)
 	if ok and type(inner) == "string" and inner ~= "" then
 		local parsed = j_decode(inner)
 		if type(parsed) == "table" and next(parsed) ~= nil then
-			return parsed, inner
+			return parsed
 		end
 	end
 
@@ -169,11 +169,11 @@ local function decode_proto_b64(proto, b64)
 		if ok2 and type(inner2) == "string" and inner2 ~= "" then
 			local parsed2 = j_decode(inner2)
 			if type(parsed2) == "table" and next(parsed2) ~= nil then
-				return parsed2, inner2
+				return parsed2
 			end
 		end
 	end
-	return nil, nil
+	return nil
 end
 
 local function decode_so_object(type_id, obj_data, is_remove, owner)
@@ -236,12 +236,11 @@ local function decode_so_object(type_id, obj_data, is_remove, owner)
 		or "CSODOTAPartyInvite"
 	local b64_list = (type(obj_data) == "table") and obj_data or {obj_data}
 	for _, b64 in ipairs(b64_list) do
-		local parsed, inner = decode_proto_b64(proto, b64)
+		local parsed = decode_proto_b64(proto, b64)
 		if parsed then
 			if tid == 2002 then
 				gc_party.parse_account_client(parsed)
 			elseif tid == 2003 then
-				gc_party.last_party_json = inner
 				parse_gc_party_json(parsed)
 				if gc_party.is_auto_party_active and gc_party.is_auto_party_active() then
 					local bad_q, bad_desc = gc_party.check_search_mode(parsed, true)
@@ -283,7 +282,6 @@ local function decode_so_object(type_id, obj_data, is_remove, owner)
 					end
 				end
 			else
-				gc_party.last_invite_json = inner
 				parse_gc_invite_json(parsed)
 			end
 		end

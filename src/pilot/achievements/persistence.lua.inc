@@ -76,7 +76,7 @@ function M.load(force)
 	if id == account then return account, account_epoch end
 	account, account_epoch = id, account_epoch + 1
 	M.souvenirs, M.relics, M.diff5_heroes, M.gc_actions = {}, {}, {}, {}
-	M.pending_souvenirs, M.first_boss_cleared, M.gc_meta, M.gc_synced = {}, false, {}, false
+	M.pending_souvenirs, M.first_boss_cleared, M.gc_synced = {}, false, false
 	M.pending_diff5, M.collection_recent = {}, {}
 	last_tip_times, seen_inactive_tips = {}, {}
 	scanned_inactive_panels = setmetatable({}, {__mode = "k"})
