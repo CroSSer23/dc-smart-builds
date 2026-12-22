@@ -14,12 +14,7 @@ local function refresh_shop()
 		B._craft_box_c, B._craft_scan_next = nil, nil
 	end
 	if now < shop.next then return end
-	if shop.read_t and now - shop.read_t < 0.2 then return end
-	shop.read_t = now
-	shop.next = now + 1.0
-	local profile_started = shop.profile_start()
-	read_shop(buyer.skip["life:0"])
-	shop.profile_finish("read", profile_started)
+	force_read_shop(now)
 end
 
 function B.cancel_tool()

@@ -5,7 +5,6 @@
 	if buyer.active then
 		local act = buyer.active
 		local function pin_partial(offer)
-			buyer.crafted_items = buyer.crafted_items or {}
 			buyer.crafted_items[act.item] = true
 			if not (ui.auto_pin and ui.auto_pin:Get() and not offer.pinned and offer.slot ~= nil) then return false end
 			if not B.send_lock_item(offer.slot, offer.item, true) then return false end

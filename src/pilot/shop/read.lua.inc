@@ -202,10 +202,7 @@ local function ribbon(r, label)
 	Render.Text(font, 12, label, Vec2(x + 10, y + 4), Color(30, 22, 10, 255))
 end
 
-local function stats_view()
-	local hero = Heroes.GetLocal()
-	return hero and STATS.view(NPC.GetUnitName(hero)) or nil
-end
+local stats_view = B.stats_view
 
 local SCALE = {
 	Color(95, 215, 105, 255), Color(170, 225, 120, 255), Color(235, 235, 240, 255), Color(240, 170, 90, 255), Color(235, 95, 90, 255),

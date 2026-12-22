@@ -171,7 +171,6 @@ function B.manage_pins(money, review)
 	local t = os.clock()
 	if t < (buyer.pin_next or 0) then return false end
 	buyer.pin_tries = buyer.pin_tries or {}
-	buyer.crafted_items = buyer.crafted_items or {}
 	local save_it = shop.save_target and shop.save_target.kind ~= "craft" and shop.save_target.item or nil
 	local counts = shop.counts or {}
 	local v = shop.view
