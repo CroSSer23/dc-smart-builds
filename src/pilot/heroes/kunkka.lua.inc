@@ -182,7 +182,7 @@ function hb.kk_combo(hero, ctx, allow_fn, hx, hy, tor)
 	local ship = hb.find_ab(hero, {"kunkka_ghostship_dc", "kunkka_ghostship"}, allow_fn)
 	if not ship or not tor or ctx.kiting or ctx.exit_rush or ctx.dodge_only or ctx.dodge_pending
 		or not hb.ready_ok(hero, ship, ctx) or not hb.ready_ok(hero, tor, ctx)
-		or fight.order_mana(hero) < (Ability.GetManaCost(ship) or 0) + (Ability.GetManaCost(tor) or 0) then return nil end
+		or fight.order_mana(hero, ctx) < (Ability.GetManaCost(ship) or 0) + (Ability.GetManaCost(tor) or 0) then return nil end
 	local launch = Ability.GetCastPoint(ship, false) or 0.3
 	local impact = launch + hb.kv(ship, "ghostship_distance", 2000) / hb.kv(ship, "ghostship_speed", 650)
 	local base = impact

@@ -161,6 +161,12 @@ do
 		return fight.has_scepter(hero), fight.cm_field_steers(hero)
 	end
 
+	fight.cm_mana = hb.cm_mana
+
+	function fight.cm_hold_steer(until_t)
+		if hb.cm_field then hb.cm_field.hold = until_t end
+	end
+
 	function fight.cm_field_actions(hero, t)
 		local f = hb.cm_field
 		return fight.has_scepter(hero) and fight.cm_field_active(hero)

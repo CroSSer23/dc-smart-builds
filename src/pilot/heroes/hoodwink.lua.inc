@@ -534,6 +534,7 @@ function fight.hw_charge(hero, t, tag, allow_fn, danger)
 	end
 	if close > 0 then
 		local ctx = fight.context(hero, valid, focus, tag, false)
+		if not ctx.near_count then fight.engagement(ctx) end
 		ctx.charging, ctx.push, ctx.max_cast_point = true, shot.push, shot.full - t - 0.2
 		local ok, cp = hb.hoodwink(hero, ctx, allow_fn)
 		if ok then

@@ -122,22 +122,23 @@ function hb.enemies_in(units, px, py, r)
 	end
 	return n, score
 end
-function hb.best_ally(hero, rng, mode, units, cap, fr)
+function hb.best_ally(hero, rng, mode, units)
 	local hx, hy = origin(hero)
 	local team = Entity.GetTeamNum(hero)
 	local all_h = fight.heroes()
 	local best, best_v = nil, -99999
 	for i = 1, #all_h do
 		local a = all_h[i]
-		if a ~= hero and Entities.Contains(a) and Entity.IsAlive(a) and not Entity.IsDormant(a) and not NPC.IsIllusion(a)
-			and Entity.GetTeamNum(a) == team then
+		if a ~= hero and Entities.Contains(a) and Entity.IsAlive(a) and not Entity.IsDormant(a) and not (NPC.IsIllusion(a) or fight.is_double(a))
+			and Entity.GetTeamNum(a) == team and not NPC.HasState(a, Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME) then
 			local ax, ay = origin(a)
 			local d = dist(hx, hy, ax, ay)
-			if rng <= 0 or d <= rng + 40 then
+			if rng <= 0 or d <= rng then
 				local ahp = Entity.GetHealth(a) / math.max(1, Entity.GetMaxHealth(a))
 				if mode == "hurt" then
-					local sc = (1.0 - ahp) * 100 - d * 0.01
-					if sc > best_v and ahp < (cap or 2) then best_v, best = sc, a end
+					local pressure = units and hb.enemies_in(units, ax, ay, 420) or 0
+					local sc = (1.0 - ahp) * 100 - d * 0.003 + math.min(pressure, 3) * 2 + (ahp <= 0.30 and 15 or 0)
+					if sc > best_v then best_v, best = sc, a end
 				elseif mode == "mana" then
 					local mxm = NPC.GetMaxMana(a) or 0
 					if mxm > 0 then
@@ -146,7 +147,7 @@ function hb.best_ally(hero, rng, mode, units, cap, fr)
 						if sc > best_v then best_v, best = sc, a end
 					end
 				elseif mode == "frontline" then
-					local near_n = units and hb.enemies_in(units, ax, ay, fr or 420) or 0
+					local near_n = units and hb.enemies_in(units, ax, ay, 420) or 0
 					local sc = near_n * 10 + (1.0 - ahp) * 5 - d * 0.005
 					if sc > best_v then best_v, best = sc, a end
 				end
