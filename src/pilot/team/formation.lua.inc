@@ -418,7 +418,7 @@ end
 function team.covered(u, t)
 	local hit = t and pending[u.npc]
 	return hit and t >= hit.start and t < hit.impact and u.hp and u.hp > 0 and hit.damage >= u.hp
-		and not (u.big or u.hero or u.elite or u.prio_destroy or u.attack_only or u.no_basic_attack or u.immune)
+		and not (u.big or u.hero or u.elite or u.prio_destroy or u.attack_only or u.immune)
 end
 
 function team.priority_target(units, t)

@@ -181,7 +181,7 @@ function ext.supernova_wait(hero, t)
 	local enc = run.encounter or ""
 	local expected = not (run.in_airlock or run.in_vestibule or (run.dialog and run.dialog.npc == SHOPKEEPER)
 		or enc:find("^bonus_") or enc:find("^sideshow_") or enc:find("^minigame_"))
-		and (egg or (removed and ext.has_relic(hero, "supernova"))) and Entity.IsAlive(hero)
+		and (egg or (removed and fight.has_relic(hero, "supernova"))) and Entity.IsAlive(hero)
 	local gate = run.supernova_gate
 	if not expected then
 		run.supernova_gate = nil

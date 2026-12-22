@@ -46,7 +46,7 @@ loadpart("function plates.grab_nearby_rune(", "local function combat_step(")
 loadpart("function plates.step_safe(", "function spot.point_hazard(")
 loadpart("function plates.breakout_lane(", "function plates.breakout_safe(")
 loadpart("function plates.loot_route(", "function plates.loot_low(")
-loadpart("function ext.loot_unsafe(", "function ext.has_relic(")
+loadpart("function ext.loot_unsafe(", "local CASTER_REACH = {")
 env.hp_frac = function() return env.hp end
 env.Entity.GetHealth = function() return env.hp * 100 end
 env.Entity.GetMaxHealth = function() return 100 end

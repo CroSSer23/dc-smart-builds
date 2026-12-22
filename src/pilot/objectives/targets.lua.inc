@@ -319,7 +319,7 @@ end
 function ext.crystal_budget(hero, t, left, speed)
 	local p = run.crystal_budget
 	if not p or p.hero ~= hero or p.room ~= run.encounter or (p.t and t < p.t) or (left and p.left and left > p.left + 4) then
-		p = {hero = hero, room = run.encounter, oyo = ext.has_relic(hero, "oyo_malt_draught")}
+		p = {hero = hero, room = run.encounter, oyo = fight.has_relic(hero, "oyo_malt_draught")}
 		run.crystal_budget = p
 	end
 	local s = math.max(200, speed or 300)

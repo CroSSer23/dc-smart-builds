@@ -23,8 +23,7 @@ do
 	end
 
 	function fight.spire_shield(npc)
-		return NPC.HasModifier(npc, "modifier_lich_frost_shield")
-			or NPC.HasModifier(npc, "modifier_dark_carnival_lich_automaton_lich_frost_shield")
+		return __require("assets.dc_hazard").lich_shield(npc)
 	end
 
 	function fight.is_dc_boss_name(lname)

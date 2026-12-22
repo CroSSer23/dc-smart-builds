@@ -253,12 +253,12 @@ check("unicycle cycle steers through cm_course and records the drive", function(
 	local function step(pick)
 		course, driven, ordered = nil, nil, nil
 		local env = {run = {cm_cycle = {start = 9, auto = true, seen = true}, encounter = "combat_1", jl = function() end},
-			NPC = {HasModifier = yes, HasState = no}, plates = {}, ext = {has_relic = no}, ui = {items = getter(true)}, hp_frac = function() return 0.9 end,
+			NPC = {HasModifier = yes, HasState = no}, plates = {}, ext = {}, ui = {items = getter(true)}, hp_frac = function() return 0.9 end,
 			shared = {}, backstage_open = no, Entity = {GetAbsOrigin = function() return vec(0, 0) end}, Vector = vec,
 			GridNav = {IsTraversable = yes}, clear_line = yes, set_task = function() end, log = function() end,
 			ORDER = {DOTA_UNIT_ORDER_MOVE_TO_POSITION = 1, DOTA_UNIT_ORDER_STOP = 2}, Enum = {ModifierState = {}},
 			order = function(_, _, p) ordered = p return true end,
-			fight = {enemies = function() return {{npc = 1, x = 600, y = 0, hp = 1}} end,
+			fight = {has_relic = no, enemies = function() return {{npc = 1, x = 600, y = 0, hp = 1}} end,
 				cm_course = function(_, p, units, t, last, safe)
 					course = {p = p, units = units, t = t, last = last, safe = safe(410, 0)}
 					return pick

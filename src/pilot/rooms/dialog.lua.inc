@@ -226,12 +226,6 @@ function ext.can_break_crate(hero, boss_stage, left)
 	return not boss_stage and (not left or left > 12) and not fight.kk_ship_pending(hero, TAG)
 end
 
-function ext.has_relic(hero, key)
-	local stem = "dark_carnival_relic_" .. key
-	return NPC.HasModifier(hero, "modifier_item_" .. stem) or NPC.HasModifier(hero, "modifier_" .. stem)
-		or NPC.GetItem(hero, "item_" .. stem, true) ~= nil
-end
-
 local CASTER_REACH = {
 	npc_dota_dark_carnival_stun_frog = 650,
 	npc_dota_dark_carnival_death_prophet = 750,

@@ -10,7 +10,7 @@ function plates.skill_open(hero, key, lvl, t)
 	end
 	local function first(id) return free(get(id)) end
 	local function any(id) return free(get(id), true) end
-	local has = ext.has_relic
+	local has = fight.has_relic
 	if key == "marci" and lvl >= 2 then
 		local ab = any("unleash") or first("companion_run")
 		if ab then return ab, "marci" end

@@ -162,7 +162,7 @@ end)
 check("item 11: crate breaking respects boss stages, the clock and a pending ship", function()
 	local ship = false
 	local env = {fight = {kk_ship_pending = function() return ship end}, TAG = "t"}
-	local fn = fragment("function ext.can_break_crate(", "function ext.has_relic(", env, "return ext.can_break_crate", "local ext = {}\n")
+	local fn = fragment("function ext.can_break_crate(", "local CASTER_REACH = {", env, "return ext.can_break_crate", "local ext = {}\n")
 	assert(fn("h", false, 20) == true and fn("h", false, nil) == true)
 	assert(fn("h", true, 20) == false and fn("h", false, 12) == false)
 	ship = true

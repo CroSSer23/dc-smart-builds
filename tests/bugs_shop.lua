@@ -421,7 +421,7 @@ local function trainer(o)
 			HasModifier = function(_, m) return o.relic ~= nil and m == "modifier_item_dark_carnival_relic_" .. o.relic end}}, {__index = _G})
 	whole(env, "local function hero_key(hero)")
 	import(env, "plates.SOUV = {", "\n}\n", "\n}\n")
-	import(env, "function ext.has_relic(", "\nlocal CASTER_REACH = {")
+	import(env, "function fight.has_relic(", "\nfunction fight.combat_health(")
 	import(env, "function plates.skill_open(", "\nlocal function nearest_npc(")
 	run.skill_prize = {hero = hero, start = 1, done = true}
 	env.level_up(hero)
