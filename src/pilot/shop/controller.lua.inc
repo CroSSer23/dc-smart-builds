@@ -100,8 +100,8 @@ do
 	ui.mobility = ab_menu:Find("Defensive Mobility Items") or ab_menu:Switch("Defensive Mobility Items", false, "\u{f0e7}")
 	ui.mobility:ForceLocalization(language_code == "ru" and "Защитная мобильность" or "Defensive mobility items")
 	ui.mobility:ToolTip(__tipwrap(language_code == "ru"
-		and "Сложность 4+, малоподвижный герой: разрешает Blink и Wind Waker, если статистика DC Brain подтверждает пользу. Eul и Wind Waker: только из сборки, Eul также с 10-го раунда (Урса с 6-го), второй Eul не берётся. Применяет их доджер. Выключено: не покупаются никогда"
-		or "Diff 4+, immobile hero: allows Blink and Wind Waker when DC Brain stats confirm them. Eul and Wind Waker: only from the build, Eul also from round 10 (Ursa from 6), never a second Eul. The dodger casts them. Off: never bought"))
+		and "Сложность 4+, малоподвижный герой: разрешает Blink и Wind Waker, если статистика DC Brain подтверждает пользу. Eul также с 10-го раунда (Урса с 6-го), второй Eul не берётся. Применяет их доджер. Выключено: Blink не покупается, а Eul и Wind Waker берутся, только если они есть в сборке"
+		or "Diff 4+, immobile hero: allows Blink and Wind Waker when DC Brain stats confirm them. Eul also from round 10 (Ursa from 6), never a second Eul. The dodger casts them. Off: no Blink, and Eul and Wind Waker only when they are in the build"))
 	ui.survivability = ab_menu:Find("Favor Survivability") or ab_menu:Switch("Favor Survivability", false, "\u{f004}")
 	ui.survivability:ForceLocalization(S.survivability)
 	ui.survivability:ToolTip(__tipwrap(S.survivability_tip))

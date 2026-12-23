@@ -219,10 +219,14 @@ function B.is_banned_item(name)
 end
 
 function B.mobility_ok(target, v, key)
-	if not (ui.mobility and ui.mobility:Get()) then return false end
-	if target == "item_cyclone" or target == "item_wind_waker" then
+	local on = ui.mobility ~= nil and ui.mobility:Get() == true
+	local wind = target == "item_cyclone" or target == "item_wind_waker"
+	if not on and not wind then return false end
+	if wind then
 		if B.count_owned("item_wind_waker") > 0 then return false end
-		if B.plan_index(target) or B.plan_index("item_wind_waker") or B.path_step(v, target) or B.path_step(v, "item_wind_waker") then
+		if B.plan_index(target) or B.plan_index("item_wind_waker") then return true end
+		if not on then return false end
+		if B.path_step(v, target) or B.path_step(v, "item_wind_waker") then
 			return true
 		end
 		local rnd = B.current_round() or 0
@@ -284,7 +288,7 @@ function B.dyn_bans()
 	local v = hero and B.stats_view() or nil
 	local mob_on = ui.mobility ~= nil and ui.mobility:Get() == true
 	for name, target in pairs(B.MOBILITY_ITEMS) do
-		if not (hero and B.mobility_ok(target, v, key)) and not (hero and mob_on and B.count_owned(name) > 0) then
+		if not (hero and B.mobility_ok(target, v, key)) and not (hero and (mob_on or B.plan_index(name)) and B.count_owned(name) > 0) then
 			set[name] = true
 		end
 	end
