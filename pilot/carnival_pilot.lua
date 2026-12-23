@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.5.8"
+local DC_VERSION = "1.5.9"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -79311,7 +79311,7 @@ local cfg_label = group:Find("Config Name") or group:Input("Config Name", "")
 cfg_label:ForceLocalization(ru and "Название конфига" or "Config name")
 cfg_label:ToolTip(__tipwrap(ru and "Необязательно. Сохраняется вместе с конфигом Umbrella и попадает в отчёты, чтобы было видно, с каким конфигом играли."
 	or "Optional. Saved with the Umbrella config and sent with reports, so results can be compared by config."))
-local cfg_logged, cfg_text, cfg_parts = {}, nil, {}
+local cfg_lines, cfg_text, cfg_parts = {}, nil, {}
 local CFG_PRIVATE = {"Telegram", "Party", "Bug Report", "TG Key", "Server URL", "Config Name", "Token", "Note"}
 local function cfg_private(key, val)
 	if type(val) == "string" then return true end
@@ -79319,6 +79319,34 @@ local function cfg_private(key, val)
 		if key:find(w, 1, true) then return true end
 	end
 	return false
+end
+local function cfg_value(key, val)
+	if type(val) ~= "table" then return json:encode(val) end
+	local on, off = {}, {}
+	for name, state in pairs(val) do
+		if type(name) ~= "string" or type(state) ~= "boolean" then return nil end
+		local list = state and on or off
+		list[#list + 1] = name
+	end
+	if #on == 0 and key:find("/Build %l+ ") then return nil end
+	local list, sign = on, "+"
+	if #off < #on then list, sign = off, "-" end
+	table.sort(list)
+	for i, name in ipairs(list) do list[i] = json:encode(name) end
+	return sign .. "[" .. table.concat(list, ",") .. "]"
+end
+local function cfg_pack(shown)
+	local keys, lines, size = {}, {}, 5001
+	for key in pairs(shown) do keys[#keys + 1] = key end
+	table.sort(keys)
+	for _, key in ipairs(keys) do
+		local item = key .. "=" .. shown[key]
+		if size + #item > 5000 then lines[#lines + 1], size = {}, 0 end
+		local line = lines[#lines]
+		line[#line + 1], size = item, size + #item + 2
+	end
+	for i, line in ipairs(lines) do lines[i] = table.concat(line, "; ") end
+	return lines
 end
 local function cfg_print()
 	local v = {id = "none", n = 0}
@@ -79333,7 +79361,7 @@ local function cfg_print()
 	local text = f:read("a") or ""
 	f:close()
 	if text ~= cfg_text then
-		local parts, ok_d, all = {}, pcall(json.decode, json, text)
+		local parts, shown, ok_d, all = {}, {}, pcall(json.decode, json, text)
 		local live = {}
 		for _, k in ipairs({"main", "fight", "shop", "pick", "service", "goals"}) do
 			if menu[k] then live[menu[k]] = true end
@@ -79348,17 +79376,17 @@ local function cfg_print()
 				if tail and (page == true or live[page]) and not tail:find("^Shop Debug/") and not tail:find(" Key$")
 					and not cfg_private(key, val) then
 					parts[#parts + 1] = tail .. "=" .. json:encode(val)
+					if not shown[tail] or page == menu.goals then shown[tail] = cfg_value(tail, val) end
 				end
 			end
 			table.sort(parts)
 		end
-		cfg_text, cfg_parts = text, parts
+		cfg_text, cfg_parts, cfg_lines = text, parts, cfg_pack(shown)
 	end
 	v.n = #cfg_parts
 	if v.n > 0 then v.id = string.format("%08x", shared.hash32(table.concat(cfg_parts, "\n"))) end
-	if v.n > 0 and not cfg_logged[v.id] then
-		cfg_logged[v.id] = true
-		Log.Write(string.format("[CarnivalPilot] config %s %s (%d settings): %s", v.id, v.name or "-", v.n, table.concat(cfg_parts, "; "):sub(1, 6000)))
+	for _, line in ipairs(v.n > 0 and cfg_lines or {}) do
+		Log.Write(string.format("[CarnivalPilot] config %s %s (%d settings): %s", v.id, v.name or "-", v.n, line))
 	end
 	return v
 end
