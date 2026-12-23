@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'), path=require('node:path'), os=require('node:os');
-const {parse,index}=require('./stats');
+const {parse,index,configs,indexConfigs}=require('./stats');
 const hero='npc_dota_hero_shredder';
 const run={hero,started:1797100000,first:49.1,difficulty:'5',result:'loss',round:14,deaths:[{}],last_alive:{room:'combat_15_cogliacci',round:14}};
 const doc=(runs=[run])=>({
@@ -113,6 +113,48 @@ test('config without a valid id stays as unknown and keeps its name',()=>{
   const e=parse(doc([{...run,cfg:{id:'0c7d6e76',name:'\u{1F600}'.repeat(45)}}])).cfgn;
   assert.equal([...e].length,40);
   assert.ok(!/[\uD800-\uDBFF]$/.test(e));
+});
+const cfgLine=(id,text,n=9)=>'[CarnivalPilot] config '+id+' My (x) ('+n+' settings): '+text+'\n';
+test('settings are read from old and new config lines without private or broken values',()=>{
+  const [a,b]=configs('noise\n'+
+    cfgLine('0c7d6e76','What It Does/Combat Style=2; Combo/Combo Items=+["item_a","item_b"]; Hero Select/Heroes=-["axe"]')+
+    cfgLine('0c7d6e76','What It Does/Zeta=true; Party/Friend=true; X/TG Key=1; A/Text="free"; A/<b>=true; A/List=["q"]; A/Bad=+["<i>"]')+
+    cfgLine('aaaaaaaa','M/One={"x":true,"y":false,"z":false}; M/Dup=true; M/Dup=false; M/Cut={"x":tr'+'e'.repeat(6000))+
+    cfgLine('XYZ','M/One=true'));
+  assert.deepEqual(a,{id:'0c7d6e76',cut:false,v:[['What It Does/Combat Style',2],['Combo/Combo Items',{on:['item_a','item_b']}],['Hero Select/Heroes',{off:['axe']}],['What It Does/Zeta',true],['A/Bad',{on:[]}]]});
+  assert.deepEqual(b,{id:'aaaaaaaa',cut:true,v:[['M/One',{on:['x']}]]});
+});
+test('configs are stored once, a complete one replaces a cut one, new reports are picked up',t=>{
+  const d=fs.mkdtempSync(path.join(os.tmpdir(),'cp-stats-'));
+  t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
+  const put=(n,log)=>fs.writeFileSync(path.join(d,'20261212T1911'+n+'.json'),JSON.stringify({log}));
+  const got=()=>JSON.parse(fs.readFileSync(path.join(d,'.stats','configs','0c7d6e76.json'),'utf8'));
+  put('20-bbbbbb',cfgLine('0c7d6e76','A/One=true; A/Two=2; A/Cut="'+'x'.repeat(6000)));
+  indexConfigs(d);
+  assert.equal(got().cut,true);
+  put('20-aaaaaa',cfgLine('0c7d6e76','A/One=true'));
+  indexConfigs(d);
+  assert.deepEqual(got(),{cut:false,v:[['A/One',true]]});
+  put('21-aaaaaa',cfgLine('0c7d6e76','A/One=true; A/Two=2; A/Cut="'+'x'.repeat(6000)));
+  fs.writeFileSync(path.join(d,'20261212T191122-aaaaaa.json'),'{');
+  indexConfigs(d);
+  assert.deepEqual(got(),{cut:false,v:[['A/One',true]]});
+  put('22-aaaaaa',cfgLine('0c7d6e76','A/One=true; A/Two=2'));
+  indexConfigs(d);
+  assert.equal(got().v.length,2);
+  const read=fs.readFileSync;let reads=0;
+  fs.readFileSync=(f,...x)=>{if(/-aaaaaa/.test(f))reads++;return read(f,...x)};
+  try{indexConfigs(d)}finally{fs.readFileSync=read}
+  assert.equal(reads,0);
+});
+test('a big backlog of configs goes on where the time ran out',t=>{
+  const d=fs.mkdtempSync(path.join(os.tmpdir(),'cp-stats-'));
+  t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
+  for(let n=0;n<4;n++)fs.writeFileSync(path.join(d,'2026121'+n+'T100000-aaaaaa.json'),JSON.stringify({log:cfgLine('0000000'+n,'A/One=true')}));
+  const count=()=>fs.readdirSync(path.join(d,'.stats','configs')).filter(n=>n.endsWith('.json')).length;
+  for(let n=0;n<6&&(n<1||count()<4);n++)indexConfigs(d,0);
+  indexConfigs(d);
+  assert.equal(count(),4);
 });
 test('runs started in the same second are split by match id, re-sends and old reports merge',t=>{
   const {createHash}=require('node:crypto');

@@ -112,6 +112,23 @@ check("config log keeps private values out", function()
 	assert(all:find("Late", 1, true), "config not logged")
 	assert(not all:find("SECRET", 1, true) and not all:find("424242", 1, true) and not all:find("free text", 1, true), all)
 end)
+check("config log carries every setting in short form", function()
+	logged = {}
+	local list, many = {A, {P .. "Main/Multi", '{"x": true, "y": false, "z": false}'}, {P .. "Main/Auto-Buy/Build exclusions axe", '{"Blink": false}'},
+		{P .. "Main/Auto-Buy/Build targets axe", '{"Blink": true, "Eul": false, "Dagon": false}'}}, {}
+	for i = 1, 400 do many[i] = '"Long item name ' .. i .. '": ' .. tostring(i % 3 > 0) end
+	list[#list + 1] = {P .. "Main/Big", "{" .. table.concat(many, ", ") .. "}"}
+	list[#list + 1] = {P .. "Main/Big2", list[#list][2]}
+	list[#list + 1] = {P .. "Main/Zeta", "5"}
+	local id = id_of(pretty(list))
+	local all = table.concat(logged, "\n")
+	assert(all:find('Multi=+["x"]', 1, true) and all:find('Build targets axe=+["Blink"]', 1, true), all:sub(1, 300))
+	assert(not all:find("Build exclusions axe", 1, true) and all:find('Big=-["Long item name 102"', 1, true))
+	assert(all:find("Zeta=5", 1, true), "last setting was cut off")
+	for _, line in ipairs(logged) do assert(line:find("config " .. id, 1, true) and #line < 5200, #line) end
+	id_of(pretty(list), true)
+	assert(#logged >= 2 and #logged % 2 == 0, "the next run must log its config again")
+end)
 check("config label is cut on characters", function()
 	label = "  a" .. ("Ж"):rep(45) .. "  "
 	gui, cfg_env.cfg_cache = pretty({A}), nil

@@ -105,6 +105,14 @@ tr.open>td{height:auto;padding:4px 0 18px;text-align:left;white-space:normal}
 .match td:first-child,.match th:first-child{width:70px}
 .match td{height:32px}
 .match small{display:block;color:var(--muted);font-size:11px}
+.match h3 small{display:inline}
+.cfg{columns:300px;column-gap:28px;margin-top:4px}
+.cfg h4{break-after:avoid;margin:10px 0 2px;font-size:12px;font-weight:500;color:var(--muted)}
+.cfg dl{margin:0;font-size:13px}
+.cfg dt{float:left;clear:left;max-width:60%;padding:5px 8px 5px 0}
+.cfg dd{margin:0;padding:5px 0;text-align:right;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.cfg dd:after{content:'';display:block;clear:both}
+#feed .cfgName{max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .facts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;color:var(--muted);font-size:13px}
 .facts b{color:var(--ink);font-weight:600;margin-left:4px}
 .steps{list-style:none;margin:10px 0 0;padding:0}

@@ -14,3 +14,15 @@ test('config rows: unknown config last, labels merged and escaped',()=>{
   assert.equal(rows[1].cell,'bb22');
   assert.equal(rows[2].cell,'Конфиг не определён');
 });
+const view=new Function(['heroName','itemNames','words','itemName','esc','blank'].map(n=>part(new RegExp('^const '+n+'=.*$','m'))).join('\n')+'\n'+part(/^const settingValue=[\s\S]*?\n\};$/m)+'\n'+part(/^function configView\(c,labels,hero\)\{[\s\S]*?\n\}$/m)+'\nreturn configView;')();
+test('match settings: names, options, own hero lists, stale copies and escaping',()=>{
+  const labels=JSON.parse(fs.readFileSync(path.join(__dirname,'settings.json'),'utf8'));
+  const html=view({cut:true,v:[['What It Does/Combat Style',2],['Auto-Buy/Build targets axe',{on:['Eul']}],['Auto-Buy/Build targets lina',{on:['Dagon']}],
+    ['Auto-Leave/Auto Leave/Leaver Settings/Disconnect Wait',777],['Auto-Leave/Disconnect Wait',240],['Combo/Combo Items',{off:['item_cyclone']}],['Old <b>',true]]},labels,'axe');
+  assert.ok(html.includes('<dt>Стиль боя</dt><dd>Жадина (Greedy)</dd>'));
+  assert.ok(html.includes('<dt>Обязательные предметы</dt><dd>Eul</dd>')&&!html.includes('Dagon'));
+  assert.ok(html.includes('240')&&!html.includes('777'));
+  assert.ok(html.includes("Все, кроме: Eul's Scepter"));
+  assert.ok(html.includes('Old &#60;b&#62;')&&!html.includes('<b>'));
+  assert.ok(html.includes('только часть настроек'));
+});

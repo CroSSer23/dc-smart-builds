@@ -115,6 +115,50 @@ function profile(data){
   const top=[...builds.values()].sort((a,b)=>b.n-a.n||b.w-a.w).slice(0,6);
   $('builds').innerHTML=top.length?table(['Финальные предметы','Игр','Поб.'],top.map(b=>'<tr><td class="build">'+b.items.map(i=>'<span>'+esc(itemName(i))+'</span>').join('')+'</td><td>'+b.n+'</td><td class="'+(b.w?'win':'')+'">'+b.w+'</td></tr>').join('')):blank(by==='w'?'В выборке нет побед':'Нет данных о сборках');
 }
+const settingValue=(v,o)=>{
+  if(typeof v==='boolean')return v?'Вкл':'Выкл';
+  if(typeof v==='number')return esc(o&&o[v]!==undefined?o[v]:v.toLocaleString('ru-RU'));
+  const list=(v.on||v.off).map(x=>esc(x.startsWith('item_')?itemName(x):/^[a-z0-9_]+$/.test(x)?heroName(x):x)).join(', ');
+  return v.on?list||'Ничего':list?'Все, кроме: '+list:'Все';
+};
+function configView(c,labels,hero){
+  const byEnd=new Map();
+  for(const k in labels){const e=k.split('/').pop();byEnd.set(e,byEnd.has(e)?null:labels[k])}
+  const pages=new Map(['Главная','Бой','Цели','Лавка','Лобби','Выход и сервис','Доджер Umbrella','Прочее'].map(p=>[p,new Map()]));
+  for(const [k,v] of c.v){
+    const own=/\/Build (exclusions|targets) (\w+)$/.exec(k);
+    if(own&&(own[2]!==hero||v.on&&!v.on.length))continue;
+    const def=own?{p:'Лавка',l:own[1]==='targets'?'Обязательные предметы':'Не покупать'}:labels[k]||byEnd.get(k.split('/').pop())||{p:'Прочее',l:k};
+    if(!pages.has(def.p))pages.set(def.p,new Map());
+    const rows=pages.get(def.p),old=rows.get(def.l),rank=labels[k]?1000:k.length;
+    if(!old||rank>old.rank)rows.set(def.l,{rank,html:'<dt>'+esc(def.l)+'</dt><dd>'+settingValue(v,def.o)+'</dd>'});
+  }
+  const html=[...pages].filter(x=>x[1].size).map(([p,rows])=>'<div><h4>'+esc(p)+'</h4><dl>'+[...rows.values()].map(x=>x.html).join('')+'</dl></div>').join('');
+  return (html?'<div class="cfg">'+html+'</div>':blank('Нет сохранённых настроек'))+(c.cut?'<p>Скрипт прислал только часть настроек: длинный список был обрезан.</p>':'');
+}
+const configCache=new Map();
+let settingLabels;
+function configHtml(id,hero){
+  if(!id)return blank('Отчёты с конфигом появились с версии 1.5.3');
+  if(id==='none')return blank('Скрипт не смог прочитать настройки');
+  const c=configCache.get(id);
+  if(c===undefined){loadConfig(id);return blank('Загрузка…')}
+  if(c==='wait')return blank('Загрузка…');
+  if(c==='error')return blank('Не удалось загрузить настройки');
+  return c?configView(c,settingLabels,hero):blank('Список настроек не попал в отчёт');
+}
+async function loadConfig(id){
+  configCache.set(id,'wait');
+  const get=url=>fetch(url,{signal:AbortSignal.timeout(15000)});
+  try{
+    if(!settingLabels){const l=await get('/stats/settings.json');if(!l.ok)throw Error();settingLabels=await l.json()}
+    const r=await get('/stats/config/'+id+'.json');
+    if(!r.ok&&r.status!==404)throw Error();
+    configCache.set(id,r.ok?await r.json():null);
+  }catch{configCache.set(id,'error')}
+  const box=$('matchConfig');
+  if(box?.dataset.cfg===id)box.innerHTML=configHtml(id,box.dataset.hero);
+}
 const clock=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 const chips=(list,cls='')=>list.map(i=>'<span class="'+cls+'">'+esc(itemName(i))+'</span>').join('');
 function detail(r){
@@ -130,15 +174,16 @@ function detail(r){
   const ddHtml=r.dd.length?table(['Время','Раунд','Комната','Кто убил','Задача'],r.dd.map(d=>'<tr><td>'+(d[5]?clock(d[5]):'—')+'</td><td>'+(d[4]||'?')+'</td><td>'+(roomNames[d[0]]||'—')+'</td><td>'+(d[1]?esc(unitName(d[1]))+(d[2]?'<small>'+esc(unitName(d[2]))+'</small>':''):'—')+'</td><td>'+esc(d[3]||'—')+'</td></tr>').join('')):blank('Без смертей');
   return '<div class="match"><div class="facts"><span>Длительность <b>'+(r.dur?clock(r.dur):'—')+'</b></span><span>Смертей <b>'+r.deaths+'</b></span><span class="build">'+chips(r.items)+'</span></div>'+
     '<div class="pair"><div><h3>По раундам</h3>'+roundsHtml+'</div><div><h3>Сборка по ходу игры</h3>'+itHtml+'<p>Инвентарь в момент каждой смерти и в конце забега: зелёным появилось, зачёркнуто ушло.</p></div></div>'+
-    '<h3>Смерти</h3>'+ddHtml+'</div>';
+    '<h3>Смерти</h3>'+ddHtml+
+    '<h3>Настройки'+(r.cfgn?' · '+esc(r.cfgn):'')+(r.cfg&&r.cfg!=='none'?' <small>'+esc(r.cfg)+'</small>':'')+'</h3><div id="matchConfig" data-cfg="'+esc(r.cfg||'')+'" data-hero="'+esc(r.hero)+'">'+configHtml(r.cfg,r.hero)+'</div></div>';
 }
 let openMatch='';
 function feed(runs){
   const shown=runs.slice(0,page*15);
   $('feedCount').textContent=runs.length?'Показано '+shown.length+' из '+runs.length:'';
-  $('feed').innerHTML=shown.length?table(['Время','Герой','Сложность','Итог','Раунд','Смертей','Версия'],shown.map(r=>{
+  $('feed').innerHTML=shown.length?table(['Время','Герой','Сложность','Итог','Раунд','Смертей','Конфиг','Версия'],shown.map(r=>{
     const [t,c]=results[r.result]||['—',''],k=esc(r.k),on=r.k===openMatch;
-    return '<tr class="run" data-match="'+k+'" tabindex="0" aria-expanded="'+on+'"><td>'+new Date(r.at).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</td><td>'+heroName(r.hero)+'</td><td>'+difficulty(r.level)+'</td><td class="'+c+'">'+t+'</td><td>'+(r.round||'?')+'</td><td>'+r.deaths+'</td><td>'+esc(r.ver||'—')+'</td></tr>'+(on?'<tr class="open"><td colspan="7">'+detail(r)+'</td></tr>':'');
+    return '<tr class="run" data-match="'+k+'" tabindex="0" aria-expanded="'+on+'"><td>'+new Date(r.at).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</td><td>'+heroName(r.hero)+'</td><td>'+difficulty(r.level)+'</td><td class="'+c+'">'+t+'</td><td>'+(r.round||'?')+'</td><td>'+r.deaths+'</td><td class="cfgName">'+esc(r.cfgn||(r.cfg&&r.cfg!=='none'?r.cfg:'—'))+'</td><td>'+esc(r.ver||'—')+'</td></tr>'+(on?'<tr class="open"><td colspan="8">'+detail(r)+'</td></tr>':'');
   }).join('')):blank('Нет матчей с такими фильтрами');
   $('more').hidden=shown.length>=runs.length;
 }
@@ -193,6 +238,7 @@ async function refresh(){
     const res=await fetch('/stats/data.json',{cache:'no-store',signal:AbortSignal.timeout(15000)});
     if(!res.ok)throw Error();
     const d=await res.json();
+    for(const [id,c] of configCache)if(!c||c==='error')configCache.delete(id);
     all=d.runs.map(r=>({...r,k:r.at+r.hero+r.level+r.round+r.deaths+r.dur,w:+(r.result==='win'),l:+(r.result==='loss')}));
     options('hero',heroName);
     options('level',difficulty);
