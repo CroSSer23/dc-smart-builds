@@ -73,9 +73,12 @@ function B.try_swap_weak_slot(money, final_s, t)
 
 	local best_card, best_cs = nil, -math.huge
 	local free_now = B.free_total_slots()
+	local roomy = {free = 1, money = money, counts = shop.counts or {}}
 	for _, o in ipairs(shop.offers or {}) do
 		local k = (o.item or "?") .. ":" .. tostring(o.slot or 0)
-		if not o.defer and B.plan_allows(shop.strategy, o) and not B.route_blocked(shop.strategy, o, shop.counts) and o.item and o.parts and o.slot ~= nil and not buyer.skip[k]
+		local spare = ctx and ctx.strat and ctx.round >= 11 and (not o.defer or o.defer == "strict")
+			and not B.sustain_conflict(ctx.six, o.item, shop.counts) and not B.flexible_covered(ctx, o, shop.counts) and B.spare_rank(ctx, o, roomy) or nil
+		if (spare or not o.defer and B.plan_allows(shop.strategy, o)) and not (ctx and ctx.strat and B.strategy_veto(o, ctx, roomy)) and not B.route_blocked(shop.strategy, o, shop.counts) and o.item and o.parts and o.slot ~= nil and not buyer.skip[k]
 			and not B.NEVER_BUY[o.item] and not B.EARLY_JUNK[o.item]
 			and not (B.REMOVED_742 and B.REMOVED_742[o.item])
 			and B.count_owned(o.item) == 0 then
@@ -84,7 +87,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 			local is_dup_boot = (not is_ach_r) and od and od.boots == true and B.owned_boot_branch(shop.counts) ~= nil
 			local need_g = math.max(o.cost or 0, o.parts_sum or 0)
 			local full_c = B.item_cost(o.item, need_g)
-			local mult = o.mult or 0
+			local mult = math.max(o.mult or 0, spare or 0)
 			local curse_bad = (o.aug_fit == "curse") and not o.is_core
 			local route_upgrade = late and targets[o.item] and mult >= 1.05 and o.aug_fit ~= "curse"
 				and (shop.state.free or 0) == 0
@@ -288,6 +291,7 @@ function B.roll_enabled(cost, money)
 	if money - cost < ui.roll_reserve:Get() then return false, "reserve" end
 	local start = buyer.visit_money or money
 	local budget = final and math.min(2400, math.floor(start * 0.25)) or math.max(500, start * 0.14)
-	if (buyer.reroll_spent or 0) + cost > budget or (final and (buyer.rerolls or 0) >= 6) then return false, "budget" end
+	local rich = final and money - cost >= 4000
+	if ((buyer.reroll_spent or 0) + cost > budget and not rich) or (final and (buyer.rerolls or 0) >= (rich and 10 or 6)) then return false, "budget" end
 	return true
 end

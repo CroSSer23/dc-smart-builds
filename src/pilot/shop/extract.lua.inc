@@ -6,7 +6,7 @@ function B.plan_keep(c, id, counts, offers)
 	local p = c and c.six
 	if p and p.flexible then
 		local required = B.same_count(p.required, id)
-		if required > 0 and B.same_count(counts or p.counts, id) <= required then return true end
+		if required > 0 and B.same_count(counts or p.counts, id) <= required and not ((c.round or 0) >= 11 and B.EARLY_JUNK[id]) then return true end
 	end
 	for _, card in ipairs(offers or {}) do
 		if card.pinned and card.item and (B.same_item(id, card.item) or B.is_part_of(id, card.item)) then return true end

@@ -205,7 +205,7 @@ function B.can_reroll(money, life, want_max_life)
 	end
 	local all_weak = unpinned_offers >= 2
 	for _, o in ipairs(shop.offers or {}) do
-		if not o.pinned and (o.is_core or (o.mult or 0) >= 0.96) and o.aug_fit ~= "curse" then
+		if not o.pinned and not (o.defer and B.is_late_shop()) and (o.is_core or (o.mult or 0) >= 0.96) and o.aug_fit ~= "curse" then
 			all_weak = false
 			break
 		end

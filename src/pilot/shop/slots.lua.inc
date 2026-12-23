@@ -87,6 +87,7 @@ function B.plan_six(c, state, options, money)
 	if on_route then
 		p.sustain_pair = B.route_sustain(build_plan.bp_route)
 		if p.flexible then B.route_meta(state, p, build_plan.bp_route) end
+		if p.flexible and not strict then p.spare = B.spare_items(rule, flex, c.attack, B.owned_boot_branch(state.counts)) end
 	end
 	local boot_branch = B.owned_boot_branch(state.counts)
 	local pool, by = {}, {}
@@ -302,11 +303,13 @@ function B.strategy_veto(o, c, state)
 	local catch_up = fresh and not early and not eq.damage and c.attack and S.physical[id] and not B.is_semi_component(id) and price <= (state.money or 0)
 	local physical = c.attack or (id == "item_satanic" and c.six and c.six.core and c.six.core[id]
 		and eq.cores > 0 and eq.damage and (eq.speed or c.dmg >= 145))
-	if (id == "item_satanic" or id == "item_lifesteal") and not upgrade then
+	local open_core = id == "item_satanic" and c.attack and c.round >= 12 and not c.gem and not eq.drain and (state.free or 0) > 0
+		and c.six and c.six.core and c.six.core[id]
+	if (id == "item_satanic" or id == "item_lifesteal") and not upgrade and not open_core then
 		if not B.strat_can_drain(c, physical) then return "sustain" end
 		if eq.drain and not c.hurt and not o.is_upgrade then return "covered" end
 	end
-	if c.phase ~= "final" and not upgrade then
+	if c.phase ~= "final" and not upgrade and not open_core then
 		if id == "item_satanic" then
 			local hits = c.uptime == nil or c.uptime >= 0.20
 			local ready = physical and hits and (eq.damage or c.dmg >= 145) and (eq.speed or c.aps >= 1.35)
@@ -425,6 +428,7 @@ function B.strategy_score(o, g, rep, c, state)
 		o.defer = "covered_part"
 		return -9999
 	end
+	o.spare = c.strat and B.spare_rank(c, o, state) or nil
 	if not B.plan_allows(c, o, state.counts) or (c.mode == "strict" and not c.six and not B.strict_allows(o, c)) then
 		o.defer = "strict"
 		return -9999
@@ -462,6 +466,7 @@ function B.strategy_score(o, g, rep, c, state)
 			if g < floor then g, o.strategy = floor, step end
 		end
 	end
+	if o.spare and g < o.cost * o.spare then g, o.strategy = o.cost * o.spare, "late_fill" end
 	if g > 0 and id and not c.spike and (B.wanted(id) or (o.part_item and B.wanted(o.part_item))) then
 		g = g + math.max(g * 0.45, 700)
 		o.strategy = "priority"

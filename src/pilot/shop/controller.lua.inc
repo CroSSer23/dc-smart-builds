@@ -196,8 +196,8 @@ do
 		ui.roll_payment = rolls:Find("Roll payment") or rolls:Combo("Roll payment", ru and {"Только бесплатно", "Платно только в финале", "Бесплатно и за золото"}
 			or {"Free only", "Paid only in final shop", "Free and paid"}, (ui.free_search:Get() or ui.no_paid_reroll:Get()) and 0 or 2)
 		ui.roll_payment:ForceLocalization(ru and "Способ обновления" or "Roll payment")
-		ui.roll_payment:ToolTip(__tipwrap(ru and "Бесплатные замены доступны во всех режимах. До 6 за раунд. В финале платные замены ограничены 25% начального баланса и 2 400 золота."
-			or "All modes allow up to six free rolls each round. Final paid rolls are capped at 25% of opening gold and 2,400 gold."))
+		ui.roll_payment:ToolTip(__tipwrap(ru and "Бесплатные замены доступны во всех режимах. До 6 за раунд. В финале платные замены ограничены 25% начального баланса и 2 400 золота, но пока остаётся больше 4 000 золота, поиск продолжается (до 10 замен)."
+			or "All modes allow up to six free rolls each round. Final paid rolls are capped at 25% of opening gold and 2,400 gold, but the search goes on (up to 10 rolls) while over 4,000 gold is left."))
 		ui.roll_priority = rolls:Find("Roll priority") or rolls:Combo("Roll priority", ru and {"После всех покупок", "Сначала предметы сборки", "Сначала поиск основы"}
 			or {"After all purchases", "Build items first", "Search for core first"}, 1)
 		ui.roll_priority:ForceLocalization(ru and "Когда начинать поиск" or "When to start rolling")

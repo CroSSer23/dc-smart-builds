@@ -76,12 +76,62 @@ function B.plan_allows(c, o, counts)
 	if B.keep_pin(o) then return true end
 	if B.sustain_conflict(p, id, counts or shop.counts) then return false end
 	if not (p and p.flexible) or not id or o.unknown_craft or o.is_ach_relic or o.is_ach_relic_part or o.tag == "ach_souvenir" then return true end
-	if B.meta_grade(c, o) > 0 or B.wanted(id) then return true end
+	if B.meta_grade(c, o) > 0 or B.wanted(id) or o.spare or B.spare_started(p, id) then return true end
 	local relic = id:match("^item_dark_carnival_relic_(.+)$")
 	if relic then return B.bp_souv(relic) ~= nil end
 	if o.kind == "life" or o.kind == "scroll" or o.kind == "affix" or TOOL_GOLD[id] or id == "item_aghanims_shard" then return true end
 	local row = p.by[id] or p.path[id]
 	return row ~= nil and row.reason == "priority" and not row.done
+end
+
+B.BOOT_UPGRADE = {phase = "item_berserkers_sabatons", treads = "item_treads_of_ermacor",
+	arcane = "item_guardian_greaves", tranquil = "item_dc_boots_of_bearing"}
+
+function B.spare_items(rule, flex, attack, branch)
+	local S, out = B.STRAT, {}
+	local function put(list, rank)
+		for _, id in ipairs(list or {}) do
+			if ITEM_DATA[id] and not ITEM_DATA[id].boots then out[id] = math.max(rank, out[id] or 0) end
+		end
+	end
+	for _, set in ipairs({attack and S.physical or S.spell, S.defense}) do
+		for id in pairs(set) do
+			if B.item_cost(id, 0) >= 2500 and not B.is_semi_component(id) then put({id}, 1.02) end
+		end
+	end
+	put({"item_ultimate_scepter", "item_heart", "item_black_king_bar", "item_shivas_guard", "item_assault"}, 1.12)
+	if flex then put({"item_" .. flex[1], "item_" .. flex[attack and 2 or 3]}, 1.22) end
+	if rule then
+		put(rule[attack and "attack" or "spell"], 1.25)
+		put({rule.defense}, 1.25)
+		put(rule.core, 1.30)
+	end
+	out.item_armlet, out.item_mask_of_madness = nil, nil
+	if B.BOOT_UPGRADE[branch] then out[B.BOOT_UPGRADE[branch]] = 1.10 end
+	return out
+end
+
+function B.spare_started(p, id)
+	return p ~= nil and p.spare ~= nil and p.spare[id] ~= nil
+		and ((buyer.active and buyer.active.item == id) or (buyer.crafted_items and buyer.crafted_items[id])) or false
+end
+
+function B.spare_rank(c, o, st)
+	local p, id = c.six, o.item
+	local rank = p and p.spare and p.spare[id]
+	local price = math.max(o.cost or 0, o.parts_sum or 0)
+	if not rank or c.round < 10 or (o.kind and o.kind ~= "offer") or price <= 0 or o.aug_fit == "curse" or B.NEVER_BUY[id] or B.same_count(st.counts, id) > 0
+		or B.strat_unsupported(id, c) or B.route_blocked(c, o, st.counts) then return nil end
+	if strip_dc(hero_key()) ~= "troll_warlord" and ((c.ranged and B.STRAT.melee_only[id]) or (not c.ranged and B.STRAT.ranged_only[id])) then return nil end
+	if id == "item_berserkers_sabatons" and B.target_relic("item_slippers_of_the_abyss") then return nil end
+	local left = (st.money or 0) - price
+	if B.spare_started(p, id) then return left >= 0 and rank or nil end
+	local boots = ITEM_DATA[id].boots
+	if (st.free or 0) < 1 and not boots then return nil end
+	local nx = p.visits > 0 and p.next
+	if left < (nx and math.max(0, nx.cost - (c.income or 1800)) or 0) then return nil end
+	if p.visits > 0 and not boots and st.free < 2 and left < 4500 then return nil end
+	return rank
 end
 
 function B.needs_copy(c, id, counts)
