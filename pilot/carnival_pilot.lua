@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.5.7"
+local DC_VERSION = "1.5.8"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -20458,6 +20458,8 @@ end
 M.utf8_lower = utf8_lower
 
 M.RELIC_ITEMS = {
+	item_dc_apex = true,
+	item_dc_arcanists_armor = true,
 	item_dc_ballista = true,
 	item_dc_bandits_arbalest = true,
 	item_dc_bronze_legion_gauntlets = true,
@@ -20497,6 +20499,8 @@ M.RELIC_ITEMS = {
 	item_dc_trickster_cloak = true,
 	item_dc_trident = true,
 	item_dc_vambrace = true,
+	item_dc_vermillion_robe = true,
+	item_dc_vindicators_axe = true,
 	item_hydras_breath = true,
 	item_necronomicon_4 = true,
 	item_ristuls_devotion = true,
@@ -20627,6 +20631,7 @@ function M.save()
 		pending_diff5 = M.pending_diff5,
 		collection_recent = M.collection_recent,
 		panel_sv = M.panel_sv,
+		panel_rl = M.panel_rl,
 		updated_at = os.time(),
 	})
 	if not payload then return end
@@ -20656,6 +20661,7 @@ function M.load(force)
 	M.souvenirs, M.relics, M.diff5_heroes, M.gc_actions = {}, {}, {}, {}
 	M.pending_souvenirs, M.first_boss_cleared, M.gc_synced = {}, false, false
 	M.pending_diff5, M.collection_recent = {}, {}
+	M.panel_sv, M.panel_rl = nil, nil
 	last_tip_times, seen_inactive_tips = {}, {}
 	scanned_inactive_panels = setmetatable({}, {__mode = "k"})
 	if not id then return nil, account_epoch end
@@ -20685,6 +20691,7 @@ function M.load(force)
 		end
 		M.gc_synced = data.gc_synced == true
 		M.panel_sv = math.tointeger(tonumber(data.panel_sv))
+		M.panel_rl = math.tointeger(tonumber(data.panel_rl))
 		migrate = not raw
 		local norm = {}
 		for k, v in pairs(M.souvenirs) do
@@ -20750,7 +20757,14 @@ function M.counts()
 	for k, v in pairs(M.relics) do if v and relic_counts(k) then rl = rl + 1 end end
 	local svn = tbl_count(sv)
 	if M.panel_sv and svn > M.panel_sv then svn = M.panel_sv end
-	return svn, rl, tbl_count(M.diff5_heroes), tbl_count(M.pending_souvenirs)
+	return svn, math.min(22, math.max(rl, M.panel_rl or 0)), tbl_count(M.diff5_heroes), tbl_count(M.pending_souvenirs)
+end
+
+function M.relics_done()
+	M.load()
+	local n = 0
+	for k, v in pairs(M.relics) do if v and relic_counts(k) then n = n + 1 end end
+	return math.max(n, M.panel_rl or 0) >= 22
 end
 
 function M.souvenir_mode() return M.mode_souvenirs == true end
@@ -20823,7 +20837,7 @@ function M.has_relic(item_name)
 end
 
 function M.is_target_relic(item_name)
-	return M.mode_relics == true and M.ACH_RELICS[item_name] == true and not M.has_relic(item_name)
+	return M.mode_relics == true and M.ACH_RELICS[item_name] == true and not M.has_relic(item_name) and not M.relics_done()
 end
 
 function M.mark_relic(item_name)
@@ -21282,7 +21296,7 @@ local function quick_tip_header(root_p)
 	return title_txt, prog_txt
 end
 
-local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
+local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt, live)
 	local changed = false
 	local prog_done, prog_total = parse_progress_nums(prog_txt)
 	local rows = {}
@@ -21334,11 +21348,18 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 		or ltitle:find("каждого героя", 1, true) ~= nil
 		or ltitle:find("каждым героем", 1, true) ~= nil
 		or ltitle:find("every hero", 1, true) ~= nil)
-	local is_relic_tip = ltitle:find("реликв", 1, true) ~= nil or ltitle:find("relic", 1, true) ~= nil
+	local is_relic_tip = ltitle:find("реликв", 1, true) ~= nil or ltitle:find("relic", 1, true) ~= nil or ltitle:find("antiqu", 1, true) ~= nil
 	local is_souvenir_tip = (prog_total and prog_total >= 100)
 		or ltitle:find("сувенир", 1, true) ~= nil
 		or ltitle:find("souvenir", 1, true) ~= nil
+	if not is_relic_tip and prog_total == 22 then
+		for _, r in ipairs(rows) do
+			if M.ACH_RELICS[r.itn] then is_relic_tip = true break end
+		end
+	end
 	local seen_sv, seen_n = {}, 0
+	local seen_rl, seen_r = {}, 0
+	local open = {}
 	local function mark_sv(sv)
 		if not sv or sv == "" then return end
 		sv = sv_base(sv)
@@ -21349,6 +21370,7 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 	end
 	local function mark_rel(iname)
 		if not (iname and M.RELIC_ITEMS[iname]) then return end
+		if M.ACH_RELICS[iname] and not seen_rl[iname] then seen_rl[iname], seen_r = true, seen_r + 1 end
 		if not M.relics[iname] then M.relics[iname] = true; changed = true end
 	end
 	for _, r in ipairs(rows) do
@@ -21360,6 +21382,15 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 				if cls == token then found = true; break end
 			end
 			is_done = (inferred_pos_cls ~= nil) == found
+		end
+		if is_done == false then
+			local stem = texture_stem((r.src or ""):lower())
+			local name = r.itn ~= "" and r.itn or r.abn ~= "" and r.abn or stem or ""
+			local sv = (r.src or ""):lower():match("dark_carnival_relic_([%w_]+)") or name:match("dark_carnival_relic_([%w_]+)") or is_souvenir_tip and name
+			sv = is_souvenir_tip and sv and sv_base((sv:gsub("_png$", "")))
+			local rel = is_relic_tip and not is_souvenir_tip and (M.RELIC_ITEMS[name] and name or TEX_TO_RELIC[name])
+			if sv and sv_valid()[sv] then open[sv] = true end
+			if rel and M.ACH_RELICS[rel] then open[rel] = true end
 		end
 		if is_done then
 			if r.hn ~= "" and is_diff5_tip then
@@ -21395,6 +21426,21 @@ local function apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt)
 	if is_souvenir_tip and prog_done and prog_total and prog_total >= 100 then
 		if M.panel_sv ~= prog_done then M.panel_sv, changed = prog_done, true end
 		if seen_n == prog_done then M.souvenirs, changed = seen_sv, true end
+	end
+	if is_relic_tip and prog_total == 22 and prog_done and M.panel_rl ~= prog_done then M.panel_rl, changed = prog_done, true end
+	local own, have, n, all = M.souvenirs, seen_sv, seen_n, prog_total
+	if not is_souvenir_tip then own, have, n, all = M.relics, seen_rl, seen_r, prog_total == 22 and is_relic_tip and tbl_count(M.ACH_RELICS) or nil end
+	if live and prog_done and all and all >= 22 and n > 0 and n <= prog_done then
+		local wrong = 0
+		for k in pairs(open) do if not have[k] then wrong = wrong + 1 end end
+		if wrong <= all - prog_done then
+			for k in pairs(open) do
+				if own[k] and not have[k] then
+					own[k], changed = nil, true
+					Log.Write("[DC-Ach] Снята ошибочная отметка: " .. k)
+				end
+			end
+		end
 	end
 	return changed
 end
@@ -21532,7 +21578,7 @@ function M.capture_live_tooltip(force_all)
 					end
 					local bridge_txt = (tip_bridge_lbl and p_call(tip_bridge_lbl.IsValid, tip_bridge_lbl)) and p_call(tip_bridge_lbl.GetText, tip_bridge_lbl) or ""
 					if type(bridge_txt) == "string" and bridge_txt ~= "" then
-						if apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt) then changed = true end
+						if apply_tip_rows(bridge_txt, lua_entries, title_txt, prog_txt, c.active) then changed = true end
 					end
 					captured_any = true
 				end
@@ -58660,10 +58706,10 @@ local function fit_for(hero)
 	if relic_fit[hero] then return relic_fit[hero] end
 	local paths = {}
 	for _, name in ipairs((HERO_PLAN[hero] or {}).items or {}) do
-		if ACH.is_relic(name) then paths[name] = 12 end
+		if ACH.ACH_RELICS[name] then paths[name] = 12 end
 	end
 	for name, heroes in pairs(RELIC_FITS) do
-		if heroes[hero] and not paths[name] and ACH.is_relic(name) then paths[name] = 4 end
+		if heroes[hero] and not paths[name] and ACH.ACH_RELICS[name] then paths[name] = 4 end
 	end
 	if hero == "largo" or hero == "venomancer" or hero == "snapfire" then
 		paths.item_slippers_of_the_abyss, paths.item_dc_vindicators_axe = nil, nil
@@ -58690,7 +58736,7 @@ local function collection_order(names, mode)
 				if not ACH.has_souvenir(key) then unique = unique + 1 end
 			end
 		end
-		if mode ~= 4 then
+		if mode ~= 4 and not ACH.relics_done() then
 			for name, w in pairs(fit_for(hero)) do
 				if not ACH.has_relic(name) then rel, score = rel + 1, score + w end
 			end
@@ -60221,8 +60267,8 @@ do
 	ui.mobility = ab_menu:Find("Defensive Mobility Items") or ab_menu:Switch("Defensive Mobility Items", false, "\u{f0e7}")
 	ui.mobility:ForceLocalization(language_code == "ru" and "Защитная мобильность" or "Defensive mobility items")
 	ui.mobility:ToolTip(__tipwrap(language_code == "ru"
-		and "Сложность 4+, малоподвижный герой: разрешает Blink и Wind Waker, если статистика DC Brain подтверждает пользу. Eul и Wind Waker: только из сборки, Eul также с 10-го раунда (Урса с 6-го), второй Eul не берётся. Применяет их доджер. Выключено: не покупаются никогда"
-		or "Diff 4+, immobile hero: allows Blink and Wind Waker when DC Brain stats confirm them. Eul and Wind Waker: only from the build, Eul also from round 10 (Ursa from 6), never a second Eul. The dodger casts them. Off: never bought"))
+		and "Сложность 4+, малоподвижный герой: разрешает Blink и Wind Waker, если статистика DC Brain подтверждает пользу. Eul также с 10-го раунда (Урса с 6-го), второй Eul не берётся. Применяет их доджер. Выключено: Blink не покупается, а Eul и Wind Waker берутся, только если они есть в сборке"
+		or "Diff 4+, immobile hero: allows Blink and Wind Waker when DC Brain stats confirm them. Eul also from round 10 (Ursa from 6), never a second Eul. The dodger casts them. Off: no Blink, and Eul and Wind Waker only when they are in the build"))
 	ui.survivability = ab_menu:Find("Favor Survivability") or ab_menu:Switch("Favor Survivability", false, "\u{f004}")
 	ui.survivability:ForceLocalization(S.survivability)
 	ui.survivability:ToolTip(__tipwrap(S.survivability_tip))
@@ -60317,8 +60363,8 @@ do
 		ui.roll_payment = rolls:Find("Roll payment") or rolls:Combo("Roll payment", ru and {"Только бесплатно", "Платно только в финале", "Бесплатно и за золото"}
 			or {"Free only", "Paid only in final shop", "Free and paid"}, (ui.free_search:Get() or ui.no_paid_reroll:Get()) and 0 or 2)
 		ui.roll_payment:ForceLocalization(ru and "Способ обновления" or "Roll payment")
-		ui.roll_payment:ToolTip(__tipwrap(ru and "Бесплатные замены доступны во всех режимах. До 6 за раунд. В финале платные замены ограничены 25% начального баланса и 2 400 золота."
-			or "All modes allow up to six free rolls each round. Final paid rolls are capped at 25% of opening gold and 2,400 gold."))
+		ui.roll_payment:ToolTip(__tipwrap(ru and "Бесплатные замены доступны во всех режимах. До 6 за раунд. В финале платные замены ограничены 25% начального баланса и 2 400 золота, но пока остаётся больше 4 000 золота, поиск продолжается (до 10 замен)."
+			or "All modes allow up to six free rolls each round. Final paid rolls are capped at 25% of opening gold and 2,400 gold, but the search goes on (up to 10 rolls) while over 4,000 gold is left."))
 		ui.roll_priority = rolls:Find("Roll priority") or rolls:Combo("Roll priority", ru and {"После всех покупок", "Сначала предметы сборки", "Сначала поиск основы"}
 			or {"After all purchases", "Build items first", "Search for core first"}, 1)
 		ui.roll_priority:ForceLocalization(ru and "Когда начинать поиск" or "When to start rolling")
@@ -66841,10 +66887,14 @@ function B.is_banned_item(name)
 end
 
 function B.mobility_ok(target, v, key)
-	if not (ui.mobility and ui.mobility:Get()) then return false end
-	if target == "item_cyclone" or target == "item_wind_waker" then
+	local on = ui.mobility ~= nil and ui.mobility:Get() == true
+	local wind = target == "item_cyclone" or target == "item_wind_waker"
+	if not on and not wind then return false end
+	if wind then
 		if B.count_owned("item_wind_waker") > 0 then return false end
-		if B.plan_index(target) or B.plan_index("item_wind_waker") or B.path_step(v, target) or B.path_step(v, "item_wind_waker") then
+		if B.plan_index(target) or B.plan_index("item_wind_waker") then return true end
+		if not on then return false end
+		if B.path_step(v, target) or B.path_step(v, "item_wind_waker") then
 			return true
 		end
 		local rnd = B.current_round() or 0
@@ -66906,7 +66956,7 @@ function B.dyn_bans()
 	local v = hero and B.stats_view() or nil
 	local mob_on = ui.mobility ~= nil and ui.mobility:Get() == true
 	for name, target in pairs(B.MOBILITY_ITEMS) do
-		if not (hero and B.mobility_ok(target, v, key)) and not (hero and mob_on and B.count_owned(name) > 0) then
+		if not (hero and B.mobility_ok(target, v, key)) and not (hero and (mob_on or B.plan_index(name)) and B.count_owned(name) > 0) then
 			set[name] = true
 		end
 	end
@@ -67919,6 +67969,7 @@ function B.plan_six(c, state, options, money)
 	if on_route then
 		p.sustain_pair = B.route_sustain(build_plan.bp_route)
 		if p.flexible then B.route_meta(state, p, build_plan.bp_route) end
+		if p.flexible and not strict then p.spare = B.spare_items(rule, flex, c.attack, B.owned_boot_branch(state.counts)) end
 	end
 	local boot_branch = B.owned_boot_branch(state.counts)
 	local pool, by = {}, {}
@@ -68134,11 +68185,13 @@ function B.strategy_veto(o, c, state)
 	local catch_up = fresh and not early and not eq.damage and c.attack and S.physical[id] and not B.is_semi_component(id) and price <= (state.money or 0)
 	local physical = c.attack or (id == "item_satanic" and c.six and c.six.core and c.six.core[id]
 		and eq.cores > 0 and eq.damage and (eq.speed or c.dmg >= 145))
-	if (id == "item_satanic" or id == "item_lifesteal") and not upgrade then
+	local open_core = id == "item_satanic" and c.attack and c.round >= 12 and not c.gem and not eq.drain and (state.free or 0) > 0
+		and c.six and c.six.core and c.six.core[id]
+	if (id == "item_satanic" or id == "item_lifesteal") and not upgrade and not open_core then
 		if not B.strat_can_drain(c, physical) then return "sustain" end
 		if eq.drain and not c.hurt and not o.is_upgrade then return "covered" end
 	end
-	if c.phase ~= "final" and not upgrade then
+	if c.phase ~= "final" and not upgrade and not open_core then
 		if id == "item_satanic" then
 			local hits = c.uptime == nil or c.uptime >= 0.20
 			local ready = physical and hits and (eq.damage or c.dmg >= 145) and (eq.speed or c.aps >= 1.35)
@@ -68257,6 +68310,7 @@ function B.strategy_score(o, g, rep, c, state)
 		o.defer = "covered_part"
 		return -9999
 	end
+	o.spare = c.strat and B.spare_rank(c, o, state) or nil
 	if not B.plan_allows(c, o, state.counts) or (c.mode == "strict" and not c.six and not B.strict_allows(o, c)) then
 		o.defer = "strict"
 		return -9999
@@ -68294,6 +68348,7 @@ function B.strategy_score(o, g, rep, c, state)
 			if g < floor then g, o.strategy = floor, step end
 		end
 	end
+	if o.spare and g < o.cost * o.spare then g, o.strategy = o.cost * o.spare, "late_fill" end
 	if g > 0 and id and not c.spike and (B.wanted(id) or (o.part_item and B.wanted(o.part_item))) then
 		g = g + math.max(g * 0.45, 700)
 		o.strategy = "priority"
@@ -70959,12 +71014,62 @@ function B.plan_allows(c, o, counts)
 	if B.keep_pin(o) then return true end
 	if B.sustain_conflict(p, id, counts or shop.counts) then return false end
 	if not (p and p.flexible) or not id or o.unknown_craft or o.is_ach_relic or o.is_ach_relic_part or o.tag == "ach_souvenir" then return true end
-	if B.meta_grade(c, o) > 0 or B.wanted(id) then return true end
+	if B.meta_grade(c, o) > 0 or B.wanted(id) or o.spare or B.spare_started(p, id) then return true end
 	local relic = id:match("^item_dark_carnival_relic_(.+)$")
 	if relic then return B.bp_souv(relic) ~= nil end
 	if o.kind == "life" or o.kind == "scroll" or o.kind == "affix" or TOOL_GOLD[id] or id == "item_aghanims_shard" then return true end
 	local row = p.by[id] or p.path[id]
 	return row ~= nil and row.reason == "priority" and not row.done
+end
+
+B.BOOT_UPGRADE = {phase = "item_berserkers_sabatons", treads = "item_treads_of_ermacor",
+	arcane = "item_guardian_greaves", tranquil = "item_dc_boots_of_bearing"}
+
+function B.spare_items(rule, flex, attack, branch)
+	local S, out = B.STRAT, {}
+	local function put(list, rank)
+		for _, id in ipairs(list or {}) do
+			if ITEM_DATA[id] and not ITEM_DATA[id].boots then out[id] = math.max(rank, out[id] or 0) end
+		end
+	end
+	for _, set in ipairs({attack and S.physical or S.spell, S.defense}) do
+		for id in pairs(set) do
+			if B.item_cost(id, 0) >= 2500 and not B.is_semi_component(id) then put({id}, 1.02) end
+		end
+	end
+	put({"item_ultimate_scepter", "item_heart", "item_black_king_bar", "item_shivas_guard", "item_assault"}, 1.12)
+	if flex then put({"item_" .. flex[1], "item_" .. flex[attack and 2 or 3]}, 1.22) end
+	if rule then
+		put(rule[attack and "attack" or "spell"], 1.25)
+		put({rule.defense}, 1.25)
+		put(rule.core, 1.30)
+	end
+	out.item_armlet, out.item_mask_of_madness = nil, nil
+	if B.BOOT_UPGRADE[branch] then out[B.BOOT_UPGRADE[branch]] = 1.10 end
+	return out
+end
+
+function B.spare_started(p, id)
+	return p ~= nil and p.spare ~= nil and p.spare[id] ~= nil
+		and ((buyer.active and buyer.active.item == id) or (buyer.crafted_items and buyer.crafted_items[id])) or false
+end
+
+function B.spare_rank(c, o, st)
+	local p, id = c.six, o.item
+	local rank = p and p.spare and p.spare[id]
+	local price = math.max(o.cost or 0, o.parts_sum or 0)
+	if not rank or c.round < 10 or (o.kind and o.kind ~= "offer") or price <= 0 or o.aug_fit == "curse" or B.NEVER_BUY[id] or B.same_count(st.counts, id) > 0
+		or B.strat_unsupported(id, c) or B.route_blocked(c, o, st.counts) then return nil end
+	if strip_dc(hero_key()) ~= "troll_warlord" and ((c.ranged and B.STRAT.melee_only[id]) or (not c.ranged and B.STRAT.ranged_only[id])) then return nil end
+	if id == "item_berserkers_sabatons" and B.target_relic("item_slippers_of_the_abyss") then return nil end
+	local left = (st.money or 0) - price
+	if B.spare_started(p, id) then return left >= 0 and rank or nil end
+	local boots = ITEM_DATA[id].boots
+	if (st.free or 0) < 1 and not boots then return nil end
+	local nx = p.visits > 0 and p.next
+	if left < (nx and math.max(0, nx.cost - (c.income or 1800)) or 0) then return nil end
+	if p.visits > 0 and not boots and st.free < 2 and left < 4500 then return nil end
+	return rank
 end
 
 function B.needs_copy(c, id, counts)
@@ -72478,9 +72583,12 @@ function B.try_swap_weak_slot(money, final_s, t)
 
 	local best_card, best_cs = nil, -math.huge
 	local free_now = B.free_total_slots()
+	local roomy = {free = 1, money = money, counts = shop.counts or {}}
 	for _, o in ipairs(shop.offers or {}) do
 		local k = (o.item or "?") .. ":" .. tostring(o.slot or 0)
-		if not o.defer and B.plan_allows(shop.strategy, o) and not B.route_blocked(shop.strategy, o, shop.counts) and o.item and o.parts and o.slot ~= nil and not buyer.skip[k]
+		local spare = ctx and ctx.strat and ctx.round >= 11 and (not o.defer or o.defer == "strict")
+			and not B.sustain_conflict(ctx.six, o.item, shop.counts) and not B.flexible_covered(ctx, o, shop.counts) and B.spare_rank(ctx, o, roomy) or nil
+		if (spare or not o.defer and B.plan_allows(shop.strategy, o)) and not (ctx and ctx.strat and B.strategy_veto(o, ctx, roomy)) and not B.route_blocked(shop.strategy, o, shop.counts) and o.item and o.parts and o.slot ~= nil and not buyer.skip[k]
 			and not B.NEVER_BUY[o.item] and not B.EARLY_JUNK[o.item]
 			and not (B.REMOVED_742 and B.REMOVED_742[o.item])
 			and B.count_owned(o.item) == 0 then
@@ -72489,7 +72597,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 			local is_dup_boot = (not is_ach_r) and od and od.boots == true and B.owned_boot_branch(shop.counts) ~= nil
 			local need_g = math.max(o.cost or 0, o.parts_sum or 0)
 			local full_c = B.item_cost(o.item, need_g)
-			local mult = o.mult or 0
+			local mult = math.max(o.mult or 0, spare or 0)
 			local curse_bad = (o.aug_fit == "curse") and not o.is_core
 			local route_upgrade = late and targets[o.item] and mult >= 1.05 and o.aug_fit ~= "curse"
 				and (shop.state.free or 0) == 0
@@ -72693,7 +72801,8 @@ function B.roll_enabled(cost, money)
 	if money - cost < ui.roll_reserve:Get() then return false, "reserve" end
 	local start = buyer.visit_money or money
 	local budget = final and math.min(2400, math.floor(start * 0.25)) or math.max(500, start * 0.14)
-	if (buyer.reroll_spent or 0) + cost > budget or (final and (buyer.rerolls or 0) >= 6) then return false, "budget" end
+	local rich = final and money - cost >= 4000
+	if ((buyer.reroll_spent or 0) + cost > budget and not rich) or (final and (buyer.rerolls or 0) >= (rich and 10 or 6)) then return false, "budget" end
 	return true
 end
 function B.already_owned(o)
@@ -72903,7 +73012,7 @@ function B.can_reroll(money, life, want_max_life)
 	end
 	local all_weak = unpinned_offers >= 2
 	for _, o in ipairs(shop.offers or {}) do
-		if not o.pinned and (o.is_core or (o.mult or 0) >= 0.96) and o.aug_fit ~= "curse" then
+		if not o.pinned and not (o.defer and B.is_late_shop()) and (o.is_core or (o.mult or 0) >= 0.96) and o.aug_fit ~= "curse" then
 			all_weak = false
 			break
 		end
@@ -74282,7 +74391,7 @@ function B.plan_keep(c, id, counts, offers)
 	local p = c and c.six
 	if p and p.flexible then
 		local required = B.same_count(p.required, id)
-		if required > 0 and B.same_count(counts or p.counts, id) <= required then return true end
+		if required > 0 and B.same_count(counts or p.counts, id) <= required and not ((c.round or 0) >= 11 and B.EARLY_JUNK[id]) then return true end
 	end
 	for _, card in ipairs(offers or {}) do
 		if card.pinned and card.item and (B.same_item(id, card.item) or B.is_part_of(id, card.item)) then return true end
