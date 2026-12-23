@@ -74,11 +74,11 @@ function setting(text) {
 }
 function configs(log) {
   const out = new Map();
-  for (const [,id,text] of log.matchAll(/^\[CarnivalPilot\] config ([0-9a-f]{8}) [^\n]*? \(\d{1,4} settings\): ([^\n]*)/gm)) {
-    if (!out.has(id)) {
-      if (out.size>=5) break;
-      out.set(id,{cut:false,v:new Map()});
-    }
+  const found = [...log.matchAll(/^\[CarnivalPilot\] config ([0-9a-f]{8}) [^\n]*? \(\d{1,4} settings\): ([^\n]*)/gm)];
+  const last = new Set([...new Set(found.map(x=>x[1]).reverse())].slice(0,5));
+  for (const [,id,text] of found) {
+    if (!last.has(id)) continue;
+    if (!out.has(id)) out.set(id,{cut:false,v:new Map()});
     const c = out.get(id);
     if (Buffer.byteLength(text)>=5990) c.cut = true;
     for (const part of text.split('; ')) {
@@ -91,7 +91,7 @@ function configs(log) {
   return [...out].map(([id,c])=>({id,cut:c.cut,v:[...c.v].filter(x=>x[1]!==null)}));
 }
 function indexConfigs(folder, budget=25000) {
-  const dir = path.join(folder,'.stats','configs'), mark = path.join(dir,'cursor');
+  const dir = path.join(folder,'.stats','configs'), mark = path.join(dir,'cursor2');
   fs.mkdirSync(dir,{recursive:true});
   const end = Date.now()+budget;
   let last = {at:'',n:0};

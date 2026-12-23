@@ -124,6 +124,11 @@ test('settings are read from old and new config lines without private or broken 
   assert.deepEqual(a,{id:'0c7d6e76',cut:false,v:[['What It Does/Combat Style',2],['Combo/Combo Items',{on:['item_a','item_b']}],['Hero Select/Heroes',{off:['axe']}],['What It Does/Zeta',true],['A/Bad',{on:[]}]]});
   assert.deepEqual(b,{id:'aaaaaaaa',cut:true,v:[['M/One',{on:['x']}]]});
 });
+test('a long log keeps the configs of its latest runs',()=>{
+  const ids=Array.from({length:7},(_,i)=>'0000000'+i);
+  assert.deepEqual(configs(ids.map(id=>cfgLine(id,'A=true')).join('')).map(x=>x.id),ids.slice(2));
+  assert.deepEqual(configs([...ids,ids[0]].map(id=>cfgLine(id,'A=true')).join('')).map(x=>x.id).sort(),[ids[0],...ids.slice(3)]);
+});
 test('configs are stored once, a complete one replaces a cut one, new reports are picked up',t=>{
   const d=fs.mkdtempSync(path.join(os.tmpdir(),'cp-stats-'));
   t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
