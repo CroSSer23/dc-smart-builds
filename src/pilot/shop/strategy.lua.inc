@@ -97,6 +97,18 @@ function B.late_fill(id, c, st, cost)
 	return S.physical[id] == true and not (S.melee_only[id] and c.ranged) and id ~= "item_armlet" and id ~= "item_mask_of_madness"
 end
 
+B.NOT_SOLD = {}
+for name in ("abyssal_blade aeon_disk aghanims_shard_roshan ambient_sorcery angels_demise bear_cloak blade_mail blood_grenade bloodslinger bogduggs_baldric "
+	.. "bogduggs_cudgel bogduggs_lucky_femur bottle branches carapace_of_qaldin caster_rapier cheese clarity cornucopia courier creed_of_omniscience "
+	.. "dc_acorn_shot_tome dc_bushwhack_tome dc_cluster_bomb dc_demolitionists_boots dc_explosive_spring dc_moment_of_courage_tome dc_overwhelming_odds_tome "
+	.. "dc_press_the_attack_tome dc_proximity_mine_tome dc_reactive_tazer_tome dc_revenants_tome dc_scurry_tome dc_sharpshooter_tome dc_sticky_bomb_tome "
+	.. "dc_tesla_coil diffusal_blade disperser dust enchanted_mango essence_distiller eternal_shroud faerie_fire flask flying_courier gem glimmerdark_shield "
+	.. "gravel_foot guardian_shell hand_of_midas heavens_halberd helm_of_the_dominator helm_of_the_overlord holy_locket ice_dragon_maw infused_raindrop "
+	.. "invis_sword javelin longclaws_amulet lotus_orb magic_stick magic_wand nullifier oblivions_locket orb_of_corrosion paw_of_lucius "
+	.. "pocket_roshan precious_egg preserved_skull refresher_shard royale_with_cheese sheepstick sign_of_the_arachnid silver_edge skypiercer "
+	.. "smoke_of_deceit sphere spirit_vessel stonework_pendant stony_coat stout_shield tango tango_single tome_of_knowledge tpscroll travel_boots "
+	.. "travel_boots_2 trident ultimate_scepter_roshan urn_of_shadows ward_dispenser ward_sentry winter_embrace"):gmatch("%S+") do B.NOT_SOLD["item_" .. name] = true end
+
 function B.user_rules()
 	local hk = strip_dc(hero_key())
 	local R = B.rules or {by = {}}
@@ -111,14 +123,14 @@ function B.user_rules()
 	if not R.choices then
 		local keys, choices, ids = {}, {}, {}
 		for id, d in pairs(ITEM_DATA) do
-			if d.c and d.c > 0 and not id:find("^item_recipe_") and not id:find("^item_dark_carnival_") then keys[#keys + 1] = id end
+			if d.c and d.c > 0 and not id:find("^item_recipe_") and not id:find("^item_dark_carnival_") and not B.NOT_SOLD[id] then keys[#keys + 1] = id end
 		end
 		table.sort(keys)
 		for _, id in ipairs(keys) do
 			local text = item_title(id)
 			if ids[text] then text = text .. " (DC)" end
 			ids[text] = id
-			choices[#choices + 1] = {text, "panorama/images/items/" .. id:sub(6) .. "_png.vtex_c", false}
+			choices[#choices + 1] = {text, "panorama/images/items/" .. (ITEM_DATA[id].tex or id:sub(6):gsub("^dc_", "")) .. "_png.vtex_c", false}
 		end
 		R.choices, R.ids = choices, ids
 	end

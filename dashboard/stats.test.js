@@ -246,3 +246,12 @@ test('an interrupted rebuild goes on from the saved progress',t=>{
   assert.equal(rows,450,p.stderr.slice(0,300));
   assert.ok(reads<100,'read again: '+reads);
 });
+
+test('a win that ended before the final round is not counted as a win',()=>{
+  const d=fs.mkdtempSync(path.join(os.tmpdir(),'stats-'));
+  const put=(n,round,started)=>fs.writeFileSync(path.join(d,'20261212T10000'+n+'-aaaaa'+n+'.json'),JSON.stringify({hero,at:'2026-12-12T10:00:00Z',comment:'[auto] win, round '+round+', deaths 1, '+hero,
+    log:'===== RUNS dc_pilot_runs.jsonl =====\n'+JSON.stringify({...run,result:'win',round,started,last_alive:{room:'',round}})+'\n\n'}));
+  put(1,7,1797100001);put(2,14,1797100002);put(3,0,1797100003);
+  assert.deepEqual(index(d).map(x=>[x.round,x.result]).sort((a,b)=>a[0]-b[0]),[[0,'unknown'],[7,'loss'],[14,'win']]);
+  fs.rmSync(d,{recursive:true});
+});

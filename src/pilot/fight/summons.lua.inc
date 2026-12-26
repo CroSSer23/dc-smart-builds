@@ -100,6 +100,7 @@ do
 
 	function fight.micro_summons_tick(hero, tag, push, danger_fn, items_enabled, run, allow_spell, allow_item)
 		if not hero then return false end
+		if fight.nothl and fight.nothl_save(hero, tag, push, allow_spell) then return false end
 		local t = GameRules.GetGameTime()
 		local hname = (NPC.GetUnitName(hero) or ""):lower()
 		local is_aw = hname:find("arc_warden", 1, true) ~= nil

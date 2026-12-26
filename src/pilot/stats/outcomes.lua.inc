@@ -1,6 +1,6 @@
 local function post_result(late)
 	local win, loss, dc, exact, mismatch = false, false, false, false, false
-	local visited = 0
+	local visited, from = 0, nil
 	local function visible_area(panel)
 		if not panel.GetBounds then return true end
 		local ok, b = pcall(panel.GetBounds, panel)
@@ -49,8 +49,16 @@ local function post_result(late)
 		visited = 0
 		local ok, panel = pcall(Panorama.GetPanelByName, root, false)
 		if ok then pcall(visit, panel, 0, false) end
+		if win and not from then from = root end
 	end
 	if mismatch or win == loss then return end
+	if win and current.post_dead and current.post_allies == 0 and not current.final_kill then
+		if not current.panel_veto then
+			current.panel_veto = tostring(from)
+			Log.Write("[CarnivalPilot] panel victory ignored, whole team dead (" .. current.panel_veto .. ", match id " .. tostring(exact) .. ")")
+		end
+		return
+	end
 	if late and not exact and (os.clock() < accept_at or not dc or not current.post_seen) then return end
 	if win then return "win" end
 	if exact or (dc and current.post_seen) then return "loss" end
@@ -199,6 +207,10 @@ end
 
 function history.outcome(r)
 	if r.final_boss then return "win", "final boss" end
+	local panel_loss = r.loss_source == "panel" or r.loss_source == "late panel"
+	if panel_loss and r.post_dead == false and tostring(r.last_alive and r.last_alive.room):find("cogliacci_transformed", 1, true) then
+		return "win", "alive after final room"
+	end
 	if r.loss_source then return "loss", r.loss_source end
 	if r.final_kill then return "win", "final boss kill" end
 	if r.post_seen and r.post_dead then return "loss", "post_game dead" end
@@ -207,7 +219,15 @@ end
 local function note_post_dead()
 	if current.post_dead ~= nil then return end
 	local hp = Heroes.GetLocal()
-	if hp and Entities.Contains(hp) then current.post_dead = not Entity.IsAlive(hp) end
+	if not hp or not Entities.Contains(hp) then return end
+	current.post_dead = not Entity.IsAlive(hp)
+	local ok, all = pcall(Heroes.GetAll)
+	if not ok or type(all) ~= "table" or #all == 0 then return end
+	local team, up = Entity.GetTeamNum(hp), 0
+	for _, a in ipairs(all) do
+		if a ~= hp and Entities.Contains(a) and Entity.GetTeamNum(a) == team and not NPC.IsIllusion(a) and Entity.IsAlive(a) then up = up + 1 end
+	end
+	current.post_allies = up
 end
 
 local function conclude()

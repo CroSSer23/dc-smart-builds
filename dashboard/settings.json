@@ -1,6 +1,6 @@
 {
-"Achievements/Diff 5 Hero Order":{"p":"Цели","l":"Порядок героев 5+ (старый пункт)"},
-"Achievements/Diff 5 Hero Order/Diff 5 Settings/Auto-Buy Diff5 Heroes":{"p":"Цели","l":"Открывать героев 5+ (старый пункт)"},
+"Achievements/Diff 5 Hero Order":{"p": "Цели", "l": "Порядок героев 5+ (старый пункт)"},
+"Achievements/Diff 5 Hero Order/Diff 5 Settings/Auto-Buy Diff5 Heroes":{"p": "Цели", "l": "Открывать героев 5+ (старый пункт)"},
 "Achievements/Farm Relics":{"p": "Цели", "l": "Фарм реликвий"},
 "Achievements/Farm Souvenirs":{"p": "Цели", "l": "Фарм сувениров"},
 "Auto Search/Auto Accept":{"p": "Лобби", "l": "Автопринятие"},
@@ -18,6 +18,7 @@
 "Auto-Buy/Cleanse cursed augments":{"p": "Лавка", "l": "Снимать проклятия примочек"},
 "Auto-Buy/Defensive Mobility Items":{"p": "Лавка", "l": "Защитная мобильность"},
 "Auto-Buy/Favor Survivability":{"p": "Лавка", "l": "Упор в выживаемость"},
+"Auto-Buy/Focus First Souvenir":{"p": "Лавка", "l": "Усиливать первый сувенир"},
 "Auto-Buy/Free Rolls Only":{"p": "Лавка", "l": "Искать только за 0 золота"},
 "Auto-Buy/Hero And Team Item Rules":{"p": "Лавка", "l": "Правила для героя и команды"},
 "Auto-Buy/Hero And Team Item Rules/Hero Rules/Kunkka Echo Sabre":{"p": "Лавка", "l": "Кунка: сабля с зарядом"},

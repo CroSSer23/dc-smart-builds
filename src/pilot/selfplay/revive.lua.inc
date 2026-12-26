@@ -15,6 +15,7 @@ end
 
 local function revive_spot(hero, center, rings, goal, goal_w, units)
 	units = units or fight.enemies(hero, center, 4500)
+	local gate = not backstage_open() and exit_spot(hero)
 	local best, best_c
 	local z = center.z or Entity.GetAbsOrigin(hero).z
 	for _, r in ipairs(rings) do
@@ -28,6 +29,7 @@ local function revive_spot(hero, center, rings, goal, goal_w, units)
 					if d < 950 then c = c + (u.weight or 1) * (950 - d) / 340 end
 				end
 				if goal then c = c + fight.dist(x, y, goal.x, goal.y) / (goal_w or 120) end
+				if gate and math.max(math.abs(x - gate.x), math.abs(y - gate.y)) < 650 then c = c + 100 end
 				if not best_c or c < best_c then best, best_c = Vector(x, y, z), c end
 			end
 		end

@@ -302,7 +302,8 @@ local function best_souvenir(dialog_panel, npc)
 		return false
 	end)
 	if ach_sv and best_new then return best_new, best_new_points, best_new_panel end
-	if upgrade and B.prefer_augment(prof, rarity, best, best_fit, best_extra, best_stats) then
+	if upgrade and ((ui and ui.souvenir_focus and ui.souvenir_focus:Get() and next(B.held_relics()) ~= nil)
+		or B.prefer_augment(prof, rarity, best, best_fit, best_extra, best_stats)) then
 		return nil, nil, upgrade, rarity
 	end
 	return best, best_points, best_panel

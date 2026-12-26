@@ -334,7 +334,7 @@ local function hero_key(hero)
 end
 
 plates.SOUV = {
-	kunkka = {{"captains_wheel", "ghostship", "torrent"}, {"tiny_boat", "torrent", "ghostship"}, {"sea_legs", "torrent", "x_marks_the_spot"}, {"claddish_cutlass", "tidebringer"}},
+	kunkka = {{"captains_wheel", "ghostship", "torrent"}, {"tiny_boat", "torrent", "ghostship"}, {"sea_legs", "torrent"}, {"claddish_cutlass", "tidebringer"}},
 	legion_commander = {{"commanders_warhorn", "gladiators_unite"}, {"pyrebrand", "press_the_attack"}, {"bronze_legion_emblem", "overwhelming_odds"}, {"stonehall_gauntlet", "moment_of_courage"}},
 	dark_seer = {{"pocket_mirror", "wall_of_replica", "ion_shell"}, {"damathryx_belt", "surge", "ion_shell"}, {"quantum_knuckles", "vacuum", "ion_shell"}, {"ishkafels_kaleidoscope", "ion_shell"}},
 	lina = {{"splintered_bolt", "laguna_blade"}, {"dancing_dragon", "dragon_slave", "light_strike_array"}, {"brightest_core", "light_strike_array"}, {"smoldering_soul", "fiery_soul", "dragon_slave"}},

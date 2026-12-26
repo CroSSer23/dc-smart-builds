@@ -347,6 +347,35 @@ check("a tethered hero breaks the anchor instead of walking away", function()
 	assert(w.last().kind == MOVE, "control: free hero did not back off")
 end)
 
+check("a one-hit mob is finished before a crowd step only when the hit can go out", function()
+	local function crowd(o)
+		o.ranged, o.hero, o.limit = false, o.hero or "ursa", o.limit or 1
+		local w, env = step_env(o)
+		local units = {w.unit("weak", 120, 0, {hp = 20, hits_to_kill = o.hits or 0.2, threat = 0.4})}
+		for i = 1, o.n or 5 do units[#units + 1] = w.unit("mob" .. i, 260 * math.cos(i * 1.05), 260 * math.sin(i * 1.05), {threat = 1.6}) end
+		if o.prep then o.prep(env) end
+		w.step(units)
+		return w.last().kind, w.last().target
+	end
+	local kind, target = crowd({})
+	assert(kind == ATTACK and target == "weak", "one-hit mob left alive")
+	assert(crowd({hits = 4}) == MOVE, "negative: a healthy mob does not hold the hero")
+	assert(crowd({hp = 0.45}) == MOVE, "negative: a wounded hero leaves")
+	assert(crowd({prep = function(e) e.spot.point_hazard = function() return 0.6 end end}) == MOVE, "negative: a hazard is left")
+	assert(crowd({prep = function(e) e.ext.swing_order = function() return false end end}) == MOVE, "negative: a refused hit does not stop the escape")
+	local tides = 0
+	local function kunkka(cast)
+		return crowd({hero = "kunkka", hits = 4, prep = function(e)
+			e.Entity.GetMaxHealth = function() return 1000 end
+			e.fight.tide_cone = function() return {} end
+			e.fight.cleave_score = function() return 21 end
+			e.fight.cast_tide = function() tides = tides + 1 return cast end
+		end})
+	end
+	assert(kunkka(true) ~= MOVE and tides > 0, "ready cleave over a pack not used")
+	assert(kunkka(false) == MOVE, "negative: no cleave to cast")
+end)
+
 check("a priority object out of reach is chased between shots at the boss", function()
 	local w, env = step_env({wants = "DefeatBoss", run = {anim = {t = 9.6, point = 0.2}}})
 	local boss = w.unit("boss", 500, 0, {name = "npc_dota_boss_x", big = true, ranged = true})

@@ -164,6 +164,7 @@ function parse(doc) {
   return out;
 }
 
+const honest = x => x.result==='win' && x.level && x.round<14 ? {...x,result:x.round ? 'loss' : 'unknown'} : x;
 const decisive = x => x.result==='win' || x.result==='loss';
 const better = (a,b) => !b || decisive(a)>decisive(b) || (decisive(a)===decisive(b) && a.at>=b.at);
 
@@ -197,7 +198,7 @@ function index(folder) {
     } catch { console.warn('Stats: unreadable report, will retry'); }
   }
   if (changed || saved.migrate || saved.seen.length !== files.length) save();
-  return [...games.values()].sort((a,b)=>a.at<b.at?1:-1).map(({id,...x})=>x);
+  return [...games.values()].sort((a,b)=>a.at<b.at?1:-1).map(({id,...x})=>honest(x));
 }
 
 function mount(folder) {

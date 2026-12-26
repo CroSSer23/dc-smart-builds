@@ -102,6 +102,11 @@ do
 	ui.mobility:ToolTip(__tipwrap(language_code == "ru"
 		and "Сложность 4+, малоподвижный герой: разрешает Blink и Wind Waker, если статистика DC Brain подтверждает пользу. Eul также с 10-го раунда (Урса с 6-го), второй Eul не берётся. Применяет их доджер. Выключено: Blink не покупается, а Eul и Wind Waker берутся, только если они есть в сборке"
 		or "Diff 4+, immobile hero: allows Blink and Wind Waker when DC Brain stats confirm them. Eul also from round 10 (Ursa from 6), never a second Eul. The dodger casts them. Off: no Blink, and Eul and Wind Waker only when they are in the build"))
+	ui.souvenir_focus = ab_menu:Find("Focus First Souvenir") or ab_menu:Switch("Focus First Souvenir", false, "\u{f06b}")
+	ui.souvenir_focus:ForceLocalization(language_code == "ru" and "Усиливать первый сувенир" or "Focus first souvenir")
+	ui.souvenir_focus:ToolTip(__tipwrap(language_code == "ru"
+		and "Когда сувенир уже есть, у торговца сувенирами берётся примочка для сувенира, а не новый сувенир. Фарм сувениров важнее."
+		or "Once a souvenir is held, the souvenir dealer gives an augment for it instead of another souvenir. Farm Souvenirs takes priority."))
 	ui.survivability = ab_menu:Find("Favor Survivability") or ab_menu:Switch("Favor Survivability", false, "\u{f004}")
 	ui.survivability:ForceLocalization(S.survivability)
 	ui.survivability:ToolTip(__tipwrap(S.survivability_tip))
@@ -196,8 +201,8 @@ do
 		ui.roll_payment = rolls:Find("Roll payment") or rolls:Combo("Roll payment", ru and {"Только бесплатно", "Платно только в финале", "Бесплатно и за золото"}
 			or {"Free only", "Paid only in final shop", "Free and paid"}, (ui.free_search:Get() or ui.no_paid_reroll:Get()) and 0 or 2)
 		ui.roll_payment:ForceLocalization(ru and "Способ обновления" or "Roll payment")
-		ui.roll_payment:ToolTip(__tipwrap(ru and "Бесплатные замены доступны во всех режимах. До 6 за раунд. В финале платные замены ограничены 25% начального баланса и 2 400 золота, но пока остаётся больше 4 000 золота, поиск продолжается (до 10 замен)."
-			or "All modes allow up to six free rolls each round. Final paid rolls are capped at 25% of opening gold and 2,400 gold, but the search goes on (up to 10 rolls) while over 4,000 gold is left."))
+		ui.roll_payment:ToolTip(__tipwrap(ru and "Бесплатные замены доступны во всех режимах. До 6 за раунд. В финале платные замены ограничены 25% начального баланса и 2 400 золота, но пока остаётся больше 2 000 золота, поиск продолжается (до 10 замен)."
+			or "All modes allow up to six free rolls each round. Final paid rolls are capped at 25% of opening gold and 2,400 gold, but the search goes on (up to 10 rolls) while over 2,000 gold is left."))
 		ui.roll_priority = rolls:Find("Roll priority") or rolls:Combo("Roll priority", ru and {"После всех покупок", "Сначала предметы сборки", "Сначала поиск основы"}
 			or {"After all purchases", "Build items first", "Search for core first"}, 1)
 		ui.roll_priority:ForceLocalization(ru and "Когда начинать поиск" or "When to start rolling")

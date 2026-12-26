@@ -212,6 +212,7 @@ local function finish_shopping(reason)
 		type(buyer.j_g0) == "number" and string.format("%.0f", buyer.j_g0) or "?", type(g_end) == "number" and string.format("%.0f", g_end) or "?",
 		math.floor(buyer.rerolls or 0), math.floor(buyer.free_rerolls or 0), nb, ns, table.concat(sk, " "),
 		st and tostring(st.empty_sockets or 0) or "?", math.floor(buyer.swaps or 0), extra)
+	summary = summary .. string.format(", mode %s, roll payment %s", tostring(ui.shop_mode and ui.shop_mode:Get()), tostring(ui.roll_payment and ui.roll_payment:Get()))
 	Log.Write("[Build] Итог лавки: " .. summary)
 	if sh and sh.jlog then pcall(sh.jlog, "j_shop", "round", tostring(sh.round_num or "?"), summary) end
 	buyer.j_g0 = nil

@@ -162,6 +162,8 @@ function tg.OnUpdateEx()
 		next_sync_t = 0
 		if in_game then
 			gc_party.clear_expected()
+		else
+			gc_party.regroup_until = t + 45
 		end
 	end
 	was_in_game = in_game
@@ -359,7 +361,8 @@ function tg.OnUpdateEx()
 				apply_auto_queue(resp.auto_queue == true, tonumber(resp.difficulty) or cur_diff)
 			end
 
-			if type(resp.kick_steam_ids) == "table" and #resp.kick_steam_ids > 0 then
+			local regroup = os.clock() < (gc_party.regroup_until or 0)
+			if not regroup and type(resp.kick_steam_ids) == "table" and #resp.kick_steam_ids > 0 then
 				for _, ksid in ipairs(resp.kick_steam_ids) do
 					if ksid and tostring(ksid) ~= "" then
 						gc_party.kick_member(ksid, "hub_in_game_kick")
@@ -367,7 +370,7 @@ function tg.OnUpdateEx()
 				end
 			end
 			if raw_act == "leave_party" then
-				leave_party()
+				if not regroup then leave_party() end
 			elseif raw_act == "invite_members" and type(resp.targets) == "table" then
 				for _, tgt in ipairs(resp.targets) do
 					if tgt.steam_id then

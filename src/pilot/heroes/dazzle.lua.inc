@@ -81,3 +81,31 @@ function hb.dazzle(hero, ctx, allow_fn)
 	return false
 end
 hb.SUPPORT.dazzle = hb.dazzle_aid
+function fight.nothl_save(hero, tag, push, allow_fn)
+	if not fight.nothl_on(hero) or not Entity.IsAlive(hero) then return false end
+	local s, t = fight.nothl, GameRules.GetGameTime()
+	if s.saved and t >= s.saved and t - s.saved < 0.6 then return true end
+	local low = Entity.GetHealth(hero) < 0.4 * Entity.GetMaxHealth(hero) and not hb.graved(hero)
+	if s.seen and not low then return false end
+	local name, player = NPC.GetUnitName(hero), Players.GetLocal()
+	if not player then return false end
+	local pid = Player.GetPlayerID(player)
+	for _, u in ipairs(fight.world()) do
+		if u ~= hero and NPC.GetUnitName(u) == name and Entity.IsAlive(u) and NPC.IsIllusion(u) and NPC.IsControllableByPlayer(u, pid) then
+			local ab = NPC.GetAbility(u, "dazzle_shallow_grave") or NPC.GetAbility(u, "dazzle_shallow_grave_dc")
+			local ok = ab ~= nil and Ability.GetLevel(ab) > 0 and not Ability.IsHidden(ab) and not NPC.IsStunned(u)
+				and Ability.IsCastable(ab, NPC.GetMana(u)) and (not allow_fn or allow_fn(ab) ~= false)
+			if not s.seen then
+				s.seen = true
+				log("reactive", "nothl_soul", "grave", tostring(ab ~= nil), "ready", tostring(ok))
+			end
+			if low and ok and Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET, hero, Vector(0, 0, 0), ab,
+				Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, u, false, false, push == true, true, tag) ~= false then
+				s.saved = t
+				log("reactive", "nothl_save", string.format("hp %.2f", Entity.GetHealth(hero) / Entity.GetMaxHealth(hero)))
+				return true
+			end
+		end
+	end
+	return false
+end

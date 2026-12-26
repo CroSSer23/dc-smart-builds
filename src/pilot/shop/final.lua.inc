@@ -62,7 +62,9 @@ function B.final_step(t, money, key)
 	for _, p in ipairs((shop.specials and shop.specials.scrolls) or {}) do
 		local cost = p.price or p.cost
 		local value = p.aug and p.aug.worth or 0
+		local sb = buyer.scroll_buys and buyer.scroll_buys[key(p)]
 		if p.index ~= nil and cost and cost > 0 and cost <= money and value > 0 and not p.is_curse and p.aug.fit ~= "bad" and not buyer.skip[key(p)]
+			and not (sb and (sb.n >= 2 or sb.price == cost))
 			and B.scroll_fits(p, shop.state) and (not best or value > score or (value == score and cost < best.cost)) then
 			p.cost = cost
 			best, score = p, value

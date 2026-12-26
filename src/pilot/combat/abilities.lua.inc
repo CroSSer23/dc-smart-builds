@@ -10,6 +10,9 @@ spot.boss_blocked_spells = {
 }
 
 function spot.block_boss_spell(name)
+	local hero = name:find("crystal_maiden_freezing_field", 1, true) and Heroes.GetLocal()
+	if hero and fight.has_scepter(hero) and fight.has_relic(hero, "arctic_coat")
+		and Entity.GetHealth(hero) >= 0.7 * Entity.GetMaxHealth(hero) then return false end
 	return spot.boss_blocked_spells[(name:gsub("_dc$", ""))] == true and not fight.brawl and not run.in_airlock
 		and (wants("DefeatBoss") or (spot.boss ~= nil and Entity.IsEntity(spot.boss) and Entity.IsAlive(spot.boss)
 			and spot.is_stage_boss(spot.boss)))
@@ -349,6 +352,7 @@ function ext.swing_order(hero, npc, t, point, units)
 	if pending and (type(pending) ~= "table" or (pending.free_window or 0) < face_time(hero, npc) + point + 0.05) then return false end
 	if units and run.cleave and not pending and t >= (shared.dodge_until or 0)
 		and fight.cast_tide(hero, npc, units, TAG, spell_user_enabled, point, false) then
+		if run.jl then run.jl("j_tide", 0.3, NPC.GetUnitName(npc) or "?", run.task or "") end
 		ext.swing_set(hero, npc, t, point)
 		return true, nil, false
 	end
@@ -411,6 +415,7 @@ function ext.tide_swing(hero, npc, t, point, units)
 	if pending and (type(pending) ~= "table" or (pending.free_window or 0) < face_time(hero, npc) + point + 0.05) then return false end
 	if not (run.cleave and not pending and t >= (shared.dodge_until or 0)
 		and fight.cast_tide(hero, npc, units, TAG, spell_user_enabled, point, true)) then return false end
+	if run.jl then run.jl("j_tide", 0.3, NPC.GetUnitName(npc) or "?", "early") end
 	ext.swing_set(hero, npc, t, point)
 	return true
 end

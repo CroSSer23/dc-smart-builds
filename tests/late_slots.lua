@@ -93,7 +93,7 @@ assert(not B.plan_allows(c, bkb, {}) and not B.spare_rank(c, bkb, {free = 2, mon
 buyer.active, buyer.visit_money, buyer.reroll_spent, buyer.rerolls = nil, 18734, 1966, 2
 final(true)
 assert(B.roll_enabled(1178, 16268), "last shop keeps searching while rich")
-assert(not B.roll_enabled(1178, 5000), "the old limit holds once gold runs low")
+assert(B.roll_enabled(1178, 5000) and not B.roll_enabled(1178, 3100), "the old limit holds once gold runs low")
 buyer.rerolls = 10
 assert(not B.roll_enabled(100, 16268), "ten rolls at most")
 buyer.rerolls = 2

@@ -474,6 +474,22 @@
 			return true
 		end
 	end
+	if ready and target and not evade and hp >= 0.50 and spot.point_hazard(hx, hy, t) < 0.45 and adjacent < limit * 1.55 and not target.decoy
+		and not (exit_rush or door_left or shield or is_tethered or boss_tgt or spot.active or run.survive_boss or run.minigame or fight.brawl
+			or run.guard_zone or shared.dc_dodger_pending or shared.dc_spotlight_active or NPC.IsStunned(hero))
+		and t >= (shared.dodge_until or 0) and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED)
+		and fight.dist(hx, hy, target.x, target.y) <= range + (target.hull or 24) - 10
+		and point + face_time(hero, target.npc) <= 0.45 and clear_line(pos, Vector(target.x, target.y, pos.z))
+		and ext.dodger_allows(hero, ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc) ~= false then
+		local hit = run.cleave and hp >= 0.55 and fight.cleave_score(fight.tide_cone(hero, point), units, target, hx, hy) >= 14
+			and ext.tide_swing(hero, target.npc, t, point, units)
+		if not hit and (target.hits_to_kill or 9) <= 1 then hit = ext.swing_order(hero, target.npc, t, point, units) == true end
+		if hit then
+			set_task(goal and "to_exit" or "fight")
+			run.spot, run.mv = nil, nil
+			return true
+		end
+	end
 	if trapped then run.flee_lock = nil end
 	local lk = run.flee_lock
 	if lk then

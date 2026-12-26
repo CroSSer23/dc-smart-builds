@@ -291,7 +291,7 @@ function B.roll_enabled(cost, money)
 	if money - cost < ui.roll_reserve:Get() then return false, "reserve" end
 	local start = buyer.visit_money or money
 	local budget = final and math.min(2400, math.floor(start * 0.25)) or math.max(500, start * 0.14)
-	local rich = final and money - cost >= 4000
+	local rich = final and money - cost >= 2000
 	if ((buyer.reroll_spent or 0) + cost > budget and not rich) or (final and (buyer.rerolls or 0) >= (rich and 10 or 6)) then return false, "budget" end
 	return true
 end
