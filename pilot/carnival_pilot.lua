@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.5.9"
+local DC_VERSION = "1.5.10"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -9,6 +9,8 @@ local Config = (function()
 	if not (rs and ri and ws and wi) and Log and Log.Write then
 		Log.Write("[CarnivalPilot] Config API missing, settings kept in memory")
 	end
+	if not (rs and ws) then rs, ws = nil, nil end
+	if not (ri and wi) then ri, wi = nil, nil end
 	return {
 		ReadString = rs or function(s, n, d)
 			local v = mem[slot(s, n)]
@@ -325,14 +327,24 @@ local ok_lang, language_name = pcall(function()
 end)
 local ru = ok_lang and type(language_name) == "string" and language_name:match("%a+") == "ru"
 
+local page_ru = ru
+pcall(function()
+	local saved = Config.ReadString("dc_menu", "page_lang", "")
+	if saved == "ru" or saved == "en" then
+		page_ru = saved == "ru"
+	elseif ok_lang and type(language_name) == "string" then
+		Config.WriteString("dc_menu", "page_lang", ru and "ru" or "en")
+	end
+end)
+
 local M = {
-	main = ru and "Главная" or "Autoplay",
-	fight = ru and "Бой" or "Fight",
-	shop = ru and "Лавка" or "Shop",
-	pick = ru and "Лобби" or "Lobby",
-	service = ru and "Выход и сервис" or "Leave & Service",
-	goals = ru and "Цели" or "Goals",
-	memory = ru and "Память и статистика" or "Memory & Stats",
+	main = page_ru and "Главная" or "Autoplay",
+	fight = page_ru and "Бой" or "Fight",
+	shop = page_ru and "Лавка" or "Shop",
+	pick = page_ru and "Лобби" or "Lobby",
+	service = page_ru and "Выход и сервис" or "Leave & Service",
+	goals = page_ru and "Цели" or "Goals",
+	memory = page_ru and "Память и статистика" or "Memory & Stats",
 	is_ru = ru,
 	folds = {},
 	moved = {},
@@ -444,6 +456,16 @@ function shared.hero_spell(hero, name, deep)
 	end
 	spell_memo[name] = {hero = hero, ab = found, until_t = t + 2}
 	return found
+end
+local CYR = {[0xA5] = 0x490, [0xA8] = 0x401, [0xAA] = 0x404, [0xAF] = 0x407, [0xB2] = 0x406, [0xB3] = 0x456,
+	[0xB4] = 0x491, [0xB8] = 0x451, [0xBA] = 0x454, [0xBF] = 0x457}
+function shared.utf8(s)
+	if utf8.len(s) then return s end
+	return (s:gsub("[\128-\255]", function(c)
+		local b = c:byte()
+		local code = b >= 0xC0 and b + 0x350 or CYR[b]
+		return code and utf8.char(code) or ""
+	end))
 end
 function shared.hash32(s)
 	local byte, h, n, i = string.byte, 2166136261, #s, 1
@@ -578,7 +600,7 @@ function net.send(name, fields)
 end
 
 function net.parse(msg)
-	if msg.message_id ~= 148 then return nil end
+	if msg.message_id ~= 148 or not msg.msg_object then return nil end
 	local js = protobuf.decodeToJSONfromObject(msg.msg_object)
 	local name = js:match('"event_name":%s*"([^"]*)"')
 	if not name then return nil end
@@ -9397,12 +9419,20 @@ fight.COMBO_DEBUFFS = {
 	"radiant_bind", "cosmic_horrors",
 }
 
+local function live_spells(c, idx, tc)
+	if not c or c.idx ~= idx or tc >= c.until_t then return false end
+	for _, ab in ipairs(c.out) do
+		if not fight.is_ab(ab) then return false end
+	end
+	return true
+end
+
 function fight.combo_order(hero)
 
 	local idx = Entity.GetIndex(hero)
 	local tc = os.clock()
 	local c = fight._combo_order
-	if c and c.idx == idx and tc < c.until_t then return c.out end
+	if live_spells(c, idx, tc) then return c.out end
 	local raw = fight.hero_spells(hero)
 	local scored = {}
 	for i, ab in ipairs(raw) do
@@ -9445,7 +9475,7 @@ function fight.hero_spells(hero)
 	local idx = Entity.GetIndex(hero)
 	local tc = os.clock()
 	local c = fight._hspells
-	if c and c.idx == idx and tc < c.until_t then return c.out end
+	if live_spells(c, idx, tc) then return c.out end
 	local out = {}
 	for i = 0, 23 do
 		local ab = NPC.GetAbilityByIndex(hero, i)
@@ -33980,8 +34010,9 @@ local function log(...)
 				local buf = {}
 				for i = from, ring.n do buf[#buf + 1] = ring[(i - 1) % 2000 + 1] end
 				buf[#buf + 1] = ""
-				fh:write(table.concat(buf, "\n"))
-				fh:close()
+				local wrote, werr = fh:write(table.concat(buf, "\n"))
+				local closed, cerr = fh:close()
+				if not (wrote and closed) then error(werr or cerr or "disk", 0) end
 				ring.flushed = ring.n
 			end
 			end)
@@ -36110,6 +36141,8 @@ local function on_event(name, data)
 			if run.sready_reset then run.sready_reset(run.encounter or "") end
 		end
 		plates.clear_nav_cache()
+	elseif name == "ui_notification" and data.notification_type == 19 then
+		run.holdout_go_at = now()
 	elseif name == "ui_notification" and data.notification_type == 18 then
 		run.mbox_picking = false
 		if run.mbox_on_notif then run.mbox_on_notif() end
@@ -53803,7 +53836,7 @@ function plates.exit_bend(owner, pos, goal, t)
 	r.seen, r.pos = t, pos
 	if r.native_order then
 		local d = (goal - pos):Length2D()
-		if d <= 650 then owner.bend = nil return end
+		if d <= (owner == run.hold and 440 or 650) then owner.bend = nil return end
 		if (pos - r.mark):Length2D() > 60 then r.last, r.mark = t, pos end
 		if t - r.last > 1.05 then
 			owner.bend, owner.retry_bend = nil, t + 1.4
@@ -54536,10 +54569,14 @@ local function stage_step(hero)
 	end
 	local bonus_done_early = run.brawl_done or side.brawl_done or side.mbox_done or side.cannon_done or side.globe_done or side.uni_done or side.rope_done
 	local holdout_wait = NPC.HasModifier(hero, "modifier_dark_carnival_holdout_waiting")
-	local holdout_wave_live = (run.objectives.StandOnPressurePlate == true)
+	local plate_hold = run.objectives.StandOnPressurePlate == true and NPC.HasModifier(hero, PLATE)
+		and run.encounter == "combat_13_holdout_stadium" and now() - (run.stage_start_at or now()) < 20
+		and not (run.holdout_go_at and run.holdout_go_at >= (run.stage_start_at or now()) and run.holdout_go_at <= now())
+		and #fight.enemies(hero, pos, 900) == 0
+	local holdout_wave_live = (not plate_hold) and (run.objectives.StandOnPressurePlate == true)
 		and (wants("Survive") or (phase_left() ~= nil) or (#fight.enemies(hero, pos, 2800) > 0))
 	local on_stage_plate = (not holdout_wave_live)
-		and (wants("StandOnPressurePlate") or (holdout_wait and NPC.HasModifier(hero, PLATE))
+		and (plate_hold or wants("StandOnPressurePlate") or (holdout_wait and NPC.HasModifier(hero, PLATE))
 			or (run.objectives.StandOnPressurePlate == true and NPC.HasModifier(hero, PLATE) and not wants("Survive") and phase_left() == nil))
 	if ui.objectives:Get() and on_stage_plate and not backstage_open() and not bonus_done_early then
 		local near_e = ui.fight:Get() and fight.enemies(hero, pos, 600) or {}
@@ -55178,7 +55215,9 @@ local function stage_step(hero)
 				set_task("to_exit")
 				return true
 			end
-			local follow_bend = bend and not free_wave and eff_d > 600 and left <= travel + buf + 4
+			local leaving = run.hold and run.hold.leaving
+			local follow_bend = bend and not free_wave and eff_d > (leaving and 430 or 600) and left <= travel + buf + (leaving and 10 or 4)
+			if run.hold then run.hold.leaving = follow_bend or nil end
 			if bend and not follow_bend then run.hold.bend = nil end
 			if ui.fight:Get() and cw >= 4 and eff_d > 600
 				and ((not free_wave and (flood or left <= travel + buf + 4)) or (retreat_hint and hp_now < 0.43))
@@ -58750,6 +58789,7 @@ local function collection_order(names, mode)
 	end
 	table.sort(rank, function(a, b)
 		if (a.goals > 0) ~= (b.goals > 0) then return a.goals > 0 end
+		if (a.unique > 0) ~= (b.unique > 0) then return a.unique > 0 end
 		if a.age ~= b.age then return a.age > b.age end
 		if a.goals ~= b.goals then return a.goals > b.goals end
 		if a.score ~= b.score then return a.score > b.score end
@@ -58847,15 +58887,14 @@ end
 local function souvenir_wait()
 	if pick_mode() ~= 4 or ACH.gc_synced then return end
 	if now() - (pick.select_started or 0) < 4 then return S.pool.sv_sync end
-	if not next(ACH.souvenirs or {}) then return S.pool.sv_nodata end
+	if now() - (pick.select_started or 0) <= 15 and not next(ACH.souvenirs or {}) then return S.pool.sv_nodata end
 end
 
 local function remember_selection(hero)
 	if not (hero and HEROES[hero]) then return end
-	pick.last_picked = hero
 	local mode = pick_mode()
 	local recent = ACH.collection_recent or {}
-	if mode < 4 or mode > 6 or recent[1] == hero then return end
+	if mode < 3 or mode > 6 or recent[1] == hero then return end
 	local fresh = {hero}
 	for _, h in ipairs(recent) do
 		if h ~= hero and HEROES[h] and #fresh < 31 then fresh[#fresh + 1] = h end
@@ -59276,15 +59315,19 @@ local function rotated_order(order)
 	local signature = table.concat(order, ",")
 	if pick.rot_order and pick.rot_signature == signature then return pick.rot_order end
 	pick.rot_signature = signature
-	local fresh, last_h = {}, nil
-	for _, nm in ipairs(order) do
-		if nm == pick.last_picked then last_h = nm else fresh[#fresh + 1] = nm end
-	end
+	local fresh, ages, rank = {}, {}, {}
+	for i, nm in ipairs(ACH.collection_recent or {}) do ages[nm] = i end
+	for i, nm in ipairs(order) do fresh[i] = nm end
 	for i = #fresh, 2, -1 do
 		local j = math.random(1, i)
 		fresh[i], fresh[j] = fresh[j], fresh[i]
 	end
-	if last_h then fresh[#fresh + 1] = last_h end
+	for i, nm in ipairs(fresh) do rank[nm] = i end
+	table.sort(fresh, function(a, b)
+		local x, y = ages[a] or 32, ages[b] or 32
+		if x ~= y then return x > y end
+		return rank[a] < rank[b]
+	end)
 	pick.rot_order = fresh
 	return fresh
 end
@@ -59451,14 +59494,14 @@ local function try_pick()
 			end
 		end
 	end
-	if d5 and now() - (pick.select_started or 0) > 15 and gc.pending ~= MSG.unlock_reply then
-		for _, name in ipairs((mode == 7 and #(checked_all or {}) == 0) and ORDER or checked_all or {}) do
+	if (d5 or mode == 4) and now() - (pick.select_started or 0) > 15 and gc.pending ~= MSG.unlock_reply then
+		for _, name in ipairs(mode == 4 and rotated_order(ORDER) or (mode == 7 and #(checked_all or {}) == 0) and ORDER or checked_all or {}) do
 			local hid = hero_id(name)
 			if not pick.tried[name] and not (hid > 0 and taken[hid]) and is_unlocked(name) then
 				pool_status(nil)
 				pick.current, pick.since = name, now()
 				gc.saved = false
-				Log.Write(string.format("[DCAutoplay] Авто-пик героя: %s (slot=%d/%d, mode=%s, нет доступных непройденных на 5+ — берём из списка)", name, slot, team_sz, mode_tag))
+				Log.Write(string.format("[DCAutoplay] Авто-пик героя: %s (slot=%d/%d, mode=%s, нет доступных целей — берём из списка)", name, slot, team_sz, mode_tag))
 				pcall(Engine.ExecuteCommand, "dota_select_hero npc_dota_hero_" .. name)
 				return
 			end
@@ -60297,8 +60340,8 @@ do
 	ui.shop_mode:Icon("\u{f07a}")
 	ui.shop_mode:ForceLocalization(language_code == "ru" and "Режим покупок" or "Purchase mode")
 	ui.shop_mode:ToolTip(__tipwrap(language_code == "ru"
-		and "Текущий: как раньше. Строго по сборке: только предметы сборки и их части, сапоги, сердца, свитки и реликвии. Адаптивный: учитывает прошлый бой (урон, дальность, ману, разовые удары), доход между лавками, план из шести целей и копит на следующую. Выживание и Урон: то же с уклоном в защиту или урон. Коллекция: то же плюс приоритет реликвий для достижений"
-		or "Current: as before. Strict build: only build items and their parts, boots, hearts, scrolls and relics. Adaptive: reads the last fight (damage, reach, mana, burst hits), income between shops and a six-target plan, and saves for the next target. Survival and Damage: same with a defense or damage tilt. Collection: same plus priority for achievement relics"))
+		and "Текущий: как раньше. Строго по сборке: только предметы сборки и их части, сапоги, сердца, свитки и реликвии, а в последней лавке на лишнее золото и другие сильные предметы. Адаптивный: учитывает прошлый бой (урон, дальность, ману, разовые удары), доход между лавками, план из шести целей и копит на следующую. Выживание и Урон: то же с уклоном в защиту или урон. Коллекция: то же плюс приоритет реликвий для достижений"
+		or "Current: as before. Strict build: only build items and their parts, boots, hearts, scrolls and relics, plus other strong items for spare gold in the last shop. Adaptive: reads the last fight (damage, reach, mana, burst hits), income between shops and a six-target plan, and saves for the next target. Survival and Damage: same with a defense or damage tilt. Collection: same plus priority for achievement relics"))
 	ui.next_boss = ab_menu:Find("Next Boss") or ab_menu:Combo("Next Boss", language_code == "ru" and {"Авто", "Гуль", "Тайдхантер", "Пагна", "Свен", "Морфлинг", "Лич", "Кольяччи", "Аганим"} or {"Auto", "Lifestealer", "Tidehunter", "Pugna", "Sven", "Morphling", "Lich", "Cogliacci", "Aghanim"}, 0)
 	ui.next_boss:Icon("\u{f54c}")
 	ui.next_boss:ForceLocalization(language_code == "ru" and "Следующий босс" or "Next boss")
@@ -65734,7 +65777,14 @@ do
 			pcall(function()
 				local h = Entity.GetField(gm_ent, "m_hAffixManager")
 				local mgr = resolve_handle(h, handle_index(h))
-				if not mgr then return end
+				if not mgr then
+					local sig = type(h) .. " " .. tostring(h)
+					if B.affix_mgr_sig ~= sig then
+						B.affix_mgr_sig = sig
+						Log.Write("[Build] Affix manager unavailable: " .. sig)
+					end
+					return
+				end
 				local rows = type(mgr) == "table" and mgr.m_vecItemState or Entity.GetField(mgr, "m_vecItemState")
 				if not B.affix_rows_logged then
 					B.affix_rows_logged = true
@@ -67969,7 +68019,7 @@ function B.plan_six(c, state, options, money)
 	if on_route then
 		p.sustain_pair = B.route_sustain(build_plan.bp_route)
 		if p.flexible then B.route_meta(state, p, build_plan.bp_route) end
-		if p.flexible and not strict then p.spare = B.spare_items(rule, flex, c.attack, B.owned_boot_branch(state.counts)) end
+		if p.flexible and (not strict or c.round >= 13) then p.spare = B.spare_items(rule, flex, c.attack, B.owned_boot_branch(state.counts)) end
 	end
 	local boot_branch = B.owned_boot_branch(state.counts)
 	local pool, by = {}, {}
@@ -68187,11 +68237,11 @@ function B.strategy_veto(o, c, state)
 		and eq.cores > 0 and eq.damage and (eq.speed or c.dmg >= 145))
 	local open_core = id == "item_satanic" and c.attack and c.round >= 12 and not c.gem and not eq.drain and (state.free or 0) > 0
 		and c.six and c.six.core and c.six.core[id]
-	if (id == "item_satanic" or id == "item_lifesteal") and not upgrade and not open_core then
+	if (id == "item_satanic" or id == "item_lifesteal") and not upgrade and not open_core and not B.wanted(id) then
 		if not B.strat_can_drain(c, physical) then return "sustain" end
 		if eq.drain and not c.hurt and not o.is_upgrade then return "covered" end
 	end
-	if c.phase ~= "final" and not upgrade and not open_core then
+	if c.phase ~= "final" and not upgrade and not open_core and not B.wanted(id) then
 		if id == "item_satanic" then
 			local hits = c.uptime == nil or c.uptime >= 0.20
 			local ready = physical and hits and (eq.damage or c.dmg >= 145) and (eq.speed or c.aps >= 1.35)
@@ -72697,7 +72747,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 						pri = 4200 - oc
 					elseif swapping_for_relic and slot >= 6 and filled == 0 then
 						pri = 3600 - oc
-					elseif (is_raw or is_junk) and oc <= 1400 and filled == 1 and money >= 9000 and new_c >= oc + 3000 then
+					elseif (is_raw or is_junk) and oc <= 1400 and filled == 1 and (money >= 9000 or final_s and (max_rar_by_slot[slot] or 99) < 3) and new_c >= oc + 3000 then
 						pri = 3000 - oc
 					elseif endgame_swap and oc <= 3400 and filled <= 1 and (best_card.mult or 0) >= 1.12 and new_c >= oc + 1600 then
 						pri = 2600 - filled * 500 - oc
@@ -74920,7 +74970,7 @@ function B.remember_pin(slot, observed)
 end
 
 function B.keep_pin(o)
-	return o.pinned and o.manual_pin and ui.manual_pin:Get() or false
+	return o.pinned and o.manual_pin and ui.manual_pin:Get() and not B.excluded(o.item) or false
 end
 
 function B.manual_choice(money, final_s)
@@ -77785,7 +77835,7 @@ end
 
 local function send()
 	if st.busy then return status(S.wait) end
-	local comment = (ui.comment:Get() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local comment = shared.utf8(ui.comment:Get() or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	if comment == "" then return status(S.empty) end
 	if os.clock() - st.last < 20 then return status(S.wait) end
 	local request = {}
@@ -77877,7 +77927,7 @@ local function add(record, line, tries)
 	local id = tostring(tonumber(record.started) or 0) .. "/" .. hero:sub(15)
 	local mid = record.match_id
 	if type(mid) == "string" and #mid <= 40 and mid:match("^[%w_]+$") then id = id .. "/" .. mid end
-	local rep = {id=id, hero=hero, line=line, restored=tries~=nil, tries=tries or 0, ver=type(record.version)=="string" and record.version or nil}
+	local rep = {id=id, hero=hero, line=line, restored=tries~=nil, crash=record.result=="crash", tries=tries or 0, ver=type(record.version)=="string" and record.version or nil}
 	if not ui.auto:Get() then
 		note("SKIP_AUTO_OFF", rep, nil, ru and "отключён" or "disabled")
 		return
@@ -77940,7 +77990,7 @@ local function send_auto(rep)
 	local ok, sent = pcall(function()
 		if not rep.body then
 			local runs, log_text = rep.line, ""
-			if not rep.restored and not rep.compact then
+			if (rep.crash or not rep.restored) and not rep.compact then
 				local ok_r, history = pcall(read_runs)
 				if ok_r and history then
 					local h = history:gsub("[\r\n]+$", "")
@@ -79295,7 +79345,7 @@ local stats = __require("assets.dc_stats")
 local json = __require("assets.JSON")
 local menu = __require("assets.dc_menu")
 local memory = shared.run_memory
-local ru = menu.main == "Главная"
+local ru = menu.is_ru
 local group = menu.group(menu.service, "Run History")
 group:ForceLocalization(ru and "Забеги Self-Play" or "Self-Play runs")
 local enabled = group:Find("Local Run History") or group:Switch("Local Run History", true)
@@ -79348,12 +79398,25 @@ local function cfg_pack(shown)
 	for i, line in ipairs(lines) do lines[i] = table.concat(line, "; ") end
 	return lines
 end
+local function cfg_slice(text)
+	local out = {}
+	for _, head in ipairs({'\n    "Miscellaneous/Other/Dark Carnival/', '\n    "General/Main/Dodger/Main/General/Enable"'}) do
+		local at = text:find(head, 1, true)
+		while at do
+			local stop = text:find('\n    "', at + 1, true) or text:find("\n}", at + 1, true)
+			if not stop then return text end
+			out[#out + 1] = text:sub(at, stop - 1):gsub(",%s*$", "")
+			at = text:find(head, stop, true)
+		end
+	end
+	return #out > 0 and "{" .. table.concat(out, ",") .. "}" or text
+end
 local function cfg_print()
 	local v = {id = "none", n = 0}
 	local ok_l, label = pcall(cfg_label.Get, cfg_label)
 	if ok_l and type(label) == "string" and label:match("%S") then
 		label = label:gsub("^%s+", ""):gsub("%s+$", "")
-		if not utf8.len(label) then label = label:gsub("[\128-\255]", "") end
+		label = shared.utf8(label)
 		v.name = label:sub(1, (utf8.offset(label, 41) or #label + 1) - 1)
 	end
 	local ok_f, f = pcall(io.open, Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\gui.json", "rb")
@@ -79361,7 +79424,7 @@ local function cfg_print()
 	local text = f:read("a") or ""
 	f:close()
 	if text ~= cfg_text then
-		local parts, shown, ok_d, all = {}, {}, pcall(json.decode, json, text)
+		local parts, shown, ok_d, all = {}, {}, pcall(json.decode, json, cfg_slice(text))
 		local live = {}
 		for _, k in ipairs({"main", "fight", "shop", "pick", "service", "goals"}) do
 			if menu[k] then live[menu[k]] = true end
@@ -84211,7 +84274,7 @@ local function fail(want, why, detail)
 		plan_retry(STALE_RETRY)
 		return
 	end
-	if why == "err_file" then st.tries[want] = (st.tries[want] or 0) + 1 end
+	if why == "err_file" or why == "err_write" then st.tries[want] = (st.tries[want] or 0) + 1 end
 	st.st, st.err = "error", why == "stale" and "err_file" or why
 	Log.Write(string.format("[CarnivalPilot] update %s failed: %s %s", want, why, tostring(detail or "")))
 	plan_retry()
@@ -84219,25 +84282,15 @@ end
 
 local function write(want, path, body)
 	local old = read(path)
-	if old and not save(path .. ".backup", old) then
-		st.tries[want] = (st.tries[want] or 0) + 1
-		st.st, st.err = "error", "err_write"
-		return
-	end
+	if old and not save(path .. ".backup", old) then return fail(want, "err_write", "backup") end
 	local tmp = path .. ".tmp"
-	if not save(tmp, body) then
-		st.tries[want] = (st.tries[want] or 0) + 1
-		st.st, st.err = "error", "err_write"
-		return
-	end
+	if not save(tmp, body) then return fail(want, "err_write", "tmp") end
 	pcall(os.remove, path)
 	local okr, moved = pcall(os.rename, tmp, path)
 	if not okr or not moved then
 		if not save(path, body) then
 			if old then save(path, old) end
-			st.tries[want] = (st.tries[want] or 0) + 1
-			st.st, st.err = "error", "err_write"
-			return
+			return fail(want, "err_write", "script")
 		end
 		pcall(os.remove, tmp)
 	end
@@ -84457,7 +84510,7 @@ for name in pairs(__names) do
 			end
 			if not ok then
 				local msg = tostring(r)
-				if msg ~= __err_msg[key] and t0 >= (__err_at[key] or 0) then
+				if t0 >= (__err_at[key] or 0) + (msg == __err_msg[key] and 55 or 0) then
 					__err_msg[key], __err_at[key] = msg, t0 + 5
 					Log.Write("[CarnivalPilot " .. DC_VERSION .. "] Error in " .. key .. ": " .. msg)
 				end
