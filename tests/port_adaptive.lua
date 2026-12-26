@@ -55,6 +55,7 @@ B.all_parts = function() return {} end
 B.paid_toward = function() return 0 end
 B.wanted_list = function() return {"item_banned"} end
 B.excluded = function(id) return id=="item_banned" end
+B.wanted = no
 B.is_raw_component = function(id) return id=="item_gloves" end
 B.item_cost = function(id) return data[id].c end
 B.path_step = function() end

@@ -198,6 +198,8 @@ local function on_event(name, data)
 			if run.sready_reset then run.sready_reset(run.encounter or "") end
 		end
 		plates.clear_nav_cache()
+	elseif name == "ui_notification" and data.notification_type == 19 then
+		run.holdout_go_at = now()
 	elseif name == "ui_notification" and data.notification_type == 18 then
 		run.mbox_picking = false
 		if run.mbox_on_notif then run.mbox_on_notif() end

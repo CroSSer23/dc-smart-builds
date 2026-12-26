@@ -160,14 +160,14 @@ local function try_pick()
 			end
 		end
 	end
-	if d5 and now() - (pick.select_started or 0) > 15 and gc.pending ~= MSG.unlock_reply then
-		for _, name in ipairs((mode == 7 and #(checked_all or {}) == 0) and ORDER or checked_all or {}) do
+	if (d5 or mode == 4) and now() - (pick.select_started or 0) > 15 and gc.pending ~= MSG.unlock_reply then
+		for _, name in ipairs(mode == 4 and rotated_order(ORDER) or (mode == 7 and #(checked_all or {}) == 0) and ORDER or checked_all or {}) do
 			local hid = hero_id(name)
 			if not pick.tried[name] and not (hid > 0 and taken[hid]) and is_unlocked(name) then
 				pool_status(nil)
 				pick.current, pick.since = name, now()
 				gc.saved = false
-				Log.Write(string.format("[DCAutoplay] Авто-пик героя: %s (slot=%d/%d, mode=%s, нет доступных непройденных на 5+ — берём из списка)", name, slot, team_sz, mode_tag))
+				Log.Write(string.format("[DCAutoplay] Авто-пик героя: %s (slot=%d/%d, mode=%s, нет доступных целей — берём из списка)", name, slot, team_sz, mode_tag))
 				pcall(Engine.ExecuteCommand, "dota_select_hero npc_dota_hero_" .. name)
 				return
 			end

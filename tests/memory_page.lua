@@ -661,7 +661,7 @@ check("page never writes to the journal or another script section", function()
 	local s = world({memory = sample()})
 	s.click("Forget All")
 	s.click("Forget All")
-	for k in pairs(s.cfg) do assert(k:find("^dc_pilot/quick_start") or k == "dc_menu/hearts", "wrote " .. k) end
+	for k in pairs(s.cfg) do assert(k:find("^dc_pilot/quick_start") or k == "dc_menu/hearts" or k == "dc_menu/page_lang", "wrote " .. k) end
 	local body = module_src("memory_page")
 	assert(not body:find("io.", 1, true) and not body:find("enable:Set(true)", 1, true), "file access or autoplay start in the page")
 end)

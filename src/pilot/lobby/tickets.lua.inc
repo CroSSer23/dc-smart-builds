@@ -63,15 +63,14 @@ end
 local function souvenir_wait()
 	if pick_mode() ~= 4 or ACH.gc_synced then return end
 	if now() - (pick.select_started or 0) < 4 then return S.pool.sv_sync end
-	if not next(ACH.souvenirs or {}) then return S.pool.sv_nodata end
+	if now() - (pick.select_started or 0) <= 15 and not next(ACH.souvenirs or {}) then return S.pool.sv_nodata end
 end
 
 local function remember_selection(hero)
 	if not (hero and HEROES[hero]) then return end
-	pick.last_picked = hero
 	local mode = pick_mode()
 	local recent = ACH.collection_recent or {}
-	if mode < 4 or mode > 6 or recent[1] == hero then return end
+	if mode < 3 or mode > 6 or recent[1] == hero then return end
 	local fresh = {hero}
 	for _, h in ipairs(recent) do
 		if h ~= hero and HEROES[h] and #fresh < 31 then fresh[#fresh + 1] = h end

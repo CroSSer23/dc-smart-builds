@@ -123,6 +123,11 @@ b.OnFrame()
 assert(#requests[9].body < #requests[8].body)
 requests[9].cb({code=200})
 assert(logs[#logs]:find("SENT"))
+assert(not requests[3].body:find("unit",1,true))
+shared.enqueue_report({hero="npc_dota_hero_mars",result="crash",round=3,started=6,deaths={}},'{"hero":"npc_dota_hero_mars","started":6,"result":"crash","round":3,"deaths":[]}',0)
+now=340
+b.OnFrame()
+assert(#requests==10 and requests[10].body:find('"state":"restored"',1,true) and requests[10].body:find("unit",1,true))
 '''
  lua.execute(test)
  print(v.__name__, 'queue, dual tick, 429, backoff, stale response, 200, restart, timeout, refused, false, 413, 500, opt-out, key, record_version: OK')

@@ -187,7 +187,14 @@ do
 			pcall(function()
 				local h = Entity.GetField(gm_ent, "m_hAffixManager")
 				local mgr = resolve_handle(h, handle_index(h))
-				if not mgr then return end
+				if not mgr then
+					local sig = type(h) .. " " .. tostring(h)
+					if B.affix_mgr_sig ~= sig then
+						B.affix_mgr_sig = sig
+						Log.Write("[Build] Affix manager unavailable: " .. sig)
+					end
+					return
+				end
 				local rows = type(mgr) == "table" and mgr.m_vecItemState or Entity.GetField(mgr, "m_vecItemState")
 				if not B.affix_rows_logged then
 					B.affix_rows_logged = true

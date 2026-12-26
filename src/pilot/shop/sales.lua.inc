@@ -187,7 +187,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 						pri = 4200 - oc
 					elseif swapping_for_relic and slot >= 6 and filled == 0 then
 						pri = 3600 - oc
-					elseif (is_raw or is_junk) and oc <= 1400 and filled == 1 and money >= 9000 and new_c >= oc + 3000 then
+					elseif (is_raw or is_junk) and oc <= 1400 and filled == 1 and (money >= 9000 or final_s and (max_rar_by_slot[slot] or 99) < 3) and new_c >= oc + 3000 then
 						pri = 3000 - oc
 					elseif endgame_swap and oc <= 3400 and filled <= 1 and (best_card.mult or 0) >= 1.12 and new_c >= oc + 1600 then
 						pri = 2600 - filled * 500 - oc

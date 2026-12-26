@@ -113,7 +113,7 @@ check("item 4: manual pins are kept and saved for, bot pins are not", function()
 	local manual = true
 	local ui = {manual_pin = {Get = function() return manual end}}
 	local shop = {offers = {}, counts = {}, state = {}}
-	local B = {NEVER_BUY = {}, purchase_block = no, count_owned = zero, all_parts_buyable = yes, slots_can_fit = yes,
+	local B = {NEVER_BUY = {}, excluded = no, purchase_block = no, count_owned = zero, all_parts_buyable = yes, slots_can_fit = yes,
 		card_part_counts = zero, effective_owned_parts = zero, owned_pair_upgrade = none, cap_allows = yes}
 	local env = {B = B, ui = ui, shop = shop, buyer = {skip = {}}, pick_key = function(o) return o.item .. ":" .. o.slot end}
 	fragment("function B.keep_pin(o)", "function B.pinned_start(", env)

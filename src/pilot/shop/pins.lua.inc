@@ -19,7 +19,7 @@ function B.remember_pin(slot, observed)
 end
 
 function B.keep_pin(o)
-	return o.pinned and o.manual_pin and ui.manual_pin:Get() or false
+	return o.pinned and o.manual_pin and ui.manual_pin:Get() and not B.excluded(o.item) or false
 end
 
 function B.manual_choice(money, final_s)

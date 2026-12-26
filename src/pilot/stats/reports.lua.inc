@@ -225,7 +225,7 @@ local function add(record, line, tries)
 	local id = tostring(tonumber(record.started) or 0) .. "/" .. hero:sub(15)
 	local mid = record.match_id
 	if type(mid) == "string" and #mid <= 40 and mid:match("^[%w_]+$") then id = id .. "/" .. mid end
-	local rep = {id=id, hero=hero, line=line, restored=tries~=nil, tries=tries or 0, ver=type(record.version)=="string" and record.version or nil}
+	local rep = {id=id, hero=hero, line=line, restored=tries~=nil, crash=record.result=="crash", tries=tries or 0, ver=type(record.version)=="string" and record.version or nil}
 	if not ui.auto:Get() then
 		note("SKIP_AUTO_OFF", rep, nil, ru and "отключён" or "disabled")
 		return
@@ -288,7 +288,7 @@ local function send_auto(rep)
 	local ok, sent = pcall(function()
 		if not rep.body then
 			local runs, log_text = rep.line, ""
-			if not rep.restored and not rep.compact then
+			if (rep.crash or not rep.restored) and not rep.compact then
 				local ok_r, history = pcall(read_runs)
 				if ok_r and history then
 					local h = history:gsub("[\r\n]+$", "")

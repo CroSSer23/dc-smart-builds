@@ -5,7 +5,7 @@ local stats = __require("assets.dc_stats")
 local json = __require("assets.JSON")
 local menu = __require("assets.dc_menu")
 local memory = shared.run_memory
-local ru = menu.main == "Главная"
+local ru = menu.is_ru
 local group = menu.group(menu.service, "Run History")
 group:ForceLocalization(ru and "Забеги Self-Play" or "Self-Play runs")
 local enabled = group:Find("Local Run History") or group:Switch("Local Run History", true)
@@ -58,6 +58,19 @@ local function cfg_pack(shown)
 	for i, line in ipairs(lines) do lines[i] = table.concat(line, "; ") end
 	return lines
 end
+local function cfg_slice(text)
+	local out = {}
+	for _, head in ipairs({'\n    "Miscellaneous/Other/Dark Carnival/', '\n    "General/Main/Dodger/Main/General/Enable"'}) do
+		local at = text:find(head, 1, true)
+		while at do
+			local stop = text:find('\n    "', at + 1, true) or text:find("\n}", at + 1, true)
+			if not stop then return text end
+			out[#out + 1] = text:sub(at, stop - 1):gsub(",%s*$", "")
+			at = text:find(head, stop, true)
+		end
+	end
+	return #out > 0 and "{" .. table.concat(out, ",") .. "}" or text
+end
 local function cfg_print()
 	local v = {id = "none", n = 0}
 	local ok_l, label = pcall(cfg_label.Get, cfg_label)
@@ -71,7 +84,7 @@ local function cfg_print()
 	local text = f:read("a") or ""
 	f:close()
 	if text ~= cfg_text then
-		local parts, shown, ok_d, all = {}, {}, pcall(json.decode, json, text)
+		local parts, shown, ok_d, all = {}, {}, pcall(json.decode, json, cfg_slice(text))
 		local live = {}
 		for _, k in ipairs({"main", "fight", "shop", "pick", "service", "goals"}) do
 			if menu[k] then live[menu[k]] = true end

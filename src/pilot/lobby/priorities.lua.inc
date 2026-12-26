@@ -256,6 +256,7 @@ local function collection_order(names, mode)
 	end
 	table.sort(rank, function(a, b)
 		if (a.goals > 0) ~= (b.goals > 0) then return a.goals > 0 end
+		if (a.unique > 0) ~= (b.unique > 0) then return a.unique > 0 end
 		if a.age ~= b.age then return a.age > b.age end
 		if a.goals ~= b.goals then return a.goals > b.goals end
 		if a.score ~= b.score then return a.score > b.score end

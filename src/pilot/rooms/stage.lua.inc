@@ -25,10 +25,14 @@ local function stage_step(hero)
 	end
 	local bonus_done_early = run.brawl_done or side.brawl_done or side.mbox_done or side.cannon_done or side.globe_done or side.uni_done or side.rope_done
 	local holdout_wait = NPC.HasModifier(hero, "modifier_dark_carnival_holdout_waiting")
-	local holdout_wave_live = (run.objectives.StandOnPressurePlate == true)
+	local plate_hold = run.objectives.StandOnPressurePlate == true and NPC.HasModifier(hero, PLATE)
+		and run.encounter == "combat_13_holdout_stadium" and now() - (run.stage_start_at or now()) < 20
+		and not (run.holdout_go_at and run.holdout_go_at >= (run.stage_start_at or now()) and run.holdout_go_at <= now())
+		and #fight.enemies(hero, pos, 900) == 0
+	local holdout_wave_live = (not plate_hold) and (run.objectives.StandOnPressurePlate == true)
 		and (wants("Survive") or (phase_left() ~= nil) or (#fight.enemies(hero, pos, 2800) > 0))
 	local on_stage_plate = (not holdout_wave_live)
-		and (wants("StandOnPressurePlate") or (holdout_wait and NPC.HasModifier(hero, PLATE))
+		and (plate_hold or wants("StandOnPressurePlate") or (holdout_wait and NPC.HasModifier(hero, PLATE))
 			or (run.objectives.StandOnPressurePlate == true and NPC.HasModifier(hero, PLATE) and not wants("Survive") and phase_left() == nil))
 	if ui.objectives:Get() and on_stage_plate and not backstage_open() and not bonus_done_early then
 		local near_e = ui.fight:Get() and fight.enemies(hero, pos, 600) or {}

@@ -87,7 +87,7 @@ function B.plan_six(c, state, options, money)
 	if on_route then
 		p.sustain_pair = B.route_sustain(build_plan.bp_route)
 		if p.flexible then B.route_meta(state, p, build_plan.bp_route) end
-		if p.flexible and not strict then p.spare = B.spare_items(rule, flex, c.attack, B.owned_boot_branch(state.counts)) end
+		if p.flexible and (not strict or c.round >= 13) then p.spare = B.spare_items(rule, flex, c.attack, B.owned_boot_branch(state.counts)) end
 	end
 	local boot_branch = B.owned_boot_branch(state.counts)
 	local pool, by = {}, {}
@@ -305,11 +305,11 @@ function B.strategy_veto(o, c, state)
 		and eq.cores > 0 and eq.damage and (eq.speed or c.dmg >= 145))
 	local open_core = id == "item_satanic" and c.attack and c.round >= 12 and not c.gem and not eq.drain and (state.free or 0) > 0
 		and c.six and c.six.core and c.six.core[id]
-	if (id == "item_satanic" or id == "item_lifesteal") and not upgrade and not open_core then
+	if (id == "item_satanic" or id == "item_lifesteal") and not upgrade and not open_core and not B.wanted(id) then
 		if not B.strat_can_drain(c, physical) then return "sustain" end
 		if eq.drain and not c.hurt and not o.is_upgrade then return "covered" end
 	end
-	if c.phase ~= "final" and not upgrade and not open_core then
+	if c.phase ~= "final" and not upgrade and not open_core and not B.wanted(id) then
 		if id == "item_satanic" then
 			local hits = c.uptime == nil or c.uptime >= 0.20
 			local ready = physical and hits and (eq.damage or c.dmg >= 145) and (eq.speed or c.aps >= 1.35)

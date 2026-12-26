@@ -93,15 +93,19 @@ local function rotated_order(order)
 	local signature = table.concat(order, ",")
 	if pick.rot_order and pick.rot_signature == signature then return pick.rot_order end
 	pick.rot_signature = signature
-	local fresh, last_h = {}, nil
-	for _, nm in ipairs(order) do
-		if nm == pick.last_picked then last_h = nm else fresh[#fresh + 1] = nm end
-	end
+	local fresh, ages, rank = {}, {}, {}
+	for i, nm in ipairs(ACH.collection_recent or {}) do ages[nm] = i end
+	for i, nm in ipairs(order) do fresh[i] = nm end
 	for i = #fresh, 2, -1 do
 		local j = math.random(1, i)
 		fresh[i], fresh[j] = fresh[j], fresh[i]
 	end
-	if last_h then fresh[#fresh + 1] = last_h end
+	for i, nm in ipairs(fresh) do rank[nm] = i end
+	table.sort(fresh, function(a, b)
+		local x, y = ages[a] or 32, ages[b] or 32
+		if x ~= y then return x > y end
+		return rank[a] < rank[b]
+	end)
 	pick.rot_order = fresh
 	return fresh
 end

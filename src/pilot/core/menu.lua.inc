@@ -5,14 +5,24 @@ local ok_lang, language_name = pcall(function()
 end)
 local ru = ok_lang and type(language_name) == "string" and language_name:match("%a+") == "ru"
 
+local page_ru = ru
+pcall(function()
+	local saved = Config.ReadString("dc_menu", "page_lang", "")
+	if saved == "ru" or saved == "en" then
+		page_ru = saved == "ru"
+	elseif ok_lang and type(language_name) == "string" then
+		Config.WriteString("dc_menu", "page_lang", ru and "ru" or "en")
+	end
+end)
+
 local M = {
-	main = ru and "Главная" or "Autoplay",
-	fight = ru and "Бой" or "Fight",
-	shop = ru and "Лавка" or "Shop",
-	pick = ru and "Лобби" or "Lobby",
-	service = ru and "Выход и сервис" or "Leave & Service",
-	goals = ru and "Цели" or "Goals",
-	memory = ru and "Память и статистика" or "Memory & Stats",
+	main = page_ru and "Главная" or "Autoplay",
+	fight = page_ru and "Бой" or "Fight",
+	shop = page_ru and "Лавка" or "Shop",
+	pick = page_ru and "Лобби" or "Lobby",
+	service = page_ru and "Выход и сервис" or "Leave & Service",
+	goals = page_ru and "Цели" or "Goals",
+	memory = page_ru and "Память и статистика" or "Memory & Stats",
 	is_ru = ru,
 	folds = {},
 	moved = {},

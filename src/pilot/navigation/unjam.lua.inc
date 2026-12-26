@@ -321,7 +321,7 @@ function plates.exit_bend(owner, pos, goal, t)
 	r.seen, r.pos = t, pos
 	if r.native_order then
 		local d = (goal - pos):Length2D()
-		if d <= 650 then owner.bend = nil return end
+		if d <= (owner == run.hold and 440 or 650) then owner.bend = nil return end
 		if (pos - r.mark):Length2D() > 60 then r.last, r.mark = t, pos end
 		if t - r.last > 1.05 then
 			owner.bend, owner.retry_bend = nil, t + 1.4

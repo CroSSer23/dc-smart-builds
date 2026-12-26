@@ -103,7 +103,9 @@
 				set_task("to_exit")
 				return true
 			end
-			local follow_bend = bend and not free_wave and eff_d > 600 and left <= travel + buf + 4
+			local leaving = run.hold and run.hold.leaving
+			local follow_bend = bend and not free_wave and eff_d > (leaving and 430 or 600) and left <= travel + buf + (leaving and 10 or 4)
+			if run.hold then run.hold.leaving = follow_bend or nil end
 			if bend and not follow_bend then run.hold.bend = nil end
 			if ui.fight:Get() and cw >= 4 and eff_d > 600
 				and ((not free_wave and (flood or left <= travel + buf + 4)) or (retreat_hint and hp_now < 0.43))
