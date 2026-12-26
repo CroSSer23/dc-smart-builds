@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.5.10"
+local DC_VERSION = "1.5.11"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -12999,6 +12999,7 @@ do
 
 	function fight.micro_summons_tick(hero, tag, push, danger_fn, items_enabled, run, allow_spell, allow_item)
 		if not hero then return false end
+		if fight.nothl and fight.nothl_save(hero, tag, push, allow_spell) then return false end
 		local t = GameRules.GetGameTime()
 		local hname = (NPC.GetUnitName(hero) or ""):lower()
 		local is_aw = hname:find("arc_warden", 1, true) ~= nil
@@ -15078,6 +15079,34 @@ function hb.dazzle(hero, ctx, allow_fn)
 	return false
 end
 hb.SUPPORT.dazzle = hb.dazzle_aid
+function fight.nothl_save(hero, tag, push, allow_fn)
+	if not fight.nothl_on(hero) or not Entity.IsAlive(hero) then return false end
+	local s, t = fight.nothl, GameRules.GetGameTime()
+	if s.saved and t >= s.saved and t - s.saved < 0.6 then return true end
+	local low = Entity.GetHealth(hero) < 0.4 * Entity.GetMaxHealth(hero) and not hb.graved(hero)
+	if s.seen and not low then return false end
+	local name, player = NPC.GetUnitName(hero), Players.GetLocal()
+	if not player then return false end
+	local pid = Player.GetPlayerID(player)
+	for _, u in ipairs(fight.world()) do
+		if u ~= hero and NPC.GetUnitName(u) == name and Entity.IsAlive(u) and NPC.IsIllusion(u) and NPC.IsControllableByPlayer(u, pid) then
+			local ab = NPC.GetAbility(u, "dazzle_shallow_grave") or NPC.GetAbility(u, "dazzle_shallow_grave_dc")
+			local ok = ab ~= nil and Ability.GetLevel(ab) > 0 and not Ability.IsHidden(ab) and not NPC.IsStunned(u)
+				and Ability.IsCastable(ab, NPC.GetMana(u)) and (not allow_fn or allow_fn(ab) ~= false)
+			if not s.seen then
+				s.seen = true
+				log("reactive", "nothl_soul", "grave", tostring(ab ~= nil), "ready", tostring(ok))
+			end
+			if low and ok and Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET, hero, Vector(0, 0, 0), ab,
+				Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, u, false, false, push == true, true, tag) ~= false then
+				s.saved = t
+				log("reactive", "nothl_save", string.format("hp %.2f", Entity.GetHealth(hero) / Entity.GetMaxHealth(hero)))
+				return true
+			end
+		end
+	end
+	return false
+end
 function hb.kotl_chakra_idle(hero, ctx, allow_fn)
 	local ch = hb.find_ab(hero, {"keeper_of_the_light_chakra_magic", "keeper_of_the_light_chakra_magic_dc"}, allow_fn)
 	if not ch or not has(hb.ab_beh(ch), B_UNIT) then return false end
@@ -36277,7 +36306,7 @@ local function hero_key(hero)
 end
 
 plates.SOUV = {
-	kunkka = {{"captains_wheel", "ghostship", "torrent"}, {"tiny_boat", "torrent", "ghostship"}, {"sea_legs", "torrent", "x_marks_the_spot"}, {"claddish_cutlass", "tidebringer"}},
+	kunkka = {{"captains_wheel", "ghostship", "torrent"}, {"tiny_boat", "torrent", "ghostship"}, {"sea_legs", "torrent"}, {"claddish_cutlass", "tidebringer"}},
 	legion_commander = {{"commanders_warhorn", "gladiators_unite"}, {"pyrebrand", "press_the_attack"}, {"bronze_legion_emblem", "overwhelming_odds"}, {"stonehall_gauntlet", "moment_of_courage"}},
 	dark_seer = {{"pocket_mirror", "wall_of_replica", "ion_shell"}, {"damathryx_belt", "surge", "ion_shell"}, {"quantum_knuckles", "vacuum", "ion_shell"}, {"ishkafels_kaleidoscope", "ion_shell"}},
 	lina = {{"splintered_bolt", "laguna_blade"}, {"dancing_dragon", "dragon_slave", "light_strike_array"}, {"brightest_core", "light_strike_array"}, {"smoldering_soul", "fiery_soul", "dragon_slave"}},
@@ -45088,6 +45117,22 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			return true
 		end
 	end
+	if ready and target and not evade and hp >= 0.50 and spot.point_hazard(hx, hy, t) < 0.45 and adjacent < limit * 1.55 and not target.decoy
+		and not (exit_rush or door_left or shield or is_tethered or boss_tgt or spot.active or run.survive_boss or run.minigame or fight.brawl
+			or run.guard_zone or shared.dc_dodger_pending or shared.dc_spotlight_active or NPC.IsStunned(hero))
+		and t >= (shared.dodge_until or 0) and not NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED)
+		and fight.dist(hx, hy, target.x, target.y) <= range + (target.hull or 24) - 10
+		and point + face_time(hero, target.npc) <= 0.45 and clear_line(pos, Vector(target.x, target.y, pos.z))
+		and ext.dodger_allows(hero, ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, target.npc) ~= false then
+		local hit = run.cleave and hp >= 0.55 and fight.cleave_score(fight.tide_cone(hero, point), units, target, hx, hy) >= 14
+			and ext.tide_swing(hero, target.npc, t, point, units)
+		if not hit and (target.hits_to_kill or 9) <= 1 then hit = ext.swing_order(hero, target.npc, t, point, units) == true end
+		if hit then
+			set_task(goal and "to_exit" or "fight")
+			run.spot, run.mv = nil, nil
+			return true
+		end
+	end
 	if trapped then run.flee_lock = nil end
 	local lk = run.flee_lock
 	if lk then
@@ -45613,6 +45658,9 @@ spot.boss_blocked_spells = {
 }
 
 function spot.block_boss_spell(name)
+	local hero = name:find("crystal_maiden_freezing_field", 1, true) and Heroes.GetLocal()
+	if hero and fight.has_scepter(hero) and fight.has_relic(hero, "arctic_coat")
+		and Entity.GetHealth(hero) >= 0.7 * Entity.GetMaxHealth(hero) then return false end
 	return spot.boss_blocked_spells[(name:gsub("_dc$", ""))] == true and not fight.brawl and not run.in_airlock
 		and (wants("DefeatBoss") or (spot.boss ~= nil and Entity.IsEntity(spot.boss) and Entity.IsAlive(spot.boss)
 			and spot.is_stage_boss(spot.boss)))
@@ -45952,6 +46000,7 @@ function ext.swing_order(hero, npc, t, point, units)
 	if pending and (type(pending) ~= "table" or (pending.free_window or 0) < face_time(hero, npc) + point + 0.05) then return false end
 	if units and run.cleave and not pending and t >= (shared.dodge_until or 0)
 		and fight.cast_tide(hero, npc, units, TAG, spell_user_enabled, point, false) then
+		if run.jl then run.jl("j_tide", 0.3, NPC.GetUnitName(npc) or "?", run.task or "") end
 		ext.swing_set(hero, npc, t, point)
 		return true, nil, false
 	end
@@ -46014,6 +46063,7 @@ function ext.tide_swing(hero, npc, t, point, units)
 	if pending and (type(pending) ~= "table" or (pending.free_window or 0) < face_time(hero, npc) + point + 0.05) then return false end
 	if not (run.cleave and not pending and t >= (shared.dodge_until or 0)
 		and fight.cast_tide(hero, npc, units, TAG, spell_user_enabled, point, true)) then return false end
+	if run.jl then run.jl("j_tide", 0.3, NPC.GetUnitName(npc) or "?", "early") end
 	ext.swing_set(hero, npc, t, point)
 	return true
 end
@@ -56617,6 +56667,7 @@ end
 
 local function revive_spot(hero, center, rings, goal, goal_w, units)
 	units = units or fight.enemies(hero, center, 4500)
+	local gate = not backstage_open() and exit_spot(hero)
 	local best, best_c
 	local z = center.z or Entity.GetAbsOrigin(hero).z
 	for _, r in ipairs(rings) do
@@ -56630,6 +56681,7 @@ local function revive_spot(hero, center, rings, goal, goal_w, units)
 					if d < 950 then c = c + (u.weight or 1) * (950 - d) / 340 end
 				end
 				if goal then c = c + fight.dist(x, y, goal.x, goal.y) / (goal_w or 120) end
+				if gate and math.max(math.abs(x - gate.x), math.abs(y - gate.y)) < 650 then c = c + 100 end
 				if not best_c or c < best_c then best, best_c = Vector(x, y, z), c end
 			end
 		end
@@ -60312,6 +60364,11 @@ do
 	ui.mobility:ToolTip(__tipwrap(language_code == "ru"
 		and "Сложность 4+, малоподвижный герой: разрешает Blink и Wind Waker, если статистика DC Brain подтверждает пользу. Eul также с 10-го раунда (Урса с 6-го), второй Eul не берётся. Применяет их доджер. Выключено: Blink не покупается, а Eul и Wind Waker берутся, только если они есть в сборке"
 		or "Diff 4+, immobile hero: allows Blink and Wind Waker when DC Brain stats confirm them. Eul also from round 10 (Ursa from 6), never a second Eul. The dodger casts them. Off: no Blink, and Eul and Wind Waker only when they are in the build"))
+	ui.souvenir_focus = ab_menu:Find("Focus First Souvenir") or ab_menu:Switch("Focus First Souvenir", false, "\u{f06b}")
+	ui.souvenir_focus:ForceLocalization(language_code == "ru" and "Усиливать первый сувенир" or "Focus first souvenir")
+	ui.souvenir_focus:ToolTip(__tipwrap(language_code == "ru"
+		and "Когда сувенир уже есть, у торговца сувенирами берётся примочка для сувенира, а не новый сувенир. Фарм сувениров важнее."
+		or "Once a souvenir is held, the souvenir dealer gives an augment for it instead of another souvenir. Farm Souvenirs takes priority."))
 	ui.survivability = ab_menu:Find("Favor Survivability") or ab_menu:Switch("Favor Survivability", false, "\u{f004}")
 	ui.survivability:ForceLocalization(S.survivability)
 	ui.survivability:ToolTip(__tipwrap(S.survivability_tip))
@@ -60406,8 +60463,8 @@ do
 		ui.roll_payment = rolls:Find("Roll payment") or rolls:Combo("Roll payment", ru and {"Только бесплатно", "Платно только в финале", "Бесплатно и за золото"}
 			or {"Free only", "Paid only in final shop", "Free and paid"}, (ui.free_search:Get() or ui.no_paid_reroll:Get()) and 0 or 2)
 		ui.roll_payment:ForceLocalization(ru and "Способ обновления" or "Roll payment")
-		ui.roll_payment:ToolTip(__tipwrap(ru and "Бесплатные замены доступны во всех режимах. До 6 за раунд. В финале платные замены ограничены 25% начального баланса и 2 400 золота, но пока остаётся больше 4 000 золота, поиск продолжается (до 10 замен)."
-			or "All modes allow up to six free rolls each round. Final paid rolls are capped at 25% of opening gold and 2,400 gold, but the search goes on (up to 10 rolls) while over 4,000 gold is left."))
+		ui.roll_payment:ToolTip(__tipwrap(ru and "Бесплатные замены доступны во всех режимах. До 6 за раунд. В финале платные замены ограничены 25% начального баланса и 2 400 золота, но пока остаётся больше 2 000 золота, поиск продолжается (до 10 замен)."
+			or "All modes allow up to six free rolls each round. Final paid rolls are capped at 25% of opening gold and 2,400 gold, but the search goes on (up to 10 rolls) while over 2,000 gold is left."))
 		ui.roll_priority = rolls:Find("Roll priority") or rolls:Combo("Roll priority", ru and {"После всех покупок", "Сначала предметы сборки", "Сначала поиск основы"}
 			or {"After all purchases", "Build items first", "Search for core first"}, 1)
 		ui.roll_priority:ForceLocalization(ru and "Когда начинать поиск" or "When to start rolling")
@@ -61405,17 +61462,17 @@ local GOLD_PER = {agi = 75, all = 112.5, armor = 125, attack_range = 8, attack_s
 local ITEM_DATA = {
 	item_dc_apex = {c = 7800, s = {all = 10, hp = 175, hp_regen = 3, armor = 6, mana_regen = 3, attack_speed = 20}, act = true, parts = {"item_dc_vambrace", "item_reaver", "item_recipe_dc_apex"}},
 	item_dc_arcanists_armor = {c = 8250, s = {hp = 250, all = 5, armor = 5, hp_regen = 15, magic_res = 30}, act = true, tex = "force_field", parts = {"item_consecrated_wraps", "item_pipe", "item_buckler", "item_recipe_dc_arcanists_armor"}},
-	item_dc_bandits_arbalest = {c = 5150, offer_only = true, parts = {"item_maelstrom", "item_blitz_knuckles", "item_recipe_dc_bandits_arbalest"}},
-	item_dc_bronze_legion_gauntlets = {c = 4205, offer_only = true, parts = {"item_armlet", "item_bracer", "item_recipe_dc_bronze_legion_gauntlets"}},
+	item_dc_bandits_arbalest = {c = 5150, tex = "dark_carnival_game_mode/dc_bandits_arbalest", offer_only = true, parts = {"item_maelstrom", "item_blitz_knuckles", "item_recipe_dc_bandits_arbalest"}},
+	item_dc_bronze_legion_gauntlets = {c = 4205, tex = "dark_carnival_game_mode/dc_bronze_legion_gauntlets", offer_only = true, parts = {"item_armlet", "item_bracer", "item_recipe_dc_bronze_legion_gauntlets"}},
 	item_dc_cluster_bomb = {c = 4200, offer_only = true, parts = {"item_aether_lens", "item_chasm_stone", "item_recipe_dc_cluster_bomb"}},
-	item_dc_crusaders_sabatons = {c = 4350, offer_only = true, boots = true, parts = {"item_phase_boots", "item_vanguard", "item_recipe_dc_crusaders_sabatons"}},
+	item_dc_crusaders_sabatons = {c = 4350, tex = "dark_carnival_game_mode/dc_crusaders_sabatons", offer_only = true, boots = true, parts = {"item_phase_boots", "item_vanguard", "item_recipe_dc_crusaders_sabatons"}},
 	item_dc_demolitionists_boots = {c = 7200, offer_only = true, boots = true, parts = {"item_arcane_boots", "item_octarine_core", "item_recipe_dc_demolitionists_boots"}},
 	item_dc_explosive_spring = {c = 3850, offer_only = true, parts = {"item_voodoo_mask", "item_kaya", "item_recipe_dc_explosive_spring"}},
 	item_dc_ironwood_tree = {c = 4100, offer_only = true, parts = {"item_kaya", "item_chasm_stone", "item_recipe_dc_ironwood_tree"}},
-	item_dc_mistwoods_striders = {c = 4325, offer_only = true, boots = true, parts = {"item_arcane_boots", "item_ancient_janggo", "item_recipe_dc_mistwoods_striders"}},
-	item_dc_pyrebrand = {c = 5700, offer_only = true, parts = {"item_radiance", "item_recipe_dc_pyrebrand"}},
+	item_dc_mistwoods_striders = {c = 4325, tex = "dark_carnival_game_mode/dc_mistwoods_striders", offer_only = true, boots = true, parts = {"item_arcane_boots", "item_ancient_janggo", "item_recipe_dc_mistwoods_striders"}},
+	item_dc_pyrebrand = {c = 5700, tex = "dark_carnival_game_mode/dc_pyrebrand", offer_only = true, parts = {"item_radiance", "item_recipe_dc_pyrebrand"}},
 	item_dc_tesla_coil = {c = 3955, offer_only = true, parts = {"item_rod_of_atos", "item_null_talisman", "item_recipe_dc_tesla_coil"}},
-	item_dc_tomokan_ballista = {c = 4875, offer_only = true, parts = {"item_specialists_array", "item_falcon_blade", "item_recipe_dc_tomokan_ballista"}},
+	item_dc_tomokan_ballista = {c = 4875, tex = "dark_carnival_game_mode/dc_tomokan_ballista", offer_only = true, parts = {"item_specialists_array", "item_falcon_blade", "item_recipe_dc_tomokan_ballista"}},
 	item_dc_vermillion_robe = {c = 9425, s = {hp = 300, hp_regen = 10, armor = 6, damage = 60, evasion = 25}, act = true, tex = "dark_carnival_game_mode/vermillion_robe", parts = {"item_radiance", "item_crimson_guard", "item_recipe_dc_vermillion_robe"}},
 	item_dc_vindicators_axe = {c = 6250, s = {agi = 20, damage = 60, attack_speed = 30, lifesteal = 22}, act = true, parts = {"item_mask_of_madness", "item_demon_edge", "item_yasha", "item_recipe_dc_vindicators_axe"}},
 	item_recipe_dc_apex = {c = 3000},
@@ -61521,7 +61578,7 @@ local ITEM_DATA = {
 	item_dc_havoc_hammer = {c = 5300, s = {damage = 35, str = 35}, e = "a", act = true, parts = {"item_reaver", "item_chasm_stone", "item_mithril_hammer"}},
 	item_dc_imp_claw = {c = 2300, s = {damage = 45}, e = "a", parts = {"item_claymore", "item_blades_of_attack", "item_recipe_dc_imp_claw"}},
 	item_dc_keen_optic = {c = 600, s = {cast_range = 85, int = 5, mana_regen = 1.4}, parts = {"item_sobi_mask", "item_mantle", "item_recipe_dc_keen_optic"}},
-	item_dc_khanda = {c = 4600, s = {all = 6, damage = 32, hp_regen = 5.5, mana_regen = 2.25}, e = "a", parts = {"item_phylactery", "item_lesser_crit"}},
+	item_dc_khanda = {c = 4600, tex = "angels_demise", s = {all = 6, damage = 32, hp_regen = 5.5, mana_regen = 2.25}, e = "a", parts = {"item_phylactery", "item_lesser_crit"}},
 	item_dc_minotaur_horn = {c = 3925, s = {hp = 350, hp_regen = 6, ms = 925, str = 20}, e = "a", act = true, parts = {"item_sange", "item_vanguard", "item_wind_lace"}},
 	item_dc_moment_of_courage_tome = {c = 800},
 	item_dc_ofrenda = {c = 6800, s = {hp = 625, hp_regen = 0, int = 15, mana = 450, spell_lifesteal = 20}, e = "s", act = true, tex = "dark_carnival_game_mode/dc_ofrenda", parts = {"item_bloodstone", "item_chasm_stone", "item_dc_revenants_tome", "item_recipe_dc_ofrenda"}},
@@ -61540,7 +61597,7 @@ local ITEM_DATA = {
 	item_dc_spell_prism = {c = 5400, s = {all = 15, cdr = 20, hp_regen = 8, mana_regen = 4}, tex = "dark_carnival_game_mode/dc_spell_prism", parts = {"item_dc_quickening_charm", "item_ultimate_orb", "item_recipe_dc_spell_prism"}},
 	item_dc_sticky_bomb_tome = {c = 750},
 	item_dc_stygian_desolator = {c = 5700, s = {damage = 100}, e = "a", tex = "dark_carnival_game_mode/dc_stygian_desolator", parts = {"item_desolator", "item_demon_edge"}},
-	item_dc_telescope = {c = 5675, s = {agi = 15, int = 20, mana = 325, mana_regen = 4, str = 15}, e = "s", parts = {"item_dc_keen_optic", "item_aether_lens", "item_ultimate_orb"}},
+	item_dc_telescope = {c = 5675, tex = "dark_carnival_game_mode/dc_telescope", s = {agi = 15, int = 20, mana = 325, mana_regen = 4, str = 15}, e = "s", parts = {"item_dc_keen_optic", "item_aether_lens", "item_ultimate_orb"}},
 	item_dc_timeless_relic = {c = 4650, s = {hp = 225, int = 35, spell_amp = 15}, e = "s", tex = "dark_carnival_game_mode/dc_timeless_relic", parts = {"item_dc_fairy_trinket", "item_mystic_staff", "item_recipe_dc_timeless_relic"}},
 	item_dc_tranquil_boots = {c = 900, s = {hp_regen = 6, ms = 65}, act = true, tex = "tranquil_boots", boots = true, parts = {"item_boots", "item_wind_lace", "item_ring_of_regen"}},
 	item_dc_trickster_cloak = {c = 5925, s = {armor = 10, hp = 225, magic_res = 25, mana = 225}, e = "a", act = true, parts = {"item_solar_crest", "item_glimmer_cape", "item_recipe_dc_trickster_cloak"}},
@@ -61617,7 +61674,7 @@ local ITEM_DATA = {
 	item_necronomicon = {c = 2700, s = {int = 15, str = 6}, act = true, parts = {"item_staff_of_wizardry", "item_belt_of_strength", "item_recipe_necronomicon"}},
 	item_necronomicon_2 = {c = 3950, s = {int = 15, str = 6}, act = true, parts = {"item_necronomicon", "item_recipe_necronomicon"}},
 	item_necronomicon_3 = {c = 5200, s = {int = 15, str = 6}, act = true, parts = {"item_necronomicon_2", "item_recipe_necronomicon"}},
-	item_necronomicon_4 = {c = 6450, s = {int = 45, str = 35}, act = true, parts = {"item_necronomicon_3", "item_recipe_necronomicon_4"}},
+	item_necronomicon_4 = {c = 6450, tex = "dark_carnival_game_mode/necronomicon_4", s = {int = 45, str = 35}, act = true, parts = {"item_necronomicon_3", "item_recipe_necronomicon_4"}},
 	item_null_talisman = {c = 505, s = {agi = 2, int = 5, mana = 60, mana_regen = 1, str = 2}, parts = {"item_circlet", "item_mantle", "item_recipe_null_talisman"}},
 	item_nullifier = {c = 4350, s = {armor = 10, damage = 75, hp_regen = 0}, act = true, parts = {"item_relic", "item_splintmail"}},
 	item_oblivion_staff = {c = 1625, s = {attack_speed = 35, int = 10, mana_regen = 1.25}, parts = {"item_blitz_knuckles", "item_robe", "item_sobi_mask"}},
@@ -67422,6 +67479,18 @@ function B.late_fill(id, c, st, cost)
 	return S.physical[id] == true and not (S.melee_only[id] and c.ranged) and id ~= "item_armlet" and id ~= "item_mask_of_madness"
 end
 
+B.NOT_SOLD = {}
+for name in ("abyssal_blade aeon_disk aghanims_shard_roshan ambient_sorcery angels_demise bear_cloak blade_mail blood_grenade bloodslinger bogduggs_baldric "
+	.. "bogduggs_cudgel bogduggs_lucky_femur bottle branches carapace_of_qaldin caster_rapier cheese clarity cornucopia courier creed_of_omniscience "
+	.. "dc_acorn_shot_tome dc_bushwhack_tome dc_cluster_bomb dc_demolitionists_boots dc_explosive_spring dc_moment_of_courage_tome dc_overwhelming_odds_tome "
+	.. "dc_press_the_attack_tome dc_proximity_mine_tome dc_reactive_tazer_tome dc_revenants_tome dc_scurry_tome dc_sharpshooter_tome dc_sticky_bomb_tome "
+	.. "dc_tesla_coil diffusal_blade disperser dust enchanted_mango essence_distiller eternal_shroud faerie_fire flask flying_courier gem glimmerdark_shield "
+	.. "gravel_foot guardian_shell hand_of_midas heavens_halberd helm_of_the_dominator helm_of_the_overlord holy_locket ice_dragon_maw infused_raindrop "
+	.. "invis_sword javelin longclaws_amulet lotus_orb magic_stick magic_wand nullifier oblivions_locket orb_of_corrosion paw_of_lucius "
+	.. "pocket_roshan precious_egg preserved_skull refresher_shard royale_with_cheese sheepstick sign_of_the_arachnid silver_edge skypiercer "
+	.. "smoke_of_deceit sphere spirit_vessel stonework_pendant stony_coat stout_shield tango tango_single tome_of_knowledge tpscroll travel_boots "
+	.. "travel_boots_2 trident ultimate_scepter_roshan urn_of_shadows ward_dispenser ward_sentry winter_embrace"):gmatch("%S+") do B.NOT_SOLD["item_" .. name] = true end
+
 function B.user_rules()
 	local hk = strip_dc(hero_key())
 	local R = B.rules or {by = {}}
@@ -67436,14 +67505,14 @@ function B.user_rules()
 	if not R.choices then
 		local keys, choices, ids = {}, {}, {}
 		for id, d in pairs(ITEM_DATA) do
-			if d.c and d.c > 0 and not id:find("^item_recipe_") and not id:find("^item_dark_carnival_") then keys[#keys + 1] = id end
+			if d.c and d.c > 0 and not id:find("^item_recipe_") and not id:find("^item_dark_carnival_") and not B.NOT_SOLD[id] then keys[#keys + 1] = id end
 		end
 		table.sort(keys)
 		for _, id in ipairs(keys) do
 			local text = item_title(id)
 			if ids[text] then text = text .. " (DC)" end
 			ids[text] = id
-			choices[#choices + 1] = {text, "panorama/images/items/" .. id:sub(6) .. "_png.vtex_c", false}
+			choices[#choices + 1] = {text, "panorama/images/items/" .. (ITEM_DATA[id].tex or id:sub(6):gsub("^dc_", "")) .. "_png.vtex_c", false}
 		end
 		R.choices, R.ids = choices, ids
 	end
@@ -70317,7 +70386,8 @@ local function best_souvenir(dialog_panel, npc)
 		return false
 	end)
 	if ach_sv and best_new then return best_new, best_new_points, best_new_panel end
-	if upgrade and B.prefer_augment(prof, rarity, best, best_fit, best_extra, best_stats) then
+	if upgrade and ((ui and ui.souvenir_focus and ui.souvenir_focus:Get() and next(B.held_relics()) ~= nil)
+		or B.prefer_augment(prof, rarity, best, best_fit, best_extra, best_stats)) then
 		return nil, nil, upgrade, rarity
 	end
 	return best, best_points, best_panel
@@ -72851,7 +72921,7 @@ function B.roll_enabled(cost, money)
 	if money - cost < ui.roll_reserve:Get() then return false, "reserve" end
 	local start = buyer.visit_money or money
 	local budget = final and math.min(2400, math.floor(start * 0.25)) or math.max(500, start * 0.14)
-	local rich = final and money - cost >= 4000
+	local rich = final and money - cost >= 2000
 	if ((buyer.reroll_spent or 0) + cost > budget and not rich) or (final and (buyer.rerolls or 0) >= (rich and 10 or 6)) then return false, "budget" end
 	return true
 end
@@ -74753,6 +74823,7 @@ local function finish_shopping(reason)
 		type(buyer.j_g0) == "number" and string.format("%.0f", buyer.j_g0) or "?", type(g_end) == "number" and string.format("%.0f", g_end) or "?",
 		math.floor(buyer.rerolls or 0), math.floor(buyer.free_rerolls or 0), nb, ns, table.concat(sk, " "),
 		st and tostring(st.empty_sockets or 0) or "?", math.floor(buyer.swaps or 0), extra)
+	summary = summary .. string.format(", mode %s, roll payment %s", tostring(ui.shop_mode and ui.shop_mode:Get()), tostring(ui.roll_payment and ui.roll_payment:Get()))
 	Log.Write("[Build] Итог лавки: " .. summary)
 	if sh and sh.jlog then pcall(sh.jlog, "j_shop", "round", tostring(sh.round_num or "?"), summary) end
 	buyer.j_g0 = nil
@@ -75066,7 +75137,9 @@ function B.final_step(t, money, key)
 	for _, p in ipairs((shop.specials and shop.specials.scrolls) or {}) do
 		local cost = p.price or p.cost
 		local value = p.aug and p.aug.worth or 0
+		local sb = buyer.scroll_buys and buyer.scroll_buys[key(p)]
 		if p.index ~= nil and cost and cost > 0 and cost <= money and value > 0 and not p.is_curse and p.aug.fit ~= "bad" and not buyer.skip[key(p)]
+			and not (sb and (sb.n >= 2 or sb.price == cost))
 			and B.scroll_fits(p, shop.state) and (not best or value > score or (value == score and cost < best.cost)) then
 			p.cost = cost
 			best, score = p, value
@@ -79634,7 +79707,7 @@ end
 
 local function post_result(late)
 	local win, loss, dc, exact, mismatch = false, false, false, false, false
-	local visited = 0
+	local visited, from = 0, nil
 	local function visible_area(panel)
 		if not panel.GetBounds then return true end
 		local ok, b = pcall(panel.GetBounds, panel)
@@ -79683,8 +79756,16 @@ local function post_result(late)
 		visited = 0
 		local ok, panel = pcall(Panorama.GetPanelByName, root, false)
 		if ok then pcall(visit, panel, 0, false) end
+		if win and not from then from = root end
 	end
 	if mismatch or win == loss then return end
+	if win and current.post_dead and current.post_allies == 0 and not current.final_kill then
+		if not current.panel_veto then
+			current.panel_veto = tostring(from)
+			Log.Write("[CarnivalPilot] panel victory ignored, whole team dead (" .. current.panel_veto .. ", match id " .. tostring(exact) .. ")")
+		end
+		return
+	end
 	if late and not exact and (os.clock() < accept_at or not dc or not current.post_seen) then return end
 	if win then return "win" end
 	if exact or (dc and current.post_seen) then return "loss" end
@@ -79833,6 +79914,10 @@ end
 
 function history.outcome(r)
 	if r.final_boss then return "win", "final boss" end
+	local panel_loss = r.loss_source == "panel" or r.loss_source == "late panel"
+	if panel_loss and r.post_dead == false and tostring(r.last_alive and r.last_alive.room):find("cogliacci_transformed", 1, true) then
+		return "win", "alive after final room"
+	end
 	if r.loss_source then return "loss", r.loss_source end
 	if r.final_kill then return "win", "final boss kill" end
 	if r.post_seen and r.post_dead then return "loss", "post_game dead" end
@@ -79841,7 +79926,15 @@ end
 local function note_post_dead()
 	if current.post_dead ~= nil then return end
 	local hp = Heroes.GetLocal()
-	if hp and Entities.Contains(hp) then current.post_dead = not Entity.IsAlive(hp) end
+	if not hp or not Entities.Contains(hp) then return end
+	current.post_dead = not Entity.IsAlive(hp)
+	local ok, all = pcall(Heroes.GetAll)
+	if not ok or type(all) ~= "table" or #all == 0 then return end
+	local team, up = Entity.GetTeamNum(hp), 0
+	for _, a in ipairs(all) do
+		if a ~= hp and Entities.Contains(a) and Entity.GetTeamNum(a) == team and not NPC.IsIllusion(a) and Entity.IsAlive(a) then up = up + 1 end
+	end
+	current.post_allies = up
 end
 
 local function conclude()
@@ -83838,6 +83931,8 @@ function tg.OnUpdateEx()
 		next_sync_t = 0
 		if in_game then
 			gc_party.clear_expected()
+		else
+			gc_party.regroup_until = t + 45
 		end
 	end
 	was_in_game = in_game
@@ -84035,7 +84130,8 @@ function tg.OnUpdateEx()
 				apply_auto_queue(resp.auto_queue == true, tonumber(resp.difficulty) or cur_diff)
 			end
 
-			if type(resp.kick_steam_ids) == "table" and #resp.kick_steam_ids > 0 then
+			local regroup = os.clock() < (gc_party.regroup_until or 0)
+			if not regroup and type(resp.kick_steam_ids) == "table" and #resp.kick_steam_ids > 0 then
 				for _, ksid in ipairs(resp.kick_steam_ids) do
 					if ksid and tostring(ksid) ~= "" then
 						gc_party.kick_member(ksid, "hub_in_game_kick")
@@ -84043,7 +84139,7 @@ function tg.OnUpdateEx()
 				end
 			end
 			if raw_act == "leave_party" then
-				leave_party()
+				if not regroup then leave_party() end
 			elseif raw_act == "invite_members" and type(resp.targets) == "table" then
 				for _, tgt in ipairs(resp.targets) do
 					if tgt.steam_id then
