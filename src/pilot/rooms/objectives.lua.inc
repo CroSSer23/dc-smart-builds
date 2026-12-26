@@ -115,6 +115,7 @@
 		end
 		if is_boss_stage and live_boss and not is_brawl and not run.survive_boss
 			and ui.exp_tactics:Get() and spot.follow_cog(hero, live_boss, live_boss_inv, raw_units, pos, now()) then return true end
+		raw_units = plates.exit_targets(raw_units, pos, gate_filter)
 		local units, has_reach = spot.filter_reachable(pos, raw_units, now(), hero)
 		units = spot.phase_targets(units, now())
 		run.team_goal = nil

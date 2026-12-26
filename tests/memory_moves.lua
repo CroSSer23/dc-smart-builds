@@ -192,7 +192,7 @@ check("an exit lesson ends the farm at the open gate earlier", function()
 	end
 end)
 
-local WINDOW = cut("function plates.exit_window(", "function plates.exit_pressure(")
+local WINDOW = cut("function plates.exit_calm(", "function plates.exit_pressure(")
 local ROOM = cut("\tlocal hold, hold_exit, hold_left, hunt_reach,", "\tif not unsafe_loot and not hold and not exit_priority")
 	.. cut("\tif exit_priority and not spot.active and (hold or run.survive_boss) then", "\tif run.survive_boss and hold and not open then") .. "\nreturn 'fight on'"
 local function room(make, left, o)
@@ -206,7 +206,7 @@ local function room(make, left, o)
 		phase_left = function() return left end, exit_spot = function() return door end, hold_spot = function() return door end, now = function() return 100 end,
 		carrying_crystal = function() return o.crystal == true end, path_length = function(a, b) return (a - b):Length2D() end,
 		Heroes = {InRadius = function() return {} end}, Entity = {GetTeamNum = zero}, Enum = {TeamType = {}}, ORDER = {DOTA_UNIT_ORDER_HOLD_POSITION = 10},
-		NPC = {GetMoveSpeed = function() return 300 end, IsRunning = yes}, hp_frac = function() return 0.9 end, size_up = noop, crowd_weight = zero,
+		NPC = {GetMoveSpeed = function() return 300 end, IsRunning = yes}, hp_frac = function() return o.hp or 0.55 end, size_up = noop, crowd_weight = zero,
 		engage_limit = function() return 6 end, waypoint = function(_, b) return b end, stalled = function() return false, nil, 0 end, sustain = no, optional_safe = yes,
 		optional_step = function() got.optional = got.optional + 1 return o.busy == true end,
 		fight = {combat_health = function(_, hp) return hp end, enemies = function() return {} end}, spot = {escort_active = function() return o.escort end},
@@ -232,6 +232,18 @@ check("an exit lesson starts the walk to the door earlier", function()
 	end
 	for level = 1, 3 do
 		eq(room(at(level), LEAVE + 1.25 * level - 0.1).walks, 1, "level " .. level) eq(room(at(level), LEAVE + 1.25 * level + 0.1).walks, 0, "level " .. level)
+	end
+end)
+
+check("a healthy hero walks to the door later and a lesson still adds time", function()
+	local calm = 1.2 * 1000 / 300 + 3
+	for level = 0, 3 do
+		local make = level == 0 and plain or at(level)
+		eq(room(make, calm + 1.25 * level - 0.1, {hp = 0.9}).walks, 1, "level " .. level)
+		eq(room(make, calm + 1.25 * level + 0.1, {hp = 0.9}).walks, 0, "level " .. level)
+	end
+	for _, k in ipairs({"guard", "minigame", "plate", "crystal", "escort"}) do
+		eq(room(plain, LEAVE - 0.1, {hp = 0.9, [k] = true}).walks, room(plain, LEAVE - 0.1, {[k] = true}).walks, k .. " as today")
 	end
 end)
 

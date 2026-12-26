@@ -23,7 +23,7 @@ assert(places[1] < places[2] and places[2] < places[3], "module order in the bun
 
 local ALLOW = cut("\tlocal allow_mul = easy_pack", "\tlocal blocked, ring_walls = 0, 0") .. "\nreturn " .. cut("pack > math.max(4, allowance * 2)", " and #angles")
 local PUMP = cut("\tlocal pump = (fight.brawl and hp >= 0.55)", "\tlocal pump_target = target") .. "\nreturn pump"
-local LEAD = cut("\t\t\tlocal buf = in_danger and 10", "\t\t\tgreedy_stay = greedy and not in_danger") .. "\nreturn buf"
+local LEAD = cut("\t\t\tlocal buf = in_danger and 10", "\t\t\tlocal calm = ") .. "\nreturn buf"
 local function decide(shared)
 	local run = shared.run
 	local function ask(code, extra)

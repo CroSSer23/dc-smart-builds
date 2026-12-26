@@ -1,4 +1,4 @@
-	local hold, hold_exit, hold_left, hunt_reach, corridor_goal, anchor_pull, free_wave, retreat_hint, greedy_stay, early_exit
+	local hold, hold_exit, hold_left, hunt_reach, corridor_goal, anchor_pull, free_wave, retreat_hint, greedy_stay, early_exit, gate_filter
 	local exit_priority = want_exit or roshan_live
 	local is_bonus_closed = (not open) and (run.encounter or ""):lower():find("^bonus_") ~= nil
 	local wave_exit
@@ -42,10 +42,13 @@
 			local lead = (shared.memory_level and shared.memory_level("exit") or 0)
 			if lead > 0 and not (run.guard_zone or run.interaction or run.dialog or run.minigame or wants("StandOnPressurePlate")
 				or carrying_crystal(hero) or spot.escort_active(hero)) then buf = buf + 1.25 * lead else lead = 0 end
+			local calm = plates.exit_calm(hero, hp_now, in_danger)
+			local early = calm and 0 or 4
+			if calm then travel, buf = plates.exit_need(plen, d, speed, cw, lead) end
 			greedy_stay = greedy and not in_danger
 			early_exit = lead > 0 and not exit_priority and left >= travel + buf - 1.25 * lead
 			local committed = run.exit_commit_until and now() < run.exit_commit_until
-			local in_win = plates.exit_window(left + (greedy_stay and not committed and math.max(0, 10 - travel) or 0), travel, buf)
+			local in_win = plates.exit_window(left + (greedy_stay and not committed and math.max(0, 10 - travel) or 0), travel, buf, calm)
 			free_wave = not exit_priority and not in_win
 			if free_wave and hp_now < 0.49 and overwhelmed and left <= 42 and eff_d > 460 then
 				retreat_hint = bend or (corridor and waypoint(pos, hold)) or hold
@@ -104,11 +107,11 @@
 				return true
 			end
 			local leaving = run.hold and run.hold.leaving
-			local follow_bend = bend and not free_wave and eff_d > (leaving and 430 or 600) and left <= travel + buf + (leaving and 10 or 4)
+			local follow_bend = bend and not free_wave and eff_d > (leaving and 430 or 600) and left <= travel + buf + (leaving and 10 or early)
 			if run.hold then run.hold.leaving = follow_bend or nil end
 			if bend and not follow_bend then run.hold.bend = nil end
 			if ui.fight:Get() and cw >= 4 and eff_d > 600
-				and ((not free_wave and (flood or left <= travel + buf + 4)) or (retreat_hint and hp_now < 0.43))
+				and ((not free_wave and (flood or left <= travel + buf + early)) or (retreat_hint and hp_now < 0.43))
 				and not (run.guard_zone or run.minigame or run.dialog or run.interaction or run.in_airlock
 					or fight.brawl or run.survive_boss or carrying_crystal(hero) or run.swing)
 				and t_fl >= (run.next_order or 0) then
@@ -124,6 +127,8 @@
 				return plates.follow_exit_bend(bend, "to_exit", t_fl)
 			end
 			if not free_wave and not carrying_crystal(hero) and plates.exit_late(hero, pos, hold, units, eff_d, left, travel, hp_now, cw, t_fl) then return true end
+			gate_filter = not free_wave and not open and {hold = hold, left = left, speed = speed} or nil
+			units = plates.exit_targets(units, pos, gate_filter)
 			local escort_live = spot.escort_active(hero) ~= nil
 			if ui.optional:Get() and (carrying_crystal(hero) or escort_live) and optional_safe(hero) and optional_step(hero) then return true end
 			local opt_time_ok = not flood and left > travel + buf - 1.25 * lead + 8

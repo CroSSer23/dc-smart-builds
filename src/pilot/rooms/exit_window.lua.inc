@@ -1,6 +1,26 @@
-function plates.exit_window(left, travel, buf)
+function plates.exit_calm(hero, hp, danger)
+	return hp >= 0.6 and not (danger or run.guard_zone or run.minigame or run.dialog or run.interaction or run.in_airlock
+		or run.survive_boss or fight.brawl or wants("StandOnPressurePlate") or carrying_crystal(hero) or spot.escort_active(hero))
+end
+
+function plates.exit_need(path, dist, speed, crowd, lead)
+	return math.max(1.15 * path, 1.2 * dist) / speed, 3 + (crowd >= 4 and 1.5 or 0) + 1.25 * lead
+end
+
+function plates.exit_targets(units, pos, gate)
+	if not gate or #units == 0 then return units end
+	local kept = {}
+	for _, u in ipairs(units) do
+		local d = fight.dist(pos.x, pos.y, u.x, u.y)
+		local back = fight.dist(gate.hold.x, gate.hold.y, u.x, u.y)
+		if d <= 260 or back <= 560 or (d + 1.2 * back) / gate.speed + 4 <= gate.left then kept[#kept + 1] = u end
+	end
+	return kept
+end
+
+function plates.exit_window(left, travel, buf, calm)
 	if not left then return false end
-	local window = math.min(35, math.max(12, travel + buf + 4))
+	local window = calm and travel + buf or math.min(35, math.max(12, travel + buf + 4))
 	local h = run.hold
 	if h then
 		if h.prepare_at and left <= h.prepare_at then return true end

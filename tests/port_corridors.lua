@@ -106,7 +106,7 @@ plates.door_through_pt = function(_, dest) return dest end
 plates.exit_lane_step = function(_, _, _, via) assert(via == turn) return false end
 plates.bex_exit_cover, plates.grapple_exit, plates.arc_cover = no, no, no
 plates.exit_late = function() error("deadline took over the turn") end
-assert(load(section("function plates.exit_window(", "function plates.exit_pressure("), "window", "t", env))()
+assert(load(section("function plates.exit_calm(", "function plates.exit_pressure("), "window", "t", env))()
 local prepare = assert(load(section("local hold, hold_exit, hold_left, hunt_reach,", "local escort_live = spot.escort_active(hero) ~= nil")
 	.. "end end", "prepare", "t", env))
 local rush = assert(load(section("if not run.backstage_since and open then", "elseif roshan_live and roshan_dist < 760 then\n\t\tif PILOT.yielding(now()) then return true end"), "rush", "t", env))
