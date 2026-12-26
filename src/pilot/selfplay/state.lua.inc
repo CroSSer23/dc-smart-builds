@@ -55,8 +55,9 @@ local function log(...)
 				local buf = {}
 				for i = from, ring.n do buf[#buf + 1] = ring[(i - 1) % 2000 + 1] end
 				buf[#buf + 1] = ""
-				fh:write(table.concat(buf, "\n"))
-				fh:close()
+				local wrote, werr = fh:write(table.concat(buf, "\n"))
+				local closed, cerr = fh:close()
+				if not (wrote and closed) then error(werr or cerr or "disk", 0) end
 				ring.flushed = ring.n
 			end
 			end)

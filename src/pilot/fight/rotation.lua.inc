@@ -24,12 +24,20 @@ fight.COMBO_DEBUFFS = {
 	"radiant_bind", "cosmic_horrors",
 }
 
+local function live_spells(c, idx, tc)
+	if not c or c.idx ~= idx or tc >= c.until_t then return false end
+	for _, ab in ipairs(c.out) do
+		if not fight.is_ab(ab) then return false end
+	end
+	return true
+end
+
 function fight.combo_order(hero)
 
 	local idx = Entity.GetIndex(hero)
 	local tc = os.clock()
 	local c = fight._combo_order
-	if c and c.idx == idx and tc < c.until_t then return c.out end
+	if live_spells(c, idx, tc) then return c.out end
 	local raw = fight.hero_spells(hero)
 	local scored = {}
 	for i, ab in ipairs(raw) do
@@ -72,7 +80,7 @@ function fight.hero_spells(hero)
 	local idx = Entity.GetIndex(hero)
 	local tc = os.clock()
 	local c = fight._hspells
-	if c and c.idx == idx and tc < c.until_t then return c.out end
+	if live_spells(c, idx, tc) then return c.out end
 	local out = {}
 	for i = 0, 23 do
 		local ab = NPC.GetAbilityByIndex(hero, i)

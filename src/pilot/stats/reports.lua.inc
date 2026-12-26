@@ -133,7 +133,7 @@ end
 
 local function send()
 	if st.busy then return status(S.wait) end
-	local comment = (ui.comment:Get() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local comment = shared.utf8(ui.comment:Get() or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	if comment == "" then return status(S.empty) end
 	if os.clock() - st.last < 20 then return status(S.wait) end
 	local request = {}

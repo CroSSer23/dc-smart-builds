@@ -66,6 +66,7 @@ local cfg_env = {
 	json = gui_json, shared = {hash32 = hash32}, menu = {main = "Main", service = "Run History", pick = "Telegram & Party"},
 	Log = {Write = function(s) logged[#logged + 1] = s end},
 }
+fragment("local CYR = {", "function shared.hash32(", cfg_env)
 local cfg_print = fragment("local CFG_PRIVATE = {", 'local status = group:Find("Run summary")', cfg_env, "\nreturn cfg_print")
 local function pretty(list)
 	local out = {}
@@ -134,7 +135,7 @@ check("config label is cut on characters", function()
 	gui, cfg_env.cfg_cache = pretty({A}), nil
 	local name = cfg_print().name
 	assert(utf8.len(name) == 40, "broken or wrong length label " .. #name)
-	label, cfg_env.cfg_cache = "ok\255name", nil
+	label, cfg_env.cfg_cache = "ok\x98name", nil
 	assert(cfg_print().name == "okname")
 	label = ""
 end)

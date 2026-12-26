@@ -63,7 +63,7 @@ local function cfg_print()
 	local ok_l, label = pcall(cfg_label.Get, cfg_label)
 	if ok_l and type(label) == "string" and label:match("%S") then
 		label = label:gsub("^%s+", ""):gsub("%s+$", "")
-		if not utf8.len(label) then label = label:gsub("[\128-\255]", "") end
+		label = shared.utf8(label)
 		v.name = label:sub(1, (utf8.offset(label, 41) or #label + 1) - 1)
 	end
 	local ok_f, f = pcall(io.open, Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\gui.json", "rb")

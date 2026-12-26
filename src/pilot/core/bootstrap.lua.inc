@@ -9,6 +9,8 @@ local Config = (function()
 	if not (rs and ri and ws and wi) and Log and Log.Write then
 		Log.Write("[CarnivalPilot] Config API missing, settings kept in memory")
 	end
+	if not (rs and ws) then rs, ws = nil, nil end
+	if not (ri and wi) then ri, wi = nil, nil end
 	return {
 		ReadString = rs or function(s, n, d)
 			local v = mem[slot(s, n)]

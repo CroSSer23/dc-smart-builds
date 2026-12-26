@@ -155,7 +155,7 @@ local function fail(want, why, detail)
 		plan_retry(STALE_RETRY)
 		return
 	end
-	if why == "err_file" then st.tries[want] = (st.tries[want] or 0) + 1 end
+	if why == "err_file" or why == "err_write" then st.tries[want] = (st.tries[want] or 0) + 1 end
 	st.st, st.err = "error", why == "stale" and "err_file" or why
 	Log.Write(string.format("[CarnivalPilot] update %s failed: %s %s", want, why, tostring(detail or "")))
 	plan_retry()
@@ -163,25 +163,15 @@ end
 
 local function write(want, path, body)
 	local old = read(path)
-	if old and not save(path .. ".backup", old) then
-		st.tries[want] = (st.tries[want] or 0) + 1
-		st.st, st.err = "error", "err_write"
-		return
-	end
+	if old and not save(path .. ".backup", old) then return fail(want, "err_write", "backup") end
 	local tmp = path .. ".tmp"
-	if not save(tmp, body) then
-		st.tries[want] = (st.tries[want] or 0) + 1
-		st.st, st.err = "error", "err_write"
-		return
-	end
+	if not save(tmp, body) then return fail(want, "err_write", "tmp") end
 	pcall(os.remove, path)
 	local okr, moved = pcall(os.rename, tmp, path)
 	if not okr or not moved then
 		if not save(path, body) then
 			if old then save(path, old) end
-			st.tries[want] = (st.tries[want] or 0) + 1
-			st.st, st.err = "error", "err_write"
-			return
+			return fail(want, "err_write", "script")
 		end
 		pcall(os.remove, tmp)
 	end

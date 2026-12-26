@@ -89,7 +89,7 @@ for name in pairs(__names) do
 			end
 			if not ok then
 				local msg = tostring(r)
-				if msg ~= __err_msg[key] and t0 >= (__err_at[key] or 0) then
+				if t0 >= (__err_at[key] or 0) + (msg == __err_msg[key] and 55 or 0) then
 					__err_msg[key], __err_at[key] = msg, t0 + 5
 					Log.Write("[CarnivalPilot " .. DC_VERSION .. "] Error in " .. key .. ": " .. msg)
 				end

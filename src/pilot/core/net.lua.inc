@@ -111,7 +111,7 @@ function net.send(name, fields)
 end
 
 function net.parse(msg)
-	if msg.message_id ~= 148 then return nil end
+	if msg.message_id ~= 148 or not msg.msg_object then return nil end
 	local js = protobuf.decodeToJSONfromObject(msg.msg_object)
 	local name = js:match('"event_name":%s*"([^"]*)"')
 	if not name then return nil end

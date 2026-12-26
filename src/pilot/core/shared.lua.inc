@@ -59,6 +59,16 @@ function shared.hero_spell(hero, name, deep)
 	spell_memo[name] = {hero = hero, ab = found, until_t = t + 2}
 	return found
 end
+local CYR = {[0xA5] = 0x490, [0xA8] = 0x401, [0xAA] = 0x404, [0xAF] = 0x407, [0xB2] = 0x406, [0xB3] = 0x456,
+	[0xB4] = 0x491, [0xB8] = 0x451, [0xBA] = 0x454, [0xBF] = 0x457}
+function shared.utf8(s)
+	if utf8.len(s) then return s end
+	return (s:gsub("[\128-\255]", function(c)
+		local b = c:byte()
+		local code = b >= 0xC0 and b + 0x350 or CYR[b]
+		return code and utf8.char(code) or ""
+	end))
+end
 function shared.hash32(s)
 	local byte, h, n, i = string.byte, 2166136261, #s, 1
 	while i + 7 <= n do
