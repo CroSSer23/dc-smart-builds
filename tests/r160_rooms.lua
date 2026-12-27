@@ -21,7 +21,7 @@ V.__sub = function(a, b) return setmetatable({x = a.x - b.x, y = a.y - b.y, z = 
 function V:Length2D() return math.sqrt(self.x ^ 2 + self.y ^ 2) end
 local function vec(x) return setmetatable({x = x, y = 0, z = 0}, V) end
 
-local function walk_out(start, left0, danger, calm)
+local function walk_out(start, left0, danger)
 	local run = {hold = {exit = vec(0), pos = vec(0)}, encounter = "combat_1_bubble_frogs", wall_version = 1, stage_start_at = 0}
 	local t, x = 100, start
 	local plates = {refresh_trees = none, exit_tail = none}
@@ -30,7 +30,7 @@ local function walk_out(start, left0, danger, calm)
 	chunk(cut("function plates.exit_bend(", "function plates.exit_tail("), env)
 	chunk(cut("function plates.exit_window(", "function plates.exit_pressure("), env)
 	local first = src:find("\t\t\tlocal leaving = run.hold and", 1, true) and "\t\t\tlocal leaving = run.hold and" or "\t\t\tlocal follow_bend = bend"
-	local decide = chunk("return function(bend, free_wave, eff_d, left, travel, buf, early)\n" ..
+	local decide = chunk("return function(bend, free_wave, eff_d, left, travel, buf)\n" ..
 		cut(first, "\t\t\tif ui.fight:Get() and cw >= 4 and eff_d > 600") .. "\nreturn follow_bend end", env)
 	local turns, prev = 0, nil
 	while t < 100 + left0 do
@@ -40,8 +40,7 @@ local function walk_out(start, left0, danger, calm)
 		local path = rem or d
 		local travel = math.max(1.22 * path, 1.45 * d, 1.35 * (d + 420)) / 300
 		local buf = danger and math.floor(t * 2) % 2 == 0 and 10 or 5
-		if calm then travel, buf = math.max(1.15 * path, 1.2 * d) / 300, 3 end
-		local go = decide(bend, not plates.exit_window(left, travel, buf, calm), math.max(d, path), left, travel, buf, calm and 0 or 4) and true or false
+		local go = decide(bend, not plates.exit_window(left, travel, buf), math.max(d, path), left, travel, buf) and true or false
 		if prev ~= nil and go ~= prev then turns = turns + 1 end
 		prev = go
 		if go or left < travel + buf then x = math.max(0, x - 30) else x = math.min(start, x + 30) end
@@ -55,10 +54,6 @@ check("a hero that started to leave does not turn back again and again", functio
 		local turns, x = walk_out(table.unpack(c))
 		assert(turns <= 12, c[1] .. ": turns " .. turns)
 		assert(x < 440, c[1] .. ": never reached the exit")
-		local early = walk_out(c[1], c[2])
-		turns, x = walk_out(c[1], c[2], false, true)
-		assert(turns <= 6 and turns < early, c[1] .. ": healthy turns " .. turns .. " of " .. early)
-		assert(x < 440, c[1] .. ": healthy never reached the exit")
 	end
 end)
 

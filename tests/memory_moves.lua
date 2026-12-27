@@ -199,7 +199,7 @@ local function room(make, left, o)
 	o = o or {}
 	local got = {walks = 0, holds = 0, optional = 0}
 	local door = vec(o.dist or 1000, 0)
-	local run = {encounter = "combat_2", guard_zone = o.guard, interaction = o.interaction, dialog = o.dialog, minigame = o.minigame, task = "fight"}
+	local run = {encounter = "combat_2", guard_zone = o.guard, interaction = o.interaction, dialog = o.dialog, minigame = o.minigame, task = "fight", exit_hurt = o.hp == nil}
 	local env = {run = run, shared = make(run), open = false, want_exit = false, roshan_live = false, hero = "h", pos = vec(0, 0),
 		ui = {objectives = toggle(true), fight = toggle(true), fight_style = toggle(0), optional = toggle(true)},
 		wants = function(k) return k == "Survive" or (k == "StandOnPressurePlate" and o.plate == true) end,
@@ -209,7 +209,7 @@ local function room(make, left, o)
 		NPC = {GetMoveSpeed = function() return 300 end, IsRunning = yes}, hp_frac = function() return o.hp or 0.55 end, size_up = noop, crowd_weight = zero,
 		engage_limit = function() return 6 end, waypoint = function(_, b) return b end, stalled = function() return false, nil, 0 end, sustain = no, optional_safe = yes,
 		optional_step = function() got.optional = got.optional + 1 return o.busy == true end,
-		fight = {combat_health = function(_, hp) return hp end, enemies = function() return {} end}, spot = {escort_active = function() return o.escort end},
+		fight = {combat_health = function(_, hp) return hp end, enemies = function() return {} end, dist = function(a, b, c, d) return math.sqrt((a - c) ^ 2 + (b - d) ^ 2) end}, fight_step = no, spot = {escort_active = function() return o.escort end},
 		plates = {exit_bend = noop, grapple_exit = no, exit_late = no, evade_at_gate = no, defend_exit = no},
 		walk_to = function() got.walks = got.walks + 1 end, order = function(kind) assert(kind == 10) got.holds = got.holds + 1 end,
 		set_task = function(name) run.task = name end, unsafe_loot = o.unsafe,
@@ -235,13 +235,14 @@ check("an exit lesson starts the walk to the door earlier", function()
 	end
 end)
 
-check("a healthy hero walks to the door later and a lesson still adds time", function()
-	local calm = 1.2 * 1000 / 300 + 3
+check("a healthy hero is not sent to the door by the clock", function()
 	for level = 0, 3 do
-		local make = level == 0 and plain or at(level)
-		eq(room(make, calm + 1.25 * level - 0.1, {hp = 0.9}).walks, 1, "level " .. level)
-		eq(room(make, calm + 1.25 * level + 0.1, {hp = 0.9}).walks, 0, "level " .. level)
+		for _, left in ipairs({30, 12, 8, 4}) do
+			eq(room(level == 0 and plain or at(level), left, {hp = 0.9, dist = 450}).walks, 0, "level " .. level .. " left " .. left)
+		end
 	end
+	eq(room(plain, 40, {hp = 0.9, dist = 5000}).walks, 0, "far away with a lot of time")
+	eq(room(plain, 10, {hp = 0.9, dist = 5000}).walks, 1, "falls back to the exit while fighting")
 	for _, k in ipairs({"guard", "minigame", "plate", "crystal", "escort"}) do
 		eq(room(plain, LEAVE - 0.1, {hp = 0.9, [k] = true}).walks, room(plain, LEAVE - 0.1, {[k] = true}).walks, k .. " as today")
 	end

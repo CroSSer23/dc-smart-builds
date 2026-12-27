@@ -86,8 +86,9 @@
 		elseif is_boss_stage and u.big and spot.is_boss_unit(u.name, u.npc) then sc = sc - (same_lane and 1600 or 900)
 		elseif is_boss_stage and u.big and same_lane then sc = sc - 550 end
 		if u.ranged and not u.prio_destroy and ud < 1000 and same_lane then sc = sc - 250 end
-		if anchor and not u.ranged then
-			sc = sc + 0.8 * math.max(0, fight.dist(anchor.x, anchor.y, u.x, u.y) - 900)
+		local pole = anchor or run.exit_pole
+		if pole and not u.ranged then
+			sc = sc + 0.8 * math.max(0, fight.dist(pole.x, pole.y, u.x, u.y) - 900)
 		end
 		if not u.decoy or u == run.coffin_tgt then
 			cands[#cands + 1] = {u = u, sc = sc, ud = ud, lane = same_lane, rough = sc + ud + (same_lane and 0 or 900)}
