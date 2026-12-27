@@ -260,7 +260,7 @@ local function snap_env(o)
 		context = function(_, valid, focus) local c = {units = valid, focus = focus, hp = o.hp} ctxs[#ctxs + 1] = c return c end}
 	fragment("function hb.ready_ok(hero, ab, ctx)", "function hb.ab_beh(ab)", env)
 	fragment("function fight.hero_brain_step(hero, ctx, allow_fn)", "\ndo\n", env)
-	fragment("function hb.snapfire(hero, ctx, allow_fn)", "function hb.tech_afford(", env)
+	fragment("function hb.kisses(hero, ctx, units, allow_fn)", "function hb.tech_afford(", env)
 	env.hb.DISPATCH.snapfire = env.hb.snapfire
 	fragment("function fight_step(hero, units, on_the_move, no_attack, opts)", "function ext.swing_order(", env)
 	local target = {npc = "mob", x = 300, y = 0, hp = 500, hull = 24}

@@ -107,6 +107,30 @@ function fight.void_portal(plan, t, safe, waiting)
 	return bx, by
 end
 
+function hb.vs_strike(hero, ctx, step, hx, hy, near)
+	if not step or ctx.no_dash or ctx.exit_rush or ctx.dodge_pending or ctx.hp < 0.44 or not hb.ready_ok(hero, step, ctx) then return false end
+	local units = ctx.units
+	local cap = special(step, {"max_travel_distance"})
+	local rng = hb.ab_range(hero, step, cap > 0 and cap or 900)
+	if cap > 0 then rng = math.min(rng, cap) end
+	if ctx.hp < 0.65 and Ability.GetCurrentCharges then
+		local okc, charges = pcall(Ability.GetCurrentCharges, step)
+		if okc and charges == 1 then return false end
+	end
+	local eager = hb.rlc(hero, "dimensional_blade") or hb.rlc(hero, "aether_echoes")
+	local x, y, sc, hits = fight.best_line(hx, hy, units, 200, rng, 0, 0.15, ctx.focus)
+	if not x or not (hits >= 2 or sc >= 2.2 or (eager and hits >= 1 and (ctx.big or sc >= 1.5))) then return false end
+	local dx, dy = x - hx, y - hy
+	local dl = math.max(1, math.sqrt(dx * dx + dy * dy))
+	local limit = ctx.kiting and 1 or math.max(3, near)
+	for _, d in ipairs({math.min(rng - 40, math.max(300, dl + 140)), rng - 40}) do
+		local lx, ly = hx + dx / dl * d, hy + dy / dl * d
+		if hb.enemies_in(units, lx, ly, 260) <= limit and fight.safe_dash(ctx, lx, ly) then
+			return hb.cast_pos(step, lx, ly, ctx)
+		end
+	end
+	return false
+end
 function hb.void_spirit(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
@@ -134,6 +158,8 @@ function hb.void_spirit(hero, ctx, allow_fn)
 	if rp and hb.ready_ok(hero, rp, ctx) and hb.future_hits(units, hx, hy, hb.radius(rp, 500), Ability.GetCastPoint(rp, false) or 0) >= 1 then
 		return hb.cast_nt(rp, ctx)
 	end
+	local ok, cp, inst = hb.vs_strike(hero, ctx, step, hx, hy, near)
+	if ok then return ok, cp, inst end
 	local ar = hb.find_ab(hero, {"void_spirit_aether_remnant_dc", "void_spirit_aether_remnant"}, allow_fn)
 	if ar and hb.ready_ok(hero, ar, ctx) then
 		local rng = hb.ab_range(hero, ar, 850)
@@ -160,29 +186,6 @@ function hb.void_spirit(hero, ctx, allow_fn)
 		local count, elite = hb.contact(ctx, radius, (Ability.GetCastPoint(dis, false) or 0.3) + phase)
 		if (ctx.hp < 0.48 and n_d >= 1) or count >= 3 or elite then
 			return hb.cast_nt(dis, ctx)
-		end
-	end
-	if step and not ctx.kiting and not ctx.dodge_pending and ctx.hp >= 0.44 and hb.ready_ok(hero, step, ctx) then
-		local cap = special(step, {"max_travel_distance"})
-		local rng = hb.ab_range(hero, step, cap > 0 and cap or 900)
-		if cap > 0 then rng = math.min(rng, cap) end
-		local reserve = false
-		if ctx.hp < 0.65 and Ability.GetCurrentCharges then
-			local okc, charges = pcall(Ability.GetCurrentCharges, step)
-			reserve = okc and charges == 1
-		end
-		if not reserve then
-			local eager = hb.rlc(hero, "dimensional_blade") or hb.rlc(hero, "aether_echoes")
-			local x, y, sc, hits = fight.best_line(hx, hy, units, 200, rng, 0, 0.15, ctx.focus)
-			if x and (hits >= 2 or sc >= 2.2 or (eager and hits >= 1 and (ctx.big or sc >= 1.5))) then
-				local dx, dy = x - hx, y - hy
-				local dl = math.max(1, math.sqrt(dx * dx + dy * dy))
-				local step_d = math.min(rng - 40, math.max(300, dl + 140))
-				local lx, ly = hx + dx / dl * step_d, hy + dy / dl * step_d
-				if hb.enemies_in(units, lx, ly, 260) <= 3 and fight.safe_dash(ctx, lx, ly) then
-					return hb.cast_pos(step, lx, ly, ctx)
-				end
-			end
 		end
 	end
 	return false

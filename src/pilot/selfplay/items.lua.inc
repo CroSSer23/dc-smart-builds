@@ -301,13 +301,22 @@ function ext.kisses_stop(hero, t)
 	return true
 end
 
+function ext.kisses_watch(hero, t)
+	if run.kisses_at or not (NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses") or NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses_dc")) then return false end
+	if run.kisses_lost and t >= run.kisses_lost and t - run.kisses_lost < 1.5 then
+		run.kisses_at = t
+		return false
+	end
+	return true
+end
+
 function ext.kisses_step(hero, t, leaving)
 	if not run.kisses_at then return false end
 	local age = t - run.kisses_at
 	local active = NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses") or NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses_dc")
 	if not active then
 		if age >= 0 and age < 0.45 and not leaving then return true end
-		run.kisses_at, ext.kisses_aim, ext.kisses_next = nil, nil, nil
+		run.kisses_at, ext.kisses_aim, ext.kisses_next, run.kisses_lost = nil, nil, nil, t
 		return false
 	end
 	local pos = Entity.GetAbsOrigin(hero)

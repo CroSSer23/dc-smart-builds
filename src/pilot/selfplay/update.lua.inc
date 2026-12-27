@@ -414,6 +414,7 @@ local function selfplay_on_update_body()
 		if not yld and ui.fight:Get() and not run.in_airlock and not run.dialog then
 			ext.abyss_step(hero, t, false)
 		end
+		if run._is_snapfire and ext.kisses_watch(hero, t) then return end
 		if run._is_snapfire and run.kisses_at and ext.kisses_step(hero, t, run.in_airlock or backstage_open() or not ui.fight:Get()) then return end
 		if not yld and ui.fight:Get() and not run.in_airlock and not run.dialog then
 			if fight.hw_charge(hero, t, TAG, spell_user_enabled, shared.danger_at) then return end
