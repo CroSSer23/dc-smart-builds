@@ -210,6 +210,7 @@ local function world()
 	return w
 end
 
+local w_now
 local CARD = {ability = "axe_berserkers_call_radius", lines = {"+80 Radius"}}
 
 check("a starting affix goes into plain boots at once", function()
@@ -273,6 +274,43 @@ check("manager rows given as tables hide socketed affixes", function()
 	assert(w.count(50) == 0, "socketed affix sent")
 	assert(w.count(60) == 1 and w.sent[1].dest_item == 11, "loose affix not sent once")
 	assert(w.logged("item state type: table") == 1, "manager type not logged once")
+end)
+
+check("a socket the game reports as taken is never used again", function()
+	local function stale(t)
+		w_now.rows[w_now.ents[t.dest_item]][t.dest_socket + 1].m_hAffix = w_now.ents[t.affix]
+	end
+	local w = world()
+	w_now = w
+	w.item(0, "item_blade_mail", 10, 2)
+	local old = w.affix(CALL, 50)
+	w.manager()
+	w.rows[w.inv[0]][1].m_hAffix = old
+	w.affix(CALL, 60)
+	w.server = stale
+	w.run(40)
+	assert(#w.sent == 1 and w.sent[1].affix == 60 and w.sent[1].dest_socket == 1, "the twin went into socket " .. tostring(w.sent[1] and w.sent[1].dest_socket))
+	w = world()
+	w_now = w
+	w.item(0, "item_blade_mail", 10, 3)
+	w.manager()
+	w.server = stale
+	w.affix(CALL, 50)
+	w.run(20)
+	w.run(320)
+	w.affix(CALL, 60)
+	w.run(30)
+	assert(#w.sent == 2 and w.sent[1].dest_socket ~= w.sent[2].dest_socket, "twins share a socket, sends " .. #w.sent)
+	w = world()
+	w_now = w
+	w.item(0, "item_blade_mail", 10, 1)
+	w.manager()
+	w.rows[w.inv[0]][1].m_hAffix = w.affix(CALL, 50)
+	w.affix(CALL, 60)
+	w.next_card = CARD
+	w.run(60)
+	assert(#w.sent == 0 and #w.clicks == 0, "a full item was overwritten, sends " .. #w.sent .. " clicks " .. #w.clicks)
+	w_now = nil
 end)
 
 check("an own reward affix is placed directly only with a working manager", function()

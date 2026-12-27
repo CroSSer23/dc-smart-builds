@@ -213,8 +213,9 @@ local function read_grid(force)
 	local rows = grid:FindChildTraverse("InventoryGrid")
 	if not rows or rows:GetChildCount() == 0 then return nil end
 	local cells, slot = {}, 0
-	local fs_hero = B.filled_socks and Heroes.GetLocal()
-	local fs_now = os.clock()
+	local fs_hero = Heroes.GetLocal()
+	local fs_now, filled = os.clock(), B.filled_socks or {}
+	local names, _, _, taken = B.AUG.read_affix_manager(B.game_mode())
 	for r = 0, rows:GetChildCount() - 1 do
 		local row = rows:GetChild(r)
 		for c = 0, row and row:GetChildCount() - 1 or -1 do
@@ -222,7 +223,7 @@ local function read_grid(force)
 			if cell then
 				local entry = {slot = slot, rect = bounds(cell), sockets = {}}
 				local fs_item = fs_hero and slot <= 8 and NPC.GetItemByIndex(fs_hero, slot)
-				local fs_key = fs_item and Entities.Contains(fs_item) and (Entity.GetIndex(fs_item) .. ":") or nil
+				local fs_id = fs_item and Entities.Contains(fs_item) and Entity.GetIndex(fs_item) or nil
 				local holder = cell:FindChildTraverse("CellSockets")
 				for s = 0, holder and holder:GetChildCount() - 1 or -1 do
 					local gear = holder:GetChild(s)
@@ -243,7 +244,13 @@ local function read_grid(force)
 								sock.ability = src and src:match("spellicons/([%w_]+)%.png")
 							end
 						end)
-						if sock.empty and fs_key and fs_now < (B.filled_socks[fs_key .. s] or 0) and not grid_open() then sock.empty = false end
+						if sock.empty and fs_id then
+							if taken[fs_id] and taken[fs_id][s] then
+								sock.empty, sock.ability = false, sock.ability or names[fs_id][s]
+							elseif fs_now < (filled[fs_id .. ":" .. s] or 0) and not grid_open() then
+								sock.empty = false
+							end
+						end
 						entry.sockets[#entry.sockets + 1] = sock
 					end
 				end
