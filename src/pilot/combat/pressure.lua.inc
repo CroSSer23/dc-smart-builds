@@ -164,6 +164,43 @@ function PILOT.yielding(t)
 	return t < (shared.dodge_until or 0) or t < (shared.cog_until or 0)
 end
 
+function PILOT.wave_exit(units, pos, cap, t)
+	local pack, weight, near = {}, 0, math.huge
+	for _, u in ipairs(units) do
+		if not (u.ranged or u.big or u.hero or u.decoy) and u.visible ~= false and (u.hp or 1) > 0 then
+			local d = fight.dist(pos.x, pos.y, u.x, u.y)
+			if d < 900 then pack[#pack + 1], weight, near = u, weight + (u.threat or 1), math.min(near, d) end
+		end
+	end
+	if #pack < 14 or (weight <= cap and #pack < 28) then return end
+	local held = run.wave_run
+	if held and (t < held.t or t - held.t >= 1) then held = nil end
+	if held and t - held.t < 0.12 then return pos.x + math.cos(held.a) * 300, pos.y + math.sin(held.a) * 300, near end
+	local best, way
+	for i = 0, 15 do
+		local a = i * math.pi / 8
+		local ux, uy, reach = math.cos(a), math.sin(a), 0
+		for step = 150, 750, 150 do
+			if not walkable(pos.x + ux * step, pos.y + uy * step, pos.z, pos.x, pos.y, t) then break end
+			reach = step
+		end
+		if reach >= 300 and clear_line(pos, Vector(pos.x + ux * 300, pos.y + uy * 300, pos.z)) then
+			local score = -reach / 150 + (spot.point_hazard(pos.x + ux * 250, pos.y + uy * 250) >= 0.8 and 50 or 0)
+			if held then score = score - 2.5 * math.cos(a - held.a) end
+			for _, u in ipairs(pack) do
+				local rx, ry = u.x - pos.x, u.y - pos.y
+				local along, side = rx * ux + ry * uy, math.abs(rx * uy - ry * ux)
+				if along > -60 then
+					score = score + (side < 260 and 1 or side < 500 and 0.4 or 0.1) * 72 / #pack / math.max(1, along / 200)
+				end
+			end
+			if not best or score < best then best, way = score, a end
+		end
+	end
+	run.wave_run = way and {t = t, a = way} or nil
+	if way then return pos.x + math.cos(way) * 300, pos.y + math.sin(way) * 300, near end
+end
+
 function PILOT.clown_swarm(units, x, y, hp)
 	if hp >= 0.6 then return false end
 	local n = 0

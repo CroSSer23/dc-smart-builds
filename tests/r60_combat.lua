@@ -312,7 +312,7 @@ local function step_env(o)
 	for k, v in pairs({active = false, best = false, boss = o.boss, point_hazard = zero, is_bad_target = no, is_reachable = yes, filter_reachable = function(_, u) return u, true, u end, is_boss_unit = function(n) return n:find("boss", 1, true) ~= nil or n:find("automaton", 1, true) ~= nil end,
 		is_stage_boss = function(n, name2) return (name2 or n):find("boss", 1, true) ~= nil end, point_inside = yes, boss_front_dot = zero, guard_eggs = function(u) return u end, boss_ranged_gap = function() return 0, 0, false end,
 		cog_first = function(u) return u.name == "npc_dota_boss_cogliacci" end, cog_room = function() return o.cog == true end}) do env.spot[k] = v end
-	for k, v in pairs({loaded = yes, visible = function(u) return u.visible ~= false end, yielding = no, clown_swarm = function(_, _, _, h) return o.swarm == true and h < 2 end}) do env.PILOT[k] = v end
+	for k, v in pairs({loaded = yes, visible = function(u) return u.visible ~= false end, yielding = no, wave_exit = function() end, clown_swarm = function(_, _, _, h) return o.swarm == true and h < 2 end}) do env.PILOT[k] = v end
 	for k, v in pairs({grid_ok = yes, tree_blocked_pt = no, clear_line_wide = yes, breakout_lane = function() return 200 end, breakout_safe = yes, breakout_step = no,
 		pressure_ring = function() return o.close or {}, o.press or 0 end, approach_pickup = function() w.queue[#w.queue + 1] = {"heal"} return true end}) do env.plates[k] = v end
 	for k, v in pairs({DIFF_TABLE = {{engage = 1, buffer = 1, tank_ehp = 1800, tank_run = 0.34}}, diff_cfg = function() return {engage = 1, buffer = 1, diff = 3} end, boss_attack_safe = function() return o.unsafe ~= true end, enabled = yes}) do env.ext[k] = v end

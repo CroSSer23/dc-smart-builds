@@ -528,6 +528,16 @@
 		and (left == nil or left > 12)
 		and plates.grab_nearby_rune(hero, kiting_now and 180 or 420, {in_spot = spot.active and spot.best and ui.spotlight and ui.spotlight:Get(), avoid_mobs = kiting_now or close_melee > 0}) then return true end
 	if is_rooted and ready and target then return shoot() end
+	if ranged and run.pack_stand ~= t and not (trapped or boss_fight_mode or goal or exit_rush or is_rooted or is_tethered or door_left or run.guard_zone or run.minigame
+		or run.survive_boss or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or fight.brawl or prio_chase
+		or target and target.prio_destroy or NPC.IsStunned(hero)) and t >= (shared.dodge_until or 0) and (left == nil or left > 12) then
+		local wx, wy, gap = PILOT.wave_exit(units, pos, limit * bold * 2.5, t)
+		if wx and gap < 650 then
+			if ready and target and gap > 330 then return shoot() end
+			shared.kiting_until = t + 0.3
+			return move(wx, wy, "kite")
+		end
+	end
 	local angles, pack = {}, 0
 	for _, u in ipairs(units) do
 		if not u.ranged and fight.dist(hx, hy, u.x, u.y) < 650 then

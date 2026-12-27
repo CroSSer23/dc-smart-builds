@@ -284,7 +284,7 @@ local function combat(o)
 	for k, v in pairs({active = false, boss = false, best = false, point_hazard = function() return 0 end, is_stage_boss = no, wave_recover = no,
 		filter_reachable = function() return units, false, units end}) do rawset(env.spot, k, v) end
 	put("ui", setmetatable({}, {__index = function() return {Get = no} end}))
-	put("PILOT", {clown_swarm = no})
+	put("PILOT", {clown_swarm = no, wave_exit = no})
 	put("plates", stub())
 	for k, v in pairs({grid_ok = yes, tree_blocked_pt = no, pressure_ring = function() return {}, o.press or 0 end, breakout_lane = function() return 200 end, breakout_safe = yes,
 		breakout_step = function() log[#log + 1] = "MOVE boxed" return true end}) do rawset(env.plates, k, v) end
