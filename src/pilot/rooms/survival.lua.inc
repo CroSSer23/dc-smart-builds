@@ -127,16 +127,7 @@
 			end
 			if not free_wave and not carrying_crystal(hero) and plates.exit_late(hero, pos, hold, units, eff_d, left, travel, hp_now, cw, t_fl) then return true end
 			if calm and free_wave then
-				gate_filter, run.exit_pole = plates.exit_lead(pos, hold, left, speed, eff_d), hold
-				if gate_filter.push and not stalled(pos, hold, 4) then
-					local via = waypoint(pos, hold) or hold
-					shared.goal = {x = via.x, y = via.y, until_t = t_fl + 0.65}
-					if ui.fight:Get() and cw >= 2 and plates.exit_unjam(hero, pos, units, via, t_fl) then return true end
-					if ui.fight:Get() and #units > 0 then fight_step(hero, units, true, true, {kiting = true, max_cp = 0.32}) end
-					set_task("to_exit")
-					walk_to(hold, false)
-					return true
-				end
+				run.exit_pole = hold
 			elseif run.exit_hurt and not free_wave and not open then
 				gate_filter = {x = pos.x, y = pos.y, hold = hold, close = 260, reach = 560}
 			end

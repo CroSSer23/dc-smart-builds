@@ -133,12 +133,12 @@ end)
 
 local stage = "return function(hero, pos, exit_goal, fleft, roshan_live, roshan, roshan_pos, roshan_dist)\nlocal t_now, boss_just_died = now(), false\n"
 	.. cut("local greedy = run.greedy_until ~= 0 and", "\t\tif boss_just_died and not run.backstage_since and")
-	.. cut("if greedy and run.greedy_until ~= 0 and (g_left", "\t\tif not run.backstage_since and open then") .. "\nend"
+	.. cut("local g_rs = roshan_live and", "\t\tif not run.backstage_since and open then") .. "\nend"
 local function after_timer(o)
 	local w = {t = 100, hp = 1, log = {}, fights = 0, walks = 0, mobs = o.mobs or {}}
 	local env = {run = {had_survive_obj = true, objectives = {}, arrow = o.exit, arrow_at = 100}, now = function() return w.t end,
 		ui = {fight = toggle(true), fight_style = toggle(2)}, plates = {travel_time = function(_, a, b) return (a - b):Length2D() / 300 end},
-		hp_frac = function() return w.hp end, wants = no, DC_COMBAT = {}, set_task = function(a) w.task = a end,
+		hp_frac = function() return w.hp end, wants = no, Vector = vec, stalled = no, size_up = function() end, spot = {filter_reachable = function(_, u) return u, true end, mark_bad_target = function() end}, DC_COMBAT = {}, set_task = function(a) w.task = a end,
 		fight = {dist = dist, enemies = function() return w.mobs end}, NPC = {IsRanged = yes, GetMoveSpeed = function() return 300 end}, ORDER = {},
 		ally_anchor = function() return nil end, crowd_weight = function() return 0 end, engage_limit = function() return 5 end,
 		combat_step = function() w.fights = w.fights + 1 return true end, walk_to = function() w.walks = w.walks + 1 end,
@@ -166,10 +166,13 @@ check("greedy: leaves when Roshan can cut off the door", function()
 end)
 check("greedy: a live clock and an empty room still end it", function()
 	local w = after_timer({exit = vec(600, 0), mobs = {{x = 500, y = 0, name = "m"}}})
+	w.hp = 0.5
 	assert(not w.step(9) and w.log[#w.log]:find("phase timer", 1, true), "clock runs out")
 	w = after_timer({exit = vec(600, 0)})
 	assert(w.step(nil) == true, "waits a little")
 	w.t = 104
+	assert(w.step(nil) == true, "still waits")
+	w.t = 105
 	assert(not w.step(nil) and w.log[#w.log]:find("no mobs", 1, true), "goes when nobody comes")
 end)
 
@@ -181,14 +184,18 @@ check("greedy: does not flip at the edge and forgives a pause", function()
 	assert(w.step(0, far) == true, "a step back does not end it")
 	w.t = 110
 	assert(w.step(0, far) == true, "mobs are still here after a pause")
-	w.pos = vec(-1500, 0)
-	assert(not w.step(0, vec(-9000, 0)) and w.log[#w.log]:find("far from exit", 1, true), "pushed too far")
-	w.pos = vec(0, 0)
-	assert(not w.step(0, far), "does not start again")
+	w.t, w.pos = 114, vec(-2500, 0)
+	assert(not w.step(nil) and w.log[#w.log]:find("far from exit", 1, true), "pushed too far after Roshan was seen")
+	w.pos, w.t = vec(0, 0), 118
+	assert(not w.step(nil), "Roshan is out of sight, not gone")
+	assert(w.step(0, vec(-9000, 0)) == true, "returns to the mobs once Roshan is seen far away")
 end)
 check("greedy: far from the open door it goes instead of fighting", function()
-	local w = after_timer({exit = vec(2200, 0), mobs = {{x = 500, y = 0, name = "m"}}})
-	assert(not w.step(0, vec(-6000, 0)) and w.fights == 0, "stayed far from the door")
+	local w = after_timer({exit = vec(4000, 0), mobs = {{x = 500, y = 0, name = "m"}}})
+	assert(w.step(nil) == true and w.fights == 1, "Roshan is not out: distance alone does not end the fight")
+	w = after_timer({exit = vec(4000, 0), mobs = {{x = 500, y = 0, name = "m"}}})
+	assert(not w.step(0, vec(2000, 3000)) and w.fights == 0, "Roshan is closer to the door")
+	w = after_timer({exit = vec(4000, 0), mobs = {{x = 500, y = 0, name = "m"}}})
 	assert(w.step(60) == true and w.fights == 1, "a long live clock still allows it")
 end)
 
@@ -206,6 +213,43 @@ check("greedy: a crowd outside the gate is not an empty room", function()
 	assert(not w.step(0, vec(-2100, 0)), "leaves at once when he comes")
 	w = after_timer({exit = vec(1300, 0), mobs = {{x = -100, y = 0, name = "m"}}})
 	assert(w.step(nil) == true and w.fights == 1, "fights while Roshan is not seen yet")
+end)
+
+check("greedy: a retreat from Roshan is not final", function()
+	local w = after_timer({exit = vec(2500, 0), mobs = {{x = 300, y = 0, name = "m"}}})
+	assert(not w.step(0, vec(-2000, 0)) and w.log[#w.log]:find("roshan near", 1, true), "goes to the door")
+	w.pos, w.t = vec(2100, 0), 107
+	assert(not w.step(0, vec(-500, 0)), "Roshan still follows")
+	assert(w.step(0, vec(-5000, 0)) == true and w.log[#w.log]:find("back to the fight", 1, true), "Roshan went away")
+end)
+check("greedy: a healthy hero without Roshan is not scared off by a crowd, a hit or the clock", function()
+	local mobs = {}
+	for i = 1, 6 do mobs[i] = {x = 40 * i, y = 0, name = "m"} end
+	mobs[7] = {x = 300, y = 0, name = "e", big = true}
+	local w = after_timer({exit = vec(700, 0), mobs = mobs})
+	assert(w.step(3) == true, "clock")
+	w.t, w.hp = 101, 0.75
+	assert(w.step(1) == true and w.fights == 2, "hit: " .. tostring(w.log[#w.log]))
+	local solo = after_timer({exit = vec(700, 0), mobs = {{x = 300, y = 0, name = "e", big = true}}})
+	assert(solo.step(nil) == true and solo.fights == 1, "an elite is fought, not ignored")
+	w.t, w.hp = 102, 0.38
+	assert(not w.step(1) and w.log[#w.log]:find("low hp", 1, true), "a wounded hero leaves")
+	w.t, w.hp = 106, 0.5
+	assert(not w.step(nil), "still wounded")
+	w.hp = 0.65
+	assert(w.step(nil) == true, "a healed hero returns")
+	w = after_timer({exit = vec(500, 0), mobs = {{x = 300, y = 0, name = "c", decoy = true}}})
+	assert(w.step(nil) == true and w.fights == 0, "a decoy is not a fight")
+	w.t = 113
+	assert(not w.step(nil) and w.log[#w.log]:find("no mobs", 1, true), "a decoy does not keep him outside")
+end)
+check("greedy: walks to the team fight instead of waiting inside", function()
+	local w = after_timer({exit = vec(500, 0), mobs = {{x = -1900, y = 0, name = "m"}}})
+	for i = 0, 20 do
+		w.t = 100 + i
+		assert(w.step(nil) == true, "entered after " .. i .. "s: " .. tostring(w.log[#w.log]))
+	end
+	assert(w.walks == 21, "walked " .. w.walks)
 end)
 
 assert(#failed == 0, table.concat(failed, "\n"))

@@ -30,11 +30,7 @@
 		local hunt_r = is_boss_stage and 16000 or (fresh_stage and 2400 or 9000)
 		local raw_far = fight.enemies(hero, pos, hunt_r)
 		local far, far_reach = spot.filter_reachable(pos, raw_far, t_now, hero)
-		if gate_filter and #far > 0 then
-			local ahead = plates.exit_targets(far, gate_filter)
-			if #ahead == 0 and plates.exit_trip(gate_filter, far) then ahead = plates.exit_targets(far, gate_filter) end
-			far = ahead
-		end
+		far = plates.exit_targets(far, gate_filter)
 		local hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
 		local prev_rm = fresh_stage and run.prev_room_pos or nil
 		local cur_exit = fresh_stage and exit_spot(hero) or nil
@@ -236,7 +232,7 @@
 		end
 		if hold then
 			local greedy_hold = ui.fight:Get() and ui.fight_style and ui.fight_style:Get() == 2 and hp >= 0.44
-			local min_roam_t = greedy_hold and 1 or 10
+			local min_roam_t = free_wave and -4 or greedy_hold and 1 or 10
 			if (is_boss_enc or wants("DefeatBoss")) and #fight.enemies(hero, pos, 3400) == 0 then
 				local bmid2 = spot.arena_center(hero, pos)
 				if bmid2 and (bmid2 - pos):Length2D() > 300 then
@@ -263,7 +259,7 @@
 						local roam = team_c or (peers[1] and peers[1].pos)
 						local mspd = math.max(220, NPC.GetMoveSpeed(hero) or 320)
 						local max_back = greedy_hold and 3000 or (hold_left - 9) * mspd * 0.62
-						if roam and plates.exit_ahead(gate_filter, roam.x, roam.y) and (roam - pos):Length2D() > 520 and (roam - hold):Length2D() <= max_back then
+						if roam and plates.exit_ahead(gate_filter, roam.x, roam.y) and (roam - pos):Length2D() > 520 and (free_wave or (roam - hold):Length2D() <= max_back) then
 							set_task("hunt")
 							walk_to(roam)
 							return true

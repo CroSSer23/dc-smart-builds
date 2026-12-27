@@ -242,8 +242,10 @@ check("a healthy hero is not sent to the door by the clock", function()
 		end
 	end
 	eq(room(plain, 40, {hp = 0.9, dist = 5000}).walks, 0, "far away with a lot of time")
-	eq(room(plain, 10, {hp = 0.9, dist = 5000}).walks, 1, "falls back to the exit while fighting")
-	for _, k in ipairs({"guard", "minigame", "plate", "crystal", "escort"}) do
+	for _, left in ipairs({12, 10, 5, 1}) do
+		eq(room(plain, left, {hp = 0.9, dist = 5000}).walks, 0, "far away and healthy, left " .. left)
+	end
+	for _, k in ipairs({"minigame", "plate", "crystal", "escort"}) do
 		eq(room(plain, LEAVE - 0.1, {hp = 0.9, [k] = true}).walks, room(plain, LEAVE - 0.1, {[k] = true}).walks, k .. " as today")
 	end
 end)

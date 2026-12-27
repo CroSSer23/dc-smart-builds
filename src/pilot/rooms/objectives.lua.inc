@@ -121,7 +121,7 @@
 		run.team_goal = nil
 		if free_wave and not (push_goal or is_boss_stage or is_brawl or open or run.minigame
 			or run.in_airlock or run.guard_zone or run.survive_boss or fight.lc_duel_live(hero, now()) or carrying_crystal(hero))
-			and wave_exit and wants("Survive") then
+			and wave_exit and wants("Survive") and not (run.exit_pole and (hold_left or 99) <= 40) then
 			run.team_goal = TEAM.regroup(hero, pos, wave_exit, hold_left, run.encounter, now())
 			if run.team_goal then
 				set_task("regroup")

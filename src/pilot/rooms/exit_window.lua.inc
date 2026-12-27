@@ -1,24 +1,7 @@
 function plates.exit_calm(hero, hp)
 	if hp < 0.44 then run.exit_hurt = true elseif hp >= 0.6 then run.exit_hurt = nil end
-	return not (run.exit_hurt or run.guard_zone or run.minigame or run.dialog or run.interaction or run.in_airlock
+	return not (run.exit_hurt or run.minigame or run.dialog or run.interaction or run.in_airlock
 		or run.survive_boss or fight.brawl or wants("StandOnPressurePlate") or carrying_crystal(hero) or spot.escort_active(hero))
-end
-
-function plates.exit_lead(pos, hold, left, speed, path)
-	local l = run.exit_lead
-	if not l or l.room ~= run.encounter or l.stage ~= run.stage_start_at then
-		l = {room = run.encounter, stage = run.stage_start_at, near = math.huge}
-		run.exit_lead = l
-	end
-	local d = fight.dist(pos.x, pos.y, hold.x, hold.y)
-	if l.out and d >= l.out - 500 then l.out, l.near = nil, d end
-	if not l.out then l.near = math.min(l.near, d) end
-	l.x, l.y, l.hold, l.close = pos.x, pos.y, hold, l.moved and 300 or 450
-	l.fence = math.max(900, 500 + 0.45 * speed * left)
-	if path > l.fence then l.push, l.moved, l.out = true, true, nil elseif path < 0.8 * l.fence then l.push = nil end
-	local reach = l.out and l.out + 800 or l.moved and math.max(l.near + 250, 1200) or math.max(l.near + 800, 1500)
-	l.reach = math.min(math.max(l.fence, 1200), reach)
-	return l
 end
 
 function plates.exit_ahead(l, x, y)
@@ -32,19 +15,6 @@ function plates.exit_targets(units, l)
 		if plates.exit_ahead(l, u.x, u.y) then kept[#kept + 1] = u end
 	end
 	return kept
-end
-
-function plates.exit_trip(l, units)
-	if l.out or not l.near or l.moved then return false end
-	local best, dist
-	for _, u in ipairs(units) do
-		local d = fight.dist(l.x, l.y, u.x, u.y)
-		if not u.decoy and (not dist or d < dist) then best, dist = u, d end
-	end
-	local out = best and fight.dist(l.hold.x, l.hold.y, best.x, best.y)
-	if not out or out + 800 > l.fence then return false end
-	l.out, l.reach = out, out + 800
-	return true
 end
 
 function plates.exit_window(left, travel, buf)
