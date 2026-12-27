@@ -47,7 +47,9 @@ function plates.defend_exit(hero, units, hold, left, distance, speed, pull, open
 end
 
 function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
-	if not goal or #units < 4 or (hp > 0.85 and #units < 7) or slack < 0.7
+	local critical = hp < 0.24
+	local minimum = critical and 2 or 4
+	if not goal or #units < minimum or (hp > 0.85 and #units < 7) or slack < 0.7
 		or shared.dc_dodger_pending or spot.active or shared.dc_spotlight_active
 		or t < (shared.dodge_until or 0) or t < (shared.cog_until or 0) or hero_restricted(hero) or NPC.IsStunned(hero)
 		or NPC.IsChannellingAbility(hero) or fight.busy(hero) then return false end
@@ -66,13 +68,32 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 			near[#near + 1] = u
 		end
 	end
-	if #near < 4 then return false end
+	if #near < minimum then return false end
 	local step = math.min(315, d)
 	local dt = math.min(0.52, step / math.max(200, NPC.GetMoveSpeed(hero) or 300))
+	local function safe(dest)
+		if not plates.step_safe(pos, dest, hull) then return false end
+		if critical and shared.danger_at then
+			for i = 1, 3 do
+				if (shared.danger_at(pos.x + (dest.x-pos.x)*i/4, pos.y + (dest.y-pos.y)*i/4) or 0) > 0 then return false end
+			end
+		end
+		return true
+	end
 	local function risk(dest)
 		local s = 0
 		for _, u in ipairs(near) do
 			local gap = math.min(fight.dist(u.x + (u.vx or 0) * dt, u.y + (u.vy or 0) * dt, dest.x, dest.y), fight.dist(u.x, u.y, dest.x, dest.y))
+			if critical then
+				local x, y = u.x - pos.x, u.y - pos.y
+				local rx, ry = dest.x - pos.x - (u.vx or 0)*dt, dest.y - pos.y - (u.vy or 0)*dt
+				local k = math.min(1, (x*rx+y*ry)/math.max(1, rx*rx+ry*ry))
+				if k > 0 then
+					local cross = math.sqrt((x-rx*k)^2+(y-ry*k)^2)
+					if cross < 185 then s = s + (185-cross) * (u.ranged and 0.35 or 1) end
+					if cross < hull + (u.hull or 24) + 4 then s = s + 360 end
+				end
+			end
 			if gap < 270 then s = s + (270 - gap) * (u.ranged and 0.28 or 1) end
 			if gap < hull + (u.hull or 24) + 15 then s = s + 360 end
 		end
@@ -84,7 +105,7 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 	if risk0 < 190 and open and hp >= 0.43 then return false end
 	local sign = act and act.room == run.encounter and t >= act.at and t - act.at < 0.7 and act.side or 1
 	local best, side, score
-	if hp < 0.43 and open and risk0 < 260 and plates.step_safe(pos, straight, hull) then best, side, score = straight, sign, 0 end
+	if hp < 0.43 and open and risk0 < 260 and safe(straight) then best, side, score = straight, sign, 0 end
 	local heading = math.atan(dy, dx)
 	local wide = slack > 1.3 and 1.12 or 0.74
 	for _, off in ipairs({0.36, 0.70, wide}) do
@@ -94,7 +115,7 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 			local progress = d - (dest - goal):Length2D()
 			if progress >= 45 and plates.breakout_lane(pos, dest, near, hull) then
 				local better = risk0 - risk(dest) - (step - progress) * 0.45
-				if better > 100 and (not score or better > score) and plates.step_safe(pos, dest, hull) then
+				if better > 100 and (not score or better > score) and safe(dest) then
 					best, side, score = dest, dir, better
 				end
 			end
@@ -490,6 +511,27 @@ function plates.follow_exit_bend(bend, task, t)
 	shared.goal = {x = bend.x, y = bend.y, until_t = t + 0.6}
 	move_to(bend, false)
 	return true
+end
+
+function plates.exit_weak(hero, pos, hold, units, dist, slack, hp, t)
+	if hp >= 0.44 or dist <= 490 or not ui.fight:Get() or fight.brawl or run.swing or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero)
+		or shared.dc_dodger_pending or shared.dc_spotlight_active or t < (shared.dodge_until or 0) then return false end
+	local close, bite = {}, 0
+	for _, u in ipairs(units) do
+		if u.visible ~= false and not (u.decoy or u.attack_only) and (u.hp or 1) > 0 then
+			local d = fight.dist(pos.x, pos.y, u.x, u.y)
+			if d <= 450 then close[#close + 1] = u end
+			if d <= 290 then bite = bite + 1 end
+		end
+	end
+	local refused = run.refused_at and t >= run.refused_at and t - run.refused_at < 0.3
+	local via = waypoint(pos, hold) or hold
+	if #close == 0 or not (plates.crowded_route(pos, units, via, hp) or refused and bite > 0) then return false end
+	if plates.exit_lane_step(hero, pos, units, via, t, hp, math.max(0.7, slack)) or plates.breakout_step(hero, pos, close, t, via, bite) then
+		shared.goal = {x = via.x, y = via.y, until_t = t + 0.65}
+		return true
+	end
+	return false
 end
 
 function plates.exit_late(hero, pos, hold, units, dist, left, travel, hp, cw, t)

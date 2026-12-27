@@ -125,6 +125,8 @@
 			if follow_bend then
 				return plates.follow_exit_bend(bend, "to_exit", t_fl)
 			end
+			if hp_now < 0.44 and not free_wave and not carrying_crystal(hero) and not (run.guard_zone or run.minigame or run.dialog or run.interaction or run.in_airlock or run.survive_boss)
+				and plates.exit_weak(hero, pos, hold, units, eff_d, left - travel, hp_now, t_fl) then return true end
 			if not free_wave and not carrying_crystal(hero) and plates.exit_late(hero, pos, hold, units, eff_d, left, travel, hp_now, cw, t_fl) then return true end
 			if calm and free_wave then
 				run.exit_pole = hold
