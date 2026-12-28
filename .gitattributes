@@ -6,3 +6,5 @@ scripts/*.py text eol=lf
 tests/** text eol=lf
 pilot/manifest.txt text eol=lf
 pilot/weights.txt text eol=lf
+*.lua.inc linguist-language=Lua
+pilot/*.lua linguist-generated
