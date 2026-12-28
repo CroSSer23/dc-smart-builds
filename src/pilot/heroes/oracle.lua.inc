@@ -62,7 +62,29 @@ function hb.oracle_aid(hero, ctx, allow_fn)
 		if ok then hb.oracle_edict = {owner = hero, unit = shield, t = t} end
 		return ok, cp, inst
 	end
+	local calm = heal and not pend and hb.oracle_calm(hero, ctx, pf, fe, er)
+	if calm then
+		local before = Entity.GetHealth(calm.unit)
+		local ok, cp, inst = hb.cast_tgt(pf, calm.unit, ctx)
+		if ok then log("reactive", "flames_calm", NPC.GetUnitName(calm.unit) or "?", string.format("hp %d %.2f", before, calm.hp)) end
+		return ok, cp, inst
+	end
 	return false
+end
+
+function hb.oracle_calm(hero, ctx, pf, fe, range)
+	local damage = special(pf, {"damage"})
+	if damage <= 0 or (fe and (Ability.GetCooldown(fe) or 0) <= 3) then return nil end
+	local amp = NPC.GetBaseSpellAmp and NPC.GetBaseSpellAmp(hero) or 0
+	if math.abs(amp) > 1 then amp = amp / 100 end
+	local floor = damage * math.max(1, 1 + amp) * 1.35
+	local pick
+	for _, a in ipairs(hb.support_rows(hero, ctx)) do
+		if a.unit ~= hero and a.hp < 0.5 and a.d <= range and a.near == 0 and a.drop == 0 and a.calm >= 1.5 and (not pick or a.hp < pick.hp)
+			and Entity.GetHealth(a.unit) > floor and fight.can_heal(a.unit) and not hb.unsafe(ctx, a.x, a.y) and not hb.lethal(a.unit, ctx)
+			and #fight.enemies(hero, a, 900) == 0 then pick = a end
+	end
+	return pick
 end
 
 function hb.oracle(hero, ctx, allow_fn)
