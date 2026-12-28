@@ -121,6 +121,15 @@ function hb.timber(hero, ctx, allow_fn)
 		return hb.cast_nt(ra, ctx)
 	end
 	if #units == 0 then return false end
+	local rig = hb.has_mod(hero, "modifier_item_dark_carnival_relic_whirlwind_rig")
+	if rig and can_chain and not danger and ctx.hp >= 0.60 and not ctx.kiting and not ctx.trapped then
+		local ok, cp, inst = hb.sh_chain(hero, ctx, tc, false)
+		if ok then
+			ctx.aim_log = " chain=rig"
+			return true, cp, inst
+		end
+		can_chain = false
+	end
 	local mana = NPC.GetMana(hero)
 	local reserve = tc and Ability.GetLevel(tc) > 0 and (Ability.GetManaCost(tc) or 0) or 0
 	local damage = attack_damage(hero)
@@ -144,22 +153,16 @@ function hb.timber(hero, ctx, allow_fn)
 			local x, y, sc, n = fight.best_line(hx, hy, units, width, length, 0, 0.2, focus)
 			if x and (n >= 2 or sc >= 2.6) then return hb.cast_pos(flame, x, y, ctx) end
 		elseif has(beh, B_NO_TARGET) then
-			local nx, ny = hb.hero_forward(hero)
-			if nx then
-				local n, sc = 0, 0
-				for _, u in ipairs(units) do
-					local dx, dy = u.x - hx + (u.vx or 0) * 0.2, u.y - hy + (u.vy or 0) * 0.2
-					local along = dx * nx + dy * ny
-					if along >= 0 and along <= length and math.abs(dx * ny - dy * nx) <= width * 0.5 then
-						n, sc = n + 1, sc + (u.weight or 1)
-					end
-				end
-				if n >= 2 or sc >= 2.8 then return hb.cast_nt(flame, ctx) end
-			end
+			local n, sc = hb.facing_hits(hero, units, length, width * 0.5, 0.2)
+			if n and (n >= 2 or sc >= 2.8) then return hb.cast_nt(flame, ctx) end
 		end
 	end
 	focus = focus or fight.nearest(hx, hy, units)
-	for _, name in ipairs({"shredder_chakram", "shredder_chakram_2", "shredder_twisted_chakram"}) do
+	local saws = {"shredder_chakram", "shredder_chakram_2", "shredder_twisted_chakram"}
+	if mana - reserve < NPC.GetMaxMana(hero) * 0.35 and fight.has_relic(hero, "warped_saw") then
+		table.insert(saws, 1, table.remove(saws))
+	end
+	for _, name in ipairs(saws) do
 		local ch = hb.find_ab(hero, {name}, allow_fn)
 		if ch and hb.ready_ok(hero, ch, ctx) then
 			local drain = name ~= "shredder_twisted_chakram"
@@ -178,7 +181,6 @@ function hb.timber(hero, ctx, allow_fn)
 			end
 		end
 	end
-	local rig = hb.has_mod(hero, "modifier_item_dark_carnival_relic_whirlwind_rig")
 	if can_chain and ctx.hp >= (rig and 0.44 or 0.50) and not ctx.kiting and not ctx.trapped then
 		return hb.sh_chain(hero, ctx, tc, false)
 	end

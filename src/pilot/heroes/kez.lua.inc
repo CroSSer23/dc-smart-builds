@@ -6,6 +6,48 @@ function hb.kez_ult_contact(ctx, ab, x, y, radius, delay)
 	if r < 100 then r = radius end
 	return dist(x, y, b.x + (b.vx or 0) * delay, b.y + (b.vy or 0) * delay) <= r
 end
+function hb.kez_echo(hero, ctx, ab)
+	local flags = hb.ab_beh(ab)
+	local fixed = has(flags, B_NO_TARGET) and not has(flags, B_POINT)
+	if hb.echo_flags ~= flags then
+		hb.echo_flags = flags
+		log("reactive", "echo_slash", fixed and "no target" or "point", flags)
+	end
+	local hx, hy = origin(hero)
+	local n, score
+	if fixed then n, score = hb.facing_hits(hero, ctx.units, 620, 120, 0.25) end
+	if n then
+		if n >= 1 and (n >= 2 or score >= 2.0 or ctx.mana >= 0.25) then
+			local ok, cp, inst = hb.cast_nt(ab, ctx)
+			if ok then ctx.aim_log = " echo_ahead=" .. n end
+			return ok, cp, inst
+		end
+		return false
+	end
+	local x, y, sc, hits = fight.best_line(hx, hy, ctx.units, 240, 620, 0, 0.25, ctx.focus)
+	if x and hits > 0 and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.25) then
+		return hb.cast_pos(ab, x, y, ctx)
+	end
+	return false
+end
+function hb.attacker(hero, ctx)
+	local hx, hy = origin(hero)
+	local t = GameRules.GetGameTime()
+	local best, rank
+	for _, u in ipairs(ctx.units) do
+		local d = dist(hx, hy, u.x, u.y)
+		if u.visible ~= false and not u.decoy and d <= math.max(240, (u.reach or 150) + 75) then
+			local ok, target = pcall(NPC.GetAttackTarget, u.npc)
+			local at = fight.hurt_by and fight.hurt_by[Entity.GetIndex(u.npc)]
+			local aims = ok and target == hero
+			if aims or (at and t >= at and t - at <= 1.5) then
+				local score = (aims and 1000 or 0) + (u.big and 400 or 0) - d
+				if not best or score > rank then best, rank = u, score end
+			end
+		end
+	end
+	return best
+end
 function hb.kez(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
@@ -21,10 +63,8 @@ function hb.kez(hero, ctx, allow_fn)
 	end
 	local eslash = hb.find_ab(hero, {"kez_echo_slash"}, allow_fn)
 	if eslash and hb.ready_ok(hero, eslash, ctx) then
-		local x, y, sc, hits = fight.best_line(hx, hy, units, 240, 620, 0, 0.25, ctx.focus)
-		if x and hits > 0 and (hits >= 2 or sc >= 2.0 or ctx.mana >= 0.25) then
-			return hb.cast_pos(eslash, x, y, ctx)
-		end
+		local ok, cp, inst = hb.kez_echo(hero, ctx, eslash)
+		if ok then return true, cp, inst end
 	end
 	local gclaw = hb.find_ab(hero, {"kez_grappling_claw"}, allow_fn)
 	if gclaw and hb.ready_ok(hero, gclaw, ctx) and ctx.hp >= 0.40 and not ctx.kiting and not ctx.trapped and not ctx.dodge_pending and not ctx.exit_rush then
@@ -51,11 +91,17 @@ function hb.kez(hero, ctx, allow_fn)
 			return hb.cast_tgt(kkat, u.npc, ctx)
 		end
 	end
-	if fight.has_relic(hero, "adepts_talon") then
+	local talon = fight.has_relic(hero, "adepts_talon")
+	if talon or (ctx.hp < 0.35 and not ctx.exit_rush and not ctx.dodge_pending) then
 		local shodo = hb.find_ab(hero, {"kez_shodo_sai"}, allow_fn)
 		if shodo and hb.ready_ok(hero, shodo, ctx) then
 			local n_close = hb.enemies_in(units, hx, hy, 420)
-			if (ctx.hp < 0.56 and n_close >= 1) or n_close >= 3 then
+			local foe = hb.attacker(hero, ctx)
+			if foe and (ctx.hp < 0.35 or talon and (ctx.hp < 0.56 or n_close >= 3)) and has(hb.ab_beh(shodo), B_POINT) then
+				ctx.aim_log = " shodo=attacker" .. (talon and "" or " emergency")
+				return hb.cast_pos(shodo, foe.x, foe.y, ctx)
+			end
+			if talon and ((ctx.hp < 0.56 and n_close >= 1) or n_close >= 3) then
 				local near = fight.nearest(hx, hy, units)
 				if near and has(hb.ab_beh(shodo), B_POINT) then
 					return hb.cast_pos(shodo, near.x, near.y, ctx)

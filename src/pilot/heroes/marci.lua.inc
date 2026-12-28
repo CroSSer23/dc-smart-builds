@@ -34,6 +34,9 @@ function hb.mc_grapple(hero, ctx, ab)
 		end
 	end
 	local best, rank, caught
+	local peril = {}
+	hb.ally_threat(hero, ctx, hx, hy, range)
+	for _, r in ipairs(ctx.threats) do peril[r.u] = r.ally end
 	for _, u in ipairs(valid) do
 		local d = dist(hx, hy, u.x, u.y)
 		if d <= range + math.min(24, u.hull or 0) and not (NPC.IsBoss and NPC.IsBoss(u.npc)) then
@@ -45,6 +48,8 @@ function hb.mc_grapple(hero, ctx, ab)
 				rad, delay = 300, cp + 0.5
 			end
 			if pack or not hb.mc_exposed(allies, x, y) then
+				local mate = peril[u]
+				if mate and not pack and dist(x, y, mate.x, mate.y) <= dist(u.x, u.y, mate.x, mate.y) then peril[u], mate = nil, nil end
 				local n, major = 0, 0
 				for _, v in ipairs(valid) do
 					if v == u or (v.x + (v.vx or 0) * delay - x) ^ 2 + (v.y + (v.vy or 0) * delay - y) ^ 2 <= rad * rad then
@@ -52,15 +57,15 @@ function hb.mc_grapple(hero, ctx, ab)
 						if fight.elite(v) then major = major + 1 end
 					end
 				end
-				local score = n + major * 0.75 + (u.npc == fid and 0.12 or 0) - d * 0.0004
-				if (n >= 2 or major > 0 or ctx.trapped or ctx.hp < 0.48) and (not rank or score > rank) then best, rank, caught = u, score, n end
+				local score = n + major * 0.75 + (u.npc == fid and 0.12 or 0) + (mate and 3 or 0) - d * 0.0004
+				if (mate or n >= 2 or major > 0 or ctx.trapped or ctx.hp < 0.48) and (not rank or score > rank) then best, rank, caught = u, score, n end
 			end
 		end
 	end
 	if not best then return false end
 	local ok, cp2, inst = hb.cast_tgt(ab, best.npc, ctx)
 	if ok then
-		ctx.aim_log = " dispose=" .. caught
+		ctx.aim_log = " dispose=" .. caught .. (peril[best] and " saves=ally" or "")
 	end
 	if ok and pack then
 		hb.marci_lift = {hero = hero, t = GameRules.GetGameTime(), range = range + 600, dx = best.x - hx, dy = best.y - hy, count = caught}

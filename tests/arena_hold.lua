@@ -167,7 +167,7 @@ end)
 
 check("the arena is not cast when the walk to the exit comes first", function()
 	local env = {hb = {ab_range = function() return 500 end, lc_stage_boss = no}, special = zero, Ability = {GetLevel = function() return 1 end},
-		Entity = {GetHealth = function() return 900 end}, origin = function() return 0, 0 end, fight = {volley_target = yes, expected_health = function(_, hp) return hp end,
+		Entity = {GetHealth = function() return 900 end}, origin = function() return 0, 0 end, fight = {volley_target = yes, has_relic = no, expected_health = function(_, hp) return hp end,
 			captain = no, best_circle = function(_, _, group, _, _, _, _, _, _, worth) return worth(0, 0, #group) end}}
 	assert(load(cut("function hb.lc_arena_plan(", "function hb.legion("), "plan", "t", setmetatable(env, {__index = _G})))()
 	local units = {}

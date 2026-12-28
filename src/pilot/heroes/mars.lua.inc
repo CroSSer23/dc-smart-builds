@@ -6,8 +6,20 @@ function hb.mars_bulwark(hero, ctx, allow_fn)
 	local is_on = (Ability.GetToggleState and Ability.GetToggleState(bul)) or hb.has_mod(hero, "modifier_mars_bulwark_active")
 		or hb.has_mod(hero, "modifier_mars_bulwark_active_dc")
 	local want = hb.rlc(hero, "legion_standard") and not ctx.kiting and ctx.hp >= 0.36 and hb.enemies_in(ctx.units, hx, hy, 640) >= 1
-	if (want and true or false) == (is_on and true or false) then return false end
 	local now = GameRules.GetGameTime()
+	if is_on and math.abs(now - (hb.bul_t or -99)) >= 0.5 then
+		local costs = NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) == true
+		if costs ~= hb.bul_costs then log("reactive", "bulwark", costs and "stops attacks" or "keeps attacks") end
+		hb.bul_costs = costs
+	end
+	if want and hb.bul_costs and not ctx.boss_fight and ctx.hp >= 0.50 then
+		local need = 3
+		for _, a in ipairs(hb.support_rows(hero, ctx)) do
+			if a.unit ~= hero and a.hp < 0.6 and a.d <= 200 then need = 2 end
+		end
+		want = hb.enemies_in(ctx.units, hx, hy, 425) >= need - (is_on and 1 or 0)
+	end
+	if (want and true or false) == (is_on and true or false) then return false end
 	if now < (hb.bul_t or -99) then hb.bul_t = nil end
 	if now - (hb.bul_t or -99) < 1 then return false end
 	if has(beh, B_TOGGLE) and not has(beh, B_POINT) then
@@ -46,7 +58,13 @@ function hb.mars(hero, ctx, allow_fn)
 	if spear and hb.ready_ok(hero, spear, ctx) then
 		local rng = hb.ab_range(hero, spear, 1100)
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 180, rng, 1400, 0.25, ctx.focus)
-		if x and (hits >= 2 or sc >= 2.2 or ctx.big) then
+		local blast = 0
+		if x and hits < 2 and fight.has_relic(hero, "boomstick") then
+			local k = rng / math.max(1, dist(hx, hy, x, y))
+			blast = hb.future_hits(units, hx + (x - hx) * k, hy + (y - hy) * k, 600, 0.25 + rng / 1400)
+		end
+		if x and (hits >= 2 or sc >= 2.2 or ctx.big or blast >= 3) then
+			if blast >= 3 then ctx.aim_log = " spear_blast=" .. blast end
 			return hb.cast_pos(spear, x, y, ctx)
 		end
 	end
