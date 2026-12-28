@@ -34,6 +34,20 @@ function hb.dazzle_aid(hero, ctx, allow_fn)
 	if target and (rank >= 2 or #ctx.units == 0) then return hb.cast_tgt(sw, target.unit, ctx) end
 	return false, nil, nil, sw, target, swr, srad, sbounce, rows
 end
+function hb.grave_reserve(hero, ctx, ab, allow_fn)
+	local sg = hb.find_ab(hero, {"dazzle_shallow_grave", "dazzle_shallow_grave_dc"}, allow_fn)
+	local cd = sg and Ability.GetCooldown(sg) or 0
+	if not sg or cd > 1 then return false end
+	local mana, price = fight.order_mana(hero, ctx), Ability.GetManaCost(sg) or 0
+	local left = mana - (Ability.GetManaCost(ab) or 0)
+	local regen = NPC.GetManaRegen and NPC.GetManaRegen(hero) or 0
+	if mana < price or left + math.max(0, regen) * math.max(0.25, cd) >= price then return false end
+	local range = hb.ab_range(hero, sg, 900)
+	for _, a in ipairs(hb.support_rows(hero, ctx)) do
+		if a.hp < 0.5 and a.d <= range and (a.near > 0 or a.drop > 0) and not hb.protected(a.unit) then return true end
+	end
+	return false
+end
 function hb.dazzle(hero, ctx, allow_fn)
 	local sent, cp, inst, sw, target, swr, srad, sbounce, rows = hb.dazzle_aid(hero, ctx, allow_fn)
 	if sent then return sent, cp, inst end
@@ -43,10 +57,16 @@ function hb.dazzle(hero, ctx, allow_fn)
 	local orchid = fight.has_relic(hero, "hexbloom_orchid")
 	local pt = hb.find_ab(hero, {"dazzle_poison_touch", "dazzle_poison_touch_dc"}, allow_fn)
 	if pt and hb.ready_ok(hero, pt, ctx) and not (target and target.hp < 0.65) then
-		local u = fight.kite_unit(ctx, pt, hx, hy, hb.ab_range(hero, pt, 700), orchid and 400 or 280)
-		if fight.volley_target(u) then return hb.cast_tgt(pt, u.npc, ctx) end
+		if hb.grave_reserve(hero, ctx, pt, allow_fn) then
+			hb.reject(pt, ctx, "grave mana")
+		else
+			local range = hb.ab_range(hero, pt, 700)
+			local u = hb.ally_threat(hero, ctx, hx, hy, range, function(v) return fight.volley_target(v) and fight.target_ready(ctx, pt, v.npc) end)
+				or fight.kite_unit(ctx, pt, hx, hy, range, orchid and 400 or 280)
+			if fight.volley_target(u) then return hb.cast_tgt(pt, u.npc, ctx) end
+		end
 	end
-	if sw then
+	if sw and (target or not hb.grave_reserve(hero, ctx, sw, allow_fn)) then
 		local first, rank
 		if fight.has_scepter(hero) then
 			for _, u in ipairs(units) do
@@ -69,7 +89,7 @@ function hb.dazzle(hero, ctx, allow_fn)
 		if first then return hb.cast_tgt(sw, first, ctx) end
 	end
 	local np = hb.find_ab(hero, {"dazzle_nothl_projection_dc"}, allow_fn)
-	if np and hb.ready_ok(hero, np, ctx) and not ctx.exit_rush and hb.chanok(ctx, 260) and hb.can_channel(ctx, 260)
+	if np and hb.ready_ok(hero, np, ctx) and ctx.hp >= 0.45 and not hb.grave_reserve(hero, ctx, np, allow_fn) and not ctx.exit_rush and hb.chanok(ctx, 260) and hb.can_channel(ctx, 260)
 		and (precious_ok(ctx) or (fight.has_relic(hero, "nothl_sigil") and (#units >= 2 or ctx.big))) then
 		local u = fight.best_unit(hx, hy, units, 1050, 320, ctx.focus, true)
 		if fight.volley_target(u) then
@@ -82,30 +102,81 @@ function hb.dazzle(hero, ctx, allow_fn)
 end
 hb.SUPPORT.dazzle = hb.dazzle_aid
 function fight.nothl_save(hero, tag, push, allow_fn)
-	if not fight.nothl_on(hero) or not Entity.IsAlive(hero) then return false end
+	if not fight.nothl_on(hero) or not Entity.IsAlive(hero) then
+		if fight.nothl then fight.nothl.soul = nil end
+		return false
+	end
 	local s, t = fight.nothl, GameRules.GetGameTime()
 	if s.saved and t >= s.saved and t - s.saved < 0.6 then return true end
+	if s.busy and t < s.busy and s.busy - t < 2 then return true end
 	local low = Entity.GetHealth(hero) < 0.4 * Entity.GetMaxHealth(hero) and not hb.graved(hero)
-	if s.seen and not low then return false end
+		and not (NPC.HasState and (NPC.HasState(hero, INVULNERABLE) or NPC.HasState(hero, UNTARGETABLE) or NPC.HasState(hero, OUT_OF_GAME)))
+	if not low and s.next and t < s.next and s.next - t < 1 then return false end
+	s.next = t + 0.15
 	local name, player = NPC.GetUnitName(hero), Players.GetLocal()
 	if not player then return false end
 	local pid = Player.GetPlayerID(player)
+	local souls, copies = {}, {}
 	for _, u in ipairs(fight.world()) do
-		if u ~= hero and NPC.GetUnitName(u) == name and Entity.IsAlive(u) and NPC.IsIllusion(u) and NPC.IsControllableByPlayer(u, pid) then
-			local ab = NPC.GetAbility(u, "dazzle_shallow_grave") or NPC.GetAbility(u, "dazzle_shallow_grave_dc")
-			local ok = ab ~= nil and Ability.GetLevel(ab) > 0 and not Ability.IsHidden(ab) and not NPC.IsStunned(u)
-				and Ability.IsCastable(ab, NPC.GetMana(u)) and (not allow_fn or allow_fn(ab) ~= false)
-			if not s.seen then
-				s.seen = true
-				log("reactive", "nothl_soul", "grave", tostring(ab ~= nil), "ready", tostring(ok))
+		if u ~= hero and Entity.IsAlive(u) and NPC.IsControllableByPlayer(u, pid) then
+			local kind = NPC.GetUnitName(u) == name and NPC.IsIllusion(u) and copies or nil
+			for _, m in ipairs(NPC.GetModifiers and NPC.GetModifiers(u) or {}) do
+				local mod = Modifier.GetName(m) or ""
+				if mod:find("nothl", 1, true) then
+					if mod:find("body", 1, true) then
+						kind = nil
+						break
+					elseif mod:find("soul", 1, true) then kind = souls end
+				end
 			end
-			if low and ok and Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET, hero, Vector(0, 0, 0), ab,
-				Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, u, false, false, push == true, true, tag) ~= false then
-				s.saved = t
-				log("reactive", "nothl_save", string.format("hp %.2f", Entity.GetHealth(hero) / Entity.GetMaxHealth(hero)))
-				return true
-			end
+			if kind then kind[#kind + 1] = u end
 		end
 	end
-	return false
+	local found = #souls > 0 and souls or copies
+	for _, u in ipairs(found) do
+		local ab = NPC.GetAbility(u, "dazzle_shallow_grave") or NPC.GetAbility(u, "dazzle_shallow_grave_dc")
+		local ok = ab ~= nil and Ability.GetLevel(ab) > 0 and not Ability.IsHidden(ab) and not NPC.IsStunned(u)
+			and Ability.IsCastable(ab, NPC.GetMana(u)) and (not allow_fn or allow_fn(ab) ~= false)
+		if not s.seen then
+			s.seen = true
+			log("reactive", "nothl_soul", "grave", tostring(ab ~= nil), "ready", tostring(ok), "marked", #souls, "copies", #copies)
+		end
+		if low and ok and Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET, hero, Vector(0, 0, 0), ab,
+			Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, u, false, false, push == true, true, tag) ~= false then
+			s.saved = t
+			log("reactive", "nothl_save", string.format("hp %.2f", Entity.GetHealth(hero) / Entity.GetMaxHealth(hero)))
+			return true
+		end
+	end
+	s.soul = #found == 1 and found[1] or nil
+	return s.soul ~= nil and fight.nothl_act(hero, s, t, player, tag, push, allow_fn)
+end
+function fight.nothl_act(hero, s, t, player, tag, push, allow_fn)
+	local soul = s.soul
+	if NPC.IsStunned(soul) or NPC.IsChannellingAbility(soul) then return false end
+	if hb.aw_clone_in_cast_phase(soul, Entity.GetIndex(soul), t) then return true end
+	local p = Entity.GetAbsOrigin(soul)
+	local units = fight.enemies(hero, p, 1800)
+	local ctx = {hero = soul, player = player, units = units, focus = fight.pick_summon_focus(p.x, p.y, units), tag = tag, push = push == true,
+		hp = Entity.GetHealth(soul) / math.max(1, Entity.GetMaxHealth(soul)), mana = NPC.GetMana(soul) / math.max(1, NPC.GetMaxMana(soul))}
+	local aim
+	function ctx.issue(ab, target)
+		aim = target
+		return Player.PrepareUnitOrders(player, Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET, target, Vector(0, 0, 0), ab,
+			Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, soul, false, false, push == true, true, tag)
+	end
+	local rows = hb.support_rows(soul, ctx)
+	for i = #rows, 1, -1 do
+		local u = rows[i].unit
+		if u == soul or NPC.HasState(u, INVULNERABLE) or NPC.HasState(u, UNTARGETABLE) then table.remove(rows, i) end
+	end
+	local sent, cp = hb.dazzle(soul, ctx, function(ab)
+		local name = Ability.GetName(ab) or ""
+		return not name:find("nothl", 1, true) and (not allow_fn or allow_fn(ab) ~= false)
+			and (name:find("shallow_grave", 1, true) ~= nil or not fight.nether_ward(hero, soul, ab))
+	end)
+	if not sent then return false end
+	s.busy = t + (cp or 0.3) + 0.35
+	log("reactive", "nothl_act", ctx.cast_name or "?", aim == hero and "body" or NPC.GetUnitName(aim) or "?")
+	return true
 end

@@ -70,6 +70,10 @@ do
 				end
 			end
 		end
+		local peel = hb.ally_threat(hero, ctx, hx, hy, range, function(u)
+			return fight.volley_target(u) and fight.target_ready(ctx, ab, u.npc) and not hb.has_mod(u.npc, "modifier_crystal_maiden_frostbite")
+				and not hb.has_mod(u.npc, "modifier_crystal_maiden_frostbite_dc")
+		end)
 		local best, best_score
 		for _, a in ipairs(targets) do
 			local len = math.sqrt(a.x * a.x + a.y * a.y)
@@ -85,9 +89,9 @@ do
 						if b.u.big or b.u.hero then important = important + 1 end
 					end
 				end
-				local score = hits * 100 + math.min(2, important) * 25 + math.min(a.d / range, 1) * 18
+				local score = hits * 100 + math.min(2, important) * 25 + math.min(a.d / range, 1) * 18 + (a.u == peel and 10000 or 0)
 				if hits > 0 and (not best_score or score > best_score) then
-					best_score, best = score, {target = a.u.npc, x = hx + dx * reach, y = hy + dy * reach, hits = hits, important = important}
+					best_score, best = score, {target = a.u.npc, x = hx + dx * reach, y = hy + dy * reach, hits = hits, important = important, peel = a.u == peel}
 				end
 			end
 		end
@@ -119,6 +123,15 @@ do
 				local scale = math.min(1, range / math.max(1, dist(hx, hy, bx, by)))
 				x, y = hx + (bx - hx) * scale, hy + (by - hy) * scale
 				if dist(x, y, bx, by) > radius - 45 then return end
+			end
+			if not arctic and not cycle and not fight.has_scepter(hero) and hits < (ctx.formation and 6 or 4)
+				and dist(x, y, boss.x + (boss.vx or 0) * 1.35, boss.y + (boss.vy or 0) * 1.35) > radius - 45 then
+				local t = GameRules.GetGameTime()
+				if not hb.cm_hold_t or t < hb.cm_hold_t or t - hb.cm_hold_t > 2 then
+					hb.cm_hold_t = t
+					log("reactive", "field_hold", boss.name or "?")
+				end
+				return
 			end
 		elseif hits < (cycle and 3 or (ctx.formation and 6 or 4)) then return end
 		return {x = x, y = y, radius = radius, hits = hits, arctic = arctic,
@@ -791,9 +804,13 @@ do
 		end
 
 		local function freeze()
-			ctx.aim_log = " line=" .. line.hits
+			ctx.aim_log = " line=" .. line.hits .. (line.peel and " peel" or "")
 			if point then return hb.cast_pos(fb, line.x, line.y, ctx) end
 			return hb.cast_tgt(fb, line.target, ctx)
+		end
+		if line and line.peel and not ctx.breakout then
+			local sent, cp, inst = freeze()
+			if sent then return sent, cp, inst end
 		end
 		local pressure = ctx.exit_rush or ctx.trapped or ctx.kiting or ctx.hp < 0.55
 		if line and pressure and line.hits > 0 and (ctx.hp < 0.65 or line.hits >= 2 or ctx.exit_rush) then return freeze() end
