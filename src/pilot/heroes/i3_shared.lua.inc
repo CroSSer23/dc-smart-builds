@@ -145,6 +145,7 @@ do
 	function fight.is_my_summon(hero, npc, pid)
 		if not npc or npc == hero or not Entities.Contains(npc) or not Entity.IsAlive(npc) or Entity.IsDormant(npc) then return false end
 		if Entity.GetTeamNum(npc) ~= Entity.GetTeamNum(hero) then return false end
+		if fight.nothl and fight.nothl.soul == npc then return true end
 		local un = (NPC.GetUnitName(npc) or ""):lower()
 		if un == "" then return false end
 		for _, k in ipairs(fight.I3_SUMMON_SKIP) do

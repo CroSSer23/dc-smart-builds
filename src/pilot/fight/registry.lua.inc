@@ -203,7 +203,7 @@ function hb.cast_tgt(ab, tgt, ctx)
 	if not (tgt and Entities.Contains(tgt)) then return hb.reject(ab, ctx, "ready check") end
 	if not hb.on_turn(ab, ctx, tgt) then return hb.reject(ab, ctx, "model wait") end
 	if not fight.target_ready(ctx, ab, tgt) then return hb.reject(ab, ctx, "ready check") end
-	if not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt)) then return hb.reject(ab, ctx, "route") end
+	if not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt), ctx.issue and ctx.hero or nil) then return hb.reject(ab, ctx, "route") end
 	if ctx.hero and tgt ~= ctx.hero and Entity.GetTeamNum(tgt) ~= Entity.GetTeamNum(ctx.hero) then
 		if Entity.IsNPC(tgt) and (NPC.HasModifier(tgt, "modifier_dark_carnival_elite_shell_counterspell") or not fight.hittable(tgt)) then return hb.reject(ab, ctx, "ready check") end
 		local r = hb.ab_range(ctx.hero, ab, 0)
@@ -214,7 +214,10 @@ function hb.cast_tgt(ab, tgt, ctx)
 		end
 	end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
-	if Ability.CastTarget(ab, tgt, false, ctx.push == true, true, ctx.tag) == false then return hb.reject(ab, ctx, "game") end
+	local sent
+	if ctx.issue then sent = ctx.issue(ab, tgt)
+	else sent = Ability.CastTarget(ab, tgt, false, ctx.push == true, true, ctx.tag) end
+	if sent == false then return hb.reject(ab, ctx, "game") end
 	mark(ab)
 	ctx.cast_name = Ability.GetName(ab)
 	return true, cp, false
@@ -246,7 +249,7 @@ function hb.observe_support(hero, t, key)
 		local id = Entity.GetIndex(u)
 		local a = rows[id]
 		if not a or a.unit ~= u or t - a.t > 0.85 then
-			a = {unit = u, vx = 0, vy = 0, shield = a and a.unit == u and a.shield or nil}
+			a = {unit = u, since = t, vx = 0, vy = 0, shield = a and a.unit == u and a.shield or nil}
 			rows[id] = a
 		elseif t > a.t then
 			local dt = t - a.t
@@ -277,7 +280,7 @@ function hb.support_rows(hero, ctx)
 	local t = GameRules.GetGameTime()
 	local hx, hy = origin(hero)
 	local rows = {}
-	for _, a in pairs(hb.observe_support(hero, t, "support_samples")) do
+	for _, a in pairs(hb.observe_support(hero, t, ctx.issue and "soul_samples" or "support_samples")) do
 		local u = a.unit
 		if Entities.Contains(u) and Entity.IsAlive(u) and not Entity.IsDormant(u) and not NPC.IsIllusion(u)
 			and not hb.has_mod(u, "modifier_arc_warden_tempest_double") and not hb.has_mod(u, "modifier_arc_warden_tempest_double_dc")
@@ -286,7 +289,7 @@ function hb.support_rows(hero, ctx)
 			local hp, cap = Entity.GetHealth(u), math.max(1, Entity.GetMaxHealth(u))
 			local drop = a.hit and t - a.hit <= 0.48 and cap == a.cap and a.damage or 0
 			rows[#rows + 1] = {unit = u, x = x, y = y, d = dist(hx, hy, x, y), hp = hp / cap, missing = cap - hp, drop = drop,
-				near = hb.enemies_in(ctx.units, x, y, 480), id = Entity.GetIndex(u)}
+				near = hb.enemies_in(ctx.units, x, y, 480), id = Entity.GetIndex(u), calm = t - math.max(a.since or t, a.hit or 0)}
 		end
 	end
 	ctx.support_rows = rows
