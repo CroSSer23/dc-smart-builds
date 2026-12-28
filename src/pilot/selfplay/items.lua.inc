@@ -463,29 +463,57 @@ function ext.arena_victim(arena, units, pos, range)
 	return best
 end
 
-function ext.formation_focus(hero, units, pos, hp, t, rush, range)
-	run.frontline, run.guard_zone = false, nil
+function ext.leave_time(hero, pos)
+	local exit = wants("Survive") and not plates.exit_calm(hero, fight.combat_health(hero, hp_frac(hero))) and exit_spot(hero)
+	return exit and plates.travel_time(hero, pos, exit) + 5 or nil
+end
+
+function ext.arena_held(hero, t)
 	local own = fight.lc_arena
+	t = t or now()
 	if own and (own.owner ~= hero or t >= (own.until_t or 0) or (own.started and t < own.started)
 		or (own.verify_at and t >= own.verify_at and own.ability and (Ability.GetCooldown(own.ability) or 0) <= 0
 			and not NPC.HasModifier(hero, "modifier_legion_commander_gladiators_unite"))) then
 		fight.lc_arena, own = nil, nil
 	end
+	if not own or fight.brawl or spot.active or run.in_airlock or run.survive_boss
+		or backstage_open() or (run.encounter or ""):find("^bonus_") then return nil end
+	local pos = Entity.GetAbsOrigin(hero)
+	if fight.dist(pos.x, pos.y, own.x, own.y) > own.r + 620 or fight.combat_health(hero, hp_frac(hero)) < 0.30
+		or plates.find_roshan(hero) then return nil end
+	local left = phase_left()
+	if left and left > 0 and left < (ext.leave_time(hero, pos) or 3) then own.leaving = true end
+	return not own.leaving and own or nil
+end
+
+function ext.arena_wait(hero, ring)
+	local t, pos = now(), Entity.GetAbsOrigin(hero)
+	if shared.dc_spotlight_active or shared.dc_dodger_pending or t < (shared.dodge_until or 0)
+		or spot.point_hazard(pos.x, pos.y, t) >= 0.8 then return false end
+	if sustain(hero) then return true end
+	if fight.dist(pos.x, pos.y, ring.x, ring.y) > ring.r - 115 then
+		set_task("approach", "legion_arena")
+		walk_to(Vector(ring.x, ring.y, pos.z), false)
+	else
+		if NPC.IsRunning(hero) then order(ORDER.DOTA_UNIT_ORDER_HOLD_POSITION) end
+		set_task("hold", "legion_arena")
+	end
+	return true
+end
+
+function ext.formation_focus(hero, units, pos, hp, t, rush, range)
+	run.frontline, run.guard_zone = false, nil
+	local held = ext.arena_held(hero, t)
+	local own = fight.lc_arena
 	if rush or hp < (own and 0.30 or 0.40) or fight.brawl or spot.active or run.in_airlock
 		or backstage_open() or (run.encounter or ""):find("^bonus_") then return nil end
 	local left = phase_left()
 	if left and left > 0 and left < (own and 3 or 8) then return nil end
-	if own and fight.dist(pos.x, pos.y, own.x, own.y) <= own.r + 620 then
-		run.frontline = true
-		local victim = ext.arena_victim(own, units, pos, range)
-		if not victim then
-			for _, u in ipairs(units) do
-				if spot.cog_first(u) and u.visible ~= false and not u.decoy and u.npc and (u.hp or 0) > 1 and fight.boss_available(u) then return u end
-			end
-		end
-		run.guard_zone = own
-		return victim
+	if held then
+		run.frontline, run.guard_zone = true, held
+		return ext.arena_victim(held, units, pos, range)
 	end
+	if own and fight.dist(pos.x, pos.y, own.x, own.y) <= own.r + 620 then return nil end
 	if not (ui.arena_tactics and ui.arena_tactics:Get()) then return nil end
 	run.frontline = run.frontline or ext.FRONTLINE[(hero_key(hero):gsub("_dc$", ""))] == true
 	local arena = ext.lc_arena(hero, t)

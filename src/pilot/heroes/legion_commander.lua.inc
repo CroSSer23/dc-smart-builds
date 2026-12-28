@@ -237,6 +237,7 @@ function hb.lc_arena_plan(hero, ctx, ult, t, delay)
 	if captain == 0 then captain = 4 * level end
 	local duration = special(ult, {"duration"})
 	if duration < 3 or duration > 30 then duration = 12 end
+	if ctx.wave_left and ctx.leave_time and ctx.wave_left < ctx.leave_time + 3 then return nil end
 	local opening = ctx.wave_age and ctx.wave_age < 4
 	local ending = not opening and ctx.wave_left and ctx.wave_left <= duration + 3
 	local hx, hy = origin(hero)

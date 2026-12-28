@@ -447,6 +447,7 @@ function spot.ring_step(hero, ring, victim, pos, range, t, hp, ranged, ready, po
 		return true
 	end
 	if rooted then return nil end
+	if victim and fight.dist(ring.x, ring.y, victim.x, victim.y) > ring.r - 8 then victim = nil end
 	local x, y = ring.x, ring.y
 	if victim and d < ring.r - 40 then
 		local dx, dy = victim.x - x, victim.y - y

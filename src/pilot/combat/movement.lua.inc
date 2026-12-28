@@ -321,7 +321,7 @@
 	end
 	if run.guard_zone and run.guard_zone == fight.lc_arena and not (evade or pinched or is_tethered or shared.dc_spotlight_active or (target and target.prio_destroy))
 		and spot.point_hazard(hx, hy, t) < 0.8 then
-		local done = spot.ring_step(hero, run.guard_zone, ring_focus, pos, range, t, hp, ranged, ready, point, units, is_rooted, move)
+		local done = spot.ring_step(hero, run.guard_zone, ring_focus or target, pos, range, t, hp, ranged, ready, point, units, is_rooted, move)
 		if done ~= nil then return done end
 	end
 	if boss_tgt and not (exit_rush or evade or is_rooted or is_tethered or shared.dc_spotlight_active or (target and target.prio_destroy)

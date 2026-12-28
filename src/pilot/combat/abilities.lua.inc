@@ -141,6 +141,9 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	local survive_only = wants("Survive") and not wants("DefeatBoss")
 	if survive_only and (hkl:find("arc_warden", 1, true) or hkl:find("kunkka", 1, true) or hkl:find("legion_commander", 1, true)) then
 		ctx.wave_left = phase_left()
+		if ctx.wave_left and ctx.wave_left <= 55 and hkl:find("legion_commander", 1, true) then
+			ctx.leave_time = ext.leave_time(hero, Entity.GetAbsOrigin(hero))
+		end
 	end
 	if survive_only and hkl:find("spirit_breaker", 1, true) then
 		ctx.wave_left = phase_left()

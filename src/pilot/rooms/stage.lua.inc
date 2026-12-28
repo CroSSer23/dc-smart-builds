@@ -94,6 +94,7 @@ local function stage_step(hero)
 	end
 	local roshan, roshan_pos, roshan_dist = plates.find_roshan(hero)
 	local roshan_live = roshan_pos ~= nil
+	local arena_held = ext.arena_held(hero)
 	if not open then run.opt_open_since = nil end
 	if open and not roshan_live and not run.in_vestibule and not run.backstage_since
 		and (not run.opt_open_since or now() - run.opt_open_since < 6)

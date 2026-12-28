@@ -467,6 +467,17 @@ check("the arena owner fights and stays inside the ring", function()
 	assert(env.fight.lc_arena == nil and env.run.why ~= "legion_arena", "failed arena cast still holds the owner")
 end)
 
+check("the arena owner hits an enemy in reach when the ring is empty", function()
+	local w = ring_env({x = -350})
+	w.step({w.unit("outside", 160, 0)})
+	assert(w.last().kind == ATTACK and w.last().target == "outside", "stands idle next to an enemy")
+	local _, env = ring_env({x = -380})
+	local dest
+	env.spot.ring_step("H", env.fight.lc_arena, w.unit("outside", 900, 0), vec(0, 0), 174, 10, 0.9, false, true, 0.2, {}, false,
+		function(x) dest = x return true end)
+	assert(dest == -380, "leaves the ring for a far enemy")
+end)
+
 check("the arena owner stays in his own ring with the ally arena switch off", function()
 	local w, env = ring_env({x = 700})
 	env.ui.arena_tactics = {Get = no}

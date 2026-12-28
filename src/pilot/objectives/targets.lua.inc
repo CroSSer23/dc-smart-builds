@@ -373,6 +373,7 @@ local function ally_crystal_carriers(hero)
 end
 
 local function optional_safe(hero)
+	if ext.arena_held(hero) then return false end
 	local hp = hp_frac(hero)
 	local pos = Entity.GetAbsOrigin(hero)
 	if carrying_crystal(hero) then

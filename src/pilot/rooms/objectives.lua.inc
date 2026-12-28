@@ -3,7 +3,7 @@
 		and not run.brawl_done and not side.brawl_done
 		and (run.brawl_state ~= nil and run.brawl_state.started == true and not run.brawl_state.done)
 	local push_goal = corridor_goal
-	if not is_brawl and not is_bonus_closed and not push_goal and ui.objectives:Get() and not wants("Survive") and not wants("DefeatBoss") then
+	if not is_brawl and not is_bonus_closed and not push_goal and not arena_held and ui.objectives:Get() and not wants("Survive") and not wants("DefeatBoss") then
 		push_goal = (open and run.arrow) or hint_spot(hero) or (not run.timed_stage and exit_spot(hero)) or nil
 	end
 	local enc_l = (run.encounter or ""):lower()
@@ -74,7 +74,7 @@
 			end
 		end
 	end
-	if ui.fight:Get() and not spot.active and not exit_priority and not is_brawl and plates.mana_frac(hero) < 0.25 and #fight.enemies(hero, pos, 600) == 0 then
+	if ui.fight:Get() and not arena_held and not spot.active and not exit_priority and not is_brawl and plates.mana_frac(hero) < 0.25 and #fight.enemies(hero, pos, 600) == 0 then
 		local mdrop, minfo = nearest_pickup(hero, 600, {fast = true, safe_only = true, include_physical = true, mp_thresh = 0.9})
 		if mdrop and minfo and (minfo.kind == "mana" or (minfo.kind == "other" and not minfo.phys)) and plates.approach_pickup(hero, mdrop, minfo, 3.6) then return true end
 		local mcrate = nearest_npc(hero, function(name, n)
@@ -113,14 +113,14 @@
 			end
 			raw_units = filtered
 		end
-		if is_boss_stage and live_boss and not is_brawl and not run.survive_boss
+		if is_boss_stage and live_boss and not is_brawl and not run.survive_boss and not arena_held
 			and ui.exp_tactics:Get() and spot.follow_cog(hero, live_boss, live_boss_inv, raw_units, pos, now()) then return true end
 		raw_units = plates.exit_targets(raw_units, gate_filter)
 		local units, has_reach = spot.filter_reachable(pos, raw_units, now(), hero)
 		units = spot.phase_targets(units, now())
 		run.team_goal = nil
 		if free_wave and not (push_goal or is_boss_stage or is_brawl or open or run.minigame
-			or run.in_airlock or run.guard_zone or run.survive_boss or fight.lc_duel_live(hero, now()) or carrying_crystal(hero))
+			or run.in_airlock or arena_held or run.guard_zone or run.survive_boss or fight.lc_duel_live(hero, now()) or carrying_crystal(hero))
 			and wave_exit and wants("Survive") and not (run.exit_pole and (hold_left or 99) <= 40) then
 			run.team_goal = TEAM.regroup(hero, pos, wave_exit, hold_left, run.encounter, now())
 			if run.team_goal then
@@ -140,7 +140,7 @@
 		end
 		if #units > 0 and (has_reach or not is_boss_stage) then
 			run.combat_since = run.combat_since or now()
-			if not is_boss_stage and not is_brawl and not exit_priority and not spot.active
+			if not is_boss_stage and not is_brawl and not exit_priority and not arena_held and not spot.active
 				and plates.mana_frac(hero) < 0.25 and hp_frac(hero) >= 0.45 and not PILOT.yielding(now())
 				and #fight.enemies(hero, pos, 450) == 0 and plates.loot_low(hero, 420, 330) then
 				return true
@@ -162,6 +162,7 @@
 		else
 			run.combat_since = nil
 		end
+		if arena_held and ext.arena_wait(hero, arena_held) then return true end
 	end
 	if exit_priority and not spot.active and (hold or run.survive_boss) then
 		if sustain(hero) then return true end
