@@ -355,6 +355,9 @@ function build.OnGameEnd()
 		end
 	end
 	B.craft_fail = cf
+	B.sock_memory, B.loose_socks, B.prompt_logged, B.loose_visit, B.loose_round = nil, nil, nil, nil, nil
+	B.loose_judged, B.stash_seen, B.stash_open, B.loose_pick = nil, nil, nil, nil
+	B.guessed_affixes, B.prompt_failed, B.no_fit_until = nil, nil, nil
 	B.filled_socks, B.loose_fail, B.sock_hide_until, B.affix_rows_logged = nil, nil, nil, nil
 	buyer.sale, buyer.sale_blocked = nil, nil
 	B.crafted_items, B.crafted_gone = buyer.crafted_items, nil

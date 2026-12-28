@@ -70,6 +70,8 @@ function B.check_socket_moves(t)
 		Log.Write(string.format("[Build] Loose affix sockets: before %d, after %d, result %s",
 			math.floor(move.emp0 or -1), math.floor(B.grid_empty_sockets(view)), tostring(state or "expired")))
 	end
+	local job = move.job
+	local again = job and job.more and state == "missed"
 	local function requeue(idx)
 		B.loose_queue = B.loose_queue or {}
 		for _, q in ipairs(B.loose_queue) do if q == idx then return end end
@@ -77,9 +79,25 @@ function B.check_socket_moves(t)
 	end
 	if state == "landed" then
 		if item_ok and move.elsewhere ~= t then
-			B.filled_socks = B.filled_socks or {}
-			B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = os.clock() + 300
+			local key = Entity.GetIndex(move.item) .. ":" .. move.index
+			B.filled_socks, B.sock_memory = B.filled_socks or {}, B.sock_memory or {}
+			B.filled_socks[key] = os.clock() + 300
+			for old, kept in pairs(B.sock_memory) do
+				if move.affix and kept.affix == move.affix then B.sock_memory[old] = nil end
+			end
+			B.sock_memory[key] = {item = move.item, affix = move.affix, idx = move.idx}
+			if B.loose_socks then B.loose_socks[key] = nil end
 		end
+		if move.idx and B.loose_miss then B.loose_miss[move.idx] = nil end
+		if move.prompt and B.stash_open and B.stash_open.shown then
+			local rest = {}
+			for pos, seen in pairs(B.stash_seen or {}) do
+				if pos ~= B.stash_open.pos then rest[pos > B.stash_open.pos and pos - 1 or pos] = seen end
+			end
+			B.stash_seen, B.stash_open = rest, nil
+			if B.loose_open_tries then B.loose_open_tries.tray = nil end
+		end
+		if move.prompt and B.loose_pick then B.loose_pick.n = 0 end
 		B.prune_socket_queue(hero, move.idx, affix)
 		if move.idx and B.seen_affixes then
 			B.release_extracted(t, B.seen_affixes)
@@ -92,14 +110,20 @@ function B.check_socket_moves(t)
 	elseif state == "missed" then
 		B.loose_miss = B.loose_miss or {}
 		B.loose_miss[move.idx] = (B.loose_miss[move.idx] or 0) + 1
-		if B.loose_miss[move.idx] >= 6 then B.prune_socket_queue(hero, move.idx, affix) end
+		if B.loose_miss[move.idx] >= 6 then
+			B.prune_socket_queue(hero, move.idx, affix)
+			B.guessed_affixes = B.guessed_affixes or {}
+			B.guessed_affixes[move.idx] = affix
+		end
 		B.loose_fail = B.loose_fail or {}
 		local hold = t + math.min(90, 20 * B.loose_miss[move.idx])
 		B.loose_fail[move.idx] = hold
 		B.sock_hide_until = math.max(B.sock_hide_until or 0, hold)
 		requeue(move.idx)
-		B.filled_socks = B.filled_socks or {}
-		B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = hold
+		if not again then
+			B.filled_socks = B.filled_socks or {}
+			B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = hold
+		end
 		Log.Write(string.format("[Build] Loose affix move unconfirmed (try %d), socket %d on %s", B.loose_miss[move.idx], move.index, Ability.GetName(move.item)))
 		if not move.job and not move.inv and selfplay_on() and not grid_open() and not shop_open() then B.open_loose_ui("loose#" .. move.idx, t) end
 	elseif state == "elsewhere" then
@@ -120,12 +144,19 @@ function B.check_socket_moves(t)
 			requeue(move.idx)
 		end
 	end
-	local job = move.job
-	local ui = job and (state == "missed" or not state) and not job.ui_key and not buyer.socket and selfplay_on()
-	if not ui and view and B.same_augment(view.placing, move.aug) and grid_open() and (move.job or not (B.loose_pick and B.loose_pick.n < 3)) then B.schedule_close_grid(t, 0.05) end
-	B.loose_next = t + (state and 0.75 or 8)
-	B.socket_retry_at = t + ((state or ui) and 0.75 or 8)
-	if ui then
+	local ui = job and not again and (state == "missed" or not state) and not job.ui_key and not buyer.socket and selfplay_on()
+	local asked = move.prompt and state ~= "landed"
+	if not ui and not again and not asked and view and B.same_augment(view.placing, move.aug) and grid_open()
+		and (move.job or move.prompt or not (B.loose_pick and B.loose_pick.n < 3)) then B.schedule_close_grid(t, 0.05) end
+	local soon = state or ui or (asked and B.loose_pick and B.loose_pick.n >= 3)
+	B.loose_next = t + (soon and 0.75 or 8)
+	B.socket_retry_at = t + (soon and 0.75 or 8)
+	if again then
+		job.tried = job.tried or {}
+		job.tried[move.idx] = true
+		job.sent, job.more, job.next, job.until_t = nil, nil, 0, t + 6
+		buyer.socket = job
+	elseif ui then
 		job.ui_only, job.sent, job.next, job.why = true, nil, 0, "UI fallback unconfirmed"
 		job.ui_key, job.until_t = (move.name or "scroll") .. "@" .. math.floor(t), t + 6
 		buyer.socket = job
@@ -212,6 +243,73 @@ function B.best_empty_socket(hero, view, aug, affix)
 	return best, best_sock
 end
 
+function B.affix_owner(hero)
+	local ok_me, me = pcall(function() return Player.GetPlayerID(Players.GetLocal()) end)
+	me = ok_me and tonumber(me) or -1
+	local function pid_of(ent)
+		local ok, pid = pcall(Item.GetPlayerOwnerID, ent)
+		return ok and tonumber(pid) or -1
+	end
+	for slot = 0, 8 do
+		local item = NPC.GetItemByIndex(hero, slot)
+		if item and B.foreign_pid(pid_of(item), me) then me = -1 end
+	end
+	return me, pid_of
+end
+
+function B.foreign_pid(pid, me)
+	return me >= 0 and pid >= 0 and pid ~= me
+end
+
+function B.loose_matches(hero, aug, cur, handles, before)
+	local want = B.affix_name(aug)
+	want = want and want:lower()
+	local ab = (aug.ability or ""):lower():gsub("_dc_", "_"):gsub("_dc$", "")
+	local me, pid_of = B.affix_owner(hero)
+	local mates, alone = {}, true
+	for _, h in ipairs(Heroes.GetAll() or {}) do
+		if h ~= hero then mates[h], alone = true, false end
+	end
+	local prefix = "item_dark_carnival_affix_" .. hero_key():lower() .. "_"
+	local list, sure, kinds, total = {}, 0, {}, 0
+	for idx, name in pairs(cur) do
+		local short = name:gsub("^item_dark_carnival_affix_", ""):gsub("_dc_", "_"):gsub("_dc$", "")
+		local hit = name == want or (not want and (before ~= nil or short == ab or short:sub(1, #ab + 1) == ab .. "_"))
+		if hit and not (before and before[idx]) then
+			total = total + 1
+			local ent, miss = handles[idx], (B.loose_miss or {})[idx] or 0
+			local pid, owner = me >= 0 and pid_of(ent) or -1, Entity.GetOwner(ent)
+			local host = owner and owner ~= hero and Entity.GetOwner(owner)
+			local own = name:sub(1, #prefix) == prefix or (pid >= 0 and pid == me) or (B.freed_affixes ~= nil and B.freed_affixes[idx] == ent)
+			local landed = B.slotted_affixes and B.slotted_affixes[idx] == ent and (before ~= nil or (B.guessed_affixes or {})[idx] ~= ent)
+			if not landed and not B.foreign_pid(pid, me) and not mates[owner or 0] and not mates[host or 0] and host ~= hero then
+				list[#list + 1] = {idx = idx, ent = ent, name = name, miss = miss, own = own}
+				if own then sure = sure + 1 end
+			end
+		end
+	end
+	if sure == 0 and #list > 1 and not alone then return {}, total end
+	local rows, names = {}, {}
+	for _, row in ipairs(list) do
+		if row.own or sure == 0 then
+			rows[#rows + 1] = row
+			if not names[row.name] then names[row.name], kinds[#kinds + 1] = true, row.ent end
+		end
+	end
+	if #kinds > 1 then
+		local exact = B.scroll_variant(kinds, aug)
+		local name = exact and Ability.GetName(exact):lower()
+		for i = #rows, 1, -1 do
+			if rows[i].name ~= name then table.remove(rows, i) end
+		end
+	end
+	table.sort(rows, function(a, b)
+		if a.miss ~= b.miss then return a.miss < b.miss end
+		return a.idx < b.idx
+	end)
+	return rows, total
+end
+
 local function socket_step()
 	local job = buyer.socket
 	if not job then return end
@@ -232,11 +330,13 @@ local function socket_step()
 	local open = grid_open()
 	local affix = B.local_scroll(hero, job.aug, job.before)
 	if not affix and job.before and not job.tool_visit then
-		local hs, want = {}, B.affix_name(job.aug)
-		for idx, nm in pairs(affix_set(hs)) do
-			if not job.before[idx] and hs[idx] and Entities.Contains(hs[idx]) and (not want or nm == want:lower()) then
-				if affix then affix = nil break end
-				affix = hs[idx]
+		local hs = {}
+		local rows = B.loose_matches(hero, job.aug, affix_set(hs), hs, job.before)
+		job.more = nil
+		for _, row in ipairs(rows) do
+			if (job.ui_only and #rows == 1) or not (job.ui_only or (job.tried and job.tried[row.idx])) then
+				if affix then job.more = true break end
+				affix = row.ent
 			end
 		end
 	end
@@ -246,7 +346,7 @@ local function socket_step()
 		if B.same_augment(job.aug, view.placing) then direct = false elseif not direct then return end
 	end
 	if not open and (not affix or job.ui_only) then
-		if job.ui_key then B.open_loose_ui(job.ui_key, t) end
+		if job.ui_key then B.open_loose_ui(job.ui_key, t, true) end
 		return
 	end
 	local best, sock = B.best_empty_socket(hero, view, job.aug, affix)

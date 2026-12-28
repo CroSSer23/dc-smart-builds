@@ -216,6 +216,8 @@ local function read_grid(force)
 	local fs_hero = Heroes.GetLocal()
 	local fs_now, filled = os.clock(), B.filled_socks or {}
 	local names, _, _, taken = B.AUG.read_affix_manager(B.game_mode())
+	local memory, held, free = B.sock_memory or {}, {}, false
+	local roomy = fs_now >= (B.no_fit_until or 0)
 	for r = 0, rows:GetChildCount() - 1 do
 		local row = rows:GetChild(r)
 		for c = 0, row and row:GetChildCount() - 1 or -1 do
@@ -244,19 +246,37 @@ local function read_grid(force)
 								sock.ability = src and src:match("spellicons/([%w_]+)%.png")
 							end
 						end)
+						local key = fs_id and (fs_id .. ":" .. s)
+						local kept = key and memory[key]
+						for i = 0, kept and kept.affix and 14 or -1 do
+							if NPC.GetItemByIndex(fs_hero, i) == kept.affix then memory[key], kept = nil, nil break end
+						end
+						if kept and kept.item ~= fs_item then memory[key], kept = nil, nil end
 						if sock.empty and fs_id then
 							if taken[fs_id] and taken[fs_id][s] then
 								sock.empty, sock.ability = false, sock.ability or names[fs_id][s]
+							elseif kept then
+								sock.empty, sock.held, held[key] = false, true, sock
 							elseif fs_now < (filled[fs_id .. ":" .. s] or 0) and not grid_open() then
 								sock.empty = false
 							end
 						end
+						free = free or (roomy and fs_id and sock.empty and slot <= 5 and B.socket_host(Ability.GetName(fs_item)))
 						entry.sockets[#entry.sockets + 1] = sock
 					end
 				end
 				cells[#cells + 1] = entry
 				slot = slot + 1
 			end
+		end
+	end
+	for key, kept in pairs(memory) do
+		local sock = not free and held[key]
+		kept.since = sock and (kept.since or fs_now) or nil
+		if sock and fs_now - kept.since >= 60 and (grid_open() or fs_now >= (filled[key] or 0)) then
+			memory[key], sock.empty, sock.held, B.sockets_full_sig = nil, true, nil, nil
+			if kept.idx and B.guessed_affixes then B.guessed_affixes[kept.idx] = kept.affix end
+			Log.Write(string.format("[Build] Socket %d on %s stays empty, remembered augment dropped", sock.index, Ability.GetName(kept.item)))
 		end
 	end
 	local title = grid:FindChildTraverse("TitleAugmentDetails")
@@ -301,6 +321,7 @@ function B.kind_score(kind, keep, sockets, target, host, equipped, item)
 end
 
 function B.socket_score(keep, aug, sockets, target, host, equipped, item)
+	if not aug then return nil end
 	local adjacent = "item_dark_carnival_affix_support_adjacent"
 	local universal = "item_dark_carnival_affix_support_all"
 	local name = B.affix_name(aug)

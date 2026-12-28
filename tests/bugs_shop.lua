@@ -368,6 +368,412 @@ check("a reward affix taken back out of a socket is placed again", function()
 	assert(w.count(50) == 1, "sends " .. w.count(50))
 end)
 
+local function stash(w, cards)
+	w.shown, w.no_click = {}, true
+	w.B.OPEN_LOOSE_AUG_JS = "open __DC_IDX__ skip[__DC_SKIP__]"
+	local run = w.env.Engine.RunScript
+	w.env.Engine.RunScript = function(js, p)
+		if not js:find("^open") then
+			w.touched = w.touched or (js == "click" or js == "cell") and p
+			return run(js, p)
+		end
+		w.opens[#w.opens + 1] = w.now
+		local list, skip = {}, {}
+		for pos in (js:match("skip%[([%d,]*)%]") or ""):gmatch("%d+") do skip[tonumber(pos)] = true end
+		for i, card in ipairs(cards) do if not skip[i - 1] then list[#list + 1] = card end end
+		if #list == 0 then return true end
+		local card = list[tonumber(js:match("^open (%d+)")) % #list + 1]
+		w.shown[#w.shown + 1] = card.ability
+		w.show(card)
+		w.open, w.grid.cls.ShowGrid = true, true
+		return true
+	end
+end
+local function prompt(w, card)
+	w.show(card)
+	w.open, w.grid.cls.ShowGrid = true, true
+end
+local function times(w, ability)
+	local n = 0
+	for _, a in ipairs(w.shown) do if a == ability then n = n + 1 end end
+	return n
+end
+
+check("the prompt tries every own twin before clicking", function()
+	local w = world()
+	local mail = w.item(0, "item_blade_mail", 10, 3)
+	w.fill(mail, 0, w.affix(CALL, 50))
+	w.affix(CALL, 60)
+	stash(w, {})
+	w.server = function(t) if t.affix == 60 then w.accept(t) end end
+	prompt(w, CARD)
+	w.run(16)
+	assert(not w.touched, "clicked before both twins were sent")
+	assert(w.count(50) == 1 and w.count(60) == 1 and not mail.gear[3].cls.EmptySocket, "sends " .. w.count(50) .. "/" .. w.count(60))
+end)
+
+check("the prompt never moves a teammate's twin", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 3)
+	w.affix(TONKO, 40, 5)
+	w.affix(TONKO, 50, 3)
+	stash(w, {})
+	w.server = w.accept
+	prompt(w, {ability = "event_npc_tonko_aoe_bonus", lines = {"+10 AoE"}})
+	w.run(16)
+	assert(w.count(40) == 0 and w.count(50) == 1, "sends " .. w.count(40) .. "/" .. w.count(50))
+	w = world()
+	local mate = w.ent("npc_dota_hero_lina", 7)
+	w.env.Heroes.GetAll = function() return {w.hero, mate} end
+	w.item(0, "item_blade_mail", 10, 3)
+	w.affix(TONKO, 40)
+	w.affix(TONKO, 50)
+	stash(w, {})
+	prompt(w, {ability = "event_npc_tonko_aoe_bonus", lines = {"+10 AoE"}})
+	w.run(16)
+	assert(#w.sent == 0, "an augment of an unknown owner was sent")
+end)
+
+check("a new augment is opened after the earlier ones used up their tries", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 3)
+	local cards = {}
+	for i = 1, 3 do cards[i] = {ability = "event_npc_tonko_aoe_bonus", title = "Cursed " .. i, lines = {"+12% Cooldown"}} end
+	stash(w, cards)
+	local function scan(sec)
+		for _ = 1, sec / 10 do
+			w.B.tray_next = 0
+			if not w.open and not w.B.socket_move then w.B.open_loose_ui("tray", w.now) end
+			w.run(10)
+		end
+	end
+	scan(120)
+	assert(#w.shown == 3, "opened " .. #w.shown)
+	cards[4] = CARD
+	w.affix(CALL, 50)
+	w.server = w.accept
+	w.B.loose_fail = {[50] = w.now + 1000}
+	scan(60)
+	assert(#w.shown == 4 and w.shown[4] == CARD.ability, "the new augment was not opened, " .. #w.shown)
+end)
+
+check("a bought scroll with a new twin nearby is placed by message", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 3)
+	local job = {before = {}, until_t = 2.8, aug = {ability = "axe_berserkers_call_radius", lines = {}}}
+	w.env.buyer.socket = job
+	w.affix(CALL, 50)
+	w.affix(CALL, 60)
+	stash(w, {})
+	w.server = function(t) if t.affix == 60 then w.accept(t) end end
+	w.run(14)
+	assert(w.count(50) == 1 and w.count(60) == 1 and #w.opens == 0, "sends " .. #w.sent .. " opens " .. #w.opens)
+	assert(w.logged("confirmed on item_blade_mail") == 1 and not w.env.buyer.socket, "not confirmed")
+end)
+
+check("an unanswered prompt writes one full line", function()
+	local w = world()
+	local mail = w.item(0, "item_blade_mail", 10, 1)
+	mail.gear[1].id = "Gear0"
+	mail.gear[1].GetClassList = function() return {"Socket", "EmptySocket"} end
+	w.affix(CALL, 50)
+	stash(w, {})
+	local card = {title = "Call", ability = CARD.ability, lines = CARD.lines}
+	prompt(w, card)
+	w.run(40)
+	local line, n = nil, 0
+	for _, s in ipairs(w.log) do if s:find("prompt unanswered", 1, true) and s:find("title=", 1, true) then line, n = s, n + 1 end end
+	assert(n == 1, "full lines " .. n)
+	for _, part in ipairs({"title=Call", "ability=axe_berserkers_call_radius", "candidates=1", "usable(id:misses)=50:3", "tried=50", "item=item_blade_mail", "socket=0", "Panel#Gear0[Socket EmptySocket]"}) do
+		assert(line:find(part, 1, true), part .. " missing in " .. line)
+	end
+end)
+
+check("a failed or cursed augment waits for the next shop or a new socket", function()
+	local w = world()
+	w.env.SHOPKEEPER = "keeper"
+	w.item(0, "item_blade_mail", 10, 2)
+	w.affix(CALL, 50)
+	stash(w, {{ability = "event_npc_tonko_aoe_bonus", lines = {"+12% Cooldown"}}, CARD})
+	local open = w.B.open_loose_ui
+	local function scan(sec)
+		for i = 1, sec / 10 do
+			w.B.last_inv_sig = "changed" .. i
+			w.B.tray_next = 0
+			if not w.open and not w.B.socket_move then open(w.logged("(1/3)") == 0 and "loose#50" or "tray@" .. i, w.now) end
+			w.run(10)
+		end
+	end
+	scan(400)
+	assert(times(w, "event_npc_tonko_aoe_bonus") == 1, "cursed opened " .. times(w, "event_npc_tonko_aoe_bonus"))
+	assert(times(w, CARD.ability) == 1, "failed opened " .. times(w, CARD.ability))
+	w.item(1, "item_heart", 11, 1)
+	scan(200)
+	assert(times(w, "event_npc_tonko_aoe_bonus") == 1, "cursed opened again after a new item")
+	assert(times(w, CARD.ability) == 2, "no second try after a new item, " .. times(w, CARD.ability))
+	w.env.dialog = {npc = "keeper", opened = w.now}
+	scan(200)
+	assert(times(w, "event_npc_tonko_aoe_bonus") == 2 and times(w, CARD.ability) == 3, "the next shop did not allow one more try")
+end)
+
+check("a confirmed socket is remembered without the affix manager", function()
+	local function placed(sockets)
+		local w = world()
+		local mail = w.item(0, "item_blade_mail", 10, sockets)
+		w.affix(CALL, 50)
+		w.server = w.accept
+		w.run(10)
+		assert(#w.sent == 1 and w.sent[1].dest_socket == 0 and not w.mgr, "first augment not placed")
+		mail.gear[1].cls.EmptySocket, mail.gear[1].kids = true, {}
+		return w, mail
+	end
+	local w = placed(2)
+	w.run(320)
+	w.affix(CALL, 60)
+	w.run(10)
+	assert(#w.sent == 2 and w.sent[2].dest_socket == 1, "the twin went into socket " .. tostring(w.sent[2] and w.sent[2].dest_socket))
+	w = placed(2)
+	w.affix(CALL, 60)
+	stash(w, {})
+	prompt(w, CARD)
+	w.run(3)
+	assert(#w.sent == 2 and w.sent[2].dest_socket == 1, "the open window ignored the record")
+	w = placed(1)
+	w.run(320)
+	w.affix(CALL, 60)
+	w.run(90)
+	assert(w.count(60) >= 1, "a free socket stayed blocked")
+	w = placed(1)
+	local loose = w.ents[50]
+	w.inv[8] = loose
+	w.B.filled_socks = nil
+	assert(w.env.read_grid(true).cells[1].sockets[1].empty, "the record outlived its augment")
+	w = placed(1)
+	w.ents[10] = nil
+	w.item(0, "item_blade_mail", 10, 1)
+	w.B.filled_socks = nil
+	assert(w.env.read_grid(true).cells[1].sockets[1].empty, "the record outlived its item")
+end)
+
+local AOE = {ability = "event_npc_tonko_aoe_bonus", lines = {"+10 AoE"}}
+local CURSED = {ability = "event_npc_tonko_aoe_bonus", lines = {"+12% Cooldown"}}
+
+check("an augment of an unknown owner opened from the stash is sent by message", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 3)
+	w.affix(TONKO, 40)
+	stash(w, {AOE})
+	w.server = w.accept
+	w.run(60)
+	assert(w.count(40) == 1 and #w.opens == 1 and w.logged("confirmed on item_blade_mail") == 1, "sends " .. #w.sent .. " opens " .. #w.opens)
+	w.run(100)
+	w.affix(TONKO, 50)
+	prompt(w, AOE)
+	w.run(16)
+	assert(w.count(40) == 1 and w.count(50) == 1, "the landed twin was moved again, sends " .. w.count(40) .. "/" .. w.count(50))
+	w = world()
+	local mate = w.ent("npc_dota_hero_lina", 7)
+	w.env.Heroes.GetAll = function() return {w.hero, mate} end
+	w.item(0, "item_blade_mail", 10, 3)
+	w.affix(TONKO, 40)
+	w.affix(TONKO, 50)
+	stash(w, {AOE})
+	w.run(60)
+	assert(#w.shown > 0 and #w.sent == 0, "an ambiguous augment was sent")
+	assert(w.touched, "an ambiguous augment was not clicked")
+	w.touched = nil
+	w.affix(TONKO, 60)
+	w.B.loose_next, w.B.socket_retry_at = 0, 0
+	prompt(w, AOE)
+	w.run(16)
+	assert(w.touched and #w.sent == 0, "a new ambiguous augment was not clicked")
+end)
+
+check("an augment given up or taken out of its socket is sent from the prompt again", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 1)
+	w.affix(CALL, 50)
+	w.run(1500)
+	assert(w.count(50) == 6, "sends " .. w.count(50))
+	stash(w, {})
+	w.server = w.accept
+	prompt(w, CARD)
+	w.run(16)
+	assert(w.count(50) == 7 and w.logged("confirmed on item_blade_mail") == 1, "the given up augment was not sent")
+	w.run(100)
+	local gear = w.inv[0].gear[1]
+	gear.cls.EmptySocket, gear.kids = true, {}
+	w.run(400)
+	prompt(w, CARD)
+	w.run(16)
+	assert(w.count(50) == 8, "the augment taken out was not sent, sends " .. w.count(50))
+end)
+
+check("a failed twin is not sent again after another card", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 3)
+	w.affix(CALL, 50)
+	w.B.loose_fail = {[50] = 1e9}
+	stash(w, {})
+	w.run(1)
+	w.B.loose_fail = {}
+	prompt(w, CARD)
+	w.run(40)
+	assert(w.logged("prompt unanswered") == 1 and w.count(50) >= 1, "the first prompt did not fail")
+	w.B.loose_next, w.B.socket_retry_at = 0, 0
+	prompt(w, CURSED)
+	w.run(4)
+	prompt(w, AOE)
+	w.run(40)
+	w.B.loose_next, w.B.socket_retry_at, w.B.loose_fail = 0, 0, {}
+	local sends = w.count(50)
+	prompt(w, CARD)
+	w.run(3)
+	assert(not w.open and w.count(50) == sends, "sends " .. sends .. " then " .. w.count(50))
+end)
+
+check("a failed prompt does not stop a newly received twin", function()
+	for _, own in ipairs({true, false}) do
+		local w = world()
+		w.item(0, "item_blade_mail", 10, 3)
+		local name, card, pid = own and CALL or TONKO, own and CARD or AOE, not own and 3 or nil
+		w.affix(name, 50, pid)
+		stash(w, {})
+		prompt(w, card)
+		w.run(40)
+		assert(w.logged("prompt unanswered") >= 1 and not w.open, "the first prompt did not fail")
+		w.B.loose_next, w.B.socket_retry_at = 0, 0
+		local sends = w.count(50)
+		prompt(w, card)
+		w.run(3)
+		assert(not w.open and w.count(50) == sends, "an idle window stayed open")
+		w.affix(name, 60, pid)
+		w.B.loose_next, w.B.socket_retry_at = 0, 0
+		w.server = function(t) if t.affix == 60 then w.accept(t) end end
+		prompt(w, card)
+		w.run(3)
+		assert(w.count(60) == 1 and w.count(50) == sends, "sends " .. w.count(50) .. "/" .. w.count(60))
+	end
+end)
+
+check("a failed prompt has tried every usable twin", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 6)
+	for idx = 50, 54 do w.affix(CALL, idx) end
+	stash(w, {})
+	w.server = function(t) if t.affix == 54 then w.accept(t) end end
+	prompt(w, CARD)
+	w.run(40)
+	assert(w.count(54) == 1 and not w.touched, "the last twin was not sent, sends " .. #w.sent)
+end)
+
+check("a good card is placed after a cursed one of the same ability", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 3)
+	stash(w, {})
+	prompt(w, CURSED)
+	w.run(10)
+	assert(not w.open and #w.sent == 0, "the cursed card was not closed")
+	w.affix(TONKO, 40, 3)
+	w.server = w.accept
+	prompt(w, AOE)
+	w.run(9)
+	assert(w.count(40) == 1, "sends " .. w.count(40))
+end)
+
+check("cursed cards do not use up the stash openings", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 3)
+	local cards = {}
+	for i = 1, 4 do cards[i] = CURSED end
+	cards[5] = CARD
+	stash(w, cards)
+	for _ = 1, 30 do
+		w.B.tray_next = 0
+		if not w.open and not w.B.socket_move then w.B.open_loose_ui("tray", w.now) end
+		w.run(10)
+	end
+	assert(times(w, CARD.ability) == 1 and times(w, CURSED.ability) == 4, "shown " .. times(w, CARD.ability) .. "/" .. times(w, CURSED.ability))
+	assert(#w.opens <= 8, "opens " .. #w.opens)
+end)
+
+check("a remembered socket is released when nothing else can take the augment", function()
+	local function emptied(host, idx, name, sockets)
+		local w = world()
+		w.env.ITEM_IDS[PRE .. "support_all"] = 4
+		local mail = w.item(0, "item_blade_mail", 10, sockets)
+		w.item(1, host, 11, 1)
+		if host == "item_heart" then w.fill(w.inv[1], 0, w.ent(HUNGER, 90)) end
+		w.affix(CALL, 50)
+		w.server = w.accept
+		w.run(10)
+		assert(w.count(50) == 1 and w.sent[1].dest_item == 10, "first augment not placed")
+		mail.gear[1].cls.EmptySocket, mail.gear[1].kids = true, {}
+		if host == "item_heart" then w.inv[1].gear[1].cls.EmptySocket, w.inv[1].gear[1].kids = true, {} end
+		w.run(320)
+		w.affix(name, idx, 3)
+		return w
+	end
+	local w = emptied("item_moon_shard", 60, CALL, 1)
+	w.run(120)
+	assert(w.count(60) == 1, "an empty socket on an unused item blocked the release, sends " .. w.count(60))
+	w = emptied("item_heart", 60, PRE .. "support_all", 1)
+	w.run(200)
+	assert(w.B.sock_memory["10:0"], "the record was dropped for an augment that does not fit it")
+	w = emptied("item_heart", 60, PRE .. "support_all", 2)
+	w.fill(w.inv[0], 1, w.ent(HUNGER, 91))
+	stash(w, {{ability = "support_all", lines = {"+10 AoE"}}})
+	w.run(400)
+	assert(w.count(60) == 1 and w.sent[2].dest_item == 10 and w.sent[2].dest_socket == 0, "a free socket stayed blocked by one that cannot take the augment")
+end)
+
+check("a scroll twin goes into the only free socket after the first is refused", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 1)
+	w.env.buyer.socket = {before = {}, until_t = 2.8, aug = {ability = "axe_berserkers_call_radius", lines = {}}}
+	w.affix(CALL, 50)
+	w.affix(CALL, 60)
+	stash(w, {})
+	w.server = function(t) if t.affix == 60 then w.accept(t) end end
+	w.run(14)
+	assert(w.count(50) == 1 and w.count(60) == 1 and w.logged("confirmed on item_blade_mail") == 1, "sends " .. w.count(50) .. "/" .. w.count(60))
+end)
+
+check("an augment for this hero owned by a teammate is never sent", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 3)
+	w.affix(CALL, 50, 7)
+	stash(w, {})
+	prompt(w, CARD)
+	w.run(4)
+	assert(w.count(50) == 0, "sent from the prompt")
+	w.run(120)
+	assert(#w.sent == 0 and #w.opens == 0, "sends " .. #w.sent .. " opens " .. #w.opens)
+	w.affix(CALL, 60, 3)
+	w.server = w.accept
+	w.run(20)
+	assert(w.count(60) == 1 and w.count(50) == 0, "the own twin was not placed")
+	for pid, want in pairs({[7] = 0, [3] = 1}) do
+		w = world()
+		w.item(0, "item_blade_mail", 10, 1)
+		w.affix(CALL, 50, pid)
+		w.manager()
+		w.now = 20
+		whole(w.env, "function B.final_loose(")
+		w.B.final_loose(w.now, w.hero)
+		assert(w.count(50) == want, "last shop sends " .. w.count(50) .. " for owner " .. pid)
+	end
+end)
+
+check("an open socket window without an augment raises no error", function()
+	local w = world()
+	w.item(0, "item_blade_mail", 10, 2)
+	prompt(w, nil)
+	local view = w.env.read_grid()
+	assert(view and not view.placing and w.env.socket_advice(view, {}) == nil, "advice without an augment")
+	assert(view.cells[1].inactive == false, "cell labels were skipped")
+end)
+
 check("a cooldown reduction card is not closed as cursed", function()
 	local function case(line)
 		local w = world()

@@ -112,7 +112,7 @@ try {
 
 B.OPEN_LOOSE_AUG_JS = [[
 (function() {
-  var hud = $.GetContextPanel(), idx = __DC_IDX__;
+  var hud = $.GetContextPanel(), idx = __DC_IDX__, skip = [__DC_SKIP__];
   try {
     function has(p, c) { return p && p.BHasClass && p.BHasClass(c); }
     function visible(p) {
@@ -147,17 +147,23 @@ B.OPEN_LOOSE_AUG_JS = [[
         children(hud,id).forEach(add);
       });
     }
+    list = list.filter(function(p, i) { return skip.indexOf(i) < 0; });
     if (!list.length) return;
     $.DispatchEvent('Activated', list[idx % list.length], 'mouse');
   } catch (e) {}
 })();
 ]]
 
-function B.loose_aug_js(idx)
-	return (B.OPEN_LOOSE_AUG_JS:gsub("__DC_IDX__", tostring(math.floor(idx or 0)), 1))
+function B.loose_aug_js(idx, fresh)
+	local skip = {}
+	for pos, state in pairs(B.stash_seen or {}) do
+		if not fresh or state == "cursed" then skip[#skip + 1] = pos end
+	end
+	table.sort(skip)
+	return (B.OPEN_LOOSE_AUG_JS:gsub("__DC_IDX__", tostring(math.floor(idx or 0)), 1):gsub("__DC_SKIP__", table.concat(skip, ","), 1))
 end
 
-function B.open_loose_ui(key, t)
+function B.open_loose_ui(key, t, fresh)
 	B.loose_open_tries = B.loose_open_tries or {}
 	local n = B.loose_open_tries[key] or 0
 	if n >= 3 then return false end
@@ -166,7 +172,13 @@ function B.open_loose_ui(key, t)
 	if not (ok_h and hud) then return false end
 	B.loose_open_tries[key] = n + 1
 	B.loose_ui_next = t + 2.5
-	pcall(Engine.RunScript, B.loose_aug_js(n), hud)
+	local seen = B.stash_seen or {}
+	B.stash_seen = seen
+	if B.stash_open and not B.stash_open.shown then seen[B.stash_open.pos] = seen[B.stash_open.pos] or "silent" end
+	pcall(Engine.RunScript, B.loose_aug_js(fresh and n or 0, fresh), hud)
+	local pos = 0
+	while seen[pos] do pos = pos + 1 end
+	B.stash_open = not fresh and {pos = pos, t = t} or nil
 	Log.Write(string.format("[Build] Opening loose affix UI (%d/3) for %s", n + 1, tostring(key)))
 	return true
 end
@@ -327,7 +339,10 @@ function B.prune_socket_queue(hero, idx, affix)
 	end
 	if not next(slotted) then return end
 	B.slotted_affixes = B.slotted_affixes or {}
-	for key, ent in pairs(slotted) do B.slotted_affixes[key] = ent end
+	for key, ent in pairs(slotted) do
+		B.slotted_affixes[key] = ent
+		if B.guessed_affixes then B.guessed_affixes[key] = nil end
+	end
 	for i = #queue, 1, -1 do
 		if slotted[queue[i]] then table.remove(queue, i) end
 	end

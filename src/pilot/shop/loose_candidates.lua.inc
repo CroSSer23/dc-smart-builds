@@ -57,6 +57,9 @@
 	local ok_pid, my_pid = pcall(function() return Player.GetPlayerID(Players.GetLocal()) end)
 	my_pid = ok_pid and tonumber(my_pid) or -1
 
+	local local_id, owner_of = B.affix_owner(hero)
+	B.guessed_affixes = B.guessed_affixes or {}
+
 	local in_queue = {}
 	for _, qidx in ipairs(B.loose_queue or {}) do in_queue[qidx] = true end
 
@@ -95,17 +98,20 @@
 				and Entities.Contains(ow) and Entity.GetOwner(ow) == hero then
 				hero_sock[#hero_sock + 1] = nm
 			end
-			local mine = hero_pref and nm:sub(1, #hero_pref) == hero_pref
+			local foreign = ent and hero_pref and nm:sub(1, #hero_pref) == hero_pref and not in_inv[idx] and B.foreign_pid(owner_of(ent), local_id)
+			local mine = hero_pref and nm:sub(1, #hero_pref) == hero_pref and not foreign
 			local outside = ent and (ow == nil or ow == hero) and not in_inv[idx] and not mine
 			local own = false
 			if outside then
-				gen_out = gen_out + 1
+				if not foreign then gen_out = gen_out + 1 end
 				local ok_own, pid = pcall(Item.GetPlayerOwnerID, ent)
 				own = (ok_own and my_pid >= 0 and pid == my_pid) or (B.freed_affixes ~= nil and B.freed_affixes[idx] == ent)
 			end
 			if mgr_slotted[idx] or (outside and not (own and mgr_ok)) then settled[idx] = true end
 			if outside and not mgr_slotted[idx] and not (own and mgr_ok) then
-				if not own then B.slotted_affixes[idx] = handles[idx] end
+				if not own and B.slotted_affixes[idx] ~= handles[idx] then
+					B.slotted_affixes[idx], B.guessed_affixes[idx] = handles[idx], handles[idx]
+				end
 			elseif ent and (ow == nil or ow == hero) and not mgr_slotted[idx] then
 				if in_inv[idx] and ((B.loose_miss or {})[idx] or 0) < 6 then B.slotted_affixes[idx] = nil end
 				if mine then
@@ -143,12 +149,13 @@
 	for _, af in ipairs(hero_affs) do
 		if in_inv[af.idx] then any_inv = true break end
 	end
-	local target_aff = nil
+	local target_aff, misfit = nil, nil
 	local function placeable(aff)
 		local hint = {ability = aff.name}
 		for _, slot in ipairs(available) do
 			if slot.item ~= handles[aff.idx] and B.socket_score(0, hint, slot.sockets, slot.sock, Ability.GetName(slot.item), true, slot.item) then return true end
 		end
+		misfit = hint
 		return false
 	end
 	if #hero_affs > 0 then
@@ -218,9 +225,10 @@
 		end
 		return
 	end
+	if misfit then B.note_misfit(misfit, gview, hero, t) end
 	if gview and #available > 0 and gen_out > filled_generic and not grid_open() and t >= (B.tray_next or 0) then
 		B.tray_next = t + 20
-		if B.open_loose_ui("tray@" .. cur_sig, t) then return end
+		if B.open_loose_ui("tray", t) then return end
 	end
 	local loose_n = 0
 	for _, af in ipairs(hero_affs) do

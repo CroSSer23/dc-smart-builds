@@ -7,6 +7,7 @@ function B.final_loose(t, hero)
 	if not next(counts) then return false end
 	local ok_pid, my_pid = pcall(function() return Player.GetPlayerID(Players.GetLocal()) end)
 	my_pid = ok_pid and tonumber(my_pid) or -1
+	local local_id, owner_of = B.affix_owner(hero)
 	local prefix, list = "item_dark_carnival_affix_" .. hero_key():lower() .. "_", {}
 	for idx, name in pairs(cur) do
 		local ent = B.live_affix(idx, handles[idx], name)
@@ -14,7 +15,7 @@ function B.final_loose(t, hero)
 		if ent and (owner == nil or owner == hero) and not slotted[idx] and not (B.slotted_affixes and B.slotted_affixes[idx])
 			and not B.block_auto_affix(name) and not name:find("^item_dark_carnival_affix_relic_")
 			and ((B.loose_fail or {})[idx] or 0) <= t and ((B.loose_miss or {})[idx] or 0) < 2 then
-			local mine = name:sub(1, #prefix) == prefix
+			local mine = name:sub(1, #prefix) == prefix and not B.foreign_pid(owner_of(ent), local_id)
 			local ok_own, pid = pcall(Item.GetPlayerOwnerID, ent)
 			if mine or (ok_own and my_pid >= 0 and pid == my_pid) or (B.freed_affixes and B.freed_affixes[idx] == ent) then
 				list[#list + 1] = {idx = idx, name = name, ent = ent, mine = mine}
