@@ -87,7 +87,8 @@ function ext.void_phase_tick(hero, t)
 		or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or PILOT.yielding(t)
 		or (ext.foreign_t and ext.foreign_t >= plan.cast and ext.foreign_t <= t)
 		or (ext.reason == "manual" and ext.last_trigger and ext.last_trigger >= plan.cast and ext.last_trigger <= t)
-		or (not plan.flee and hp_frac(hero) < 0.72) then
+		then
+		log("void portal", "dropped")
 		fight.void_phase = nil
 		return false
 	end
@@ -98,6 +99,7 @@ function ext.void_phase_tick(hero, t)
 	end
 	if not plan.start and t - plan.cast > 0.55 then fight.void_phase = nil return false end
 	plan.start = plan.start or t
+	plan.flee = plan.flee or hp_frac(hero) < 0.72
 	local waiting = t < (run.next_order or 0)
 	if plan.flee and not plan.sample and plan.phase - (t - plan.start) <= 0.45 then
 		plan.mobs = {}
@@ -117,11 +119,15 @@ function ext.void_phase_tick(hero, t)
 			if redirected then plan.stopped = true
 			elseif issued == true then plan.done = true
 			elseif plan.attempts >= 2 then plan.stopped = true end
+			log("void portal", plan.done and "sent" or "refused", plan.flee and "flee" or "hit", string.format("ring %.0f", plan.ring))
 		end
 		local retry = waiting and run.next_order or math.max(t + 0.05, run.next_order or 0)
 		if not plan.done and not plan.stopped and retry <= plan.start + plan.phase - 0.12 then
 			run.next_think = math.min(run.next_think or retry, retry)
 		end
+	elseif plan.stopped and not plan.told then
+		plan.told = true
+		log("void portal", "none", plan.flee and "flee" or "hit", string.format("ring %.0f mobs %d", plan.ring, #plan.mobs))
 	end
 	return true
 end

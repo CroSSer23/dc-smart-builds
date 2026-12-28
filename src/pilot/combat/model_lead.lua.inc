@@ -134,6 +134,10 @@ function PILOT.model_lead(hero, units, target, reach, ready, pos, t, hp, careful
 		led.last = t
 		return nil, nil, "long"
 	end
+	if target and not inside and not away and not clear_line(pos, Vector(target.x, target.y, pos.z)) then
+		led.last = t
+		return nil, nil, "far"
+	end
 	local here = spot.point_hazard(hx, hy, t)
 	local calm = math.max(0.25, here + 0.01)
 	local room

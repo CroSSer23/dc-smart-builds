@@ -152,11 +152,11 @@ local function draw_hud()
 	rect(16, 86, W - 32, 1, N.LINE)
 	local y, lim = 96, h - 30
 	if info.ai then
-		if y + 98 <= lim then
+		if y + 117 <= lim then
 			pcall(hud_model, info.ai, y, W)
-			rect(16, y + 101, W - 32, 1, N.LINE)
+			rect(16, y + 120, W - 32, 1, N.LINE)
 		end
-		y = y + 110
+		y = y + 129
 	end
 	if show_room then
 		if y + 18 <= lim then pcall(hud_room, info, y, W) end

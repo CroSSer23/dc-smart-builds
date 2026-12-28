@@ -195,6 +195,7 @@ local function card_option(offer, prof, v, init_state)
 		end
 	end
 	offer.cost, offer.aug_total, offer.aug_fit = cost, aug_pos + aug_neg, best_fit
+	if offer.item == "item_aghanims_shard" then return B.shard_option(offer) end
 	offer.worth = function(state)
 		offer.aug_credit = nil
 		local gain, _, replaced, _, _, _, mult, tag, is_core, used_n = slot_change(offer.item, consumed, state, prof, v, cost, offer.pinned)

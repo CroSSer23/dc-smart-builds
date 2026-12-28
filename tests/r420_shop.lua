@@ -166,7 +166,7 @@ check("souvenir augments group on one expensive item", function()
 end)
 
 local function scroll_env2(items, before)
-	local env = {B = {affix_name = function() end}, NPC = {GetItemByIndex = function(_, i) return items[i] end},
+	local env = {hero_key = function() return "ursa" end, B = {affix_name = function() end}, NPC = {GetItemByIndex = function(_, i) return items[i] end},
 		Ability = {GetName = function(it) return it.name end}, Entity = {GetIndex = function(it) return it.id end}}
 	env.upper = fragment("local function upper(text)", "\nlocal ITEM_IDS = __require(\"assets.dc_item_ids\")", env, "\nreturn upper")
 	fragment("function B.same_augment(a, b)", "\nfunction B.live_affix(", env)

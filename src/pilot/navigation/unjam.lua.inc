@@ -188,6 +188,7 @@ function plates.sb_exit_cover(hero, pos, goal, t, jammed)
 	local cast, cp = fight.sb_exit(hero, ctx, goal, PILOT.spell_ok, route)
 	if not cast then return false end
 	ext.pt_on_cast(hero, cp or 0)
+	log("brain", "spirit_breaker", fight.last_cast_nm or "charge", "exit")
 	run.sb_exit_cast = t + (cp or 0) + 0.13
 	run.next_order, run.last_move, run.path = run.sb_exit_cast, nil, nil
 	return true

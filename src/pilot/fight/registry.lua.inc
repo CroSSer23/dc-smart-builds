@@ -98,9 +98,14 @@ function hb.ab_beh(ab)
 	return Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab) or 0
 end
 function hb.ab_range(hero, ab, fallback)
+	if fight.unlimited(ab) then return 0 end
 	local base = Ability.GetCastRange(ab) or 0
 	if base <= 0 then base = fallback or 0 end
 	return base > 0 and (base + (NPC.GetCastRangeBonus(hero) or 0)) or 0
+end
+function fight.unlimited(ab)
+	local name = Ability.GetName(ab)
+	return name == "spirit_breaker_charge_of_darkness" or name == "spirit_breaker_charge_of_darkness_dc"
 end
 function hb.has_mod(hero, mod_name)
 	if NPC.HasModifier(hero, mod_name) then return true end
@@ -185,7 +190,7 @@ function hb.on_turn(ab, ctx, tgt)
 	return hb.model_turn(m, i, m.names[i])
 end
 function hb.cast_nt(ab, ctx)
-	if not hb.on_turn(ab, ctx) then return hb.reject(ab, ctx) end
+	if not hb.on_turn(ab, ctx) then return hb.reject(ab, ctx, "model wait") end
 	if ctx.free_window and not fight.fits_before_dodge(ctx.hero, ab, ctx.free_window) then return hb.reject(ab, ctx) end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	local flags = hb.ab_beh(ab)

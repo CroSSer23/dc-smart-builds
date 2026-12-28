@@ -298,6 +298,7 @@ local function step_env(o)
 	env.sustain, env.move_to = no, w.move
 	env.fight_step = function(_, _, _, _, opts) w.casts[#w.casts + 1] = opts return o.cast == true end
 	env.attack_point = function() return 0.3 end
+	env.exit_spot = function() end
 	env.target_in_range = function(_, units, hx, hy, range)
 		local best
 		for _, u in ipairs(units) do

@@ -22,7 +22,7 @@ local function world(o)
 		return list
 	end}
 	env.rd, env.shared, env.ext, env.run = {shared = {}}, {}, {}, {on = true}
-	env.special = function(_, keys) return keys[1] == "phase_duration" and (o.phase or 0) or 0 end
+	env.special = function(_, keys) return keys[1] == "phase_duration" and (o.phase or 0) or keys[1] == "first_ring_distance_offset" and o.ring or 0 end
 	env.origin = function(n) if n == "hero" then return 0, 0 end return n.x, n.y end
 	env.dist = function(a, b, c, d) return math.sqrt((a - c) ^ 2 + (b - d) ^ 2) end
 	env.GameRules = {GetGameTime = function() return w.clock end}
@@ -31,7 +31,9 @@ local function world(o)
 	env.Ability = {GetCastPoint = function() return 0.2 end}
 	env.NPC = {GetMana = function() return 500 end, HasModifier = function() return w.phased end}
 	env.ui, env.spot, env.PILOT = {fight = {Get = yes}}, {point_hazard = function() return 0 end}, {yielding = no}
-	env.wants, env.hp_frac = no, function() return o.hp end
+	env.wants, env.hp_frac = no, function() return w.phased and o.later or o.hp end
+	w.log = {}
+	env.log = function(...) w.log[#w.log + 1] = table.concat({...}, " ") end
 	env.plates = {tree_blocked_pt = no, blink_safe = function(d) return not o.blocked or not o.blocked(d.x, d.y) end}
 	env.clear_line, env.ORDER = yes, {DOTA_UNIT_ORDER_MOVE_TO_POSITION = 1}
 	env.order = function(_, _, p) w.orders[#w.orders + 1] = p return true end
@@ -48,6 +50,7 @@ local function world(o)
 	env.hb.contact = function(_, r) return near(0, 0, r), o.elite == true end
 	assert(load(cut("function hb.vs_pulled(", "function hb.slark(") .. cut("function ext.void_phase_tick", "local function selfplay_on_update_body"),
 		"void", "t", env))()
+	env.hb.void_ring = o.known_ring
 	local ctx = {hero = "hero", tag = "dc_selfplay", hp = o.hp, mana = 1, kiting = o.kiting, trapped = o.trapped, units = units}
 	for k, v in pairs(o.ctx or {}) do ctx[k] = v end
 	w.cast = env.hb.void_spirit("hero", ctx, nil)
@@ -105,6 +108,19 @@ check("a healthy hero moves onto the larger pack", function()
 	local w = world({hp = 1, elite = true, mobs = {{100, 0}, {520, 0}, {480, 160}, {480, -160}}})
 	assert(w.casts == 1 and w.plan and not w.plan.flee, "no attack plan")
 	assert(#w.orders == 1 and w.orders[1].x == 520, "stays on the smaller pack")
+end)
+check("a hero hurt during the phase leaves the pack", function()
+	local w = world({hp = 0.9, later = 0.5, elite = true, mobs = crowd})
+	assert(w.casts == 1 and #w.orders == 1 and w.orders[1].x < -200, "the plan was dropped after the hit")
+	assert(w.log[#w.log]:find("sent flee", 1, true), w.log[#w.log])
+end)
+check("a failed read keeps the last known ring", function()
+	local function reach(o)
+		o.hp, o.mobs = 0.3, crowd
+		local w = world(o)
+		return math.floor(math.sqrt(w.orders[1].x ^ 2 + w.orders[1].y ^ 2) + 0.5)
+	end
+	assert(reach({}) == 520 and reach({ring = 570}) == 570 and reach({known_ring = 570}) == 570 and reach({ring = 520, known_ring = 570}) == 520)
 end)
 check("a healthy hero on the best spot stays there", function()
 	local w = world({hp = 1, mobs = {{100, 0}, {120, 50}, {110, -60}, {90, 80}}})

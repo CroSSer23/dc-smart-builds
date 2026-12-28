@@ -113,6 +113,12 @@ _, _, why = lead({x = 0, y = 300}, true, 1, 0.6, true)
 assert(why == "strike", "the careful style finishes a short walk")
 assert(not lead({x = 100, y = 0, hull = 24}, true, 1), "a ready attack in reach comes first")
 assert(lead({x = 100, y = 0, hull = 24}, false, 1), "the step fits between two attacks")
+local clear = env.clear_line
+env.clear_line = function(_, to) return to.x ~= 1000 end
+_, _, why = lead(enemy, false, 1)
+assert(why == "far", "the path leads to an enemy behind a wall")
+assert(lead({x = 1000, y = -1000}, false, 1), "the model may still step away from it")
+env.clear_line = clear
 walls[5] = true
 x, y = lead(enemy, false, 1.1)
 assert(x < -50 and y > 200, "a blocked direction falls to its neighbour")
@@ -151,6 +157,14 @@ for i = 0, 60 do
 	if lead(enemy, false, 10 + i * 0.1) then steps = steps + 1 else stop = stop or i end
 end
 assert(stop and stop <= 42 and steps < 45, "leading without an attack is limited")
+run.model_led = nil
+steps = 0
+for i = 0, 100 do
+	env.clear_line = function(_, to) return to.x ~= 1000 or i % 25 < 10 end
+	if lead(enemy, false, 30 + i * 0.1) then steps = steps + 1 end
+end
+env.clear_line = clear
+assert(steps <= 20, "a corner on the way does not renew the time to lead: " .. steps)
 run.last_shot = 17
 assert(lead(enemy, false, 17), "an attack gives the lead back")
 

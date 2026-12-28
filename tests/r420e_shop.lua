@@ -541,13 +541,13 @@ check("item 7: a final-shop scroll whose placement timed out blocks a second scr
 			Entity = {Get = function() return "scroll" end, GetOwner = function() return state_landed and "host" or "hero" end, GetIndex = function() return 3 end},
 			NPC = {GetItemByIndex = function() return nil end}, Ability = {GetName = function() return "item_host" end},
 			read_grid = function() return {cells = {}} end, selfplay_on = no, grid_open = no}
-		fragment("function B.check_socket_moves(t)", "\nend\n", env, "\nend\n")
+		fragment("function B.final_missed(", "function B.grid_empty_sockets(", env)
 		B.check_socket_moves(6)
 		local scroll = {index = 2, price = 300, aug = {worth = 50, fit = "good"}}
 		local shop = {specials = {scrolls = {scroll}}, state = {}}
 		local fenv = {B = B, buyer = buyer, shop = shop, Heroes = {GetLocal = function() return "hero" end},
-			Entity = {IsAlive = yes}, __require = function() return {} end}
-		B.grid_empty_sockets, B.scroll_fits, B.final_loose = function() return 1 end, yes, no
+			Entity = {IsAlive = yes}, grid_open = function() return B.open_grid end, __require = function() return {} end}
+		B.grid_empty_sockets, B.scroll_fits, B.final_loose = function() return (B.free or 1) - (B.filled_socks and next(B.filled_socks) and not state_landed and 1 or 0) end, yes, no
 		fragment("function B.final_step(t, money, key)", "\nend\n", fenv, "\nend\n")
 		local busy, pick = B.final_step(7, 1000, function(p) return "s" .. p.index end)
 		return B, busy, pick
@@ -555,6 +555,33 @@ check("item 7: a final-shop scroll whose placement timed out blocks a second scr
 	local B, busy, pick = run(false)
 	assert(B.final_unplaced and B.final_unplaced.idx == 77, "an unconfirmed final placement was not remembered")
 	assert(not busy and pick == nil, "a second scroll was bought while the first paid scroll is unplaced")
+	local key = function(p) return "s" .. p.index end
+	B.free = 2
+	busy, pick = B.final_step(7.2, 1000, key)
+	assert(pick and pick.index == 2, "one missed placement stopped purchases for the other free sockets")
+	B.open_grid = true
+	busy, pick = B.final_step(7.2, 1000, key)
+	assert(pick == nil, "an open grid shows the held socket again, it stays kept")
+	B.open_grid = nil
+	busy, pick = B.final_step(30, 1000, key)
+	assert(pick == nil, "the socket stays kept after its hold ends")
+	local first = B.final_unplaced
+	B.final_unplaced.idx, B.final_unplaced.hidden, B.filled_socks = nil, nil, nil
+	B.free = 1
+	busy, pick = B.final_step(7.3, 1000, key)
+	assert(pick == nil, "the only socket is kept for a paid scroll that is not placed")
+	B.free = 2
+	busy, pick = B.final_step(7.4, 1000, key)
+	assert(pick and pick.index == 2, "a second free socket was not used")
+	B.final_missed("second", 78, 7.4)
+	busy, pick = B.final_step(7.4, 1000, key)
+	assert(B.final_unplaced.n == 2 and pick == nil, "two unplaced scrolls keep two sockets")
+	B.final_placed()
+	assert(B.final_unplaced.n == 1, "one landed scroll frees one reserve")
+	busy, pick = B.final_step(7.4, 1000, key)
+	assert(pick and pick.index == 2)
+	B.final_unplaced = first
+	B.final_unplaced.idx, B.free = 77, 1
 	B.slotted_affixes[77] = true
 	busy, pick = B.final_step(7.5, 1000, function(p) return "s" .. p.index end)
 	assert(pick and pick.index == 2 and B.final_unplaced == nil, "control: the scroll was not offered once the unplaced one landed")

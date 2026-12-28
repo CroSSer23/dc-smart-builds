@@ -1,4 +1,5 @@
 function B.parts_fit(o, state)
+	if o.item == "item_aghanims_shard" then return true end
 	local used, missing, recipe = {}, 0, false
 	for _, p in ipairs(o.parts or {}) do
 		if p.owned and p.item then

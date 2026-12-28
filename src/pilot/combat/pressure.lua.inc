@@ -164,7 +164,7 @@ function PILOT.yielding(t)
 	return t < (shared.dodge_until or 0) or t < (shared.cog_until or 0)
 end
 
-function PILOT.wave_exit(units, pos, cap, t)
+function PILOT.wave_exit(units, pos, cap, t, goal, left)
 	local pack, weight, near = {}, 0, math.huge
 	for _, u in ipairs(units) do
 		if not (u.ranged or u.big or u.hero or u.decoy) and u.visible ~= false and (u.hp or 1) > 0 then
@@ -177,6 +177,8 @@ function PILOT.wave_exit(units, pos, cap, t)
 	if held and (t < held.t or t - held.t >= 1) then held = nil end
 	if held and t - held.t < 0.12 then return pos.x + math.cos(held.a) * 300, pos.y + math.sin(held.a) * 300, near end
 	local best, way
+	local pull = 1 + math.max(0, math.min(1, (45 - (left or 45)) / 33))
+	local gone = goal and fight.dist(pos.x, pos.y, goal.x, goal.y)
 	for i = 0, 15 do
 		local a = i * math.pi / 8
 		local ux, uy, reach = math.cos(a), math.sin(a), 0
@@ -187,6 +189,8 @@ function PILOT.wave_exit(units, pos, cap, t)
 		if reach >= 300 and clear_line(pos, Vector(pos.x + ux * 300, pos.y + uy * 300, pos.z)) then
 			local score = -reach / 150 + (spot.point_hazard(pos.x + ux * 250, pos.y + uy * 250) >= 0.8 and 50 or 0)
 			if held then score = score - 2.5 * math.cos(a - held.a) end
+			score = score + closed_cost(pos.x + ux * reach, pos.y + uy * reach, pos.z)
+			if goal then score = score + pull * (fight.dist(pos.x + ux * 300, pos.y + uy * 300, goal.x, goal.y) - gone) / 300 end
 			for _, u in ipairs(pack) do
 				local rx, ry = u.x - pos.x, u.y - pos.y
 				local along, side = rx * ux + ry * uy, math.abs(rx * uy - ry * ux)

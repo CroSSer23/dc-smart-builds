@@ -44,7 +44,7 @@ function hb.void_exit_plan(hero, ctx, dis, t, phase, radius, flee)
 	if not fx or fx * fx + fy * fy < 0.5 then return end
 	local ring = special(dis, {"first_ring_distance_offset"})
 	local count = special(dis, {"portals_per_ring"})
-	if ring <= 0 then ring = 520 end
+	if ring > 0 then hb.void_ring = ring else ring = hb.void_ring or 520 end
 	if count <= 0 then count = 6 end
 	if count < 3 or count > 12 or count % 1 ~= 0 or ring > 850 then return end
 	local pos = Entity.GetAbsOrigin(hero)

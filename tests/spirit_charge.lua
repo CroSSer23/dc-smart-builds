@@ -42,6 +42,7 @@ local function world(o)
 	hb.radius = function(_, d) return d end
 	hb.has_mod = function() return false end
 	hb.ready_ok = function(_, _, ctx) return (o.cooldown or 0) <= 0 and (ctx.max_cast_point or 1) >= 0.3 end
+	W.hb, W.hero = hb, hero
 	function W.step(units, ctx)
 		ctx = ctx or {}
 		ctx.hero, ctx.units, ctx.hp = hero, units, ctx.hp or 1
@@ -117,7 +118,12 @@ assert(gate({inactive = true}, pack(3)) == "deactivated")
 for _, why in ipairs({"ready check", "route", "game"}) do
 	assert(gate({refuse = why}, pack(3)) == "refused by " .. why .. ", cast range 0", why)
 end
-assert(gate({range = 300}, pack(3)) == "refused by range, cast range 300")
+for _, range in ipairs({40, 80, 300}) do
+	assert(world({range = range}).step(pack(3)) == true, "the charge has no range limit whatever the game reports: " .. range)
+	local other = world({range = range})
+	local ctx = {hero = other.hero, units = {}}
+	assert(other.hb.cast_tgt({name = "other"}, "mob900_0", ctx) == false and ctx.reject_why == "range", "guard: other spells keep their range")
+end
 local function ring(n, ...)
 	local out = {...}
 	for i = 1, n do out[#out + 1] = mob(math.floor(150 * math.cos(i)), math.floor(150 * math.sin(i))) end

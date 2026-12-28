@@ -233,6 +233,7 @@ local function add(record, line, tries)
 	for _, r in ipairs(queue) do if r.id == id then return end end
 	rep.summary = string.format("%s, round %s, deaths %d, %s", tostring(record.result), tostring(record.round or "?"), #record.deaths, hero)
 	queue[#queue+1] = rep
+	if #queue > 20 then note("DROPPED_OLD", table.remove(queue, 1)) end
 	note(tries and "RESTORED" or "QUEUED", rep, rep.summary, ru and "в очереди" or "queued")
 	return true
 end
@@ -259,22 +260,27 @@ end
 
 local function complete(token, code, error_tag, receipt)
 	if st.active ~= token then return end
-	local rep = token.rep
+	local rep, at = token.rep, nil
 	st.busy, st.active = false, nil
-	if queue[1] ~= rep then return end
+	for i, r in ipairs(queue) do if r == rep then at = i end end
+	if not at then return end
 	local ok = code == 200
 	local reason = code and ("HTTP " .. tostring(code)) or error_tag or "NETWORK"
 	if error_tag and code then reason = reason .. " " .. error_tag end
 	local detail = reason .. " try=" .. rep.tries
+	local lost = not code or code == 0
+	rep.lost = lost
+	if not lost then rep.refused = (rep.refused or 0) + 1 end
 	if ok then
-		table.remove(queue, 1)
+		table.remove(queue, at)
 		note("SENT", rep, detail .. (receipt and (" id=" .. receipt) or ""), (ru and "отправлен" or "sent") .. " · HTTP 200")
-	elseif rep.tries < 4 and code ~= 401 and code ~= 403 and not (code == 400 and rep.compact) then
-		if code == 413 or code == 400 then rep.body, rep.compact = nil, true detail = detail .. " compact" end
-		rep.next_at = os.clock() + 30
-		note("RETRY", rep, detail .. " delay=30s", reason .. (ru and " · повтор через 30 с" or " · retry in 30s"))
+	elseif (lost and rep.tries < 12 or not lost and rep.refused < 4) and code ~= 401 and code ~= 403 and not (code == 400 and rep.compact) then
+		if code == 413 or code == 400 or (lost and rep.tries >= 2 and not rep.compact) then rep.body, rep.compact = nil, true detail = detail .. " compact" end
+		local wait = lost and rep.tries >= 4 and math.min(600, 30 * 2 ^ (rep.tries - 3)) or 30
+		rep.next_at = os.clock() + wait
+		note("RETRY", rep, string.format("%s delay=%.0fs", detail, wait), reason .. string.format(ru and " · повтор через %.0f с" or " · retry in %.0fs", wait))
 	else
-		table.remove(queue, 1)
+		table.remove(queue, at)
 		note("FAILED", rep, detail, (ru and "ошибка · " or "failed · ") .. reason)
 	end
 	persist()
@@ -309,7 +315,7 @@ local function send_auto(rep)
 				'"log":' .. jstr("===== RUNS dc_pilot_runs.jsonl =====\n" .. runs .. "\n\n" .. log_text),
 			}, ",") .. "}"
 		end
-		note("SENDING", rep, "try=" .. rep.tries .. " bytes=" .. #rep.body, (ru and "отправка " or "sending ") .. rep.tries .. "/4")
+		note("SENDING", rep, "try=" .. rep.tries .. " bytes=" .. #rep.body, (ru and "отправка " or "sending ") .. rep.tries)
 		return HTTP.Request("POST", URL, {
 			headers = {["Content-Type"]="application/json", ["User-Agent"]="dc-autoreport"},
 			data = rep.body, timeout = 60,
@@ -343,8 +349,12 @@ local function pump()
 		queue = {}
 		persist()
 	end
-	local rep = queue[1]
-	if rep and not st.busy and t - st.last >= 22 and t >= (rep.next_at or 0) then send_auto(rep) end
+	if not st.busy and t - st.last >= 22 then
+		for _, rep in ipairs(queue) do
+			if t >= (rep.next_at or 0) then send_auto(rep) break end
+			if not rep.lost then break end
+		end
+	end
 	if st.reset_at and t > st.reset_at then
 		st.reset_at = nil
 		pcall(ui.send.ForceLocalization, ui.send, S.send)

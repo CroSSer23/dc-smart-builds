@@ -261,6 +261,7 @@ do
 		assert(not arm())
 		ctx[k]=nil
 	end
+	env.log=function() end
 	env.ext,env.run,env.ui,env.spot,env.shared={},{on=true},{fight={Get=yes}},{point_hazard=function() return 0 end},{}
 	env.PILOT,env.wants,env.hp_frac,env.NPC={yielding=no},no,function() return 1 end,{HasModifier=no}
 	env.plates,env.clear_line,env.ORDER={tree_blocked_pt=no,blink_safe=yes},yes,{DOTA_UNIT_ORDER_MOVE_TO_POSITION=5}

@@ -90,11 +90,7 @@ local function lto_option(entry, prof, v, is_bot)
 	entry.cost = entry.price
 	local item = entry.item
 	if item == "item_aghanims_shard" then
-		local worth, note = shard_worth()
-		if worth > 0 and B.plan_index(item) then worth = math.max(worth, 1750) end
-		entry.note, entry.tag = note, "shard"
-		entry.worth = function() return worth end
-		entry.apply = function() end
+		B.shard_option(entry)
 	elseif item:find("^item_dark_carnival_relic_") then
 		local relic = item:gsub("^item_dark_carnival_relic_", "")
 		local tier = SOUVENIR_TIER[relic] or "C"

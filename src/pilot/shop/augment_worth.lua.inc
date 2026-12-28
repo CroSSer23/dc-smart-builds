@@ -29,6 +29,16 @@ local function shard_worth()
 	return 1400 * factor, title_case((best:gsub("_", " ")))
 end
 
+function B.shard_option(o)
+	local worth
+	worth, o.note = shard_worth()
+	if worth > 0 and B.plan_index(o.item) then worth = math.max(worth, 1750) end
+	o.tag = "shard"
+	o.worth = function() return worth end
+	o.apply = function() end
+	return o
+end
+
 B.CAP_EXEMPT = {
 	item_dark_carnival_health_potion = true,
 	item_dark_carnival_mana_potion = true,

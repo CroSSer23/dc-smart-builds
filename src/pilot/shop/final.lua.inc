@@ -48,17 +48,16 @@ function B.final_step(t, money, key)
 		return true
 	end
 	local unplaced = B.final_unplaced
-	if unplaced and (unplaced.hero ~= hero or t < unplaced.at or t - unplaced.at > 35
-		or (unplaced.idx and B.slotted_affixes and B.slotted_affixes[unplaced.idx])) then
-		B.final_unplaced, unplaced = nil, nil
-	end
+	if unplaced and (unplaced.hero ~= hero or t < unplaced.at or t - unplaced.at > 35) then B.final_unplaced = nil
+	elseif unplaced and unplaced.idx and B.slotted_affixes and B.slotted_affixes[unplaced.idx] then B.final_placed() end
+	unplaced = B.final_unplaced
 	if B.grid_empty_sockets() <= 0 then return false end
 	B.sockets_full_sig = nil
 	if B.final_loose(t, hero) then
 		buyer.next = t + 0.18
 		return true
 	end
-	if unplaced then return false end
+	if unplaced and B.grid_empty_sockets() <= (unplaced.n or 1) - (t < (unplaced.hidden or 0) and not grid_open() and 1 or 0) then return false end
 	local best, score
 	for _, p in ipairs((shop.specials and shop.specials.scrolls) or {}) do
 		local cost = p.price or p.cost

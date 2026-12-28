@@ -307,7 +307,7 @@ function fight.target_ready(ctx, ab, target)
 	local hero = ctx.hero
 	if hero and ab and target ~= hero and ctx.tag == "dc_selfplay" and ctx.kiting == true
 		and Entity.GetTeamNum(hero) ~= Entity.GetTeamNum(target) then
-		local r = Ability.GetCastRange(ab) or 0
+		local r = fight.unlimited(ab) and 0 or Ability.GetCastRange(ab) or 0
 		if r > 0 then
 			r = r + (NPC.GetCastRangeBonus(hero) or 0)
 			local hx, hy = origin(hero)

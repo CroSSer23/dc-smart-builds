@@ -261,6 +261,7 @@ B.SCROLL_STATS = {
 	level = {"LEVEL", "УРОВ"}, additional_charges = {"CHARGE", "ЗАРЯД"},
 	abilitycooldown_abilitymanacost = {"COOLDOWN", "ПЕРЕЗАРЯД"},
 	duration = {"DURATION", "ДЛИТЕЛЬНОСТ"}, damage_per_stack = {"DAMAGE PER STACK", "УРОН ЗА ЭФФЕКТ"},
+	range_radius = {"RANGE", "RADIUS", "ДАЛЬНОСТ", "РАДИУС"},
 	max_swipe_stack = {"MAX STACK", "МАКСИМУМ ЭФФЕКТ"}, bonus_reset_time = {"RESET TIME", "ВРЕМЯ СБРОСА"},
 }
 
@@ -271,15 +272,21 @@ function B.scroll_key(name)
 	return B.SCROLL_ICONS[key] or key
 end
 
+function B.scroll_tail(name, ability)
+	local key, stem = B.scroll_key(name), B.scroll_key(ability)
+	if key == stem then return "" end
+	if key:sub(1, #stem + 1) == stem .. "_" then return key:sub(#stem + 2) end
+	if hero_key():lower() ~= "kez" or key:sub(1, 4) ~= "kez_" or stem:sub(1, 4) ~= "kez_" then return nil end
+	local _, last = key:find("_" .. stem:sub(5) .. "_", 4, true)
+	return last and key:sub(last + 1)
+end
+
 function B.scroll_variant(items, aug)
 	if not (aug and aug.ability and aug.lines and #aug.lines > 0) then return nil end
 	local text = upper((table.concat(aug.lines, " "):gsub("<[^>]*>", "")))
-	local stem = B.scroll_key(aug.ability) .. "_"
 	local best
 	for _, it in ipairs(items) do
-		local key = B.scroll_key(Ability.GetName(it))
-		if key:sub(1, #stem) ~= stem then return nil end
-		local words = B.SCROLL_STATS[key:sub(#stem + 1)]
+		local words = B.SCROLL_STATS[B.scroll_tail(Ability.GetName(it), aug.ability)]
 		if not words then return nil end
 		for _, word in ipairs(words) do
 			if text:find(word, 1, true) then

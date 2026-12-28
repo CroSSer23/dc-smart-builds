@@ -61,6 +61,7 @@ function B.slots_can_fit(offer)
 		else local nm = Ability.GetName(it); if nm then counts_now[nm] = (counts_now[nm] or 0) + 1 end end
 	end
 	local total_free = main_free + bp_free
+	if offer.item == "item_aghanims_shard" then return true, total_free end
 	local non_recipe_missing, owned_parts, has_recipe_missing = 0, 0, false
 	for _, part in ipairs(offer.parts or {}) do
 		if part.owned then

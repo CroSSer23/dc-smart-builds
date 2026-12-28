@@ -97,7 +97,16 @@ requests.fail=false
 now=203
 b.OnFrame()
 requests[6].cb({code=500})
-assert(logs[#logs]:find("FAILED"))
+assert(logs[#logs]:find("RETRY"), "lost connections do not use up the tries of a live server")
+for n=7,9 do
+ now=now+31
+ b.OnFrame()
+ requests[n].cb({code=500})
+end
+assert(logs[#logs]:find("FAILED") and luaio["test\\dc_autoreport.pending"]=="")
+for n=9,7,-1 do table.remove(requests,n) end
+now=203
+b=boot()
 enabled=false
 add("kez",3)
 b.OnFrame()
@@ -128,6 +137,31 @@ shared.enqueue_report({hero="npc_dota_hero_mars",result="crash",round=3,started=
 now=340
 b.OnFrame()
 assert(#requests==10 and requests[10].body:find('"state":"restored"',1,true) and requests[10].body:find("unit",1,true))
+requests[10].cb({code=200})
+now=400
+add("sven",7)
+add("lion",8)
+b.OnFrame()
+local net=requests[#requests]
+assert(net.body:find("hero_sven") and net.body:find("unit",1,true))
+net.cb({code=0,error_code=34})
+now=423
+b.OnFrame()
+assert(requests[#requests].body:find("hero_lion"), "a lost connection must not hold other reports")
+requests[#requests].cb({code=200})
+for try=2,8 do
+ now=now+700
+ b.OnFrame()
+ net=requests[#requests]
+ assert(net.body:find("hero_sven"), "the report is kept after a lost connection")
+ assert((net.body:find("unit",1,true)==nil)==(try>2), "a second loss sends the short report")
+ net.cb({code=0,error_code=34})
+ assert(logs[#logs]:find("RETRY"))
+end
+now=now+700
+b.OnFrame()
+requests[#requests].cb({code=200})
+assert(logs[#logs]:find("SENT") and luaio["test\\dc_autoreport.pending"]=="")
 '''
  lua.execute(test)
  print(v.__name__, 'queue, dual tick, 429, backoff, stale response, 200, restart, timeout, refused, false, 413, 500, opt-out, key, record_version: OK')

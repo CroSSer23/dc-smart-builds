@@ -1,3 +1,13 @@
+function B.final_missed(job, idx, t)
+	local old = B.final_unplaced
+	B.final_unplaced = {job = job, idx = idx, hero = Heroes.GetLocal(), at = t, n = (old and old.n or 0) + (old and old.job == job and 0 or 1)}
+end
+
+function B.final_placed()
+	local old = B.final_unplaced
+	B.final_unplaced = old.n and old.n > 1 and {hero = old.hero, at = old.at, n = old.n - 1} or nil
+end
+
 function B.check_socket_moves(t)
 	local move = B.socket_move
 	if not move or t < (B.socket_check_at or 0) then return end
@@ -61,8 +71,9 @@ function B.check_socket_moves(t)
 	if not state and not expired then return end
 	B.socket_move = nil
 	if move.job and move.job.final then
-		if state == "landed" or state == "elsewhere" or state == "lost" or state == "recycled" then B.final_unplaced = nil
-		else B.final_unplaced = {idx = move.idx, hero = hero, at = t} end
+		if state == "landed" or state == "elsewhere" or state == "lost" or state == "recycled" then
+			if B.final_unplaced and B.final_unplaced.job == move.job then B.final_placed() end
+		else B.final_missed(move.job, move.idx, t) end
 	end
 	B._emp_sock_sig = nil
 	if buyer.socket == move.job then buyer.socket = nil end
@@ -123,6 +134,7 @@ function B.check_socket_moves(t)
 		if not again then
 			B.filled_socks = B.filled_socks or {}
 			B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = hold
+			if job and job.final then B.final_unplaced.hidden = hold end
 		end
 		Log.Write(string.format("[Build] Loose affix move unconfirmed (try %d), socket %d on %s", B.loose_miss[move.idx], move.index, Ability.GetName(move.item)))
 		if not move.job and not move.inv and selfplay_on() and not grid_open() and not shop_open() then B.open_loose_ui("loose#" .. move.idx, t) end
@@ -264,7 +276,6 @@ end
 function B.loose_matches(hero, aug, cur, handles, before)
 	local want = B.affix_name(aug)
 	want = want and want:lower()
-	local ab = (aug.ability or ""):lower():gsub("_dc_", "_"):gsub("_dc$", "")
 	local me, pid_of = B.affix_owner(hero)
 	local mates, alone = {}, true
 	for _, h in ipairs(Heroes.GetAll() or {}) do
@@ -273,8 +284,7 @@ function B.loose_matches(hero, aug, cur, handles, before)
 	local prefix = "item_dark_carnival_affix_" .. hero_key():lower() .. "_"
 	local list, sure, kinds, total = {}, 0, {}, 0
 	for idx, name in pairs(cur) do
-		local short = name:gsub("^item_dark_carnival_affix_", ""):gsub("_dc_", "_"):gsub("_dc$", "")
-		local hit = name == want or (not want and (before ~= nil or short == ab or short:sub(1, #ab + 1) == ab .. "_"))
+		local hit = name == want or (not want and (before ~= nil or B.scroll_tail(name, aug.ability) ~= nil))
 		if hit and not (before and before[idx]) then
 			total = total + 1
 			local ent, miss = handles[idx], (B.loose_miss or {})[idx] or 0
@@ -318,7 +328,7 @@ local function socket_step()
 	if B.socket_move or (not job.ui_only and t < (B.socket_retry_at or 0)) then job.until_t = math.max(job.until_t, t + 2.8) return end
 	if t > job.until_t then
 		Log.Write("[Build] Scroll placement deferred: " .. (job.why or "identity unavailable"))
-		if job.final then B.final_unplaced = {hero = Heroes.GetLocal(), at = t} end
+		if job.final then B.final_missed(job, nil, t) end
 		if job.ui_key and grid_open() and not B.close_grid_plan then B.schedule_close_grid(t, 0.15) end
 		buyer.socket = nil
 		return

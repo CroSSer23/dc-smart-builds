@@ -540,7 +540,7 @@
 	if ranged and run.pack_stand ~= t and not (trapped or boss_fight_mode or goal or exit_rush or is_rooted or is_tethered or door_left or run.guard_zone or run.minigame
 		or run.survive_boss or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or fight.brawl or prio_chase
 		or target and target.prio_destroy or NPC.IsStunned(hero)) and t >= (shared.dodge_until or 0) and (left == nil or left > 12) then
-		local wx, wy, gap = PILOT.wave_exit(units, pos, limit * bold * 2.5, t)
+		local wx, wy, gap = PILOT.wave_exit(units, pos, limit * bold * 2.5, t, exit_spot(hero), left)
 		if wx and gap < 650 then
 			if ready and target and gap > 330 then return shoot() end
 			shared.kiting_until = t + 0.3
