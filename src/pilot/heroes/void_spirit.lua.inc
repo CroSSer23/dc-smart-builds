@@ -36,10 +36,10 @@ function hb.vs_retreat(hero, ctx, step, hx, hy)
 	if bx then return hb.cast_pos(step, bx, by, ctx) end
 	return false
 end
-function hb.void_exit_plan(hero, ctx, dis, t, phase, radius)
-	if ctx.tag ~= "dc_selfplay" or ctx.hp < 0.72 or ctx.kiting or ctx.trapped or ctx.spotlight or ctx.no_dash
+function hb.void_exit_plan(hero, ctx, dis, t, phase, radius, flee)
+	if ctx.tag ~= "dc_selfplay" or (not flee and (ctx.hp < 0.72 or ctx.kiting or ctx.trapped)) or ctx.spotlight or (ctx.no_dash and not (flee and ctx.local_defense))
 		or ctx.boss_fight or ctx.exit_rush or ctx.dodge_only or fight.brawl or rd.shared.dc_dodger_pending
-		or phase < 0.55 or phase > 1.2 or radius <= 35 then return end
+		or phase < 0.55 or phase > (flee and 2.8 or 1.2) or radius <= 35 then return end
 	local fx, fy = hb.hero_forward(hero)
 	if not fx or fx * fx + fy * fy < 0.5 then return end
 	local ring = special(dis, {"first_ring_distance_offset"})
@@ -51,14 +51,14 @@ function hb.void_exit_plan(hero, ctx, dis, t, phase, radius)
 	if not pos then return end
 	local mobs = {}
 	for _, u in ipairs(ctx.units) do
-		if u.npc and u.visible ~= false and not (u.decoy or u.immune or u.attack_only) and (u.hp or 1) > 0
+		if u.npc and u.visible ~= false and not (u.decoy or u.attack_only or (u.immune and not flee)) and (u.hp or 1) > 0
 			and (pos.x - u.x)^2 + (pos.y - u.y)^2 <= (ring + radius + 650)^2 then
-			if #mobs == 24 then return end
+			if #mobs == 24 and not flee then return end
 			mobs[#mobs + 1] = {npc = u.npc}
 		end
 	end
-	if #mobs < 3 then return end
-	return {hero = hero, cast = t, phase = phase, pos = pos, radius = radius, ring = ring,
+	if #mobs < (flee and 1 or 3) then return end
+	return {hero = hero, flee = flee, cast = t, phase = phase, pos = pos, radius = radius, ring = ring,
 		count = count, angle = math.atan(fy, fx), mobs = mobs}
 end
 
@@ -93,6 +93,22 @@ function fight.void_portal(plan, t, safe, waiting)
 		return total
 	end
 	local pos = plan.pos
+	if plan.flee then
+		local least, far, fx, fy = hits(pos.x, pos.y, 350), 0, nil, nil
+		for i = 0, plan.count - 1 do
+			local a = plan.angle + 2 * math.pi * i / plan.count
+			local x, y = pos.x + plan.ring * math.cos(a), pos.y + plan.ring * math.sin(a)
+			local n, clear = hits(x, y, 350), math.huge
+			for _, m in ipairs(plan.mobs) do
+				if m.px then clear = math.min(clear, (x - m.px)^2 + (y - m.py)^2) end
+			end
+			if (n < least or (fx and n == least and clear > far)) and safe(x, y, pos.z) then
+				least, far, fx, fy = n, clear, x, y
+			end
+		end
+		if not fx then plan.stopped = true end
+		return fx, fy
+	end
 	local best = math.max(2, hits(pos.x, pos.y, plan.radius + 15) + 1)
 	local bx, by
 	for i = 0, plan.count - 1 do
@@ -136,6 +152,7 @@ function hb.void_spirit(hero, ctx, allow_fn)
 	local units = ctx.units
 	local now = GameRules.GetGameTime()
 	local near = hb.enemies_in(units, hx, hy, 330)
+	local flee = ctx.hp < 0.72 or ctx.kiting == true or ctx.trapped == true
 	local risk = near > 0 and (ctx.hp < 0.44 or (near >= 3 and ctx.hp < 0.60 and (ctx.trapped or ctx.kiting)))
 	local dis = hb.find_ab(hero, {"void_spirit_dissimilate", "void_spirit_dissimilate_dc"}, allow_fn)
 	local step = hb.find_ab(hero, {"void_spirit_astral_step", "void_spirit_astral_step_dc"}, allow_fn)
@@ -151,7 +168,7 @@ function hb.void_spirit(hero, ctx, allow_fn)
 	if dis and not ctx.dodge_pending and (risk or hb.vs_pulled(hero, ctx, now, phase, radius)) and hb.ready_ok(hero, dis, ctx) then
 		hb.void_pull, fight.void_phase = nil, nil
 		local ok, cp, inst = hb.cast_nt(dis, ctx)
-		if ok and not risk then fight.void_phase = hb.void_exit_plan(hero, ctx, dis, now, phase, radius) end
+		if ok then fight.void_phase = hb.void_exit_plan(hero, ctx, dis, now, phase, radius, flee) end
 		return ok, cp, inst
 	end
 	local rp = hb.find_ab(hero, {"void_spirit_resonant_pulse_dc", "void_spirit_resonant_pulse"}, allow_fn)
@@ -185,7 +202,9 @@ function hb.void_spirit(hero, ctx, allow_fn)
 		local n_d = hb.enemies_in(units, hx, hy, 450)
 		local count, elite = hb.contact(ctx, radius, (Ability.GetCastPoint(dis, false) or 0.3) + phase)
 		if (ctx.hp < 0.48 and n_d >= 1) or count >= 3 or elite then
-			return hb.cast_nt(dis, ctx)
+			local ok, cp, inst = hb.cast_nt(dis, ctx)
+			if ok then fight.void_phase = hb.void_exit_plan(hero, ctx, dis, now, phase, radius, flee) end
+			return ok, cp, inst
 		end
 	end
 	return false

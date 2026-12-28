@@ -136,7 +136,7 @@ function fight.marci_throw(hero, ctx, allow_fn)
 	return ok, cp, inst
 end
 function hb.mc_rebound(hero, ctx, ab, spring, sash)
-	if ctx.hp < 0.46 or ctx.kiting or ctx.trapped or ctx.no_dash or ctx.formation then return false end
+	if ctx.hp < 0.46 or ctx.kiting or ctx.trapped or ctx.no_dash then return false end
 	if Ability.GetAutoCastState and Ability.GetAutoCastState(ab) then return false end
 	local hx, hy = origin(hero)
 	local z = Entity.GetAbsOrigin(hero).z

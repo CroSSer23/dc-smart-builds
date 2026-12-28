@@ -131,6 +131,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	ctx.snap_in_range, ctx.snap_shot, ctx.snap_volley = opts.snap_in_range, opts.snap_shot, opts.snap_volley
 	ctx.trapped = opts.trapped == true
 	ctx.no_dash = opts.no_dash == true
+	ctx.local_defense = opts.local_defense == true
 	ctx.exit_rush = opts.exit_rush == true
 	spot.boss_context(ctx, opts.boss_uptime, opts.next_attack_in)
 	ctx.dodge_pending = shared.dc_dodger_pending and true or false

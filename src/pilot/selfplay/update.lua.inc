@@ -87,7 +87,7 @@ function ext.void_phase_tick(hero, t)
 		or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or PILOT.yielding(t)
 		or (ext.foreign_t and ext.foreign_t >= plan.cast and ext.foreign_t <= t)
 		or (ext.reason == "manual" and ext.last_trigger and ext.last_trigger >= plan.cast and ext.last_trigger <= t)
-		or hp_frac(hero) < 0.72 then
+		or (not plan.flee and hp_frac(hero) < 0.72) then
 		fight.void_phase = nil
 		return false
 	end
@@ -99,6 +99,12 @@ function ext.void_phase_tick(hero, t)
 	if not plan.start and t - plan.cast > 0.55 then fight.void_phase = nil return false end
 	plan.start = plan.start or t
 	local waiting = t < (run.next_order or 0)
+	if plan.flee and not plan.sample and plan.phase - (t - plan.start) <= 0.45 then
+		plan.mobs = {}
+		for _, u in ipairs(fight.enemies(hero, plan.pos, plan.ring + plan.radius + 650)) do
+			if u.npc and not (u.decoy or u.attack_only) then plan.mobs[#plan.mobs + 1] = {npc = u.npc} end
+		end
+	end
 	local x, y = fight.void_portal(plan, t, function(px, py, z)
 		local dest = Vector(px, py, z)
 		return not plates.tree_blocked_pt(px, py, 60) and spot.point_hazard(px, py) <= 0

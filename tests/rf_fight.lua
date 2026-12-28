@@ -114,6 +114,7 @@ local function rebound(o)
 		.. cut("function hb.reject(", "function hb.cast_nt(") .. cut("function hb.mc_rebound(", "function hb.marci("), "rebound", "t", env))()
 	w.ctx = {hero = w.hero, hp = 1, tag = "dc_selfplay", units = {{npc = w.foe, x = 300, y = 0}}}
 	w.ctx.focus = w.ctx.units[1]
+	w.ctx.formation = o.formation
 	w.fired = env.hb.mc_rebound(w.hero, w.ctx, "run", true, false)
 	return w
 end
@@ -122,6 +123,10 @@ check("Marci rebound jumps from a normal enemy", function()
 	local w = rebound({})
 	assert(w.fired == true and w.orders == 2 and w.marks == 1 and w.target == w.foe, "rebound not sent")
 	assert(w.ctx.cast_name == "marci_companion_run_dc" and w.ctx.aim_log, "cast not described")
+end)
+check("Arena tactics leave Marci her rebound", function()
+	local w = rebound({formation = true, mate = true})
+	assert(w.fired == true and w.orders == 2, "the switch disables rebound")
 end)
 check("Marci rebound does not target an enemy that reflects spells", function()
 	local w = rebound({shell = true})
