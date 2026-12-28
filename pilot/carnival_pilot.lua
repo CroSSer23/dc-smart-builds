@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.5.12"
+local DC_VERSION = "1.6.0"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
@@ -348,6 +348,10 @@ local M = {
 	is_ru = ru,
 	folds = {},
 	moved = {},
+	full = true,
+	want = {},
+	briefs = {},
+	brief_rows = {},
 }
 
 function M.group(page, name)
@@ -362,8 +366,13 @@ function M.moved_switch(from, to, id, default, icon)
 	local saved = from:Find(id) or from:Switch(id, default)
 	pcall(saved.Visible, saved, false)
 	local control = to:Find(id) or to:Switch(id, saved:Get(), icon)
+	local last
 	local function sync()
-		if saved:Get() ~= control:Get() then saved:Set(control:Get()) end
+		local old, new = saved:Get(), control:Get()
+		if old ~= new then
+			if last ~= nil and new == last then control:Set(old) else saved:Set(new) end
+		end
+		last = control:Get()
 	end
 	control:SetCallback(sync)
 	M.moved[#M.moved + 1] = sync
@@ -371,7 +380,81 @@ function M.moved_switch(from, to, id, default, icon)
 	return control
 end
 
+function M.retire(group)
+	pcall(function()
+		group:Visible(false)
+		group:Parent():Visible(false)
+	end)
+end
+
+local function changed(row)
+	if row.on and row.on() then return true end
+	for i = 3, #row do if changed(row[i]) then return true end end
+	local w, default = row[1], row[2]
+	if default == nil then return false end
+	local ok, differs = pcall(function()
+		if type(default) ~= "function" then return w:Get() ~= default end
+		for _, id in ipairs(w:List()) do if w:Get(id) ~= default(id) then return true end end
+		return false
+	end)
+	return not ok or differs
+end
+
+local function draw(brief)
+	local any = M.full
+	for _, row in ipairs(brief) do
+		local on = M.want[row[1]] ~= false and (M.full or row.open)
+		any = any or on
+		if on ~= row.shown then
+			row.shown = on
+			pcall(row[1].Visible, row[1], on)
+		end
+	end
+	if brief.group and any ~= brief.shown then
+		brief.shown = any
+		pcall(brief.group.Visible, brief.group, any)
+	end
+end
+
+function M.show(w, on)
+	M.want[w] = on
+	local row = M.brief_rows[w]
+	if not row then
+		pcall(w.Visible, w, on)
+		return
+	end
+	row.open = row.open or on and changed(row)
+	draw(row.brief)
+end
+
+function M.brief(rows, group)
+	local brief = {group = group}
+	for _, row in ipairs(rows) do
+		if row[1] then
+			row.brief, row.open = brief, changed(row)
+			brief[#brief + 1], M.brief_rows[row[1]] = row, row
+		end
+	end
+	M.briefs[#M.briefs + 1] = brief
+	draw(brief)
+end
+
+function M.sync_brief()
+	M.full = M.all == nil or M.all:Get() == true
+	for _, brief in ipairs(M.briefs) do
+		for _, row in ipairs(brief) do row.open = changed(row) end
+		draw(brief)
+	end
+end
+
 function M.sync_folds()
+	if M.all and M.all:Get() ~= M.full then M.sync_brief() end
+	if not M.full then
+		for _, brief in ipairs(M.briefs) do
+			for _, row in ipairs(brief) do row.open = row.open or changed(row) end
+			draw(brief)
+		end
+	end
 	for _, s in ipairs(M.moved) do pcall(s) end
 	for _, f in ipairs(M.folds) do
 		local ok, v = pcall(f.pred or f.parent.Get, f.parent)
@@ -379,7 +462,7 @@ function M.sync_folds()
 		if on ~= f.shown then
 			f.shown = on
 			for _, c in ipairs(f.children) do
-				if c and c.Visible then pcall(c.Visible, c, on) end
+				if c then M.show(c, on) end
 			end
 		end
 	end
@@ -392,6 +475,15 @@ function M.reveal(parent, children, pred)
 end
 
 pcall(function() M.start = M.group(M.main, "Quick start") end)
+pcall(function()
+	local all = M.start:Find("Show All Settings") or M.start:Switch("Show All Settings", false, "\u{f1de}")
+	all:ForceLocalization(ru and "Все настройки" or "All settings")
+	all:ToolTip(__tipwrap(ru and "Показывает редкие и тонкие настройки на всех страницах. Скрытые настройки продолжают работать со своими значениями. Изменённые вами видны всегда."
+		or "Shows rare and fine-tuning settings on every page. Hidden settings keep working with their values. The ones you changed are always visible."))
+	all:SetCallback(M.sync_brief)
+	M.all = all
+end)
+M.sync_brief()
 
 return M
 end
@@ -485,6 +577,42 @@ function shared.hash32(s)
 	return h
 end
 return shared
+end
+
+__loaders["assets.dc_souvenirs"] = function()
+return {
+	arc_warden = {"flux_repulsor", "double_bubble", "blastfire_wraith", "attunement_core"},
+	axe = {"raging_rotor", "red_mist_war_drum", "executioners_whetstone", "bloody_stew"},
+	bex = {"bloated_bilesac", "fertile_wraps", "curse_whistle", "engorgers_orb"},
+	crystal_maiden = {"frosty_locket", "miniature_igloo", "chilling_cane", "arctic_coat"},
+	dark_seer = {"damathryx_belt", "quantum_knuckles", "ishkafels_kaleidoscope", "pocket_mirror"},
+	dawnbreaker = {"gleaming_hammer", "sunward_armor", "pulsar_explosion", "solar_battery"},
+	dazzle = {"dezun_charm", "gravediggers_cloak", "hexbloom_orchid", "nothl_sigil"},
+	gyrocopter = {"rocket_rig", "aviators_radio", "napalm_array", "wingmans_badge"},
+	hoodwink = {"seed_repeater", "bandits_net", "conifer_caltrops", "squirrel_scope"},
+	invoker = {"frostbound_compass", "resounding_gong", "emberfall_gauntlets", "meteoric_lodestone", "solar_mirror"},
+	keeper_of_the_light = {"celestial_saddle", "sanctified_shroud", "prayer_beads", "wizards_staff"},
+	kez = {"adepts_talon", "kraws_old_faithful", "resonant_uchigatana", "shadowhawks_charm"},
+	kunkka = {"sea_legs", "captains_wheel", "claddish_cutlass", "tiny_boat"},
+	largo = {"bottomless_gullet", "frogling_flippers", "swan_song_score", "stomping_metronome"},
+	legion_commander = {"pyrebrand", "bronze_legion_emblem", "stonehall_gauntlet", "commanders_warhorn"},
+	lina = {"dancing_dragon", "brightest_core", "smoldering_soul", "splintered_bolt"},
+	marci = {"porters_gauntlets", "springstep_boots", "royal_escort_sash", "tempest_wraps"},
+	mars = {"boomstick", "total_rebuke", "legion_standard", "colosseum"},
+	mirana = {"starcallers_sight", "moonlit_fletching", "moonstrider_saddle", "sunburst_quiver"},
+	muerta = {"revenant_charm", "deadeye_flintlocks", "restless_round", "veilwalkers_shroud"},
+	oracle = {"wheel_of_fortune", "fatespinners_threads", "pyromancers_flint", "false_prophets_manuscripts"},
+	shredder = {"warped_saw", "barbed_plate", "whirlwind_rig", "lifeline_chain"},
+	snapfire = {"spread_shooter", "sugarsnaps", "autocannon", "dragon_shells"},
+	sniper = {"drum_magazine", "sawed_off_barrel", "training_scope", "flak_bombs"},
+	spirit_breaker = {"frenzied_whistle", "imperators_regalia", "heavy_dice", "planeshifting_gauntlets"},
+	techies = {"medic_spring", "spare_coil", "cluster_charge", "bombastic_ordnance"},
+	troll_warlord = {"trick_hatchets", "berserkers_kit", "rage_band", "hypnotic_salts"},
+	ursa = {"rampage_paws", "bear_scouts_sash", "dirty_claws", "sharp_shredders"},
+	venomancer = {"miasma_fang", "serpent_locket", "nesting_urn", "spiteblood_gland"},
+	void_spirit = {"dimensional_blade", "rift_aid_kit", "reverberating_gloves", "aether_echoes"},
+	windrunner = {"sunbreeze_twine", "behemoths_sinew", "bladed_fletchettes", "scattering_prism"},
+}
 end
 
 __loaders["assets.dc_net"] = function()
@@ -10771,12 +10899,37 @@ function hb.best_ally(hero, rng, mode, units)
 	return best
 end
 hb.hero_forward = inv_hero_forward
-function hb.reject(ab, ctx)
+function hb.reject(ab, ctx, why)
 	ctx.rejected = ctx.rejected or {}
+	ctx.reject_why = why
 	ctx.rejected[ab] = true
 	return false
 end
+function hb.model_turn(m, i, name)
+	m.pick = m.want[i] and name or nil
+	if m.pick then return true end
+	local wait = m.held.wait or {}
+	m.held.wait = wait
+	local w = wait[i]
+	if not w or m.t < w.last or m.t - w.last > 3 then
+		w = {from = m.t}
+		wait[i] = w
+	end
+	w.last = m.t
+	return m.t - w.from >= 0.6
+end
+
+function hb.on_turn(ab, ctx, tgt)
+	local m = ctx.mind
+	if not m or m.own then return true end
+	m.pick = nil
+	local i = m.slot[((Ability.GetName(ab) or ""):gsub("_dc$", ""))]
+	if not i or (ctx.hp or 1) < 0.5 or ctx.kiting or ctx.dodge_only or ctx.dodge_pending or ctx.exit_rush or ctx.free_window then return true end
+	if tgt and ctx.hero and Entity.GetTeamNum(tgt) == Entity.GetTeamNum(ctx.hero) then return true end
+	return hb.model_turn(m, i, m.names[i])
+end
 function hb.cast_nt(ab, ctx)
+	if not hb.on_turn(ab, ctx) then return hb.reject(ab, ctx) end
 	if ctx.free_window and not fight.fits_before_dodge(ctx.hero, ab, ctx.free_window) then return hb.reject(ab, ctx) end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	local flags = hb.ab_beh(ab)
@@ -10786,19 +10939,21 @@ function hb.cast_nt(ab, ctx)
 	return true, cp, (cp <= 0.03 and has(flags, B_NO_TARGET) and not has(flags, 128))
 end
 function hb.cast_tgt(ab, tgt, ctx)
-	if not (tgt and Entities.Contains(tgt)) or not fight.target_ready(ctx, ab, tgt)
-		or not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt)) then return hb.reject(ab, ctx) end
+	if not (tgt and Entities.Contains(tgt)) then return hb.reject(ab, ctx, "ready check") end
+	if not hb.on_turn(ab, ctx, tgt) then return hb.reject(ab, ctx, "model wait") end
+	if not fight.target_ready(ctx, ab, tgt) then return hb.reject(ab, ctx, "ready check") end
+	if not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt)) then return hb.reject(ab, ctx, "route") end
 	if ctx.hero and tgt ~= ctx.hero and Entity.GetTeamNum(tgt) ~= Entity.GetTeamNum(ctx.hero) then
-		if Entity.IsNPC(tgt) and (NPC.HasModifier(tgt, "modifier_dark_carnival_elite_shell_counterspell") or not fight.hittable(tgt)) then return hb.reject(ab, ctx) end
+		if Entity.IsNPC(tgt) and (NPC.HasModifier(tgt, "modifier_dark_carnival_elite_shell_counterspell") or not fight.hittable(tgt)) then return hb.reject(ab, ctx, "ready check") end
 		local r = hb.ab_range(ctx.hero, ab, 0)
 		if r > 0 then
 			local hx, hy = origin(ctx.hero)
 			local tx, ty = origin(tgt)
-			if dist(hx, hy, tx, ty) > math.max(r, 150) + 150 then return hb.reject(ab, ctx) end
+			if dist(hx, hy, tx, ty) > math.max(r, 150) + 150 then return hb.reject(ab, ctx, "range") end
 		end
 	end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
-	if Ability.CastTarget(ab, tgt, false, ctx.push == true, true, ctx.tag) == false then return hb.reject(ab, ctx) end
+	if Ability.CastTarget(ab, tgt, false, ctx.push == true, true, ctx.tag) == false then return hb.reject(ab, ctx, "game") end
 	mark(ab)
 	ctx.cast_name = Ability.GetName(ab)
 	return true, cp, false
@@ -10943,6 +11098,43 @@ function hb.listed_damage(ab, keys)
 	if v > 0 then return v end
 	local ok, d = pcall(Ability.GetDamage, ab)
 	return ok and tonumber(d) or 0
+end
+fight.VOLLEY = {ground = true, around = true, line = true, unit = true}
+fight.VOLLEY_KEYS = {"damage", "AbilityDamage", "ability_damage", "impact_damage", "strike_damage", "nova_damage", "hit_damage", "powershot_damage"}
+function fight.spell_volley(hero, units, focus)
+	local dealt, spent, mana = {}, 0, fight.order_mana(hero)
+	local hx, hy = origin(hero)
+	for _, ab in ipairs(fight.hero_spells(hero)) do
+		local info = ready(hero, ab) and fight.spell_on(Ability.GetName(ab)) and fight.spell_info(ab)
+		local cost = Ability.GetManaCost(ab) or 0
+		local raw = info and fight.VOLLEY[info.kind] and cost <= mana and hb.listed_damage(ab, fight.VOLLEY_KEYS) or 0
+		if raw > 0 then
+			local around, spread = info.kind == "around", info.kind ~= "unit" and math.max(info.radius, info.width) or 0
+			local cx, cy = around and hx or focus.x, around and hy or focus.y
+			local hit = false
+			if around or dist(hx, hy, cx, cy) <= info.range + spread then
+				for _, u in ipairs(units) do
+					if (u == focus and not around) or (spread > 0 and dist(cx, cy, u.x, u.y) <= spread) then
+						dealt[u.npc] = (dealt[u.npc] or 0) + hb.magic_hit(hero, u, raw) * 0.8
+						hit = true
+					end
+				end
+			end
+			if hit then mana, spent = mana - cost, spent + math.min(1, (info.delay or 0) + 0.1) end
+		end
+	end
+	return dealt, spent
+end
+function fight.lifesteal(hero)
+	local attack, spell = 0, 0
+	for _, slot in ipairs({0, 1, 2, 3, 4, 5, 16}) do
+		local it = NPC.GetItemByIndex(hero, slot)
+		if it and Entities.Contains(it) then
+			attack = attack + special(it, {"lifesteal_percent", "lifesteal_aura", "attack_lifesteal", "bonus_lifesteal", "lifesteal"})
+			spell = spell + special(it, {"spell_lifesteal", "spell_lifesteal_aura", "bonus_spell_lifesteal"})
+		end
+	end
+	return math.min(attack, 100) / 100, math.min(spell, 100) / 100
 end
 function hb.ahead(ctx, u, x, y, width, prep, speed, only)
 	local hx, hy = origin(ctx.hero)
@@ -11130,12 +11322,14 @@ function hb.line_hits(ctx, x, y, width, delay, speed)
 	return count, first
 end
 function hb.cast_pos(ab, x, y, ctx)
+	if not hb.on_turn(ab, ctx) then return hb.reject(ab, ctx) end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	if not cast_point(ab, x, y, ctx) then return hb.reject(ab, ctx) end
 	ctx.cast_name = Ability.GetName(ab)
 	return true, cp, false
 end
 function hb.cast_vec(ab, sx, sy, ex, ey, ctx)
+	if not hb.on_turn(ab, ctx) then return hb.reject(ab, ctx) end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	if cast_vector(ab, sx, sy, ex, ey, ctx) then
 		ctx.cast_name = Ability.GetName(ab)
@@ -13809,6 +14003,8 @@ function hb.lc_arena_plan(hero, ctx, ult, t, delay)
 	if captain == 0 then captain = 4 * level end
 	local duration = special(ult, {"duration"})
 	if duration < 3 or duration > 30 then duration = 12 end
+	if ctx.door_open then return nil end
+	if ctx.wave_left and ctx.leave_time and ctx.wave_left < ctx.leave_time + 3 then return nil end
 	local opening = ctx.wave_age and ctx.wave_age < 4
 	local ending = not opening and ctx.wave_left and ctx.wave_left <= duration + 3
 	local hx, hy = origin(hero)
@@ -14275,6 +14471,50 @@ function hb.sb_landing(units, x, y, lead, except, cap)
 	end
 	return n
 end
+function hb.sb_chain_ok(hero, ctx, chg, stray)
+	if not fight.has_relic(hero, "frenzied_whistle") then return true end
+	if (NPC.GetMana(hero) or 0) < 2 * math.max(1, Ability.GetManaCost(chg) or 0) then return true end
+	if ctx.door_open then return false end
+	local left, g = ctx.wave_left, ctx.exit_goal
+	if not left then return true end
+	local hx, hy = origin(hero)
+	return left > 8 + ((g and dist(hx, hy, g.x, g.y) or 0) + (stray or 2800)) / math.max(225, NPC.GetMoveSpeed(hero) or 300)
+end
+function fight.sb_flee(hero, ctx, allow_fn)
+	if ctx.max_cast_point and ctx.max_cast_point < 0.2 then return false end
+	if ctx.hold_ground or ctx.dodge_pending or ctx.dodge_only or ctx.no_dash or ctx.exit_rush or ctx.boss_fight or hb.sb_charging(hero) then return false end
+	local hx, hy = origin(hero)
+	local crowd = hb.enemies_in(ctx.units, hx, hy, 420)
+	if crowd < 5 then return false end
+	local chg = hb.find_ab(hero, {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}, allow_fn)
+	if not chg or not hb.sb_chain_ok(hero, ctx, chg) then return false end
+	local limit, mind = ctx.max_cast_point, ctx.mind
+	ctx.max_cast_point, ctx.mind = 0.36, nil
+	local ok, cp, inst = false, nil, nil
+	if hb.ready_ok(hero, chg, ctx) then
+		local speed = math.max(500, (NPC.GetMoveSpeed(hero) or 300) + special(chg, {"movement_speed"}))
+		local cap = math.min(ctx.hp < 0.35 and 2 or 4, math.floor(crowd / 2))
+		local g = ctx.exit_goal
+		local best, score
+		for _, u in ipairs(ctx.units) do
+			local d = dist(hx, hy, u.x, u.y)
+			if d >= 650 and d <= 2200 and hb.sb_valid(u) and not (u.big or u.hero or u.elite) then
+				local lead = math.min(1.45, 0.1 + d / speed)
+				local x, y = u.x + (u.vx or 0) * lead, u.y + (u.vy or 0) * lead
+				local pack = hb.sb_landing(ctx.units, x, y, lead, u, cap)
+				local sc = math.min(d, 1400) - pack * 250 - (g and dist(x, y, g.x, g.y) * 0.4 or 0)
+				if pack <= cap and dist(hx, hy, x, y) >= 600 and (not score or sc > score) and hb.sb_can_return(ctx, hx, hy, x, y, lead)
+					and fight.safe_dash(ctx, u.x, u.y, true) and fight.safe_dash(ctx, x, y, true) then best, score = u, sc end
+			end
+		end
+		if best then
+			ok, cp, inst = hb.cast_tgt(chg, best.npc, ctx)
+			if ok then ctx.aim_log = " out of the crowd " .. crowd end
+		end
+	end
+	ctx.max_cast_point, ctx.mind = limit, mind
+	return ok, cp, inst
+end
 function fight.sb_exit(hero, ctx, goal, allow_fn, route)
 	if not goal or ctx.dodge_pending or ctx.no_dash or hb.sb_charging(hero) then return false end
 	local hx, hy = origin(hero)
@@ -14293,7 +14533,7 @@ function fight.sb_exit(hero, ctx, goal, allow_fn, route)
 	end
 	local chg = hb.find_ab(hero, {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}, allow_fn)
 	local best, score
-	if chg and len >= 570 and not fight.has_relic(hero, "frenzied_whistle") and hb.ready_ok(hero, chg, ctx) then
+	if chg and len >= 570 and (ctx.jammed and (ctx.door_open or (ctx.wave_left or 99) > 7) or hb.sb_chain_ok(hero, ctx, chg, 0)) and hb.ready_ok(hero, chg, ctx) then
 		local speed = math.max(500, (NPC.GetMoveSpeed(hero) or 300) + special(chg, {"movement_speed"}))
 		local cap = ctx.hp < 0.33 and 1 or (ctx.hp < 0.62 and 2 or 4)
 		for _, u in ipairs(ctx.units) do
@@ -14424,6 +14664,17 @@ function hb.sb_bonus(ctx, beam, trail, hx, hy, x, y, speed)
 	end
 	return bonus + math.min(count, 5) * 0.18 + math.min(heal, 1.45)
 end
+function hb.sb_missing(hero, names)
+	local state = "no ability"
+	for _, name in ipairs(names) do
+		local ab = NPC.GetAbility(hero, name)
+		if hb.valid_ab(ab) then
+			if not Ability.IsHidden(ab) then return (Ability.GetLevel(ab) or 0) > 0 and "deactivated" or "not learned" end
+			state = "hidden"
+		end
+	end
+	return state
+end
 function hb.spirit_breaker(hero, ctx, allow_fn)
 	fight.i3_ctx(ctx)
 	local t = GameRules.GetGameTime()
@@ -14437,6 +14688,10 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 		if hb.enemies_in(units, hx, hy, regalia and 1280 or 850) >= (regalia and 1 or 2) or ctx.big or ctx.hp < 0.70 then
 			return hb.cast_nt(bull, ctx)
 		end
+	end
+	if ctx.kiting or ctx.trapped or ctx.hp < 0.6 then
+		local ok, cp, inst = fight.sb_flee(hero, ctx, allow_fn)
+		if ok then return ok, cp, inst end
 	end
 	local pp = hb.find_ab(hero, {"spirit_breaker_planar_pocket"}, allow_fn)
 	if pp and hb.ready_ok(hero, pp, ctx) then
@@ -14494,8 +14749,14 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 			end
 		end
 	end
-	local chg = hb.find_ab(hero, {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}, allow_fn)
-	if chg and wave_ok and not ctx.exit_rush and not ctx.kiting and not ctx.dodge_pending and hb.ready_ok(hero, chg, ctx) and ctx.hp >= 0.46 then
+	local names = {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}
+	local chg = hb.find_ab(hero, names, allow_fn)
+	local gate = not chg and (hb.find_ab(hero, names) and "switched off" or hb.sb_missing(hero, names)) or not wave_ok and "wave end"
+		or ctx.exit_rush and "exit rush" or ctx.kiting and (ctx.hp < 0.6 or ctx.hold_ground) and "kiting" or ctx.dodge_pending and "dodge"
+		or Ability.IsActivated and Ability.IsActivated(chg) == false and "deactivated" or not hb.ready_ok(hero, chg, ctx) and "not ready" or ctx.hp < 0.46 and "health"
+	if gate then
+		if gate ~= "not ready" or (Ability.GetCooldown(chg) or 0) <= 0 then ctx.charge_gate = {gate} end
+	else
 		local whistle = fight.has_relic(hero, "frenzied_whistle")
 		local dice = fight.has_relic(hero, "heavy_dice")
 		local repeated = false
@@ -14505,11 +14766,12 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 			local cost = math.max(1, Ability.GetManaCost(chg) or 0)
 			local extra = math.min(2, math.max(0, math.floor(mana / cost) - 1))
 			if extra > 0 then
-				repeated = true
-				local back = ctx.exit_goal and dist(hx, hy, ctx.exit_goal.x, ctx.exit_goal.y) or 0
-				local deadline = 9 + (back + extra * 2500) / math.max(225, NPC.GetMoveSpeed(hero) or 300)
-				if ctx.hp < 0.7 or (ctx.wave_left and ctx.wave_left <= deadline) or (#units < 3 and not ctx.big)
-					or hb.enemies_in(units, hx, hy, 550) >= 9 or mana < (1 + extra) * cost + reserve then return false end
+				if not hb.sb_chain_ok(hero, ctx, chg) then
+					ctx.charge_gate = {ctx.door_open and "whistle door open" or "whistle wave end"}
+					return false
+				end
+				repeated = not (ctx.hp < 0.7 or (#units < 3 and not ctx.big)
+					or hb.enemies_in(units, hx, hy, 550) >= 9 or mana < (1 + extra) * cost + reserve)
 			end
 		end
 		local speed = math.max(500, (NPC.GetMoveSpeed(hero) or 300) + special(chg, {"movement_speed"}))
@@ -14519,7 +14781,8 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 		local g = ctx.exit_goal
 		local beam = hb.sb_beam(hero, hx, hy)
 		local trail = fight.has_relic(hero, "spectral_prowlers")
-		local best_u, best_s = nil, -math.huge
+		local best_u, best_s, miss_s = nil, -math.huge, -math.huge
+		ctx.charge_gate = {"no target in range"}
 		for i = 1, #units do
 			local u = units[i]
 			local d = dist(hx, hy, u.x, u.y)
@@ -14531,16 +14794,24 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 				local s = (u.weight or 1) + math.min(6, n) * (dice and 1.0 or 0.78) - d / 1800
 				if regalia then s = s + math.floor(d / 600) * 0.65 end
 				if beam or trail then s = s + hb.sb_bonus(ctx, beam, trail, hx, hy, x, y, speed) end
-				if repeated and not u.big and not u.hero and n < 3 then s = -math.huge end
-				if not beyond and (u.big or u.hero or n >= 2) and (not whistle or ctx.hp >= 0.60 or u.big) and s > best_s and dist(hx, hy, x, y) <= 1600
-					and hb.sb_can_return(ctx, hx, hy, x, y, lead) and hb.sb_landing(landing_units, x, y, lead, u, cap) <= cap
-					and fight.safe_dash(ctx, u.x, u.y) and fight.safe_dash(ctx, x, y) then
-					best_s, best_u = s, u
+				if s > best_s then
+					local miss = beyond and "past the exit" or not (u.big or u.hero or n >= (repeated and 3 or 2)) and "few hits"
+						or whistle and ctx.hp < 0.60 and not u.big and "whistle health" or dist(hx, hy, x, y) > 1600 and "too far"
+						or not hb.sb_can_return(ctx, hx, hy, x, y, lead) and "no way back"
+						or hb.sb_landing(landing_units, x, y, lead, u, cap) > cap and "crowded landing"
+						or not (fight.safe_dash(ctx, u.x, u.y) and fight.safe_dash(ctx, x, y)) and "unsafe path"
+					if not miss then
+						best_s, best_u = s, u
+					elseif s > miss_s then
+						miss_s, ctx.charge_gate = s, {miss, d, n}
+					end
 				end
 			end
 		end
 		if best_u then
-			return hb.cast_tgt(chg, best_u.npc, ctx)
+			local ok, cp, inst = hb.cast_tgt(chg, best_u.npc, ctx)
+			ctx.charge_gate = not ok and {"refused by " .. (ctx.reject_why or "game") .. ", cast range " .. (Ability.GetCastRange(chg) or 0), dist(hx, hy, best_u.x, best_u.y), 0} or nil
+			return ok, cp, inst
 		end
 	end
 	return false
@@ -17908,7 +18179,7 @@ function fight.marci_throw(hero, ctx, allow_fn)
 	return ok, cp, inst
 end
 function hb.mc_rebound(hero, ctx, ab, spring, sash)
-	if ctx.hp < 0.46 or ctx.kiting or ctx.trapped or ctx.no_dash or ctx.formation then return false end
+	if ctx.hp < 0.46 or ctx.kiting or ctx.trapped or ctx.no_dash then return false end
 	if Ability.GetAutoCastState and Ability.GetAutoCastState(ab) then return false end
 	local hx, hy = origin(hero)
 	local z = Entity.GetAbsOrigin(hero).z
@@ -18074,10 +18345,10 @@ function hb.vs_retreat(hero, ctx, step, hx, hy)
 	if bx then return hb.cast_pos(step, bx, by, ctx) end
 	return false
 end
-function hb.void_exit_plan(hero, ctx, dis, t, phase, radius)
-	if ctx.tag ~= "dc_selfplay" or ctx.hp < 0.72 or ctx.kiting or ctx.trapped or ctx.spotlight or ctx.no_dash
+function hb.void_exit_plan(hero, ctx, dis, t, phase, radius, flee)
+	if ctx.tag ~= "dc_selfplay" or (not flee and (ctx.hp < 0.72 or ctx.kiting or ctx.trapped)) or ctx.spotlight or (ctx.no_dash and not (flee and ctx.local_defense))
 		or ctx.boss_fight or ctx.exit_rush or ctx.dodge_only or fight.brawl or rd.shared.dc_dodger_pending
-		or phase < 0.55 or phase > 1.2 or radius <= 35 then return end
+		or phase < 0.55 or phase > (flee and 2.8 or 1.2) or radius <= 35 then return end
 	local fx, fy = hb.hero_forward(hero)
 	if not fx or fx * fx + fy * fy < 0.5 then return end
 	local ring = special(dis, {"first_ring_distance_offset"})
@@ -18089,14 +18360,14 @@ function hb.void_exit_plan(hero, ctx, dis, t, phase, radius)
 	if not pos then return end
 	local mobs = {}
 	for _, u in ipairs(ctx.units) do
-		if u.npc and u.visible ~= false and not (u.decoy or u.immune or u.attack_only) and (u.hp or 1) > 0
+		if u.npc and u.visible ~= false and not (u.decoy or u.attack_only or (u.immune and not flee)) and (u.hp or 1) > 0
 			and (pos.x - u.x)^2 + (pos.y - u.y)^2 <= (ring + radius + 650)^2 then
-			if #mobs == 24 then return end
+			if #mobs == 24 and not flee then return end
 			mobs[#mobs + 1] = {npc = u.npc}
 		end
 	end
-	if #mobs < 3 then return end
-	return {hero = hero, cast = t, phase = phase, pos = pos, radius = radius, ring = ring,
+	if #mobs < (flee and 1 or 3) then return end
+	return {hero = hero, flee = flee, cast = t, phase = phase, pos = pos, radius = radius, ring = ring,
 		count = count, angle = math.atan(fy, fx), mobs = mobs}
 end
 
@@ -18131,6 +18402,22 @@ function fight.void_portal(plan, t, safe, waiting)
 		return total
 	end
 	local pos = plan.pos
+	if plan.flee then
+		local least, far, fx, fy = hits(pos.x, pos.y, 350), 0, nil, nil
+		for i = 0, plan.count - 1 do
+			local a = plan.angle + 2 * math.pi * i / plan.count
+			local x, y = pos.x + plan.ring * math.cos(a), pos.y + plan.ring * math.sin(a)
+			local n, clear = hits(x, y, 350), math.huge
+			for _, m in ipairs(plan.mobs) do
+				if m.px then clear = math.min(clear, (x - m.px)^2 + (y - m.py)^2) end
+			end
+			if (n < least or (fx and n == least and clear > far)) and safe(x, y, pos.z) then
+				least, far, fx, fy = n, clear, x, y
+			end
+		end
+		if not fx then plan.stopped = true end
+		return fx, fy
+	end
 	local best = math.max(2, hits(pos.x, pos.y, plan.radius + 15) + 1)
 	local bx, by
 	for i = 0, plan.count - 1 do
@@ -18145,11 +18432,36 @@ function fight.void_portal(plan, t, safe, waiting)
 	return bx, by
 end
 
+function hb.vs_strike(hero, ctx, step, hx, hy, near)
+	if not step or ctx.no_dash or ctx.exit_rush or ctx.dodge_pending or ctx.hp < 0.44 or not hb.ready_ok(hero, step, ctx) then return false end
+	local units = ctx.units
+	local cap = special(step, {"max_travel_distance"})
+	local rng = hb.ab_range(hero, step, cap > 0 and cap or 900)
+	if cap > 0 then rng = math.min(rng, cap) end
+	if ctx.hp < 0.65 and Ability.GetCurrentCharges then
+		local okc, charges = pcall(Ability.GetCurrentCharges, step)
+		if okc and charges == 1 then return false end
+	end
+	local eager = hb.rlc(hero, "dimensional_blade") or hb.rlc(hero, "aether_echoes")
+	local x, y, sc, hits = fight.best_line(hx, hy, units, 200, rng, 0, 0.15, ctx.focus)
+	if not x or not (hits >= 2 or sc >= 2.2 or (eager and hits >= 1 and (ctx.big or sc >= 1.5))) then return false end
+	local dx, dy = x - hx, y - hy
+	local dl = math.max(1, math.sqrt(dx * dx + dy * dy))
+	local limit = ctx.kiting and 1 or math.max(3, near)
+	for _, d in ipairs({math.min(rng - 40, math.max(300, dl + 140)), rng - 40}) do
+		local lx, ly = hx + dx / dl * d, hy + dy / dl * d
+		if hb.enemies_in(units, lx, ly, 260) <= limit and fight.safe_dash(ctx, lx, ly) then
+			return hb.cast_pos(step, lx, ly, ctx)
+		end
+	end
+	return false
+end
 function hb.void_spirit(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
 	local now = GameRules.GetGameTime()
 	local near = hb.enemies_in(units, hx, hy, 330)
+	local flee = ctx.hp < 0.72 or ctx.kiting == true or ctx.trapped == true
 	local risk = near > 0 and (ctx.hp < 0.44 or (near >= 3 and ctx.hp < 0.60 and (ctx.trapped or ctx.kiting)))
 	local dis = hb.find_ab(hero, {"void_spirit_dissimilate", "void_spirit_dissimilate_dc"}, allow_fn)
 	local step = hb.find_ab(hero, {"void_spirit_astral_step", "void_spirit_astral_step_dc"}, allow_fn)
@@ -18165,13 +18477,15 @@ function hb.void_spirit(hero, ctx, allow_fn)
 	if dis and not ctx.dodge_pending and (risk or hb.vs_pulled(hero, ctx, now, phase, radius)) and hb.ready_ok(hero, dis, ctx) then
 		hb.void_pull, fight.void_phase = nil, nil
 		local ok, cp, inst = hb.cast_nt(dis, ctx)
-		if ok and not risk then fight.void_phase = hb.void_exit_plan(hero, ctx, dis, now, phase, radius) end
+		if ok then fight.void_phase = hb.void_exit_plan(hero, ctx, dis, now, phase, radius, flee) end
 		return ok, cp, inst
 	end
 	local rp = hb.find_ab(hero, {"void_spirit_resonant_pulse_dc", "void_spirit_resonant_pulse"}, allow_fn)
 	if rp and hb.ready_ok(hero, rp, ctx) and hb.future_hits(units, hx, hy, hb.radius(rp, 500), Ability.GetCastPoint(rp, false) or 0) >= 1 then
 		return hb.cast_nt(rp, ctx)
 	end
+	local ok, cp, inst = hb.vs_strike(hero, ctx, step, hx, hy, near)
+	if ok then return ok, cp, inst end
 	local ar = hb.find_ab(hero, {"void_spirit_aether_remnant_dc", "void_spirit_aether_remnant"}, allow_fn)
 	if ar and hb.ready_ok(hero, ar, ctx) then
 		local rng = hb.ab_range(hero, ar, 850)
@@ -18197,30 +18511,9 @@ function hb.void_spirit(hero, ctx, allow_fn)
 		local n_d = hb.enemies_in(units, hx, hy, 450)
 		local count, elite = hb.contact(ctx, radius, (Ability.GetCastPoint(dis, false) or 0.3) + phase)
 		if (ctx.hp < 0.48 and n_d >= 1) or count >= 3 or elite then
-			return hb.cast_nt(dis, ctx)
-		end
-	end
-	if step and not ctx.kiting and not ctx.dodge_pending and ctx.hp >= 0.44 and hb.ready_ok(hero, step, ctx) then
-		local cap = special(step, {"max_travel_distance"})
-		local rng = hb.ab_range(hero, step, cap > 0 and cap or 900)
-		if cap > 0 then rng = math.min(rng, cap) end
-		local reserve = false
-		if ctx.hp < 0.65 and Ability.GetCurrentCharges then
-			local okc, charges = pcall(Ability.GetCurrentCharges, step)
-			reserve = okc and charges == 1
-		end
-		if not reserve then
-			local eager = hb.rlc(hero, "dimensional_blade") or hb.rlc(hero, "aether_echoes")
-			local x, y, sc, hits = fight.best_line(hx, hy, units, 200, rng, 0, 0.15, ctx.focus)
-			if x and (hits >= 2 or sc >= 2.2 or (eager and hits >= 1 and (ctx.big or sc >= 1.5))) then
-				local dx, dy = x - hx, y - hy
-				local dl = math.max(1, math.sqrt(dx * dx + dy * dy))
-				local step_d = math.min(rng - 40, math.max(300, dl + 140))
-				local lx, ly = hx + dx / dl * step_d, hy + dy / dl * step_d
-				if hb.enemies_in(units, lx, ly, 260) <= 3 and fight.safe_dash(ctx, lx, ly) then
-					return hb.cast_pos(step, lx, ly, ctx)
-				end
-			end
+			local ok, cp, inst = hb.cast_nt(dis, ctx)
+			if ok then fight.void_phase = hb.void_exit_plan(hero, ctx, dis, now, phase, radius, flee) end
+			return ok, cp, inst
 		end
 	end
 	return false
@@ -18267,6 +18560,7 @@ function hb.slark(hero, ctx, allow_fn)
 	end
 	return false
 end
+
 function hb.ursa(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
@@ -18278,6 +18572,10 @@ function hb.ursa(hero, ctx, allow_fn)
 			and not (ctx.exit_rush or ctx.dodge_only or ctx.dodge_pending)
 		if pressured or (ctx.hp < 0.54 and hb.enemies_in(units, hx, hy, 450) >= 1)
 			or (not ctx.kiting and not ctx.dodge_pending and ((paws and (count >= 3 or elite)) or (ctx.big and count >= 2))) then
+			return hb.cast_nt(enr, ctx)
+		end
+		if ctx.mind and ctx.mind.want[3] and count > 0 and (ctx.hp < 0.85 or count >= 2 or elite) and not (ctx.exit_rush or ctx.dodge_only or ctx.dodge_pending) then
+			hb.model_turn(ctx.mind, 3, "Enrage")
 			return hb.cast_nt(enr, ctx)
 		end
 	end
@@ -18308,7 +18606,7 @@ function hb.ursa(hero, ctx, allow_fn)
 				end
 			end
 		end
-		if close then return hb.cast_nt(op, ctx) end
+		if close and (not ctx.mind or hb.model_turn(ctx.mind, 1, "Overpower")) then return hb.cast_nt(op, ctx) end
 	end
 	if able and count > 0 and not dirty then return hb.ursa_shock(hero, ctx, es, hx, hy) end
 	return false
@@ -18337,7 +18635,8 @@ function hb.ursa_shock(hero, ctx, es, hx, hy)
 				or NPC.HasModifier(u.npc, "modifier_ursa_fury_swipes_damage_increase")) then primed = true end
 		end
 	end
-	if elite or count >= 2 or (primed and (ctx.mana or 0) >= 0.48) then
+	if elite or count >= 2 or (primed and (ctx.mana or 0) >= 0.48) or (count > 0 and ctx.mind and ctx.mind.want[2]) then
+		if ctx.mind then ctx.mind.pick = ctx.mind.want[2] and "Earthshock" or nil end
 		ctx.aim_log = " hop=" .. math.floor(hop) .. " targets=" .. count
 		return hb.cast_nt(es, ctx)
 	end
@@ -19451,7 +19750,7 @@ function fight.sf_ok(u)
 		and Entities.Contains(n) and Entity.IsAlive(n) and not Entity.IsDormant(n) and (Entity.GetHealth(n) or 0) > 0
 		and not NPC.HasState(n, Enum.ModifierState.MODIFIER_STATE_INVULNERABLE)
 end
-function fight.kisses_aim(hero, units, ult, active)
+function fight.kisses_aim(hero, units, ult, active, need)
 	local hx, hy = origin(hero)
 	local range = hb.ab_range(hero, ult, 2400)
 	local radius = special(ult, {"impact_radius", "radius"})
@@ -19466,19 +19765,40 @@ function fight.kisses_aim(hero, units, ult, active)
 			local lead = math.min(1.05, 0.35 + d / 2600)
 			x, y = x + (u.vx or 0) * lead, y + (u.vy or 0) * lead
 			local ahead = dist(hx, hy, x, y)
-			if hp > (active and 0 or atk) and d >= 620 and ahead >= 620 and ahead <= range then
+			local closing = active and 0 or math.max(0, (d - ahead) / lead)
+			if d - closing * 1.8 >= 620 and hp > ((active or #units >= 14) and 0 or atk) and d >= 620 and ahead >= 620 and ahead <= range then
 				local p = {x = x, y = y, vx = 0, vy = 0, hull = u.hull or 24, weight = u.weight or 1}
 				pack[#pack + 1] = p
 				if u.big and hp > atk * 4 and (fight.is_dc_boss_name(u.name or "") or NPC.IsBoss(u.npc)) then boss = p end
 			end
 		end
 	end
-	local minimum = active and 2 or 5
+	local minimum = active and 2 or need or 5
 	if #pack >= minimum then
 		local x, y, _, hits = fight.best_circle(hx, hy, pack, radius, range, 0, nil, true)
 		if x and hits >= minimum and dist(hx, hy, x, y) >= 620 then return x, y end
 	end
 	if boss then return boss.x, boss.y end
+end
+function hb.kisses(hero, ctx, units, allow_fn)
+	local ult = hb.find_ab(hero, {"snapfire_mortimer_kisses", "snapfire_mortimer_kisses_dc"}, allow_fn)
+	if not ult or ctx.hp < 0.48 or ctx.exit_rush or ctx.last_hit then return false end
+	local kiting, cap = ctx.kiting, ctx.max_cast_point
+	local hx, hy = origin(hero)
+	if hb.enemies_in(ctx.units, hx, hy, kiting and 600 or 330) > ((not kiting and ctx.hp >= 0.75) and 2 or 0) then return false end
+	ctx.kiting = false
+	local ok = hb.can_channel(ctx) and not hb.unsafe(ctx, hx, hy)
+	if ok then
+		ctx.max_cast_point = nil
+		ok = hb.ready_ok(hero, ult, ctx)
+	end
+	ctx.kiting, ctx.max_cast_point = kiting, cap
+	if not ok then return false end
+	local worthy = precious_ok(ctx) or hb.rlc(hero, "autocannon")
+	units = fight.enemies(hero, Entity.GetAbsOrigin(hero), 2000)
+	local x, y = fight.kisses_aim(hero, units, ult, false, (kiting or ctx.snap_in_range or not worthy) and 5 or 3)
+	if x then return hb.cast_pos(ult, x, y, ctx) end
+	return false
 end
 function hb.snapfire(hero, ctx, allow_fn)
 	fight.i3_ctx(ctx)
@@ -19506,6 +19826,10 @@ function hb.snapfire(hero, ctx, allow_fn)
 		end
 	end
 	if #units == 0 then return false end
+	if not volley then
+		local ok, cp, inst = hb.kisses(hero, ctx, units, allow_fn)
+		if ok then return ok, cp, inst end
+	end
 	local shred = hb.find_ab(hero, {"snapfire_lil_shredder", "snapfire_lil_shredder_dc"}, allow_fn)
 	if shred and hb.ready_ok(hero, shred, ctx) and not ctx.kiting and not volley then
 		local spread = hb.rlc(hero, "spread_shooter")
@@ -19580,12 +19904,6 @@ function hb.snapfire(hero, ctx, allow_fn)
 				end
 			end
 		end
-	end
-	local ult = hb.find_ab(hero, {"snapfire_mortimer_kisses", "snapfire_mortimer_kisses_dc"}, allow_fn)
-	if not ctx.snap_in_range and ult and hb.ready_ok(hero, ult, ctx) and not ctx.kiting and ctx.hp >= 0.48
-		and (precious_ok(ctx) or hb.rlc(hero, "autocannon")) and hb.chanok(ctx, 460) and hb.can_channel(ctx, 460) then
-		local x, y = fight.kisses_aim(hero, units, ult, false)
-		if x then return hb.cast_pos(ult, x, y, ctx) end
 	end
 	return false
 end
@@ -20689,6 +21007,7 @@ function M.save()
 		gc_synced = M.gc_synced == true or nil,
 		pending_diff5 = M.pending_diff5,
 		collection_recent = M.collection_recent,
+		rotation_round = M.rotation_round,
 		panel_sv = M.panel_sv,
 		panel_rl = M.panel_rl,
 		updated_at = os.time(),
@@ -20719,7 +21038,7 @@ function M.load(force)
 	account, account_epoch = id, account_epoch + 1
 	M.souvenirs, M.relics, M.diff5_heroes, M.gc_actions = {}, {}, {}, {}
 	M.pending_souvenirs, M.first_boss_cleared, M.gc_synced = {}, false, false
-	M.pending_diff5, M.collection_recent = {}, {}
+	M.pending_diff5, M.collection_recent, M.rotation_round = {}, {}, nil
 	M.panel_sv, M.panel_rl = nil, nil
 	last_tip_times, seen_inactive_tips = {}, {}
 	scanned_inactive_panels = setmetatable({}, {__mode = "k"})
@@ -20748,6 +21067,7 @@ function M.load(force)
 				if type(h) == "string" and h:match("^[%a_]+$") then M.collection_recent[#M.collection_recent + 1] = h end
 			end
 		end
+		if type(data.rotation_round) == "table" then M.rotation_round = data.rotation_round end
 		M.gc_synced = data.gc_synced == true
 		M.panel_sv = math.tointeger(tonumber(data.panel_sv))
 		M.panel_rl = math.tointeger(tonumber(data.panel_rl))
@@ -23110,11 +23430,6 @@ local function match_rule(list, low)
 	return nil
 end
 
-H.PARTICLE_RULES = PARTICLE_RULES
-H.LINEAR_RULES = LINEAR_RULES
-H.TRACK_RULES = TRACK_RULES
-H.MOVING_UNITS = MOVING_UNITS
-H.THINKER_MOD_RULES = THINKER_MOD_RULES
 
 local shared = __require("assets.dc_shared")
 
@@ -33721,7 +34036,7 @@ local TEXT = {
 		auto_dc_end = "Fast Leave After Match", auto_dc_end_tip = "Disconnects on the post-game screen so Auto-Search queues faster.",
 		auto_dc_delay = "Leave Delay", auto_dc_delay_tip = "Seconds to wait after victory or defeat before disconnecting.",
 		fight = "Cast Spells", fight_tip = "Uses abilities in combat and aims AoE at groups.",
-		fight_style = "Combat Style", fight_style_tip = "Careful (old, pre-2.5) attacks less and plays safer: pulls back earlier, keeps more berth, saves ults for bosses. Aggressive (current) dives in the same way it does now. Greedy fights like Aggressive, but leaves for the exit later and, once it opens, keeps carefully killing small mobs right at the door. It goes in after 3s with no mobs, below 40% HP, when HP drops fast or it gets surrounded, with a big enemy within 700, or while Roshan is still a few seconds away.",
+		fight_style = "Combat Style", fight_style_tip = "Careful (old, pre-2.5) attacks less and plays safer: pulls back earlier, keeps more berth, saves ults for bosses. Aggressive (current) dives in the same way it does now. Greedy fights like Aggressive, but once the exit opens it stays and keeps fighting. It heads for the door below 40% HP or when Roshan is within 2200 or would reach the door only a few seconds after the hero. A hero below 80% HP keeps a bigger lead on Roshan. A crowd or a big enemy nearby sends it out below 60% HP or when Roshan is on the way; a sharp HP drop or the timer only below 60% HP. It returns to the fight when HP and distance to Roshan allow, and goes in when there is nobody left to fight. Does not apply in boss and bonus rooms.",
 		fight_style_modes = {"Careful (old)", "Aggressive (current)", "Greedy"},
 		level = "Auto-Level", level_tip = "Levels ultimate first, then priority spells for your hero.",
 		objectives = "Quests & Shop", objectives_tip = "Talks to NPCs, opens chests, buys items, steps on ready plates.",
@@ -33771,7 +34086,7 @@ local TEXT = {
 		auto_dc_end = "Быстрый выход в конце", auto_dc_end_tip = "Сразу делает disconnect после матча, чтобы быстрее искать новый.",
 		auto_dc_delay = "Задержка выхода", auto_dc_delay_tip = "Пауза на экране итогов перед выходом.",
 		fight = "Скиллы в бою", fight_tip = "Использует способности и кидает AoE в скопления врагов.",
-		fight_style = "Стиль боя", fight_style_tip = "Старый (до 2.5) — меньше агрессии: отступает раньше, держит дистанцию, бережёт ульту под босса. Нынешний — как сейчас, врывается в толпу. Жадина — дерётся как Нынешний, но уходит к выходу позже, а когда дверь открылась, аккуратно добивает мелких мобов у самой двери. Заходит после 3 с без мобов, при ХП ниже 40%, при быстрой потере ХП или окружении, при крупном враге ближе 700 или когда Рошану осталось несколько секунд до двери.",
+		fight_style = "Стиль боя", fight_style_tip = "Старый (до 2.5) — меньше агрессии: отступает раньше, держит дистанцию, бережёт ульту под босса. Нынешний — как сейчас, врывается в толпу. Жадина — дерётся как Нынешний, но когда дверь открылась, остаётся и продолжает бой. Уходит к двери при ХП ниже 40%, когда Рошан ближе 2200 или окажется у двери всего на несколько секунд позже героя. При ХП ниже 80% запас до Рошана больше. Толпа или крупный враг рядом отправляют к двери при ХП ниже 60% или когда Рошан на подходе, резкая потеря ХП и таймер — только при ХП ниже 60%. Возвращается в бой, когда позволяют ХП и расстояние до Рошана, и заходит, когда бить некого. В комнатах с боссом и бонусных не действует.",
 		fight_style_modes = {"Старый (аккуратный)", "Нынешний (агрессивный)", "Жадина (Greedy)"},
 		level = "Прокачка скиллов", level_tip = "Автоматически качает ульту и приоритетные навыки героя.",
 		objectives = "Квесты и лавка", objectives_tip = "NPC, сундуки, автозакуп в лавке, плиты готовности и выход за кулисы.",
@@ -33825,7 +34140,9 @@ tasks:ForceLocalization(S.tasks)
 local ui = {}
 PAGES.bot_ui = ui
 local function tuck(parent, id, default, icon, title, tip)
-	local w = PAGES.moved_switch(tasks, parent:Gear("More"), id, default, icon)
+	PAGES.gears = PAGES.gears or {}
+	PAGES.gears[parent] = PAGES.gears[parent] or parent:Gear("More")
+	local w = PAGES.moved_switch(tasks, PAGES.gears[parent], id, default, icon)
 	w:ForceLocalization(title)
 	w:ToolTip(__tipwrap(tip))
 	return w
@@ -33881,6 +34198,15 @@ do
 	ui.exp_tactics = tuck(ui.fight, "Ported Tactics", false, "\u{f0c3}", language_code == "ru" and "Пробные приёмы" or "Trial tactics",
 		language_code == "ru" and "Осторожнее вступает в бой на высокой сложности, Crystal Maiden катается на моноцикле во время Freezing Field, Marci бросает без видимых врагов, погоня за неуязвимым Коляччи."
 			or "Engage less on high difficulty, Crystal Maiden rides the unicycle during Freezing Field, Marci throws with no enemy in sight, chase an untargetable Cogliacci.")
+	ui.smart_fight = tuck(ui.fight, "Fight Estimate", false, "\u{f24e}", language_code == "ru" and "Расчёт исхода боя" or "Fight outcome estimate",
+		language_code == "ru" and "Пробная функция. Перед боем считает время убийства пачки или босса с учётом готовых способностей, ожидаемый урон, вампиризм и остаток HP. Остаётся добить, если победа близка, и отходит, если погибнет раньше врагов."
+			or "Trial feature. Estimates the time to kill the pack or boss with ready abilities, expected damage, lifesteal and HP left. Stays to finish a fight it is about to win and backs off when it would die first.")
+	ui.model_casts = tuck(ui.fight, "Hero Model Abilities", true, "\u{f5dc}", language_code == "ru" and "Модель героя: способности" or "Hero model: abilities",
+		language_code == "ru" and "Модель, обученная на победах людей, выбирает момент для способностей. Цель, прицел и проверки безопасности остаются за ботом. Веса лежат в carnival_pilot_weights.txt рядом со скриптом."
+			or "A model trained on human wins picks the moment for abilities. Target, aim and safety checks stay with the bot. Weights are in carnival_pilot_weights.txt next to the script.")
+	ui.model_walks = tuck(ui.fight, "Hero Model Movement", true, "\u{f554}", language_code == "ru" and "Модель героя: движение" or "Hero model: movement",
+		language_code == "ru" and "Модель выбирает, куда шагнуть в обычном бою между ударами. Уклонение, выход, боссы, комнаты и низкое здоровье остаются за правилами бота."
+			or "The model picks where to step between attacks in a normal fight. Dodging, exits, bosses, rooms and low health stay with the bot rules.")
 	ui.ported_extra = {Get = function() return true end}
 	local objg = PAGES.group(PAGES.fight, "Objectives")
 	objg:ForceLocalization(language_code == "ru" and "Задания и события" or "Objectives & events")
@@ -33897,8 +34223,8 @@ do
 	ui.spotlight = switch(objg, "Boss Spotlight", true, "\u{f185}", S.spotlight, S.spotlight_tip)
 	ui.exit_farm = switch(objg, "Farm Open Gate", true, "\u{f51e}",
 		language_code == "ru" and "Фарм у открытого выхода" or "Farm at the open exit",
-		language_code == "ru" and "Бьёт с места, пока хватает времени уйти от Рошана. Отступает при угрозе, здоровье ниже 75% или мане ниже 35%."
-		or "Attack in place while there is time to escape Roshan. Retreat under threat or below 75% health or 35% mana.")
+		language_code == "ru" and "Для стилей «Старый» и «Нынешний»: когда дверь открылась, герой осторожно добивает мелких мобов. Заходит при здоровье ниже 60%, при толпе или крупном враге рядом, когда подходит Рошан, кончается таймер или мобов больше нет. В комнатах с боссом и бонусных не действует. На «Жадину» не влияет, у неё свои правила."
+		or "For the Careful and Aggressive styles: once the exit opens, the hero keeps carefully killing small mobs. It goes in below 60% health, with a crowd or a big enemy nearby, when Roshan is coming, when the timer runs out or when no mobs are left. Does not apply in boss and bonus rooms. Greedy has its own rules and ignores this switch.")
 	ui.boss_coins = switch(objg, "Loot Boss Coins", true, "\u{f51e}", S.boss_coins, S.boss_coins_tip)
 	ui.save_coffins = switch(objg, "Cogliacci: Save Ally Coffins", true, "\u{f21e}",
 		language_code == "ru" and "Коляччи: спасать из гроба" or "Cogliacci: Save Ally Coffins",
@@ -33971,6 +34297,14 @@ do
 	PAGES.reveal(ui.native_games, {ui.uni_unstick}, function(w) return w:Get() ~= true end)
 	PAGES.reveal(ui.auto_dc_end, {ui.auto_dc_delay})
 	PAGES.reveal(ui.auto_leave, {ui.leave_dc_wait}, function(w) return w:Get() ~= 0 end)
+	PAGES.brief({
+		{ui.lock_camera, true}, {ui.show_round, true}, {ui.show_timer, true}, {ui.level, true}, {ui.party_roles, true},
+		{ui.uni_unstick, true}, {ui.spotlight, true}, {ui.boss_coins, true}, {ui.save_coffins, true},
+		{ui.auto_dc_delay, 3}, {ui.safe_leave, true}, {ui.auto_reconnect, true}, {ui.leave_dc_wait, 240}, {ui.leave_abandon, true},
+		{ui.surrender, false, {ui.surrender_time, 300}},
+		{ui.yield_manual, true}, {ui.manual_dodge, false}, {ui.manual_saves, false}, {ui.dodge_yield, 550}, {ui.debug, false},
+	})
+	PAGES.brief({{ui.route, false}}, pilot_g)
 end
 
 local font = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600)
@@ -35541,7 +35875,7 @@ local function order(kind, target, pos, ability, skip_clip)
 				pcall(Player.PrepareUnitOrders, player, ORDER.DOTA_UNIT_ORDER_HOLD_POSITION, nil, Vector(0, 0, 0), nil, ISSUER, hero, false, false, true, true, TAG)
 			end
 			run.last_move, run.redirect_move, run.mv, shared.goal = nil, nil, nil, nil
-			run.next_order = t + 0.06
+			run.next_order, run.refused_at = t + 0.06, t
 			return false, nil, false, "blocked"
 		elseif act == "redirect" and np then
 			local prev = run.redirect_move
@@ -35737,7 +36071,7 @@ local function read_hud()
 		local hero = Heroes.GetLocal()
 		ext.clear_dodge()
 		run.talked, run.visits, run.talk_retries, run.shop_finishes, run.shop_timeout_at = {}, {}, {}, {}, {}
-		run.airlock_clock_seen, run.airlock_open_at = nil, nil
+		run.airlock_clock_seen = nil
 		run.talk_watch, run.airlock_at, run.backstage_since, run.plate_direct_until = nil, now(), nil, nil
 		run.talk_direct_until, run.shop_closed, run.walk_direct = nil, nil, nil
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until = nil, nil, nil, nil, nil
@@ -35775,7 +36109,7 @@ local function read_hud()
 				run.airlock_entry = hpos
 				run.bad_airlocks, run.entry_airlocks, run.bad_airlock_npcs = {}, {}, {}
 				run.cur_airlock_seen, run.approach_watch, run.explore_pt = {npcs = {}, als = {}}, nil, nil
-				run.airlock_clock_seen, run.airlock_open_at, run.shop_timeout_at = nil, nil, {}
+				run.airlock_clock_seen, run.shop_timeout_at = nil, {}
 		run.explore_steps, run.plate_settled, run.plate_recheck, run.plate_ready_cnt = 0, nil, nil, 0
 				run.plate_spot, run.plate_arrived, run.path = nil, nil, nil
 			run.nav_stick = nil
@@ -35787,11 +36121,10 @@ local function read_hud()
 		end
 	elseif was_airlock and not run.in_airlock then
 		run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.exit_commit_until = nil, nil, nil, nil, nil
-		run.airlock_clock_seen, run.airlock_open_at, run.shop_timeout_at, run.opt_open_since = nil, nil, nil, nil
+		run.airlock_clock_seen, run.shop_timeout_at, run.opt_open_since = nil, nil, nil
 		run.to_exit_lock, run.flee_lock, run.breakout, run.body_jam, run.body_trapped_until, run.body_trapped_pos, run.exit_jam = nil, nil, nil, nil, nil, nil, nil
 		run.finale_commit_until = nil
 		run.plate_unmet_since, run.shop_click_at = nil, nil
-		run.channel_wait = nil
 		plates.retire_airlock()
 		local lh = Heroes.GetLocal()
 		run.stage_start_at = now()
@@ -36141,9 +36474,9 @@ local function on_event(name, data)
 			run.brawl_state, run.brawl_done, run.last_ping = nil, false, nil
 		end
 		run.last_boss_pos, run.boss_center_pt = nil, nil
-		run.opened_chests, run.chest_watch, run.chest_loot_until, run.channel_wait = {}, nil, nil, nil
+		run.opened_chests, run.chest_watch, run.chest_loot_until = {}, nil, nil
 		run.loot_crate_skip = nil
-		run.outposts_cleared, run.obj_done, run.outpost_abort_at, run.op_target, run.op_tries = nil, nil, nil, nil, nil
+		run.outposts_cleared, run.obj_done, run.op_target = nil, nil, nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_skip, run.pickup_meta = nil, {}, {}, nil
 		run.stage_start_at = now()
 		run.curtain_opened_at = run.stage_start_at
@@ -36184,7 +36517,7 @@ local function on_event(name, data)
 		if data.notification_type == 16 and tonumber(data.objective_type) == 5 then
 			run.outposts_cleared = true
 			if run.interaction and run.interaction.kind == "outpost" then run.interaction = nil end
-			run.channel_wait, run.op_target, run.op_hp = nil, nil, nil
+			run.op_target, run.op_hp = nil, nil
 			__reset_pchan(1.0)
 			run.next_think, run.next_order = 0, 0
 			log("outposts complete", run.encounter)
@@ -36306,6 +36639,7 @@ local function hero_key(hero)
 end
 
 plates.SOUV = {
+	spirit_breaker = {{"frenzied_whistle", "charge_of_darkness"}},
 	kunkka = {{"captains_wheel", "ghostship", "torrent"}, {"tiny_boat", "torrent", "ghostship"}, {"sea_legs", "torrent"}, {"claddish_cutlass", "tidebringer"}},
 	legion_commander = {{"commanders_warhorn", "gladiators_unite"}, {"pyrebrand", "press_the_attack"}, {"bronze_legion_emblem", "overwhelming_odds"}, {"stonehall_gauntlet", "moment_of_courage"}},
 	dark_seer = {{"pocket_mirror", "wall_of_replica", "ion_shell"}, {"damathryx_belt", "surge", "ion_shell"}, {"quantum_knuckles", "vacuum", "ion_shell"}, {"ishkafels_kaleidoscope", "ion_shell"}},
@@ -37929,11 +38263,12 @@ function ext.airlock_hud(raw)
 	return false
 end
 
-function plates.travel_time(hero, from, to)
+function plates.travel_time(hero, from, to, plain)
 	if not to then return math.huge end
 	local ok, length = plates.path_ok(from, to)
 	local speed = math.max(100, NPC.GetMoveSpeed(hero) or 300)
 	if not ok then return 1.6 * (to - from):Length2D() / speed end
+	if plain then return math.max(length, (to - from):Length2D()) / speed end
 	return math.max(1.2 * length, 1.35 * (to - from):Length2D()) / speed
 end
 
@@ -43143,6 +43478,43 @@ function PILOT.yielding(t)
 	return t < (shared.dodge_until or 0) or t < (shared.cog_until or 0)
 end
 
+function PILOT.wave_exit(units, pos, cap, t)
+	local pack, weight, near = {}, 0, math.huge
+	for _, u in ipairs(units) do
+		if not (u.ranged or u.big or u.hero or u.decoy) and u.visible ~= false and (u.hp or 1) > 0 then
+			local d = fight.dist(pos.x, pos.y, u.x, u.y)
+			if d < 900 then pack[#pack + 1], weight, near = u, weight + (u.threat or 1), math.min(near, d) end
+		end
+	end
+	if #pack < 14 or (weight <= cap and #pack < 28) then return end
+	local held = run.wave_run
+	if held and (t < held.t or t - held.t >= 1) then held = nil end
+	if held and t - held.t < 0.12 then return pos.x + math.cos(held.a) * 300, pos.y + math.sin(held.a) * 300, near end
+	local best, way
+	for i = 0, 15 do
+		local a = i * math.pi / 8
+		local ux, uy, reach = math.cos(a), math.sin(a), 0
+		for step = 150, 750, 150 do
+			if not walkable(pos.x + ux * step, pos.y + uy * step, pos.z, pos.x, pos.y, t) then break end
+			reach = step
+		end
+		if reach >= 300 and clear_line(pos, Vector(pos.x + ux * 300, pos.y + uy * 300, pos.z)) then
+			local score = -reach / 150 + (spot.point_hazard(pos.x + ux * 250, pos.y + uy * 250) >= 0.8 and 50 or 0)
+			if held then score = score - 2.5 * math.cos(a - held.a) end
+			for _, u in ipairs(pack) do
+				local rx, ry = u.x - pos.x, u.y - pos.y
+				local along, side = rx * ux + ry * uy, math.abs(rx * uy - ry * ux)
+				if along > -60 then
+					score = score + (side < 260 and 1 or side < 500 and 0.4 or 0.1) * 72 / #pack / math.max(1, along / 200)
+				end
+			end
+			if not best or score < best then best, way = score, a end
+		end
+	end
+	run.wave_run = way and {t = t, a = way} or nil
+	if way then return pos.x + math.cos(way) * 300, pos.y + math.sin(way) * 300, near end
+end
+
 function PILOT.clown_swarm(units, x, y, hp)
 	if hp >= 0.6 then return false end
 	local n = 0
@@ -43495,6 +43867,88 @@ function spot.boss_ranged_close(boss_tgt, hx, hy, hp, range, hero)
 	local d, near = spot.boss_ranged_gap(boss_tgt, hx, hy, hp, reach)
 	return d <= reach and d < near
 end
+
+function PILOT.risk(hp, life, crowd, n, near, htk)
+	local z = -0.898 - 3.7315 * hp - 0.2825 * life / 1000 + 0.0767 * crowd + 0.0052 * math.min(n, 60)
+		- 1.5815 * math.min(near, 2000) / 1000 + 0.1088 * htk
+	return 1 / (1 + math.exp(-z))
+end
+
+function PILOT.foes(hero, tm, units, focus, hx, hy, t)
+	local volley, spent = fight.spell_volley(hero, units, focus)
+	local foes, magic = {}, 0
+	for _, u in ipairs(units) do
+		local d = fight.dist(hx, hy, u.x, u.y)
+		if d <= 900 and u.visible ~= false and not (u.decoy or u.prio_destroy) and (u.hp or 0) > 0 then
+			local s = PILOT.unit_stat(u.npc, t)
+			local gap = d - (u.hull or 24) - tm.hull
+			local share, support = PILOT.share(tm, u, s, gap - s.rng)
+			local swing = tm.hit * math.max(0.1, NPC.GetArmorDamageMultiplier(u.npc) or 1)
+			local burst = math.min(u.hp, volley[u.npc] or 0)
+			local left = u.hp - burst
+			local need = math.ceil(left / swing) / tm.aps / (1 + math.min(1, support / (tm.hit * tm.aps)))
+			if not fight.live_target(hero, u.npc) then need, burst = math.huge, 0 end
+			local leech = (u.big or u.hero) and 1 or 0.2
+			magic = magic + burst * leech
+			foes[#foes + 1] = {
+				dps = math.min(s.dmg * s.aps * tm.arm * (s.elite and 1.35 or 1) * ((u.big or u.caster) and 1.5 or 1) * share, tm.cap),
+				start = math.max(0, gap - s.rng) / s.ms, walk = math.max(0, gap - tm.rng) / (tm.ms + (u.ranged and 0 or s.ms)),
+				need = need, left = left, leech = (u.big or u.hero) and 1 or 0.6, near = d, i = #foes,
+			}
+		end
+	end
+	for _, f in ipairs(foes) do f.rank = f.dps / (f.need + f.walk + 0.05) end
+	table.sort(foes, function(a, b)
+		if a.rank == b.rank then return a.i < b.i end
+		return a.rank > b.rank
+	end)
+	return foes, spent, magic
+end
+
+function PILOT.forecast(foes, spent, magic, life, cap, regen, attack_leech, spell_leech)
+	local now, low, taken, healed, dead = 0, life, 0, 0, nil
+	local function pass(from, dt, gain)
+		local loss = 0
+		for i = from, #foes do loss = loss + foes[i].dps * math.max(0, now + dt - math.max(now, foes[i].start)) end
+		now, taken = now + dt, taken + loss
+		low = math.min(low, life - loss)
+		if life - loss <= 0 and not dead then dead = now end
+		gain = math.min(gain + regen * dt, math.max(0, cap - life + loss))
+		healed, life = healed + gain, life - loss + gain
+	end
+	pass(1, spent, magic * spell_leech)
+	for i, f in ipairs(foes) do
+		local dt = math.min(math.max(0, f.walk - now) + f.need, 30 - now)
+		pass(i, dt, f.need < math.huge and f.left * f.leech * attack_leech or 0)
+		if now >= 30 or dead then break end
+	end
+	return {time = now, low = low / cap, left = life / cap, taken = taken, healed = healed, dead = dead}
+end
+
+function PILOT.outlook(hero, units, focus, pos, t, hp, htk, boss_on)
+	local old = run.outlook
+	if old and old.room == run.encounter and old.focus == (focus and focus.npc) and t >= old.at and t - old.at < 0.2 then return old end
+	run.outlook = nil
+	if not focus or #units > 24 or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) then return end
+	local tm = PILOT.team(hero, pos.x, pos.y, t)
+	if not tm.hit or tm.aps <= 0 then return end
+	local foes, spent, magic = PILOT.foes(hero, tm, units, focus, pos.x, pos.y, t)
+	if #foes == 0 then return end
+	local near = math.huge
+	for _, f in ipairs(foes) do near = math.min(near, f.near) end
+	local cap = math.max(1, Entity.GetMaxHealth(hero) or 1)
+	local attack_leech, spell_leech = fight.lifesteal(hero)
+	local o = PILOT.forecast(foes, spent, magic, cap * hp, cap, math.max(0, NPC.GetHealthRegen(hero) or 0), attack_leech, spell_leech)
+	o.risk = PILOT.risk(hp, cap * hp, crowd_weight(hero, units, 650), #units, near, htk)
+	o.at, o.room, o.focus = t, run.encounter, focus.npc
+	local held = old and old.stand and t - old.at < 1
+	o.stand = not o.dead and o.time <= (boss_on and 5 or 8) + (held and 1 or 0)
+		and o.low >= (boss_on and 0.35 or 0.25) - (held and 0.05 or 0) and o.risk < (held and 0.20 or 0.15)
+	o.leave = o.dead ~= nil and not boss_on and o.risk >= 0.06
+	run.outlook = o
+	return o
+end
+
 
 function plates.tethered(hero)
 	local st = Enum.ModifierState.MODIFIER_STATE_TETHERED
@@ -43944,6 +44398,7 @@ function spot.ring_step(hero, ring, victim, pos, range, t, hp, ranged, ready, po
 		return true
 	end
 	if rooted then return nil end
+	if victim and fight.dist(ring.x, ring.y, victim.x, victim.y) > ring.r - 8 then victim = nil end
 	local x, y = ring.x, ring.y
 	if victim and d < ring.r - 40 then
 		local dx, dy = victim.x - x, victim.y - y
@@ -43969,6 +44424,490 @@ function spot.melee_leech(hero)
 	end
 	return false
 end
+
+PILOT.net = {side = {}, tail = {}}
+for i = 0, 15 do PILOT.net.side[i + 1] = {math.cos(i * math.pi / 8), math.sin(i * math.pi / 8)} end
+
+function PILOT.net.open(data)
+	local out = {}
+	for name, nin, nout, wide, high, body in data:gmatch("(%w+) (%d+) (%d+) (%S+) (%S+) ([^\n]+)") do
+		local layer, scale = {nin = tonumber(nin), nout = tonumber(nout)}, {tonumber(wide), tonumber(high)}
+		local cells = layer.nin * layer.nout
+		assert(#body == 2 * (cells + layer.nout), name)
+		for i = 1, cells + layer.nout do
+			local a, b = body:byte(2 * i - 1, 2 * i)
+			layer[i] = ((a - 35) * 90 + (b - 35) - 4050) / 4049 * (i <= cells and scale[1] or scale[2])
+		end
+		out[name] = layer
+	end
+	return out
+end
+
+function PILOT.net.run(layer, x, from, out)
+	local nin, nout = layer.nin, layer.nout
+	if not out then
+		out = {}
+		local base = nin * nout
+		for o = 1, nout do out[o] = layer[base + o] end
+	end
+	for i = 1, #x do
+		local v = x[i]
+		if v ~= 0 then
+			local k = (from + i - 1) * nout
+			for o = 1, nout do out[o] = out[o] + layer[k + o] * v end
+		end
+	end
+	return out
+end
+
+function PILOT.net.fold(x)
+	for i = 1, #x do if x[i] < 0 then x[i] = 0 end end
+	return x
+end
+
+function PILOT.net.crowd(first, second, foes)
+	local run_, fold = PILOT.net.run, PILOT.net.fold
+	local sum, top, size = {}, {}, second.nout
+	for i = 1, size do sum[i], top[i] = 0, 0 end
+	for _, f in ipairs(foes) do
+		local e = fold(run_(second, fold(run_(first, f, 0)), 0))
+		for i = 1, size do
+			sum[i] = sum[i] + e[i]
+			if e[i] > top[i] then top[i] = e[i] end
+		end
+	end
+	for i = 1, size do sum[i] = sum[i] / math.max(1, #foes) end
+	return sum, top
+end
+
+function PILOT.net.join(...)
+	local out = {}
+	for _, part in ipairs({...}) do table.move(part, 1, #part, #out + 1, out) end
+	return out
+end
+
+function PILOT.net.cast(n, look)
+	local net = PILOT.net
+	local peak = {0, 0, 0}
+	for _, d in ipairs(look.ray) do
+		for i = 1, 3 do peak[i] = math.max(peak[i], d[i + 1]) end
+	end
+	local x = net.join(look.me, look.mates, look.room, peak, look.near)
+	for i = 1, #x do x[i] = math.max(-6, math.min(6, (x[i] - n.mean[i]) / n.dev[i])) end
+	local sum, top = net.crowd(n.e0, n.e2, look.foes)
+	return net.run(n.t6, net.fold(net.run(n.t3, net.fold(net.run(n.t0, net.join(x, sum, top), 0)), 0)), 0)
+end
+
+function PILOT.net.walk(n, look)
+	local net = PILOT.net
+	local sum, top = net.crowd(n.e0, n.e2, look.foes)
+	local z = net.fold(net.run(n.t2, net.fold(net.run(n.t0, net.join(look.me, look.mates, look.room, look.near, sum, top), 0)), 0))
+	local shared_part = net.run(n.d0, z, 0)
+	local room, ray, out = look.room, look.ray, {}
+	local foe_part = {}
+	for i, f in ipairs(look.foes) do
+		foe_part[i] = net.run(n.p0, {f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[14], f[1]}, 5)
+	end
+	for i = 1, 16 do
+		local ux, uy = net.side[i][1], net.side[i][2]
+		local push = {}
+		for k = 1, n.p2.nout do push[k] = 0 end
+		for j, f in ipairs(look.foes) do
+			local r = math.max(f[4], 0.001)
+			local co = (f[2] * ux + f[3] * uy) / r
+			local e = net.fold(net.run(n.p2, net.fold(net.run(n.p0, {co, co * co * co, f[12] * ux + f[13] * uy, co > 0.8 and 1 or 0, co / (r + 0.2) / 4},
+				0, table.move(foe_part[j], 1, n.p0.nout, 1, {}))), 0))
+			for k = 1, #push do push[k] = push[k] + e[k] / 4 end
+		end
+		local x = net.join(ray[i], ray[(i - 2) % 16 + 1], ray[i % 16 + 1], push)
+		local m = look.mates
+		for k = 0, 2 do x[#x + 1] = m[4 * k + 2] * ux + m[4 * k + 3] * uy end
+		for k = 0, 2 do x[#x + 1] = m[4 * k + 4] end
+		for k = 0, 2 do x[#x + 1] = math.sqrt(m[4 * k + 2] ^ 2 + m[4 * k + 3] ^ 2) end
+		local out_dir, safe_dir = room[1] * ux + room[2] * uy, room[4] * ux + room[5] * uy
+		table.move({out_dir, out_dir * room[10], out_dir * room[3], safe_dir, safe_dir * room[6]}, 1, 5, #x + 1, x)
+		local h = net.fold(net.run(n.d0, x, #z, table.move(shared_part, 1, n.d0.nout, 1, {})))
+		out[i] = net.run(n.d4, net.fold(net.run(n.d2, h, 0)), 0)[1]
+	end
+	out[17] = net.run(n.st, z, 0)[1]
+	return out
+end
+
+PILOT.brains = {file = "carnival_pilot_weights.txt", version = "1",
+	walk = {"e0", "e2", "t0", "t2", "st", "p0", "p2", "d0", "d2", "d4"}, cast = {"e0", "e2", "t0", "t3", "t6"}}
+
+function PILOT.brain_file()
+	local dir = Engine.GetCheatDirectory() or ""
+	if dir ~= "" and not dir:match("[\\/]$") then dir = dir .. "\\" end
+	return dir .. "scripts\\" .. PILOT.brains.file
+end
+
+function PILOT.brain_parse(body, key)
+	local version, stamp = body:match("^carnival_weights (%S+) (%S+)")
+	if version ~= PILOT.brains.version then return nil, "version" end
+	if not body:find("\nend%s*$") then return nil, "broken" end
+	local from = body:find("\nhero " .. key .. " ", 1, true)
+	if not from then return nil, "hero" end
+	local part = body:sub(from + 1, (body:find("\nhero ", from + 6, true) or #body) - 1)
+	local text, list, arts = {walk = {}, cast = {}}, {}, {}
+	for kind, rest in part:gmatch("(%w+) ([^\n]+)") do
+		if text[kind] then text[kind][#text[kind] + 1] = rest
+		elseif kind == "arts" then
+			for name in rest:gmatch("%S+") do arts[#arts + 1] = name end
+		elseif kind == "limit" or kind == "mean" or kind == "dev" then
+			local t = {}
+			for v in rest:gmatch("%S+") do t[#t + 1] = tonumber(v) end
+			list[kind] = t
+		end
+	end
+	local out = {key = key, stamp = stamp, runs = tonumber(part:match("^hero %S+ (%d+)")) or 0, made = part:match("^hero %S+ %d+ (%d+)") or "", limit = list.limit, arts = {}, slot = {}, names = {}}
+	for kind, lines in pairs(text) do
+		out[kind] = PILOT.net.open(table.concat(lines, "\n") .. "\n")
+		for _, name in ipairs(PILOT.brains[kind]) do
+			if not out[kind][name] then return nil, "broken" end
+		end
+	end
+	out.cast.mean, out.cast.dev = list.mean, list.dev
+	if #arts ~= 4 or not (list.limit and #list.limit == 4 and list.mean and list.dev and #list.mean == #list.dev)
+		or out.cast.t0.nin ~= #list.mean + 2 * out.cast.e2.nout or out.cast.t6.nout ~= 4 then return nil, "broken" end
+	for i, name in ipairs(arts) do
+		local bare = name:gsub("_dc$", "")
+		if name ~= "-" and not name:find("^dark_carnival_") then
+			out.arts[i] = {bare, bare .. "_dc"}
+			if list.limit[i] < 99 then out.slot[bare] = i end
+			out.names[i] = bare:gsub("^" .. key .. "_", ""):gsub("_", " ")
+		else
+			out.arts[i] = {}
+		end
+	end
+	return out
+end
+
+function PILOT.brain(key, t)
+	local held = PILOT.brain_held
+	if held and held.key == key and t >= held.t and t - held.t < (held.net and 600 or 30) then return held.net, held.why end
+	local ok, file = pcall(io.open, PILOT.brain_file(), "rb")
+	local net, why = nil, "file"
+	if ok and file then
+		local head = file:read(64) or ""
+		local stamp = head:match("^carnival_weights %S+ (%S+)")
+		if held and held.key == key and held.net and stamp == held.net.stamp then
+			net, why = held.net, nil
+		else
+			local good, a, b = pcall(PILOT.brain_parse, head .. (file:read("a") or ""), key)
+			net, why = good and a or nil, good and b or not good and "broken" or nil
+		end
+		file:close()
+	end
+	if not net and held and held.key == key and held.net then net, why = held.net, nil end
+	PILOT.brain_held = {key = key, t = t, net = net, why = why}
+	return net, why
+end
+shared.brain_state = function() return PILOT.brain_held end
+shared.brain_file = function() return PILOT.brain_file(), PILOT.brains.version, PILOT.brains.file end
+shared.brain_reload = function() if PILOT.brain_held then PILOT.brain_held.t = -math.huge end end
+
+function PILOT.model_arts(hero, t, arts)
+	local seen, out, age = run.model_seen, {}, {}
+	local mana = NPC.GetMana(hero) or 0
+	for i, names in ipairs(arts) do
+		local ab
+		for _, name in ipairs(names) do
+			local found = NPC.GetAbility(hero, name)
+			if found and not (Ability.IsHidden and Ability.IsHidden(found)) and (Ability.GetLevel(found) or 0) > 0 then ab = found break end
+		end
+		local level = ab and Ability.GetLevel(ab) or 0
+		if level <= 0 then ab, seen.cast[i] = nil, nil end
+		local cd = ab and Ability.GetCooldown(ab) or 0
+		if cd > (seen.cd[i] or 0) + 0.3 then seen.cast[i] = t end
+		seen.cd[i] = cd
+		out[#out + 1] = ab and cd <= 0 and mana >= (Ability.GetManaCost(ab) or 0) and 1 or 0
+		out[#out + 1] = level / 4
+		out[#out + 1] = math.min(cd, 20) / 10
+		age[i] = seen.cast[i] and t >= seen.cast[i] and math.min((t - seen.cast[i]) * 30, 300) or 300
+	end
+	return out, age
+end
+
+function PILOT.model_drop(hp, t)
+	local list = run.model_seen.hp
+	while list[1] and (list[1].t > t or t - list[1].t > 1.25) do table.remove(list, 1) end
+	local old = hp
+	for _, s in ipairs(list) do
+		if t - s.t >= 0.95 then old = s.hp end
+	end
+	if list[1] and t - list[1].t < 0.95 then old = hp end
+	list[#list + 1] = {t = t, hp = hp}
+	return old - hp
+end
+
+function PILOT.model_motion(hx, hy, t)
+	local seen = run.model_seen
+	local prev = seen.sample
+	local dx, dy = 0, 0
+	if prev and t > prev.t and t - prev.t <= 0.400001 then
+		dx, dy = (hx - prev.x) / 100, (hy - prev.y) / 100
+	end
+	seen.sample = {x = hx, y = hy, t = t}
+	local length = math.sqrt(dx * dx + dy * dy)
+	local scale = 2 / math.max(2, length)
+	return {dx * scale, dy * scale, length * scale, 0, 0, 0}
+end
+
+function PILOT.model_look(hero, units, t, brain)
+	local pos = Entity.GetAbsOrigin(hero)
+	local hx, hy = pos.x, pos.y
+	local room = PILOT.model_motion(hx, hy, t)
+	local cap = math.max(1, Entity.GetMaxHealth(hero) or 1)
+	local life = Entity.GetHealth(hero) or 0
+	local blow = math.max(1, (NPC.GetMinDamage(hero) or 0) + (NPC.GetBonusDamage(hero) or 0))
+	local arts, age = PILOT.model_arts(hero, t, brain.arts)
+	local drop = PILOT.model_drop(life / cap, t)
+	local near = {}
+	for _, u in ipairs(fight.enemies(hero, pos, 1600)) do
+		local hurt = NPC.GetMinDamage(u.npc) or 0
+		if u.max_hp > 30 and not u.decoy and (hurt > 0 or u.big) then
+			near[#near + 1] = {u = u, hurt = hurt, d = fight.dist(hx, hy, u.x, u.y), i = #near}
+		end
+	end
+	table.sort(near, function(a, b)
+		if a.d == b.d then return a.i < b.i end
+		return a.d < b.d
+	end)
+	if not near[1] or near[1].d > 1200 then return end
+	local look = {foes = {}, mates = {}, ray = {}}
+	local aim = run.focus or (run.last_move and run.last_move.attack_target) or run.model_seen.aim
+	run.model_seen.aim = aim
+	local mark = near[1]
+	local close, mid, far, close_hp, mid_hp, boss_d, threat = 0, 0, 0, 0, 0, 2, 0
+	for i = 1, math.min(12, #near) do
+		local n = near[i]
+		local u, d = n.u, n.d
+		local rng = NPC.GetAttackRange(u.npc) or 0
+		local boss = NPC.IsBoss(u.npc) == true
+		if d < 250 then close, close_hp = close + 1, close_hp + u.hp end
+		if d < 400 then mid, mid_hp = mid + 1, mid_hp + u.hp end
+		if d < 700 then far = far + 1 end
+		if u.npc == aim then mark = n end
+		if boss then boss_d = math.min(boss_d, d / 1000) end
+		if d < rng + 150 then threat = threat + math.min(n.hurt, 600) end
+		look.foes[i] = {1, (u.x - hx) / 1000, (u.y - hy) / 1000, d / 1000, math.min(u.hp, 5000) / 2000, u.hp / u.max_hp, math.min(n.hurt, 600) / 200,
+			rng / 600, (NPC.GetBaseSpeed(u.npc) or 0) / 400, boss and 1 or 0, u.npc == aim and 1 or 0,
+			math.max(-2, math.min(2, (u.vx or 0) * 0.002)), math.max(-2, math.min(2, (u.vy or 0) * 0.002)), math.log(1 + u.hp) / 10}
+	end
+	look.me = {life / cap, life / 3000, (NPC.GetMana(hero) or 0) / math.max(1, NPC.GetMaxMana(hero) or 1), drop, (NPC.GetCurrentLevel(hero) or 1) / 30, blow / 500, math.min(12, #near) / 12}
+	table.move(arts, 1, 12, 8, look.me)
+	local mates = {}
+	for _, h in ipairs(Heroes.GetAll()) do
+		if h ~= hero and Entity.GetTeamNum(h) == Entity.GetTeamNum(hero) and Entity.IsAlive(h) and not NPC.IsIllusion(h) then
+			local p = Entity.GetAbsOrigin(h)
+			local d = fight.dist(hx, hy, p.x, p.y)
+			if d < 3000 then
+				local x, y = math.floor(p.x - hx + 0.5), math.floor(p.y - hy + 0.5)
+				mates[#mates + 1] = {i = #mates, d = x*x + y*y, x = x, y = y, hp = (Entity.GetHealth(h) or 0) / math.max(1, Entity.GetMaxHealth(h) or 1)}
+			end
+		end
+	end
+	table.sort(mates, function(a, b) return a.d < b.d or (a.d == b.d and a.i < b.i) end)
+	for i = 1, 3 do
+		local m = mates[i]
+		table.move(m and {1, m.x / 1500, m.y / 1500, m.hp} or {0, 0, 0, 0}, 1, 4, 4 * i - 3, look.mates)
+	end
+	local H = __require("assets.dc_hazard")
+	local armed = #H.active_list() > 0
+	local function harm(x, y)
+		if not armed then return 0 end
+		local q = H.query(x, y, t, nil, nil, hero)
+		return q.count > 0 and 1 / (1 + q.min_tti) or 0
+	end
+	local shelter = 2500
+	for _, z in ipairs(H.safe_zones()) do
+		local d = z.x and z.y and fight.dist(hx, hy, z.x, z.y) or math.huge
+		if d < shelter then
+			shelter = d
+			room[4], room[5], room[6] = (z.x - hx) / math.max(1, d), (z.y - hy) / math.max(1, d), math.max(1, d) / 1000
+		end
+	end
+	local gm = run.gamemode and Entities.Contains(run.gamemode) and run.gamemode
+	local phase = gm and Entity.GetField(gm, "m_eCurrentGameState")
+	local round = gm and Entity.GetField(gm, "m_nCurrentRoundNumber")
+	local over = backstage_open()
+	if type(phase) == "number" then over = phase ~= 0 and phase ~= 2 end
+	local name = (run.encounter or ""):lower()
+	local duel = wants("DefeatBoss") or name:find("_automaton", 1, true) ~= nil or name:find("cogliacci", 1, true) ~= nil or name:find("aghanim", 1, true) ~= nil
+	room[7], room[8], room[9], room[10] = harm(hx, hy), not duel and not over and 1 or 0, duel and not over and 1 or 0, over and 1 or 0
+	room[11], room[12] = name:find("holdout", 1, true) and 1 or 0, type(round) == "number" and round / 15 or 0
+	look.room = room
+	for i = 1, 16 do
+		local ux, uy = PILOT.net.side[i][1], PILOT.net.side[i][2]
+		look.ray[i] = {1, harm(hx + ux * 150, hy + uy * 150), harm(hx + ux * 300, hy + uy * 300), harm(hx + ux * 500, hy + uy * 500)}
+	end
+	look.near = {close / 5, mid / 8, far / 12, math.log(1 + mid_hp) / 12, math.log(1 + close_hp) / 12, math.min(near[1].u.hp / blow, 40) / 20, boss_d,
+		threat / cap * 3, age[1] / 100, age[2] / 100, age[3] / 100, age[4] / 100, age[1] <= 12 and 1 or 0, age[2] <= 12 and 1 or 0,
+		math.min(mark.u.hp / blow, 40) / 20, mark.d / 1000, mark.u.hp / mark.u.max_hp, NPC.IsBoss(mark.u.npc) == true and 1 or 0}
+	return look
+end
+
+PILOT.MODEL_SURE = 0.35
+
+function PILOT.model_mind(hero, units, t)
+	local casts, walks = ui.model_casts and ui.model_casts:Get(), ui.model_walks and ui.model_walks:Get()
+	if not (casts or walks) then return end
+	local brain = PILOT.brain((hero_key(hero):gsub("_dc$", "")), t)
+	if not brain then return end
+	local seen = run.model_seen
+	if not seen or seen.hero ~= hero or seen.brain ~= brain or t < seen.at then
+		seen = {hero = hero, brain = brain, tally = seen and seen.hero == hero and t >= seen.at and seen.tally or nil, at = t - 1, cd = {}, cast = {}, hp = {}}
+		run.model_seen = seen
+	end
+	if seen.retry and t < seen.retry then return end
+	if t - seen.at < 0.199999 and seen.casts == casts and seen.walks == walks then return seen end
+	PILOT.model_count(seen, t)
+	seen.at, seen.casts, seen.walks, seen.want, seen.way, seen.odds = t, casts, walks, nil, nil, nil
+	local ok, err = pcall(function()
+		local look = PILOT.model_look(hero, units, t, brain)
+		if not look then return end
+		if casts then
+			local z = PILOT.net.cast(brain.cast, look)
+			seen.want, seen.odds = {}, {}
+			for i = 1, 4 do seen.want[i], seen.odds[i] = z[i] > brain.limit[i], 1 / (1 + math.exp(-z[i])) end
+		end
+		if walks then seen.way = PILOT.net.walk(brain.walk, look) end
+	end)
+	if not ok then
+		PILOT.model_fault = tostring(err)
+		seen.want, seen.way, seen.odds, seen.wait, seen.sample = nil, nil, nil, nil, nil
+		seen.retry = t + 5
+		log("model paused for 5s", PILOT.model_fault)
+	else
+		seen.retry, PILOT.model_fault = nil, nil
+	end
+	return seen
+end
+
+function PILOT.model_count(seen, t)
+	local n = seen.tally or {all = 0, led = 0, same = 0, steps = 0, casts = 0, said = t}
+	seen.tally = n
+	n.all = n.all + 1
+	local walked, cast = run.model_walked, run.model_cast
+	if walked and t >= walked and t - walked < 0.25 or cast and t >= cast.t and t - cast.t < 0.25 then
+		n.led = n.led + 1
+	elseif PILOT.model_same(run, t) then
+		n.same = n.same + 1
+	end
+	if t - n.said >= 30 then
+		n.said = t
+		log("model total", string.format("led %d%% agreed %d%% steps %d casts %d", n.led * 100 // n.all, n.same * 100 // n.all, n.steps, n.casts))
+	end
+end
+
+function PILOT.model_same(r, t)
+	local view = r.model_view
+	if not view or view.led or t < view.t or t - view.t > 0.5 then return false end
+	return r.task == "fight" and (view.why == "stand" or view.why == "strike")
+end
+shared.model_same = PILOT.model_same
+
+function PILOT.model_tell(target, why, pos, t)
+	local seen = run.model_seen
+	if not seen or t - seen.at > 0.5 then return end
+	local best, share = PILOT.model_heading(seen)
+	local word = share and "stand" or nil
+	if best then
+		word = "side"
+		if target then
+			local side = PILOT.net.side[best]
+			local dx, dy = target.x - pos.x, target.y - pos.y
+			local c = (dx * side[1] + dy * side[2]) / math.max(1, math.sqrt(dx * dx + dy * dy))
+			word = c > 0.7 and "to" or c < -0.5 and "away" or "side"
+		end
+	end
+	local old = run.model_view
+	local led = why == nil
+	local from = old and old.led and led and t - old.t < 0.5
+	if led and not from then seen.tally.steps = seen.tally.steps + 1 end
+	run.model_view = {t = t, word = word, share = share, why = why, led = led}
+	if (not old or old.why ~= why or old.word ~= word) and t - (seen.told or -99) >= (led and not from and 0 or 0.5) then
+		seen.told = t
+		log("model", led and "leads" or "waits", word or "-", string.format("%.0f%%", (share or 0) * 100), why or "")
+	end
+end
+
+function PILOT.model_heading(seen)
+	local way = seen and seen.way
+	if not way then return end
+	local top, sum = -math.huge, 0
+	for i = 1, 17 do top = math.max(top, way[i]) end
+	local p = {}
+	for i = 1, 17 do p[i] = math.exp(way[i] - top); sum = sum + p[i] end
+	if way[17] == top then return nil, p[17] / sum end
+	local best, share, near = 1, 0, {}
+	for i = 1, 16 do
+		local s = (p[i] + p[(i - 2) % 16 + 1] + p[i % 16 + 1]) / sum
+		near[i] = s
+		if s > share then best, share = i, s end
+	end
+	return best, share, near
+end
+
+function PILOT.model_flees(hero, units, target, pos, t)
+	local best, share = PILOT.model_heading(PILOT.model_mind(hero, units, t))
+	if not best or not target or share < 0.5 then return false end
+	local side = PILOT.net.side[best]
+	local dx, dy = target.x - pos.x, target.y - pos.y
+	return (dx * side[1] + dy * side[2]) / math.max(1, math.sqrt(dx * dx + dy * dy)) < -0.5
+end
+
+function PILOT.model_lead(hero, units, target, reach, ready, pos, t)
+	local best, share, near = PILOT.model_heading(PILOT.model_mind(hero, units, t))
+	if not best then return nil, nil, share and "stand" or "silent" end
+	if share < PILOT.MODEL_SURE then return nil, nil, "unsure" end
+	local hx, hy = pos.x, pos.y
+	local inside, away = false, false
+	if target then
+		local dx, dy = target.x - hx, target.y - hy
+		local d = math.max(1, math.sqrt(dx * dx + dy * dy))
+		inside = d <= reach + (target.hull or 24)
+		if ready and inside then return nil, nil, "strike" end
+		local side = PILOT.net.side[best]
+		away = (dx * side[1] + dy * side[2]) / d < -0.5
+		if ready and d <= reach + (target.hull or 24) + 260 and (dx * side[1] + dy * side[2]) / d > 0.7 then return nil, nil, "strike" end
+	end
+	local led = run.model_led
+	if not led or t < led.last or t - led.last > 1 or led.shot ~= run.last_shot then
+		led = {from = t, last = t, shot = run.last_shot}
+		run.model_led = led
+	end
+	if t - led.from > 4 then
+		led.last = t
+		return nil, nil, "long"
+	end
+	local here = spot.point_hazard(hx, hy, t)
+	local calm = math.max(0.25, here + 0.01)
+	local room
+	for _, turn in ipairs({0, 1, -1, 2, -2, 3, -3}) do
+		local i = (best - 1 + turn) % 16 + 1
+		if math.abs(turn) < 2 or near[i] >= share * 0.3 then
+			local side = PILOT.net.side[i]
+			for _, step in ipairs(inside and not away and {120} or {260, 130}) do
+				local x, y = hx + side[1] * step, hy + side[2] * step
+				if (not inside or away or math.sqrt((x-target.x)^2 + (y-target.y)^2) <= reach + (target.hull or 24)) and walkable(x, y, pos.z, hx, hy, t) and clear_line(pos, Vector(x, y, pos.z))
+					and spot.point_hazard(x, y, t) < 0.25 and spot.point_hazard((hx + x) / 2, (hy + y) / 2, t) < calm then
+					local cost = closed_cost(x, y, pos.z)
+					if cost >= 2 then room = room or closed_cost(hx, hy, pos.z) end
+					if cost < 2 or cost <= room + 0.3 then
+						led.last = t
+						return x, y
+					end
+				end
+			end
+		end
+	end
+	if here >= 0.8 then return nil, nil, "hazard" end
+	return nil, nil, "wall"
+end
+shared.model_fault = function() return PILOT.model_fault end
+
 function plates.grab_nearby_rune(hero, max_r, opts)
 	if not (PILOT.loaded(hero) and Entity.IsAlive(hero) and ORDER.DOTA_UNIT_ORDER_PICKUP_RUNE) then return false end
 	local t = now()
@@ -44536,6 +45475,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	elseif not ranged and not tank and hp < 0.52 and not easy_pack and melee_near > limit * 1.8 * bold then
 		buffer = math.max(buffer or 0, 85)
 	end
+	local outlook = ui.smart_fight and ui.smart_fight:Get() and not (goal or exit_rush or retreat_hint or fight.brawl or run.guard_zone or run.minigame or is_tethered)
+		and PILOT.outlook(hero, units, target or nearest, pos, t, hp, avg_htk, boss_fight_mode) or nil
 	local late_crowd = (not boss_fight_mode) and (not easy_pack) and left ~= nil and left < 16
 		and hp < (careful and 0.78 or 0.76) and melee_near > limit * (careful and 2.0 or 2.1) * bold
 	local overwhelm = melee_near > limit * (careful and (boss_fight_mode and 5.2 or 3.6) or 3.8) * bold
@@ -44554,7 +45495,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			overwhelm = melee_near > limit * 4.6 * bold and (hp < 0.52 or (adjacent >= limit * 1.45 and hp < 0.72))
 		end
 	end
-	local evade = (runs and (overwhelm or late_crowd)) or run.survive_boss
+	local evade = (runs and (overwhelm or late_crowd)) or run.survive_boss or (outlook ~= nil and outlook.leave and not is_rooted)
 		or (not (exit_rush or is_rooted or is_tethered or run.guard_zone or prio_chase or target and target.prio_destroy or fight.brawl) and PILOT.clown_swarm(units, hx, hy, hp))
 	prio_chase = not evade and prio_chase
 	if evade then buffer = math.max(buffer or 0, (steady and 120 or 180) + 150 * (1 - hp)) end
@@ -44573,11 +45514,11 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		and not is_rooted and not run.in_airlock and not run.dialog and not NPC.IsStunned(hero)
 		and not (run.encounter or ""):find("^bonus_") and t >= (run.hazard_hold or 0)
 		and t - (run.revived or -99) >= 3 and spot.point_hazard(hx, hy) < 0.25
-		and not (door_left or run.guard_zone or run.minigame or wants("DefeatBoss") or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending)
+		and not (door_left or run.guard_zone or run.minigame or (wants("DefeatBoss") and not (outlook and outlook.stand)) or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending)
 		and not fight.lc_duel_live(hero, t)
 		and t >= (shared.dodge_until or 0) and t >= (run.manual_until or 0)
 		and (not shared.danger_at or (shared.danger_at(hx, hy) or 0) <= 0.25)
-		and ((not ranged and PILOT.pack_contact(hero, units, pos, target, t, hp)) or PILOT.veil_stand(hero, units, target, t, hp)) then
+		and ((outlook and outlook.stand) or (not ranged and PILOT.pack_contact(hero, units, pos, target, t, hp)) or PILOT.veil_stand(hero, units, target, t, hp)) then
 		evade, pinched, buffer, kiting_now = false, false, nil, false
 		shared.kiting_until = t
 		run.breakout, run.body_jam, run.pack_stand = nil, nil, t
@@ -44641,7 +45582,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		nearest and fight.dist(hx, hy, nearest.x, nearest.y) or 0, threatened, ready and "R" or "-",
 		creep_n, avg_htk, pack_over and "OVER" or (early_stage and "early" or "late"))
 
-	local function move(x, y, label)
+	local function move(x, y, label, model)
 		if (label == "kite" or label == "retreat" or label == "evade") and not (run.survive_boss or run.guard_zone
 			or run.minigame or fight.brawl or exit_rush or door_left) and spot.point_hazard(hx, hy) < 0.25
 			and plates.arc_cover(hero, units, t, math.huge, hp, false, true) then return true end
@@ -44657,11 +45598,19 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		run.spot = {x = x, y = y, until_t = t + 0.6}
 		local dest = Vector(x, y, pos.z)
 		if not plates.combat_move_active(hero, run.last_move, dest, t) then
-			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest)
+			local issued, _, redirected, refusal = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest)
 			if issued == true and not redirected then
 				run.last_move = {pos = dest, attack = false, stamped = true, task = run.task, room = run.encounter, sent_t = t,
 					stage = run.stage_start_at, revive = run.revived, until_t = t + 1, attack_target = focus and focus.npc}
+				if model then return true, "sent" end
+			elseif model then
+				if redirected then return true, "redirect" end
+				if issued == "kept" then return true, "active" end
+				run.spot, run.mv = nil, nil
+				return true, refusal or "order"
 			end
+		elseif model then
+			return true, "active"
 		end
 		return true
 	end
@@ -44783,6 +45732,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			run.breakout = nil
 			return true
 		end
+		if trapped and run._is_sb and not is_rooted and plates.sb_flee(hero, pos, t) then return true end
 		local moving, pinned = plates.breakout_step(hero, pos, close_n, t, retreat_hint or goal or anchor or goal_final, press,
 			not (run._is_largo or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED)))
 		if moving then return true end
@@ -44956,7 +45906,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	end
 	if run.guard_zone and run.guard_zone == fight.lc_arena and not (evade or pinched or is_tethered or shared.dc_spotlight_active or (target and target.prio_destroy))
 		and spot.point_hazard(hx, hy, t) < 0.8 then
-		local done = spot.ring_step(hero, run.guard_zone, ring_focus, pos, range, t, hp, ranged, ready, point, units, is_rooted, move)
+		local done = spot.ring_step(hero, run.guard_zone, ring_focus or target, pos, range, t, hp, ranged, ready, point, units, is_rooted, move)
 		if done ~= nil then return done end
 	end
 	if boss_tgt and not (exit_rush or evade or is_rooted or is_tethered or shared.dc_spotlight_active or (target and target.prio_destroy)
@@ -45171,6 +46121,16 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		and (left == nil or left > 12)
 		and plates.grab_nearby_rune(hero, kiting_now and 180 or 420, {in_spot = spot.active and spot.best and ui.spotlight and ui.spotlight:Get(), avoid_mobs = kiting_now or close_melee > 0}) then return true end
 	if is_rooted and ready and target then return shoot() end
+	if ranged and run.pack_stand ~= t and not (trapped or boss_fight_mode or goal or exit_rush or is_rooted or is_tethered or door_left or run.guard_zone or run.minigame
+		or run.survive_boss or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending or fight.brawl or prio_chase
+		or target and target.prio_destroy or NPC.IsStunned(hero)) and t >= (shared.dodge_until or 0) and (left == nil or left > 12) then
+		local wx, wy, gap = PILOT.wave_exit(units, pos, limit * bold * 2.5, t)
+		if wx and gap < 650 then
+			if ready and target and gap > 330 then return shoot() end
+			shared.kiting_until = t + 0.3
+			return move(wx, wy, "kite")
+		end
+	end
 	local angles, pack = {}, 0
 	for _, u in ipairs(units) do
 		if not u.ranged and fight.dist(hx, hy, u.x, u.y) < 650 then
@@ -45239,6 +46199,30 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		end
 	end
 
+	if ui.model_walks and ui.model_walks:Get() then
+		local lx, ly
+		local flees = (left == nil or left > 12) and PILOT.model_flees(hero, units, target or nearest, pos, t)
+		local why = (exit_rush or door_left or run.in_airlock) and "exit" or goal and not flees and "goal"
+			or ((evade and not flees) or shared.dc_dodger_pending or t < (shared.dodge_until or 0)) and "dodge"
+			or (run.guard_zone or run.minigame or run.survive_boss or run.dialog or fight.brawl or spot.active or shared.dc_spotlight_active) and "room"
+			or (trapped or is_rooted or is_tethered or NPC.IsStunned(hero)) and "stuck"
+			or (shield or prio_chase or box_chaser or target and target.prio_destroy) and "focus"
+			or (anchor and (pull or 0) >= 0.9) and "hold"
+			or (hp < 0.2 or retreat_hint or t - (run.revived or -99) < 3) and "low"
+			or t < (run.hazard_hold or 0) and "hazard" or nil
+		if not why then lx, ly, why = PILOT.model_lead(hero, units, target or nearest, range, ready, pos, t) end
+		if lx then
+			local _, result = move(lx, ly, "reposition", true)
+			if result == "sent" then
+				run.model_walked = t
+			else
+				if result ~= "active" then run.model_walked = nil end
+				why = result or "order"
+			end
+		end
+		PILOT.model_tell(target or nearest, why, pos, t)
+		if lx then return true end
+	end
 	local hug = boss_near
 	if ranged then
 		local reach_cap = range - (NPC.GetHullRadius(hero) or 24) - 150
@@ -45415,8 +46399,9 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		elseif is_boss_stage and u.big and spot.is_boss_unit(u.name, u.npc) then sc = sc - (same_lane and 1600 or 900)
 		elseif is_boss_stage and u.big and same_lane then sc = sc - 550 end
 		if u.ranged and not u.prio_destroy and ud < 1000 and same_lane then sc = sc - 250 end
-		if anchor and not u.ranged then
-			sc = sc + 0.8 * math.max(0, fight.dist(anchor.x, anchor.y, u.x, u.y) - 900)
+		local pole = anchor or run.exit_pole
+		if pole and not u.ranged then
+			sc = sc + 0.8 * math.max(0, fight.dist(pole.x, pole.y, u.x, u.y) - 900)
 		end
 		if not u.decoy or u == run.coffin_tgt then
 			cands[#cands + 1] = {u = u, sc = sc, ud = ud, lane = same_lane, rough = sc + ud + (same_lane and 0 or 900)}
@@ -45717,6 +46702,21 @@ function spot.boss_context(ctx, uptime, remaining)
 	ctx.next_attack_in = ctx.boss_uptime and (remaining or 0) or nil
 end
 
+function fight.pick_focus(hero, units, hx, hy, intended)
+	local reach = fight.engage_radius[(NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")] or 700
+	local focus, best, valid = nil, -math.huge, {}
+	for _, u in ipairs(units) do
+		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
+			valid[#valid + 1] = u
+			local d = fight.dist(hx, hy, u.x, u.y)
+			local close = d <= reach and fight.dist(hx, hy, u.x + (u.vx or 0) * 0.25, u.y + (u.vy or 0) * 0.25) <= reach + 60
+			local score = (u.weight or 1) + (u.hero and 2 or 0) + (close and 3 or 0) + (intended and u.npc == intended and 0.65 or 0) - d / reach
+			if score > best then best, focus = score, u end
+		end
+	end
+	return focus, valid
+end
+
 function fight_step(hero, units, on_the_move, no_attack, opts)
 	if fight.nothl_recent(hero) and fight.nothl.logged ~= fight.nothl.at and GameRules.GetGameTime() - fight.nothl.at >= 1 then
 		fight.nothl.logged = fight.nothl.at
@@ -45741,17 +46741,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	local is_caster = not (plan_entry and plan_entry.attacker)
 	opts = opts or {}
 	local intended = run.focus or (run.last_move and run.last_move.attack_target)
-	local reach = fight.engage_radius[(NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")] or 700
-	local focus, best, valid = nil, -math.huge, {}
-	for _, u in ipairs(units) do
-		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
-			valid[#valid + 1] = u
-			local d = fight.dist(hx, hy, u.x, u.y)
-			local close = d <= reach and fight.dist(hx, hy, u.x + (u.vx or 0) * 0.25, u.y + (u.vy or 0) * 0.25) <= reach + 60
-			local score = (u.weight or 1) + (u.hero and 2 or 0) + (close and 3 or 0) + (intended and u.npc == intended and 0.65 or 0) - d / reach
-			if score > best then best, focus = score, u end
-		end
-	end
+	local focus, valid = fight.pick_focus(hero, units, hx, hy, intended)
 	local ctx = fight.context(hero, valid, focus, TAG, ext.enabled(), units)
 	focus = focus or fight.nearest(hx, hy, units)
 	ctx.diff = STATS.read_difficulty()
@@ -45774,6 +46764,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	ctx.snap_in_range, ctx.snap_shot, ctx.snap_volley = opts.snap_in_range, opts.snap_shot, opts.snap_volley
 	ctx.trapped = opts.trapped == true
 	ctx.no_dash = opts.no_dash == true
+	ctx.local_defense = opts.local_defense == true
 	ctx.exit_rush = opts.exit_rush == true
 	spot.boss_context(ctx, opts.boss_uptime, opts.next_attack_in)
 	ctx.dodge_pending = shared.dc_dodger_pending and true or false
@@ -45781,10 +46772,15 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	ctx.chain_escape = opts.chain_escape == true and not ctx.no_dash and not ctx.dodge_pending
 	local hkl = hero_key(hero):lower()
 	ctx.formation = ui.arena_tactics ~= nil and ui.arena_tactics:Get() and not fight.brawl
+	ctx.door_open = backstage_open()
 	local survive_only = wants("Survive") and not wants("DefeatBoss")
 	if survive_only and (hkl:find("arc_warden", 1, true) or hkl:find("kunkka", 1, true) or hkl:find("legion_commander", 1, true)) then
 		ctx.wave_left = phase_left()
+		if ctx.wave_left and ctx.wave_left <= 55 and hkl:find("legion_commander", 1, true) then
+			ctx.leave_time = ext.leave_time(hero, Entity.GetAbsOrigin(hero))
+		end
 	end
+	if hkl:find("spirit_breaker", 1, true) then ctx.hold_ground = ext.hold_ground(hero) end
 	if survive_only and hkl:find("spirit_breaker", 1, true) then
 		ctx.wave_left = phase_left()
 		if ctx.wave_left and ctx.wave_left <= 55 then ctx.exit_goal = exit_spot(hero) end
@@ -45914,6 +46910,10 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			return true
 		end
 	end
+	if ui.model_casts and ui.model_casts:Get() then
+		local mind = PILOT.model_mind(hero, units, now())
+		if mind and mind.want then ctx.mind = {want = mind.want, held = mind, slot = mind.brain.slot, names = mind.brain.names, own = mind.brain.key == "ursa", t = now()} end
+	end
 	if opts.tide and not fight.kk_ship_pending(hero, TAG) and ext.tide_swing(hero, opts.tide, now(), attack_point(hero), units) then return true end
 	if not largo_in_song and not is_invoker and not is_bex then
 	local hb_fired, hb_cp, hb_inst = fight.hero_brain_step(hero, ctx, PILOT.combat_spell_ok)
@@ -45926,8 +46926,21 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			return true
 		end
 	end
+	if ctx.charge_gate and not hb_fired then
+		local g = ctx.charge_gate
+		run.jl("j_charge", 10, g[1], string.format("d %.0f hits %d units %d hp %.2f", g[2] or 0, g[3] or 0, #units, ctx.hp))
+	end
 	if hb_fired then
 		log("brain", hkl, fight.last_cast_nm or "-", "units", #units, opts.kiting and "(kite)" or "", ctx.aim_log or "")
+		if ctx.mind then
+			ctx.mind.held.wait = nil
+			if ctx.mind.pick then
+				run.model_cast = {t = now(), name = ctx.mind.pick}
+				local tally = ctx.mind.held.tally
+				if tally then tally.casts = tally.casts + 1 end
+				log("model", "casts", ctx.mind.pick)
+			end
+		end
 		local cnm = fight.last_cast_nm or ""
 		if cnm:find("snapfire_mortimer_kisses", 1, true) then run.kisses_at = now() end
 		if cnm:find("snapfire_lil_shredder", 1, true) then run.snap_shred_t = now() end
@@ -46206,17 +47219,7 @@ local function dodge_cast(hero)
 	local hx, hy = pos.x, pos.y
 	local plan_entry = HERO_PLAN[hero_key(hero)]
 	local is_caster = not (plan_entry and plan_entry.attacker)
-	local reach = fight.engage_radius[(NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")] or 700
-	local focus, best, valid = nil, -math.huge, {}
-	for _, u in ipairs(units) do
-		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
-			valid[#valid + 1] = u
-			local d = fight.dist(hx, hy, u.x, u.y)
-			local close = d <= reach and fight.dist(hx, hy, u.x + (u.vx or 0) * 0.25, u.y + (u.vy or 0) * 0.25) <= reach + 60
-			local score = (u.weight or 1) + (u.hero and 2 or 0) + (close and 3 or 0) - d / reach
-			if score > best then best, focus = score, u end
-		end
-	end
+	local focus, valid = fight.pick_focus(hero, units, hx, hy)
 	local ctx = fight.context(hero, valid, focus, TAG, ext.enabled(), units)
 	ctx.diff = STATS.read_difficulty()
 	ctx.caster = is_caster
@@ -46497,6 +47500,11 @@ local function carrying_crystal(hero)
 	return hero ~= nil and NPC.HasModifier(hero, "modifier_dark_carnival_retrieval_carrier")
 end
 
+function ext.hold_ground(hero)
+	return run.pack_stand == now() or run.guard_zone or run.minigame or run.survive_boss or run.dialog or run.interaction or run.in_airlock or fight.brawl
+		or wants("StandOnPressurePlate") or carrying_crystal(hero) or false
+end
+
 local function crystal_vip(hero)
 	local vip = closest(hero, alive_named(OPT .. "escort_vip"))
 		or closest(hero, alive_named(OPT .. "retrieval_vip"))
@@ -46676,6 +47684,7 @@ local function ally_crystal_carriers(hero)
 end
 
 local function optional_safe(hero)
+	if ext.arena_held(hero) then return false end
 	local hp = hp_frac(hero)
 	local pos = Entity.GetAbsOrigin(hero)
 	if carrying_crystal(hero) then
@@ -46823,7 +47832,7 @@ function I.chest_available(target, name, hero)
 end
 
 function I.cancel()
-	run.interaction, run.channel_wait, run.chest_watch = nil, nil, nil
+	run.interaction, run.chest_watch = nil, nil
 end
 
 local function capture_threat(hero)
@@ -46945,7 +47954,6 @@ function I.begin(hero, target, kind)
 		run.chest_watch = w
 		set_task("chest")
 	else
-		run.channel_wait = w
 		set_task("optional", "channel")
 	end
 	return true
@@ -47195,7 +48203,7 @@ local function outpost_chan_guard(hero)
 	if hp >= 0.45 and close < 3 and not big and oh.hp - hp < 0.12 then return false end
 	log("outpost: channel danger, clearing", string.format("hp=%.2f close=%d big=%s", hp, close, tostring(big)))
 	__reset_pchan()
-	run.channel_wait, run.op_hp = nil, nil
+	run.op_hp = nil
 	combat_step(hero, foes, nil, 1.2, opos)
 	set_task("optional", "outpost_clear")
 	return true
@@ -47278,14 +48286,12 @@ local function optional_step(hero)
 			if not outpost_done(op) then all_ops_done = false break end
 		end
 		if all_ops_done then
-			run.channel_wait = nil
 			__reset_pchan(4)
 		end
 		if not all_ops_done and __hero_channel_like(hero) then
 			local unsafe, hp_ch_now, foes_now = plates.interact.channel_unsafe(hero, pos)
 			if unsafe then
 				__reset_pchan()
-				run.channel_wait = nil
 				local cx, cy = 0, 0
 				for _, f in ipairs(foes_now) do cx = cx + f.x; cy = cy + f.y end
 				local away = pos
@@ -52985,7 +53991,6 @@ local function airlock_step(hero)
 			run.airlock_clock_seen = (al_left ~= nil)
 		elseif not run.airlock_clock_seen and al_left ~= nil then
 			run.airlock_clock_seen = true
-			run.airlock_open_at = now()
 			run.talk_watch, run.approach_watch, run.talk_direct_until = nil, nil, nil
 			run.progress, run.walk_direct, run.walk_detour, run.walk_osc = nil, nil, nil, nil
 			run.path, run.last_move, run.nav_stick = nil, nil, nil
@@ -53318,29 +54323,28 @@ local function airlock_step(hero)
 	return false
 end
 
-function plates.exit_calm(hero, hp, danger)
-	return hp >= 0.6 and not (danger or run.guard_zone or run.minigame or run.dialog or run.interaction or run.in_airlock
+function plates.exit_calm(hero, hp)
+	if hp < 0.44 then run.exit_hurt = true elseif hp >= 0.6 then run.exit_hurt = nil end
+	return not (run.exit_hurt or run.minigame or run.dialog or run.interaction or run.in_airlock
 		or run.survive_boss or fight.brawl or wants("StandOnPressurePlate") or carrying_crystal(hero) or spot.escort_active(hero))
 end
 
-function plates.exit_need(path, dist, speed, crowd, lead)
-	return math.max(1.15 * path, 1.2 * dist) / speed, 3 + (crowd >= 4 and 1.5 or 0) + 1.25 * lead
+function plates.exit_ahead(l, x, y)
+	return not l or fight.dist(l.x, l.y, x, y) <= l.close or fight.dist(l.hold.x, l.hold.y, x, y) <= l.reach
 end
 
-function plates.exit_targets(units, pos, gate)
-	if not gate or #units == 0 then return units end
+function plates.exit_targets(units, l)
+	if not l or #units == 0 then return units end
 	local kept = {}
 	for _, u in ipairs(units) do
-		local d = fight.dist(pos.x, pos.y, u.x, u.y)
-		local back = fight.dist(gate.hold.x, gate.hold.y, u.x, u.y)
-		if d <= 260 or back <= 560 or (d + 1.2 * back) / gate.speed + 4 <= gate.left then kept[#kept + 1] = u end
+		if plates.exit_ahead(l, u.x, u.y) then kept[#kept + 1] = u end
 	end
 	return kept
 end
 
-function plates.exit_window(left, travel, buf, calm)
+function plates.exit_window(left, travel, buf)
 	if not left then return false end
-	local window = calm and travel + buf or math.min(35, math.max(12, travel + buf + 4))
+	local window = math.min(35, math.max(12, travel + buf + 4))
 	local h = run.hold
 	if h then
 		if h.prepare_at and left <= h.prepare_at then return true end
@@ -53601,6 +54605,12 @@ function plates.exit_unjam(hero, pos, units, goal, t)
 	end
 	local held = NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) or shared.dc_spotlight_active or shared.dc_dodger_pending
 	local act = run.breakout
+	if run._is_sb and not held and ui.fight:Get() and not ext.hold_ground(hero) and #crowd() >= 5 then
+		local jam = run.exit_jam
+		local stuck = act and act.dest and act.t and act.room == run.encounter and t - act.t > 0.26 and t < act.until_t and (act.pos - pos):Length2D() < 26
+			or jam and jam.room == run.encounter and t >= jam.last and t - jam.last <= 0.65 and t - jam.since >= 0.4 and (jam.pos - pos):Length2D() <= 62
+		if plates.sb_exit_cover(hero, pos, goal, t, stuck and true or nil) then return true end
+	end
 	if act and act.dest and act.t and act.room == run.encounter and t >= act.t and t < act.until_t and not held
 		and (act.dest - pos):Length2D() > 45 then
 		local close = crowd()
@@ -53632,7 +54642,9 @@ function plates.defend_exit(hero, units, hold, left, distance, speed, pull, open
 end
 
 function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
-	if not goal or #units < 4 or (hp > 0.85 and #units < 7) or slack < 0.7
+	local critical = hp < 0.24
+	local minimum = critical and 2 or 4
+	if not goal or #units < minimum or (hp > 0.85 and #units < 7) or slack < 0.7
 		or shared.dc_dodger_pending or spot.active or shared.dc_spotlight_active
 		or t < (shared.dodge_until or 0) or t < (shared.cog_until or 0) or hero_restricted(hero) or NPC.IsStunned(hero)
 		or NPC.IsChannellingAbility(hero) or fight.busy(hero) then return false end
@@ -53651,13 +54663,32 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 			near[#near + 1] = u
 		end
 	end
-	if #near < 4 then return false end
+	if #near < minimum then return false end
 	local step = math.min(315, d)
 	local dt = math.min(0.52, step / math.max(200, NPC.GetMoveSpeed(hero) or 300))
+	local function safe(dest)
+		if not plates.step_safe(pos, dest, hull) then return false end
+		if critical and shared.danger_at then
+			for i = 1, 3 do
+				if (shared.danger_at(pos.x + (dest.x-pos.x)*i/4, pos.y + (dest.y-pos.y)*i/4) or 0) > 0 then return false end
+			end
+		end
+		return true
+	end
 	local function risk(dest)
 		local s = 0
 		for _, u in ipairs(near) do
 			local gap = math.min(fight.dist(u.x + (u.vx or 0) * dt, u.y + (u.vy or 0) * dt, dest.x, dest.y), fight.dist(u.x, u.y, dest.x, dest.y))
+			if critical then
+				local x, y = u.x - pos.x, u.y - pos.y
+				local rx, ry = dest.x - pos.x - (u.vx or 0)*dt, dest.y - pos.y - (u.vy or 0)*dt
+				local k = math.min(1, (x*rx+y*ry)/math.max(1, rx*rx+ry*ry))
+				if k > 0 then
+					local cross = math.sqrt((x-rx*k)^2+(y-ry*k)^2)
+					if cross < 185 then s = s + (185-cross) * (u.ranged and 0.35 or 1) end
+					if cross < hull + (u.hull or 24) + 4 then s = s + 360 end
+				end
+			end
 			if gap < 270 then s = s + (270 - gap) * (u.ranged and 0.28 or 1) end
 			if gap < hull + (u.hull or 24) + 15 then s = s + 360 end
 		end
@@ -53669,7 +54700,7 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 	if risk0 < 190 and open and hp >= 0.43 then return false end
 	local sign = act and act.room == run.encounter and t >= act.at and t - act.at < 0.7 and act.side or 1
 	local best, side, score
-	if hp < 0.43 and open and risk0 < 260 and plates.step_safe(pos, straight, hull) then best, side, score = straight, sign, 0 end
+	if hp < 0.43 and open and risk0 < 260 and safe(straight) then best, side, score = straight, sign, 0 end
 	local heading = math.atan(dy, dx)
 	local wide = slack > 1.3 and 1.12 or 0.74
 	for _, off in ipairs({0.36, 0.70, wide}) do
@@ -53679,7 +54710,7 @@ function plates.exit_lane_step(hero, pos, units, goal, t, hp, slack)
 			local progress = d - (dest - goal):Length2D()
 			if progress >= 45 and plates.breakout_lane(pos, dest, near, hull) then
 				local better = risk0 - risk(dest) - (step - progress) * 0.45
-				if better > 100 and (not score or better > score) and plates.step_safe(pos, dest, hull) then
+				if better > 100 and (not score or better > score) and safe(dest) then
 					best, side, score = dest, dir, better
 				end
 			end
@@ -53729,7 +54760,7 @@ function plates.arc_cover(hero, units, t, slack, hp, boxed, step)
 	return true
 end
 
-function plates.sb_exit_cover(hero, pos, goal, t)
+function plates.sb_exit_cover(hero, pos, goal, t, jammed)
 	if fight.spell_silenced(hero) then return false end
 	if shared.dc_dodger_pending or shared.dc_spotlight_active or hero_restricted(hero)
 		or fight.busy(hero) or t < (run.next_order or 0) or (run.sb_check and t >= run.sb_check and t - run.sb_check < 0.14)
@@ -53737,7 +54768,8 @@ function plates.sb_exit_cover(hero, pos, goal, t)
 	run.sb_check = t
 	local units = fight.enemies(hero, pos, 2380)
 	local ctx = fight.context(hero, units, nil, "dc_selfplay", ext.enabled())
-	ctx.danger_fn, ctx.exit_rush, ctx.kiting, ctx.max_cast_point = shared.danger_at, true, true, 0.15
+	ctx.danger_fn, ctx.exit_rush, ctx.kiting, ctx.max_cast_point = shared.danger_at, true, true, 0.36
+	ctx.wave_left, ctx.door_open, ctx.exit_goal, ctx.jammed = phase_left(), backstage_open(), goal, jammed
 	local function route(x, y)
 		local p = Vector(x, y, pos.z)
 		return clear_line(pos, p) and plates.clear_line_wide(pos, p, 20)
@@ -53747,6 +54779,24 @@ function plates.sb_exit_cover(hero, pos, goal, t)
 	ext.pt_on_cast(hero, cp or 0)
 	run.sb_exit_cast = t + (cp or 0) + 0.13
 	run.next_order, run.last_move, run.path = run.sb_exit_cast, nil, nil
+	return true
+end
+
+function plates.sb_flee(hero, pos, t)
+	if shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or hero_restricted(hero) or fight.spell_silenced(hero)
+		or fight.busy(hero) or t < (run.next_order or 0) or t < (shared.dodge_until or 0) or not ui.fight:Get() or ext.hold_ground(hero) then return false end
+	if run.sb_flee_at and t >= run.sb_flee_at and t - run.sb_flee_at < 0.14 then return false end
+	run.sb_flee_at = t
+	local ctx = fight.context(hero, fight.enemies(hero, pos, 2380), nil, "dc_selfplay", ext.enabled())
+	ctx.danger_fn, ctx.trapped = shared.danger_at, true
+	spot.boss_context(ctx)
+	if run._dodger and run._dodger.primal_close and run._dodger.primal_close(hero, t) then return false end
+	ctx.wave_left, ctx.door_open, ctx.exit_goal = phase_left(), backstage_open(), exit_spot(hero)
+	local cast, cp = fight.sb_flee(hero, ctx, PILOT.spell_ok)
+	if not cast then return false end
+	log("brain", "spirit_breaker", fight.last_cast_nm or "charge", "units", #ctx.units, ctx.aim_log or "")
+	ext.pt_on_cast(hero, cp or 0)
+	run.next_order, run.last_move, run.path, run.breakout, run.body_jam = t + (cp or 0) + 0.13, nil, nil, nil, nil
 	return true
 end
 
@@ -54036,8 +55086,7 @@ end
 function plates.exit_dodge_ctx(ctx, hero, door, route, t)
 	ctx.rush_door, ctx.exit_x, ctx.exit_y, ctx.exit_run, ctx.exit_roshan = false, nil, nil, false, false
 	ctx.exit_lane, ctx.exit_swarm, ctx.exit_flow, ctx.exit_stalled = false, false, false, false
-	if not door or (route and (route.phase == "inside" or route.wait_inside
-		or (route.farm_at and not route.farm_done))) then return end
+	if not door or (route and (route.phase == "inside" or route.wait_inside)) then return end
 	local p = Entity.GetAbsOrigin(hero)
 	if not p then return end
 	local dist = (door - p):Length2D()
@@ -54075,6 +55124,27 @@ function plates.follow_exit_bend(bend, task, t)
 	shared.goal = {x = bend.x, y = bend.y, until_t = t + 0.6}
 	move_to(bend, false)
 	return true
+end
+
+function plates.exit_weak(hero, pos, hold, units, dist, slack, hp, t)
+	if hp >= 0.44 or dist <= 490 or not ui.fight:Get() or fight.brawl or run.swing or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero)
+		or shared.dc_dodger_pending or shared.dc_spotlight_active or t < (shared.dodge_until or 0) then return false end
+	local close, bite = {}, 0
+	for _, u in ipairs(units) do
+		if u.visible ~= false and not (u.decoy or u.attack_only) and (u.hp or 1) > 0 then
+			local d = fight.dist(pos.x, pos.y, u.x, u.y)
+			if d <= 450 then close[#close + 1] = u end
+			if d <= 290 then bite = bite + 1 end
+		end
+	end
+	local refused = run.refused_at and t >= run.refused_at and t - run.refused_at < 0.3
+	local via = waypoint(pos, hold) or hold
+	if #close == 0 or not (plates.crowded_route(pos, units, via, hp) or refused and bite > 0) then return false end
+	if plates.exit_lane_step(hero, pos, units, via, t, hp, math.max(0.7, slack)) or plates.breakout_step(hero, pos, close, t, via, bite) then
+		shared.goal = {x = via.x, y = via.y, until_t = t + 0.65}
+		return true
+	end
+	return false
 end
 
 function plates.exit_late(hero, pos, hold, units, dist, left, travel, hp, cw, t)
@@ -54532,86 +55602,6 @@ function plates.door_boost(hero, pos, goal, dist, t)
 	return false
 end
 
-function plates.exit_farm(hero, route, roshan, rpos, t, left)
-	if route.farm_done or not (ui.exit_farm:Get() and ui.fight:Get() and roshan and rpos) or fight.brawl
-		or route.phase == "inside" or (route.depth or -1000) >= -40 or run.in_vestibule or run.in_airlock
-		or run.minigame or run.objectives.GetBackstage == true or run.objectives.StandOnPressurePlate == false
-		or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or t < (shared.dodge_until or 0)
-		or NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) or fight.largo_active(hero)
-		or fight.kk_ship_pending(hero, TAG) or hp_frac(hero) < 0.75
-		or NPC.GetMana(hero) < 0.35 * NPC.GetMaxMana(hero) then return false end
-	local pos, gate = Entity.GetAbsOrigin(hero), route.goal
-	local distance = (gate - pos):Length2D()
-	local gap = math.min((pos - rpos):Length2D(), (gate - rpos):Length2D())
-	local speed = NPC.GetMoveSpeed(hero)
-	if speed <= 0 or distance > 700 or gap < 1900 or (route.farm_hp and hp_frac(hero) < route.farm_hp - 0.09)
-		or not clear_line(pos, gate) or spot.point_hazard(pos.x, pos.y, t) >= 0.5
-		or spot.point_hazard(gate.x, gate.y, t) >= 0.5
-		or spot.point_hazard((gate.x + pos.x) / 2, (gate.y + pos.y) / 2, t) >= 0.5 then return false end
-	local range = (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0)
-	local point = attack_point(hero)
-	local nearby, close, best, score = 0, 0
-	for _, u in ipairs(fight.enemies(hero, pos, math.max(800, range))) do
-		local d = fight.dist(pos.x, pos.y, u.x, u.y)
-		if u.npc ~= roshan and (u.big or u.hero or u.prio_destroy or fight.elite(u)) then return false end
-		if d < 550 then nearby = nearby + 1 end
-		if d < 260 then close = close + 1 end
-		if close >= 3 or nearby >= 6 then return false end
-		if u.npc and u.npc ~= roshan and u.visible ~= false and not u.decoy and not u.attack_only
-			and u.hp > 0 and d <= range - 8 and Entity.IsAlive(u.npc) and not Entity.IsDormant(u.npc) and clear_line(pos, Vector(u.x, u.y, u.z or pos.z)) then
-			local cost = (u.name == "npc_dota_creature_bonus_chicken" and ui.chicken:Get() and not u.decoy) and -1 or u.hp + 0.15 * d
-			if not score or cost < score then best, score = u.npc, cost end
-		end
-	end
-	if not best then return false end
-	local approach = math.max(450, NPC.GetMoveSpeed(roshan) or 0)
-	if route.gap_at and t > route.gap_at and t - route.gap_at < 0.7 then
-		approach = math.max(approach, (route.gap - gap) / (t - route.gap_at))
-	end
-	route.gap_at, route.gap = t, gap
-	local need = (distance + 260) / speed + point + face_time(hero, best) + 0.85 + 1.25 * (shared.memory_level and shared.memory_level("exit") or 0)
-	if (left and left > 0 and left <= need + 1) or gap < 900 + need * approach then return false end
-	local anim, sw = run.anim, run.swing
-	local swinging = anim and t < anim.t + anim.point + 0.03
-	if not swinging and type(ZHelpers) == "table" and type(ZHelpers.get_attack_phase_left_time) == "function" then
-		local ok_zh, zl = pcall(ZHelpers.get_attack_phase_left_time, hero)
-		swinging = ok_zh and type(zl) == "number" and zl > 0 and zl < 1.5
-	end
-	local ready = not anim or t >= anim.t + attack_interval(hero) - 0.05
-	if sw then
-		local st, held = sw.target, false
-		if (not anim or anim.t < sw.t) and t < (sw.release or 0) and (t < (sw.ack or (sw.release or 0) - point) or NPC.IsAttacking(hero))
-			and st and Entity.IsEntity(st) and Entity.IsAlive(st) and not Entity.IsDormant(st) then
-			local sp = Entity.GetAbsOrigin(st)
-			held = sp ~= nil and fight.dist(pos.x, pos.y, sp.x, sp.y) <= range + (NPC.GetHullRadius(st) or 24) + 95
-		end
-		if held then swinging, ready = true, false else run.swing = nil end
-	end
-	if not swinging and ready then
-		local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET, best)
-		if not issued then run.swing = nil return false end
-		if redirected then
-			run.swing = nil
-			route.farm_done = true
-			return true
-		end
-		local ack = t + face_time(hero, best) + 0.18
-		run.swing = {target = best, t = t, in_range = true, ack = ack, release = ack + point}
-		run.last_shot, run.last_move = t, nil
-		ext.swing_note(hero, best, t)
-	elseif not swinging and NPC.IsRunning(hero) then
-		return false
-	end
-	if not route.farm_at then
-		route.farm_at, route.farm_hp = t, hp_frac(hero)
-		log("exit farm", string.format("gate=%.0f roshan=%.0f need=%.1f", distance, gap, need))
-	end
-	route.progress = t
-	run.exit_push, run.mv, run.spot, shared.goal = nil, nil, nil, nil
-	set_task("fight", "exit farm")
-	return true
-end
-
 local function stage_step(hero)
 	local pos = Entity.GetAbsOrigin(hero)
 	if not run.safe then run.safe = pos end
@@ -54708,6 +55698,7 @@ local function stage_step(hero)
 	end
 	local roshan, roshan_pos, roshan_dist = plates.find_roshan(hero)
 	local roshan_live = roshan_pos ~= nil
+	local arena_held = ext.arena_held(hero)
 	if not open then run.opt_open_since = nil end
 	if open and not roshan_live and not run.in_vestibule and not run.backstage_since
 		and (not run.opt_open_since or now() - run.opt_open_since < 6)
@@ -54737,9 +55728,12 @@ local function stage_step(hero)
 		local boss_just_died = (not roshan_live) and is_boss_room_now
 			and (ui.boss_coins and ui.boss_coins:Get())
 		if boss_just_died and not run.boss_killed_at then run.boss_killed_at = t_now end
-		local greedy = run.greedy_until ~= 0 and ui.fight:Get() and ui.fight_style and ui.fight_style:Get() == 2
+		local greedy = run.greedy_until ~= 0 and ui.fight:Get() and (ui.fight_style and ui.fight_style:Get() == 2 and "bold"
+			or open and not run.in_vestibule and ui.exit_farm:Get() and "careful")
+		if not greedy and run.greedy_until ~= 0 then run.greedy_until = nil end
+		local bold = greedy == "bold"
 		local exit_time = (greedy or boss_just_died) and plates.travel_time(hero, pos, exit_goal) or math.huge
-		local g_left = fleft and fleft > 0 and fleft or nil
+		local g_left = fleft and fleft > 0 and (not bold or hp_frac(hero) < 0.6) and fleft or nil
 		if boss_just_died and not run.backstage_since and run.objectives.GetBackstage ~= true
 			and (exit_goal - pos):Length2D() > 420 and finale_phase ~= 3 and (t_now - (run.boss_killed_at or t_now)) < 10 and hp_frac(hero) > 0.25 then
 			local sweep_r = (fleft == nil or fleft > 14) and 3000 or 1400
@@ -54764,69 +55758,109 @@ local function stage_step(hero)
 			run.greedy_until = 0
 			log("sideshow done -> exit")
 		end
-		if greedy and run.greedy_until ~= 0 and (g_left or run.greedy_until or (exit_goal - pos):Length2D() <= 900)
+		local g_rs = roshan_live and math.max(450, NPC.GetMoveSpeed(roshan) or 0)
+		local g_eta = greedy and g_rs and fight.dist(roshan_pos.x, roshan_pos.y, exit_goal.x, exit_goal.y) / g_rs or math.huge
+		local g_margin = g_eta < math.huge and g_eta - plates.travel_time(hero, pos, exit_goal, true) or math.huge
+		local g_out = greedy and run.greedy_until and run.greedy_out
+		if g_out and roshan_live then g_out.rosh, g_out.seen_at = true, t_now end
+		if g_out and g_out.away then
+			if run.in_vestibule or (run.exit_route and (run.exit_route.phase or "approach") ~= "approach") then
+				run.greedy_until = 0
+			elseif g_out.n < 4 and t_now - g_out.at >= 3 and hp_frac(hero) >= 0.6
+				and ((not roshan_live and not g_out.rosh) or (roshan_live and (roshan_dist or 0) >= 2700 and g_eta - exit_time >= 8)) then
+				g_out.away = nil
+				run.backstage_since, run.exit_route, run.last_move, run.greedy_hp, run.greedy_hold, run.greedy_seen = nil, nil, nil, nil, nil, t_now
+				log("greedy: back to the fight", string.format("roshan %.0f", roshan_live and roshan_dist or -1))
+			end
+		end
+		if greedy and run.greedy_until ~= 0 and not (g_out and g_out.away)
 			and (run.had_survive_obj or not (run.had_boss_obj or run.boss_killed or wants("DefeatBoss"))) then
-			if not run.greedy_until then run.greedy_until, run.greedy_logged, run.greedy_hp, run.greedy_hold, run.greedy_seen = t_now + 150, nil, nil, nil, t_now end
+			if not run.greedy_until then run.greedy_until, run.greedy_logged, run.greedy_hp, run.greedy_hold, run.greedy_seen, run.greedy_out = t_now + 150, nil, nil, nil, t_now, {n = 0, rosh = roshan_live} end
 			local g_hp = hp_frac(hero)
 			local g_gh = run.greedy_hp
 			local g_ed = (exit_goal - pos):Length2D()
-			local g_why = nil
+			local g_why, g_stay = nil, nil
+			local g_seen = run.greedy_out.rosh
+			local g_fit = bold and g_hp >= 0.6
+			local g_lead = bold and 0 or 1.25 * (shared.memory_level and shared.memory_level("exit") or 0)
+			local g_crowd = not g_fit or (g_hp < 0.8 and g_eta - exit_time or g_margin) < 6
+			local g_ms = math.max(100, NPC.GetMoveSpeed(hero) or 300)
+			local g_team, g_near = ally_anchor(hero, pos.x, pos.y)
+			local g_with_team = bold and g_team and fight.dist(pos.x, pos.y, g_team.x, g_team.y) < 1200 and (g_near or math.huge) < 1200 and g_hp > 0.55
+			local function g_worth(u, d)
+				local back = fight.dist(u.x, u.y, exit_goal.x, exit_goal.y)
+				if g_left then return d <= 700 or back <= math.min(3000, (g_left - exit_time - 6) * 120) end
+				if not g_rs then return not g_seen or d <= 700 or back <= 2600 end
+				local gap = math.min(fight.dist(roshan_pos.x, roshan_pos.y, u.x, u.y), fight.dist(roshan_pos.x, roshan_pos.y, exit_goal.x, exit_goal.y))
+				return gap > 1500 and (d <= 350 or back <= 3000 and gap / g_rs > (d + 1.2 * back) / g_ms + 1.5)
+			end
 			if t_now >= run.greedy_until then
 				g_why = "time cap"
-			elseif g_hp < 0.40 then
-				g_why = "low hp"
-			elseif g_gh and t_now - g_gh.t < 2 and g_gh.hp - g_hp > 0.12 then
-				g_why = "taking damage"
-			elseif roshan_live and ((roshan_dist or math.huge) < 2200
-				or fight.dist(roshan_pos.x, roshan_pos.y, exit_goal.x, exit_goal.y) / math.max(450, NPC.GetMoveSpeed(roshan) or 0) < exit_time + 4) then
-				g_why = "roshan near"
-			elseif g_left and g_left <= exit_time + 8 then
-				g_why = "phase timer"
-			elseif not g_left and g_ed > 1200 then
-				g_why = "far from exit"
+			elseif g_hp < (bold and 0.40 or 0.6) then
+				g_why, g_stay = "low hp", true
+			elseif g_gh and t_now - g_gh.t < 2 and g_hp < 0.6 and g_gh.hp - g_hp > 0.12 then
+				g_why, g_stay = "taking damage", true
+			elseif roshan_live and ((roshan_dist or math.huge) < 2200 or g_margin < 3.5
+				or (not bold or g_hp < 0.8) and g_eta - exit_time < 4 + g_lead) then
+				g_why, g_stay = "roshan near", true
+			elseif g_left and g_left <= exit_time + 8 + g_lead then
+				g_why, g_stay = "phase timer", true
+			elseif not g_left and not roshan_live and g_seen and t_now - (run.greedy_out.seen_at or 0) > 3 and g_ed > 3200 then
+				g_why, g_stay = "far from exit", true
 			end
 			if not g_gh or t_now - g_gh.t > 1.5 then run.greedy_hp = {t = t_now, hp = g_hp} end
-			local g_pack = {}
+			local g_pack, g_far, g_fd = {}, nil, (g_seen or not bold) and 3000 or 9000
 			if not g_why then
-				local g_all = fight.enemies(hero, pos, 2000)
+				local g_all = fight.enemies(hero, pos, g_fd)
+				size_up(g_all, hero)
+				local g_reach = spot.filter_reachable(pos, g_all, t_now, hero)
 				local g_close = 0
 				for _, u in ipairs(g_all) do
 					local d = fight.dist(pos.x, pos.y, u.x, u.y)
-					if (u.big or u.hero or (u.name or ""):lower():find("roshan", 1, true)) and d <= 700 then
-						g_why = "big enemy"
+					if g_crowd and ((u.big and not (g_with_team and g_hp >= 0.6)) or u.hero or (u.name or ""):lower():find("roshan", 1, true)) and d <= 700 then
+						g_why, g_stay = "big enemy", true
 						break
 					end
 					if d <= 260 then g_close = g_close + 1 end
-					if not (u.big or u.hero) and d <= 1400
-						and fight.dist(u.x, u.y, exit_goal.x, exit_goal.y) <= (g_left and math.min(2200, (g_left - exit_time - 6) * 120) or 900) then
-						g_pack[#g_pack + 1] = u
+				end
+				for _, u in ipairs(g_reach) do
+					local d = fight.dist(pos.x, pos.y, u.x, u.y)
+					if d <= 700 and not u.decoy then run.greedy_seen = t_now end
+					if not u.hero and not u.decoy and (g_with_team or not g_crowd or not u.big) and (d <= 1400 or (d < g_fd and g_hp >= 0.55)) and g_worth(u, d) then
+						if d <= 1400 then g_pack[#g_pack + 1] = u else g_far, g_fd = u, d end
 					end
 				end
-				if not g_why and g_close >= (NPC.IsRanged(hero) and 2 or 3) then g_why = "surrounded" end
-				if not g_why and #g_pack == 0 and t_now - (run.greedy_seen or t_now) > (g_left and 30 or 3) then g_why = "no mobs" end
-				local g_team, g_near = ally_anchor(hero, pos.x, pos.y)
-				local g_with_team = g_team and fight.dist(pos.x, pos.y, g_team.x, g_team.y) < 1200 and (g_near or math.huge) < 1200 and g_hp > 0.55
-				if not g_with_team and crowd_weight(hero, g_all, 700) > engage_limit(hero, g_hp) * 1.25 then g_why = "heavy pack" end
+				if not g_why and g_crowd and g_close >= (NPC.IsRanged(hero) and 2 or 3) * (g_fit and (g_with_team or not NPC.IsRanged(hero)) and 2 or 1) then g_why, g_stay = "surrounded", true end
+				if #g_pack > 0 or g_far then run.greedy_seen = t_now end
+				if not g_why and t_now - (run.greedy_seen or t_now) > (bold and (g_left and 30 or #g_reach > 0 and 12) or 4) then g_why = "no mobs" end
+				if g_crowd and not g_with_team and crowd_weight(hero, g_all, 700) > engage_limit(hero, g_hp) * (g_fit and 2.25 or 1.25) then g_why, g_stay = "heavy pack", true end
 			end
 			if not g_why then
 				if #g_pack > 0 then
-					run.greedy_seen = t_now
 					if not run.greedy_logged then
 						run.greedy_logged = true
 						log("greedy: hunting near exit", #g_pack, string.format("hp %.2f exit_d %.0f fleft %s", g_hp, g_ed, fleft and string.format("%.1f", fleft) or "-"))
 					end
 					local g_prev = DC_COMBAT.careful
 					DC_COMBAT.careful = function() return true end
-					local g_pc, g_r = pcall(combat_step, hero, g_pack, nil, 0.5, exit_goal)
+					local g_pc, g_r = pcall(combat_step, hero, g_pack, nil, 0.5, g_rs and exit_goal or nil)
 					DC_COMBAT.careful = g_prev
 					if not g_pc then log("greedy: combat error", tostring(g_r)) end
 					if g_pc and g_r then
-						run.greedy_hold = nil
+						run.greedy_hold, run.progress = nil, nil
 						return true
 					end
 				end
 				set_task("hunt", "greedy")
-				if g_ed > 600 then
+				local g_to = g_far and #g_pack == 0 and Vector(g_far.x, g_far.y, pos.z)
+				if g_to and stalled(pos, g_to, 4) then
+					spot.mark_bad_target(g_far.npc, t_now, 9)
+					run.progress, g_to = nil, nil
+				end
+				if g_to then
+					run.greedy_hold = nil
+					walk_to(g_to, false)
+				elseif g_ed > 600 then
 					run.greedy_hold = nil
 					walk_to(exit_goal + (pos - exit_goal):Normalized() * 450, false)
 				elseif not run.greedy_hold then
@@ -54835,13 +55869,20 @@ local function stage_step(hero)
 				end
 				return true
 			end
-			run.greedy_until, run.greedy_logged, run.greedy_hp, run.greedy_hold, run.greedy_seen = 0, nil, nil, nil, nil
-			log("greedy: done (" .. g_why .. "), entering exit")
+			run.greedy_logged, run.greedy_hp, run.greedy_hold, run.greedy_seen = nil, nil, nil, nil
+			if g_stay and bold then
+				local o = run.greedy_out or {n = 0}
+				run.greedy_out, o.away, o.at, o.n = o, true, t_now, o.n + 1
+			else
+				run.greedy_until = 0
+			end
+			log("greedy: done (" .. g_why .. "), " .. (g_stay and bold and "to the gate" or "entering exit"),
+				g_rs and string.format("roshan %.0f speed %.0f margin %.1f", roshan_dist or -1, NPC.GetMoveSpeed(roshan) or 0, g_margin) or "")
 		end
 		if not run.backstage_since and open then
 			run.backstage_since = t_now
 			run.bend, run.retry_bend, run.nav_stick, run.len_path, run.exit_jam = nil, nil, nil, nil, nil
-			run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.channel_wait, run.curtain_hold_t = nil, nil, nil, nil, nil, nil
+			run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.curtain_hold_t = nil, nil, nil, nil, nil
 			run.spot, run.mv, run.last_move, run.stuck_dirs = nil, nil, nil, nil
 			run.exit_push, run.exit_push_ban, run.skirt = nil, nil, nil
 			run.exit_route, run.progress, run.door_side_t = nil, nil, nil
@@ -54858,16 +55899,6 @@ local function stage_step(hero)
 		local rush_s = t_now - (run.backstage_since or t_now)
 		local dist_exit = (exit_goal - pos):Length2D()
 		route.roshan_at = roshan_live and t_now or nil
-		if not route.farm_done and (route.farm_at or (dist_exit <= 700 and roshan_live)) then
-			local enc_c = (run.encounter or ""):lower()
-			if open and not is_boss_room_now and not enc_c:find("^bonus_") and not enc_c:find("^sideshow_") and not enc_c:find("^minigame_")
-				and plates.exit_farm(hero, route, roshan, roshan_pos, t_now, fleft) then return true end
-			route.farm_done = true
-			if route.farm_at then
-				log("exit farm ended", string.format("%.1fs", t_now - route.farm_at))
-				run.swing, run.last_move = nil, nil
-			end
-		end
 		if run._dctx then plates.exit_dodge_ctx(run._dctx, hero, exit_goal, route, t_now) end
 		local hp = hp_frac(hero)
 		if PILOT.yielding(t_now) then return true end
@@ -55182,6 +56213,7 @@ local function stage_step(hero)
 	end
 	local hold, hold_exit, hold_left, hunt_reach, corridor_goal, anchor_pull, free_wave, retreat_hint, greedy_stay, early_exit, gate_filter
 	local exit_priority = want_exit or roshan_live
+	run.exit_pole = nil
 	local is_bonus_closed = (not open) and (run.encounter or ""):lower():find("^bonus_") ~= nil
 	local wave_exit
 	if ui.objectives:Get() and wants("Survive") and not wants("DefeatBoss") and not is_bonus_closed then
@@ -55224,14 +56256,13 @@ local function stage_step(hero)
 			local lead = (shared.memory_level and shared.memory_level("exit") or 0)
 			if lead > 0 and not (run.guard_zone or run.interaction or run.dialog or run.minigame or wants("StandOnPressurePlate")
 				or carrying_crystal(hero) or spot.escort_active(hero)) then buf = buf + 1.25 * lead else lead = 0 end
-			local calm = plates.exit_calm(hero, hp_now, in_danger)
-			local early = calm and 0 or 4
-			if calm then travel, buf = plates.exit_need(plen, d, speed, cw, lead) end
+			local calm = plates.exit_calm(hero, hp_now)
 			greedy_stay = greedy and not in_danger
 			early_exit = lead > 0 and not exit_priority and left >= travel + buf - 1.25 * lead
 			local committed = run.exit_commit_until and now() < run.exit_commit_until
-			local in_win = plates.exit_window(left + (greedy_stay and not committed and math.max(0, 10 - travel) or 0), travel, buf, calm)
-			free_wave = not exit_priority and not in_win
+			local in_win = plates.exit_window(left + (greedy_stay and not committed and math.max(0, 10 - travel) or 0), travel, buf)
+			free_wave = not exit_priority and (calm or not in_win)
+			if arena_held then free_wave = true end
 			if free_wave and hp_now < 0.49 and overwhelmed and left <= 42 and eff_d > 460 then
 				retreat_hint = bend or (corridor and waypoint(pos, hold)) or hold
 			end
@@ -55282,18 +56313,18 @@ local function stage_step(hero)
 				end
 			end
 			if run._is_sb and ui.fight:Get() and eff_d > 600 and not carrying_crystal(hero)
-				and ((not free_wave and (flood or left <= travel + buf + 4)) or (in_danger and (hp_now < 0.38 or overwhelmed)))
+				and ((not free_wave and (flood or left <= travel + buf + 4)) or (in_danger and not (calm and free_wave) and (hp_now < 0.38 or overwhelmed)))
 				and (cw >= 3 or (cw > 0 and hp_now < 0.48))
 				and plates.sb_exit_cover(hero, pos, bend or hold, t_fl) then
 				set_task("to_exit")
 				return true
 			end
 			local leaving = run.hold and run.hold.leaving
-			local follow_bend = bend and not free_wave and eff_d > (leaving and 430 or 600) and left <= travel + buf + (leaving and 10 or early)
+			local follow_bend = bend and not free_wave and eff_d > (leaving and 430 or 600) and left <= travel + buf + (leaving and 10 or 4)
 			if run.hold then run.hold.leaving = follow_bend or nil end
 			if bend and not follow_bend then run.hold.bend = nil end
 			if ui.fight:Get() and cw >= 4 and eff_d > 600
-				and ((not free_wave and (flood or left <= travel + buf + early)) or (retreat_hint and hp_now < 0.43))
+				and ((not free_wave and (flood or left <= travel + buf + 4)) or (retreat_hint and hp_now < 0.43))
 				and not (run.guard_zone or run.minigame or run.dialog or run.interaction or run.in_airlock
 					or fight.brawl or run.survive_boss or carrying_crystal(hero) or run.swing)
 				and t_fl >= (run.next_order or 0) then
@@ -55308,9 +56339,15 @@ local function stage_step(hero)
 			if follow_bend then
 				return plates.follow_exit_bend(bend, "to_exit", t_fl)
 			end
+			if hp_now < 0.44 and not free_wave and not carrying_crystal(hero) and not (run.guard_zone or run.minigame or run.dialog or run.interaction or run.in_airlock or run.survive_boss)
+				and plates.exit_weak(hero, pos, hold, units, eff_d, left - travel, hp_now, t_fl) then return true end
 			if not free_wave and not carrying_crystal(hero) and plates.exit_late(hero, pos, hold, units, eff_d, left, travel, hp_now, cw, t_fl) then return true end
-			gate_filter = not free_wave and not open and {hold = hold, left = left, speed = speed} or nil
-			units = plates.exit_targets(units, pos, gate_filter)
+			if calm and free_wave then
+				run.exit_pole = hold
+			elseif run.exit_hurt and not free_wave and not open then
+				gate_filter = {x = pos.x, y = pos.y, hold = hold, close = 260, reach = 560}
+			end
+			units = plates.exit_targets(units, gate_filter)
 			local escort_live = spot.escort_active(hero) ~= nil
 			if ui.optional:Get() and (carrying_crystal(hero) or escort_live) and optional_safe(hero) and optional_step(hero) then return true end
 			local opt_time_ok = not flood and left > travel + buf - 1.25 * lead + 8
@@ -55431,7 +56468,7 @@ local function stage_step(hero)
 		and not run.brawl_done and not side.brawl_done
 		and (run.brawl_state ~= nil and run.brawl_state.started == true and not run.brawl_state.done)
 	local push_goal = corridor_goal
-	if not is_brawl and not is_bonus_closed and not push_goal and ui.objectives:Get() and not wants("Survive") and not wants("DefeatBoss") then
+	if not is_brawl and not is_bonus_closed and not push_goal and not arena_held and ui.objectives:Get() and not wants("Survive") and not wants("DefeatBoss") then
 		push_goal = (open and run.arrow) or hint_spot(hero) or (not run.timed_stage and exit_spot(hero)) or nil
 	end
 	local enc_l = (run.encounter or ""):lower()
@@ -55502,7 +56539,7 @@ local function stage_step(hero)
 			end
 		end
 	end
-	if ui.fight:Get() and not spot.active and not exit_priority and not is_brawl and plates.mana_frac(hero) < 0.25 and #fight.enemies(hero, pos, 600) == 0 then
+	if ui.fight:Get() and not arena_held and not spot.active and not exit_priority and not is_brawl and plates.mana_frac(hero) < 0.25 and #fight.enemies(hero, pos, 600) == 0 then
 		local mdrop, minfo = nearest_pickup(hero, 600, {fast = true, safe_only = true, include_physical = true, mp_thresh = 0.9})
 		if mdrop and minfo and (minfo.kind == "mana" or (minfo.kind == "other" and not minfo.phys)) and plates.approach_pickup(hero, mdrop, minfo, 3.6) then return true end
 		local mcrate = nearest_npc(hero, function(name, n)
@@ -55541,15 +56578,15 @@ local function stage_step(hero)
 			end
 			raw_units = filtered
 		end
-		if is_boss_stage and live_boss and not is_brawl and not run.survive_boss
+		if is_boss_stage and live_boss and not is_brawl and not run.survive_boss and not arena_held
 			and ui.exp_tactics:Get() and spot.follow_cog(hero, live_boss, live_boss_inv, raw_units, pos, now()) then return true end
-		raw_units = plates.exit_targets(raw_units, pos, gate_filter)
+		raw_units = plates.exit_targets(raw_units, gate_filter)
 		local units, has_reach = spot.filter_reachable(pos, raw_units, now(), hero)
 		units = spot.phase_targets(units, now())
 		run.team_goal = nil
 		if free_wave and not (push_goal or is_boss_stage or is_brawl or open or run.minigame
-			or run.in_airlock or run.guard_zone or run.survive_boss or fight.lc_duel_live(hero, now()) or carrying_crystal(hero))
-			and wave_exit and wants("Survive") then
+			or run.in_airlock or arena_held or run.guard_zone or run.survive_boss or fight.lc_duel_live(hero, now()) or carrying_crystal(hero))
+			and wave_exit and wants("Survive") and not (run.exit_pole and (hold_left or 99) <= 40) then
 			run.team_goal = TEAM.regroup(hero, pos, wave_exit, hold_left, run.encounter, now())
 			if run.team_goal then
 				set_task("regroup")
@@ -55568,7 +56605,7 @@ local function stage_step(hero)
 		end
 		if #units > 0 and (has_reach or not is_boss_stage) then
 			run.combat_since = run.combat_since or now()
-			if not is_boss_stage and not is_brawl and not exit_priority and not spot.active
+			if not is_boss_stage and not is_brawl and not exit_priority and not arena_held and not spot.active
 				and plates.mana_frac(hero) < 0.25 and hp_frac(hero) >= 0.45 and not PILOT.yielding(now())
 				and #fight.enemies(hero, pos, 450) == 0 and plates.loot_low(hero, 420, 330) then
 				return true
@@ -55590,6 +56627,7 @@ local function stage_step(hero)
 		else
 			run.combat_since = nil
 		end
+		if arena_held and ext.arena_wait(hero, arena_held) then return true end
 	end
 	if exit_priority and not spot.active and (hold or run.survive_boss) then
 		if sustain(hero) then return true end
@@ -55713,6 +56751,7 @@ local function stage_step(hero)
 		local hunt_r = is_boss_stage and 16000 or (fresh_stage and 2400 or 9000)
 		local raw_far = fight.enemies(hero, pos, hunt_r)
 		local far, far_reach = spot.filter_reachable(pos, raw_far, t_now, hero)
+		far = plates.exit_targets(far, gate_filter)
 		local hp = Entity.GetHealth(hero) / math.max(1, Entity.GetMaxHealth(hero))
 		local prev_rm = fresh_stage and run.prev_room_pos or nil
 		local cur_exit = fresh_stage and exit_spot(hero) or nil
@@ -55778,6 +56817,7 @@ local function stage_step(hero)
 						end
 					end
 					local score = du + 500 * pack - ((is_boss_stage and u.big) and 550 or 0)
+						+ (run.exit_pole and 0.5 * fight.dist(run.exit_pole.x, run.exit_pole.y, u.x, u.y) or 0)
 					if score < best then target, target_pack, best = u, pack, score end
 				end
 			end
@@ -55913,7 +56953,7 @@ local function stage_step(hero)
 		end
 		if hold then
 			local greedy_hold = ui.fight:Get() and ui.fight_style and ui.fight_style:Get() == 2 and hp >= 0.44
-			local min_roam_t = greedy_hold and 1 or 10
+			local min_roam_t = free_wave and -4 or greedy_hold and 1 or 10
 			if (is_boss_enc or wants("DefeatBoss")) and #fight.enemies(hero, pos, 3400) == 0 then
 				local bmid2 = spot.arena_center(hero, pos)
 				if bmid2 and (bmid2 - pos):Length2D() > 300 then
@@ -55940,7 +56980,7 @@ local function stage_step(hero)
 						local roam = team_c or (peers[1] and peers[1].pos)
 						local mspd = math.max(220, NPC.GetMoveSpeed(hero) or 320)
 						local max_back = greedy_hold and 3000 or (hold_left - 9) * mspd * 0.62
-						if roam and (roam - pos):Length2D() > 520 and (roam - hold):Length2D() <= max_back then
+						if roam and plates.exit_ahead(gate_filter, roam.x, roam.y) and (roam - pos):Length2D() > 520 and (free_wave or (roam - hold):Length2D() <= max_back) then
 							set_task("hunt")
 							walk_to(roam)
 							return true
@@ -55954,7 +56994,7 @@ local function stage_step(hero)
 							local reach_h = math.min(hunt_reach or 2200, 2600)
 							for _, u in ipairs(fight.enemies(hero, pos, 2600)) do
 								local du = fight.dist(pos.x, pos.y, u.x, u.y)
-								if du < prey_d and fight.dist(u.x, u.y, hold.x, hold.y) <= reach_h then
+								if du < prey_d and plates.exit_ahead(gate_filter, u.x, u.y) and fight.dist(u.x, u.y, hold.x, hold.y) <= reach_h then
 									local up = Vector(u.x, u.y, pos.z)
 									if plates.path_ok(pos, up) then prey, prey_d = up, du end
 								end
@@ -55974,7 +57014,7 @@ local function stage_step(hero)
 					end
 				end
 			end
-			if free_wave then return plates.wave_search(hero, pos, wave_exit) end
+			if free_wave and not gate_filter then return plates.wave_search(hero, pos, wave_exit) end
 			local wait_pt = (open and hold_left and hold_left <= 6 and hold_exit) or hold
 			local tol = (hold_left and hold_left <= 8) and 130 or 200
 			if (hp >= 0.45 or (hold_left and hold_left <= 12)) and (wait_pt - pos):Length2D() > tol then
@@ -56312,7 +57352,7 @@ function ext.port_clock(t)
 	ext.port_t = t
 	if not last or t >= last - 1 then return end
 	ext.abyss_until, ext.abyss_probe = nil, nil
-	ext.kisses_stop_until, ext.kisses_next, ext.kisses_aim, ext.satanic_t, ext.jam_retry = nil, nil, nil, nil, nil
+	ext.kisses_stop_until, ext.kisses_next, ext.kisses_aim, ext.satanic_t = nil, nil, nil, nil
 	ext.arena, ext.arena_check = nil, nil
 	shared.ally_cyclone_until = nil
 	run.recent_dispatch, run.lane_watch, run.frontline = nil, nil, nil
@@ -56389,13 +57429,22 @@ function ext.kisses_stop(hero, t)
 	return true
 end
 
+function ext.kisses_watch(hero, t)
+	if run.kisses_at or not (NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses") or NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses_dc")) then return false end
+	if run.kisses_lost and t >= run.kisses_lost and t - run.kisses_lost < 1.5 then
+		run.kisses_at = t
+		return false
+	end
+	return true
+end
+
 function ext.kisses_step(hero, t, leaving)
 	if not run.kisses_at then return false end
 	local age = t - run.kisses_at
 	local active = NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses") or NPC.HasModifier(hero, "modifier_snapfire_mortimer_kisses_dc")
 	if not active then
 		if age >= 0 and age < 0.45 and not leaving then return true end
-		run.kisses_at, ext.kisses_aim, ext.kisses_next = nil, nil, nil
+		run.kisses_at, ext.kisses_aim, ext.kisses_next, run.kisses_lost = nil, nil, nil, t
 		return false
 	end
 	local pos = Entity.GetAbsOrigin(hero)
@@ -56499,36 +57548,6 @@ function ext.light_satanic(hero, pos, t, light)
 	return true
 end
 
-function ext.jam_breakout(hero, t, units, range, no_hit)
-	if not ui.fight:Get() or t < (ext.jam_retry or 0) then return false end
-	ext.jam_retry = t + 0.65
-	if ui.items:Get() then
-		for _, nm in ipairs({"item_phase_boots", "item_spider_legs"}) do
-			local it = NPC.GetItem(hero, nm, false)
-			if it and ext.in_main_slots(hero, it) and not NPC.HasModifier(hero, "modifier_" .. nm .. "_active")
-				and Ability.IsCastable(it, NPC.GetMana(hero)) and Ability.CastNoTarget(it, false, ext.enabled(), true, TAG) ~= false then
-				log("jam breakout", nm)
-				return false
-			end
-		end
-	end
-	if no_hit then return false end
-	local p = Entity.GetAbsOrigin(hero)
-	local reach = math.min(240, range)
-	local best, bhp
-	for _, u in ipairs(units) do
-		if u.npc and u.visible ~= false and not u.decoy and fight.dist(p.x, p.y, u.x, u.y) <= reach + (u.hull or 24)
-			and (not bhp or (u.hp or 0) < bhp) then
-			best, bhp = u, u.hp or 0
-		end
-	end
-	if best and ext.swing_order(hero, best.npc, t, attack_point(hero)) then
-		log("jam breakout", "make gap")
-		return true
-	end
-	return false
-end
-
 function ext.lc_arena(hero, t)
 	if ext.arena_check and t < ext.arena_check and t >= ext.arena_check - 0.12 then return ext.arena end
 	ext.arena_check = t + 0.12
@@ -56572,29 +57591,57 @@ function ext.arena_victim(arena, units, pos, range)
 	return best
 end
 
-function ext.formation_focus(hero, units, pos, hp, t, rush, range)
-	run.frontline, run.guard_zone = false, nil
+function ext.leave_time(hero, pos)
+	local exit = wants("Survive") and not plates.exit_calm(hero, fight.combat_health(hero, hp_frac(hero))) and exit_spot(hero)
+	return exit and plates.travel_time(hero, pos, exit) + 5 or nil
+end
+
+function ext.arena_held(hero, t)
 	local own = fight.lc_arena
+	t = t or now()
 	if own and (own.owner ~= hero or t >= (own.until_t or 0) or (own.started and t < own.started)
 		or (own.verify_at and t >= own.verify_at and own.ability and (Ability.GetCooldown(own.ability) or 0) <= 0
 			and not NPC.HasModifier(hero, "modifier_legion_commander_gladiators_unite"))) then
 		fight.lc_arena, own = nil, nil
 	end
+	if not own or fight.brawl or spot.active or run.in_airlock or run.survive_boss
+		or backstage_open() or (run.encounter or ""):find("^bonus_") then return nil end
+	local pos = Entity.GetAbsOrigin(hero)
+	if fight.dist(pos.x, pos.y, own.x, own.y) > own.r + 620 or fight.combat_health(hero, hp_frac(hero)) < 0.30
+		or plates.find_roshan(hero) then return nil end
+	local left = phase_left()
+	if left and left > 0 and left < (ext.leave_time(hero, pos) or 3) then own.leaving = true end
+	return not own.leaving and own or nil
+end
+
+function ext.arena_wait(hero, ring)
+	local t, pos = now(), Entity.GetAbsOrigin(hero)
+	if shared.dc_spotlight_active or shared.dc_dodger_pending or t < (shared.dodge_until or 0)
+		or spot.point_hazard(pos.x, pos.y, t) >= 0.8 then return false end
+	if sustain(hero) then return true end
+	if fight.dist(pos.x, pos.y, ring.x, ring.y) > ring.r - 115 then
+		set_task("approach", "legion_arena")
+		walk_to(Vector(ring.x, ring.y, pos.z), false)
+	else
+		if NPC.IsRunning(hero) then order(ORDER.DOTA_UNIT_ORDER_HOLD_POSITION) end
+		set_task("hold", "legion_arena")
+	end
+	return true
+end
+
+function ext.formation_focus(hero, units, pos, hp, t, rush, range)
+	run.frontline, run.guard_zone = false, nil
+	local held = ext.arena_held(hero, t)
+	local own = fight.lc_arena
 	if rush or hp < (own and 0.30 or 0.40) or fight.brawl or spot.active or run.in_airlock
 		or backstage_open() or (run.encounter or ""):find("^bonus_") then return nil end
 	local left = phase_left()
 	if left and left > 0 and left < (own and 3 or 8) then return nil end
-	if own and fight.dist(pos.x, pos.y, own.x, own.y) <= own.r + 620 then
-		run.frontline = true
-		local victim = ext.arena_victim(own, units, pos, range)
-		if not victim then
-			for _, u in ipairs(units) do
-				if spot.cog_first(u) and u.visible ~= false and not u.decoy and u.npc and (u.hp or 0) > 1 and fight.boss_available(u) then return u end
-			end
-		end
-		run.guard_zone = own
-		return victim
+	if held then
+		run.frontline, run.guard_zone = true, held
+		return ext.arena_victim(held, units, pos, range)
 	end
+	if own and fight.dist(pos.x, pos.y, own.x, own.y) <= own.r + 620 then return nil end
 	if not (ui.arena_tactics and ui.arena_tactics:Get()) then return nil end
 	run.frontline = run.frontline or ext.FRONTLINE[(hero_key(hero):gsub("_dc$", ""))] == true
 	local arena = ext.lc_arena(hero, t)
@@ -57141,7 +58188,7 @@ function ext.void_phase_tick(hero, t)
 		or shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or PILOT.yielding(t)
 		or (ext.foreign_t and ext.foreign_t >= plan.cast and ext.foreign_t <= t)
 		or (ext.reason == "manual" and ext.last_trigger and ext.last_trigger >= plan.cast and ext.last_trigger <= t)
-		or hp_frac(hero) < 0.72 then
+		or (not plan.flee and hp_frac(hero) < 0.72) then
 		fight.void_phase = nil
 		return false
 	end
@@ -57153,6 +58200,12 @@ function ext.void_phase_tick(hero, t)
 	if not plan.start and t - plan.cast > 0.55 then fight.void_phase = nil return false end
 	plan.start = plan.start or t
 	local waiting = t < (run.next_order or 0)
+	if plan.flee and not plan.sample and plan.phase - (t - plan.start) <= 0.45 then
+		plan.mobs = {}
+		for _, u in ipairs(fight.enemies(hero, plan.pos, plan.ring + plan.radius + 650)) do
+			if u.npc and not (u.decoy or u.attack_only) then plan.mobs[#plan.mobs + 1] = {npc = u.npc} end
+		end
+	end
 	local x, y = fight.void_portal(plan, t, function(px, py, z)
 		local dest = Vector(px, py, z)
 		return not plates.tree_blocked_pt(px, py, 60) and spot.point_hazard(px, py) <= 0
@@ -57468,6 +58521,7 @@ local function selfplay_on_update_body()
 		if not yld and ui.fight:Get() and not run.in_airlock and not run.dialog then
 			ext.abyss_step(hero, t, false)
 		end
+		if run._is_snapfire and ext.kisses_watch(hero, t) then return end
 		if run._is_snapfire and run.kisses_at and ext.kisses_step(hero, t, run.in_airlock or backstage_open() or not ui.fight:Get()) then return end
 		if not yld and ui.fight:Get() and not run.in_airlock and not run.dialog then
 			if fight.hw_charge(hero, t, TAG, spell_user_enabled, shared.danger_at) then return end
@@ -57644,7 +58698,7 @@ local function selfplay_on_update_body()
 	end
 	if ext.book_pending(hero, t) or t < run.next_order then return end
 	local xr = Entity.IsAlive(hero) and ext.reason ~= "manual" and t >= (shared.cog_until or 0)
-		and t >= (run.greedy_until or 0)
+		and (t >= (run.greedy_until or 0) or (run.greedy_out ~= nil and run.greedy_out.away == true))
 		and (run.backstage_since ~= nil or run.backstage_open or run.arrow ~= nil) and backstage_open()
 		and hp_frac(hero) > 0.34
 	if xr then
@@ -57763,7 +58817,7 @@ local function selfplay_on_update_body()
 			run.wd = {pos = hpos, since = t, nudged = 0, stage = run.stage_start_at}
 		elseif t - wd.since > 6.5 and t - (wd.last_reset or 0) > 6.0 then
 			wd.last_reset = t
-			run.nav_stick, run.path_estimate, run.walk_detour = nil, nil, nil
+			run.nav_stick, run.walk_detour = nil, nil
 			run.len_path = nil
 			wd.nudged = (wd.nudged or 0) + 1
 			ext.clear_dodge()
@@ -58270,7 +59324,7 @@ function selfplay.OnGameEnd()
 	run.curtain_hold_t, run.greedy_until = nil, nil
 	run.cog_hit_next, run.cog_hit_log, run.cog_since, run.cog_pos, run.cog_release_until = nil, nil, nil, nil, nil
 	run.crystal_click_t, run.crystal_yield_until, run.had_crystal_at = nil, nil, nil
-	run.channel_wait, run.skirt, run.finale_commit_until = nil, nil, nil
+	run.skirt, run.finale_commit_until = nil, nil
 	run.route_grid, run.route_deadline = nil, nil
 	run.exit_push, run.exit_push_ban, run.combat_since = nil, nil, nil
 	run.globe_was, run.globe_from, run.globe_at, run.j_exit_path = nil, nil, nil, nil
@@ -58278,7 +59332,7 @@ function selfplay.OnGameEnd()
 	run.support_next, run.cm_cycle, run.lane_watch, run.exit_side, run.peel, run.revive_target = nil, nil, nil, nil, nil, nil
 	run.shop_premature, run.shop_retry_used, run.chest_detour, run.chest_loot_until, side.uni_watch = nil, nil, nil, nil, nil
 	run.boss_pickup_cd, run.opt_open_since, run.curtain_opened_at, run.chest_site, run.chest_opened, run.bex_check_at = nil, nil, nil, nil, nil, nil
-	run.airlock_clock_seen, run.airlock_open_at, run.shop_timeout_at, run.talk_retries, run.opt_yield_until = nil, nil, nil, nil, nil
+	run.airlock_clock_seen, run.shop_timeout_at, run.talk_retries, run.opt_yield_until = nil, nil, nil, nil
 	run.outposts_cleared, run.outpost_room, run.obj_done = nil, nil, nil
 	ext.abyss_until, ext.abyss_probe, ext.kisses_stop_until, ext.kisses_next, ext.kisses_aim = nil, nil, nil, nil, nil
 	run.kisses_at, run.snap_shred_t, run.book_watch, fight.summon_focus = nil, nil, nil, nil
@@ -58339,11 +59393,11 @@ local TEXT = {
 		unlock_tip = "Spends 100 Cogs per hero, cannot be refunded.\nOnly for 5+: when no free unlocked ticked hero without a Diff 5+ win is left, unlocks the next locked ticked one.\nWorks only in the 5+ pick modes and never for unticked heroes.\nAll in list: unlocks the locked ticked heroes from top to bottom.",
 		priority = "Pick Mode", priority_modes = {"List Order", "Diff 5+ Heroes", "Role-Balanced (Party)", "Rotate Checked", "Souvenirs", "Relics", "Souvenirs + Relics", "5+ List + Auto"},
 		order_modes = {"List Order", "Diff 5+ From List", "Role-Balanced (Party)", "Rotate Checked", "Diff 5+ Any Hero", "For Farm Goals"},
-		priority_tip = "List Order: ticked heroes from top to bottom.\nDiff 5+ From List: ticked heroes without a Difficulty 5+ win go first. If none is free 15 s into hero selection, a cleared ticked hero is picked so the queue does not stall.\nRole-Balanced: ticked heroes ranked by the role your team lacks.\nRotate Checked: shuffles ticked heroes and avoids the last pick.\nFor Farm Goals: heroes that still miss what is turned on in Goals → Achievements. With souvenirs only, every unlocked hero counts and ticks are ignored.\nDiff 5+ Any Hero: ticked heroes first, then any free unlocked hero without a 5+ win. If none is free after 15 s, a cleared hero is picked.",
+		priority_tip = "List Order: ticked heroes from top to bottom.\nDiff 5+ From List: ticked heroes without a Difficulty 5+ win go first. If none is free 15 s into hero selection, a cleared ticked hero is picked so the queue does not stall.\nRole-Balanced: ticked heroes ranked by the role your team lacks.\nRotate Checked: shuffles ticked heroes and avoids the last pick.\nFor Farm Goals: heroes that still miss what is turned on in Lobby → Achievements. With souvenirs only, every unlocked hero counts and ticks are ignored.\nDiff 5+ Any Hero: ticked heroes first, then any free unlocked hero without a 5+ win. If none is free after 15 s, a cleared hero is picked.",
 		pick_delay = "Pick Delay", pick_delay_tip = "Waits this long after hero selection opens before the first pick.",
 		slot_stagger = "Party Slot Stagger", slot_stagger_tip = "Extra delay per team slot so teammates do not race for the same hero.",
 		pick_retry = "Retry Delay", pick_retry_tip = "Time to wait for a pick to register before trying the next hero.",
-		farm = "Farm Scarce Tickets", farm_tip = "Ranks heroes by their event ticket count, fewest first. Ties keep the current order. Purchases still need their own switches.",
+		farm = "Farm Scarce Tickets", farm_tip = "Ranks heroes by their event ticket count, fewest first. Ties keep the current order. Rotate Checked ranks only heroes not played this round. Purchases still need their own switches.",
 		pool = {
 			d5_wait = "5+ · waiting for clears and available heroes",
 			d5_nodata = "5+ · no progress data, pick manually",
@@ -58379,11 +59433,11 @@ local TEXT = {
 		unlock_tip = "Тратит 100 шестерёнок на героя, не возвращаются.\nТолько для 5+: если свободных открытых отмеченных героев без победы на 5+ не осталось, открывает следующего закрытого отмеченного.\nРаботает только в режимах 5+ и никогда для неотмеченных героев.\nВсе по списку: открывает закрытых отмеченных героев сверху вниз.",
 		priority = "Порядок выбора", priority_modes = {"По списку", "Герои 5+ (ачивка)", "Ролевой (пати)", "Ротация из списка", "Сувениры", "Реликвии", "Сувениры + реликвии", "5+ Список + авто"},
 		order_modes = {"По списку", "Герои 5+ из списка", "Ролевой (пати)", "Ротация из списка", "Герои 5+ любые", "Под цели фарма"},
-		priority_tip = "По списку: отмеченные герои сверху вниз.\nГерои 5+ из списка: сначала отмеченные герои без победы на 5+. Если через 15 с выбора свободных таких нет, берётся пройденный отмеченный, чтобы не стоять в лобби.\nРолевой: отмеченные герои по роли, которой не хватает команде.\nРотация: перемешивает отмеченных и не берёт прошлого героя.\nПод цели фарма: герои, которым не хватает того, что включено в «Цели → Ачивки». Если включены только сувениры, берутся все открытые герои, отметки не нужны.\nГерои 5+ любые: сначала отмеченные, затем любой свободный открытый герой без победы 5+. Если через 15 с таких нет, берётся пройденный.",
+		priority_tip = "По списку: отмеченные герои сверху вниз.\nГерои 5+ из списка: сначала отмеченные герои без победы на 5+. Если через 15 с выбора свободных таких нет, берётся пройденный отмеченный, чтобы не стоять в лобби.\nРолевой: отмеченные герои по роли, которой не хватает команде.\nРотация: перемешивает отмеченных и не берёт прошлого героя.\nПод цели фарма: герои, которым не хватает того, что включено в «Лобби → Ачивки». Если включены только сувениры, берутся все открытые герои, отметки не нужны.\nГерои 5+ любые: сначала отмеченные, затем любой свободный открытый герой без победы 5+. Если через 15 с таких нет, берётся пройденный.",
 		pick_delay = "Задержка пика", pick_delay_tip = "Ждёт столько после начала выбора героев перед первым пиком.",
 		slot_stagger = "Сдвиг по слоту", slot_stagger_tip = "Доп. задержка на каждый слот команды, чтобы союзники не брали одного героя.",
 		pick_retry = "Повтор пика", pick_retry_tip = "Сколько ждать подтверждения пика перед следующим героем.",
-		farm = "Фармить дефицитные билеты", farm_tip = "Учитывает сумму билетов героя при выборе и открытии: меньше билетов — раньше. При равенстве порядок сохраняется. Покупки включаются отдельно.",
+		farm = "Фармить дефицитные билеты", farm_tip = "Учитывает сумму билетов героя при выборе и открытии: меньше билетов — раньше. При равенстве порядок сохраняется. В режиме чередования — только среди ещё не сыгранных в этом круге. Покупки включаются отдельно.",
 		pool = {
 			d5_wait = "5+ · жду данные о победах и доступных героях",
 			d5_nodata = "5+ · нет данных о победах, выберите вручную",
@@ -58494,6 +59548,7 @@ ui.unlock:ForceLocalization(S.unlock)
 ui.unlock:ToolTip(__tipwrap(S.unlock_tip))
 ui.apply_now = upgrade_group:Find("Apply Now") or upgrade_group:Button("Apply Now", function() end)
 ui.apply_now:ForceLocalization(S.apply_now)
+PAGES.brief({{ui.farm, false}, {ui.buy_points, false}, {ui.apply_now}})
 
 local warn_shown
 local function sync_priority()
@@ -58617,39 +59672,7 @@ local ORDER = {
 	"bex", "dawnbreaker",
 }
 
-local COLLECTION_SOUVENIRS = {
-	arc_warden = {"flux_repulsor", "double_bubble", "blastfire_wraith", "attunement_core"},
-	axe = {"raging_rotor", "red_mist_war_drum", "executioners_whetstone", "bloody_stew"},
-	bex = {"bloated_bilesac", "fertile_wraps", "curse_whistle", "engorgers_orb"},
-	crystal_maiden = {"frosty_locket", "miniature_igloo", "chilling_cane", "arctic_coat"},
-	dark_seer = {"damathryx_belt", "quantum_knuckles", "ishkafels_kaleidoscope", "pocket_mirror"},
-	dawnbreaker = {"gleaming_hammer", "sunward_armor", "pulsar_explosion", "solar_battery"},
-	dazzle = {"dezun_charm", "gravediggers_cloak", "hexbloom_orchid", "nothl_sigil"},
-	gyrocopter = {"rocket_rig", "aviators_radio", "napalm_array", "wingmans_badge"},
-	hoodwink = {"seed_repeater", "bandits_net", "conifer_caltrops", "squirrel_scope"},
-	invoker = {"frostbound_compass", "resounding_gong", "emberfall_gauntlets", "meteoric_lodestone", "solar_mirror"},
-	keeper_of_the_light = {"celestial_saddle", "sanctified_shroud", "prayer_beads", "wizards_staff"},
-	kez = {"adepts_talon", "kraws_old_faithful", "resonant_uchigatana", "shadowhawks_charm"},
-	kunkka = {"sea_legs", "captains_wheel", "claddish_cutlass", "tiny_boat"},
-	largo = {"bottomless_gullet", "frogling_flippers", "swan_song_score", "stomping_metronome"},
-	legion_commander = {"pyrebrand", "bronze_legion_emblem", "stonehall_gauntlet", "commanders_warhorn"},
-	lina = {"dancing_dragon", "brightest_core", "smoldering_soul", "splintered_bolt"},
-	marci = {"porters_gauntlets", "springstep_boots", "royal_escort_sash", "tempest_wraps"},
-	mars = {"boomstick", "total_rebuke", "legion_standard", "colosseum"},
-	mirana = {"starcallers_sight", "moonlit_fletching", "moonstrider_saddle", "sunburst_quiver"},
-	muerta = {"revenant_charm", "deadeye_flintlocks", "restless_round", "veilwalkers_shroud"},
-	oracle = {"wheel_of_fortune", "fatespinners_threads", "pyromancers_flint", "false_prophets_manuscripts"},
-	shredder = {"warped_saw", "barbed_plate", "whirlwind_rig", "lifeline_chain"},
-	snapfire = {"spread_shooter", "sugarsnaps", "autocannon", "dragon_shells"},
-	sniper = {"drum_magazine", "sawed_off_barrel", "training_scope", "flak_bombs"},
-	spirit_breaker = {"frenzied_whistle", "imperators_regalia", "heavy_dice", "planeshifting_gauntlets"},
-	techies = {"medic_spring", "spare_coil", "cluster_charge", "bombastic_ordnance"},
-	troll_warlord = {"trick_hatchets", "berserkers_kit", "rage_band", "hypnotic_salts"},
-	ursa = {"rampage_paws", "bear_scouts_sash", "dirty_claws", "sharp_shredders"},
-	venomancer = {"miasma_fang", "serpent_locket", "nesting_urn", "spiteblood_gland"},
-	void_spirit = {"dimensional_blade", "rift_aid_kit", "reverberating_gloves", "aether_echoes"},
-	windrunner = {"sunbreeze_twine", "behemoths_sinew", "bladed_fletchettes", "scattering_prism"},
-}
+local COLLECTION_SOUVENIRS = __require("assets.dc_souvenirs")
 
 local RELIC_FITS = {
 	item_dc_apex = {axe = true, legion_commander = true, gyrocopter = true, ursa = true, invoker = true},
@@ -58930,13 +59953,17 @@ local function ticket_rank(list)
 	local counts = tickets.counts
 	if not (ui.farm:Get() and ui.auto_pick:Get() and rewards and counts and tickets.account == gc.account
 		and tickets.world == TICKET_WORLD[gc.season]) then return list end
-	local d5 = diff5_active()
+	local d5, latest, played = diff5_active(), nil, {}
+	if pick_mode() == 3 then
+		latest = (ACH.collection_recent or {})[1]
+		for _, hero in ipairs(ACH.rotation_round or ACH.collection_recent or {}) do played[hero] = 1 end
+	end
 	local scored = {}
 	for i, hero in ipairs(list) do
 		local ids = rewards[hero]
 		local total = ids and 0 or math.huge
 		for _, id in ipairs(ids or {}) do total = total + (counts[id] or 0) end
-		scored[i] = {hero = hero, total = total, index = i, done = d5 and ACH.has_diff5(hero) and 1 or 0}
+		scored[i] = {hero = hero, total = total, index = i, done = hero == latest and 2 or played[hero] or d5 and ACH.has_diff5(hero) and 1 or 0}
 	end
 	table.sort(scored, function(a, b)
 		if a.done ~= b.done then return a.done < b.done end
@@ -58973,6 +60000,14 @@ local function remember_selection(hero)
 	local mode = pick_mode()
 	local recent = ACH.collection_recent or {}
 	if mode < 3 or mode > 6 or recent[1] == hero then return end
+	if mode == 3 then
+		local round, again = {hero}, false
+		for _, h in ipairs(ACH.rotation_round or recent) do
+			again = again or h == hero
+			round[#round + 1] = h
+		end
+		ACH.rotation_round = again and {hero} or round
+	end
 	local fresh = {hero}
 	for _, h in ipairs(recent) do
 		if h ~= hero and HEROES[h] and #fresh < 31 then fresh[#fresh + 1] = h end
@@ -59041,6 +60076,27 @@ local function selected_hero_id()
 	return (ok and td and td.selected_hero_id) or 0
 end
 
+local function rotated_order(order)
+	local signature = table.concat(order, ",") .. "|" .. table.concat(ACH.collection_recent or {}, ",")
+	if pick.rot_order and pick.rot_signature == signature then return pick.rot_order end
+	pick.rot_signature = signature
+	local fresh, ages, rank = {}, {}, {}
+	for i, nm in ipairs(ACH.collection_recent or {}) do ages[nm] = i end
+	for i, nm in ipairs(order) do fresh[i] = nm end
+	for i = #fresh, 2, -1 do
+		local j = math.random(1, i)
+		fresh[i], fresh[j] = fresh[j], fresh[i]
+	end
+	for i, nm in ipairs(fresh) do rank[nm] = i end
+	table.sort(fresh, function(a, b)
+		local x, y = ages[a] or 32, ages[b] or 32
+		if x ~= y then return x > y end
+		return rank[a] < rank[b]
+	end)
+	pick.rot_order = fresh
+	return fresh
+end
+
 local function chosen_hero()
 	local sid = selected_hero_id()
 	if sid > 0 then
@@ -59049,7 +60105,9 @@ local function chosen_hero()
 		end
 	end
 	if pick.current then return pick.current end
-	local o = ranked((hero_order()))
+	local o = hero_order()
+	if pick_mode() == 3 and #o >= 2 then o = rotated_order(o) end
+	o = ranked(o)
 	for _, name in ipairs(o) do
 		if is_unlocked(name) then return name end
 	end
@@ -59387,27 +60445,6 @@ local function my_slot_index()
 		if pids[i] == my_pid then return i, #pids end
 	end
 	return 1, math.max(1, #pids)
-end
-
-local function rotated_order(order)
-	local signature = table.concat(order, ",")
-	if pick.rot_order and pick.rot_signature == signature then return pick.rot_order end
-	pick.rot_signature = signature
-	local fresh, ages, rank = {}, {}, {}
-	for i, nm in ipairs(ACH.collection_recent or {}) do ages[nm] = i end
-	for i, nm in ipairs(order) do fresh[i] = nm end
-	for i = #fresh, 2, -1 do
-		local j = math.random(1, i)
-		fresh[i], fresh[j] = fresh[j], fresh[i]
-	end
-	for i, nm in ipairs(fresh) do rank[nm] = i end
-	table.sort(fresh, function(a, b)
-		local x, y = ages[a] or 32, ages[b] or 32
-		if x ~= y then return x > y end
-		return rank[a] < rank[b]
-	end)
-	pick.rot_order = fresh
-	return fresh
 end
 
 local function role_ranked_order(order, picked_names)
@@ -59825,7 +60862,7 @@ function autoplay.OnFrame()
 	if selecting and not was_selecting then
 		gc.known, gc.saved, gc.pending = false, false, nil
 		pick.tried, pick.current, pick.since, pick.done, pick.ready_sent, pick.ready_at, pick.ready_tries = {}, nil, 0, false, false, 0, 0
-		pick.select_started, pick.rot_order, pick.last_order = t, nil, nil
+		pick.select_started, pick.last_order = t, nil
 		tickets.account = nil
 		pool_status(nil)
 		local m = pick_mode()
@@ -59944,7 +60981,7 @@ ui.beats:ForceLocalization(S.beats)
 ui.abilities = menu:Find("Combo Abilities") or menu:MultiSelect("Combo Abilities", {}, true)
 ui.abilities:ForceLocalization(S.abilities)
 ui.abilities:ToolTip(__tipwrap(S.abilities_tip))
-ui.abilities:Visible(#ui.abilities:List() > 0)
+PAGES.show(ui.abilities, #ui.abilities:List() > 0)
 
 local item_list = {}
 for _, name in ipairs(fight.COMBO_ITEMS) do
@@ -59958,6 +60995,7 @@ do
 end
 ui.items:ForceLocalization(S.items)
 ui.items:ToolTip(__tipwrap(S.items_tip))
+PAGES.brief({{ui.beats, false}})
 
 local shown = ""
 
@@ -59979,7 +61017,7 @@ local function refresh_abilities(hero)
 	local list = {}
 	for _, name in ipairs(names) do list[#list + 1] = {name, fight.spell_icon_path(name), spell_allowed(name)} end
 	ui.abilities:Update(list, true)
-	ui.abilities:Visible(#list > 0)
+	PAGES.show(ui.abilities, #list > 0)
 end
 
 ui.abilities:SetCallback(function(this)
@@ -60215,6 +61253,7 @@ do
 	ui.finish:ToolTip(__tipwrap(S.finish_tip))
 	ui.finish:Set("sniper", saved:Get())
 	ui.finish:SetCallback(function() saved:Set(ui.finish:Get("sniper")) end)
+	PAGES.brief({{ui.finish, function(key) return key == "sniper" end}}, captains)
 end
 
 local TAG = "dc_sniper"
@@ -60458,7 +61497,7 @@ do
 	do
 		local function sync_lives_vis()
 			local show_boss = not (ui.max_lives and ui.max_lives:Get() == true)
-			if ui.boss_lives and ui.boss_lives.Visible then pcall(ui.boss_lives.Visible, ui.boss_lives, show_boss) end
+			PAGES.show(ui.boss_lives, show_boss)
 		end
 		ui.max_lives:SetCallback(sync_lives_vis)
 		sync_lives_vis()
@@ -60533,6 +61572,7 @@ do
 	ui.custom_guide:ToolTip(__tipwrap(S.guide_custom_tip))
 	PAGES.reveal(ui.shop_mode, {ui.next_boss}, function(w) return w:Get() >= 2 end)
 	PAGES.reveal(ui.shop_mode, {ui.survivability}, function(w) return w:Get() ~= 3 end)
+	PAGES.brief({{ui.refresh_stats}, {ui.custom_guide, false}, {ui.auto_pin, true}, {ui.protect, true}, {ui.build_history, false}})
 
 	local dbg_menu = PAGES.group(PAGES.shop, "Shop Debug")
 	dbg_menu:ForceLocalization(language_code == "ru" and "Отладка" or "Debug")
@@ -60548,6 +61588,7 @@ do
 		ui.local_cheats:ForceLocalization(ru and "Читы для локального теста" or "Local test cheats")
 		ui.local_cheats:ToolTip(__tipwrap(ru and "sv_cheats, god mode, host_timescale 3. Только в своём лобби. Выключение возвращает timescale 1" or "sv_cheats, god mode, host_timescale 3. Own lobby only. Off restores timescale 1"))
 	end
+	PAGES.brief({{ui.profile, false}, {ui.plan_panel, false}, {ui.local_cheats, false}}, dbg_menu)
 end
 
 local font = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600)
@@ -66799,39 +67840,7 @@ local function card_option(offer, prof, v, init_state)
 	return offer
 end
 
-B.COLLECTION_SOUV = {
-	arc_warden = {"flux_repulsor", "double_bubble", "blastfire_wraith", "attunement_core"},
-	axe = {"raging_rotor", "red_mist_war_drum", "executioners_whetstone", "bloody_stew"},
-	bex = {"bloated_bilesac", "fertile_wraps", "curse_whistle", "engorgers_orb"},
-	crystal_maiden = {"frosty_locket", "miniature_igloo", "chilling_cane", "arctic_coat"},
-	dark_seer = {"damathryx_belt", "quantum_knuckles", "ishkafels_kaleidoscope", "pocket_mirror"},
-	dawnbreaker = {"gleaming_hammer", "sunward_armor", "pulsar_explosion", "solar_battery"},
-	dazzle = {"dezun_charm", "gravediggers_cloak", "hexbloom_orchid", "nothl_sigil"},
-	gyrocopter = {"rocket_rig", "aviators_radio", "napalm_array", "wingmans_badge"},
-	hoodwink = {"seed_repeater", "bandits_net", "conifer_caltrops", "squirrel_scope"},
-	invoker = {"frostbound_compass", "resounding_gong", "emberfall_gauntlets", "meteoric_lodestone", "solar_mirror"},
-	keeper_of_the_light = {"celestial_saddle", "sanctified_shroud", "prayer_beads", "wizards_staff"},
-	kez = {"adepts_talon", "kraws_old_faithful", "resonant_uchigatana", "shadowhawks_charm"},
-	kunkka = {"sea_legs", "captains_wheel", "claddish_cutlass", "tiny_boat"},
-	largo = {"bottomless_gullet", "frogling_flippers", "swan_song_score", "stomping_metronome"},
-	legion_commander = {"pyrebrand", "bronze_legion_emblem", "stonehall_gauntlet", "commanders_warhorn"},
-	lina = {"dancing_dragon", "brightest_core", "smoldering_soul", "splintered_bolt"},
-	marci = {"porters_gauntlets", "springstep_boots", "royal_escort_sash", "tempest_wraps"},
-	mars = {"boomstick", "total_rebuke", "legion_standard", "colosseum"},
-	mirana = {"starcallers_sight", "moonlit_fletching", "moonstrider_saddle", "sunburst_quiver"},
-	muerta = {"revenant_charm", "deadeye_flintlocks", "restless_round", "veilwalkers_shroud"},
-	oracle = {"wheel_of_fortune", "fatespinners_threads", "pyromancers_flint", "false_prophets_manuscripts"},
-	shredder = {"warped_saw", "barbed_plate", "whirlwind_rig", "lifeline_chain"},
-	snapfire = {"spread_shooter", "sugarsnaps", "autocannon", "dragon_shells"},
-	sniper = {"drum_magazine", "sawed_off_barrel", "training_scope", "flak_bombs"},
-	spirit_breaker = {"frenzied_whistle", "imperators_regalia", "heavy_dice", "planeshifting_gauntlets"},
-	techies = {"medic_spring", "spare_coil", "cluster_charge", "bombastic_ordnance"},
-	troll_warlord = {"trick_hatchets", "berserkers_kit", "rage_band", "hypnotic_salts"},
-	ursa = {"rampage_paws", "bear_scouts_sash", "dirty_claws", "sharp_shredders"},
-	venomancer = {"miasma_fang", "serpent_locket", "nesting_urn", "spiteblood_gland"},
-	void_spirit = {"dimensional_blade", "rift_aid_kit", "reverberating_gloves", "aether_echoes"},
-	windrunner = {"sunbreeze_twine", "behemoths_sinew", "bladed_fletchettes", "scattering_prism"},
-}
+B.COLLECTION_SOUV = __require("assets.dc_souvenirs")
 B.SOUV_RANGED = {side_gunner = true, admirals_cutlass = false, nishai_totem = false, dark_rift_scythe = false}
 B.SOUV_CONFLICT = {berserkers_blood = "gorgons_gem", gorgons_gem = "berserkers_blood"}
 B.SOUV_DISABLED = {unicycle = true, monkeys_paw = true, riftshadow_crystal = true}
@@ -69876,8 +70885,11 @@ local function read_grid(force)
 	local rows = grid:FindChildTraverse("InventoryGrid")
 	if not rows or rows:GetChildCount() == 0 then return nil end
 	local cells, slot = {}, 0
-	local fs_hero = B.filled_socks and Heroes.GetLocal()
-	local fs_now = os.clock()
+	local fs_hero = Heroes.GetLocal()
+	local fs_now, filled = os.clock(), B.filled_socks or {}
+	local names, _, _, taken = B.AUG.read_affix_manager(B.game_mode())
+	local memory, held, free = B.sock_memory or {}, {}, false
+	local roomy = fs_now >= (B.no_fit_until or 0)
 	for r = 0, rows:GetChildCount() - 1 do
 		local row = rows:GetChild(r)
 		for c = 0, row and row:GetChildCount() - 1 or -1 do
@@ -69885,7 +70897,7 @@ local function read_grid(force)
 			if cell then
 				local entry = {slot = slot, rect = bounds(cell), sockets = {}}
 				local fs_item = fs_hero and slot <= 8 and NPC.GetItemByIndex(fs_hero, slot)
-				local fs_key = fs_item and Entities.Contains(fs_item) and (Entity.GetIndex(fs_item) .. ":") or nil
+				local fs_id = fs_item and Entities.Contains(fs_item) and Entity.GetIndex(fs_item) or nil
 				local holder = cell:FindChildTraverse("CellSockets")
 				for s = 0, holder and holder:GetChildCount() - 1 or -1 do
 					local gear = holder:GetChild(s)
@@ -69906,13 +70918,37 @@ local function read_grid(force)
 								sock.ability = src and src:match("spellicons/([%w_]+)%.png")
 							end
 						end)
-						if sock.empty and fs_key and fs_now < (B.filled_socks[fs_key .. s] or 0) and not grid_open() then sock.empty = false end
+						local key = fs_id and (fs_id .. ":" .. s)
+						local kept = key and memory[key]
+						for i = 0, kept and kept.affix and 14 or -1 do
+							if NPC.GetItemByIndex(fs_hero, i) == kept.affix then memory[key], kept = nil, nil break end
+						end
+						if kept and kept.item ~= fs_item then memory[key], kept = nil, nil end
+						if sock.empty and fs_id then
+							if taken[fs_id] and taken[fs_id][s] then
+								sock.empty, sock.ability = false, sock.ability or names[fs_id][s]
+							elseif kept then
+								sock.empty, sock.held, held[key] = false, true, sock
+							elseif fs_now < (filled[fs_id .. ":" .. s] or 0) and not grid_open() then
+								sock.empty = false
+							end
+						end
+						free = free or (roomy and fs_id and sock.empty and slot <= 5 and B.socket_host(Ability.GetName(fs_item)))
 						entry.sockets[#entry.sockets + 1] = sock
 					end
 				end
 				cells[#cells + 1] = entry
 				slot = slot + 1
 			end
+		end
+	end
+	for key, kept in pairs(memory) do
+		local sock = not free and held[key]
+		kept.since = sock and (kept.since or fs_now) or nil
+		if sock and fs_now - kept.since >= 60 and (grid_open() or fs_now >= (filled[key] or 0)) then
+			memory[key], sock.empty, sock.held, B.sockets_full_sig = nil, true, nil, nil
+			if kept.idx and B.guessed_affixes then B.guessed_affixes[kept.idx] = kept.affix end
+			Log.Write(string.format("[Build] Socket %d on %s stays empty, remembered augment dropped", sock.index, Ability.GetName(kept.item)))
 		end
 	end
 	local title = grid:FindChildTraverse("TitleAugmentDetails")
@@ -69957,6 +70993,7 @@ function B.kind_score(kind, keep, sockets, target, host, equipped, item)
 end
 
 function B.socket_score(keep, aug, sockets, target, host, equipped, item)
+	if not aug then return nil end
 	local adjacent = "item_dark_carnival_affix_support_adjacent"
 	local universal = "item_dark_carnival_affix_support_all"
 	local name = B.affix_name(aug)
@@ -73294,7 +74331,7 @@ try {
 
 B.OPEN_LOOSE_AUG_JS = [[
 (function() {
-  var hud = $.GetContextPanel(), idx = __DC_IDX__;
+  var hud = $.GetContextPanel(), idx = __DC_IDX__, skip = [__DC_SKIP__];
   try {
     function has(p, c) { return p && p.BHasClass && p.BHasClass(c); }
     function visible(p) {
@@ -73329,17 +74366,23 @@ B.OPEN_LOOSE_AUG_JS = [[
         children(hud,id).forEach(add);
       });
     }
+    list = list.filter(function(p, i) { return skip.indexOf(i) < 0; });
     if (!list.length) return;
     $.DispatchEvent('Activated', list[idx % list.length], 'mouse');
   } catch (e) {}
 })();
 ]]
 
-function B.loose_aug_js(idx)
-	return (B.OPEN_LOOSE_AUG_JS:gsub("__DC_IDX__", tostring(math.floor(idx or 0)), 1))
+function B.loose_aug_js(idx, fresh)
+	local skip = {}
+	for pos, state in pairs(B.stash_seen or {}) do
+		if not fresh or state == "cursed" then skip[#skip + 1] = pos end
+	end
+	table.sort(skip)
+	return (B.OPEN_LOOSE_AUG_JS:gsub("__DC_IDX__", tostring(math.floor(idx or 0)), 1):gsub("__DC_SKIP__", table.concat(skip, ","), 1))
 end
 
-function B.open_loose_ui(key, t)
+function B.open_loose_ui(key, t, fresh)
 	B.loose_open_tries = B.loose_open_tries or {}
 	local n = B.loose_open_tries[key] or 0
 	if n >= 3 then return false end
@@ -73348,7 +74391,13 @@ function B.open_loose_ui(key, t)
 	if not (ok_h and hud) then return false end
 	B.loose_open_tries[key] = n + 1
 	B.loose_ui_next = t + 2.5
-	pcall(Engine.RunScript, B.loose_aug_js(n), hud)
+	local seen = B.stash_seen or {}
+	B.stash_seen = seen
+	if B.stash_open and not B.stash_open.shown then seen[B.stash_open.pos] = seen[B.stash_open.pos] or "silent" end
+	pcall(Engine.RunScript, B.loose_aug_js(fresh and n or 0, fresh), hud)
+	local pos = 0
+	while seen[pos] do pos = pos + 1 end
+	B.stash_open = not fresh and {pos = pos, t = t} or nil
 	Log.Write(string.format("[Build] Opening loose affix UI (%d/3) for %s", n + 1, tostring(key)))
 	return true
 end
@@ -73509,7 +74558,10 @@ function B.prune_socket_queue(hero, idx, affix)
 	end
 	if not next(slotted) then return end
 	B.slotted_affixes = B.slotted_affixes or {}
-	for key, ent in pairs(slotted) do B.slotted_affixes[key] = ent end
+	for key, ent in pairs(slotted) do
+		B.slotted_affixes[key] = ent
+		if B.guessed_affixes then B.guessed_affixes[key] = nil end
+	end
 	for i = #queue, 1, -1 do
 		if slotted[queue[i]] then table.remove(queue, i) end
 	end
@@ -73587,6 +74639,8 @@ function B.check_socket_moves(t)
 		Log.Write(string.format("[Build] Loose affix sockets: before %d, after %d, result %s",
 			math.floor(move.emp0 or -1), math.floor(B.grid_empty_sockets(view)), tostring(state or "expired")))
 	end
+	local job = move.job
+	local again = job and job.more and state == "missed"
 	local function requeue(idx)
 		B.loose_queue = B.loose_queue or {}
 		for _, q in ipairs(B.loose_queue) do if q == idx then return end end
@@ -73594,9 +74648,25 @@ function B.check_socket_moves(t)
 	end
 	if state == "landed" then
 		if item_ok and move.elsewhere ~= t then
-			B.filled_socks = B.filled_socks or {}
-			B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = os.clock() + 300
+			local key = Entity.GetIndex(move.item) .. ":" .. move.index
+			B.filled_socks, B.sock_memory = B.filled_socks or {}, B.sock_memory or {}
+			B.filled_socks[key] = os.clock() + 300
+			for old, kept in pairs(B.sock_memory) do
+				if move.affix and kept.affix == move.affix then B.sock_memory[old] = nil end
+			end
+			B.sock_memory[key] = {item = move.item, affix = move.affix, idx = move.idx}
+			if B.loose_socks then B.loose_socks[key] = nil end
 		end
+		if move.idx and B.loose_miss then B.loose_miss[move.idx] = nil end
+		if move.prompt and B.stash_open and B.stash_open.shown then
+			local rest = {}
+			for pos, seen in pairs(B.stash_seen or {}) do
+				if pos ~= B.stash_open.pos then rest[pos > B.stash_open.pos and pos - 1 or pos] = seen end
+			end
+			B.stash_seen, B.stash_open = rest, nil
+			if B.loose_open_tries then B.loose_open_tries.tray = nil end
+		end
+		if move.prompt and B.loose_pick then B.loose_pick.n = 0 end
 		B.prune_socket_queue(hero, move.idx, affix)
 		if move.idx and B.seen_affixes then
 			B.release_extracted(t, B.seen_affixes)
@@ -73609,14 +74679,20 @@ function B.check_socket_moves(t)
 	elseif state == "missed" then
 		B.loose_miss = B.loose_miss or {}
 		B.loose_miss[move.idx] = (B.loose_miss[move.idx] or 0) + 1
-		if B.loose_miss[move.idx] >= 6 then B.prune_socket_queue(hero, move.idx, affix) end
+		if B.loose_miss[move.idx] >= 6 then
+			B.prune_socket_queue(hero, move.idx, affix)
+			B.guessed_affixes = B.guessed_affixes or {}
+			B.guessed_affixes[move.idx] = affix
+		end
 		B.loose_fail = B.loose_fail or {}
 		local hold = t + math.min(90, 20 * B.loose_miss[move.idx])
 		B.loose_fail[move.idx] = hold
 		B.sock_hide_until = math.max(B.sock_hide_until or 0, hold)
 		requeue(move.idx)
-		B.filled_socks = B.filled_socks or {}
-		B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = hold
+		if not again then
+			B.filled_socks = B.filled_socks or {}
+			B.filled_socks[Entity.GetIndex(move.item) .. ":" .. move.index] = hold
+		end
 		Log.Write(string.format("[Build] Loose affix move unconfirmed (try %d), socket %d on %s", B.loose_miss[move.idx], move.index, Ability.GetName(move.item)))
 		if not move.job and not move.inv and selfplay_on() and not grid_open() and not shop_open() then B.open_loose_ui("loose#" .. move.idx, t) end
 	elseif state == "elsewhere" then
@@ -73637,12 +74713,19 @@ function B.check_socket_moves(t)
 			requeue(move.idx)
 		end
 	end
-	local job = move.job
-	local ui = job and (state == "missed" or not state) and not job.ui_key and not buyer.socket and selfplay_on()
-	if not ui and view and B.same_augment(view.placing, move.aug) and grid_open() and (move.job or not (B.loose_pick and B.loose_pick.n < 3)) then B.schedule_close_grid(t, 0.05) end
-	B.loose_next = t + (state and 0.75 or 8)
-	B.socket_retry_at = t + ((state or ui) and 0.75 or 8)
-	if ui then
+	local ui = job and not again and (state == "missed" or not state) and not job.ui_key and not buyer.socket and selfplay_on()
+	local asked = move.prompt and state ~= "landed"
+	if not ui and not again and not asked and view and B.same_augment(view.placing, move.aug) and grid_open()
+		and (move.job or move.prompt or not (B.loose_pick and B.loose_pick.n < 3)) then B.schedule_close_grid(t, 0.05) end
+	local soon = state or ui or (asked and B.loose_pick and B.loose_pick.n >= 3)
+	B.loose_next = t + (soon and 0.75 or 8)
+	B.socket_retry_at = t + (soon and 0.75 or 8)
+	if again then
+		job.tried = job.tried or {}
+		job.tried[move.idx] = true
+		job.sent, job.more, job.next, job.until_t = nil, nil, 0, t + 6
+		buyer.socket = job
+	elseif ui then
 		job.ui_only, job.sent, job.next, job.why = true, nil, 0, "UI fallback unconfirmed"
 		job.ui_key, job.until_t = (move.name or "scroll") .. "@" .. math.floor(t), t + 6
 		buyer.socket = job
@@ -73729,6 +74812,73 @@ function B.best_empty_socket(hero, view, aug, affix)
 	return best, best_sock
 end
 
+function B.affix_owner(hero)
+	local ok_me, me = pcall(function() return Player.GetPlayerID(Players.GetLocal()) end)
+	me = ok_me and tonumber(me) or -1
+	local function pid_of(ent)
+		local ok, pid = pcall(Item.GetPlayerOwnerID, ent)
+		return ok and tonumber(pid) or -1
+	end
+	for slot = 0, 8 do
+		local item = NPC.GetItemByIndex(hero, slot)
+		if item and B.foreign_pid(pid_of(item), me) then me = -1 end
+	end
+	return me, pid_of
+end
+
+function B.foreign_pid(pid, me)
+	return me >= 0 and pid >= 0 and pid ~= me
+end
+
+function B.loose_matches(hero, aug, cur, handles, before)
+	local want = B.affix_name(aug)
+	want = want and want:lower()
+	local ab = (aug.ability or ""):lower():gsub("_dc_", "_"):gsub("_dc$", "")
+	local me, pid_of = B.affix_owner(hero)
+	local mates, alone = {}, true
+	for _, h in ipairs(Heroes.GetAll() or {}) do
+		if h ~= hero then mates[h], alone = true, false end
+	end
+	local prefix = "item_dark_carnival_affix_" .. hero_key():lower() .. "_"
+	local list, sure, kinds, total = {}, 0, {}, 0
+	for idx, name in pairs(cur) do
+		local short = name:gsub("^item_dark_carnival_affix_", ""):gsub("_dc_", "_"):gsub("_dc$", "")
+		local hit = name == want or (not want and (before ~= nil or short == ab or short:sub(1, #ab + 1) == ab .. "_"))
+		if hit and not (before and before[idx]) then
+			total = total + 1
+			local ent, miss = handles[idx], (B.loose_miss or {})[idx] or 0
+			local pid, owner = me >= 0 and pid_of(ent) or -1, Entity.GetOwner(ent)
+			local host = owner and owner ~= hero and Entity.GetOwner(owner)
+			local own = name:sub(1, #prefix) == prefix or (pid >= 0 and pid == me) or (B.freed_affixes ~= nil and B.freed_affixes[idx] == ent)
+			local landed = B.slotted_affixes and B.slotted_affixes[idx] == ent and (before ~= nil or (B.guessed_affixes or {})[idx] ~= ent)
+			if not landed and not B.foreign_pid(pid, me) and not mates[owner or 0] and not mates[host or 0] and host ~= hero then
+				list[#list + 1] = {idx = idx, ent = ent, name = name, miss = miss, own = own}
+				if own then sure = sure + 1 end
+			end
+		end
+	end
+	if sure == 0 and #list > 1 and not alone then return {}, total end
+	local rows, names = {}, {}
+	for _, row in ipairs(list) do
+		if row.own or sure == 0 then
+			rows[#rows + 1] = row
+			if not names[row.name] then names[row.name], kinds[#kinds + 1] = true, row.ent end
+		end
+	end
+	if #kinds > 1 then
+		local exact = B.scroll_variant(kinds, aug)
+		local name = exact and Ability.GetName(exact):lower()
+		for i = #rows, 1, -1 do
+			if rows[i].name ~= name then table.remove(rows, i) end
+		end
+	end
+	table.sort(rows, function(a, b)
+		if a.miss ~= b.miss then return a.miss < b.miss end
+		return a.idx < b.idx
+	end)
+	return rows, total
+end
+
 local function socket_step()
 	local job = buyer.socket
 	if not job then return end
@@ -73749,11 +74899,13 @@ local function socket_step()
 	local open = grid_open()
 	local affix = B.local_scroll(hero, job.aug, job.before)
 	if not affix and job.before and not job.tool_visit then
-		local hs, want = {}, B.affix_name(job.aug)
-		for idx, nm in pairs(affix_set(hs)) do
-			if not job.before[idx] and hs[idx] and Entities.Contains(hs[idx]) and (not want or nm == want:lower()) then
-				if affix then affix = nil break end
-				affix = hs[idx]
+		local hs = {}
+		local rows = B.loose_matches(hero, job.aug, affix_set(hs), hs, job.before)
+		job.more = nil
+		for _, row in ipairs(rows) do
+			if (job.ui_only and #rows == 1) or not (job.ui_only or (job.tried and job.tried[row.idx])) then
+				if affix then job.more = true break end
+				affix = row.ent
 			end
 		end
 	end
@@ -73763,7 +74915,7 @@ local function socket_step()
 		if B.same_augment(job.aug, view.placing) then direct = false elseif not direct then return end
 	end
 	if not open and (not affix or job.ui_only) then
-		if job.ui_key then B.open_loose_ui(job.ui_key, t) end
+		if job.ui_key then B.open_loose_ui(job.ui_key, t, true) end
 		return
 	end
 	local best, sock = B.best_empty_socket(hero, view, job.aug, affix)
@@ -73804,12 +74956,75 @@ function B.release_extracted(t, handles)
 			hosts[id], B.freed_affixes[id] = nil, row.ent
 			if B.slotted_affixes then B.slotted_affixes[id] = nil end
 			if B.filled_socks then B.filled_socks[row.index .. ":" .. row.socket] = nil end
+			if B.sock_memory then B.sock_memory[row.index .. ":" .. row.socket] = nil end
 			B.sockets_full_sig = nil
 			B.shop_new_affixes = B.shop_new_affixes or {}
 			B.shop_new_affixes[#B.shop_new_affixes + 1] = id
 			Log.Write("[Build] Affix left its socket, free to place again: " .. tostring(Ability.GetName(row.ent)))
 		end
 	end
+end
+
+function B.forget_prompts(keep_cursed)
+	local stash = {}
+	for pos, why in pairs(keep_cursed and B.stash_seen or {}) do
+		if why == "cursed" then stash[pos] = why end
+	end
+	B.loose_judged, B.prompt_failed, B.stash_seen, B.stash_open = {}, {}, stash, nil
+	B.loose_open_tries, B.loose_pick = {}, nil
+end
+
+function B.judge_prompt(why)
+	if B.stash_open and B.stash_open.shown then
+		local tries = B.loose_open_tries or {}
+		if why == "cursed" and tries.tray then tries.tray = math.max(0, tries.tray - 1) end
+		B.stash_seen[B.stash_open.pos], B.stash_open = why, nil
+	end
+end
+
+function B.note_misfit(aug, view, hero, t)
+	for _, cell in ipairs(hero and view.cells or {}) do
+		local item = cell.slot <= 5 and NPC.GetItemByIndex(hero, cell.slot)
+		local name = item and Ability.GetName(item)
+		for _, sock in ipairs(name and B.socket_host(name) and cell.sockets or {}) do
+			if sock.held and B.socket_score(0, aug, cell.sockets, sock, name, true, item) then B.no_fit_until = t + 120 end
+		end
+	end
+end
+
+function B.panel_note(p)
+	local function get(name)
+		local ok, v = pcall(function() return p[name](p) end)
+		return ok and v or nil
+	end
+	local cls = p and get("GetClassList")
+	cls = type(cls) == "table" and table.concat(cls, " ") or tostring(cls or "")
+	return p and string.format("%s#%s[%s]", tostring(get("GetPanelType")), tostring(get("GetID")), cls:sub(1, 160)) or "none"
+end
+
+function B.prompt_note(placing, pick, total, rows, item, sock)
+	local button, cell
+	pcall(function()
+		for i = 0, sock.panel:GetChildCount() - 1 do
+			local ch = sock.panel:GetChild(i)
+			local kind = ch:IsVisible() and ch:GetPanelType()
+			if kind == "Button" or kind == "TextButton" then button = ch break end
+		end
+		local p = sock.panel:GetParent()
+		for _ = 1, 6 do
+			if not p or p:HasClass("InventoryCell") or p:HasClass("AutoSocketTarget") then break end
+			p = p:GetParent()
+		end
+		cell = p
+	end)
+	local ids = {}
+	for id in pairs(pick.tried) do ids[#ids + 1] = id end
+	table.sort(ids)
+	local usable = {}
+	for i, row in ipairs(rows) do usable[i] = row.idx .. ":" .. ((B.loose_miss or {})[row.idx] or 0) end
+	return string.format(": title=%s ability=%s rarity=%s candidates=%d usable(id:misses)=%s tried=%s item=%s socket=%d gear=%s button=%s cell=%s",
+		tostring(placing.title), tostring(placing.ability), tostring(placing.rarity), total, table.concat(usable, ","), table.concat(ids, ","), Ability.GetName(item), sock.index,
+		B.panel_note(sock.panel), B.panel_note(button), B.panel_note(cell))
 end
 
 function B.try_auto_socket_loose(sync_only)
@@ -73820,6 +75035,12 @@ function B.try_auto_socket_loose(sync_only)
 	local active_ui = gopen or shop_open()
 	local has_q = (B.loose_queue and #B.loose_queue > 0) and not (B.sockets_full_sig and B.sockets_full_sig == B.last_inv_sig)
 	B.loose_next = t + (gopen and 0.30 or (sync_only and 0.90 or (active_ui and 0.30 or (has_q and 1.1 or 2.5))))
+	local visit = dialog and dialog.npc == SHOPKEEPER and dialog.opened
+	if visit and visit ~= B.loose_visit then
+		local round = B.current_round() or 0
+		if round == 0 or round ~= B.loose_round then B.forget_prompts() end
+		B.loose_visit, B.loose_round = visit, round
+	end
 	if not sync_only and not active_ui then
 		local sh_w = __require("assets.dc_shared")
 		if sh_w.wheels_busy and sh_w.wheels_busy() then return end
@@ -73865,6 +75086,12 @@ function B.try_auto_socket_loose(sync_only)
 		B.shop_new_affixes = B.shop_new_affixes or {}
 		for idx in pairs(cur) do
 			if B.seen_affixes[idx] ~= handles[idx] then
+				for pos, why in pairs(B.stash_seen or {}) do
+					if why == "silent" then B.stash_seen[pos] = nil end
+				end
+				if B.loose_open_tries then B.loose_open_tries.tray = nil end
+				B.loose_judged = nil
+				if B.loose_pick and B.loose_pick.n >= 4 then B.loose_pick = nil end
 				if sync_only then
 					B.shop_new_affixes[#B.shop_new_affixes + 1] = idx
 				else
@@ -73915,9 +75142,18 @@ function B.try_auto_socket_loose(sync_only)
 			end
 			return
 		end
+		local pkey = (view.placing.ability or "") .. "|" .. (view.placing.title or "")
+		if B.stash_open and not B.stash_open.shown then
+			if t - B.stash_open.t <= 4 then
+				B.stash_open.shown, B.stash_seen[B.stash_open.pos] = true, "shown"
+			else
+				B.stash_open = nil
+			end
+		end
 		if view.placing.eldritch or (view.placing.rarity and view.placing.rarity < 0) then
 			if age >= 1.2 then
 				Log.Write("[Build] Пропускаем проклятую (Eldritch) примочку — закрываем окно сокетов")
+				B.judge_prompt("cursed")
 				B.loose_grid_since = nil
 				B.loose_next = t + 2.5
 				B.schedule_close_grid(t, 0.05)
@@ -73929,6 +75165,7 @@ function B.try_auto_socket_loose(sync_only)
 		if not (adv and adv.kind == "place" and adv.target and adv.target.cell and adv.target.sock) then
 			if age >= 2.2 then
 				B.sockets_full_sig = B.inv_signature()
+				B.note_misfit(view.placing, view, Heroes.GetLocal(), t)
 				B.loose_grid_since = nil
 				B.loose_next = t + 2.0
 				B.schedule_close_grid(t, 0.05)
@@ -73939,42 +75176,49 @@ function B.try_auto_socket_loose(sync_only)
 		local item = hero and NPC.GetItemByIndex(hero, adv.target.cell.slot)
 		if not item or not B.socket_host(Ability.GetName(item)) or t < (B.socket_retry_at or 0) then return end
 		local sock = adv.target.sock
-		local pkey = (view.placing.ability or "") .. "|" .. (view.placing.title or "")
-		if not B.loose_pick or B.loose_pick.key ~= pkey or t > B.loose_pick.until_t then
-			B.loose_pick = {key = pkey, n = 0, until_t = t + 90}
+		local pick, judged = B.loose_pick, B.loose_judged and B.loose_judged[pkey]
+		if not pick or pick.key ~= pkey or (t > pick.until_t and not judged) then
+			pick = {key = pkey, n = judged and 3 or 0, tried = {}, until_t = t + 90}
+			B.loose_pick = pick
 		end
-		local affix = B.local_scroll(hero, view.placing)
-		local want = B.affix_name(view.placing)
-		local ab = (view.placing.ability or ""):lower():gsub("_dc_", "_"):gsub("_dc$", "")
-		want = want and want:lower()
-		if not affix and (want or ab ~= "") then
-			for idx, nm in pairs(cur) do
-				local short = nm:gsub("^item_dark_carnival_affix_", ""):gsub("_dc_", "_"):gsub("_dc$", "")
-				if (nm == want or (not want and (short == ab or short:sub(1, #ab + 1) == ab .. "_")))
-					and not (B.slotted_affixes and B.slotted_affixes[idx] == handles[idx])
-					and ((B.loose_miss or {})[idx] or 0) < 6 then
-					if affix then affix = nil break end
-					affix = handles[idx]
-				end
+		local failed = B.prompt_failed or {}
+		B.prompt_failed = failed
+		local own = B.local_scroll(hero, view.placing)
+		local rows, total = B.loose_matches(hero, view.placing, cur, handles)
+		if own then rows, total = {{idx = Entity.GetIndex(own), ent = own}}, math.max(total, 1) end
+		local affix, mode = #rows == 1 and rows[1].ent or nil, nil
+		for _, row in ipairs(rows) do
+			if pick.tried[row.idx] ~= row.ent and failed[row.idx] ~= row.ent and ((B.loose_fail or {})[row.idx] or 0) <= t then
+				pick.n, pick.tried[row.idx], pick.until_t = 1, row.ent, t + 90
+				affix, mode = row.ent, "net"
+				break
 			end
 		end
-		local mode
-		repeat
-			B.loose_pick.n = B.loose_pick.n + 1
-			mode = ({"net", "gear", "cell"})[B.loose_pick.n]
-		until not mode or (mode == "net" and affix and ((B.loose_miss or {})[Entity.GetIndex(affix)] or 0) == 0) or (mode ~= "net" and sock.panel)
+		while not mode and pick.n < 4 do
+			pick.n = math.max(pick.n, 1) + 1
+			mode = sock.panel and ({[2] = "gear", [3] = "cell"})[pick.n]
+		end
 		if not mode then
-			Log.Write("[Build] Loose affix prompt unanswered, closing socket grid")
+			B.judge_prompt("failed")
+			B.loose_judged = B.loose_judged or {}
+			B.loose_judged[pkey] = true
+			for idx, ent in pairs(pick.tried) do failed[idx] = ent end
+			B.prompt_logged = B.prompt_logged or {}
+			local note = t >= (B.prompt_logged[pkey] or 0) and B.prompt_note(view.placing, pick, total, rows, item, sock) or ""
+			if note ~= "" then B.prompt_logged[pkey] = t + 60 end
+			Log.Write("[Build] Loose affix prompt unanswered, closing socket grid" .. note)
 			B.loose_grid_since = nil
 			B.loose_next = t + 2.0
 			B.schedule_close_grid(t, 0.05)
 			return
 		end
 		B.place_socket(nil, view.placing, affix, item, sock, mode ~= "net" and sock.panel or nil, t, mode == "cell" and B.CLICK_CELL_JS or nil)
+		if B.socket_move then B.socket_move.prompt = true end
 		return
 	end
 
 	B.loose_grid_since = nil
+	if B.stash_open and B.stash_open.shown then B.stash_open = nil end
 	B.slotted_affixes = B.slotted_affixes or {}
 
 	local hero = Heroes.GetLocal()
@@ -73995,7 +75239,7 @@ function B.try_auto_socket_loose(sync_only)
 						available[#available + 1] = {item = it_c, slot = cell.slot, sock = sk, sockets = cell.sockets}
 					end
 				else
-					filled_total = filled_total + 1
+					if not sk.held then filled_total = filled_total + 1 end
 					if sk.ability and sk.ability ~= "" then
 						local la = sk.ability:lower():gsub("_dc$", "")
 						filled_by_ab[la] = (filled_by_ab[la] or 0) + 1
@@ -74007,6 +75251,14 @@ function B.try_auto_socket_loose(sync_only)
 			end
 		end
 	end
+
+	local fresh, known = false, B.loose_socks ~= nil
+	B.loose_socks = B.loose_socks or {}
+	for _, row in ipairs(available) do
+		local key = Entity.GetIndex(row.item) .. ":" .. row.sock.index
+		if B.loose_socks[key] ~= row.item then B.loose_socks[key], fresh = row.item, known end
+	end
+	if fresh then B.forget_prompts(true) end
 
 	for idx, ent in pairs(B.slotted_affixes) do
 		if handles[idx] ~= ent then B.slotted_affixes[idx] = nil end
@@ -74076,6 +75328,9 @@ function B.try_auto_socket_loose(sync_only)
 	local ok_pid, my_pid = pcall(function() return Player.GetPlayerID(Players.GetLocal()) end)
 	my_pid = ok_pid and tonumber(my_pid) or -1
 
+	local local_id, owner_of = B.affix_owner(hero)
+	B.guessed_affixes = B.guessed_affixes or {}
+
 	local in_queue = {}
 	for _, qidx in ipairs(B.loose_queue or {}) do in_queue[qidx] = true end
 
@@ -74114,17 +75369,20 @@ function B.try_auto_socket_loose(sync_only)
 				and Entities.Contains(ow) and Entity.GetOwner(ow) == hero then
 				hero_sock[#hero_sock + 1] = nm
 			end
-			local mine = hero_pref and nm:sub(1, #hero_pref) == hero_pref
+			local foreign = ent and hero_pref and nm:sub(1, #hero_pref) == hero_pref and not in_inv[idx] and B.foreign_pid(owner_of(ent), local_id)
+			local mine = hero_pref and nm:sub(1, #hero_pref) == hero_pref and not foreign
 			local outside = ent and (ow == nil or ow == hero) and not in_inv[idx] and not mine
 			local own = false
 			if outside then
-				gen_out = gen_out + 1
+				if not foreign then gen_out = gen_out + 1 end
 				local ok_own, pid = pcall(Item.GetPlayerOwnerID, ent)
 				own = (ok_own and my_pid >= 0 and pid == my_pid) or (B.freed_affixes ~= nil and B.freed_affixes[idx] == ent)
 			end
 			if mgr_slotted[idx] or (outside and not (own and mgr_ok)) then settled[idx] = true end
 			if outside and not mgr_slotted[idx] and not (own and mgr_ok) then
-				if not own then B.slotted_affixes[idx] = handles[idx] end
+				if not own and B.slotted_affixes[idx] ~= handles[idx] then
+					B.slotted_affixes[idx], B.guessed_affixes[idx] = handles[idx], handles[idx]
+				end
 			elseif ent and (ow == nil or ow == hero) and not mgr_slotted[idx] then
 				if in_inv[idx] and ((B.loose_miss or {})[idx] or 0) < 6 then B.slotted_affixes[idx] = nil end
 				if mine then
@@ -74162,12 +75420,13 @@ function B.try_auto_socket_loose(sync_only)
 	for _, af in ipairs(hero_affs) do
 		if in_inv[af.idx] then any_inv = true break end
 	end
-	local target_aff = nil
+	local target_aff, misfit = nil, nil
 	local function placeable(aff)
 		local hint = {ability = aff.name}
 		for _, slot in ipairs(available) do
 			if slot.item ~= handles[aff.idx] and B.socket_score(0, hint, slot.sockets, slot.sock, Ability.GetName(slot.item), true, slot.item) then return true end
 		end
+		misfit = hint
 		return false
 	end
 	if #hero_affs > 0 then
@@ -74237,9 +75496,10 @@ function B.try_auto_socket_loose(sync_only)
 		end
 		return
 	end
+	if misfit then B.note_misfit(misfit, gview, hero, t) end
 	if gview and #available > 0 and gen_out > filled_generic and not grid_open() and t >= (B.tray_next or 0) then
 		B.tray_next = t + 20
-		if B.open_loose_ui("tray@" .. cur_sig, t) then return end
+		if B.open_loose_ui("tray", t) then return end
 	end
 	local loose_n = 0
 	for _, af in ipairs(hero_affs) do
@@ -75108,6 +76368,7 @@ function B.final_loose(t, hero)
 	if not next(counts) then return false end
 	local ok_pid, my_pid = pcall(function() return Player.GetPlayerID(Players.GetLocal()) end)
 	my_pid = ok_pid and tonumber(my_pid) or -1
+	local local_id, owner_of = B.affix_owner(hero)
 	local prefix, list = "item_dark_carnival_affix_" .. hero_key():lower() .. "_", {}
 	for idx, name in pairs(cur) do
 		local ent = B.live_affix(idx, handles[idx], name)
@@ -75115,7 +76376,7 @@ function B.final_loose(t, hero)
 		if ent and (owner == nil or owner == hero) and not slotted[idx] and not (B.slotted_affixes and B.slotted_affixes[idx])
 			and not B.block_auto_affix(name) and not name:find("^item_dark_carnival_affix_relic_")
 			and ((B.loose_fail or {})[idx] or 0) <= t and ((B.loose_miss or {})[idx] or 0) < 2 then
-			local mine = name:sub(1, #prefix) == prefix
+			local mine = name:sub(1, #prefix) == prefix and not B.foreign_pid(owner_of(ent), local_id)
 			local ok_own, pid = pcall(Item.GetPlayerOwnerID, ent)
 			if mine or (ok_own and my_pid >= 0 and pid == my_pid) or (B.freed_affixes and B.freed_affixes[idx] == ent) then
 				list[#list + 1] = {idx = idx, name = name, ent = ent, mine = mine}
@@ -76256,6 +77517,9 @@ function build.OnGameEnd()
 		end
 	end
 	B.craft_fail = cf
+	B.sock_memory, B.loose_socks, B.prompt_logged, B.loose_visit, B.loose_round = nil, nil, nil, nil, nil
+	B.loose_judged, B.stash_seen, B.stash_open, B.loose_pick = nil, nil, nil, nil
+	B.guessed_affixes, B.prompt_failed, B.no_fit_until = nil, nil, nil
 	B.filled_socks, B.loose_fail, B.sock_hide_until, B.affix_rows_logged = nil, nil, nil, nil
 	buyer.sale, buyer.sale_blocked = nil, nil
 	B.crafted_items, B.crafted_gone = buyer.crafted_items, nil
@@ -76709,6 +77973,7 @@ ui.roshan:ForceLocalization(S.roshan)
 ui.roshan:ToolTip(__tipwrap(S.roshan_tip))
 ui.objectives = visuals_group:Find("Objective Labels") or visuals_group:Switch("Objective Labels", true, "\u{f024}")
 ui.objectives:ForceLocalization(S.objectives)
+PAGES.brief({{ui.roshan, true}, {ui.objectives, true}}, visuals_group)
 
 ui.font = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600)
 
@@ -77380,6 +78645,7 @@ ui.golem:ToolTip(__tipwrap(S.golem_tip))
 ui.dodge = menu:Find("Golem dodge") or menu:Switch("Golem dodge", true)
 ui.dodge:ForceLocalization(S.dodge)
 ui.dodge:ToolTip(__tipwrap(S.dodge_tip))
+PAGES.brief({{ui.enable, true}, {ui.focus, 0}, {ui.golem, true}, {ui.dodge, true}}, menu)
 fight.summon_ui = ui
 
 return minions
@@ -77430,16 +78696,17 @@ local TEXT = {
 
 local S = PAGES.is_ru and TEXT.ru or TEXT.en
 
-local ach_group = PAGES.group(PAGES.goals, "Achievements")
+local ach_group, goals = PAGES.group(PAGES.pick, "Achievements"), PAGES.group(PAGES.goals, "Achievements")
 ach_group:ForceLocalization(S.group)
 
 local ui = {}
 PAGES.ach_ui = ui
-ui.souvenirs = ach_group:Find("Farm Souvenirs") or ach_group:Switch("Farm Souvenirs", false, "\u{f06b}")
+ui.souvenirs = PAGES.moved_switch(goals, ach_group, "Farm Souvenirs", false, "\u{f06b}")
 ui.souvenirs:ForceLocalization(S.souvenirs)
 ui.souvenirs:ToolTip(__tipwrap(S.souvenirs_tip))
 
-ui.relics = ach_group:Find("Farm Relics") or ach_group:Switch("Farm Relics", false, "\u{f3a5}")
+ui.relics = PAGES.moved_switch(goals, ach_group, "Farm Relics", false, "\u{f3a5}")
+PAGES.retire(goals)
 pcall(ui.relics.Visible, ui.relics, true)
 ui.relics:ForceLocalization(S.relics)
 ui.relics:ToolTip(__tipwrap(S.relics_tip))
@@ -77490,6 +78757,7 @@ ui.dump:ForceLocalization(S.dump)
 ui.dump:ToolTip(__tipwrap(S.dump_tip))
 ui.import_legacy = ach_group:Find("Import Old Achievement Cache") or ach_group:Button("Import Old Achievement Cache", function() end)
 ui.import_legacy:ToolTip(__tipwrap(S.import_tip))
+PAGES.brief({{ui.dump}, {ui.import_legacy}})
 local labelled_account, import_result
 
 local function sync_modes()
@@ -78205,6 +79473,7 @@ end
 local dkey_w = key_g:Find("Dodger Key") or key_g:Bind("Dodger Key", Enum.ButtonCode.KEY_NONE, "\u{f3ed}")
 dkey_w:ForceLocalization(T("Клавиша доджера", "Dodger key"))
 dkey_w:ToolTip(__tipwrap(T("Включает и выключает доджер Umbrella (Dark Carnival → Доджер). В режиме «Свой» включает и выключает свой доджер", "Turns the Umbrella dodger on and off (Dark Carnival → Dodger). In Custom mode toggles the custom dodger")))
+PAGES.brief({{dkey_w, Enum.ButtonCode.KEY_NONE}})
 local dmode_w = key_g:Find("Dodger Mode") or key_g:Combo("Dodger Mode", {T("Umbrella (встроенный)", "Umbrella (built-in)"), T("Свой (by vovchikscripts & sawwex)", "Custom (by vovchikscripts & sawwex)")}, 0)
 dmode_w:ForceLocalization(T("Режим доджера", "Dodger mode"))
 dmode_w:ToolTip(__tipwrap(T("Свой: бот сам уклоняется, доджер Umbrella держится выключенным, пока бот играет", "Custom: the bot dodges itself and keeps Umbrella's dodger off while it plays")))
@@ -78409,11 +79678,71 @@ local function exit_state(run, o, lo, gt)
 	end
 	return T("выход закрыт", "exit closed"), N.DIM
 end
+local function hud_driver(run, gt)
+	local task = run.task or ""
+	if task == "paused" or task == "dodge_manual" then return T("игрок", "you"), N.WARN end
+	if task == "dc_dodge" or task == "dodge" or task == "dodge_ext" then return T("уклонение", "dodger"), N.WARN end
+	local cast = run.model_cast
+	if cast and gt >= cast.t and gt - cast.t < 1.2 then return T("модель · ", "model · ") .. cast.name, N.ACCENT_HOT end
+	if run.model_walked and gt >= run.model_walked and gt - run.model_walked < 0.6 then return T("модель · движение", "model · movement"), N.ACCENT_HOT end
+	if shared.model_fault and shared.model_fault() then return T("правила · ошибка модели", "rules · model error"), N.LOSE end
+	if shared.model_same and shared.model_same(run, gt) then return T("модель и правила заодно", "model and rules agree"), N.WIN end
+	local brain = shared.brain_state and shared.brain_state()
+	if brain and not brain.net then
+		if brain.why == "file" then return T("правила · нет файла весов", "rules · no weights file"), N.LOSE end
+		if brain.why == "hero" then return T("правила · нет весов героя", "rules · no hero weights"), N.WARN end
+		return T("правила · файл весов не подходит", "rules · weights file does not fit"), N.LOSE
+	end
+	local seen = run.model_seen
+	if seen and gt >= seen.at and gt - seen.at < 1 and (seen.want or seen.way) then return T("правила · модель следит", "rules · model ready"), N.TEXT end
+	return T("правила бота", "bot rules"), N.TEXT
+end
+local AI_WORD = {to = {"к врагу", "to the enemy"}, away = {"от врага", "away"}, side = {"в сторону", "sideways"}, stand = {"стоять и бить", "stand and hit"}}
+local AI_WHY = {
+	exit = {"идёт к выходу", "heading to the exit"}, goal = {"цель комнаты", "room goal"}, dodge = {"уклонение", "dodging"},
+	room = {"особая комната", "special room"}, stuck = {"героя держат", "hero is held"}, focus = {"важная цель", "priority target"},
+	hold = {"держит точку", "holding a point"}, low = {"спасает героя", "saving the hero"}, hazard = {"опасная зона", "danger zone"},
+	silent = {"модель молчит", "model is silent"}, unsure = {"мало уверенности", "not sure enough"}, long = {"долго без атаки", "too long without a hit"},
+	wall = {"туда нельзя", "cannot go there"}, order = {"другой приказ в работе", "another order is active"},
+}
+local function hud_ai(run, gt)
+	local seen = run.model_seen
+	if not (seen and seen.tally and (seen.casts or seen.walks)) then return end
+	local fresh = gt >= seen.at and gt - seen.at < 1
+	local ai = {odds = fresh and seen.odds or nil, want = fresh and seen.want or nil, names = seen.brain.names}
+	local made = seen.brain.made
+	ai.file = string.format(T("%s · забегов %d · %s.%s %s:%s", "%s · runs %d · %s.%s %s:%s"), seen.brain.key, seen.brain.runs, made:sub(7, 8), made:sub(5, 6), made:sub(9, 10), made:sub(11, 12))
+	local view = run.model_view
+	if not seen.walks then
+		ai.move, ai.move_c = T("выключено", "off"), N.MUTED
+	elseif not (fresh and view and gt >= view.t and gt - view.t < 1) then
+		ai.move, ai.move_c = fresh and T("ведут правила", "rules lead") or T("ждёт боя", "waiting for a fight"), N.MUTED
+	else
+		local w = AI_WORD[view.word]
+		ai.move = w and string.format("%s %.0f%%", T(w[1], w[2]), (view.share or 0) * 100) or "—"
+		ai.move_c = view.led and N.ACCENT_HOT or N.TEXT
+		local y = AI_WHY[view.why]
+		if view.led then ai.why, ai.why_c = T("модель ведёт героя", "model moves the hero"), N.ACCENT_HOT
+		elseif shared.model_same and shared.model_same(run, gt) then ai.why, ai.why_c = T("бот делает то же", "bot does the same"), N.WIN
+		elseif y then ai.why, ai.why_c = T("правила: ", "rules: ") .. T(y[1], y[2]), N.WARN
+		else ai.why, ai.why_c = T("ведут правила", "rules lead"), N.WARN end
+	end
+	local n = seen.tally
+	if n.all > 0 then
+		ai.total = string.format(T("ведёт %d%%, заодно %d%%", "leads %d%%, agrees %d%%"), n.led * 100 // n.all, n.same * 100 // n.all)
+		ai.count = string.format(T("шагов %d, умений %d", "moves %d, casts %d"), n.steps, n.casts)
+	end
+	return ai
+end
 local function hud_sample(run, on)
 	local info = {}
 	local okg, gt = pcall(GameRules.GetGameTime)
 	gt = okg and type(gt) == "number" and gt or nil
-	if on then info.note = move_note(run, gt) end
+	if on then
+		info.note = move_note(run, gt)
+		info.driver, info.driver_c = hud_driver(run, gt or 0)
+		info.ai = hud_ai(run, gt or 0)
+	end
 	local o = type(run.objectives) == "table" and run.objectives or {}
 	local enc = type(run.encounter) == "string" and run.encounter or ""
 	if run.in_airlock then
@@ -78511,6 +79840,7 @@ apply_btn:ToolTip(__tipwrap(tr("Включить автонастройку и �
 	"Enable automatic setup and our dodger. Outside a match, apply when autoplay starts. Leaves autoplay, queue and match acceptance unchanged.")))
 local game_status = compat:Find("Minigame status") or compat:Label("Minigame status")
 game_status:Visible(false)
+P.brief({{auto, true}, {apply_btn}})
 
 local function find(...)
 	local ok, w = pcall(Menu.Find, ...)
@@ -78856,8 +80186,8 @@ button("Normal run", tr("Автоматическое прохождение", "
 	tr("Выберите героя сами. Бот играет, покупает по адаптивной мете и проходит этапы. Поиск матча вручную.",
 		"Pick and ready manually. Autoplay with adaptive builds. Start the queue yourself."), function() apply("normal") end)
 button("Farm achievements", tr("Фарм достижений", "Farm achievements"),
-	tr("Автовыбор и готовность. Что фармить, выберите в «Цели → Ачивки». Если там всё выключено, берутся герои без победы на 5+. Новые герои за шестерёнки не открываются.",
-		"Auto pick and ready. Choose what to farm in Goals → Achievements. With nothing on there, picks heroes without a 5+ win. No hero unlocks with cogs."),
+	tr("Автовыбор и готовность. Что фармить, выберите в «Лобби → Ачивки». Если там всё выключено, берутся герои без победы на 5+. Новые герои за шестерёнки не открываются.",
+		"Auto pick and ready. Choose what to farm in Lobby → Achievements. With nothing on there, picks heroes without a 5+ win. No hero unlocks with cogs."),
 	function() apply(farm_mode()) end)
 button("Manual run", tr("Ручная игра", "Manual play"),
 	tr("Отключить бота, автовыбор и автоготовность. Оставить ручное комбо и уклонение. Бинды сохраняются.",
@@ -78919,6 +80249,33 @@ local function hud_eco(info, y, W)
 	end
 end
 
+local function hud_model(ai, y, W)
+	local function row(name, value, c)
+		text(F.w500, 12, name, 16, y, N.DIM)
+		text(F.w600, 12, fit(F.w600, 12, value or "—", W - 44 - measure(F.w500, 12, name)), W - 16, y, c or N.MUTED, "right")
+		y = y + 19
+	end
+	row(T("Модель хочет", "Model wants"), ai.move, ai.move_c)
+	row(T("Решение", "Decision"), ai.why, ai.why_c)
+	local shown = {}
+	for i = 1, 4 do
+		if ai.names[i] then shown[#shown + 1] = i end
+	end
+	local cw3 = (W - 26) / math.max(1, #shown)
+	for place, i in ipairs(shown) do
+		local name = ai.names[i]
+		local p = ai.odds and string.format("%.0f%%", ai.odds[i] * 100) or "—"
+		local hot = ai.want and ai.want[i]
+		local x = 16 + (place - 1) * cw3
+		rect(x, y, cw3 - 6, 20, N.SLOT, 6)
+		text(F.w500, 10, fit(F.w500, 10, name, cw3 - 18 - measure(F.w600, 11, p)), x + 6, y + 4, hot and N.TEXT or N.DIM)
+		text(F.w600, 11, p, x + cw3 - 12, y + 3, hot and N.ACCENT_HOT or N.MUTED, "right")
+	end
+	y = y + 26
+	row(T("За матч", "This match"), ai.total, N.TEXT)
+	row(T("Сделала сама", "Did itself"), ai.count, N.TEXT)
+	row(T("Веса", "Weights"), ai.file, N.TEXT)
+end
 local function draw_hud()
 	if not Engine.IsInGame() or shared.level() ~= "camp" then
 		HUD.since = nil
@@ -78946,8 +80303,8 @@ local function draw_hud()
 	local show_eco = info.gold ~= nil or info.deaths ~= nil
 	local screen = Render.ScreenSize()
 	local s = math.max(0.6, screen.y / 1080) * 0.92
-	local W = 272
-	local h = math.floor(tween("hud_h", 112 + (show_room and 24 or 0) + (show_fight and 50 or 0) + (show_eco and 22 or 0), 12) + 0.5)
+	local W = info.ai and 320 or 272
+	local h = math.floor(tween("hud_h", 132 + (info.ai and 129 or 0) + (show_room and 24 or 0) + (show_fight and 50 or 0) + (show_eco and 22 or 0), 12) + 0.5)
 	G.s, G.a = s, 1
 	G.ox = math.floor(screen.x - (W + 18) * s)
 	G.oy = math.floor(screen.y * 0.28)
@@ -79003,8 +80360,18 @@ local function draw_hud()
 		rw = W - 16 - x
 	end
 	text(F.w500, 13, fit(F.w500, 13, task, math.max(40, W - 32 - rw)), 16, 42, N.MUTED)
-	rect(16, 66, W - 32, 1, N.LINE)
-	local y, lim = 76, h - 30
+	local who = T("Управляет", "In control")
+	text(F.w500, 12, who, 16, 62, N.DIM)
+	text(F.w600, 12, fit(F.w600, 12, on and info.driver or T("игрок", "you"), W - 44 - measure(F.w500, 12, who)), W - 16, 62, on and info.driver_c or N.TEXT, "right")
+	rect(16, 86, W - 32, 1, N.LINE)
+	local y, lim = 96, h - 30
+	if info.ai then
+		if y + 98 <= lim then
+			pcall(hud_model, info.ai, y, W)
+			rect(16, y + 101, W - 32, 1, N.LINE)
+		end
+		y = y + 110
+	end
 	if show_room then
 		if y + 18 <= lim then pcall(hud_room, info, y, W) end
 		y = y + 24
@@ -79559,6 +80926,8 @@ local deadline, accept_at, memory_set
 local file = Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\dc_pilot_runs.jsonl"
 local ckpt = file:gsub("%.jsonl$", "_current.json")
 local write_err = nil
+local function failing() return write_err ~= nil end
+menu.brief({{enabled, true}, {journal, true}, {cfg_label, ""}, {status, on = failing}, {detail, on = failing}}, group)
 local outcomes = ru and {win="Победа", loss="Поражение", unknown="Итог неизвестен", active="В игре", reload="Перезагрузка", crash="Прервано"}
 	or {win="Won", loss="Lost", unknown="Unconfirmed", active="Playing", reload="Reloaded", crash="Interrupted"}
 local reasons = ru and {blocked="Застревание", crowd="В окружении", boss="Босс", exit="У выхода", combat="Бой", minigame="Мини-игра", unknown="Мало данных"}
@@ -80230,7 +81599,7 @@ local ru, names = P.is_ru, P.hero_names or {}
 local function tr(a, b) if ru then return a else return b end end
 
 local function group(id, title, page)
-	local g = P.group(page or P.memory, id)
+	local g = P.group(page or P.service, id)
 	g:ForceLocalization(title)
 	return g
 end
@@ -80264,10 +81633,12 @@ local function hero_name(hero, difficulty)
 end
 
 local lessons = group("Run Memory", tr("Память бота", "Bot memory"))
-local switch = lessons:Find("Learn From Runs") or lessons:Switch("Learn From Runs", false, "\u{f5dc}")
+local old = P.group(P.memory, "Run Memory")
+local switch = P.moved_switch(old, lessons, "Learn From Runs", false, "\u{f5dc}")
+P.retire(old)
 switch:ForceLocalization(tr("Учиться на прошлых играх", "Learn from past runs"))
 switch:ToolTip(__tipwrap(tr("Бот запоминает, от чего чаще умирал на этом герое и сложности, и в следующих играх действует чуть осторожнее. Изменения небольшие. Начинает работать со следующей игры, выключается сразу. Нужна включённая запись забегов (Выход и сервис).",
-	"The bot remembers what killed it most on this hero and difficulty and plays slightly safer in later runs. The changes are small. Starts with the next run, turns off at once. Needs \"Record runs\" (Leave & Service).")))
+	"The bot remembers what killed it most on this hero and difficulty and plays slightly safer in later runs. The changes are small. Starts with the next run, turns off at once. Needs \"Record runs\".")))
 memory.enabled = function() return switch:Get() == true end
 local status, effect = label(lessons, "Memory Status"), label(lessons, "Memory Effect")
 local rows = {crowd = label(lessons, "Memory Crowd"), exit = label(lessons, "Memory Exit"), boss = label(lessons, "Memory Boss")}
@@ -80319,6 +81690,7 @@ local erase = button(lessons, "Forget All", "\u{f2ed}", ERASE,
 	tr("Удаляет уроки всех героев и всю статистику на этой странице. Файл журнала забегов не удаляется.",
 		"Deletes lessons of all heroes and all statistics on this page. The run journal file is not deleted."),
 	function() confirm("all", "all", function() memory.reset_all() end) end)
+P.brief({{switch, false}, {forget}, {erase}}, lessons)
 
 local CAUSES = {"crowd", "exit", "boss", "blocked", "combat", "unknown"}
 local CAUSE = tr({crowd = "окружение", exit = "у выхода", boss = "босс", blocked = "застревание", combat = "обычный бой", unknown = "неизвестно"},
@@ -84245,6 +85617,7 @@ local PAGES = __require("assets.dc_menu")
 local shared = __require("assets.dc_shared")
 
 local BASE = "https://lua.vadymloves.beer/pilot/"
+local MIRROR = "https://raw.githubusercontent.com/CroSSer23/dc-smart-builds/main/pilot/"
 local CFG = "dc_pilot_update"
 local NAME = "carnival_pilot.lua"
 local EVERY, RETRY, MIN_SIZE = 3600, 600, 500000
@@ -84253,18 +85626,21 @@ local PART, PART_TRIES, STALE_RETRY = 262144, 5, 20
 
 local RU = PAGES.is_ru
 local S = RU and {
-	group = "Обновления", auto = "Обновлять автоматически", auto_tip = "Проверяет сервер при запуске и раз в час. Вне матча сразу перезагружает скрипты.",
-	idle = "Проверить обновления", checking = "Проверяю...", latest = "Последняя версия %s", available = "Обновить до %s",
+	group = "Обновления", auto = "Обновлять скрипт и веса модели", auto_tip = "Проверяет сервер при запуске и раз в час, сам скачивает новый скрипт и веса модели. Вне матча сразу перезагружает скрипты. Выключено: только показывает уведомление, что вышло обновление.",
+	idle = "Проверить обновления", checking = "Проверяю...", latest = "Последняя версия %s", w_date = ", веса от %s.%s", available = "Обновить до %s",
 	loading = "Скачиваю %s...", loading_pct = "Скачиваю %s: %d%%", done = "Обновлено до %s, перезагрузить", err_net = "Сервер не ответил, повторить", err_file = "Файл битый, повторить",
 	err_write = "Не могу записать файл", err_path = "Не нашёл файл скрипта",
+	w_available = "Скачать новые веса", w_loading = "Скачиваю веса", w_loading_pct = "Скачиваю веса: %d%%", w_done = "Веса обновлены",
 } or {
-	group = "Updates", auto = "Update automatically", auto_tip = "Checks the server on start and every hour. Outside a match it reloads scripts right away.",
-	idle = "Check for updates", checking = "Checking...", latest = "Latest version %s", available = "Update to %s",
+	group = "Updates", auto = "Update script and model weights", auto_tip = "Checks the server on start and every hour, downloads the new script and model weights. Outside a match it reloads scripts right away. Off: only shows a notice that an update is out.",
+	idle = "Check for updates", checking = "Checking...", latest = "Latest version %s", w_date = ", weights from %s.%s", available = "Update to %s",
 	loading = "Downloading %s...", loading_pct = "Downloading %s: %d%%", done = "Updated to %s, reload", err_net = "Server did not answer, retry", err_file = "File came broken, retry",
-	err_write = "Cannot write the script file", err_path = "Script file not found",
+	err_write = "Cannot write the file", err_path = "Script file not found",
+	w_available = "Download new weights", w_loading = "Downloading weights", w_loading_pct = "Downloading weights: %d%%", w_done = "Weights updated",
 }
 
 local st = {st = "idle", latest = nil, err = nil, next_check = 0, first = true, path = nil, reload_at = nil, shown = nil, retry_at = nil, retries = 0, tries = {}}
+local wt = {st = "idle", retries = 0}
 
 local function plan_retry(delay)
 	if delay then
@@ -84332,21 +85708,24 @@ local function save(path, body)
 	local closed = f:close()
 	if written == nil or not closed then return false end
 	local back = read(path)
-	return back ~= nil and #back == #body
+	return back == body
 end
 
-local function get(file, done, timeout)
-	local job = st.job
-	local url = BASE .. file .. (file:find("?", 1, true) and "&" or "?") .. "t=" .. os.time()
-	local ok, sent = pcall(HTTP.Request, "GET", url, {timeout = timeout or 30}, function(res)
-		if job ~= st.job then return end
+local function get(o, file, done, timeout)
+	local job, data = o.job, {timeout = timeout or 30}
+	local name, from, len = file:match("^([^?]+)%?from=(%d+)&len=(%d+)$")
+	local url = (o.mirror and MIRROR or BASE) .. (o.mirror and name or file)
+	if o.mirror and name then data.headers = {["Range"] = string.format("bytes=%d-%d", from, from + len - 1), ["Accept-Encoding"] = "identity"} end
+	url = url .. (url:find("?", 1, true) and "&" or "?") .. "t=" .. os.time()
+	local ok, sent = pcall(HTTP.Request, "GET", url, data, function(res)
+		if job ~= o.job then return end
 		local code = tonumber(res and res.code)
-		local body = code == 200 and type(res.response) == "string" and res.response or nil
+		local body = (code == 200 or code == 206 and name ~= nil) and type(res.response) == "string" and res.response or nil
 		if not body then
-			Log.Write(string.format("[CarnivalPilot] update http %s: code %s, error %s %s", file, tostring(res and res.code), tostring(res and res.error_code), tostring(res and res.error_message)))
+			Log.Write(string.format("[CarnivalPilot] update http %s%s: code %s, error %s %s", o.mirror and "github " or "", file, tostring(res and res.code), tostring(res and res.error_code), tostring(res and res.error_message)))
 		end
 		local okd, err = pcall(done, body)
-		if not okd then st.st, st.err = "error", "err_net"; Log.Write("[CarnivalPilot] update error: " .. tostring(err)) end
+		if not okd then o.st, o.err = "error", "err_net"; Log.Write("[CarnivalPilot] update error: " .. tostring(err)) end
 	end, "dc_pilot_update_" .. file)
 	if not ok or sent == false then
 		Log.Write("[CarnivalPilot] update http " .. file .. ": not sent " .. tostring(sent))
@@ -84364,14 +85743,16 @@ end
 
 local install
 
-local function check(manual)
-	if st.st == "checking" or st.st == "loading" or st.st == "done" then return end
+local function check(manual, mirror)
+	if not mirror and st.st == "checking" or st.st == "loading" or st.st == "done" then return end
+	st.mirror, st.manual = mirror, manual
 	st.st, st.err, st.since = "checking", nil, os.clock()
 	st.job = (st.job or 0) + 1
-	get("latest.txt", function(body)
+	get(st, "latest.txt", function(body)
 		local v = body and body:match("^%s*(%d+%.%d+%.[%d%.]*%d)%s*$")
 		if not v then
-			st.st, st.err = manual and "error" or "idle", "err_net"
+			if not mirror then return check(manual, true) end
+			st.st, st.err, st.mirror = manual and "error" or "idle", "err_net", nil
 			return
 		end
 		Config.WriteInt(CFG, "checked", os.time())
@@ -84396,53 +85777,99 @@ local function fail(want, why, detail)
 		plan_retry(STALE_RETRY)
 		return
 	end
+	if not st.mirror and (why == "err_net" or why == "err_file") then
+		Log.Write(string.format("[CarnivalPilot] update %s: %s %s, trying github", want, why, tostring(detail or "")))
+		st.st, st.mirror = "error", true
+		return install()
+	end
+	st.mirror = nil
 	if why == "err_file" or why == "err_write" then st.tries[want] = (st.tries[want] or 0) + 1 end
 	st.st, st.err = "error", why == "stale" and "err_file" or why
 	Log.Write(string.format("[CarnivalPilot] update %s failed: %s %s", want, why, tostring(detail or "")))
 	plan_retry()
 end
 
-local function write(want, path, body)
+local function replace(path, body)
 	local old = read(path)
-	if old and not save(path .. ".backup", old) then return fail(want, "err_write", "backup") end
+	if old and not save(path .. ".backup", old) then return "backup" end
 	local tmp = path .. ".tmp"
-	if not save(tmp, body) then return fail(want, "err_write", "tmp") end
-	pcall(os.remove, path)
-	local okr, moved = pcall(os.rename, tmp, path)
-	if not okr or not moved then
-		if not save(path, body) then
-			if old then save(path, old) end
-			return fail(want, "err_write", "script")
-		end
-		pcall(os.remove, tmp)
+	if not save(tmp, body) then return "tmp" end
+	local function move(a, b)
+		local ok, moved = pcall(os.rename, a, b)
+		return ok and moved
 	end
+	if move(tmp, path) then return end
+	local prior = path .. ".rollback"
+	if not old or not move(path, prior) then
+		pcall(os.remove, tmp)
+		return "file"
+	end
+	if not move(tmp, path) then
+		if not move(prior, path) and not save(path, old) then return "rollback" end
+		pcall(os.remove, tmp)
+		return "file"
+	end
+	pcall(os.remove, prior)
+end
+
+local function write(want, path, body)
+	local bad = replace(path, body)
+	if bad then return fail(want, "err_write", bad) end
 	st.st, st.retries, st.retry_at, st.pct = "done", 0, nil, nil
 	Config.WriteInt(CFG, "tried", num(want))
 	Log.Write("[CarnivalPilot] updated to " .. want)
 end
 
-local function by_parts(want, path, total, sum)
-	local buf, from, fails = {}, 0, 0
+local function by_parts(o, file, total, sum, judge, done)
+	local keep = o.keep
+	if not keep or keep.sum ~= sum then
+		keep = {sum = sum, buf = {}, from = 0}
+		o.keep = keep
+	end
+	local fails, whole = 0, false
 	local function step()
+		local buf, from = keep.buf, keep.from
 		if from >= total then
+			o.keep = nil
 			local body = table.concat(buf)
-			local why = verdict(body, want, total, sum)
-			if why then return fail(want, why, "parts " .. #body .. "/" .. total) end
-			return write(want, path, body)
+			return done(body, judge(body), "parts " .. #body .. "/" .. total)
 		end
-		st.since, st.pct = os.clock(), math.floor(from * 100 / total)
-		get(NAME .. "?from=" .. from .. "&len=" .. PART, function(body)
+		o.since, o.pct = os.clock(), math.floor(from * 100 / total)
+		get(o, file .. "?from=" .. from .. "&len=" .. PART, function(body)
+			if body and #body == total then
+				keep.buf, keep.from = {body}, total
+				return step()
+			end
+			if body and o.mirror and from + PART < total then body = body:match("^.*\n") end
 			if body and #body > 0 and #body <= PART and from + #body <= total then
 				buf[#buf + 1] = body
-				from, fails = from + #body, 0
+				keep.from, fails = from + #body, 0
 				return step()
 			end
 			fails = fails + 1
-			if fails >= PART_TRIES then return fail(want, body and "err_file" or "err_net", "part at " .. from) end
+			if fails >= PART_TRIES and o.mirror and not whole then
+				whole, o.since, o.limit = true, os.clock(), 130
+				return get(o, file, function(all)
+					if all and #all == total then keep.buf, keep.from = {all}, total end
+					step()
+				end, 120)
+			end
+			if fails >= PART_TRIES then return done(nil, body and "err_file" or "err_net", "part at " .. from) end
 			step()
 		end, 60)
 	end
 	step()
+end
+
+local function pull(o, file, total, sum, judge, done)
+	o.since, o.limit = os.clock(), 130
+	get(o, file, function(body)
+		local why = judge(body)
+		if not why or why == "stale" then return done(body, why) end
+		Log.Write(string.format("[CarnivalPilot] update full download %s (%s of %d bytes), trying parts", why, tostring(body and #body), total))
+		o.since, o.limit = os.clock(), 75
+		by_parts(o, file, total, sum, judge, done)
+	end, 120)
 end
 
 install = function()
@@ -84455,21 +85882,102 @@ install = function()
 	end
 	st.job = (st.job or 0) + 1
 	st.st, st.err, st.since, st.pct, st.limit = "loading", nil, os.clock(), nil, 130
-	get("manifest.txt", function(m)
+	get(st, "manifest.txt", function(m)
 		local v, size, sum = (m or ""):match("^%s*(%d+%.%d+%.[%d%.]*%d)%s+(%d+)%s+(%x%x%x%x%x%x%x%x)%s*$")
 		size = tonumber(size)
 		if v and num(v) < num(want) then return fail(want, "stale", "manifest " .. v) end
 		if v ~= want or not size or size < MIN_SIZE then return fail(want, "err_net", "manifest " .. tostring(m and m:sub(1, 60))) end
 		sum = sum:lower()
-		st.since = os.clock()
-		get(NAME, function(body)
-			local why = verdict(body, want, size, sum)
-			if not why then return write(want, path, body) end
-			if why == "stale" then return fail(want, why) end
-			Log.Write(string.format("[CarnivalPilot] update full download %s (%s of %d bytes), trying parts", why, tostring(body and #body), size))
-			st.since, st.limit = os.clock(), 75
-			by_parts(want, path, size, sum)
-		end, 120)
+		pull(st, NAME, size, sum, function(body) return verdict(body, want, size, sum) end, function(body, why, detail)
+			if why then return fail(want, why, detail) end
+			write(want, path, body)
+		end)
+	end)
+end
+
+local function weights_here(path, version)
+	local ok, f = pcall(io.open, path, "rb")
+	if not ok or not f then return 0 end
+	local have, stamp = (f:read(64) or ""):match("^carnival_weights (%S+) (%d+)")
+	local size = f:seek("end") or 0
+	f:seek("set", math.max(0, size - 8))
+	local tail = f:read(8) or ""
+	f:close()
+	return have == version and tail:find("\nend%s*$") and tonumber(stamp) or 0
+end
+
+local function weights_date()
+	if not shared.brain_file then return "" end
+	local path, version = shared.brain_file()
+	local month, day = tostring(weights_here(path, version)):match("^%d%d%d%d(%d%d)(%d%d)")
+	return day and string.format(S.w_date, day, month) or ""
+end
+
+local weights_check
+local function weights_failed(why, detail)
+	if not wt.mirror and why ~= "err_write" then
+		Log.Write("[CarnivalPilot] weights " .. tostring(wt.latest) .. ": " .. why .. " " .. tostring(detail or "") .. ", trying github")
+		wt.st = "error"
+		return weights_check(true, true)
+	end
+	wt.mirror = nil
+	wt.st, wt.err, wt.pct = "error", why, nil
+	Log.Write("[CarnivalPilot] weights " .. tostring(wt.latest) .. " failed: " .. why .. " " .. tostring(detail or ""))
+	if upd.ui_auto:Get() and wt.retries < AUTO_RETRY_MAX then
+		wt.retries, wt.retry_at = wt.retries + 1, os.clock() + AUTO_RETRY
+	end
+end
+
+local function outdated(new) return weights_here(new.path, new.version) < tonumber(new.stamp) end
+
+local function weights_missed(mirror)
+	local held = wt.held
+	wt.st, wt.held = "idle", nil
+	if mirror and held and outdated(held) then
+		wt.new = held
+		weights_failed("err_net", "no newer weights on github")
+	end
+end
+
+local function weights_install()
+	local new = wt.new
+	if not new or wt.st == "loading" or wt.st == "checking" then return end
+	if not outdated(new) then
+		wt.st, wt.new = "idle", nil
+		return
+	end
+	wt.job = (wt.job or 0) + 1
+	wt.st, wt.err, wt.pct, wt.retry_at, wt.limit = "loading", nil, nil, nil, 75
+	by_parts(wt, new.file, new.size, new.sum, function(body)
+		if #body ~= new.size or not body:find("^carnival_weights " .. new.version .. " " .. new.stamp .. "%s") or not body:find("\nend%s*$", -8) then return "err_file" end
+		if string.format("%08x", shared.hash32(body)) ~= new.sum then return "err_file" end
+	end, function(body, why, detail)
+		if why then return weights_failed(why, detail) end
+		if not outdated(new) then
+			wt.st, wt.new, wt.pct = "idle", nil, nil
+			return
+		end
+		local bad = replace(new.path, body)
+		if bad then return weights_failed("err_write", bad) end
+		wt.st, wt.pct, wt.retries, wt.new = "done", nil, 0, nil
+		if shared.brain_reload then shared.brain_reload() end
+		Log.Write("[CarnivalPilot] weights updated to " .. new.stamp)
+	end)
+end
+
+weights_check = function(now, mirror)
+	if not mirror and wt.st == "checking" or wt.st == "loading" or not shared.brain_file then return end
+	local path, version, file = shared.brain_file()
+	wt.job, wt.mirror, wt.now = (wt.job or 0) + 1, mirror, now
+	wt.held, wt.new = wt.new or wt.held, nil
+	wt.st, wt.err, wt.since, wt.limit, wt.pct, wt.retry_at = "checking", nil, os.clock(), 45, nil, nil
+	get(wt, "weights.txt", function(m)
+		local v, stamp, size, sum = (m or ""):match("^%s*(%d+)%s+(%d+)%s+(%d+)%s+(%x%x%x%x%x%x%x%x)%s*$")
+		if not v and not mirror then return weights_check(now, true) end
+		if v ~= version or tonumber(stamp) <= weights_here(path, version) then return weights_missed(mirror) end
+		wt.st, wt.latest, wt.held = "available", stamp, nil
+		wt.new = {path = path, file = file, version = version, stamp = stamp, size = tonumber(size), sum = sum:lower()}
+		if now or upd.ui_auto:Get() then weights_install() end
 	end)
 end
 
@@ -84479,29 +85987,65 @@ upd.ui_auto = g:Find("Pilot Auto Update") or g:Switch("Pilot Auto Update", true,
 pcall(upd.ui_auto.ForceLocalization, upd.ui_auto, S.auto)
 pcall(upd.ui_auto.ToolTip, upd.ui_auto, S.auto_tip)
 upd.ui_btn = g:Find("Pilot Update Action") or g:Button("Pilot Update Action", function() end)
-upd.ui_btn:SetCallback(function()
+local function script_waits()
+	return st.st == "available" or st.st == "error" and st.latest ~= nil and num(st.latest) > num(DC_VERSION)
+end
+local function weights_wait() return wt.new ~= nil and (wt.st == "available" or wt.st == "error") end
+local function act_weights()
+	if not weights_wait() then return end
+	wt.retries = 0
+	if wt.st == "error" then weights_check(true) else weights_install() end
+end
+local function act()
 	if st.st == "done" then
 		st.reload_at, st.reload_manual = os.clock() + 0.2, true
-	elseif st.st == "available" or (st.st == "error" and st.latest and num(st.latest) > num(DC_VERSION) and st.err ~= "err_path") then
+	elseif script_waits() and st.err ~= "err_path" then
 		install()
+	elseif weights_wait() then
+		act_weights()
 	else
+		wt.due, wt.retries = true, 0
 		check(true)
 	end
-end)
+end
+upd.ui_btn:SetCallback(act)
 
 local function in_game()
 	return Engine.IsInGame and Engine.IsInGame() == true
 end
 
+shared.update_state = function()
+	return {script = st.st, version = st.latest, waits = script_waits(), pct = st.pct, err = st.err and S[st.err], auto = upd.ui_auto:Get() == true,
+		weights = wt.st, stamp = wt.latest, w_waits = weights_wait(), w_pct = wt.pct, w_err = wt.err and S[wt.err], in_game = in_game(), act = act, act_weights = act_weights,
+		just = Config.ReadInt(CFG, "tried", 0) == num(DC_VERSION)}
+end
+
+local function weights_tick(now)
+	if (wt.st == "checking" or wt.st == "loading") and now - (wt.since or now) > (wt.limit or 45) then
+		wt.job = (wt.job or 0) + 1
+		if wt.st == "loading" then weights_failed("err_net", "timeout") elseif not wt.mirror then weights_check(wt.now, true) else weights_missed(true) end
+	end
+	if in_game() or st.st == "checking" or st.st == "loading" or st.st == "done" then return end
+	if wt.retry_at and now >= wt.retry_at then
+		wt.retry_at = nil
+		if wt.st == "error" and upd.ui_auto:Get() then weights_check() end
+	elseif wt.due then
+		wt.due = nil
+		weights_check()
+	end
+end
+
 function upd.OnFrame()
 	local now = os.clock()
+	weights_tick(now)
 	if (st.st == "checking" or st.st == "loading") and now - (st.since or now) > (st.st == "loading" and st.limit or 45) then
 		local was = st.st
 		st.job = (st.job or 0) + 1
 		st.st, st.err = "error", "err_net"
 		if was == "loading" then
-			Log.Write("[CarnivalPilot] update timed out at " .. tostring(st.pct or 0) .. "%")
-			plan_retry()
+			fail(st.latest, "err_net", "timed out at " .. tostring(st.pct or 0) .. "%")
+		elseif not st.mirror then
+			check(st.manual, true)
 		end
 	end
 	if st.retry_at and now >= st.retry_at then
@@ -84519,27 +86063,135 @@ function upd.OnFrame()
 	if st.st == "done" and upd.ui_auto:Get() and not in_game() and not st.reload_at then
 		st.reload_at = now + 2
 	end
-	local key = st.st .. (st.err or "") .. tostring(st.latest) .. tostring(st.pct)
+	local key = st.st .. (st.err or "") .. tostring(st.latest) .. tostring(st.pct) .. wt.st .. tostring(wt.pct)
 	if key ~= st.shown then
 		st.shown = key
 		local text
-		if st.st == "error" then text = S[st.err or "err_net"]
+		if (st.st == "latest" or st.st == "idle") and (wt.st == "available" or wt.st == "loading" or wt.st == "done") then text = wt.pct and string.format(S.w_loading_pct, wt.pct) or S["w_" .. wt.st]
+		elseif st.st == "latest" and wt.st == "error" then text = S[wt.err or "err_net"]
+		elseif st.st == "error" then text = S[st.err or "err_net"]
 		elseif st.st == "idle" then text = S.idle
 		elseif st.st == "checking" then text = S.checking
-		elseif st.st == "latest" then text = string.format(S.latest, DC_VERSION)
+		elseif st.st == "latest" then text = string.format(S.latest, DC_VERSION) .. weights_date()
 		elseif st.st == "loading" and st.pct then text = string.format(S.loading_pct, tostring(st.latest), st.pct)
 		else text = string.format(S[st.st], tostring(st.latest)) end
 		pcall(upd.ui_btn.ForceLocalization, upd.ui_btn, text)
 	end
 	if now < 5 or now < st.next_check then return end
 	st.next_check = now + RETRY
-	if not upd.ui_auto:Get() then return end
 	if not st.first and os.time() - Config.ReadInt(CFG, "checked", 0) < EVERY then return end
-	st.first = false
+	st.first, wt.due, wt.retries = false, true, 0
 	check(false)
 end
 
 return upd
+end)()}
+__modules[#__modules + 1] = {"update_notice", (function()
+local notice = {}
+local PAGES = __require("assets.dc_menu")
+local shared = __require("assets.dc_shared")
+local CFG = "dc_pilot_update"
+local function T(ru, en) return PAGES.is_ru and ru or en end
+
+local function font(name, weight, fallback)
+	local ok, f = pcall(Render.LoadFont, name, Enum.FontCreate.FONTFLAG_ANTIALIAS, weight)
+	return ok and f and f ~= 0 and f or fallback
+end
+local F = {}
+F.text = font("Inter", Enum.FontWeight.MEDIUM)
+F.head = font("Inter", Enum.FontWeight.SEMIBOLD, F.text)
+local C = {BACK = Color(22, 22, 24, 245), LINE = Color(52, 52, 56, 255), TEXT = Color(242, 242, 242, 255), MUTED = Color(170, 170, 176, 255),
+	HOT = Color(255, 90, 44, 255), HOVER = Color(255, 122, 84, 255), QUIET = Color(44, 44, 48, 255), QUIET_HOVER = Color(62, 62, 68, 255)}
+
+local hidden, since, hits, pressed = {}, {}, {}, false
+local fresh = Config.ReadString(CFG, "welcomed", "") ~= DC_VERSION
+local updated = fresh and shared.update_state ~= nil and shared.update_state().just
+if fresh then Config.WriteString(CFG, "welcomed", DC_VERSION) end
+
+local function percent(p) return p and string.format(" %d%%", p) or "" end
+
+local function card()
+	local s = shared.update_state and shared.update_state()
+	if not s then return end
+	local id = "script " .. tostring(s.version)
+	if s.script == "done" then
+		if s.auto then
+			return {id = id .. " done", head = T("Обновление " .. s.version .. " скачано", "Update " .. s.version .. " downloaded"),
+				text = s.in_game and T("Включится после матча", "Starts after this match") or T("Перезагружаю скрипты", "Reloading scripts"), ttl = 12}
+		end
+		return {id = id .. " done", head = T("Обновление " .. s.version .. " скачано", "Update " .. s.version .. " downloaded"),
+			text = T("Перезагрузите скрипты, чтобы оно заработало", "Reload scripts to start using it"), yes = T("Перезагрузить", "Reload"), act = s.act}
+	elseif s.script == "loading" and not hidden[id] then
+		return {id = id, head = T("Скачиваю обновление ", "Downloading update ") .. s.version .. percent(s.pct), text = T("Сейчас стоит ", "Installed: ") .. DC_VERSION}
+	elseif s.waits and not hidden[id] then
+		return {id = id, head = T("Вышло обновление Carnival Pilot ", "Carnival Pilot update ") .. s.version .. T("", " is out"),
+			text = s.err or T("Сейчас стоит ", "Installed: ") .. DC_VERSION, yes = s.err and T("Повторить", "Retry") or T("Обновить", "Update"), act = s.act}
+	end
+	id = "weights " .. tostring(s.stamp)
+	if s.weights == "loading" then
+		return {id = id, head = T("Скачиваю новые веса модели", "Downloading new model weights") .. percent(s.w_pct), text = T("Скрипт уже последней версии", "The script is up to date")}
+	elseif s.weights == "done" then
+		return {id = id .. " done", head = T("Веса модели обновлены", "Model weights updated"), text = T("Перезагружать ничего не нужно", "No reload needed"), ttl = 8}
+	elseif s.w_waits then
+		return {id = id, head = T("Вышли новые веса модели", "New model weights are out"), text = s.w_err or T("Скрипт уже последней версии", "The script is up to date"),
+			yes = s.w_err and T("Повторить", "Retry") or T("Обновить", "Update"), act = s.act_weights}
+	elseif updated then
+		return {id = "welcome", head = T("Carnival Pilot обновлён до ", "Carnival Pilot updated to ") .. DC_VERSION, text = T("Можно играть", "Ready to play"), ttl = 8}
+	end
+end
+
+local function button(x, y, w, h, label, k, hot, act)
+	local over = Input.IsCursorInRect(x, y, w, h) == true
+	Render.FilledRect(Vec2(x, y), Vec2(x + w, y + h), hot and (over and C.HOVER or C.HOT) or (over and C.QUIET_HOVER or C.QUIET), 6 * k, Enum.DrawFlags.RoundCornersAll)
+	local size = Render.TextSize(F.head, math.floor(14 * k), label)
+	Render.Text(F.head, math.floor(14 * k), label, Vec2(x + (w - size.x) / 2, y + (h - size.y) / 2), C.TEXT)
+	hits[#hits + 1] = {x, y, w, h, act}
+end
+
+function notice.OnFrame()
+	hits = {}
+	local c = card()
+	if not c or hidden[c.id] then return end
+	local t = os.clock()
+	since[c.id] = since[c.id] or t
+	local ttl = c.ttl or Engine.IsInGame() == true and 20
+	if ttl and t - since[c.id] > ttl then
+		hidden[c.id] = c.ttl ~= nil or nil
+		return
+	end
+	local screen = Render.ScreenSize()
+	local k = math.max(0.8, screen.y / 1080)
+	local head, text = math.floor(17 * k), math.floor(14 * k)
+	local a, b = Render.TextSize(F.head, head, c.head), Render.TextSize(F.text, text, c.text)
+	local w, h = math.max(340 * k, a.x + 40 * k, b.x + 40 * k), (c.ttl and 72 or 118) * k
+	local x, y = math.floor((screen.x - w) / 2), math.floor(110 * k)
+	Render.FilledRect(Vec2(x, y), Vec2(x + w, y + h), C.BACK, 10 * k, Enum.DrawFlags.RoundCornersAll)
+	Render.Rect(Vec2(x, y), Vec2(x + w, y + h), C.LINE, 10 * k, Enum.DrawFlags.RoundCornersAll, 1)
+	Render.Text(F.head, head, c.head, Vec2(x + 20 * k, y + 14 * k), C.TEXT)
+	Render.Text(F.text, text, c.text, Vec2(x + 20 * k, y + 40 * k), C.MUTED)
+	if c.ttl then return end
+	local bw, by = (w - 52 * k) / 2, y + 72 * k
+	if c.yes then button(x + 20 * k, by, bw, 32 * k, c.yes, k, true, c.act) end
+	button(x + w - 20 * k - bw, by, bw, 32 * k, c.yes and T("Позже", "Later") or T("Скрыть", "Hide"), k, false, function() hidden[c.id] = true end)
+end
+
+function notice.OnKeyEvent(data)
+	if not data or data.key ~= Enum.ButtonCode.KEY_MOUSE1 then return end
+	if data.event == Enum.EKeyEvent.EKeyEvent_KEY_UP and pressed then
+		pressed = false
+		return false
+	end
+	if data.event ~= Enum.EKeyEvent.EKeyEvent_KEY_DOWN then return end
+	pressed = false
+	for _, r in ipairs(hits) do
+		if Input.IsCursorInRect(r[1], r[2], r[3], r[4]) then
+			hits, pressed = {}, true
+			r[5]()
+			return false
+		end
+	end
+end
+return notice
 end)()}
 local suite = {}
 local __names = {}
