@@ -10,7 +10,6 @@ local function airlock_step(hero)
 			run.airlock_clock_seen = (al_left ~= nil)
 		elseif not run.airlock_clock_seen and al_left ~= nil then
 			run.airlock_clock_seen = true
-			run.airlock_open_at = now()
 			run.talk_watch, run.approach_watch, run.talk_direct_until = nil, nil, nil
 			run.progress, run.walk_direct, run.walk_detour, run.walk_osc = nil, nil, nil, nil
 			run.path, run.last_move, run.nav_stick = nil, nil, nil

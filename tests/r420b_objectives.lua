@@ -305,7 +305,7 @@ check("outpost stays done after the team event until the stage changes", functio
 	assert(done({}) == true, "outpost picked again after the completion event")
 	run.stage_start_at = 9
 	assert(done({}) == true, "outpost key drops on a timestamp change without the stage reset")
-	fragment("\t\trun.outposts_cleared, run.obj_done, run.outpost_abort_at", "\t\trun.pickup_watch, run.pickup_skip_temp", {run = run})
+	fragment("\t\trun.outposts_cleared, run.obj_done, run.op_target", "\t\trun.pickup_watch, run.pickup_skip_temp", {run = run})
 	assert(done({}) == false, "negative: next stage outpost still done")
 end)
 

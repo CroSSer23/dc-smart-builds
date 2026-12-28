@@ -93,7 +93,7 @@ local function step(key, units, moving, opts, fired_cp)
 		hero_key = function() return key end, now = function() return 100 end,
 		NPC = loose({GetUnitName = function() return "npc_dota_hero_" .. key end})},
 		{__index = function(_, k) local v = _G[k] if v ~= nil then return v end return D end})
-	local i = assert(src:find("function fight_step(", 1, true))
+	local i = assert(src:find("function fight.pick_focus(", 1, true))
 	local j = assert(src:find("function fight.defensive_pass(", i, true))
 	assert(load(src:sub(i, j - 1), "fight_step", "t", env))()
 	return env.fight_step(hero, units, moving, true, opts)

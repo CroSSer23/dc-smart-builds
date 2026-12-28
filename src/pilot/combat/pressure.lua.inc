@@ -553,3 +553,4 @@ function spot.boss_ranged_close(boss_tgt, hx, hy, hp, range, hero)
 	local d, near = spot.boss_ranged_gap(boss_tgt, hx, hy, hp, reach)
 	return d <= reach and d < near
 end
+

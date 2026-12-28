@@ -74,7 +74,7 @@ local function order(kind, target, pos, ability, skip_clip)
 				pcall(Player.PrepareUnitOrders, player, ORDER.DOTA_UNIT_ORDER_HOLD_POSITION, nil, Vector(0, 0, 0), nil, ISSUER, hero, false, false, true, true, TAG)
 			end
 			run.last_move, run.redirect_move, run.mv, shared.goal = nil, nil, nil, nil
-			run.next_order = t + 0.06
+			run.next_order, run.refused_at = t + 0.06, t
 			return false, nil, false, "blocked"
 		elseif act == "redirect" and np then
 			local prev = run.redirect_move

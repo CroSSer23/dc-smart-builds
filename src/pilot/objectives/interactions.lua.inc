@@ -45,7 +45,7 @@ function I.chest_available(target, name, hero)
 end
 
 function I.cancel()
-	run.interaction, run.channel_wait, run.chest_watch = nil, nil, nil
+	run.interaction, run.chest_watch = nil, nil
 end
 
 local function capture_threat(hero)
@@ -167,7 +167,6 @@ function I.begin(hero, target, kind)
 		run.chest_watch = w
 		set_task("chest")
 	else
-		run.channel_wait = w
 		set_task("optional", "channel")
 	end
 	return true

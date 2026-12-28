@@ -75,14 +75,12 @@ local function optional_step(hero)
 			if not outpost_done(op) then all_ops_done = false break end
 		end
 		if all_ops_done then
-			run.channel_wait = nil
 			__reset_pchan(4)
 		end
 		if not all_ops_done and __hero_channel_like(hero) then
 			local unsafe, hp_ch_now, foes_now = plates.interact.channel_unsafe(hero, pos)
 			if unsafe then
 				__reset_pchan()
-				run.channel_wait = nil
 				local cx, cy = 0, 0
 				for _, f in ipairs(foes_now) do cx = cx + f.x; cy = cy + f.y end
 				local away = pos

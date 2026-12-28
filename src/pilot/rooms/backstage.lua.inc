@@ -169,9 +169,9 @@ local function on_event(name, data)
 			run.brawl_state, run.brawl_done, run.last_ping = nil, false, nil
 		end
 		run.last_boss_pos, run.boss_center_pt = nil, nil
-		run.opened_chests, run.chest_watch, run.chest_loot_until, run.channel_wait = {}, nil, nil, nil
+		run.opened_chests, run.chest_watch, run.chest_loot_until = {}, nil, nil
 		run.loot_crate_skip = nil
-		run.outposts_cleared, run.obj_done, run.outpost_abort_at, run.op_target, run.op_tries = nil, nil, nil, nil, nil
+		run.outposts_cleared, run.obj_done, run.op_target = nil, nil, nil
 		run.pickup_watch, run.pickup_skip_temp, run.pickup_skip, run.pickup_meta = nil, {}, {}, nil
 		run.stage_start_at = now()
 		run.curtain_opened_at = run.stage_start_at
@@ -212,7 +212,7 @@ local function on_event(name, data)
 		if data.notification_type == 16 and tonumber(data.objective_type) == 5 then
 			run.outposts_cleared = true
 			if run.interaction and run.interaction.kind == "outpost" then run.interaction = nil end
-			run.channel_wait, run.op_target, run.op_hp = nil, nil, nil
+			run.op_target, run.op_hp = nil, nil
 			__reset_pchan(1.0)
 			run.next_think, run.next_order = 0, 0
 			log("outposts complete", run.encounter)

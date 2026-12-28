@@ -160,7 +160,31 @@ function hb.reject(ab, ctx)
 	ctx.rejected[ab] = true
 	return false
 end
+function hb.model_turn(m, i, name)
+	m.pick = m.want[i] and name or nil
+	if m.pick then return true end
+	local wait = m.held.wait or {}
+	m.held.wait = wait
+	local w = wait[i]
+	if not w or m.t < w.last or m.t - w.last > 3 then
+		w = {from = m.t}
+		wait[i] = w
+	end
+	w.last = m.t
+	return m.t - w.from >= 0.6
+end
+
+function hb.on_turn(ab, ctx, tgt)
+	local m = ctx.mind
+	if not m or m.own then return true end
+	m.pick = nil
+	local i = m.slot[((Ability.GetName(ab) or ""):gsub("_dc$", ""))]
+	if not i or (ctx.hp or 1) < 0.5 or ctx.kiting or ctx.dodge_only or ctx.dodge_pending or ctx.exit_rush or ctx.free_window then return true end
+	if tgt and ctx.hero and Entity.GetTeamNum(tgt) == Entity.GetTeamNum(ctx.hero) then return true end
+	return hb.model_turn(m, i, m.names[i])
+end
 function hb.cast_nt(ab, ctx)
+	if not hb.on_turn(ab, ctx) then return hb.reject(ab, ctx) end
 	if ctx.free_window and not fight.fits_before_dodge(ctx.hero, ab, ctx.free_window) then return hb.reject(ab, ctx) end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	local flags = hb.ab_beh(ab)
@@ -170,7 +194,9 @@ function hb.cast_nt(ab, ctx)
 	return true, cp, (cp <= 0.03 and has(flags, B_NO_TARGET) and not has(flags, 128))
 end
 function hb.cast_tgt(ab, tgt, ctx)
-	if not (tgt and Entities.Contains(tgt)) or not fight.target_ready(ctx, ab, tgt)
+	if not (tgt and Entities.Contains(tgt)) then return hb.reject(ab, ctx) end
+	if not hb.on_turn(ab, ctx, tgt) then return hb.reject(ab, ctx) end
+	if not fight.target_ready(ctx, ab, tgt)
 		or not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt)) then return hb.reject(ab, ctx) end
 	if ctx.hero and tgt ~= ctx.hero and Entity.GetTeamNum(tgt) ~= Entity.GetTeamNum(ctx.hero) then
 		if Entity.IsNPC(tgt) and (NPC.HasModifier(tgt, "modifier_dark_carnival_elite_shell_counterspell") or not fight.hittable(tgt)) then return hb.reject(ab, ctx) end
@@ -327,6 +353,43 @@ function hb.listed_damage(ab, keys)
 	if v > 0 then return v end
 	local ok, d = pcall(Ability.GetDamage, ab)
 	return ok and tonumber(d) or 0
+end
+fight.VOLLEY = {ground = true, around = true, line = true, unit = true}
+fight.VOLLEY_KEYS = {"damage", "AbilityDamage", "ability_damage", "impact_damage", "strike_damage", "nova_damage", "hit_damage", "powershot_damage"}
+function fight.spell_volley(hero, units, focus)
+	local dealt, spent, mana = {}, 0, fight.order_mana(hero)
+	local hx, hy = origin(hero)
+	for _, ab in ipairs(fight.hero_spells(hero)) do
+		local info = ready(hero, ab) and fight.spell_on(Ability.GetName(ab)) and fight.spell_info(ab)
+		local cost = Ability.GetManaCost(ab) or 0
+		local raw = info and fight.VOLLEY[info.kind] and cost <= mana and hb.listed_damage(ab, fight.VOLLEY_KEYS) or 0
+		if raw > 0 then
+			local around, spread = info.kind == "around", info.kind ~= "unit" and math.max(info.radius, info.width) or 0
+			local cx, cy = around and hx or focus.x, around and hy or focus.y
+			local hit = false
+			if around or dist(hx, hy, cx, cy) <= info.range + spread then
+				for _, u in ipairs(units) do
+					if (u == focus and not around) or (spread > 0 and dist(cx, cy, u.x, u.y) <= spread) then
+						dealt[u.npc] = (dealt[u.npc] or 0) + hb.magic_hit(hero, u, raw) * 0.8
+						hit = true
+					end
+				end
+			end
+			if hit then mana, spent = mana - cost, spent + math.min(1, (info.delay or 0) + 0.1) end
+		end
+	end
+	return dealt, spent
+end
+function fight.lifesteal(hero)
+	local attack, spell = 0, 0
+	for _, slot in ipairs({0, 1, 2, 3, 4, 5, 16}) do
+		local it = NPC.GetItemByIndex(hero, slot)
+		if it and Entities.Contains(it) then
+			attack = attack + special(it, {"lifesteal_percent", "lifesteal_aura", "attack_lifesteal", "bonus_lifesteal", "lifesteal"})
+			spell = spell + special(it, {"spell_lifesteal", "spell_lifesteal_aura", "bonus_spell_lifesteal"})
+		end
+	end
+	return math.min(attack, 100) / 100, math.min(spell, 100) / 100
 end
 function hb.ahead(ctx, u, x, y, width, prep, speed, only)
 	local hx, hy = origin(ctx.hero)

@@ -5,11 +5,6 @@ local function match_rule(list, low)
 	return nil
 end
 
-H.PARTICLE_RULES = PARTICLE_RULES
-H.LINEAR_RULES = LINEAR_RULES
-H.TRACK_RULES = TRACK_RULES
-H.MOVING_UNITS = MOVING_UNITS
-H.THINKER_MOD_RULES = THINKER_MOD_RULES
 
 local shared = __require("assets.dc_shared")
 

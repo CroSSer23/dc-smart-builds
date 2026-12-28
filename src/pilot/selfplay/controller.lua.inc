@@ -123,7 +123,9 @@ tasks:ForceLocalization(S.tasks)
 local ui = {}
 PAGES.bot_ui = ui
 local function tuck(parent, id, default, icon, title, tip)
-	local w = PAGES.moved_switch(tasks, parent:Gear("More"), id, default, icon)
+	PAGES.gears = PAGES.gears or {}
+	PAGES.gears[parent] = PAGES.gears[parent] or parent:Gear("More")
+	local w = PAGES.moved_switch(tasks, PAGES.gears[parent], id, default, icon)
 	w:ForceLocalization(title)
 	w:ToolTip(__tipwrap(tip))
 	return w
@@ -179,6 +181,15 @@ do
 	ui.exp_tactics = tuck(ui.fight, "Ported Tactics", false, "\u{f0c3}", language_code == "ru" and "Пробные приёмы" or "Trial tactics",
 		language_code == "ru" and "Осторожнее вступает в бой на высокой сложности, Crystal Maiden катается на моноцикле во время Freezing Field, Marci бросает без видимых врагов, погоня за неуязвимым Коляччи."
 			or "Engage less on high difficulty, Crystal Maiden rides the unicycle during Freezing Field, Marci throws with no enemy in sight, chase an untargetable Cogliacci.")
+	ui.smart_fight = tuck(ui.fight, "Fight Estimate", false, "\u{f24e}", language_code == "ru" and "Расчёт исхода боя" or "Fight outcome estimate",
+		language_code == "ru" and "Пробная функция. Перед боем считает время убийства пачки или босса с учётом готовых способностей, ожидаемый урон, вампиризм и остаток HP. Остаётся добить, если победа близка, и отходит, если погибнет раньше врагов."
+			or "Trial feature. Estimates the time to kill the pack or boss with ready abilities, expected damage, lifesteal and HP left. Stays to finish a fight it is about to win and backs off when it would die first.")
+	ui.model_casts = tuck(ui.fight, "Hero Model Abilities", true, "\u{f5dc}", language_code == "ru" and "Модель героя: способности" or "Hero model: abilities",
+		language_code == "ru" and "Модель, обученная на победах людей, выбирает момент для способностей. Цель, прицел и проверки безопасности остаются за ботом. Веса лежат в carnival_pilot_weights.txt рядом со скриптом."
+			or "A model trained on human wins picks the moment for abilities. Target, aim and safety checks stay with the bot. Weights are in carnival_pilot_weights.txt next to the script.")
+	ui.model_walks = tuck(ui.fight, "Hero Model Movement", true, "\u{f554}", language_code == "ru" and "Модель героя: движение" or "Hero model: movement",
+		language_code == "ru" and "Модель выбирает, куда шагнуть в обычном бою между ударами. Уклонение, выход, боссы, комнаты и низкое здоровье остаются за правилами бота."
+			or "The model picks where to step between attacks in a normal fight. Dodging, exits, bosses, rooms and low health stay with the bot rules.")
 	ui.ported_extra = {Get = function() return true end}
 	local objg = PAGES.group(PAGES.fight, "Objectives")
 	objg:ForceLocalization(language_code == "ru" and "Задания и события" or "Objectives & events")

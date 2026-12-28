@@ -119,6 +119,7 @@ local function dodge_ctx(units, hp)
 		spot = {boss_context = function() end}, ext = {enabled = no}, TAG = "dc_selfplay",
 		ui = setmetatable({}, {__index = function() return toggle(true) end}), spell_user_enabled = yes,
 	}
+	fragment("function fight.pick_focus(", "function fight_step(", env)
 	local dodge = fragment("local function dodge_cast(hero)", "function sustain(hero)", env, "\nreturn dodge_cast")
 	dodge("hero")
 	return seen

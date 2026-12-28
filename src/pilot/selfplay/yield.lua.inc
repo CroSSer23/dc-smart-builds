@@ -97,7 +97,7 @@
 			run.wd = {pos = hpos, since = t, nudged = 0, stage = run.stage_start_at}
 		elseif t - wd.since > 6.5 and t - (wd.last_reset or 0) > 6.0 then
 			wd.last_reset = t
-			run.nav_stick, run.path_estimate, run.walk_detour = nil, nil, nil
+			run.nav_stick, run.walk_detour = nil, nil
 			run.len_path = nil
 			wd.nudged = (wd.nudged or 0) + 1
 			ext.clear_dodge()

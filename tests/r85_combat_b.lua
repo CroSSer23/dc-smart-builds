@@ -262,7 +262,7 @@ local function snap_env(o)
 	fragment("function fight.hero_brain_step(hero, ctx, allow_fn)", "\ndo\n", env)
 	fragment("function hb.kisses(hero, ctx, units, allow_fn)", "function hb.tech_afford(", env)
 	env.hb.DISPATCH.snapfire = env.hb.snapfire
-	fragment("function fight_step(hero, units, on_the_move, no_attack, opts)", "function ext.swing_order(", env)
+	fragment("function fight.pick_focus(hero, units, hx, hy, intended)", "function ext.swing_order(", env)
 	local target = {npc = "mob", x = 300, y = 0, hp = 500, hull = 24}
 	env.hero, env.t, env.hp, env.target, env.units = "hero", t, o.hp, target, {target}
 	env.exit_rush, env.kiting_now, env.close_melee, env.trapped = false, false, 0, false

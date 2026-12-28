@@ -144,7 +144,7 @@ check("light satanic attacks only well inside the light", function()
 		Vector = function(x, y, z) return {x = x, y = y, z = z} end, attack_point = function() return 0.3 end, face_time = function() return 0.1 end,
 		attack_interval = function() return 1 end, run = {}, ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4}, set_task = function() end,
 		order = function(kind, npc) orders[#orders + 1] = npc return true, nil, false end}
-	fragment("function ext.light_satanic(hero, pos, t, light)", "function ext.jam_breakout(", env)
+	fragment("function ext.light_satanic(hero, pos, t, light)", "function ext.lc_arena(", env)
 	fragment("function ext.swing_order(", "function ext.swing_note(", env)
 	local light = {x = 0, y = 0, r = 305, vx = 0, vy = 0}
 	assert(env.ext.light_satanic("hero", {x = 0, y = 0}, 5, light) == true and orders[1] == "enemy" and steps == 1 and env.run.swing.target == "enemy")

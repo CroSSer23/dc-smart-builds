@@ -113,7 +113,7 @@ check("distance over 390, hero change, objectives off and the airlock flag cance
 		assert(w.I.wait(w.hero, w.T) == true, "control " .. i)
 		local other = mutate(w)
 		assert(w.I.wait(other or w.hero, w.T) == false, "case " .. i .. " kept")
-		assert(w.run.interaction == nil and w.run.chest_watch == nil and w.run.channel_wait == nil, "case " .. i .. " state")
+		assert(w.run.interaction == nil and w.run.chest_watch == nil, "case " .. i .. " state")
 	end
 	local w = world()
 	w.I.chest(w.hero, w.chest)
@@ -133,7 +133,7 @@ end)
 check("outpost channel waits 6.6 s and a threat defers it", function()
 	local w = world()
 	assert(w.I.begin(w.hero, w.post, "outpost") == true)
-	assert(w.run.channel_wait == w.run.interaction and w.run.chest_watch == nil and w.tasks[#w.tasks] == "channel")
+	assert(w.run.interaction ~= nil and w.run.chest_watch == nil and w.tasks[#w.tasks] == "channel")
 	w.T = 106.5
 	assert(w.I.wait(w.hero, w.T) == true, "outpost dropped before 6.6 s")
 	w.T = 106.7

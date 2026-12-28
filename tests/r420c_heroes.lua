@@ -90,7 +90,7 @@ check("cast_nt marks rejection and cast name", function()
 	local env = {hb = {ab_beh = function() return 0 end}, fight = {fits_before_dodge = yes}, has = no, B_NO_TARGET = 4, mark = function() end,
 		Ability = {GetCastPoint = function() return 0.2 end, GetName = id, CastNoTarget = function(ab) return ab ~= "bad" end}}
 	fragment("function hb.reject(ab, ctx)", "\nend\n", env, "\nend")
-	fragment("function hb.cast_nt(ab, ctx)", "function hb.cast_tgt(ab, tgt, ctx)", env)
+	fragment("function hb.on_turn(ab, ctx, tgt)", "function hb.cast_tgt(ab, tgt, ctx)", env)
 	local ctx = {}
 	assert(env.hb.cast_nt("bad", ctx) == false and ctx.rejected and ctx.rejected.bad)
 	assert(env.hb.cast_nt("good", ctx) == true and ctx.cast_name == "good" and not ctx.rejected.good)

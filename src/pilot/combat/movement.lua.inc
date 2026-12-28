@@ -1,4 +1,4 @@
-	local function move(x, y, label)
+	local function move(x, y, label, model)
 		if (label == "kite" or label == "retreat" or label == "evade") and not (run.survive_boss or run.guard_zone
 			or run.minigame or fight.brawl or exit_rush or door_left) and spot.point_hazard(hx, hy) < 0.25
 			and plates.arc_cover(hero, units, t, math.huge, hp, false, true) then return true end
@@ -14,11 +14,19 @@
 		run.spot = {x = x, y = y, until_t = t + 0.6}
 		local dest = Vector(x, y, pos.z)
 		if not plates.combat_move_active(hero, run.last_move, dest, t) then
-			local issued, _, redirected = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest)
+			local issued, _, redirected, refusal = order(ORDER.DOTA_UNIT_ORDER_MOVE_TO_POSITION, nil, dest)
 			if issued == true and not redirected then
 				run.last_move = {pos = dest, attack = false, stamped = true, task = run.task, room = run.encounter, sent_t = t,
 					stage = run.stage_start_at, revive = run.revived, until_t = t + 1, attack_target = focus and focus.npc}
+				if model then return true, "sent" end
+			elseif model then
+				if redirected then return true, "redirect" end
+				if issued == "kept" then return true, "active" end
+				run.spot, run.mv = nil, nil
+				return true, refusal or "order"
 			end
+		elseif model then
+			return true, "active"
 		end
 		return true
 	end
@@ -606,6 +614,30 @@
 		end
 	end
 
+	if ui.model_walks and ui.model_walks:Get() then
+		local lx, ly
+		local flees = (left == nil or left > 12) and PILOT.model_flees(hero, units, target or nearest, pos, t)
+		local why = (exit_rush or door_left or run.in_airlock) and "exit" or goal and not flees and "goal"
+			or ((evade and not flees) or shared.dc_dodger_pending or t < (shared.dodge_until or 0)) and "dodge"
+			or (run.guard_zone or run.minigame or run.survive_boss or run.dialog or fight.brawl or spot.active or shared.dc_spotlight_active) and "room"
+			or (trapped or is_rooted or is_tethered or NPC.IsStunned(hero)) and "stuck"
+			or (shield or prio_chase or box_chaser or target and target.prio_destroy) and "focus"
+			or (anchor and (pull or 0) >= 0.9) and "hold"
+			or (hp < 0.2 or retreat_hint or t - (run.revived or -99) < 3) and "low"
+			or t < (run.hazard_hold or 0) and "hazard" or nil
+		if not why then lx, ly, why = PILOT.model_lead(hero, units, target or nearest, range, ready, pos, t) end
+		if lx then
+			local _, result = move(lx, ly, "reposition", true)
+			if result == "sent" then
+				run.model_walked = t
+			else
+				if result ~= "active" then run.model_walked = nil end
+				why = result or "order"
+			end
+		end
+		PILOT.model_tell(target or nearest, why, pos, t)
+		if lx then return true end
+	end
 	local hug = boss_near
 	if ranged then
 		local reach_cap = range - (NPC.GetHullRadius(hero) or 24) - 150

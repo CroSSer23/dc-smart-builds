@@ -2,6 +2,7 @@ core/bootstrap.lua.inc
 core/battle_pass.lua.inc
 core/menu.lua.inc
 core/shared.lua.inc
+data/souvenirs.lua.inc
 core/net.lua.inc
 data/items/catalog.lua.inc
 data/items/affixes_arc_to_oracle.lua.inc
@@ -149,7 +150,12 @@ combat/positions.lua.inc
 combat/targeting.lua.inc
 combat/peel.lua.inc
 combat/pressure.lua.inc
+combat/outlook.lua.inc
 combat/contact.lua.inc
+combat/model_net.lua.inc
+combat/model_weights.lua.inc
+combat/model_look.lua.inc
+combat/model_lead.lua.inc
 loot/nearby_rune.lua.inc
 combat/engage.lua.inc
 combat/movement.lua.inc

@@ -57,7 +57,7 @@ check("outposts_cleared is a plain flag cleared by room, stage and game end", fu
 	assert(run.outposts_cleared == nil and run.outpost_room == "combat_2_posts", "room change keeps the flag")
 	assert(done({}) == false, "negative: next room outpost still done")
 	assert(has("\tif #outposts > 0 and not run.outposts_cleared then\n"), "optional gate still compares a key")
-	assert(has("\t\trun.outposts_cleared, run.obj_done, run.outpost_abort_at, run.op_target, run.op_tries = nil, nil, nil, nil, nil\n"), "stage start keeps the flag")
+	assert(has("\t\trun.outposts_cleared, run.obj_done, run.op_target = nil, nil, nil\n"), "stage start keeps the flag")
 	assert(has("\trun.outposts_cleared, run.outpost_room, run.obj_done = nil, nil, nil\n"), "game end keeps the flag")
 end)
 

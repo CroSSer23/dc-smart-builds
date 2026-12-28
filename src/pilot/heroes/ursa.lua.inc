@@ -11,6 +11,10 @@ function hb.ursa(hero, ctx, allow_fn)
 			or (not ctx.kiting and not ctx.dodge_pending and ((paws and (count >= 3 or elite)) or (ctx.big and count >= 2))) then
 			return hb.cast_nt(enr, ctx)
 		end
+		if ctx.mind and ctx.mind.want[3] and count > 0 and (ctx.hp < 0.85 or count >= 2 or elite) and not (ctx.exit_rush or ctx.dodge_only or ctx.dodge_pending) then
+			hb.model_turn(ctx.mind, 3, "Enrage")
+			return hb.cast_nt(enr, ctx)
+		end
 	end
 	if ctx.kiting or ctx.dodge_only or ctx.dodge_pending or ctx.exit_rush then return false end
 	local fs = hb.find_ab(hero, {"ursa_fury_swipes_dc", "ursa_fury_swipes"}, allow_fn)
@@ -39,7 +43,7 @@ function hb.ursa(hero, ctx, allow_fn)
 				end
 			end
 		end
-		if close then return hb.cast_nt(op, ctx) end
+		if close and (not ctx.mind or hb.model_turn(ctx.mind, 1, "Overpower")) then return hb.cast_nt(op, ctx) end
 	end
 	if able and count > 0 and not dirty then return hb.ursa_shock(hero, ctx, es, hx, hy) end
 	return false
@@ -68,7 +72,8 @@ function hb.ursa_shock(hero, ctx, es, hx, hy)
 				or NPC.HasModifier(u.npc, "modifier_ursa_fury_swipes_damage_increase")) then primed = true end
 		end
 	end
-	if elite or count >= 2 or (primed and (ctx.mana or 0) >= 0.48) then
+	if elite or count >= 2 or (primed and (ctx.mana or 0) >= 0.48) or (count > 0 and ctx.mind and ctx.mind.want[2]) then
+		if ctx.mind then ctx.mind.pick = ctx.mind.want[2] and "Earthshock" or nil end
 		ctx.aim_log = " hop=" .. math.floor(hop) .. " targets=" .. count
 		return hb.cast_nt(es, ctx)
 	end

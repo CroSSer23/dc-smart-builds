@@ -297,7 +297,7 @@ function selfplay.OnGameEnd()
 	run.curtain_hold_t, run.greedy_until = nil, nil
 	run.cog_hit_next, run.cog_hit_log, run.cog_since, run.cog_pos, run.cog_release_until = nil, nil, nil, nil, nil
 	run.crystal_click_t, run.crystal_yield_until, run.had_crystal_at = nil, nil, nil
-	run.channel_wait, run.skirt, run.finale_commit_until = nil, nil, nil
+	run.skirt, run.finale_commit_until = nil, nil
 	run.route_grid, run.route_deadline = nil, nil
 	run.exit_push, run.exit_push_ban, run.combat_since = nil, nil, nil
 	run.globe_was, run.globe_from, run.globe_at, run.j_exit_path = nil, nil, nil, nil
@@ -305,7 +305,7 @@ function selfplay.OnGameEnd()
 	run.support_next, run.cm_cycle, run.lane_watch, run.exit_side, run.peel, run.revive_target = nil, nil, nil, nil, nil, nil
 	run.shop_premature, run.shop_retry_used, run.chest_detour, run.chest_loot_until, side.uni_watch = nil, nil, nil, nil, nil
 	run.boss_pickup_cd, run.opt_open_since, run.curtain_opened_at, run.chest_site, run.chest_opened, run.bex_check_at = nil, nil, nil, nil, nil, nil
-	run.airlock_clock_seen, run.airlock_open_at, run.shop_timeout_at, run.talk_retries, run.opt_yield_until = nil, nil, nil, nil, nil
+	run.airlock_clock_seen, run.shop_timeout_at, run.talk_retries, run.opt_yield_until = nil, nil, nil, nil
 	run.outposts_cleared, run.outpost_room, run.obj_done = nil, nil, nil
 	ext.abyss_until, ext.abyss_probe, ext.kisses_stop_until, ext.kisses_next, ext.kisses_aim = nil, nil, nil, nil, nil
 	run.kisses_at, run.snap_shred_t, run.book_watch, fight.summon_focus = nil, nil, nil, nil

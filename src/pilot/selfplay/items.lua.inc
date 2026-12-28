@@ -224,7 +224,7 @@ function ext.port_clock(t)
 	ext.port_t = t
 	if not last or t >= last - 1 then return end
 	ext.abyss_until, ext.abyss_probe = nil, nil
-	ext.kisses_stop_until, ext.kisses_next, ext.kisses_aim, ext.satanic_t, ext.jam_retry = nil, nil, nil, nil, nil
+	ext.kisses_stop_until, ext.kisses_next, ext.kisses_aim, ext.satanic_t = nil, nil, nil, nil
 	ext.arena, ext.arena_check = nil, nil
 	shared.ally_cyclone_until = nil
 	run.recent_dispatch, run.lane_watch, run.frontline = nil, nil, nil
@@ -418,36 +418,6 @@ function ext.light_satanic(hero, pos, t, light)
 	set_task("fight", "satanic")
 	if not active then ext.satanic_step(hero, t, best) end
 	return true
-end
-
-function ext.jam_breakout(hero, t, units, range, no_hit)
-	if not ui.fight:Get() or t < (ext.jam_retry or 0) then return false end
-	ext.jam_retry = t + 0.65
-	if ui.items:Get() then
-		for _, nm in ipairs({"item_phase_boots", "item_spider_legs"}) do
-			local it = NPC.GetItem(hero, nm, false)
-			if it and ext.in_main_slots(hero, it) and not NPC.HasModifier(hero, "modifier_" .. nm .. "_active")
-				and Ability.IsCastable(it, NPC.GetMana(hero)) and Ability.CastNoTarget(it, false, ext.enabled(), true, TAG) ~= false then
-				log("jam breakout", nm)
-				return false
-			end
-		end
-	end
-	if no_hit then return false end
-	local p = Entity.GetAbsOrigin(hero)
-	local reach = math.min(240, range)
-	local best, bhp
-	for _, u in ipairs(units) do
-		if u.npc and u.visible ~= false and not u.decoy and fight.dist(p.x, p.y, u.x, u.y) <= reach + (u.hull or 24)
-			and (not bhp or (u.hp or 0) < bhp) then
-			best, bhp = u, u.hp or 0
-		end
-	end
-	if best and ext.swing_order(hero, best.npc, t, attack_point(hero)) then
-		log("jam breakout", "make gap")
-		return true
-	end
-	return false
 end
 
 function ext.lc_arena(hero, t)

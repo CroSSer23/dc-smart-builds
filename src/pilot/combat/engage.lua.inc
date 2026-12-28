@@ -473,6 +473,8 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	elseif not ranged and not tank and hp < 0.52 and not easy_pack and melee_near > limit * 1.8 * bold then
 		buffer = math.max(buffer or 0, 85)
 	end
+	local outlook = ui.smart_fight and ui.smart_fight:Get() and not (goal or exit_rush or retreat_hint or fight.brawl or run.guard_zone or run.minigame or is_tethered)
+		and PILOT.outlook(hero, units, target or nearest, pos, t, hp, avg_htk, boss_fight_mode) or nil
 	local late_crowd = (not boss_fight_mode) and (not easy_pack) and left ~= nil and left < 16
 		and hp < (careful and 0.78 or 0.76) and melee_near > limit * (careful and 2.0 or 2.1) * bold
 	local overwhelm = melee_near > limit * (careful and (boss_fight_mode and 5.2 or 3.6) or 3.8) * bold
@@ -491,7 +493,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 			overwhelm = melee_near > limit * 4.6 * bold and (hp < 0.52 or (adjacent >= limit * 1.45 and hp < 0.72))
 		end
 	end
-	local evade = (runs and (overwhelm or late_crowd)) or run.survive_boss
+	local evade = (runs and (overwhelm or late_crowd)) or run.survive_boss or (outlook ~= nil and outlook.leave and not is_rooted)
 		or (not (exit_rush or is_rooted or is_tethered or run.guard_zone or prio_chase or target and target.prio_destroy or fight.brawl) and PILOT.clown_swarm(units, hx, hy, hp))
 	prio_chase = not evade and prio_chase
 	if evade then buffer = math.max(buffer or 0, (steady and 120 or 180) + 150 * (1 - hp)) end
@@ -510,11 +512,11 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		and not is_rooted and not run.in_airlock and not run.dialog and not NPC.IsStunned(hero)
 		and not (run.encounter or ""):find("^bonus_") and t >= (run.hazard_hold or 0)
 		and t - (run.revived or -99) >= 3 and spot.point_hazard(hx, hy) < 0.25
-		and not (door_left or run.guard_zone or run.minigame or wants("DefeatBoss") or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending)
+		and not (door_left or run.guard_zone or run.minigame or (wants("DefeatBoss") and not (outlook and outlook.stand)) or spot.active or shared.dc_spotlight_active or shared.dc_dodger_pending)
 		and not fight.lc_duel_live(hero, t)
 		and t >= (shared.dodge_until or 0) and t >= (run.manual_until or 0)
 		and (not shared.danger_at or (shared.danger_at(hx, hy) or 0) <= 0.25)
-		and ((not ranged and PILOT.pack_contact(hero, units, pos, target, t, hp)) or PILOT.veil_stand(hero, units, target, t, hp)) then
+		and ((outlook and outlook.stand) or (not ranged and PILOT.pack_contact(hero, units, pos, target, t, hp)) or PILOT.veil_stand(hero, units, target, t, hp)) then
 		evade, pinched, buffer, kiting_now = false, false, nil, false
 		shared.kiting_until = t
 		run.breakout, run.body_jam, run.pack_stand = nil, nil, t

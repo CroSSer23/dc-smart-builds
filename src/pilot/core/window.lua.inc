@@ -245,11 +245,71 @@ local function exit_state(run, o, lo, gt)
 	end
 	return T("выход закрыт", "exit closed"), N.DIM
 end
+local function hud_driver(run, gt)
+	local task = run.task or ""
+	if task == "paused" or task == "dodge_manual" then return T("игрок", "you"), N.WARN end
+	if task == "dc_dodge" or task == "dodge" or task == "dodge_ext" then return T("уклонение", "dodger"), N.WARN end
+	local cast = run.model_cast
+	if cast and gt >= cast.t and gt - cast.t < 1.2 then return T("модель · ", "model · ") .. cast.name, N.ACCENT_HOT end
+	if run.model_walked and gt >= run.model_walked and gt - run.model_walked < 0.6 then return T("модель · движение", "model · movement"), N.ACCENT_HOT end
+	if shared.model_fault and shared.model_fault() then return T("правила · ошибка модели", "rules · model error"), N.LOSE end
+	if shared.model_same and shared.model_same(run, gt) then return T("модель и правила заодно", "model and rules agree"), N.WIN end
+	local brain = shared.brain_state and shared.brain_state()
+	if brain and not brain.net then
+		if brain.why == "file" then return T("правила · нет файла весов", "rules · no weights file"), N.LOSE end
+		if brain.why == "hero" then return T("правила · нет весов героя", "rules · no hero weights"), N.WARN end
+		return T("правила · файл весов не подходит", "rules · weights file does not fit"), N.LOSE
+	end
+	local seen = run.model_seen
+	if seen and gt >= seen.at and gt - seen.at < 1 and (seen.want or seen.way) then return T("правила · модель следит", "rules · model ready"), N.TEXT end
+	return T("правила бота", "bot rules"), N.TEXT
+end
+local AI_WORD = {to = {"к врагу", "to the enemy"}, away = {"от врага", "away"}, side = {"в сторону", "sideways"}, stand = {"стоять и бить", "stand and hit"}}
+local AI_WHY = {
+	exit = {"идёт к выходу", "heading to the exit"}, goal = {"цель комнаты", "room goal"}, dodge = {"уклонение", "dodging"},
+	room = {"особая комната", "special room"}, stuck = {"героя держат", "hero is held"}, focus = {"важная цель", "priority target"},
+	hold = {"держит точку", "holding a point"}, low = {"спасает героя", "saving the hero"}, hazard = {"опасная зона", "danger zone"},
+	silent = {"модель молчит", "model is silent"}, unsure = {"мало уверенности", "not sure enough"}, long = {"долго без атаки", "too long without a hit"},
+	wall = {"туда нельзя", "cannot go there"}, order = {"другой приказ в работе", "another order is active"},
+}
+local function hud_ai(run, gt)
+	local seen = run.model_seen
+	if not (seen and seen.tally and (seen.casts or seen.walks)) then return end
+	local fresh = gt >= seen.at and gt - seen.at < 1
+	local ai = {odds = fresh and seen.odds or nil, want = fresh and seen.want or nil, names = seen.brain.names}
+	local made = seen.brain.made
+	ai.file = string.format(T("%s · забегов %d · %s.%s %s:%s", "%s · runs %d · %s.%s %s:%s"), seen.brain.key, seen.brain.runs, made:sub(7, 8), made:sub(5, 6), made:sub(9, 10), made:sub(11, 12))
+	local view = run.model_view
+	if not seen.walks then
+		ai.move, ai.move_c = T("выключено", "off"), N.MUTED
+	elseif not (fresh and view and gt >= view.t and gt - view.t < 1) then
+		ai.move, ai.move_c = fresh and T("ведут правила", "rules lead") or T("ждёт боя", "waiting for a fight"), N.MUTED
+	else
+		local w = AI_WORD[view.word]
+		ai.move = w and string.format("%s %.0f%%", T(w[1], w[2]), (view.share or 0) * 100) or "—"
+		ai.move_c = view.led and N.ACCENT_HOT or N.TEXT
+		local y = AI_WHY[view.why]
+		if view.led then ai.why, ai.why_c = T("модель ведёт героя", "model moves the hero"), N.ACCENT_HOT
+		elseif shared.model_same and shared.model_same(run, gt) then ai.why, ai.why_c = T("бот делает то же", "bot does the same"), N.WIN
+		elseif y then ai.why, ai.why_c = T("правила: ", "rules: ") .. T(y[1], y[2]), N.WARN
+		else ai.why, ai.why_c = T("ведут правила", "rules lead"), N.WARN end
+	end
+	local n = seen.tally
+	if n.all > 0 then
+		ai.total = string.format(T("ведёт %d%%, заодно %d%%", "leads %d%%, agrees %d%%"), n.led * 100 // n.all, n.same * 100 // n.all)
+		ai.count = string.format(T("шагов %d, умений %d", "moves %d, casts %d"), n.steps, n.casts)
+	end
+	return ai
+end
 local function hud_sample(run, on)
 	local info = {}
 	local okg, gt = pcall(GameRules.GetGameTime)
 	gt = okg and type(gt) == "number" and gt or nil
-	if on then info.note = move_note(run, gt) end
+	if on then
+		info.note = move_note(run, gt)
+		info.driver, info.driver_c = hud_driver(run, gt or 0)
+		info.ai = hud_ai(run, gt or 0)
+	end
 	local o = type(run.objectives) == "table" and run.objectives or {}
 	local enc = type(run.encounter) == "string" and run.encounter or ""
 	if run.in_airlock then

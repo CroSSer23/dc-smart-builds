@@ -1,0 +1,160 @@
+PILOT.MODEL_SURE = 0.35
+
+function PILOT.model_mind(hero, units, t)
+	local casts, walks = ui.model_casts and ui.model_casts:Get(), ui.model_walks and ui.model_walks:Get()
+	if not (casts or walks) then return end
+	local brain = PILOT.brain((hero_key(hero):gsub("_dc$", "")), t)
+	if not brain then return end
+	local seen = run.model_seen
+	if not seen or seen.hero ~= hero or seen.brain ~= brain or t < seen.at then
+		seen = {hero = hero, brain = brain, tally = seen and seen.hero == hero and t >= seen.at and seen.tally or nil, at = t - 1, cd = {}, cast = {}, hp = {}}
+		run.model_seen = seen
+	end
+	if seen.retry and t < seen.retry then return end
+	if t - seen.at < 0.199999 and seen.casts == casts and seen.walks == walks then return seen end
+	PILOT.model_count(seen, t)
+	seen.at, seen.casts, seen.walks, seen.want, seen.way, seen.odds = t, casts, walks, nil, nil, nil
+	local ok, err = pcall(function()
+		local look = PILOT.model_look(hero, units, t, brain)
+		if not look then return end
+		if casts then
+			local z = PILOT.net.cast(brain.cast, look)
+			seen.want, seen.odds = {}, {}
+			for i = 1, 4 do seen.want[i], seen.odds[i] = z[i] > brain.limit[i], 1 / (1 + math.exp(-z[i])) end
+		end
+		if walks then seen.way = PILOT.net.walk(brain.walk, look) end
+	end)
+	if not ok then
+		PILOT.model_fault = tostring(err)
+		seen.want, seen.way, seen.odds, seen.wait, seen.sample = nil, nil, nil, nil, nil
+		seen.retry = t + 5
+		log("model paused for 5s", PILOT.model_fault)
+	else
+		seen.retry, PILOT.model_fault = nil, nil
+	end
+	return seen
+end
+
+function PILOT.model_count(seen, t)
+	local n = seen.tally or {all = 0, led = 0, same = 0, steps = 0, casts = 0, said = t}
+	seen.tally = n
+	n.all = n.all + 1
+	local walked, cast = run.model_walked, run.model_cast
+	if walked and t >= walked and t - walked < 0.25 or cast and t >= cast.t and t - cast.t < 0.25 then
+		n.led = n.led + 1
+	elseif PILOT.model_same(run, t) then
+		n.same = n.same + 1
+	end
+	if t - n.said >= 30 then
+		n.said = t
+		log("model total", string.format("led %d%% agreed %d%% steps %d casts %d", n.led * 100 // n.all, n.same * 100 // n.all, n.steps, n.casts))
+	end
+end
+
+function PILOT.model_same(r, t)
+	local view = r.model_view
+	if not view or view.led or t < view.t or t - view.t > 0.5 then return false end
+	return r.task == "fight" and (view.why == "stand" or view.why == "strike")
+end
+shared.model_same = PILOT.model_same
+
+function PILOT.model_tell(target, why, pos, t)
+	local seen = run.model_seen
+	if not seen or t - seen.at > 0.5 then return end
+	local best, share = PILOT.model_heading(seen)
+	local word = share and "stand" or nil
+	if best then
+		word = "side"
+		if target then
+			local side = PILOT.net.side[best]
+			local dx, dy = target.x - pos.x, target.y - pos.y
+			local c = (dx * side[1] + dy * side[2]) / math.max(1, math.sqrt(dx * dx + dy * dy))
+			word = c > 0.7 and "to" or c < -0.5 and "away" or "side"
+		end
+	end
+	local old = run.model_view
+	local led = why == nil
+	local from = old and old.led and led and t - old.t < 0.5
+	if led and not from then seen.tally.steps = seen.tally.steps + 1 end
+	run.model_view = {t = t, word = word, share = share, why = why, led = led}
+	if (not old or old.why ~= why or old.word ~= word) and t - (seen.told or -99) >= (led and not from and 0 or 0.5) then
+		seen.told = t
+		log("model", led and "leads" or "waits", word or "-", string.format("%.0f%%", (share or 0) * 100), why or "")
+	end
+end
+
+function PILOT.model_heading(seen)
+	local way = seen and seen.way
+	if not way then return end
+	local top, sum = -math.huge, 0
+	for i = 1, 17 do top = math.max(top, way[i]) end
+	local p = {}
+	for i = 1, 17 do p[i] = math.exp(way[i] - top); sum = sum + p[i] end
+	if way[17] == top then return nil, p[17] / sum end
+	local best, share, near = 1, 0, {}
+	for i = 1, 16 do
+		local s = (p[i] + p[(i - 2) % 16 + 1] + p[i % 16 + 1]) / sum
+		near[i] = s
+		if s > share then best, share = i, s end
+	end
+	return best, share, near
+end
+
+function PILOT.model_flees(hero, units, target, pos, t)
+	local best, share = PILOT.model_heading(PILOT.model_mind(hero, units, t))
+	if not best or not target or share < 0.5 then return false end
+	local side = PILOT.net.side[best]
+	local dx, dy = target.x - pos.x, target.y - pos.y
+	return (dx * side[1] + dy * side[2]) / math.max(1, math.sqrt(dx * dx + dy * dy)) < -0.5
+end
+
+function PILOT.model_lead(hero, units, target, reach, ready, pos, t)
+	local best, share, near = PILOT.model_heading(PILOT.model_mind(hero, units, t))
+	if not best then return nil, nil, share and "stand" or "silent" end
+	if share < PILOT.MODEL_SURE then return nil, nil, "unsure" end
+	local hx, hy = pos.x, pos.y
+	local inside, away = false, false
+	if target then
+		local dx, dy = target.x - hx, target.y - hy
+		local d = math.max(1, math.sqrt(dx * dx + dy * dy))
+		inside = d <= reach + (target.hull or 24)
+		if ready and inside then return nil, nil, "strike" end
+		local side = PILOT.net.side[best]
+		away = (dx * side[1] + dy * side[2]) / d < -0.5
+		if ready and d <= reach + (target.hull or 24) + 260 and (dx * side[1] + dy * side[2]) / d > 0.7 then return nil, nil, "strike" end
+	end
+	local led = run.model_led
+	if not led or t < led.last or t - led.last > 1 or led.shot ~= run.last_shot then
+		led = {from = t, last = t, shot = run.last_shot}
+		run.model_led = led
+	end
+	if t - led.from > 4 then
+		led.last = t
+		return nil, nil, "long"
+	end
+	local here = spot.point_hazard(hx, hy, t)
+	local calm = math.max(0.25, here + 0.01)
+	local room
+	for _, turn in ipairs({0, 1, -1, 2, -2, 3, -3}) do
+		local i = (best - 1 + turn) % 16 + 1
+		if math.abs(turn) < 2 or near[i] >= share * 0.3 then
+			local side = PILOT.net.side[i]
+			for _, step in ipairs(inside and not away and {120} or {260, 130}) do
+				local x, y = hx + side[1] * step, hy + side[2] * step
+				if (not inside or away or math.sqrt((x-target.x)^2 + (y-target.y)^2) <= reach + (target.hull or 24)) and walkable(x, y, pos.z, hx, hy, t) and clear_line(pos, Vector(x, y, pos.z))
+					and spot.point_hazard(x, y, t) < 0.25 and spot.point_hazard((hx + x) / 2, (hy + y) / 2, t) < calm then
+					local cost = closed_cost(x, y, pos.z)
+					if cost >= 2 then room = room or closed_cost(hx, hy, pos.z) end
+					if cost < 2 or cost <= room + 0.3 then
+						led.last = t
+						return x, y
+					end
+				end
+			end
+		end
+	end
+	if here >= 0.8 then return nil, nil, "hazard" end
+	return nil, nil, "wall"
+end
+shared.model_fault = function() return PILOT.model_fault end
+

@@ -136,7 +136,7 @@ local function spotlight_env(hp)
 	env.order = function(_, target) env.ext.last_cmd = {target = target, t = env.t} return true, nil, false end
 	env.ext.swing_order = function(_, npc) return env.order(nil, npc) end
 	env.ext.swing_note = function() end
-	pcall(fragment, "function ext.satanic_step(hero, t, target)", "function ext.jam_breakout(", env)
+	pcall(fragment, "function ext.satanic_step(hero, t, target)", "function ext.lc_arena(", env)
 	return env, cast
 end
 

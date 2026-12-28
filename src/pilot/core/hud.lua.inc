@@ -35,6 +35,33 @@ local function hud_eco(info, y, W)
 	end
 end
 
+local function hud_model(ai, y, W)
+	local function row(name, value, c)
+		text(F.w500, 12, name, 16, y, N.DIM)
+		text(F.w600, 12, fit(F.w600, 12, value or "—", W - 44 - measure(F.w500, 12, name)), W - 16, y, c or N.MUTED, "right")
+		y = y + 19
+	end
+	row(T("Модель хочет", "Model wants"), ai.move, ai.move_c)
+	row(T("Решение", "Decision"), ai.why, ai.why_c)
+	local shown = {}
+	for i = 1, 4 do
+		if ai.names[i] then shown[#shown + 1] = i end
+	end
+	local cw3 = (W - 26) / math.max(1, #shown)
+	for place, i in ipairs(shown) do
+		local name = ai.names[i]
+		local p = ai.odds and string.format("%.0f%%", ai.odds[i] * 100) or "—"
+		local hot = ai.want and ai.want[i]
+		local x = 16 + (place - 1) * cw3
+		rect(x, y, cw3 - 6, 20, N.SLOT, 6)
+		text(F.w500, 10, fit(F.w500, 10, name, cw3 - 18 - measure(F.w600, 11, p)), x + 6, y + 4, hot and N.TEXT or N.DIM)
+		text(F.w600, 11, p, x + cw3 - 12, y + 3, hot and N.ACCENT_HOT or N.MUTED, "right")
+	end
+	y = y + 26
+	row(T("За матч", "This match"), ai.total, N.TEXT)
+	row(T("Сделала сама", "Did itself"), ai.count, N.TEXT)
+	row(T("Веса", "Weights"), ai.file, N.TEXT)
+end
 local function draw_hud()
 	if not Engine.IsInGame() or shared.level() ~= "camp" then
 		HUD.since = nil
@@ -62,8 +89,8 @@ local function draw_hud()
 	local show_eco = info.gold ~= nil or info.deaths ~= nil
 	local screen = Render.ScreenSize()
 	local s = math.max(0.6, screen.y / 1080) * 0.92
-	local W = 272
-	local h = math.floor(tween("hud_h", 112 + (show_room and 24 or 0) + (show_fight and 50 or 0) + (show_eco and 22 or 0), 12) + 0.5)
+	local W = info.ai and 320 or 272
+	local h = math.floor(tween("hud_h", 132 + (info.ai and 129 or 0) + (show_room and 24 or 0) + (show_fight and 50 or 0) + (show_eco and 22 or 0), 12) + 0.5)
 	G.s, G.a = s, 1
 	G.ox = math.floor(screen.x - (W + 18) * s)
 	G.oy = math.floor(screen.y * 0.28)
@@ -119,8 +146,18 @@ local function draw_hud()
 		rw = W - 16 - x
 	end
 	text(F.w500, 13, fit(F.w500, 13, task, math.max(40, W - 32 - rw)), 16, 42, N.MUTED)
-	rect(16, 66, W - 32, 1, N.LINE)
-	local y, lim = 76, h - 30
+	local who = T("Управляет", "In control")
+	text(F.w500, 12, who, 16, 62, N.DIM)
+	text(F.w600, 12, fit(F.w600, 12, on and info.driver or T("игрок", "you"), W - 44 - measure(F.w500, 12, who)), W - 16, 62, on and info.driver_c or N.TEXT, "right")
+	rect(16, 86, W - 32, 1, N.LINE)
+	local y, lim = 96, h - 30
+	if info.ai then
+		if y + 98 <= lim then
+			pcall(hud_model, info.ai, y, W)
+			rect(16, y + 101, W - 32, 1, N.LINE)
+		end
+		y = y + 110
+	end
 	if show_room then
 		if y + 18 <= lim then pcall(hud_room, info, y, W) end
 		y = y + 24

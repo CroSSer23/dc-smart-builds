@@ -269,7 +269,7 @@ local function stage_step(hero)
 		if not run.backstage_since and open then
 			run.backstage_since = t_now
 			run.bend, run.retry_bend, run.nav_stick, run.len_path, run.exit_jam = nil, nil, nil, nil, nil
-			run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.channel_wait, run.curtain_hold_t = nil, nil, nil, nil, nil, nil
+			run.barrier_cache, run.barrier_locked, run.barrier_tgt, run.in_vestibule, run.curtain_hold_t = nil, nil, nil, nil, nil
 			run.spot, run.mv, run.last_move, run.stuck_dirs = nil, nil, nil, nil
 			run.exit_push, run.exit_push_ban, run.skirt = nil, nil, nil
 			run.exit_route, run.progress, run.door_side_t = nil, nil, nil

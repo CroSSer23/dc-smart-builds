@@ -69,6 +69,21 @@ function spot.boss_context(ctx, uptime, remaining)
 	ctx.next_attack_in = ctx.boss_uptime and (remaining or 0) or nil
 end
 
+function fight.pick_focus(hero, units, hx, hy, intended)
+	local reach = fight.engage_radius[(NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")] or 700
+	local focus, best, valid = nil, -math.huge, {}
+	for _, u in ipairs(units) do
+		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
+			valid[#valid + 1] = u
+			local d = fight.dist(hx, hy, u.x, u.y)
+			local close = d <= reach and fight.dist(hx, hy, u.x + (u.vx or 0) * 0.25, u.y + (u.vy or 0) * 0.25) <= reach + 60
+			local score = (u.weight or 1) + (u.hero and 2 or 0) + (close and 3 or 0) + (intended and u.npc == intended and 0.65 or 0) - d / reach
+			if score > best then best, focus = score, u end
+		end
+	end
+	return focus, valid
+end
+
 function fight_step(hero, units, on_the_move, no_attack, opts)
 	if fight.nothl_recent(hero) and fight.nothl.logged ~= fight.nothl.at and GameRules.GetGameTime() - fight.nothl.at >= 1 then
 		fight.nothl.logged = fight.nothl.at
@@ -93,17 +108,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	local is_caster = not (plan_entry and plan_entry.attacker)
 	opts = opts or {}
 	local intended = run.focus or (run.last_move and run.last_move.attack_target)
-	local reach = fight.engage_radius[(NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")] or 700
-	local focus, best, valid = nil, -math.huge, {}
-	for _, u in ipairs(units) do
-		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
-			valid[#valid + 1] = u
-			local d = fight.dist(hx, hy, u.x, u.y)
-			local close = d <= reach and fight.dist(hx, hy, u.x + (u.vx or 0) * 0.25, u.y + (u.vy or 0) * 0.25) <= reach + 60
-			local score = (u.weight or 1) + (u.hero and 2 or 0) + (close and 3 or 0) + (intended and u.npc == intended and 0.65 or 0) - d / reach
-			if score > best then best, focus = score, u end
-		end
-	end
+	local focus, valid = fight.pick_focus(hero, units, hx, hy, intended)
 	local ctx = fight.context(hero, valid, focus, TAG, ext.enabled(), units)
 	focus = focus or fight.nearest(hx, hy, units)
 	ctx.diff = STATS.read_difficulty()
@@ -266,6 +271,10 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			return true
 		end
 	end
+	if ui.model_casts and ui.model_casts:Get() then
+		local mind = PILOT.model_mind(hero, units, now())
+		if mind and mind.want then ctx.mind = {want = mind.want, held = mind, slot = mind.brain.slot, names = mind.brain.names, own = mind.brain.key == "ursa", t = now()} end
+	end
 	if opts.tide and not fight.kk_ship_pending(hero, TAG) and ext.tide_swing(hero, opts.tide, now(), attack_point(hero), units) then return true end
 	if not largo_in_song and not is_invoker and not is_bex then
 	local hb_fired, hb_cp, hb_inst = fight.hero_brain_step(hero, ctx, PILOT.combat_spell_ok)
@@ -280,6 +289,15 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	end
 	if hb_fired then
 		log("brain", hkl, fight.last_cast_nm or "-", "units", #units, opts.kiting and "(kite)" or "", ctx.aim_log or "")
+		if ctx.mind then
+			ctx.mind.held.wait = nil
+			if ctx.mind.pick then
+				run.model_cast = {t = now(), name = ctx.mind.pick}
+				local tally = ctx.mind.held.tally
+				if tally then tally.casts = tally.casts + 1 end
+				log("model", "casts", ctx.mind.pick)
+			end
+		end
 		local cnm = fight.last_cast_nm or ""
 		if cnm:find("snapfire_mortimer_kisses", 1, true) then run.kisses_at = now() end
 		if cnm:find("snapfire_lil_shredder", 1, true) then run.snap_shred_t = now() end
@@ -558,17 +576,7 @@ local function dodge_cast(hero)
 	local hx, hy = pos.x, pos.y
 	local plan_entry = HERO_PLAN[hero_key(hero)]
 	local is_caster = not (plan_entry and plan_entry.attacker)
-	local reach = fight.engage_radius[(NPC.GetUnitName(hero) or ""):lower():gsub("^npc_dota_hero_", ""):gsub("_dc$", "")] or 700
-	local focus, best, valid = nil, -math.huge, {}
-	for _, u in ipairs(units) do
-		if u.visible ~= false and not u.decoy and not u.attack_only and (u.hp or 1) > 0 then
-			valid[#valid + 1] = u
-			local d = fight.dist(hx, hy, u.x, u.y)
-			local close = d <= reach and fight.dist(hx, hy, u.x + (u.vx or 0) * 0.25, u.y + (u.vy or 0) * 0.25) <= reach + 60
-			local score = (u.weight or 1) + (u.hero and 2 or 0) + (close and 3 or 0) - d / reach
-			if score > best then best, focus = score, u end
-		end
-	end
+	local focus, valid = fight.pick_focus(hero, units, hx, hy)
 	local ctx = fight.context(hero, valid, focus, TAG, ext.enabled(), units)
 	ctx.diff = STATS.read_difficulty()
 	ctx.caster = is_caster

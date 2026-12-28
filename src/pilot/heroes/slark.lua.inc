@@ -40,3 +40,4 @@ function hb.slark(hero, ctx, allow_fn)
 	end
 	return false
 end
+

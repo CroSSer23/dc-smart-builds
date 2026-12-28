@@ -161,12 +161,14 @@ function hb.line_hits(ctx, x, y, width, delay, speed)
 	return count, first
 end
 function hb.cast_pos(ab, x, y, ctx)
+	if not hb.on_turn(ab, ctx) then return hb.reject(ab, ctx) end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	if not cast_point(ab, x, y, ctx) then return hb.reject(ab, ctx) end
 	ctx.cast_name = Ability.GetName(ab)
 	return true, cp, false
 end
 function hb.cast_vec(ab, sx, sy, ex, ey, ctx)
+	if not hb.on_turn(ab, ctx) then return hb.reject(ab, ctx) end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
 	if cast_vector(ab, sx, sy, ex, ey, ctx) then
 		ctx.cast_name = Ability.GetName(ab)

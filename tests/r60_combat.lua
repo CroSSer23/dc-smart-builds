@@ -320,7 +320,7 @@ local function step_env(o)
 	fragment("function ext.tide_swing(", "\nfunction ext.book_order(", env)
 	fragment("ext.TRUE_TANKS = {", "function ext.attackable(target)", env)
 	fragment("function ext.lc_arena(hero, t)", "function plates.approach_lane(", env)
-	fragment("function ext.light_satanic(hero, pos, t, light)", "function ext.jam_breakout(", env)
+	fragment("function ext.light_satanic(hero, pos, t, light)", "function ext.lc_arena(", env)
 	fragment("function spot.burst_pressure(t, hp)", "function spot.peel(", env)
 	fragment("function spot.hold_in_range(hero, t, frontline)", "function spot.resume_boss(", env)
 	env.engage_limit = function() return o.limit or 8 end
@@ -752,20 +752,6 @@ check("melee behind a wall and area buffs are weighed", function()
 	assert(not env.attack_buff_up("H"), "control: unrelated buff counted")
 end)
 
-check("a jammed hero cuts a gap through the shared swing guard", function()
-	local function jam(ship)
-		local w, env = step_env({ranged = false, hero = "kunkka"})
-		env.ext.jam_retry, env.fight.kk_ship_pending = 0, function() return ship end
-		fragment("function ext.jam_breakout(", "\nfunction ext.lc_arena(", env)
-		local ok = env.ext.jam_breakout("H", 10, {w.unit("mob", 90, 0)}, 174)
-		return ok, w, env
-	end
-	local ok, w = jam(true)
-	assert(not ok and #w.sent == 0, "jam swing broke the ship wait")
-	ok, w = jam(false)
-	assert(ok == true and w.last().target == "mob", "control: jammed hero did not swing")
-end)
-
 local function size_env(o)
 	o = o or {}
 	local face, reach, swings = {}, {}, {}
@@ -1044,7 +1030,7 @@ check("a Satanic hit on a boss waits for the wind-up like every other hit", func
 			Entity = {IsAlive = yes, IsDormant = no, IsEntity = yes, GetAbsOrigin = function() return vec(300, 0) end},
 			attack_point = function() return 0.3 end, face_time = zero, attack_interval = function() return 1 end, set_task = no,
 			order = function(_, npc) orders[#orders + 1] = npc return true, nil, false end}
-		fragment("function ext.light_satanic(hero, pos, t, light)", "function ext.jam_breakout(", env)
+		fragment("function ext.light_satanic(hero, pos, t, light)", "function ext.lc_arena(", env)
 		pcall(fragment, "function ext.swing_order(", "function ext.swing_note(", env)
 		assert(env.ext.light_satanic("H", vec(0, 0), 5) == true and #orders == 1, "control: first hit not sent")
 		env.ext.light_satanic("H", vec(0, 0), 5.25)

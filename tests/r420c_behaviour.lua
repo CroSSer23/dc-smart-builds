@@ -56,7 +56,7 @@ check("item 2: barrier opening resets shop and nav state once", function()
 	assert(fn("h") == true and run.airlock_clock_seen == false, "waiting for the barrier with an ally")
 	assert(run.talk_watch and run.talked[5] == "timeout", "control: no reset before the clock")
 	left = 40
-	assert(fn("h") == false and run.airlock_clock_seen == true and run.airlock_open_at == 30)
+	assert(fn("h") == false and run.airlock_clock_seen == true)
 	assert(run.talk_watch == nil and run.path == nil and run.talked[5] == nil and run.talked[6] == "done" and run.wall_version == 3)
 	assert(next(run.shop_timeout_at) == nil and next(run.talk_retries) == nil)
 end)
@@ -182,7 +182,7 @@ check("item 14: watchdog resets on attacks and stage change, nudge clears nav st
 	assert(body:find("local moving = NPC.IsAttacking(hero) or fight.busy(hero)\n", 1, true), "running is not progress")
 	assert(body:find("wd.stage ~= run.stage_start_at", 1, true) and body:find("t < wd.since", 1, true))
 	assert(body:find("not ext.busy_at_rest(hero, t)", 1, true) and body:find("ROPE_WALKING", 1, true))
-	assert(body:find("run.nav_stick, run.path_estimate, run.walk_detour = nil, nil, nil", 1, true))
+	assert(body:find("run.nav_stick, run.walk_detour = nil, nil", 1, true))
 end)
 
 check("item 15: quiet curtain walks to a forward ally or the arena", function()

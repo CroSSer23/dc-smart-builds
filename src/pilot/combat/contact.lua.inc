@@ -472,3 +472,4 @@ function spot.melee_leech(hero)
 	end
 	return false
 end
+
