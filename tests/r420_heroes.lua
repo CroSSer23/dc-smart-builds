@@ -237,7 +237,8 @@ check("Muerta keeps Pierce the Veil out of dodge-only and active veil", function
 	local u = {unit("b", 400, 0)}
 	assert(muerta({abs = abs, strike = s}, {hp = 1, boss_fight = true, units = u}) == "veil", "control: boss Pierce the Veil lost")
 	assert(muerta({abs = abs, strike = s}, {hp = 1, boss_fight = true, units = u, dodge_only = true}) == nil, "Pierce the Veil cast in dodge-only")
-	assert(muerta({abs = abs, strike = s, mods = {modifier_muerta_pierce_the_veil = true}}, {hp = 1, boss_fight = true, units = u}) == nil, "Pierce the Veil recast while veiled")
+	assert(muerta({abs = abs, strike = s, mods = {modifier_muerta_pierce_the_veil_buff = true}}, {hp = 1, boss_fight = true, units = u}) == nil, "Pierce the Veil recast while veiled")
+	assert(muerta({abs = abs, strike = s, mods = {modifier_muerta_pierce_the_veil = true}}, {hp = 1, boss_fight = true, units = u}) == "veil", "the permanent passive modifier blocks Pierce the Veil")
 end)
 
 check("combo key blocks during an Umbrella minigame and exposes its menu", function()

@@ -273,6 +273,8 @@ do
 		item_boots = -1400, item_blink = -1400, item_refresher = -1400, item_glimmer_cape = -1400, item_force_staff = -1400,
 	}
 
+	M.CRIT_HOST = {item_greater_crit = true, item_lesser_crit = true}
+
 	function M.socket_host(name) return B.socket_host(name) end
 
 	function M.charge_grid(hero, counts, by_item, ids, panorama)
@@ -365,7 +367,7 @@ do
 					local keep = keep_fn and keep_fn(iname, prof, v, nil) or 1000
 					local socks = cell.sockets or {}
 					local ns = #socks
-					local emp, fil, charged = 0, 0, false
+					local emp, fil, charged, amped = 0, 0, false, false
 					local item_aug_w, item_god, item_weak, item_curse = 0, 0, 0, false
 					local unresolved = false
 					for _, sk in ipairs(socks) do
@@ -377,6 +379,7 @@ do
 							if raw_a == "" or (sk.affix and not sk.ability) then unresolved = true end
 							local sk_kind = socket_kind(sk, raw_a)
 							if sk_kind == "extra_charge" then charged = true end
+							if sk_kind == "support_all" then amped = true end
 							local rar = sk.rarity or 1
 							if sk_kind == "curse" or rar < 0 then
 								item_curse = true
@@ -427,6 +430,7 @@ do
 							out.best_active_item = iname
 						end
 					end
+					if ns >= 2 and emp > 0 and not amped and M.CRIT_HOST[iname] then out.crit_open = true end
 					if ns >= 2 and emp > 0 and item_aug_w > out.best_amp_item_worth then
 						out.best_amp_item_worth = item_aug_w
 						out.best_amp_item_sockets = ns
@@ -460,6 +464,7 @@ do
 		local ranged = hero and NPC.IsRanged(hero) or false
 		if short_npc == "doozy" then
 			local loaded_stack = board and board.best_amp_item_sockets >= 3 and board.best_amp_item_worth >= 2200
+			if board and board.crit_open and board.best_active_item ~= "item_echo_sabre" then return "doozy_universal_amplifier", nil, false end
 			if board and board.best_active_score >= 82 and (not loaded_stack or board.best_active_item == "item_echo_sabre") then
 				return "doozy_item_extra_charge", nil, false
 			end

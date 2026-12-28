@@ -258,7 +258,7 @@ end
 
 function PILOT.veil_stand(hero, units, target, t, hp)
 	if hp < 0.40 or not target or target.prio_destroy or not hero_key(hero):find("muerta", 1, true) then return false end
-	local m = NPC.GetModifier(hero, "modifier_muerta_pierce_the_veil_buff") or NPC.GetModifier(hero, "modifier_muerta_pierce_the_veil")
+	local m = NPC.GetModifier(hero, "modifier_muerta_pierce_the_veil_buff")
 	if not m or (Modifier.GetDieTime(m) or 0) - t < 0.8 then return false end
 	for _, u in ipairs(units) do
 		if u.hero or u.caster_boss or (u.caster and u.on_me) or (u.big and spot.is_stage_boss(u.npc, u.name)) then return false end

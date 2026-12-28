@@ -196,6 +196,7 @@ local function augment_worth(aug, host, prof, v, state)
 		end
 	end
 
+	aug.crit_amp = nil
 	if id:find("stat_bonus", 1, true) then
 		local best_st = 0
 		if host then
@@ -211,6 +212,11 @@ local function augment_worth(aug, host, prof, v, state)
 		local w = best_st * math.max(pct, 10) / 100
 		if has_stat then
 			w = is_scroll and math.max(w, base * stat_mult * 0.95) or (w * B.clamp(0.75 + 0.25 * stat_mult, 0.65, 1.30))
+		end
+		local own = is_scroll and rarity >= 4 and state and (state.empty_sockets or 0) > 0 and state.counts or {}
+		if (own.item_greater_crit or 0) + (own.item_lesser_crit or 0) > 0 then
+			aug.fit, aug.crit_amp = "great", true
+			return math.max(w, aug.scroll_price * 1.5), false, true
 		end
 		aug.fit = (pct >= 20 and best_st >= 1800) and "great" or (w >= 260 and "good" or "weak")
 		return w, false, top_scroll and best_st >= 2400

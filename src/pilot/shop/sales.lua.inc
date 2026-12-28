@@ -54,7 +54,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 	local ctx = shop.strategy
 	local targets = hero_key() == "oracle" and B.oracle_core or ctx and ctx.hero == hero_key() and ctx.targets
 	local late = targets and B.is_late_shop() and not final_s and not relic_mode_on
-	local min_gold = relic_mode_on and 2400 or (final_s and 4000 or (late and 3800 or 6500))
+	local min_gold = relic_mode_on and 2400 or (final_s and 2500 or (late and 3800 or 6500))
 	if (money or 0) < min_gold then return false end
 	local max_swaps = final_s and 3 or 2
 	if (buyer.swaps or 0) >= max_swaps or t < (buyer.next_swap_t or 0) then return false end
@@ -70,50 +70,6 @@ function B.try_swap_weak_slot(money, final_s, t)
 	local hero = Heroes.GetLocal()
 	local player = Players and Players.GetLocal and Players.GetLocal() or nil
 	if not (hero and player and Entity.IsEntity(hero) and Entity.IsAlive(hero)) then return false end
-
-	local best_card, best_cs = nil, -math.huge
-	local free_now = B.free_total_slots()
-	local roomy = {free = 1, money = money, counts = shop.counts or {}}
-	for _, o in ipairs(shop.offers or {}) do
-		local k = (o.item or "?") .. ":" .. tostring(o.slot or 0)
-		local spare = ctx and ctx.strat and ctx.round >= 11 and (not o.defer or o.defer == "strict")
-			and not B.sustain_conflict(ctx.six, o.item, shop.counts) and not B.flexible_covered(ctx, o, shop.counts) and B.spare_rank(ctx, o, roomy) or nil
-		if (spare or not o.defer and B.plan_allows(shop.strategy, o)) and not (ctx and ctx.strat and B.strategy_veto(o, ctx, roomy)) and not B.route_blocked(shop.strategy, o, shop.counts) and o.item and o.parts and o.slot ~= nil and not buyer.skip[k]
-			and not B.NEVER_BUY[o.item] and not B.EARLY_JUNK[o.item]
-			and not (B.REMOVED_742 and B.REMOVED_742[o.item])
-			and B.count_owned(o.item) == 0 then
-			local od = ITEM_DATA[o.item]
-			local is_ach_r = B.target_relic(o.item) and (o.aug_fit ~= "curse")
-			local is_dup_boot = (not is_ach_r) and od and od.boots == true and B.owned_boot_branch(shop.counts) ~= nil
-			local need_g = math.max(o.cost or 0, o.parts_sum or 0)
-			local full_c = B.item_cost(o.item, need_g)
-			local mult = math.max(o.mult or 0, spare or 0)
-			local curse_bad = (o.aug_fit == "curse") and not o.is_core
-			local route_upgrade = late and targets[o.item] and mult >= 1.05 and o.aug_fit ~= "curse"
-				and (shop.state.free or 0) == 0
-			local qual_ok = is_ach_r or (full_c >= 3800 and mult >= (final_s and 0.95 or 1.05)
-				and (money >= (final_s and 4000 or 6500) or route_upgrade))
-			if (not is_dup_boot) and (not curse_bad) and qual_ok and need_g > 0 and money >= need_g and B.spend_allowed(shop.strategy, o, money, need_g) and B.all_parts_buyable(o) then
-				local _, _, _, non_rec_miss = B.card_part_counts(o)
-				local req_slots = math.max(1, non_rec_miss or 1)
-				if (free_now + 1) >= req_slots then
-					local sc = full_c * math.max(mult, 0.85) + (o.is_core and 1800 or 0) + (is_ach_r and 6500 or 0)
-					if sc > best_cs then best_card, best_cs = o, sc end
-				end
-			end
-		end
-	end
-	if not best_card then return false end
-	local first = B.next_unowned_part(best_card)
-	if not first or B.purchase_block(best_card.item, true) or B.purchase_block(first.item, true) then return false end
-	local new_c = B.item_cost(best_card.item, best_card.cost or 0)
-	local route_swap = late and targets[best_card.item] and best_card.aug_fit ~= "curse"
-	if route_swap then
-		for _, part in ipairs(best_card.parts) do
-			if not part.owned and (not part.item or B.purchase_block(part.item, true) or B.excluded(part.item)) then return false end
-		end
-	end
-	local swapping_for_relic = B.target_relic(best_card.item)
 
 	local filled_by_slot, max_rar_by_slot, occupied = {}, {}, {}
 	local _, _, counts, ids = B.AUG.read_affix_manager(B.game_mode())
@@ -147,6 +103,62 @@ function B.try_swap_weak_slot(money, final_s, t)
 			end
 		end
 	end
+	local junk, last_junk = {}, false
+	for slot = 0, final_s and 5 or -1 do
+		local it = NPC.GetItemByIndex(hero, slot)
+		local nm = it and Entity.IsEntity(it) and Ability.GetName(it)
+		if nm and B.EARLY_JUNK[nm] and not B.plan_keep(ctx, nm, shop.counts, shop.offers) then
+			local idx = Entity.GetIndex(it)
+			local filled = filled_by_slot[slot] or (counts[idx] == 0 and 0 or 99)
+			if (B.extract_locks and B.extract_locks[idx]) or (filled == 0 and ids[idx] and next(ids[idx])) then filled = 99 end
+			if filled <= 2 and (max_rar_by_slot[slot] or 0) < 5 then junk[slot], last_junk = true, true end
+		end
+	end
+
+	local best_card, best_cs = nil, -math.huge
+	local free_now = B.free_total_slots()
+	local roomy = {free = 1, money = money, counts = shop.counts or {}}
+	for _, o in ipairs(shop.offers or {}) do
+		local k = (o.item or "?") .. ":" .. tostring(o.slot or 0)
+		local spare = ctx and ctx.strat and ctx.round >= 11 and (not o.defer or o.defer == "strict")
+			and not B.sustain_conflict(ctx.six, o.item, shop.counts) and not B.flexible_covered(ctx, o, shop.counts) and B.spare_rank(ctx, o, roomy) or nil
+		if (spare or not o.defer and B.plan_allows(shop.strategy, o)) and not (ctx and ctx.strat and B.strategy_veto(o, ctx, roomy)) and not B.route_blocked(shop.strategy, o, shop.counts) and o.item and o.parts and o.slot ~= nil and not buyer.skip[k]
+			and not B.NEVER_BUY[o.item] and not B.EARLY_JUNK[o.item]
+			and not (B.REMOVED_742 and B.REMOVED_742[o.item])
+			and B.count_owned(o.item) == 0 then
+			local od = ITEM_DATA[o.item]
+			local is_ach_r = B.target_relic(o.item) and (o.aug_fit ~= "curse")
+			local is_dup_boot = (not is_ach_r) and od and od.boots == true and B.owned_boot_branch(shop.counts) ~= nil
+			local need_g = math.max(o.cost or 0, o.parts_sum or 0)
+			local full_c = B.item_cost(o.item, need_g)
+			local mult = math.max(o.mult or 0, spare or 0)
+			local curse_bad = (o.aug_fit == "curse") and not o.is_core
+			local route_upgrade = late and targets[o.item] and mult >= 1.05 and o.aug_fit ~= "curse"
+				and (shop.state.free or 0) == 0
+			local qual_ok = is_ach_r or (full_c >= (last_junk and 2500 or 3800) and mult >= (final_s and 0.95 or 1.05)
+				and (money >= (final_s and (last_junk and 2500 or 4000) or 6500) or route_upgrade))
+			if (not is_dup_boot) and (not curse_bad) and qual_ok and need_g > 0 and money >= need_g and B.spend_allowed(shop.strategy, o, money, need_g) and B.all_parts_buyable(o) then
+				local _, _, _, non_rec_miss = B.card_part_counts(o)
+				local req_slots = math.max(1, non_rec_miss or 1)
+				if (free_now + 1) >= req_slots then
+					local sc = full_c * math.max(mult, 0.85) + (o.is_core and 1800 or 0) + (is_ach_r and 6500 or 0)
+					if sc > best_cs then best_card, best_cs = o, sc end
+				end
+			end
+		end
+	end
+	if not best_card then return false end
+	local first = B.next_unowned_part(best_card)
+	if not first or B.purchase_block(best_card.item, true) or B.purchase_block(first.item, true) then return false end
+	local new_c = B.item_cost(best_card.item, best_card.cost or 0)
+	local route_swap = late and targets[best_card.item] and best_card.aug_fit ~= "curse"
+	if route_swap then
+		for _, part in ipairs(best_card.parts) do
+			if not part.owned and (not part.item or B.purchase_block(part.item, true) or B.excluded(part.item)) then return false end
+		end
+	end
+	local swapping_for_relic = B.target_relic(best_card.item)
+	local held = best_card.pinned or not best_card.released and ui.auto_pin and ui.auto_pin:Get()
 
 	local cur_rnd = B.current_round and B.current_round() or 0
 	local endgame_swap = (final_s or cur_rnd >= 11) and money >= 7500
@@ -169,7 +181,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 				if filled == nil then filled = counts[idx] == 0 and 0 or 99 end
 				if lock or (filled == 0 and ids[idx] and next(ids[idx])) then filled = 99 end
 				local max_victim_c = swapping_for_relic and 2900 or (endgame_swap and 3600 or (final_s and 2900 or 2400))
-				if (not is_boot) and (not used_by_card) and oc < max_victim_c and filled <= 1
+				if (not is_boot) and (not used_by_card) and oc < max_victim_c and filled <= (junk[slot] and 2 or 1)
 					and not B.plan_keep(ctx, nm, shop.counts, shop.offers) then
 					local wrong_boot = B.is_wrong_boot_sibling(nm, boot_br, shop.counts)
 					local dup_base = B.has_finished_parent_of and (B.has_finished_parent_of(nm, shop.counts) ~= nil)
@@ -181,6 +193,10 @@ function B.try_swap_weak_slot(money, final_s, t)
 							and not (Item.IsCombineLocked and Item.IsCombineLocked(it)) then
 							pri = 4800 - oc
 						end
+					elseif junk[slot] and oc <= 1500 and new_c >= oc + 1500 and held then
+						pri = 4600 - filled * 200 - oc
+					elseif (new_c < 3800 or final_s and money < 4000) and not swapping_for_relic then
+						pri = nil
 					elseif (wrong_boot or dup_base) and (new_c >= 3800 or swapping_for_relic) then
 						pri = 5000 - filled * 800 - oc
 					elseif (is_raw or is_junk) and oc <= 1500 and filled == 0 then
@@ -209,7 +225,7 @@ function B.try_swap_weak_slot(money, final_s, t)
 
 	local v_filled = filled_by_slot[victim_slot] or 0
 	local v_mrar = max_rar_by_slot[victim_slot] or 0
-	if v_filled > 0 and v_mrar >= 3 then
+	if v_filled > 0 and v_mrar >= 3 and not (junk[victim_slot] and held) then
 		local socket = occupied[victim_slot]
 		local aff_idx = socket and ids[idx] and ids[idx][socket.index]
 		if not aff_idx or v_mrar == 99 or not (shop.specials and shop.specials.offers) then return false end

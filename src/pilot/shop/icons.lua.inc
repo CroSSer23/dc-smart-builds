@@ -332,8 +332,12 @@ function B.socket_score(keep, aug, sockets, target, host, equipped, item)
 	local boost = 0
 	if host then
 		local score, extra = B.kind_score(B.AUG.classify(aug, name), keep, sockets, target, host, equipped, item)
+		local kind = B.AUG.classify(aug, name)
+		local crit = equipped and B.AUG.CRIT_HOST[host]
+		if crit and kind == "stat_bonus" then score = score and score + 100000 end
 		if score == false then return nil elseif score then return score end
 		boost = extra or 0
+		if crit and kind == "hero_ability" and not relic then keep = keep - 100000 end
 	end
 	for i, other in ipairs(sockets) do
 		if other ~= target then
@@ -355,7 +359,7 @@ function B.socket_score(keep, aug, sockets, target, host, equipped, item)
 		if neighbors == 0 then return nil end
 		return 0.60 * keep + boost + (neighbors == 2 and 1500 or -500) + 280 * math.min(n, 4)
 	end
-	if name == universal then return 0.55 * keep + boost + 580 * (n - 1) - (all and 1400 or 0) end
+	if name == universal then return 0.55 * keep + boost + 580 * (n - 1) + (all and -1400 or equipped and host and B.AUG.CRIT_HOST[host] and 100000 or 0) end
 	if relic and equipped and n >= 3 and foreign == 0 then
 		local data = ITEM_DATA[host]
 		if data and (data.c or 0) >= 3800 then keep = keep + 800 + 1000 * matching end

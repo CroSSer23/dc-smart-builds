@@ -40,6 +40,7 @@ local function scroll_option(entry, prof, v, init_state)
 			end
 			return w * (top_scroll and 1.48 or 1.26)
 		end
+		if entry.aug.crit_amp then return w end
 		local wr_d = entry.aug and entry.aug.wr_delta or 0
 		local is_main_s = entry.aug and entry.aug.is_main == true
 		local rar_s = entry.aug and entry.aug.rarity or 1

@@ -84,7 +84,8 @@ check("dodger treats Pierce the Veil as ethereal", function()
 	local set = {}
 	for _, m in ipairs(list) do set[m] = true end
 	assert(set.modifier_ghost_state, "control: ghost state lost")
-	assert(set.modifier_muerta_pierce_the_veil_buff and set.modifier_muerta_pierce_the_veil, "Pierce the Veil not ethereal")
+	assert(set.modifier_muerta_pierce_the_veil_buff, "Pierce the Veil not ethereal")
+	assert(not set.modifier_muerta_pierce_the_veil, "the permanent passive modifier counted as ethereal")
 	local unk = fragment("local UNKILLABLE_MODS = {", "local SUSTAIN_MODS", {}, "return UNKILLABLE_MODS")
 	assert(table.concat(unk, ","):find("modifier_dazzle_shallow_grave_dc", 1, true), "Shallow Grave dc not unkillable")
 end)
