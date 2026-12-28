@@ -138,6 +138,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	ctx.chain_escape = opts.chain_escape == true and not ctx.no_dash and not ctx.dodge_pending
 	local hkl = hero_key(hero):lower()
 	ctx.formation = ui.arena_tactics ~= nil and ui.arena_tactics:Get() and not fight.brawl
+	ctx.door_open = backstage_open()
 	local survive_only = wants("Survive") and not wants("DefeatBoss")
 	if survive_only and (hkl:find("arc_warden", 1, true) or hkl:find("kunkka", 1, true) or hkl:find("legion_commander", 1, true)) then
 		ctx.wave_left = phase_left()

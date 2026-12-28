@@ -271,8 +271,8 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 			if extra > 0 then
 				local back = ctx.exit_goal and dist(hx, hy, ctx.exit_goal.x, ctx.exit_goal.y) or 0
 				local deadline = 9 + (back + extra * 2500) / math.max(225, NPC.GetMoveSpeed(hero) or 300)
-				if ctx.wave_left and ctx.wave_left <= deadline then
-					ctx.charge_gate = {"whistle wave end"}
+				if ctx.door_open or ctx.wave_left and ctx.wave_left <= deadline then
+					ctx.charge_gate = {ctx.door_open and "whistle door open" or "whistle wave end"}
 					return false
 				end
 				repeated = not (ctx.hp < 0.7 or (#units < 3 and not ctx.big)

@@ -236,7 +236,7 @@ local function snap_env(o)
 	env.STATS = {read_difficulty = zero}
 	env.ui = {items = toggle(false)}
 	env.wants = no
-	env.phase_left = function() end
+	env.phase_left, env.backstage_open = function() end, no
 	env.log = function() end
 	env.spell_user_enabled = yes
 	env.special = zero

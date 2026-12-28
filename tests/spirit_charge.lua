@@ -79,6 +79,9 @@ for _, left in ipairs({12, 15, 20}) do
 	assert(world().step(pack(4), {wave_left = left}) == true, "guard: no whistle, no wave limit")
 end
 assert(world({relics = {"frenzied_whistle"}}).step(pack(4), {wave_left = 40}) == true, "guard: enough wave time for the repeats")
+local door = world({relics = {"frenzied_whistle"}})
+assert(door.step(pack(4), {door_open = true}) == false and door.ctx.charge_gate[1] == "whistle door open", "a repeated charge must not start at the open door")
+assert(world().step(pack(4), {door_open = true}) == true, "guard: a single charge is fine at the open door")
 local near = pack(4)
 for i = 1, 9 do near[#near + 1] = mob(0, 40 * i) end
 assert(world({relics = {"frenzied_whistle"}}).step(near) == true, "enemies around the hero stop only the repeated charge")

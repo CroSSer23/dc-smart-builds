@@ -174,6 +174,8 @@ check("the arena is not cast when the walk to the exit comes first", function()
 	for i = 1, 8 do units[i] = {npc = i, x = 20 * i, y = 100} end
 	local function plan(left, leave) return env.hb.lc_arena_plan("H", {units = units, wave_left = left, leave_time = leave}, "ult", 10, 0.2) end
 	assert(plan(15, 14) == nil and plan(24, 22) == nil, "cast right before leaving")
+	assert(env.hb.lc_arena_plan("H", {units = units, door_open = true}, "ult", 10, 0.2) == nil, "cast at the open door")
+	assert(src:find("ctx.door_open = backstage_open()", 1, true), "the fight step does not tell the heroes about the open door")
 	local calm = room({left = 14.5, hp = 0.9}).env
 	assert(calm.ext.leave_time("H", calm.pos) == nil and plan(5, calm.ext.leave_time("H", calm.pos)), "a healthy hero is refused by a walk he does not take")
 	local hurt = room({left = 14.5, hurt = true}).env
