@@ -20,6 +20,7 @@ apply_btn:ToolTip(__tipwrap(tr("Включить автонастройку и �
 	"Enable automatic setup and our dodger. Outside a match, apply when autoplay starts. Leaves autoplay, queue and match acceptance unchanged.")))
 local game_status = compat:Find("Minigame status") or compat:Label("Minigame status")
 game_status:Visible(false)
+P.brief({{auto, true}, {apply_btn}})
 
 local function find(...)
 	local ok, w = pcall(Menu.Find, ...)
@@ -365,8 +366,8 @@ button("Normal run", tr("Автоматическое прохождение", "
 	tr("Выберите героя сами. Бот играет, покупает по адаптивной мете и проходит этапы. Поиск матча вручную.",
 		"Pick and ready manually. Autoplay with adaptive builds. Start the queue yourself."), function() apply("normal") end)
 button("Farm achievements", tr("Фарм достижений", "Farm achievements"),
-	tr("Автовыбор и готовность. Что фармить, выберите в «Цели → Ачивки». Если там всё выключено, берутся герои без победы на 5+. Новые герои за шестерёнки не открываются.",
-		"Auto pick and ready. Choose what to farm in Goals → Achievements. With nothing on there, picks heroes without a 5+ win. No hero unlocks with cogs."),
+	tr("Автовыбор и готовность. Что фармить, выберите в «Лобби → Ачивки». Если там всё выключено, берутся герои без победы на 5+. Новые герои за шестерёнки не открываются.",
+		"Auto pick and ready. Choose what to farm in Lobby → Achievements. With nothing on there, picks heroes without a 5+ win. No hero unlocks with cogs."),
 	function() apply(farm_mode()) end)
 button("Manual run", tr("Ручная игра", "Manual play"),
 	tr("Отключить бота, автовыбор и автоготовность. Оставить ручное комбо и уклонение. Бинды сохраняются.",

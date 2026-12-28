@@ -21,7 +21,6 @@ local cfg_label = group:Find("Config Name") or group:Input("Config Name", "")
 cfg_label:ForceLocalization(ru and "Название конфига" or "Config name")
 cfg_label:ToolTip(__tipwrap(ru and "Необязательно. Сохраняется вместе с конфигом Umbrella и попадает в отчёты, чтобы было видно, с каким конфигом играли."
 	or "Optional. Saved with the Umbrella config and sent with reports, so results can be compared by config."))
-menu.brief({{enabled, true}, {journal, true}, {cfg_label, ""}})
 local cfg_lines, cfg_text, cfg_parts = {}, nil, {}
 local CFG_PRIVATE = {"Telegram", "Party", "Bug Report", "TG Key", "Server URL", "Config Name", "Token", "Note"}
 local function cfg_private(key, val)
@@ -121,6 +120,8 @@ local deadline, accept_at, memory_set
 local file = Engine.GetCheatDirectory():gsub("[\\/]$", "") .. "\\dc_pilot_runs.jsonl"
 local ckpt = file:gsub("%.jsonl$", "_current.json")
 local write_err = nil
+local function failing() return write_err ~= nil end
+menu.brief({{enabled, true}, {journal, true}, {cfg_label, ""}, {status, on = failing}, {detail, on = failing}}, group)
 local outcomes = ru and {win="Победа", loss="Поражение", unknown="Итог неизвестен", active="В игре", reload="Перезагрузка", crash="Прервано"}
 	or {win="Won", loss="Lost", unknown="Unconfirmed", active="Playing", reload="Reloaded", crash="Interrupted"}
 local reasons = ru and {blocked="Застревание", crowd="В окружении", boss="Босс", exit="У выхода", combat="Бой", minigame="Мини-игра", unknown="Мало данных"}

@@ -124,7 +124,7 @@ const settingValue=(v,o)=>{
 function configView(c,labels,hero){
   const byEnd=new Map();
   for(const k in labels){const e=k.split('/').pop();byEnd.set(e,byEnd.has(e)?null:labels[k])}
-  const pages=new Map(['Главная','Бой','Цели','Лавка','Лобби','Выход и сервис','Доджер Umbrella','Прочее'].map(p=>[p,new Map()]));
+  const pages=new Map(['Главная','Бой','Лавка','Лобби','Выход и сервис','Доджер Umbrella','Прочее'].map(p=>[p,new Map()]));
   for(const [k,v] of c.v){
     const own=/\/Build (exclusions|targets) (\w+)$/.exec(k);
     if(own&&(own[2]!==hero||v.on&&!v.on.length))continue;

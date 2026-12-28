@@ -8,7 +8,7 @@ local ru, names = P.is_ru, P.hero_names or {}
 local function tr(a, b) if ru then return a else return b end end
 
 local function group(id, title, page)
-	local g = P.group(page or P.memory, id)
+	local g = P.group(page or P.service, id)
 	g:ForceLocalization(title)
 	return g
 end
@@ -42,10 +42,12 @@ local function hero_name(hero, difficulty)
 end
 
 local lessons = group("Run Memory", tr("Память бота", "Bot memory"))
-local switch = lessons:Find("Learn From Runs") or lessons:Switch("Learn From Runs", false, "\u{f5dc}")
+local old = P.group(P.memory, "Run Memory")
+local switch = P.moved_switch(old, lessons, "Learn From Runs", false, "\u{f5dc}")
+P.retire(old)
 switch:ForceLocalization(tr("Учиться на прошлых играх", "Learn from past runs"))
 switch:ToolTip(__tipwrap(tr("Бот запоминает, от чего чаще умирал на этом герое и сложности, и в следующих играх действует чуть осторожнее. Изменения небольшие. Начинает работать со следующей игры, выключается сразу. Нужна включённая запись забегов (Выход и сервис).",
-	"The bot remembers what killed it most on this hero and difficulty and plays slightly safer in later runs. The changes are small. Starts with the next run, turns off at once. Needs \"Record runs\" (Leave & Service).")))
+	"The bot remembers what killed it most on this hero and difficulty and plays slightly safer in later runs. The changes are small. Starts with the next run, turns off at once. Needs \"Record runs\".")))
 memory.enabled = function() return switch:Get() == true end
 local status, effect = label(lessons, "Memory Status"), label(lessons, "Memory Effect")
 local rows = {crowd = label(lessons, "Memory Crowd"), exit = label(lessons, "Memory Exit"), boss = label(lessons, "Memory Boss")}
@@ -97,7 +99,7 @@ local erase = button(lessons, "Forget All", "\u{f2ed}", ERASE,
 	tr("Удаляет уроки всех героев и всю статистику на этой странице. Файл журнала забегов не удаляется.",
 		"Deletes lessons of all heroes and all statistics on this page. The run journal file is not deleted."),
 	function() confirm("all", "all", function() memory.reset_all() end) end)
-P.brief({{forget}, {erase}})
+P.brief({{switch, false}, {forget}, {erase}}, lessons)
 
 local CAUSES = {"crowd", "exit", "boss", "blocked", "combat", "unknown"}
 local CAUSE = tr({crowd = "окружение", exit = "у выхода", boss = "босс", blocked = "застревание", combat = "обычный бой", unknown = "неизвестно"},

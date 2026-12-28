@@ -28,10 +28,11 @@ swap("function w:Set(v) self.value = v return true end", [[function w:Set(a, b)
 			if b ~= nil then self.value[a] = b else self.value = a end
 			return true
 		end]])
-swap("local g = {}\n", "local g = groups[path] or {shown = true}\n\t\tif groups[path] then return g end\n\t\tgroups[path] = g\n\t\tfunction g.Visible(_, b) g.shown = b end\n")
+swap("local g = {}\n", "local g = groups[path] or {shown = true}\n\t\tif groups[path] then return g end\n\t\tgroups[path] = g\n\t\tfunction g.Visible(_, b) g.shown = b end\n\t\tfunction g.Parent() return {Visible = function(_, b) W.tabs = W.tabs or {} W.tabs[path:match(\"^[^|]+|[^|]+|[^|]+|([^|]+)\")] = b end} end\n")
 swap("local widgets, groups = opt.keep", "W.opt = opt\n\tlocal widgets, groups = opt.keep")
 local env = setmetatable({}, {__index = _G})
 env._G = env
+swap("io = {open = function() return nil end},", "io = {open = function(_, mode) return opt.files ~= false and mode == \"ab\" and {close = function() end, write = function() return true end, seek = function() return 0 end} or nil end},")
 local function chunk(src)
 	env.arg = nil
 	local mock = base:gsub("^.-\nlocal failed = {}\n", "local src = ...\nlocal failed = {}\n", 1)
@@ -40,7 +41,7 @@ local function chunk(src)
 end
 local ROOT = "Miscellaneous|Other|Dark Carnival|"
 local ALL = "Autoplay|Quick start|Show All Settings"
-local PAGES = {"Autoplay", "Fight", "Shop", "Lobby", "Leave & Service", "Goals", "Memory & Stats"}
+local PAGES = {"Autoplay", "Fight", "Shop", "Lobby", "Leave & Service"}
 local failed = {}
 local function check(name, fn)
 	local ok, err = pcall(fn)
@@ -94,12 +95,11 @@ local WANT = {
 		"/Combo", "Enable", "Combo Key"},
 	Shop = {"Build Helper", "Enable", "/Auto-Buy", "Max Lives First", "Purchase Mode", "Auto-Reroll Shop", "Build targets sniper", "Build exclusions sniper"},
 	Lobby = {"Hero Select", "Auto Pick", "Hero Order", "Heroes", "Ready Up", "/Upgrades", "Spend Upgrade Points", "Unlock Heroes Mode",
-		"/Auto Search", "Enable", "Difficulties", "Status", "/Telegram & Party", "Telegram Network"},
-	["Leave & Service"] = {"Auto-Leave", "Auto Disconnect End", "Auto Leave", "Status: Idle", "/Compatibility", "Restore Umbrella dodger", "Automatic setup", "Apply combat setup",
-		"/Bug Report", "What went wrong", "Auto send runs", "Send bug report", "Auto report status", "/Run History", "Run summary", "Last death",
+		"/Auto Search", "Enable", "Difficulties", "Status", "/Telegram & Party", "Telegram Network",
+		"/Achievements", "Farm Souvenirs", "Farm Relics", "Achievement Progress", "Achievement Diff5 Progress"},
+	["Leave & Service"] = {"Auto-Leave", "Auto Disconnect End", "Auto Leave", "Status: Idle", "/Compatibility", "Restore Umbrella dodger",
+		"/Bug Report", "What went wrong", "Auto send runs", "Send bug report", "Auto report status", "/Run Statistics", "Stats Total",
 		"/Pilot Updates", "Pilot Auto Update", "Pilot Update Action"},
-	Goals = {"Achievements", "Farm Souvenirs", "Farm Relics", "Achievement Progress", "Achievement Diff5 Progress"},
-	["Memory & Stats"] = {"Run Memory", "Learn From Runs", "Memory Status", "/Run Statistics", "Stats Total"},
 }
 local counts = {}
 check("short mode shows exactly the essential rows of every page", function()
@@ -122,6 +122,35 @@ check("short mode shows exactly the essential rows of every page", function()
 		assert(counts[page].before >= counts[page].after - 1, page)
 	end
 	assert(rows(W, "Shop") > 15, "the full shop page is not back")
+end)
+
+check("a file error is shown in the short menu", function()
+	local group = "Leave & Service|Run History"
+	assert(at(start({files = false}), group .. "|Run summary").shown, "the error is hidden")
+	local W = start()
+	assert(not at(W, group .. "|Run summary").shown and not W.groups[ROOT .. group].shown, "rows without an error are shown")
+end)
+
+check("choices made on the two removed pages keep working in their new place", function()
+	local moves = {["Goals|Achievements|Farm Souvenirs"] = "Lobby|Achievements|Farm Souvenirs", ["Goals|Achievements|Farm Relics"] = "Lobby|Achievements|Farm Relics",
+		["Memory & Stats|Run Memory|Learn From Runs"] = "Leave & Service|Run Memory|Learn From Runs"}
+	for _, on in ipairs({false, true}) do
+		local saved = {}
+		for old in pairs(moves) do saved[old] = on end
+		local W = start({saved = saved})
+		assert(W.tabs.Goals == false and W.tabs["Memory & Stats"] == false, "an old page is still in the list")
+		for old, new in pairs(moves) do
+			assert(at(W, new).value == on and at(W, old).value == on, "choice lost: " .. old)
+			press(W, new, not on)
+			W.tick(20)
+			assert(at(W, new).value == not on and at(W, old).value == not on, "new choice lost: " .. new)
+			at(W, old).value = on
+			W.tick(20)
+			assert(at(W, new).value == on, "another config is not followed: " .. old)
+		end
+		press(W, ALL, true)
+		for _, page in ipairs({"Goals", "Memory & Stats"}) do assert(rows(W, page) == 0, "rows left on " .. page) end
+	end
 end)
 
 check("empty groups disappear with their rows and come back", function()

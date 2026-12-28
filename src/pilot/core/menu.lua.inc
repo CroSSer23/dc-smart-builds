@@ -44,8 +44,13 @@ function M.moved_switch(from, to, id, default, icon)
 	local saved = from:Find(id) or from:Switch(id, default)
 	pcall(saved.Visible, saved, false)
 	local control = to:Find(id) or to:Switch(id, saved:Get(), icon)
+	local last
 	local function sync()
-		if saved:Get() ~= control:Get() then saved:Set(control:Get()) end
+		local old, new = saved:Get(), control:Get()
+		if old ~= new then
+			if last ~= nil and new == last then control:Set(old) else saved:Set(new) end
+		end
+		last = control:Get()
 	end
 	control:SetCallback(sync)
 	M.moved[#M.moved + 1] = sync
@@ -53,7 +58,15 @@ function M.moved_switch(from, to, id, default, icon)
 	return control
 end
 
+function M.retire(group)
+	pcall(function()
+		group:Visible(false)
+		group:Parent():Visible(false)
+	end)
+end
+
 local function changed(row)
+	if row.on and row.on() then return true end
 	for i = 3, #row do if changed(row[i]) then return true end end
 	local w, default = row[1], row[2]
 	if default == nil then return false end

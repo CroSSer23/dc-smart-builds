@@ -44,16 +44,17 @@ local TEXT = {
 
 local S = PAGES.is_ru and TEXT.ru or TEXT.en
 
-local ach_group = PAGES.group(PAGES.goals, "Achievements")
+local ach_group, goals = PAGES.group(PAGES.pick, "Achievements"), PAGES.group(PAGES.goals, "Achievements")
 ach_group:ForceLocalization(S.group)
 
 local ui = {}
 PAGES.ach_ui = ui
-ui.souvenirs = ach_group:Find("Farm Souvenirs") or ach_group:Switch("Farm Souvenirs", false, "\u{f06b}")
+ui.souvenirs = PAGES.moved_switch(goals, ach_group, "Farm Souvenirs", false, "\u{f06b}")
 ui.souvenirs:ForceLocalization(S.souvenirs)
 ui.souvenirs:ToolTip(__tipwrap(S.souvenirs_tip))
 
-ui.relics = ach_group:Find("Farm Relics") or ach_group:Switch("Farm Relics", false, "\u{f3a5}")
+ui.relics = PAGES.moved_switch(goals, ach_group, "Farm Relics", false, "\u{f3a5}")
+PAGES.retire(goals)
 pcall(ui.relics.Visible, ui.relics, true)
 ui.relics:ForceLocalization(S.relics)
 ui.relics:ToolTip(__tipwrap(S.relics_tip))

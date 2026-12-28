@@ -81,7 +81,7 @@ check("widget tables exported for the quick start panel", function()
 	export('tasks:ForceLocalization(S.tasks)', "local ui = {}\n", "local function switch(group, id, default, icon, title, tip)", "bot_ui")
 	export('local function group(name, title)\n\tlocal g = PAGES.group(PAGES.pick, name)', "local ui = {}\n", 'local pick_group = group("Hero Select", S.pick)', "pick_ui")
 	export('local menu = PAGES.group(PAGES.shop, "Build Helper")', "local ui = {}\n", "do\n\tui.enable = menu:Find(\"Enable\")", "shop_ui")
-	export('local ach_group = PAGES.group(PAGES.goals, "Achievements")', "local ui = {}\n", "ui.souvenirs = ", "ach_ui")
+	export('local ach_group, goals = PAGES.group(PAGES.pick, "Achievements"), PAGES.group(PAGES.goals, "Achievements")', "local ui = {}\n", "ui.souvenirs = ", "ach_ui")
 	export('local menu = PAGES.group(PAGES.fight, "Combo")', "local ui = {}\n", "ui.enable = menu:Find(\"Enable\")", "combo_ui")
 end)
 
@@ -167,7 +167,7 @@ local function quick(o)
 	local body = region(QS, QS, "\nend)()}\n") .. "\nend)()}\n"
 	local function sw(v) return widget("switch", "", v) end
 	local groups = {}
-	local P = {is_ru = false, service = "svc", start = group("Quick start")}
+	local P = {is_ru = false, service = "svc", start = group("Quick start"), brief = function() end}
 	if o.no_panel then P.start = nil end
 	local cfg = o.cfg or {}
 	function P.group(page, name)
@@ -321,15 +321,16 @@ check("hero order and farm goals stay in step without changing saved settings", 
 	assert(ui.order.v == 0, "preset change is not shown")
 end)
 
-check("souvenirs and relics are switched only on the goals page", function()
+check("souvenirs and relics are switched only on the lobby page", function()
 	local g = {}
-	local P = {goals = "Goals", shop = "Shop", group = function(page, name) local k = page .. "/" .. name g[k] = g[k] or group(name) return g[k] end}
+	local P = {goals = "Goals", pick = "Lobby", shop = "Shop", moved_switch = function(_, to, id, v) return to:Switch(id, v) end, retire = function(g) g.retired = true end, group = function(page, name) local k = page .. "/" .. name g[k] = g[k] or group(name) return g[k] end}
 	local ui = {}
-	local first = 'ui.souvenirs = ach_group:Find("Farm Souvenirs")'
-	run_chunk(region(first, first, '\nif Config.ReadInt("dc_menu", "v2", 0)'), {ui = ui, PAGES = P, ach_group = P.group("Goals", "Achievements"),
+	local first = 'ui.souvenirs = PAGES.moved_switch('
+	run_chunk(region(first, first, '\nif Config.ReadInt("dc_menu", "v2", 0)'), {ui = ui, PAGES = P, ach_group = P.group("Lobby", "Achievements"), goals = P.group("Goals", "Achievements"),
 		S = {souvenirs = "Farm Souvenirs", relics = "Farm Relics", souvenirs_tip = "", relics_tip = ""}, __tipwrap = tostring})
-	assert(ui.relics == g["Goals/Achievements"].items["Farm Relics"] and ui.relics.visible == true and ui.relics.v == false, "relics are not on the goals page")
-	assert(g["Shop/Auto-Buy"] == nil and g["Goals/Achievements"].items["Relic Shop Hint"] == nil, "relics are still in the shop")
+	assert(ui.relics == g["Lobby/Achievements"].items["Farm Relics"] and ui.relics.visible == true and ui.relics.v == false, "relics are not on the lobby page")
+	assert(g["Goals/Achievements"].retired, "the old page is not hidden")
+	assert(g["Shop/Auto-Buy"] == nil and g["Lobby/Achievements"].items["Relic Shop Hint"] == nil, "relics are still in the shop")
 end)
 
 check("release controls stops everything", function()

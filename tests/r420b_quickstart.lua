@@ -57,7 +57,7 @@ local function quick(o)
 	local body = region(QS, QS, "\nend)()}\n") .. "\nend)()}\n"
 	local function sw(v) return widget("switch", "", v) end
 	local groups = {}
-	local P = {is_ru = false, service = "svc", start = group("Quick start")}
+	local P = {is_ru = false, service = "svc", start = group("Quick start"), brief = function() end}
 	local cfg = o.cfg or {}
 	function P.group(page, name)
 		local k = page .. "/" .. name

@@ -199,7 +199,7 @@ local function world(o)
 	assert(mods[1][1] == "quick_start" and mods[2][1] == "memory_page", "module order")
 	function st.w(id)
 		for _, name in ipairs({"Run Memory", "Run Statistics", "Emergency Stop"}) do
-			local g = groups[(name == "Emergency Stop" and P.main or P.memory) .. "/" .. name]
+			local g = groups[(name == "Emergency Stop" and P.main or P.service) .. "/" .. name]
 			if g and g.items[id] then return g.items[id] end
 		end
 		error("no widget " .. id)
@@ -227,7 +227,7 @@ check("page, navigation and texts in English", function()
 	local s = world({memory = m})
 	eq(s.P.memory, "Memory & Stats", "page name")
 	eq(s.groups[s.P.main .. "/Navigation"], nil, "links that repeat the tabs")
-	eq(s.groups[s.P.memory .. "/Play Style"], nil, "second fight style control")
+	eq(s.groups[s.P.service .. "/Play Style"], nil, "second fight style control")
 	assert(s.w("Learn From Runs").tip:gsub("%s+", " "):find("The changes are small.", 1, true), "memory tooltip")
 	eq(s.w("Learn From Runs").default, false, "memory default")
 	eq(s.w("Memory Status").text, "Muerta D5 · 5 runs")
@@ -290,7 +290,7 @@ check("every page widget has a title and wrapped tooltip", function()
 	for _, ru in ipairs({false, true}) do
 		local s = world({memory = sample(), ru = ru})
 		for _, name in ipairs({"Run Memory", "Run Statistics", "Emergency Stop"}) do
-			local g = s.groups[(name == "Emergency Stop" and s.P.main or s.P.memory) .. "/" .. name]
+			local g = s.groups[(name == "Emergency Stop" and s.P.main or s.P.service) .. "/" .. name]
 			assert(g and g.text, name .. " has no title")
 			for id, w in pairs(g.items) do
 				assert(w.text or not w.visible, id .. " has no title")
@@ -311,7 +311,7 @@ check("page labels are short enough for the panel", function()
 		s.w("Learn From Runs").v = true
 		local function sweep()
 			for _, name in ipairs({"Run Memory", "Run Statistics"}) do
-				for id, w in pairs(s.groups[s.P.memory .. "/" .. name].items) do
+				for id, w in pairs(s.groups[s.P.service .. "/" .. name].items) do
 					assert(not w.text or utf8.len(w.text) <= 36, id .. " is cut: " .. w.text)
 				end
 			end
@@ -659,7 +659,7 @@ end)
 check("page tolerates a missing memory module", function()
 	local s = world({})
 	eq(next(s.page), nil, "module must be empty")
-	eq(s.groups[s.P.memory .. "/Run Memory"], nil, "group created")
+	eq(s.groups[s.P.service .. "/Run Memory"], nil, "group created")
 end)
 
 check("page never writes to the journal or another script section", function()
