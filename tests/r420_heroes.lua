@@ -129,16 +129,17 @@ check("Chaos Meteor ignores lifted units and rolls in front of a stationary targ
 	MODS = {e2 = {modifier_invoker_tornado_dc = {die = 13}}}
 	local fn, casts, lines = inv_env({cast_range = 700})
 	local ok = fn("hero", "invoker_chaos_meteor", "cm", {units = {a, b}, focus = b, big = true, tag = "t"}, true)
-	assert(ok and lines[1].n == 1 and lines[1].focus == nil, "lifted unit kept in the meteor line or focus bias kept")
+	assert(ok and #lines == 0, "the meteor has its own aim")
 	assert(casts[1] and near(casts[1][2].x, 435) and near(casts[1][2].y, 0), "meteor not started short of a stationary target: " .. tostring(casts[1] and casts[1][2].x))
 	MODS = {}
 	fn, casts, lines = inv_env({cast_range = 700})
 	ok = fn("hero", "invoker_chaos_meteor", "cm", {units = {a, b}, focus = b, big = true, tag = "t"}, true)
-	assert(ok and lines[1].n == 2 and lines[1].focus == b and near(casts[1][2].x, 600), "negative: pack aim changed without lifts")
+	local p = ok and casts[1][2]
+	assert(p and p.x >= 400 and p.x <= 676 and math.abs(p.y) <= 60, "negative: a pack without lifts gets the meteor in front of it")
 	local m = unit("e3", 600, 0, 300, 0)
 	fn, casts = inv_env({cast_range = 700})
 	ok = fn("hero", "invoker_chaos_meteor", "cm", {units = {m}, big = true, tag = "t"}, true)
-	assert(ok and near(casts[1][2].x, 600), "negative: a moving single target keeps the line aim")
+	assert(ok and near(casts[1][2].x, 675), "a target running away is led to the edge of the range")
 end)
 
 check("Deafening Blast drops units lifted when the wave arrives", function()

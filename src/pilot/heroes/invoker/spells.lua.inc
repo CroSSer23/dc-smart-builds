@@ -411,7 +411,8 @@ end
 
 local function inv_has_cataclysm(hero, ss_ab)
 	if not hero or not NPC.HasScepter(hero) or not ss_ab then return false end
-	if (Ability.GetLevelSpecialValueFor(ss_ab, "cataclysm_count", 1) or 0) > 0 then return true end
+	local ok, id = pcall(Entity.GetField, hero, "m_nScepterUpgradeID")
+	if ok and type(id) == "number" then return id == 3 end
 	local beh = Ability.GetBehavior(ss_ab, false) or Ability.GetBehavior(ss_ab) or 0
 	return has(beh, B_UNIT)
 end
