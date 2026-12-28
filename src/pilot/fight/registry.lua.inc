@@ -256,6 +256,7 @@ function hb.observe_support(hero, t, key)
 			local dx, dy = (x - a.x) / dt, (y - a.y) / dt
 			if dx * dx + dy * dy > 800 * 800 then dx, dy = 0, 0 end
 			a.vx, a.vy = dx * 0.68 + a.vx * 0.32, dy * 0.68 + a.vy * 0.32
+			if hp < a.hp then a.since = t end
 			local loss = a.hp / a.cap - hp / maxhp
 			if loss >= 0.008 and a.cap == maxhp then
 				a.damage = math.min(0.65, loss + ((a.hit and t - a.hit < 0.50) and a.damage * 0.75 or 0))
@@ -289,7 +290,7 @@ function hb.support_rows(hero, ctx)
 			local hp, cap = Entity.GetHealth(u), math.max(1, Entity.GetMaxHealth(u))
 			local drop = a.hit and t - a.hit <= 0.48 and cap == a.cap and a.damage or 0
 			rows[#rows + 1] = {unit = u, x = x, y = y, d = dist(hx, hy, x, y), hp = hp / cap, missing = cap - hp, drop = drop,
-				near = hb.enemies_in(ctx.units, x, y, 480), id = Entity.GetIndex(u), calm = t - math.max(a.since or t, a.hit or 0)}
+				near = hb.enemies_in(ctx.units, x, y, 480), id = Entity.GetIndex(u), calm = t - (a.since or t)}
 		end
 	end
 	ctx.support_rows = rows
