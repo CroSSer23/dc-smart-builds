@@ -198,6 +198,25 @@ function fight.can_berserk(hero, ctx)
 				and (NPC.GetMana(hero) or 0) >= (Ability.GetManaCost(ab) or 0) then return false end
 		end
 	end
+	local function unused(key, soon)
+		local ab = NPC.GetAbility(hero, key .. "_dc") or NPC.GetAbility(hero, key)
+		return ab and (Ability.GetLevel(ab) or 0) > 0 and not Ability.IsHidden(ab) and Ability.IsActivated(ab) ~= false
+			and not has(Ability.GetBehavior(ab) or 0, B_PASSIVE) and (Ability.GetCooldown(ab) or 0) <= soon
+			and (NPC.GetMana(hero) or 0) >= (Ability.GetManaCost(ab) or 0)
+	end
+	if unit:find("muerta", 1, true) and unused("muerta_pierce_the_veil", 5.9) then return false end
+	if unit:find("sniper", 1, true) then
+		for _, key in ipairs({"sniper_take_aim", "sniper_shrapnel", "sniper_assassinate", "sniper_headshot"}) do
+			if unused(key, 0) then
+				local t, w = GameRules.GetGameTime(), fight.berserk_wait
+				if not w or w.hero ~= hero or t < w.t or t - w.t > 12 then
+					w = {hero = hero, t = t}
+					fight.berserk_wait = w
+				end
+				if t - w.t < 5 then return false end
+			end
+		end
+	end
 	return true
 end
 
