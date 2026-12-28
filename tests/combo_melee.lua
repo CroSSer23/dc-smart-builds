@@ -26,6 +26,7 @@ local function world()
 	hb.cast_nt, hb.cast_tgt, hb.cast_pos = send("nt"), send("unit"), send("pos")
 	hb.has_mod, hb.unsafe = function(_, m) return S.relic[m:match("relic_(.+)$") or m] == true end, no
 	hb.protected, hb.lethal = no, no
+	hb.reject = function(a) S.rejected[a.name] = true return false end
 	hb.support_rows = function() return S.rows end
 	hb.hero_forward = function() if S.face then return S.face[1], S.face[2] end end
 	fight.i3_ctx = function(c) return c end
@@ -240,13 +241,17 @@ do
 	ability("troll_warlord_whirling_axes_ranged_dc", {cost = 100, range = 950})
 	local pair = {unit(150, 0), unit(150, 30)}
 	local function axes(units, mana, more)
-		S.cast, S.mana = nil, mana
+		S.cast, S.mana, S.rejected = nil, mana, {}
 		local c = context(units, more)
 		c.focus = units[1]
 		hb.troll_warlord("me", c)
 		return S.cast ~= nil
 	end
 	assert(axes(pair, 250) and not axes(pair, 250, {hp = 0.6}) and not axes(pair, 250, {trapped = true}), "mana is kept for the ultimate in danger")
+	axes(pair, 250, {hp = 0.6})
+	assert(S.rejected.troll_warlord_whirling_axes_melee_dc and S.rejected.troll_warlord_whirling_axes_ranged_dc, "nothing else may spend that mana either")
+	axes(pair, 250)
+	assert(not next(S.rejected), "no hold without danger")
 	assert(axes(pair, 300, {hp = 0.6}) and axes(pair, 150, {hp = 0.6}), "enough for both, or not enough for the ultimate anyway")
 	trance.off = true
 	assert(axes(pair, 250, {hp = 0.6}), "nothing to keep while it is not ready")

@@ -61,6 +61,15 @@ function fight.invoker_meteor_aim(hx, hy, units, ab, range, dt, focus)
 		if a > 0 then radius = a end
 	end
 	local lead = math.min(dt, 1.2)
+	local function at(u, t)
+		local rx, ry, vx, vy = u.x - hx, u.y - hy, u.vx or 0, u.vy or 0
+		local closing = -(rx * vx + ry * vy)
+		if closing > 0 then
+			local d = math.sqrt(rx * rx + ry * ry)
+			t = math.min(t, math.max(0, d - 110) * d / closing)
+		end
+		return u.x + vx * t, u.y + vy * t
+	end
 	local bx, by, best, bhits = nil, nil, -1, 0
 	local function try(ax, ay)
 		local d = dist(hx, hy, ax, ay)
@@ -74,7 +83,7 @@ function fight.invoker_meteor_aim(hx, hy, units, ab, range, dt, focus)
 				for k = 0, 4 do
 					local after = roll / speed * k / 4
 					local along = start + roll * k / 4
-					local ux, uy = u.x + (u.vx or 0) * (lead + after), u.y + (u.vy or 0) * (lead + after)
+					local ux, uy = at(u, lead + after)
 					if dist(hx + dx * along, hy + dy * along, ux, uy) <= reach then ticks = ticks + 1 end
 				end
 				if ticks > 0 then
@@ -86,11 +95,10 @@ function fight.invoker_meteor_aim(hx, hy, units, ab, range, dt, focus)
 		if focus and not led then score = score * (focus.hero and 0.78 or focus.big and 0.88 or 0.95) end
 		if hits > 0 and score > best + 0.001 then bx, by, best, bhits = hx + dx * start, hy + dy * start, score, hits end
 	end
-	for i = 1, math.min(12, #units) do
-		local u = units[i]
-		local x, y = u.x + (u.vx or 0) * lead, u.y + (u.vy or 0) * lead
+	for _, u in ipairs(units) do
+		local x, y = at(u, lead)
 		local d = dist(hx, hy, x, y)
-		if d <= range + roll + radius then
+		if u.visible ~= false and not (u.decoy or u.attack_only) and d <= range + roll + radius then
 			try(x, y)
 			if d > 230 then try(x - (x - hx) * radius * 0.6 / d, y - (y - hy) * radius * 0.6 / d) end
 		end

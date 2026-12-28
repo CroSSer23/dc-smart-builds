@@ -464,7 +464,7 @@ function ext.arena_victim(arena, units, pos, range)
 end
 
 function ext.leave_time(hero, pos)
-	local exit = wants("Survive") and not plates.exit_calm(hero, fight.combat_health(hero, hp_frac(hero))) and exit_spot(hero)
+	local exit = wants("Survive") and (run.exit_far or not plates.exit_calm(hero, fight.combat_health(hero, hp_frac(hero)))) and exit_spot(hero)
 	return exit and plates.travel_time(hero, pos, exit) + 5 or nil
 end
 

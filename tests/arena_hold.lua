@@ -114,9 +114,10 @@ end)
 
 check("a healthy hero is not released by the walking time he ignores", function()
 	for _, left in ipairs({14.5, 9, 3.5}) do
-		assert(stays({left = left, hp = 0.9}), "leaves the empty ring at " .. left)
+		local door = left < 4 and 2000 or nil
+		assert(stays({left = left, hp = 0.9, door = door}), "leaves the empty ring at " .. left)
 		local foe = {npc = "prey", x = 100, y = 0, hp = 500}
-		local g = room({left = left, hp = 0.5, units = {foe}})
+		local g = room({left = left, hp = 0.5, door = door, units = {foe}})
 		assert(g.did == "combat" and g.goal == nil, "stops the fight at " .. left)
 		assert(g.env.ext.formation_focus("H", {foe}, g.env.pos, 0.5, 10, false, 174) == foe and g.run.guard_zone == g.env.fight.lc_arena, "drops the victim at " .. left)
 	end
@@ -127,6 +128,14 @@ check("a healthy hero is not released by the walking time he ignores", function(
 		assert(not stays(o), name)
 		assert(o.hp or room(o).run.exit_hurt == nil, "control: not a healthy hero")
 	end
+end)
+
+check("a healthy hero far from the exit is released in time", function()
+	local g = room({left = 15, hp = 0.9, door = 5000})
+	g.run.exit_far = nil
+	assert(g.env.ext.arena_held("H"), "control: held while the exit is no concern")
+	g.run.exit_far = true
+	assert(g.env.ext.leave_time("H", g.env.pos) and not g.env.ext.arena_held("H"), "the ring keeps him from a distant exit")
 end)
 
 check("the hold never returns once the walk to the exit has begun", function()

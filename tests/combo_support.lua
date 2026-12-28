@@ -272,6 +272,12 @@ check("mana for Shallow Grave is kept while an ally is in danger", function()
 	held_ctx.rejected = nil
 	assert(world_held.fight.cast_spell(touch, held_ctx), "control: the common spell loop can cast it")
 	assert(poison(function(W) W.hero.mana = 400 end) == "dazzle_poison_touch", "enough mana for both")
+	local _, W, ctx = poison(function(W, _, ally)
+		W.hero.abs.dazzle_shadow_wave_dc.cd, ally.x = 0, 850
+		W.foe({x = 830})
+		W.ally({x = 200, hp = 600})
+	end)
+	assert(ctx.rejected and ctx.rejected[W.hero.abs.dazzle_poison_touch], "a heal for one ally does not lift the hold for another")
 	assert(poison(function(_, grave) grave.cd = 20 end) == "dazzle_poison_touch", "Grave is far from ready")
 	assert(poison(function(_, _, ally) ally.hp = 900 end) == "dazzle_poison_touch", "nobody is in danger")
 	assert(poison(function(_, _, ally) ally.x = -800 end) == "dazzle_poison_touch", "no pressure on the ally")

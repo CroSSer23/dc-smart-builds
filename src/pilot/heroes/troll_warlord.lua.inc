@@ -80,12 +80,14 @@ function hb.troll_warlord(hero, ctx, allow_fn)
 		if bt and ready(hero, bt, ctx) then spare = fight.order_mana(hero, ctx) - (Ability.GetManaCost(bt) or 0) end
 	end
 	local wam = hb.find_ab(hero, {"troll_warlord_whirling_axes_melee_dc", "troll_warlord_whirling_axes_melee"}, allow_fn)
+	if wam and (Ability.GetManaCost(wam) or 0) > spare then hb.reject(wam, ctx, "trance mana") end
 	if not keep_hitting and wam and hb.ready_ok(hero, wam, ctx) and (Ability.GetManaCost(wam) or 0) <= spare then
 		if fight.contact_targets(wam, units, hx, hy, 450) >= 1 then
 			return hb.cast_nt(wam, ctx)
 		end
 	end
 	local war = hb.find_ab(hero, {"troll_warlord_whirling_axes_ranged_dc", "troll_warlord_whirling_axes_ranged"}, allow_fn)
+	if war and (Ability.GetManaCost(war) or 0) > spare then hb.reject(war, ctx, "trance mana") end
 	if not keep_hitting and war and hb.ready_ok(hero, war, ctx) and (Ability.GetManaCost(war) or 0) <= spare then
 		local rng = hb.ab_range(hero, war, 950)
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 240, rng, 1500, 0.2, ctx.focus)

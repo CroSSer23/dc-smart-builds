@@ -20,7 +20,9 @@ end
 
 local function refresh_worth(hero, item, ctx)
 	local left = fight.order_mana(hero, ctx) - (item and Ability.GetManaCost(item) or 0)
-	if fight.invoker_refresh and (NPC.GetUnitName(hero) or ""):find("invoker", 1, true) then return fight.invoker_refresh(hero, ctx, left) end
+	if fight.invoker_refresh and (NPC.GetUnitName(hero) or ""):find("invoker", 1, true) then
+		return not (item and Ability.GetName(item) == "item_ex_machina") and fight.invoker_refresh(hero, ctx, left)
+	end
 	for i = 0, 5 do
 		local ab = NPC.GetAbilityByIndex(hero, i)
 		if ab and Entities.Contains(ab) and fight.is_ab(ab) and Ability.IsUltimate(ab) and Ability.GetLevel(ab) > 0

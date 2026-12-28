@@ -73,5 +73,16 @@ local x, _, _, hits = aim({mob(100, 0), mob(1100, 0), mob(1100, 60), mob(1100, -
 assert(hits == 3 and x > 600, "an enemy the meteor flies over is not counted: " .. hits)
 x, _, _, hits = aim({mob(400, 0), mob(1000, 0)})
 assert(hits == 2 and x >= 235 and x <= 675, "the roll reaches the second enemy")
+local crowd = {}
+for i = 1, 12 do crowd[i] = mob(-400 * math.cos(i / 2), 500 * math.sin(i * 2)) end
+for i = 1, 12 do crowd[12 + i] = mob(600 + i % 4 * 20, 20 + i % 3 * 20) end
+x, _, _, hits = aim(crowd)
+assert(x > 300 and hits >= 12, "the pack is found wherever it stands in the list: " .. x .. " " .. hits)
+for _, d in ipairs({200, 300, 350}) do
+	local rush = {}
+	for i = 1, 5 do rush[i] = mob(d, i * 20 - 60, {vx = -300}) end
+	local x, _, _, hits = aim(rush)
+	assert(x > 0 and hits == 5, "chasing enemies stop at the hero, the meteor lands in front of him: " .. x)
+end
 assert(not aim({mob(3000, 0)}) and not aim({mob(300, 0, {decoy = true})}), "nothing in reach")
 print("invoker souvenirs OK")

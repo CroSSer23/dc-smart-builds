@@ -39,4 +39,7 @@ assert(refresh(), "three spent spells are worth a Refresher")
 assert(not refresh({no_boss = true}) and not refresh(nil, 150), "no reachable target or no mana for the next two spells")
 off.invoker_emp = true
 assert(not refresh(), "a spell switched off by the player does not count")
+local worth = cut("local function refresh_worth(", "function fight.boss_item(", {fight = {order_mana = function() return 1000 end, invoker_refresh = function() return true end},
+	Ability = {GetManaCost = function() return 0 end, GetName = function(i) return i end}, NPC = {GetUnitName = function() return "npc_dota_hero_invoker" end}}, "\nreturn refresh_worth")
+assert(worth("hero", "item_refresher", {}) and not worth("hero", "item_ex_machina", {}), "an item that does not reset spells is not spent on them")
 print("ally help OK")
