@@ -245,11 +245,7 @@ do
 	ui.custom_guide:ToolTip(__tipwrap(S.guide_custom_tip))
 	PAGES.reveal(ui.shop_mode, {ui.next_boss}, function(w) return w:Get() >= 2 end)
 	PAGES.reveal(ui.shop_mode, {ui.survivability}, function(w) return w:Get() ~= 3 end)
-	PAGES.brief({
-		{ui.refresh_stats}, {ui.custom_guide, false}, {ui.mobility, false}, {ui.souvenir_focus, false}, {ui.survivability, false},
-		{ui.bp_src, 0}, {ui.adaptive, false}, {ui.item_rules, true, {ui.kunkka_sabre, false}}, {ui.next_boss, 0},
-		{ui.auto_pin, true}, {ui.manual_pin, true}, {ui.cleanse, true}, {ui.protect, true}, {ui.sell_weak, true}, {ui.build_history, false},
-	})
+	PAGES.brief({{ui.refresh_stats}, {ui.custom_guide, false}, {ui.auto_pin, true}, {ui.protect, true}, {ui.build_history, false}})
 
 	local dbg_menu = PAGES.group(PAGES.shop, "Shop Debug")
 	dbg_menu:ForceLocalization(language_code == "ru" and "Отладка" or "Debug")

@@ -71,7 +71,7 @@ do
 end
 ui.items:ForceLocalization(S.items)
 ui.items:ToolTip(__tipwrap(S.items_tip))
-PAGES.brief({{ui.beats, false}, {ui.abilities, function() return true end}, {ui.items, function(name) return fight.ITEMS[name] ~= nil and not fight.ITEMS[name].dodge end}})
+PAGES.brief({{ui.beats, false}})
 
 local shown = ""
 

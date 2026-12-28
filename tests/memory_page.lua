@@ -647,7 +647,8 @@ check("shop page shows a setting only where it works", function()
 	eq(ui.kunkka_sabre, ui.item_rules.gear.items["Kunkka Echo Sabre"], "hero rule is not in the gear")
 	local head = "\tPAGES.reveal(ui.shop_mode, {ui.next_boss}"
 	s.run(region(head, head, "\n\n\tlocal dbg_menu"), {PAGES = s.P, ui = ui})
-	eq(ui.survivability.visible, false, "rare setting shown in the short menu")
+	eq(ui.refresh_stats.visible, false, "rare setting shown in the short menu")
+	eq(ui.bp_src.visible, true, "build choice is hidden in the short menu")
 	s.P.all:Set(true)
 	for mode, want in pairs({[0] = "false true", [1] = "false true", [2] = "true true", [3] = "true false", [5] = "true true"}) do
 		ui.shop_mode.v = mode

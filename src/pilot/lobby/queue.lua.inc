@@ -64,7 +64,6 @@ ui.levels:ToolTip(__tipwrap(S.levels_tip))
 ui.accept = g:Find("Auto Accept") or g:Switch("Auto Accept", true, "\u{f00c}")
 ui.accept:ForceLocalization(S.accept)
 ui.accept:ToolTip(__tipwrap(S.accept_tip))
-PAGES.brief({{ui.accept, true}})
 ui.status = g:Find("Status") or g:Label("Status")
 
 local st = {now = 0, next_tick = 0, next_queue = 0, next_accept = 0, searching = false, owned = false, fresh = false, recv_seen = {}, status = S.st.off}

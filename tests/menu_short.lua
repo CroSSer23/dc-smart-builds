@@ -92,10 +92,11 @@ local WANT = {
 	Autoplay = {"Quick start", "Show All Settings", "Run status", "Current binds", "Normal run", "Farm achievements", "Manual run", "Start tip", "Release controls",
 		"/Self-Play", "Enable", "Pause Key", "Show Status", "/Dodger", "Dodger Mode", "Dodger: looking…", "/Emergency Stop", "Emergency Stop Key"},
 	Fight = {"What It Does", "Fight", "Combat Style", "Use Items", "/Objectives", "Objectives", "Optional Objectives", "Sideshows", "Farm Open Gate",
-		"/Combo", "Enable", "Combo Key"},
-	Shop = {"Build Helper", "Enable", "/Auto-Buy", "Max Lives First", "Purchase Mode", "Auto-Reroll Shop", "Build targets sniper", "Build exclusions sniper"},
-	Lobby = {"Hero Select", "Auto Pick", "Hero Order", "Heroes", "Ready Up", "/Upgrades", "Spend Upgrade Points", "Unlock Heroes Mode",
-		"/Auto Search", "Enable", "Difficulties", "Status", "/Telegram & Party", "Telegram Network",
+		"/Combo", "Enable", "Combo Key", "Combo Items"},
+	Shop = {"Build Helper", "Enable", "/Auto-Buy", "Max Lives First", "Purchase Mode", "Auto-Reroll Shop", "Build Source", "Relic-Adaptive Build", "Favor Survivability", "Defensive Mobility Items",
+		"Focus First Souvenir", "Hero And Team Item Rules", "Build Manually Pinned Items", "Cleanse cursed augments", "Sell a Weak Item for a Strong One", "Build targets sniper", "Build exclusions sniper"},
+	Lobby = {"Hero Select", "Auto Pick", "Hero Order", "Heroes", "Ready Up", "/Upgrades", "Spend Upgrade Points", "Build", "Unlock Heroes Mode",
+		"/Auto Search", "Enable", "Auto Accept", "Difficulties", "Status", "/Telegram & Party", "Telegram Network",
 		"/Achievements", "Farm Souvenirs", "Farm Relics", "Achievement Progress", "Achievement Diff5 Progress"},
 	["Leave & Service"] = {"Auto-Leave", "Auto Disconnect End", "Auto Leave", "Status: Idle", "/Compatibility", "Restore Umbrella dodger",
 		"/Bug Report", "What went wrong", "Auto send runs", "Send bug report", "Auto report status", "/Run Statistics", "Stats Total",
@@ -188,7 +189,7 @@ check("full mode shows what the menu without short mode shows", function()
 end)
 
 check("a changed setting stays visible, its row never vanishes while it is edited", function()
-	local changed = {["Shop|Auto-Buy|Build Source"] = 1, ["Shop|Auto-Buy|Defensive Mobility Items"] = true, ["Leave & Service|Auto-Leave|Disconnect Wait"] = 300,
+	local changed = {["Shop|Auto-Buy|Build Source"] = 1, ["Shop|Auto-Buy|Local Build History"] = true, ["Leave & Service|Auto-Leave|Disconnect Wait"] = 300,
 		["Autoplay|Dodger|Dodger Key"] = 77, ["Fight|Captains|Finish Captains"] = {sniper = true, axe = true}, ["Fight|Units|Focus"] = 1,
 		["Leave & Service|Run History|Config Name"] = "mine", ["Fight|Combo|Combo Items"] = {}}
 	local W = start({saved = changed})
@@ -197,13 +198,13 @@ check("a changed setting stays visible, its row never vanishes while it is edite
 		assert(W.groups[ROOT .. group_of(id)].shown, "group hidden: " .. id)
 	end
 	assert(not at(W, "Fight|Units|Golem dodge").shown and not at(W, "Shop|Auto-Buy|Protect Components").shown, "unchanged rows shown")
-	press(W, "Shop|Auto-Buy|Defensive Mobility Items", false)
+	press(W, "Shop|Auto-Buy|Local Build History", false)
 	W.tick(20)
-	assert(at(W, "Shop|Auto-Buy|Defensive Mobility Items").shown, "the row vanished under the cursor")
+	assert(at(W, "Shop|Auto-Buy|Local Build History").shown, "the row vanished under the cursor")
 	press(W, ALL, true)
 	press(W, "Shop|Auto-Buy|Protect Components", false)
 	press(W, ALL, false)
-	assert(not at(W, "Shop|Auto-Buy|Defensive Mobility Items").shown, "a row set back to its default stays")
+	assert(not at(W, "Shop|Auto-Buy|Local Build History").shown, "a row set back to its default stays")
 	assert(at(W, "Shop|Auto-Buy|Protect Components").shown, "a row changed in the full menu is hidden")
 	local gear = start({saved = {["Shop|Auto-Buy|Hero And Team Item Rules|Hero Rules|Kunkka Echo Sabre"] = true, ["Leave & Service|Auto-Leave|Surrender Hopeless Solo|Surrender Settings|Max Kill Time"] = 200}})
 	assert(at(gear, "Shop|Auto-Buy|Hero And Team Item Rules").shown and at(gear, "Leave & Service|Auto-Leave|Surrender Hopeless Solo").shown, "a change inside a gear is out of reach")
@@ -252,10 +253,10 @@ end)
 
 check("settings changed by a preset or another config appear without a reload", function()
 	local W = start()
-	at(W, "Shop|Auto-Buy|Build Source").value = 1
+	at(W, "Shop|Auto-Buy|Local Build History").value = true
 	at(W, "Leave & Service|Auto-Leave|Safe Leave").value = false
 	W.tick(60)
-	assert(at(W, "Shop|Auto-Buy|Build Source").shown and at(W, "Leave & Service|Auto-Leave|Safe Leave").shown, "changed rows stay hidden")
+	assert(at(W, "Shop|Auto-Buy|Local Build History").shown and at(W, "Leave & Service|Auto-Leave|Safe Leave").shown, "changed rows stay hidden")
 end)
 
 check("Telegram rows follow the network switch in the short menu", function()
@@ -264,28 +265,6 @@ check("Telegram rows follow the network switch in the short menu", function()
 	at(W, TG .. "Telegram Network").value = true
 	W.tick(20)
 	for id, want in pairs({["TG Key"] = true, ["TG Party Status"] = true, ["TG Match Logs"] = true, ["Auto Party Finder"] = true}) do assert(at(W, TG .. id).shown == want, id) end
-end)
-
-check("combo ability list appears in the short menu only when a spell is off", function()
-	local id = "Fight|Combo|Combo Abilities"
-	for _, off in ipairs({false, true}) do
-		local W = chunk(code)({saved = {}})
-		W.cfg["dc_combo/spell:sniper_shrapnel_dc"] = off and 0 or nil
-		local ability = {name = "sniper_shrapnel_dc", item = true, idx = 9}
-		W.env.NPC.GetAbilityByIndex = function(_, i) return i == 0 and ability or nil end
-		W.env.Ability.GetMaxLevel, W.env.Ability.GetLevel = function() return 4 end, function() return 1 end
-		local list = at(W, id)
-		function list:Update(items)
-			self.list, self.value = {}, {}
-			for i, r in ipairs(items) do self.list[i], self.value[r[1]] = r[1], r[3] end
-		end
-		W.hud = env.whole_shop({})
-		W.tick(40)
-		assert(#list:List() > 0, "the list was never filled")
-		assert(list.shown == off, "spell off " .. tostring(off) .. ", shown " .. tostring(list.shown))
-		press(W, ALL, true)
-		assert(list.shown, "hidden in the full menu")
-	end
 end)
 
 check("the switch writes no other setting and applies without a tick", function()
