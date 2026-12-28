@@ -18,7 +18,7 @@ end
 
 local function spell_worth(ability, ctx, burn)
 	if clone_spell(ability) then return true end
-	if precious(ability) and not precious_ok(ctx) then return false end
+	if precious(ability) and ctx.lead ~= ability and not precious_ok(ctx) then return false end
 	if burn <= 0 then return false end
 	return leaves_ult_mana(ctx.hero, ability, ctx)
 end
@@ -87,10 +87,10 @@ function fight.cast_spell(ability, ctx)
 		if ctx.tag == "dc_selfplay" and fight.opt_on("dc_brain_only_ui") and (fight.managed_spell(name) or (fight.hb_owned ~= nil and fight.hb_owned[name] == true)) then return false end
 	end
 	if ctx.tag == "dc_selfplay" and (Ability.GetName(ability) or ""):find("^largo_") then return false end
-	if (Ability.GetName(ability) or ""):find("^kunkka_") and (fight.managed_spell(Ability.GetName(ability)) or (fight.kk_ship_pending and fight.kk_ship_pending(hero, ctx.tag))
+	if (Ability.GetName(ability) or ""):find("^kunkka_") and (ctx.lead ~= ability and fight.managed_spell(Ability.GetName(ability)) or (fight.kk_ship_pending and fight.kk_ship_pending(hero, ctx.tag))
 		or ((Ability.GetName(ability) or ""):find("^kunkka_tidal_wave") and fight.kk_wave_blocked and fight.kk_wave_blocked(hero))) then return false end
 	local ab_nm_chk = Ability.GetName(ability) or ""
-	if ctx.tag == "dc_selfplay" and (fight.managed_spell(ab_nm_chk) or fight.hold_damage(ability, ctx)) then return false end
+	if ctx.tag == "dc_selfplay" and (ctx.lead ~= ability and fight.managed_spell(ab_nm_chk) or fight.hold_damage(ability, ctx)) then return false end
 	if fight.ward_hold(ability, ctx) then return false end
 	if fight.GENERIC_BLOCK[ab_nm_chk] then return false end
 	local info = fight.spell_info(ability)

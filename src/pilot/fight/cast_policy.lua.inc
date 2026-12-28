@@ -158,6 +158,7 @@ end
 local function worth(score, hits, ctx, ability)
 	if ability and clone_spell(ability) then return #ctx.units >= 1 end
 	if hits <= 0 then return false end
+	if ability and ctx.lead == ability then return not precious(ability) or hits >= 2 or score >= 2.5 end
 	if ability and precious(ability) then
 		if not precious_ok(ctx) then return false end
 		local careful = DC_COMBAT.careful() == true

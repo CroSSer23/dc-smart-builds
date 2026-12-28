@@ -116,11 +116,11 @@ check("hero brain casts hand the cast point to the treads", function()
 	local env = {hb_fired = true, hb_cp = 0.33, hb_inst = false, hkl = "lina", units = {}, opts = {}, ctx = {}, on_the_move = false, is_arc = false,
 		hero = "hero", run = {}, now = function() return 5 end, log = function() end, fight = {},
 		ext = {pt_on_cast = function(h, cp) got = {h, cp} end}}
-	local r = fragment('	if hb_fired then\n		log("brain", hkl', "	for _, ab in ipairs(fight.combo_order(hero)) do", env, "\nreturn false")
+	local r = fragment('	if hb_fired then\n		log("brain", hkl', "	for _, ab in ipairs(ctx.mind and PILOT.model_first(hero, ctx, fight.combo_order(hero)) or fight.combo_order(hero)) do", env, "\nreturn false")
 	assert(r == true and got and got[1] == "hero" and got[2] == 0.33)
 	got = nil
 	env.hb_fired = false
-	fragment('	if hb_fired then\n		log("brain", hkl', "	for _, ab in ipairs(fight.combo_order(hero)) do", env, "\nreturn false")
+	fragment('	if hb_fired then\n		log("brain", hkl', "	for _, ab in ipairs(ctx.mind and PILOT.model_first(hero, ctx, fight.combo_order(hero)) or fight.combo_order(hero)) do", env, "\nreturn false")
 	assert(got == nil)
 end)
 

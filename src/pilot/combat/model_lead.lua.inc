@@ -35,6 +35,41 @@ function PILOT.model_mind(hero, units, t)
 	return seen
 end
 
+PILOT.MODEL_STARTS = {
+	arc_warden_flux = true, axe_battle_hunger = true,
+	crystal_maiden_crystal_nova = true, crystal_maiden_frostbite = true, dawnbreaker_celestial_hammer = true, dazzle_poison_touch = true,
+	gyrocopter_rocket_barrage = true, gyrocopter_flak_cannon = true,
+	hoodwink_acorn_shot = true, keeper_of_the_light_blinding_light = true, kez_talon_toss = true,
+	lina_dragon_slave = true, lina_laguna_blade = true, mars_spear = true,
+	mirana_starfall = true, muerta_the_calling = true, muerta_pierce_the_veil = true,
+	snapfire_lil_shredder = true, spirit_breaker_bulldoze = true, techies_sticky_bomb = true,
+	troll_warlord_whirling_axes_melee = true, troll_warlord_whirling_axes_ranged = true, troll_warlord_battle_trance = true,
+	venomancer_venomous_gale = true, venomancer_plague_ward = true, venomancer_noxious_plague = true,
+}
+
+function PILOT.model_first(hero, ctx, order)
+	local m = ctx.mind
+	ctx.lead = nil
+	if not m then return order end
+	local since = m.held.since or {}
+	m.held.since = since
+	local best, top
+	for name, i in pairs(m.slot) do
+		if not m.want[i] or since[i] and (m.t < since[i].last or m.t - since[i].last > 0.5) then since[i] = nil end
+		if m.want[i] then
+			since[i] = since[i] or {from = m.t}
+			since[i].last = m.t
+			local ab = PILOT.MODEL_STARTS[name] and m.t - since[i].from >= 0.3 and (NPC.GetAbility(hero, name) or NPC.GetAbility(hero, name .. "_dc"))
+			if ab and (Ability.GetLevel(ab) or 0) > 0 and (Ability.GetCooldown(ab) or 0) <= 0 and (Ability.GetBehavior(ab, false) or 0) & 128 == 0
+				and not (name == "mirana_starfall" and fight.has_relic(hero, "starcallers_sight")) and not (ctx.formation and fight.tactical_spells[name]) and (not top or m.odds[i] > top) then best, top = ab, m.odds[i] end
+		end
+	end
+	if not best or (ctx.hp or 1) < 0.5 or (ctx.mana or 0) < 0.2 or ctx.kiting or ctx.dodge_only or ctx.dodge_pending or ctx.exit_rush or ctx.free_window
+		or ctx.wheels or m.t < (shared.cog_until or 0) then return order end
+	ctx.lead = best
+	return PILOT.net.join({best}, order)
+end
+
 function PILOT.model_count(seen, t)
 	local n = seen.tally or {all = 0, led = 0, same = 0, steps = 0, casts = 0, said = t}
 	seen.tally = n

@@ -279,7 +279,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 	end
 	if ui.model_casts and ui.model_casts:Get() then
 		local mind = PILOT.model_mind(hero, units, now())
-		if mind and mind.want then ctx.mind = {want = mind.want, held = mind, slot = mind.brain.slot, names = mind.brain.names, own = mind.brain.key == "ursa", t = now()} end
+		if mind and mind.want then ctx.mind = {want = mind.want, held = mind, slot = mind.brain.slot, names = mind.brain.names, odds = mind.odds, own = mind.brain.key == "ursa", t = now()} end
 	end
 	if opts.tide and not fight.kk_ship_pending(hero, TAG) and ext.tide_swing(hero, opts.tide, now(), attack_point(hero), units) then return true end
 	if not largo_in_song and not is_invoker and not is_bex then
@@ -320,13 +320,21 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 		run.last_cast_t = now()
 		return true
 	end
-	for _, ab in ipairs(fight.combo_order(hero)) do
+	for _, ab in ipairs(ctx.mind and PILOT.model_first(hero, ctx, fight.combo_order(hero)) or fight.combo_order(hero)) do
 		if ctx.snap_in_range then break end
 		local anm = Ability.GetName(ab) or ""
-		if is_arc and anm:lower():find("arc_warden_", 1, true) then ab = nil end
+		local lead = ab == ctx.lead
+		if not lead and is_arc and anm:lower():find("arc_warden_", 1, true) then ab = nil end
 		if ab and ctx.formation and fight.tactical_spells[(anm:gsub("_dc$", ""))] then ab = nil end
-		if ab and PILOT.combat_spell_ok(ab) and not (fight.hb_owned and fight.hb_owned[anm]) and fight.cast_spell(ab, ctx) then
+		if ab and PILOT.combat_spell_ok(ab) and (lead or not (fight.hb_owned and fight.hb_owned[anm])) and fight.cast_spell(ab, ctx) then
+			if lead then
+				run.model_cast = {t = now(), name = (anm:gsub("_dc$", ""))}
+				ctx.mind.held.since = nil
+				if ctx.mind.held.tally then ctx.mind.held.tally.casts = ctx.mind.held.tally.casts + 1 end
+				log("model", "starts", anm)
+			end
 			if anm:find("snapfire_mortimer_kisses", 1, true) then run.kisses_at = now() end
+			if anm:find("snapfire_lil_shredder", 1, true) then run.snap_shred_t = now() end
 			local cp = fight.cast_delay(ab, 0)
 			ext.pt_on_cast(hero, cp)
 			local flags = Ability.GetBehavior(ab, false) or Ability.GetBehavior(ab, true) or 0

@@ -251,7 +251,7 @@ check("formation skips tactical spells", function()
 	fragment("fight.tactical_spells = {", "\n}\n", env, "\n}")
 	local t = env.fight.tactical_spells
 	assert(t.axe_culling_blade and t.venomancer_snakekiss and t.crystal_maiden_brilliance_aura and not t.lina_laguna_blade)
-	local body = text("	for _, ab in ipairs(fight.combo_order(hero)) do\n		if ctx.snap_in_range then break end", "			local cp = fight.cast_delay(ab, 0)")
+	local body = text("	for _, ab in ipairs(ctx.mind and PILOT.model_first(hero, ctx, fight.combo_order(hero)) or fight.combo_order(hero)) do\n		if ctx.snap_in_range then break end", "			local cp = fight.cast_delay(ab, 0)")
 	assert(body:find("ctx.formation and fight.tactical_spells[", 1, true) and body:find("arc_warden_", 1, true) and body:find("run.kisses_at = now()", 1, true))
 end)
 
@@ -259,10 +259,10 @@ check("brain casts stamp Snapfire timers", function()
 	local env = {hb_fired = true, hb_cp = 0.2, hb_inst = false, hkl = "snapfire", units = {}, opts = {}, ctx = {}, on_the_move = false, is_arc = false,
 		hero = "h", run = {}, now = function() return 7 end, log = function() end, fight = {last_cast_nm = "snapfire_lil_shredder_dc"},
 		ext = {pt_on_cast = function() end}}
-	fragment('	if hb_fired then\n		log("brain", hkl', "	for _, ab in ipairs(fight.combo_order(hero)) do", env, "\nreturn false")
+	fragment('	if hb_fired then\n		log("brain", hkl', "	for _, ab in ipairs(ctx.mind and PILOT.model_first(hero, ctx, fight.combo_order(hero)) or fight.combo_order(hero)) do", env, "\nreturn false")
 	assert(env.run.snap_shred_t == 7 and env.run.kisses_at == nil)
 	env.run, env.fight.last_cast_nm = {}, "snapfire_mortimer_kisses_dc"
-	fragment('	if hb_fired then\n		log("brain", hkl', "	for _, ab in ipairs(fight.combo_order(hero)) do", env, "\nreturn false")
+	fragment('	if hb_fired then\n		log("brain", hkl', "	for _, ab in ipairs(ctx.mind and PILOT.model_first(hero, ctx, fight.combo_order(hero)) or fight.combo_order(hero)) do", env, "\nreturn false")
 	assert(env.run.kisses_at == 7)
 end)
 
