@@ -71,7 +71,7 @@ do
 			end
 		end
 		local peel = hb.ally_threat(hero, ctx, hx, hy, range, function(u)
-			return fight.volley_target(u) and not hb.has_mod(u.npc, "modifier_crystal_maiden_frostbite")
+			return fight.volley_target(u) and fight.target_ready(ctx, ab, u.npc) and not hb.has_mod(u.npc, "modifier_crystal_maiden_frostbite")
 				and not hb.has_mod(u.npc, "modifier_crystal_maiden_frostbite_dc")
 		end)
 		local best, best_score
@@ -808,7 +808,10 @@ do
 			if point then return hb.cast_pos(fb, line.x, line.y, ctx) end
 			return hb.cast_tgt(fb, line.target, ctx)
 		end
-		if line and line.peel then return freeze() end
+		if line and line.peel and not ctx.breakout then
+			local sent, cp, inst = freeze()
+			if sent then return sent, cp, inst end
+		end
 		local pressure = ctx.exit_rush or ctx.trapped or ctx.kiting or ctx.hp < 0.55
 		if line and pressure and line.hits > 0 and (ctx.hp < 0.65 or line.hits >= 2 or ctx.exit_rush) then return freeze() end
 		if nx then ctx.aim_log = " nova=" .. hits end
