@@ -72,15 +72,21 @@ function hb.troll_warlord(hero, ctx, allow_fn)
 		if contact or not fight.boss_available(ctx.boss_u) then return false end
 		units = {ctx.boss_u}
 	end
-	local keep_hitting = contact and not ctx.kiting and hb.enemies_in(units, hx, hy, 480) < 2
+	local kit = ctx.mana >= 0.35 and not ctx.dodge_pending and fight.has_relic(hero, "berserkers_kit")
+	local keep_hitting = contact and not ctx.kiting and not kit and hb.enemies_in(units, hx, hy, 480) < 2
+	local spare = math.huge
+	if not active and (ctx.hp <= 0.62 or ctx.trapped) then
+		local bt = hb.find_ab(hero, {"troll_warlord_battle_trance_dc", "troll_warlord_battle_trance"}, allow_fn)
+		if bt and ready(hero, bt, ctx) then spare = fight.order_mana(hero, ctx) - (Ability.GetManaCost(bt) or 0) end
+	end
 	local wam = hb.find_ab(hero, {"troll_warlord_whirling_axes_melee_dc", "troll_warlord_whirling_axes_melee"}, allow_fn)
-	if not keep_hitting and wam and hb.ready_ok(hero, wam, ctx) then
+	if not keep_hitting and wam and hb.ready_ok(hero, wam, ctx) and (Ability.GetManaCost(wam) or 0) <= spare then
 		if fight.contact_targets(wam, units, hx, hy, 450) >= 1 then
 			return hb.cast_nt(wam, ctx)
 		end
 	end
 	local war = hb.find_ab(hero, {"troll_warlord_whirling_axes_ranged_dc", "troll_warlord_whirling_axes_ranged"}, allow_fn)
-	if not keep_hitting and war and hb.ready_ok(hero, war, ctx) then
+	if not keep_hitting and war and hb.ready_ok(hero, war, ctx) and (Ability.GetManaCost(war) or 0) <= spare then
 		local rng = hb.ab_range(hero, war, 950)
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 240, rng, 1500, 0.2, ctx.focus)
 		if x and hits > 0 and (hits >= 2 or sc >= 2.0 or (not contact and ctx.mana >= 0.25 and focus and (focus.hp or 0) > attack_damage(hero))) then
