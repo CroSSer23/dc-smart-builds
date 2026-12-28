@@ -128,6 +128,10 @@ do
 	assert(shield(one) == false and not bul.on, "it is lowered when it stops attacks for one enemy")
 	S.state.disarmed = false
 	assert(not shield(one) and not bul.on, "one enemy is not worth it any more")
+	S.t, hb.bul_t, bul.on = S.t + 1, S.t + 1, true
+	hb.mars_bulwark("me", context(three))
+	assert(hb.bul_costs == true, "the first moment after raising it teaches nothing")
+	bul.on = false
 	assert(shield({unit(600, 0), unit(600, 50), unit(600, -50)}) == false and not bul.on, "a loose group neither")
 	assert(shield(three) and bul.on, "a tight group is")
 	S.state.disarmed = true
@@ -190,6 +194,16 @@ do
 	assert(press(function() return mate(0.8, 0.1) end), "an ally at 80% under fire is helped")
 	assert(not select(2, press(function() mate(0.8, 0) end)) and not select(2, press(function() mate(0.9, 0.1) end)), "not a calm or nearly full one")
 	assert(not select(2, press(function() mate(0.8, 0.1) end, {mana = 0.2})), "not with little mana")
+	S.heroes, S.rows = {}, {}
+	local press_ab, looks, rows = S.ab.legion_commander_press_the_attack_dc, 0, hb.support_rows
+	hb.support_rows = function(...) looks = looks + 1 return rows(...) end
+	press_ab.off = true
+	hb.legion_rescue("me", context({unit(900, 0)}))
+	assert(looks == 1, "hits are watched while the spell recharges")
+	hb.support_rows, press_ab.off, press_ab.fail = rows, nil, true
+	mate(0.5, 0.1)
+	local missed = context({unit(900, 0)})
+	assert(not hb.legion_rescue("me", missed) and missed.aim_log == nil, "a refused cast leaves no note")
 end
 
 do
@@ -198,14 +212,17 @@ do
 	hb.allyok = yes
 	local grab = ability("marci_grapple_dc", {range = 175})
 	local ally = {x = 250, y = 0, hp = 500}
-	S.heroes, S.rows = {ally}, {{unit = ally, hp = 0.5}}
+	local row = {unit = ally, hp = 0.5, x = 250, y = 0}
+	S.heroes, S.rows = {ally}, {row}
 	local foe = unit(120, 0)
 	local function dispose() S.cast = nil local c = context({foe}) hb.mc_grapple("me", c, grab) return S.cast and S.cast.a == foe.npc, c.aim_log end
 	assert(not dispose(), "a single enemy that threatens nobody")
 	S.targets[foe.npc] = ally
 	local ok, note = dispose()
 	assert(ok and note:find("saves=ally", 1, true), "an enemy attacking a hurt ally")
-	foe.x = 260
+	ally.x, row.x = -200, -200
+	assert(not dispose(), "not thrown closer to the ally it attacks")
+	ally.x, row.x, foe.x = 250, 250, 260
 	assert(not dispose(), "out of grab range")
 	foe.x, S.boss = 120, foe.npc
 	assert(not dispose(), "never a boss")
@@ -254,6 +271,11 @@ do
 	assert(not kez(behind), "not with the back to them")
 	assert(not kez({unit(300, 0, {decoy = true})}), "a decoy does not count")
 	assert(kez({ahead[1]}) and not kez({ahead[1]}, {mana = 0.1}), "a single enemy only with spare mana")
+	echo.fail = true
+	local refused = context(ahead)
+	hb.kez("me", refused)
+	assert(refused.aim_log == nil, "a refused cast leaves no note")
+	echo.fail = nil
 	echo.beh = NT + POINT
 	assert(kez(behind).kind == "pos", "both kinds: aimed")
 	echo.beh, S.face = NT, nil
@@ -266,6 +288,7 @@ do
 	S.targets[foe.npc] = "me"
 	assert(kez({idle, foe}, {hp = 0.3}).b == 200, "an emergency works without the relic")
 	assert(not kez({idle, foe}, {hp = 0.5}), "but only in an emergency")
+	assert(not kez({idle, foe}, {hp = 0.3, exit_rush = true}) and not kez({idle, foe}, {hp = 0.3, dodge_pending = true}), "not while leaving or before a dodge")
 	S.relic.adepts_talon = true
 	assert(kez({idle, foe}, {hp = 0.5}).b == 200, "it faces the attacker, not the closest enemy")
 	S.targets = {}

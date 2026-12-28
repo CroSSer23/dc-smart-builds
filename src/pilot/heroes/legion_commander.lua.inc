@@ -131,6 +131,8 @@ function hb.lc_eligible(u)
 		and u.npc and Entity.IsEntity(u.npc) and Entity.IsAlive(u.npc) and not Entity.IsDormant(u.npc) and (u.hp or 1) > 0
 end
 function hb.legion_rescue(hero, ctx, allow_fn, frontline, barrier_cost)
+	local drops = {}
+	for _, a in ipairs(ctx.units and hb.support_rows(hero, ctx) or {}) do drops[a.unit] = a.drop end
 	local pta = hb.find_ab(hero, hb.LC_PRESS, allow_fn)
 	local mcp = ctx.max_cast_point
 	ctx.max_cast_point = nil
@@ -143,8 +145,6 @@ function hb.legion_rescue(hero, ctx, allow_fn, frontline, barrier_cost)
 	local units = ctx.units
 	local pyre = fight.has_relic(hero, "pyrebrand") and not ctx.exit_rush and not ctx.dodge_pending
 	local best, score, urgent, struck
-	local drops = {}
-	for _, a in ipairs(units and hb.support_rows(hero, ctx) or {}) do drops[a.unit] = a.drop end
 	local function consider(mate)
 		if not Entities.Contains(mate) or not Entity.IsAlive(mate) or Entity.IsDormant(mate) or Entity.GetTeamNum(mate) ~= team
 			or NPC.IsIllusion(mate) or fight.is_double(mate) or NPC.HasState(mate, OUT_OF_GAME) then return end
@@ -180,13 +180,16 @@ function hb.legion_rescue(hero, ctx, allow_fn, frontline, barrier_cost)
 	end
 	if not best or (not urgent and ctx.max_cast_point and (Ability.GetCastPoint(pta, false) or 0) > ctx.max_cast_point) then return false end
 	if best == hero and frontline and not urgent and ctx.hp > 0.65 then ctx.aim_log = " press=frontline" end
-	if best ~= hero and struck > 0 then ctx.aim_log = string.format(" press=ally hit=%.2f", struck) end
 	local beh = hb.ab_beh(pta)
+	local ok, cp, inst
 	if has(beh, B_POINT) and not has(beh, B_UNIT) then
 		local x, y = origin(best)
-		return hb.cast_pos(pta, x, y, ctx)
+		ok, cp, inst = hb.cast_pos(pta, x, y, ctx)
+	else
+		ok, cp, inst = hb.cast_tgt(pta, best, ctx)
 	end
-	return hb.cast_tgt(pta, best, ctx)
+	if ok and best ~= hero and struck > 0 then ctx.aim_log = string.format(" press=ally hit=%.2f", struck) end
+	return ok, cp, inst
 end
 function hb.lc_cluster(hero, units, radius, reach, delay)
 	local hx, hy = origin(hero)

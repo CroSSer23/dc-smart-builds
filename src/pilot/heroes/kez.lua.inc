@@ -18,8 +18,9 @@ function hb.kez_echo(hero, ctx, ab)
 	if fixed then n, score = hb.facing_hits(hero, ctx.units, 620, 120, 0.25) end
 	if n then
 		if n >= 1 and (n >= 2 or score >= 2.0 or ctx.mana >= 0.25) then
-			ctx.aim_log = " echo_ahead=" .. n
-			return hb.cast_nt(ab, ctx)
+			local ok, cp, inst = hb.cast_nt(ab, ctx)
+			if ok then ctx.aim_log = " echo_ahead=" .. n end
+			return ok, cp, inst
 		end
 		return false
 	end
@@ -91,7 +92,7 @@ function hb.kez(hero, ctx, allow_fn)
 		end
 	end
 	local talon = fight.has_relic(hero, "adepts_talon")
-	if talon or ctx.hp < 0.35 then
+	if talon or (ctx.hp < 0.35 and not ctx.exit_rush and not ctx.dodge_pending) then
 		local shodo = hb.find_ab(hero, {"kez_shodo_sai"}, allow_fn)
 		if shodo and hb.ready_ok(hero, shodo, ctx) then
 			local n_close = hb.enemies_in(units, hx, hy, 420)

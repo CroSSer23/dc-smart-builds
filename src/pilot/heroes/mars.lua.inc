@@ -6,7 +6,8 @@ function hb.mars_bulwark(hero, ctx, allow_fn)
 	local is_on = (Ability.GetToggleState and Ability.GetToggleState(bul)) or hb.has_mod(hero, "modifier_mars_bulwark_active")
 		or hb.has_mod(hero, "modifier_mars_bulwark_active_dc")
 	local want = hb.rlc(hero, "legion_standard") and not ctx.kiting and ctx.hp >= 0.36 and hb.enemies_in(ctx.units, hx, hy, 640) >= 1
-	if is_on then
+	local now = GameRules.GetGameTime()
+	if is_on and math.abs(now - (hb.bul_t or -99)) >= 0.5 then
 		local costs = NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED) == true
 		if costs ~= hb.bul_costs then log("reactive", "bulwark", costs and "stops attacks" or "keeps attacks") end
 		hb.bul_costs = costs
@@ -19,7 +20,6 @@ function hb.mars_bulwark(hero, ctx, allow_fn)
 		want = hb.enemies_in(ctx.units, hx, hy, 425) >= need - (is_on and 1 or 0)
 	end
 	if (want and true or false) == (is_on and true or false) then return false end
-	local now = GameRules.GetGameTime()
 	if now < (hb.bul_t or -99) then hb.bul_t = nil end
 	if now - (hb.bul_t or -99) < 1 then return false end
 	if has(beh, B_TOGGLE) and not has(beh, B_POINT) then
