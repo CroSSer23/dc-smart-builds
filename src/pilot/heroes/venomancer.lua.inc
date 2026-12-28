@@ -104,17 +104,23 @@ function hb.vn_ward(hero, ctx, ward, rng, t)
 	test(hx, hy)
 	return bx, by, hits, stack
 end
+function hb.vn_plagued(npc, gland)
+	local name = "modifier_venomancer_noxious_plague"
+	return hb.has_mod(npc, name .. "_primary") or hb.has_mod(npc, name .. "_primary_dc")
+		or (gland and (hb.has_mod(npc, name) or hb.has_mod(npc, name .. "_dc")))
+end
 function hb.vn_plague(hero, ctx, ult, units)
 	local hx, hy = origin(hero)
 	local rng = hb.ab_range(hero, ult, 850)
 	local radius = special(ult, {"spread_radius", "contagion_radius"})
 	if radius < 150 or radius > 1200 then radius = 450 end
+	local gland = fight.has_relic(hero, "spiteblood_gland")
 	local best, score, hits
 	for _, u in ipairs(units) do
 		local boss = ctx.boss_fight or u.big or u.hero
 		local elite = boss or fight.elite(u)
 		if (elite or not ctx.formation) and fight.boss_target(ctx, u) and dist(hx, hy, u.x, u.y) <= rng
-			and not hb.has_mod(u.npc, "modifier_venomancer_noxious_plague_primary") then
+			and not hb.vn_plagued(u.npc, gland) then
 			local n = hb.future_hits(units, u.x + (u.vx or 0) * 0.45, u.y + (u.vy or 0) * 0.45, radius, 0.45)
 			if boss or (elite and n >= 3) or (not ctx.formation and n >= 4) then
 				local s = (boss and 40 or elite and 8 or 0) + math.min(n, 20) + (u == ctx.focus and 1 or 0)

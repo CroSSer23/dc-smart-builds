@@ -137,6 +137,7 @@ end
 
 function selfplay.OnEntityCreate(entity)
 	if fight.invalidate_world then fight.invalidate_world(entity) end
+	if run._is_techies then fight.note_spawn(entity) end
 end
 
 function selfplay.OnEntityDestroy(entity)

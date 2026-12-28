@@ -158,6 +158,55 @@ function hb.tech_mines(hero, ctx, ab, risk, mana, cap)
 	if count == 1 and not major and n < 3 and not ctx.trapped then return end
 	return hb.place("mine", ab, x, y, ctx, 6)
 end
+function fight.note_spawn(npc)
+	if not npc or not Entity.IsNPC(npc) or NPC.IsHero(npc) then return end
+	local t = GameRules.GetGameTime()
+	local list = hb.spawns or {}
+	hb.spawns = list
+	while list[1] and (#list >= 64 or t < list[1].t or t - list[1].t > 2.5) do table.remove(list, 1) end
+	local ok, p = pcall(Entity.GetAbsOrigin, npc)
+	local known = ok and p and (p.x ~= 0 or p.y ~= 0)
+	list[#list + 1] = {npc = npc, t = t, x = known and p.x or nil, y = known and p.y or nil}
+end
+function hb.tech_spawn_mine(hero, ctx, ab, risk, mana, cap, t)
+	if not hb.spawns then return end
+	local alive, fresh = {}, {}
+	for _, u in ipairs(ctx.units) do
+		if not (u.hero or u.decoy or u.attack_only or u.prio_destroy) and (u.hp or 1) > 0 then alive[u.npc] = u end
+	end
+	for _, s in ipairs(hb.spawns) do
+		local u = alive[s.npc]
+		if u and t >= s.t and t - s.t <= 2.5 then
+			if not s.x and t - s.t <= 0.5 then s.x, s.y = u.x, u.y end
+			if s.x then
+				fresh[#fresh + 1] = s
+				alive[s.npc] = nil
+			end
+		end
+	end
+	if #fresh < 2 or ctx.last_hit or ctx.boss_fight or ctx.exit_rush
+		or (Ability.GetCurrentCharges and Ability.GetCurrentCharges(ab) or 0) < 2 or not hb.tech_afford(mana, cap, ab, risk, false) then return end
+	local hx, hy = origin(hero)
+	local range, spacing = hb.ab_range(hero, ab, 450), hb.kv(ab, "placement_radius", 350) + 5
+	local zones = hb.active_zones("mine", hero, t)
+	local gap = fight.has_relic(hero, "bombastic_ordnance") and 115 or 0
+	local best, spot = 1, nil
+	for _, s in ipairs(fresh) do
+		local d = dist(hx, hy, s.x, s.y)
+		local free, n = d <= range and d >= gap, 0
+		for _, z in ipairs(zones) do
+			if dist(z.x, z.y, s.x, s.y) < spacing then free = false end
+		end
+		for _, o in ipairs(fresh) do
+			if dist(o.x, o.y, s.x, s.y) <= 150 then n = n + 1 end
+		end
+		if free and n > best then best, spot = n, s end
+	end
+	if not spot then return end
+	local ok, cp, inst = hb.place("mine", ab, spot.x, spot.y, ctx, 6)
+	if ok then ctx.aim_log = string.format(" mine on spawn point (%.0f,%.0f) spawned=%d", spot.x, spot.y, best) end
+	return ok, cp, inst
+end
 function hb.tech_jump(hero, ctx, ab, x, y, t, lead, exit)
 	local ok, cp, inst = hb.cast_pos(ab, x, y, ctx)
 	if ok then
@@ -343,6 +392,7 @@ function hb.techies(hero, ctx, allow_fn)
 	local lm = hb.find_ab(hero, {"techies_land_mines", "techies_land_mines_dc"}, allow_fn)
 	if lm and hb.ready_ok(hero, lm, ctx) then
 		ok, cp, inst = hb.tech_mines(hero, ctx, lm, risk, mana, cap)
+		if ok == nil then ok, cp, inst = hb.tech_spawn_mine(hero, ctx, lm, risk, mana, cap, t) end
 		if ok then return ok, cp, inst end
 	end
 	local sign = hb.find_ab(hero, {"techies_minefield_sign_dc"}, allow_fn)

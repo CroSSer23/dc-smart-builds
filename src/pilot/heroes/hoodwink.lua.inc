@@ -140,7 +140,7 @@ end
 function hw_fn.captain(u)
 	return fight.captain(u)
 end
-function hw_fn.certain(hero, ctx, ss, u, speed)
+function hw_fn.certain(hero, ctx, ss, u, speed, damage)
 	if not fight.captain_prey(u) then return false end
 	local hx, hy = origin(hero)
 	local prep = (Ability.GetCastPoint(ss, false) or 0.2) + hw_fn.value(ss, "max_charge_time", 3)
@@ -148,7 +148,7 @@ function hw_fn.certain(hero, ctx, ss, u, speed)
 	local x, y = hw_fn.projected(u, eta)
 	local ahead = hb.ahead(ctx, u, x, y, hw_fn.value(ss, "arrow_width", 125), prep, speed, fight.elite)
 	local pierce = 1 - hw_fn.value(ss, "pierce_hero_damage_reduction_pct", 15) / 100
-	return hb.magic_finish(hero, u, special(ss, {"max_damage"}) * pierce ^ ahead, eta)
+	return hb.magic_finish(hero, u, (damage or special(ss, {"max_damage"})) * pierce ^ ahead, eta)
 end
 function hw_fn.shoot(hero, ctx, s, ss, t, lens)
 	if not hb.can_channel(ctx, 440) or ctx.hp < 0.48 then return false end
@@ -161,7 +161,7 @@ function hw_fn.shoot(hero, ctx, s, ss, t, lens)
 		if hw_fn.live(u) and not hw_fn.doomed(s, u, t) and dist(hx, hy, u.x, u.y) <= range then
 			local execute
 			if ctx.captains_only then execute = hw_fn.certain(hero, ctx, ss, u, speed)
-			else execute = lens and hw_fn.captain(u) and (u.hp or math.huge) <= hb.magic_hit(hero, u, damage) end
+			else execute = lens and hw_fn.certain(hero, ctx, ss, u, speed, damage) end
 			if execute or (not ctx.captains_only and (u.big or u.hero) and precious_ok(ctx)) then
 				local score = (execute and 100 or 0) + (u.weight or 1) - dist(hx, hy, u.x, u.y) / range
 				if not best or score > best then best, pick = score, u end

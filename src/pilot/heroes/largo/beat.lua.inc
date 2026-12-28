@@ -1,3 +1,16 @@
+function fight.largo_metronome(hero, ctx, reach, mana)
+	if ctx.last_hit or ctx.exit_rush or ctx.mana < mana or not fight.has_relic(hero, "stomping_metronome") then return false end
+	local hx, hy = origin(hero)
+	for _, u in ipairs(ctx.units) do
+		if u.visible ~= false and not u.immune and not u.decoy and not u.attack_only and (u.hp or 1) > 0
+			and dist(hx, hy, u.x + (u.vx or 0) * 0.3, u.y + (u.vy or 0) * 0.3) <= reach then return true end
+	end
+	return false
+end
+function fight.largo_flippers(hero, ctx)
+	return ctx.mana >= 0.45 and fight.has_relic(hero, "frogling_flippers")
+		and Hero ~= nil and Hero.GetStrengthTotal ~= nil and (Hero.GetStrengthTotal(hero) or 0) >= 80
+end
 function fight.largo_step(hero, ctx)
 	local ult, blitz, hustle, elixir, frog, lick, croak = largo_kit(hero)
 	if not ult and not frog and not lick and not croak then return nil end
@@ -136,9 +149,10 @@ function fight.largo_step(hero, ctx)
 			return "song"
 		end
 		local pack = (ctx.near_count or #ctx.units) >= 2
+		local metronome = not (pack or bossish or hurt_team) and fight.largo_metronome(hero, ctx, 400, 0.35)
 		local resume = after and #ctx.units > 0 and not (ctx.physical_only or ctx.last_hit or ctx.exit_rush or ctx.dodge_only)
 			and (bossish or #ctx.units >= 2 or heavy > 0 or (basic.hits or 0) >= 2)
-		local want_song = urgent_heal or (not ctx.dodge_only and (travel or (not ctx.exit_rush and (bossish or hurt_team or pack or resume))))
+		local want_song = urgent_heal or (not ctx.dodge_only and (travel or (not ctx.exit_rush and (bossish or hurt_team or pack or metronome or resume))))
 		local rescue = can_sing and urgent_heal and elixir ~= nil
 		local pressure = ctx.trapped or ctx.breakout or (close_p and (ctx.kiting or ctx.hp < 0.6))
 		local prep = largo_mem.prep
@@ -240,13 +254,17 @@ function fight.largo_step(hero, ctx)
 					local u = best_enemy_for(frog, 950)
 					if u and (not pressure or dist(hx, hy, u.x, u.y) <= 440) then target, hits = u.npc, 1 end
 				end
-				if hits and hits > 0 and (prep or hits >= 2 or pressure or bossish or (not want_song and heavy > 0 and ctx.mana >= 0.35)) then
+				local usual = prep or hits and hits >= 2 or pressure or bossish or (not want_song and heavy > 0 and ctx.mana >= 0.35)
+				local flippers = not usual and hits == 1 and not want_song and fight.largo_flippers(hero, ctx)
+				if hits and hits > 0 and (usual or flippers) then
 					local held = cast(frog, target, x, y, hits)
+					if held and flippers then largo_log("t=%.2f flippers frog on one target", t) end
 					if held then return "basic", held end
 				end
 			end
 			if not (pressure or ctx.breakout or ctx.kiting or ctx.hp < 0.48 or (want_song and can_sing)) then
-				if available(croak) and (bossish or heavy > 0) then
+				local swan = (ctx.near_count or #ctx.units) >= 3 and fight.has_relic(hero, "swan_song_score")
+				if available(croak) and (bossish or heavy > 0 or swan) then
 					local flags = Ability.GetBehavior(croak, false) or 0
 					local targets = Ability.GetTargetTeam(croak, false) or 0
 					local ally_cast = has(flags, B_UNIT) and (not has(targets, TEAM_ENEMY_BIT) or has(targets, TEAM_FRIEND))
@@ -257,7 +275,15 @@ function fight.largo_step(hero, ctx)
 							if a.d <= spell_range(croak, 800) and not has_croak_buff(a.npc) then
 								local near = fight.nearest(a.x, a.y, ctx.units)
 								local gap = near and dist(a.x, a.y, near.x, near.y) or math.huge
-								if gap <= 650 and gap < best then target, best = a.npc, gap end
+								local rank = gap
+								if swan and gap <= 650 then
+									local crowd = 0
+									for _, u in ipairs(ctx.units) do
+										if dist(a.x, a.y, u.x, u.y) <= 350 then crowd = crowd + 1 end
+									end
+									rank = gap - 110 * math.min(5, crowd)
+								end
+								if gap <= 650 and rank < best then target, best = a.npc, rank end
 							end
 						end
 						if not target and not has_croak_buff(hero) then target = hero end
@@ -305,6 +331,7 @@ function fight.largo_step(hero, ctx)
 		if want_song and can_sing then
 			if not largo_switch_ult(hero, ult, ctx.tag, true, t) then return nil end
 			largo_mem.prep, largo_mem.setup = nil, nil
+			if metronome then largo_log("t=%.2f metronome song on one target", t) end
 			largo_log("t=%.2f запрос на вход в ноты (boss=%s hp=%.2f ahp=%.2f) E=%s W=%s rescue=%s travel=%s after_ms=%d", t, tostring(bossish), ctx.hp, ahp,
 				tostring(recent and recent.croak or false), tostring(recent and recent.frog or false), tostring(rescue == true),
 				tostring(ctx.travel), after and math.floor((t - basic.at) * 1000 + 0.5) or -1)
@@ -363,7 +390,7 @@ function fight.largo_step(hero, ctx)
 		if (u.prio_destroy or u.attack_only) and (not ctx.focus or ctx.focus.npc == u.npc) then physical = true; break end
 	end
 	local finish_creep = not ctx.wheels and #ctx.units == 1 and heavy == 0 and not (ctx.units[1].big or ctx.units[1].hero or hurt_team or ctx.kiting) and clean_exit_win
-		and t - (largo_mem.song_since or t) >= 2.0
+		and t - (largo_mem.song_since or t) >= 2.0 and not fight.largo_metronome(hero, ctx, 550, 0.15)
 	local need_attack = not ctx.dodge_only and not urgent_heal and not silenced and (physical or finish_creep)
 	if not ctx.dodge_only and can_toggle_off and (((dry or (ctx.mana < 0.08 and not urgent_heal)) and not recovering) or cycle_out or need_attack) then
 		if not largo_switch_ult(hero, ult, ctx.tag, false, t) then return "songmode" end
