@@ -139,7 +139,7 @@ local function after_timer(o)
 	local env = {run = {had_survive_obj = true, objectives = {}, arrow = o.exit, arrow_at = 100}, shared = {}, shut = o.shut, now = function() return w.t end,
 		ui = {fight = toggle(true), fight_style = toggle(o.style or 2), exit_farm = toggle(o.farm)},
 		plates = {travel_time = function(_, a, b, plain) return (a - b):Length2D() / (o.speed or 300) * (o.pad and not plain and 1.35 or 1) end},
-		hp_frac = function() return w.hp end, wants = no, Vector = vec, stalled = no, size_up = function() end, spot = {filter_reachable = function(_, u) return u, true end, mark_bad_target = function() end}, DC_COMBAT = {}, set_task = function(a) w.task = a end,
+		hp_frac = function() return w.hp end, wants = no, Vector = vec, stalled = no, size_up = function() end, spot = {filter_reachable = function(_, u) return u, true end, mark_bad_target = function() end}, DC_COMBAT = {careful = function() return o.style == 0 end}, set_task = function(a) w.task = a end,
 		fight = {dist = dist, enemies = function() return w.mobs end}, NPC = {IsRanged = o.melee and no or yes, GetMoveSpeed = function() return o.speed or 300 end}, ORDER = {},
 		ally_anchor = function() return o.team, 100 end, crowd_weight = function() return w.weight or 0 end, engage_limit = function() return 5 end,
 		combat_step = function() w.fights, w.careful = w.fights + 1, w.env.DC_COMBAT.careful() return true end, walk_to = function() w.walks = w.walks + 1 end,
@@ -169,6 +169,8 @@ end)
 check("greedy: a live clock and an empty room still end it", function()
 	local w = after_timer({exit = vec(600, 0), mobs = {{x = 500, y = 0, name = "m"}}})
 	w.hp = 0.5
+	assert(w.step(9) == true, "keeps fighting at half health")
+	w.hp = 0.44
 	assert(not w.step(9) and w.log[#w.log]:find("phase timer", 1, true), "clock runs out")
 	w = after_timer({exit = vec(600, 0)})
 	assert(w.step(nil) == true, "waits a little")
@@ -330,12 +332,14 @@ check("the open exit switch keeps a careful hero in the fight while it is safe",
 			w.t = 100 + i
 			assert(w.step(0, vec(-5000, 0)) == true, "left after " .. i .. "s: " .. last(w))
 		end
-		assert(w.fights == 6 and w.careful == true, "fought " .. w.fights)
+		assert(w.fights == 6 and w.careful == (style == 0), "fought " .. w.fights)
 		assert(careful({style = style}).step(nil) == true, "Roshan is not out yet")
-		w.hp = 0.55
-		assert(not w.step(0, vec(-5000, 0)) and last(w):find("low hp", 1, true) and last(w):find("entering exit", 1, true), "leaves below 60%")
+		w.hp = 0.46
+		assert(w.step(0, vec(-5000, 0)) == true and w.fights == 7, "keeps fighting above 45%")
+		w.hp = 0.44
+		assert(not w.step(0, vec(-5000, 0)) and last(w):find("low hp", 1, true) and last(w):find("entering exit", 1, true), "leaves below 45%")
 		w.hp, w.t = 1, 110
-		assert(not w.step(0, vec(-5000, 0)) and not w.step(nil) and w.fights == 6, "a careful hero does not come back")
+		assert(not w.step(0, vec(-5000, 0)) and not w.step(nil) and w.fights == 7, "a careful hero does not come back")
 	end
 end)
 check("a careful hero leaves on a crowd, a big enemy, Roshan or the clock at full hp", function()
@@ -404,7 +408,7 @@ check("a switch or style changed during the fight gives the exit rush back at on
 	w.on.fight = false
 	assert(w.step(nil) == nil and w.rush(), "fighting off")
 	w = begin(0)
-	w.hp = 0.55
+	w.hp = 0.44
 	assert(not w.step(nil) and w.rush(), "left the fight")
 	w.hp, w.on.farm = 1, false
 	assert(w.step(nil) == nil, "switch off after leaving")

@@ -305,7 +305,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	end
 	local stuck_bodies = run.body_trapped_until ~= nil and t < run.body_trapped_until and close_melee >= 1.8
 	local trapped = false
-	local kiting_now = box_chaser ~= nil or exit_rush or (hp < (careful and 0.72 or 0.64) and close_melee > 0) or close_melee > engage_limit(hero, hp) * (careful and 0.65 or 0.78) or t < (shared.kiting_until or 0)
+	local kiting_now = box_chaser ~= nil or exit_rush or (hp < (careful and 0.72 or 0.45) and close_melee > 0) or close_melee > engage_limit(hero, hp) * (careful and 0.65 or 0.78) or t < (shared.kiting_until or 0)
 	if kiting_now and not exit_rush and not box_chaser and hp >= 0.35 and fight.aw_hold and fight.aw_hold(hero, units) and not (shared.danger_at and (shared.danger_at(hx, hy) or 0) > 0) then kiting_now = false end
 	local field = hero_key(hero):find("arc_warden", 1, true) and not (exit_rush or door_left or is_tethered or run.guard_zone or run.minigame
 		or run.survive_boss or fight.brawl or (goal and (pull or 0) >= 1.4) or shared.dc_dodger_pending or spot.active
@@ -432,7 +432,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 	local early_stage = (round_n == nil) or (round_n <= 4)
 	local pack_over = melee_near > limit * 2.05
 		or (creep_n >= 9 and melee_near > limit * 1.35 and hp < 0.85)
-	local easy_pack = (not boss_fight_mode) and close_big == 0 and hp >= (careful and 0.64 or 0.56) and not pack_over
+	local easy_pack = (not boss_fight_mode) and close_big == 0 and hp >= (careful and 0.64 or 0.45) and not pack_over
 		and (avg_htk <= (careful and 3.4 or 4.5) or (hlvl <= 10 and hp >= 0.62) or (corridor_push and hp >= 0.64 and avg_htk <= 6.5)
 			or (early_stage and avg_htk <= 6.0 and creep_n >= 2))
 
@@ -481,7 +481,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		and (hp < (careful and 0.78 or attack_buff_up(hero) and adjacent == 0 and 0.48 or 0.76) or adjacent >= limit * 0.85)
 	if boss_fight_mode and not careful then
 		overwhelm = melee_near > limit * 5.4 * bold and ((creep_n >= 4 and hp < (brawler and 0.52 or 0.65)) or hp < 0.34
-			or (adjacent >= limit * (brawler and 1.85 or 1.45) and hp < (brawler and 0.48 or 0.60)))
+			or (adjacent >= limit * (brawler and 1.85 or 1.45) and hp < 0.45))
 	end
 	if steady then
 		late_crowd = not boss_fight_mode and not easy_pack and left ~= nil and left < 16
@@ -497,7 +497,7 @@ local function combat_step(hero, units, goal, pull, anchor, goal_final, exit_rus
 		or (not (exit_rush or is_rooted or is_tethered or run.guard_zone or prio_chase or target and target.prio_destroy or fight.brawl) and PILOT.clown_swarm(units, hx, hy, hp))
 	prio_chase = not evade and prio_chase
 	if evade then buffer = math.max(buffer or 0, (steady and 120 or 180) + 150 * (1 - hp)) end
-	local pinched = (adjacent >= 1.4 and hp < 0.58) or (adjacent >= 2.1 and hp < (careful and 0.78 or 0.76)) or (close_melee > limit * 1.05 and hp < 0.30)
+	local pinched = (adjacent >= 1.4 and hp < (careful and 0.58 or 0.45)) or (adjacent >= 2.1 and hp < (careful and 0.78 or 0.60)) or (close_melee > limit * 1.05 and hp < 0.30)
 	if steady then
 		pinched = (adjacent >= (brawler and 4.2 or 3.2) and hp < (brawler and 0.36 or 0.42)) or (adjacent >= (brawler and 6 or 4.6) and hp < (brawler and 0.46 or 0.54))
 			or (close_melee > limit * (brawler and 1.65 or 1.35) and hp < 0.28)

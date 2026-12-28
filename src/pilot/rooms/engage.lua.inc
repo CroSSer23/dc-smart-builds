@@ -265,7 +265,7 @@
 							return true
 						end
 					end
-					if hold_left > min_roam_t + 3 and hp >= 0.6 and ui.fight:Get() then
+					if hold_left > min_roam_t + 3 and hp >= 0.45 and not run.exit_hurt and ui.fight:Get() then
 						local t_h = now()
 						local hc = run.hold_hunt
 						if not hc or t_h >= hc.until_t then

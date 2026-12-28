@@ -626,7 +626,7 @@
 			or (anchor and (pull or 0) >= 0.9) and "hold"
 			or (hp < 0.2 or retreat_hint or t - (run.revived or -99) < 3) and "low"
 			or t < (run.hazard_hold or 0) and "hazard" or nil
-		if not why then lx, ly, why = PILOT.model_lead(hero, units, target or nearest, range, ready, pos, t) end
+		if not why then lx, ly, why = PILOT.model_lead(hero, units, target or nearest, range, ready, pos, t, hp, careful) end
 		if lx then
 			local _, result = move(lx, ly, "reposition", true)
 			if result == "sent" then
@@ -657,7 +657,7 @@
 			or easy_pack
 			or (steady and hp >= 0.36 and adjacent < limit * (brawler and 1.55 or 1.15))
 			or (steady and brawler and has_sustain and hp >= 0.48 and adjacent < limit * 2.15)
-			or (hp >= 0.56 and adjacent < limit * 0.65)
+			or (hp >= (careful and 0.56 or 0.45) and adjacent < limit * 0.65)
 			or (hp >= 0.4 and adjacent < limit * (ext.is_melee_brawler(hero) and 1.85 or 0.85) and attack_buff_up(hero)))) then return shoot() end
 	end
 

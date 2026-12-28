@@ -97,54 +97,62 @@ local mind = way(5, 8)
 PILOT.model_mind = function() return mind end
 local at = {x = 0, y = 0, z = 0}
 local enemy = {x = 1000, y = 0, hull = 24}
-local function lead(target, ready, t) return PILOT.model_lead({}, {}, target, 150, ready, at, t) end
-local x, y = lead(enemy, true, 1)
+local function lead(target, ready, t, hp, careful) return PILOT.model_lead({}, {}, target, 150, ready, at, t, hp, careful) end
+local x, y = lead(enemy, false, 1)
 near(x, 0, 0.01); near(y, 260, 0.01)
-assert(lead({x = 0, y = 1000}, true, 1), "the model leads a long walk to the enemy")
-local _, _, why = lead({x = 0, y = 300}, true, 1)
-assert(why == "strike", "the attack order finishes a short walk")
+local _, _, why
+for i, spot in ipairs({{x = 0, y = 1000}, {x = 0, y = 300}, {x = 1000, y = 0}, {x = 0, y = -600}}) do
+	_, _, why = lead(spot, true, 1, 0.45)
+	assert(why == "strike", "a ready attack is never put off for a step " .. i)
+end
+assert(lead({x = 0, y = -600}, true, 1, 0.44), "a badly hurt hero may still step away")
+_, _, why = lead({x = 0, y = 600}, true, 1, 0.44)
+assert(why == "strike", "only away from the enemy")
+assert(lead({x = 0, y = -600}, true, 1, 0.6, true) and lead({x = 1000, y = 0}, true, 1, 0.6, true), "the careful style keeps its steps")
+_, _, why = lead({x = 0, y = 300}, true, 1, 0.6, true)
+assert(why == "strike", "the careful style finishes a short walk")
 assert(not lead({x = 100, y = 0, hull = 24}, true, 1), "a ready attack in reach comes first")
 assert(lead({x = 100, y = 0, hull = 24}, false, 1), "the step fits between two attacks")
 walls[5] = true
-x, y = lead(enemy, true, 1.1)
+x, y = lead(enemy, false, 1.1)
 assert(x < -50 and y > 200, "a blocked direction falls to its neighbour")
 walls[4], walls[6] = true, true
-assert(not lead(enemy, true, 1.2), "no open direction leaves the rules in charge")
+assert(not lead(enemy, false, 1.2), "no open direction leaves the rules in charge")
 mind = way(5, 8)
 mind.way[7], mind.way[8] = 7.9, 7.9
-x, y = lead(enemy, true, 1.2)
+x, y = lead(enemy, false, 1.2)
 assert(x < -150 and y > 150, "with the first choice blocked the next likely direction is taken")
 walls = {}
 mind = way(5, 8)
 local open_floor, tight = env.walkable, env.closed_cost
 env.walkable = function(hx, hy) return math.sqrt(hx * hx + hy * hy) < 200 end
-x, y = lead(enemy, true, 1.2)
+x, y = lead(enemy, false, 1.2)
 near(y, 130, 0.01)
 env.walkable = open_floor
 env.closed_cost = function() return 2.3 end
-assert(lead(enemy, true, 1.2), "a tight room does not stop the model")
+assert(lead(enemy, false, 1.2), "a tight room does not stop the model")
 env.closed_cost = function(hx, hy) return hx == 0 and hy == 0 and 0.5 or 2.3 end
-assert(not lead(enemy, true, 1.2), "the model does not walk from open ground into a dead end")
+assert(not lead(enemy, false, 1.2), "the model does not walk from open ground into a dead end")
 env.closed_cost = tight
 hazard = 1
-_, _, why = lead(enemy, true, 1.3)
+_, _, why = lead(enemy, false, 1.3)
 assert(why == "hazard", "with no safe step out of danger the rules take over")
 hazard = 0.5
-assert(not lead(enemy, true, 1.3), "never steps into a hazard")
+assert(not lead(enemy, false, 1.3), "never steps into a hazard")
 hazard = nil
 local mist = env.spot.point_hazard
 env.spot.point_hazard = function(hx, hy) return hy < 200 and 0.6 or 0 end
-assert(lead(enemy, true, 1.3), "the model may walk out of a danger zone to a safe point")
+assert(lead(enemy, false, 1.3), "the model may walk out of a danger zone to a safe point")
 env.spot.point_hazard = mist
 hazard = 0
 run.model_led = nil
 local steps, stop = 0, nil
 for i = 0, 60 do
-	if lead(enemy, true, 10 + i * 0.1) then steps = steps + 1 else stop = stop or i end
+	if lead(enemy, false, 10 + i * 0.1) then steps = steps + 1 else stop = stop or i end
 end
 assert(stop and stop <= 42 and steps < 45, "leading without an attack is limited")
 run.last_shot = 17
-assert(lead(enemy, true, 17), "an attack gives the lead back")
+assert(lead(enemy, false, 17), "an attack gives the lead back")
 
 local hb = {}
 assert(load("local hb = ...\n" .. cut("function hb.model_turn(", "function hb.on_turn("), "turn"))(hb)

@@ -108,7 +108,7 @@ function PILOT.model_flees(hero, units, target, pos, t)
 	return (dx * side[1] + dy * side[2]) / math.max(1, math.sqrt(dx * dx + dy * dy)) < -0.5
 end
 
-function PILOT.model_lead(hero, units, target, reach, ready, pos, t)
+function PILOT.model_lead(hero, units, target, reach, ready, pos, t, hp, careful)
 	local best, share, near = PILOT.model_heading(PILOT.model_mind(hero, units, t))
 	if not best then return nil, nil, share and "stand" or "silent" end
 	if share < PILOT.MODEL_SURE then return nil, nil, "unsure" end
@@ -118,10 +118,12 @@ function PILOT.model_lead(hero, units, target, reach, ready, pos, t)
 		local dx, dy = target.x - hx, target.y - hy
 		local d = math.max(1, math.sqrt(dx * dx + dy * dy))
 		inside = d <= reach + (target.hull or 24)
-		if ready and inside then return nil, nil, "strike" end
 		local side = PILOT.net.side[best]
-		away = (dx * side[1] + dy * side[2]) / d < -0.5
-		if ready and d <= reach + (target.hull or 24) + 260 and (dx * side[1] + dy * side[2]) / d > 0.7 then return nil, nil, "strike" end
+		local toward = (dx * side[1] + dy * side[2]) / d
+		away = toward < -0.5
+		local strike = inside or not away or (hp or 1) >= 0.45
+		if careful then strike = inside or d <= reach + (target.hull or 24) + 260 and toward > 0.7 end
+		if ready and strike then return nil, nil, "strike" end
 	end
 	local led = run.model_led
 	if not led or t < led.last or t - led.last > 1 or led.shot ~= run.last_shot then

@@ -1114,16 +1114,20 @@ check("a boss that only casts does not make a route crowded", function()
 end)
 
 check("a sturdy melee hero keeps hitting a pack that makes a frail one step out", function()
-	local function fights(hero, careful)
-		local w = step_env({hero = hero, ranged = false, hp = 0.5, limit = 3.5, careful = careful})
+	local function fights(hero, careful, hp, n, ranged)
+		local w = step_env({hero = hero, ranged = ranged or false, hp = hp or 0.44, limit = 3.5, careful = careful})
 		local pack = {}
-		for i = 1, 5 do pack[i] = w.unit("m" .. i, 100 * math.cos(i * 1.25), 100 * math.sin(i * 1.25)) end
+		for i = 1, n or 5 do pack[i] = w.unit("m" .. i, 100 * math.cos(i * 1.25), 100 * math.sin(i * 1.25)) end
 		w.step(pack)
 		return w.sent[1] ~= nil and w.sent[1].kind == ATTACK
 	end
 	assert(fights("axe"), "Axe left the pack at half health")
 	assert(not fights("ursa"), "control: a frail melee hero stays in the pack")
 	assert(not fights("axe", true), "control: the careful style no longer pulls back")
+	assert(fights("ursa", false, 0.5), "a melee hero leaves the pack at half health")
+	assert(fights("sniper", false, 0.5, 2, true), "a ranged hero runs from two mobs at half health")
+	assert(not fights("sniper", false, 0.42, 2, true), "control: a badly hurt ranged hero stays")
+	assert(not fights("sniper", true, 0.5, 2, true), "control: the careful style no longer pulls back at half health")
 end)
 
 check("a melee tank is measured by health, armor, level and difficulty", function()

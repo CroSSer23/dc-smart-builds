@@ -129,7 +129,7 @@ local function stage_step(hero)
 		if not greedy and run.greedy_until ~= 0 then run.greedy_until = nil end
 		local bold = greedy == "bold"
 		local exit_time = (greedy or boss_just_died) and plates.travel_time(hero, pos, exit_goal) or math.huge
-		local g_left = fleft and fleft > 0 and (not bold or hp_frac(hero) < 0.6) and fleft or nil
+		local g_left = fleft and fleft > 0 and (not bold or hp_frac(hero) < 0.45) and fleft or nil
 		if boss_just_died and not run.backstage_since and run.objectives.GetBackstage ~= true
 			and (exit_goal - pos):Length2D() > 420 and finale_phase ~= 3 and (t_now - (run.boss_killed_at or t_now)) < 10 and hp_frac(hero) > 0.25 then
 			local sweep_r = (fleft == nil or fleft > 14) and 3000 or 1400
@@ -177,12 +177,12 @@ local function stage_step(hero)
 			local g_ed = (exit_goal - pos):Length2D()
 			local g_why, g_stay = nil, nil
 			local g_seen = run.greedy_out.rosh
-			local g_fit = bold and g_hp >= 0.6
+			local g_fit = bold and g_hp >= 0.45
 			local g_lead = bold and 0 or 1.25 * (shared.memory_level and shared.memory_level("exit") or 0)
 			local g_crowd = not g_fit or (g_hp < 0.8 and g_eta - exit_time or g_margin) < 6
 			local g_ms = math.max(100, NPC.GetMoveSpeed(hero) or 300)
 			local g_team, g_near = ally_anchor(hero, pos.x, pos.y)
-			local g_with_team = bold and g_team and fight.dist(pos.x, pos.y, g_team.x, g_team.y) < 1200 and (g_near or math.huge) < 1200 and g_hp > 0.55
+			local g_with_team = bold and g_team and fight.dist(pos.x, pos.y, g_team.x, g_team.y) < 1200 and (g_near or math.huge) < 1200 and g_hp >= 0.45
 			local function g_worth(u, d)
 				local back = fight.dist(u.x, u.y, exit_goal.x, exit_goal.y)
 				if g_left then return d <= 700 or back <= math.min(3000, (g_left - exit_time - 6) * 120) end
@@ -192,9 +192,9 @@ local function stage_step(hero)
 			end
 			if t_now >= run.greedy_until then
 				g_why = "time cap"
-			elseif g_hp < (bold and 0.40 or 0.6) then
+			elseif g_hp < (bold and 0.40 or 0.45) then
 				g_why, g_stay = "low hp", true
-			elseif g_gh and t_now - g_gh.t < 2 and g_hp < 0.6 and g_gh.hp - g_hp > 0.12 then
+			elseif g_gh and t_now - g_gh.t < 2 and g_hp < 0.45 and g_gh.hp - g_hp > 0.12 then
 				g_why, g_stay = "taking damage", true
 			elseif roshan_live and ((roshan_dist or math.huge) < 2200 or g_margin < 3.5
 				or (not bold or g_hp < 0.8) and g_eta - exit_time < 4 + g_lead) then
@@ -213,7 +213,7 @@ local function stage_step(hero)
 				local g_close = 0
 				for _, u in ipairs(g_all) do
 					local d = fight.dist(pos.x, pos.y, u.x, u.y)
-					if g_crowd and ((u.big and not (g_with_team and g_hp >= 0.6)) or u.hero or (u.name or ""):lower():find("roshan", 1, true)) and d <= 700 then
+					if g_crowd and ((u.big and not g_with_team) or u.hero or (u.name or ""):lower():find("roshan", 1, true)) and d <= 700 then
 						g_why, g_stay = "big enemy", true
 						break
 					end
@@ -222,7 +222,7 @@ local function stage_step(hero)
 				for _, u in ipairs(g_reach) do
 					local d = fight.dist(pos.x, pos.y, u.x, u.y)
 					if d <= 700 and not u.decoy then run.greedy_seen = t_now end
-					if not u.hero and not u.decoy and (g_with_team or not g_crowd or not u.big) and (d <= 1400 or (d < g_fd and g_hp >= 0.55)) and g_worth(u, d) then
+					if not u.hero and not u.decoy and (g_with_team or not g_crowd or not u.big) and (d <= 1400 or (d < g_fd and g_hp >= 0.45)) and g_worth(u, d) then
 						if d <= 1400 then g_pack[#g_pack + 1] = u else g_far, g_fd = u, d end
 					end
 				end
@@ -237,10 +237,7 @@ local function stage_step(hero)
 						run.greedy_logged = true
 						log("greedy: hunting near exit", #g_pack, string.format("hp %.2f exit_d %.0f fleft %s", g_hp, g_ed, fleft and string.format("%.1f", fleft) or "-"))
 					end
-					local g_prev = DC_COMBAT.careful
-					DC_COMBAT.careful = function() return true end
 					local g_pc, g_r = pcall(combat_step, hero, g_pack, nil, 0.5, g_rs and exit_goal or nil)
-					DC_COMBAT.careful = g_prev
 					if not g_pc then log("greedy: combat error", tostring(g_r)) end
 					if g_pc and g_r then
 						run.greedy_hold, run.progress = nil, nil
