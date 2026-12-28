@@ -16,6 +16,14 @@ function hb.unsafe(ctx, x, y)
 	local f = ctx.danger_fn or rd.shared.danger_at
 	return f ~= nil and (f(x, y) or 0) > 0
 end
+function hb.note(key, ...)
+	local t, told = GameRules.GetGameTime(), hb.told or {}
+	hb.told = told
+	if told[key] and t >= told[key] and t - told[key] < 4 then return end
+	told[key] = t
+	local sh = rd.shared
+	if sh and sh.jlog then pcall(sh.jlog, "combo", key, ...) end
+end
 function hb.protected(a)
 	return hb.graved(a) or hb.promised(a)
 end
