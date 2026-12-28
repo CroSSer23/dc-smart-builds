@@ -189,9 +189,11 @@ function hb.tech_spawn_mine(hero, ctx, ab, risk, mana, cap, t)
 	local hx, hy = origin(hero)
 	local range, spacing = hb.ab_range(hero, ab, 450), hb.kv(ab, "placement_radius", 350) + 5
 	local zones = hb.active_zones("mine", hero, t)
+	local gap = fight.has_relic(hero, "bombastic_ordnance") and 115 or 0
 	local best, spot = 1, nil
 	for _, s in ipairs(fresh) do
-		local free, n = dist(hx, hy, s.x, s.y) <= range, 0
+		local d = dist(hx, hy, s.x, s.y)
+		local free, n = d <= range and d >= gap, 0
 		for _, z in ipairs(zones) do
 			if dist(z.x, z.y, s.x, s.y) < spacing then free = false end
 		end

@@ -246,6 +246,9 @@ do
 	assert(step({creep(700)}) == nil and step({creep(300)}, {mana = 0.3}) == nil and step({creep(300)}, {last_hit = true}) == nil, "far, dry or last hit")
 	singing = true
 	assert(step({creep(300)}) == nil and step({creep(500)}) == nil, "the song goes on against the last enemy")
+	assert(step({creep(300)}, {mana = 0.3}) == nil, "mana spent on the song does not end it at once")
+	assert(step({creep(300)}, {mana = 0.1}) == false, "too little mana ends the song")
+	assert(step({creep(300)}, {exit_rush = true}) == false, "the song does not hold him on the way out")
 	assert(step({creep(800)}) == false, "an enemy out of reach ends the song")
 	own()
 	assert(step({creep(300)}) == false, "without the relic the last enemy is attacked")
@@ -357,6 +360,12 @@ do
 	zones = {{x = 400, y = 0}}
 	assert(not lay(two), "a mine is already there")
 	zones = {}
+	local feet = fresh(1, {ox = 60})
+	own()
+	assert(lay(feet), "a spawn point at his feet")
+	own("bombastic_ordnance")
+	assert(not lay(feet) and lay(fresh(1)), "Bombastic Ordnance keeps mines away from his feet")
+	own()
 	assert(not lay(fresh(3)), "spawned too long ago")
 	assert(not lay(fresh(1, {ox = 900})), "out of range")
 	assert(not lay(fresh(1, {hero = true})), "heroes do not count")

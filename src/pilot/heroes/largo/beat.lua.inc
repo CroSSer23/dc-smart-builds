@@ -1,5 +1,5 @@
-function fight.largo_metronome(hero, ctx, reach)
-	if ctx.last_hit or ctx.mana < 0.35 or not fight.has_relic(hero, "stomping_metronome") then return false end
+function fight.largo_metronome(hero, ctx, reach, mana)
+	if ctx.last_hit or ctx.exit_rush or ctx.mana < mana or not fight.has_relic(hero, "stomping_metronome") then return false end
 	local hx, hy = origin(hero)
 	for _, u in ipairs(ctx.units) do
 		if u.visible ~= false and not u.immune and not u.decoy and not u.attack_only and (u.hp or 1) > 0
@@ -149,7 +149,7 @@ function fight.largo_step(hero, ctx)
 			return "song"
 		end
 		local pack = (ctx.near_count or #ctx.units) >= 2
-		local metronome = not pack and fight.largo_metronome(hero, ctx, 400)
+		local metronome = not (pack or bossish or hurt_team) and fight.largo_metronome(hero, ctx, 400, 0.35)
 		local resume = after and #ctx.units > 0 and not (ctx.physical_only or ctx.last_hit or ctx.exit_rush or ctx.dodge_only)
 			and (bossish or #ctx.units >= 2 or heavy > 0 or (basic.hits or 0) >= 2)
 		local want_song = urgent_heal or (not ctx.dodge_only and (travel or (not ctx.exit_rush and (bossish or hurt_team or pack or metronome or resume))))
@@ -390,7 +390,7 @@ function fight.largo_step(hero, ctx)
 		if (u.prio_destroy or u.attack_only) and (not ctx.focus or ctx.focus.npc == u.npc) then physical = true; break end
 	end
 	local finish_creep = not ctx.wheels and #ctx.units == 1 and heavy == 0 and not (ctx.units[1].big or ctx.units[1].hero or hurt_team or ctx.kiting) and clean_exit_win
-		and t - (largo_mem.song_since or t) >= 2.0 and not fight.largo_metronome(hero, ctx, 550)
+		and t - (largo_mem.song_since or t) >= 2.0 and not fight.largo_metronome(hero, ctx, 550, 0.15)
 	local need_attack = not ctx.dodge_only and not urgent_heal and not silenced and (physical or finish_creep)
 	if not ctx.dodge_only and can_toggle_off and (((dry or (ctx.mana < 0.08 and not urgent_heal)) and not recovering) or cycle_out or need_attack) then
 		if not largo_switch_ult(hero, ult, ctx.tag, false, t) then return "songmode" end
