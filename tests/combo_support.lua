@@ -64,7 +64,7 @@ local function world(key)
 		Ability = api({GetName = function(a) return a.name end, GetLevel = function() return 1 end, GetManaCost = function(a) return a.cost end,
 			GetCastPoint = function(a) return a.cp or 0.1 end, GetCastRange = function(a) return a.range or 0 end, GetBehavior = function(a) return a.flags end,
 			IsHidden = function(a) return a.hidden == true end, IsCastable = function(a, mana) return mana >= a.cost and (a.cd or 0) == 0 end,
-			GetCooldown = function(a) return a.cd or 0 end, IsActivated = function() return true end, IsUltimate = function() return false end, GetDamage = function() return 0 end,
+			GetCooldown = function(a) return a.cd or 0 end, IsActivated = function() return true end, IsUltimate = function() return false end, GetTargetTeam = function() return 2 end, GetDamage = function() return 0 end,
 			GetLevelSpecialValueFor = function(a, k) return a.values and a.values[k] or 0 end,
 			CastPosition = function(a, p) return note("point", a, p, a.owner) end, CastNoTarget = function(a) return note("self", a, nil, a.owner) end,
 			CastTarget = function(a, n) return note("unit", a, n, a.owner) end}),
@@ -267,7 +267,10 @@ check("mana for Shallow Grave is kept while an ally is in danger", function()
 	end
 	local held, world_held, held_ctx = poison()
 	assert(held == nil, "Grave can no longer be paid for")
-	assert(not world_held.fight.cast_spell(world_held.hero.abs.dazzle_poison_touch, held_ctx), "the common spell loop must keep the mana too")
+	local touch = world_held.hero.abs.dazzle_poison_touch
+	assert(not world_held.fight.cast_spell(touch, held_ctx), "the common spell loop must keep the mana too")
+	held_ctx.rejected = nil
+	assert(world_held.fight.cast_spell(touch, held_ctx), "control: the common spell loop can cast it")
 	assert(poison(function(W) W.hero.mana = 400 end) == "dazzle_poison_touch", "enough mana for both")
 	assert(poison(function(_, grave) grave.cd = 20 end) == "dazzle_poison_touch", "Grave is far from ready")
 	assert(poison(function(_, _, ally) ally.hp = 900 end) == "dazzle_poison_touch", "nobody is in danger")
