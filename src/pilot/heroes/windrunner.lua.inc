@@ -102,7 +102,7 @@ function hb.windrunner(hero, ctx, allow_fn)
 		if u then return hb.cast_tgt(sh, u.npc, ctx) end
 	end
 	local ffc = hb.find_ab(hero, {"windrunner_focusfire_cancel_dc", "windrunner_focusfire_cancel"}, allow_fn)
-	if ffc and hb.ready_ok(hero, ffc, ctx) and not Ability.IsHidden(ffc) and hb.enemies_in(units, hx, hy, fighting_range(ctx) + 250) == 0 then
+	if ffc and not ctx.boss_fight and hb.ready_ok(hero, ffc, ctx) and not Ability.IsHidden(ffc) and hb.enemies_in(units, hx, hy, fighting_range(ctx) + 250) == 0 then
 		return hb.cast_nt(ffc, ctx)
 	end
 	local ff = hb.find_ab(hero, {"windrunner_focusfire_dc", "windrunner_focusfire", "windranger_focusfire_dc", "windranger_focusfire",
