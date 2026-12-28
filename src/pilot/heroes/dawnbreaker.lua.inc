@@ -62,6 +62,7 @@ function fight.solar_guardian(hero, ab, ctx, rescue)
 		for _, ally in ipairs(fight.heroes()) do consider(ally) end
 	end
 	if not best then return false end
+	if not best.save and hb.db_spinning(hero) then return false end
 	local ok, cp, inst = hb.cast_pos(ab, best.x, best.y, ctx)
 	if ok and Log and Log.Write then
 		Log.Write(string.format("[DC-DB] Solar Guardian %s hp=%.0f%% targets=%d forecast=%d", best.save and "save" or "wave", best.hp * 100, best.hits, best.stay))
@@ -100,7 +101,7 @@ function hb.dawnbreaker(hero, ctx, allow_fn)
 		if ok then return ok, cp, inst end
 	end
 	if ctx.dodge_pending or ctx.dodge_only or ctx.exit_rush then return false end
-	local ch = hb.find_ab(hero, {"dawnbreaker_celestial_hammer"}, allow_fn)
+	local ch = not hb.db_spinning(hero) and hb.find_ab(hero, {"dawnbreaker_celestial_hammer"}, allow_fn)
 	local learned = sg or NPC.GetAbility(hero, "dawnbreaker_solar_guardian") or NPC.GetAbility(hero, "dawnbreaker_solar_guardian_dc")
 	local gleam = ch and learned and hb.valid_ab(learned) and (Ability.GetLevel(learned) or 0) > 0
 		and hb.ready_ok(hero, ch, ctx) and hb.rlc(hero, "gleaming_hammer")
@@ -122,7 +123,7 @@ function hb.dawnbreaker(hero, ctx, allow_fn)
 	end
 	if chx then return hb.cast_pos(ch, chx, chy, ctx) end
 	local sb = hb.find_ab(hero, {"dawnbreaker_fire_wreath"}, allow_fn)
-	if sb and hb.ready_ok(hero, sb, ctx) and ctx.hp >= 0.35 and not ctx.kiting and not ctx.no_dash then
+	if sb and hb.ready_ok(hero, sb, ctx) and ctx.hp >= 0.35 and not ctx.kiting and not ctx.no_dash and not hb.db_hammer_out(hero) then
 		local x, y, sc, hits = fight.best_line(hx, hy, units, 300, 380, 0, 0.24, ctx.focus)
 		if x and (hits >= 2 or sc >= 2.0) then
 			local k = math.min(1, 240 / math.max(1, dist(hx, hy, x, y)))
@@ -139,4 +140,17 @@ function hb.dawnbreaker(hero, ctx, allow_fn)
 		end
 	end
 	return false
+end
+function hb.db_spinning(hero)
+	if not (hb.has_mod(hero, "modifier_dawnbreaker_fire_wreath_caster") or hb.has_mod(hero, "modifier_dawnbreaker_fire_wreath_caster_dc")) then return false end
+	hb.note("starbreaker_kept")
+	return true
+end
+function hb.db_hammer_out(hero)
+	local back = NPC.GetAbility(hero, "dawnbreaker_converge") or NPC.GetAbility(hero, "dawnbreaker_converge_dc")
+	local ham = NPC.GetAbility(hero, "dawnbreaker_celestial_hammer") or NPC.GetAbility(hero, "dawnbreaker_celestial_hammer_dc")
+	if not back or not ham or Ability.IsHidden(back) or not Ability.IsActivated(back)
+		or not (Ability.IsHidden(ham) or not Ability.IsActivated(ham)) then return false end
+	hb.note("hammer_out")
+	return true
 end

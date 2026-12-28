@@ -64,6 +64,7 @@ do
 	hb.valid_ab, hb.ready_ok = yes, yes
 	hb.rlc = function(_, nm) return nm == "gleaming_hammer" end
 	hb.db_pulse = function() return 500, 0 end
+	hb.has_mod = no
 	hb.ab_range = function(_, _, r) return r end
 	hb.ab_beh = function() return B_NO_TARGET end
 	hb.contact = function() return 1, false end
