@@ -40,9 +40,44 @@ function hb.kotl_chakra(hero, ctx, allow_fn)
 	if best and rank >= ((beads and targets >= 2) and 0.25 or 0.53) then return hb.cast_tgt(ch, best, ctx) end
 	return false
 end
+function hb.kotl_peel(hero, ctx, bl)
+	local hx, hy = origin(hero)
+	local range = hb.ab_range(hero, bl, 600)
+	local limit = math.min(370, hb.radius(bl, 550) - 25)
+	local rows = hb.support_rows(hero, ctx)
+	if hb.rlc(hero, "sanctified_shroud") then
+		for _, a in ipairs(rows) do
+			if a.hp < 0.65 and a.d <= range then return false end
+		end
+	end
+	local function around(x, y)
+		local n, touch = 0, false
+		for _, u in ipairs(ctx.units) do
+			local d = dist(x, y, u.x, u.y)
+			if d <= limit and fight.volley_target(u) then n, touch = n + 1, touch or d <= 240 end
+		end
+		return n, touch
+	end
+	local n, touch = around(hx, hy)
+	if n >= 2 or (touch and (ctx.trapped or ctx.kiting or ctx.hp < 0.53)) then return hb.cast_pos(bl, hx, hy, ctx) end
+	local pick
+	for _, a in ipairs(rows) do
+		if a.unit ~= hero and a.hp < 0.6 and a.d <= range and (not pick or a.hp < pick.hp) then
+			n, touch = around(a.x, a.y)
+			if n >= 2 or (touch and a.hp < 0.4) then pick = a end
+		end
+	end
+	if pick then return hb.cast_pos(bl, pick.x, pick.y, ctx) end
+	return false
+end
 function hb.kotl(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
+	local bl = hb.find_ab(hero, {"keeper_of_the_light_blinding_light"}, allow_fn)
+	if bl and not ctx.dodge_only and hb.ready_ok(hero, bl, ctx) then
+		local sent, cp, inst = hb.kotl_peel(hero, ctx, bl)
+		if sent then return sent, cp, inst end
+	end
 	local sf = hb.find_ab(hero, {"keeper_of_the_light_spirit_form", "keeper_of_the_light_spirit_form_dc"}, allow_fn)
 	if sf and not hb.has_mod(hero, "modifier_keeper_of_the_light_spirit_form") and hb.ready_ok(hero, sf, ctx)
 		and (precious_ok(ctx) or #units >= (hb.rlc(hero, "wizards_staff") and 2 or 3)) then
@@ -72,7 +107,6 @@ function hb.kotl(hero, ctx, allow_fn)
 			return hb.cast_pos(wisp, x, y, ctx)
 		end
 	end
-	local bl = hb.find_ab(hero, {"keeper_of_the_light_blinding_light"}, allow_fn)
 	if bl and hb.ready_ok(hero, bl, ctx) then
 		local rng = hb.ab_range(hero, bl, 600)
 		local brad = hb.radius(bl, 550)
