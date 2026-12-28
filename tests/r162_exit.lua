@@ -36,7 +36,20 @@ assert(plates.exit_targets(all, nil) == all, "no limit outside the exit rules")
 local kept = plates.exit_targets(all, {x = 0, y = 0, hold = hold, close = 260, reach = 560})
 assert(#kept == 1 and kept[1] == near, "a wounded hero at the gate ignores far mobs")
 for _, needle in ipairs({"units = plates.exit_targets(units, gate_filter)", "raw_units = plates.exit_targets(raw_units, gate_filter)",
-	"far = plates.exit_targets(far, gate_filter)", "free_wave = not exit_priority and (calm or not in_win)"}) do
+	"far = plates.exit_targets(far, gate_filter)", "free_wave = not exit_priority and (calm and not run.exit_far or not in_win)"}) do
 	assert(src:find(needle, 1, true), needle)
 end
+local rule = assert(src:match("\n(\t+if travel > left %+ 8 .-)\n\t+if arena_held"))
+local door = {run = {}, calm = true, in_win = true}
+local function fights(left, travel)
+	door.left, door.travel = left, travel
+	assert(load(rule, "door", "t", door))()
+	return door.free_wave
+end
+assert(fights(60, 20) and fights(20, 10), "a hero near the exit keeps fighting")
+assert(not fights(20, 38), "a hero far from the exit leaves in time")
+assert(not fights(14, 20), "the walk is not broken off halfway")
+assert(fights(12, 8), "close enough again")
+door.exit_priority = true
+assert(not fights(60, 10), "an open gate still comes first")
 print("OK")

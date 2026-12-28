@@ -193,6 +193,24 @@ function fight.invoker_fast_tick(hero, tag, push)
 	return true
 end
 
+fight.INVOKER_REFRESH = {"invoker_chaos_meteor", "invoker_deafening_blast", "invoker_emp", "invoker_tornado", "invoker_sun_strike", "invoker_ice_wall", "invoker_cold_snap"}
+
+function fight.invoker_refresh(hero, ctx, mana)
+	local t = GameRules.GetGameTime()
+	local _, lv = inv_orb_info(hero)
+	local spent, cost, follow = 0, 0, false
+	for _, canon in ipairs(fight.INVOKER_REFRESH) do
+		local ab = inv_find_ability(hero, canon)
+		if ab and inv_recipe_learned(INVOKER_SPELLS[canon], lv) and not invoker_mem.cast_broken[canon] and inv_spell_allowed(canon)
+			and inv_spell_cd(canon, ab, t) > 6 then
+			spent = spent + 1
+			if spent <= 2 then cost = cost + (Ability.GetManaCost(ab) or 0) end
+			follow = follow or fight.refresh_followup(ctx, ab)
+		end
+	end
+	return spent >= 3 and mana >= cost and follow
+end
+
 function fight.invoker_step(hero, ctx, allow_fn)
 	local hname = (NPC.GetUnitName(hero) or ""):lower()
 	if not hname:find("invoker", 1, true) then return false end

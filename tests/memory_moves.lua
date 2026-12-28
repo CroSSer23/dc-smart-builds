@@ -233,15 +233,16 @@ check("an exit lesson starts the walk to the door earlier", function()
 	end
 end)
 
-check("a healthy hero is not sent to the door by the clock", function()
+check("a healthy hero near the door is not sent to it by the clock", function()
 	for level = 0, 3 do
 		for _, left in ipairs({30, 12, 8, 4}) do
 			eq(room(level == 0 and plain or at(level), left, {hp = 0.9, dist = 450}).walks, 0, "level " .. level .. " left " .. left)
 		end
 	end
 	eq(room(plain, 40, {hp = 0.9, dist = 5000}).walks, 0, "far away with a lot of time")
-	for _, left in ipairs({12, 10, 5, 1}) do
-		eq(room(plain, left, {hp = 0.9, dist = 5000}).walks, 0, "far away and healthy, left " .. left)
+	eq(room(plain, 17, {hp = 0.9, dist = 5000}).walks, 0, "far away with time to walk")
+	for _, left in ipairs({15, 12, 5, 1}) do
+		eq(room(plain, left, {hp = 0.9, dist = 5000}).walks, 1, "too far to stay, left " .. left)
 	end
 	for _, k in ipairs({"minigame", "plate", "crystal", "escort"}) do
 		eq(room(plain, LEAVE - 0.1, {hp = 0.9, [k] = true}).walks, room(plain, LEAVE - 0.1, {[k] = true}).walks, k .. " as today")

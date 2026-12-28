@@ -292,6 +292,26 @@ function hb.support_rows(hero, ctx)
 	ctx.support_rows = rows
 	return rows
 end
+function hb.ally_threat(hero, ctx, x, y, reach, fits)
+	if not ctx.threats then
+		ctx.threats = {}
+		local hurt = {}
+		for _, a in ipairs(hb.support_rows(hero, ctx)) do
+			if a.unit ~= hero and (a.hp < 0.6 or NPC.IsStunned(a.unit)) then hurt[a.unit] = a end
+		end
+		if next(hurt) and NPC.GetAttackTarget then
+			for _, u in ipairs(ctx.units) do
+				local ok, target = pcall(NPC.GetAttackTarget, u.npc)
+				local a = ok and target and hurt[target]
+				if a and not u.immune then ctx.threats[#ctx.threats + 1] = {u = u, ally = a, score = 1 - a.hp + (u.big and 0.35 or 0)} end
+			end
+			table.sort(ctx.threats, function(p, q) return p.score > q.score end)
+		end
+	end
+	for _, r in ipairs(ctx.threats) do
+		if dist(x, y, r.u.x, r.u.y) <= reach and (not fits or fits(r.u)) then return r.u, r.ally end
+	end
+end
 function hb.urgent_lethal(hero, ctx, rng, cloak, spell)
 	local pick, best, deadline
 	local dodge = spell and not fight.brawl and __require("assets.dc_dodger")
