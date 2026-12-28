@@ -84,6 +84,7 @@ async function refresh() {
 
 
 const crypto = require('crypto');
+const { clear, newest, sameSite } = require('./dashboard/reports.js');
 const REPORTS = process.env.REPORTS_DIR || path.join(__dirname, 'data', 'reports');
 const PASS = process.env.REPORTS_PASS || '';
 const MAX_BODY = Number(process.env.REPORTS_MAX_MB || 20) * 1024 * 1024;
@@ -175,8 +176,27 @@ function splitLog(log) {
 }
 const PARTS = { runs: 'dc_pilot_runs.jsonl', debug: 'debug.log', trace: 'dc_selfplay_trace.log' };
 
+function clearPage(req, res) {
+  if (req.method !== 'POST' || !sameSite(req.headers)) { res.writeHead(403); return res.end('forbidden'); }
+  let text = '';
+  req.on('data', c => { text += c; if (text.length > 2000) req.destroy(); });
+  req.on('end', () => {
+    const form = new URLSearchParams(text), version = form.get('version') || '';
+    let done;
+    try { done = clear(REPORTS, { version, keepManual: form.has('keep'), until: form.get('until') || '' }); }
+    catch (e) { console.error('reports clear failed', e.message); res.writeHead(500); return res.end('clear failed'); }
+    console.log('reports cleared', version || 'all', done.removed, 'waiting', done.waiting);
+    res.writeHead(303, { Location: '/reports?' + new URLSearchParams(done) });
+    res.end();
+  });
+}
+
 function adminPage(req, res, url) {
   if (!authed(req)) { res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="reports"' }); return res.end('auth required'); }
+  const query = new URL(req.url, 'http://x').searchParams;
+  const version = query.get('version') || '';
+  const back = version ? '?version=' + encodeURIComponent(version) : '';
+  if (url === '/reports/clear') return clearPage(req, res);
   const m = url.match(/^\/reports\/([\w-]+)(\/(log|done|runs|debug|trace))?$/);
   if (m) {
     const file = path.join(REPORTS, m[1] + '.json');
@@ -194,7 +214,7 @@ function adminPage(req, res, url) {
       fs.writeFileSync(file, JSON.stringify(r));
       const { log, ...meta } = r;
       fs.writeFileSync(path.join(REPORTS, m[1] + '.meta.json'), JSON.stringify({ ...meta, size: log.length }));
-      res.writeHead(303, { Location: '/reports' });
+      res.writeHead(303, { Location: '/reports' + back });
       return res.end();
     }
     const sp = splitLog(r.log);
@@ -203,9 +223,17 @@ function adminPage(req, res, url) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end('<meta charset=utf-8><title>' + m[1] + '</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}pre{white-space:pre-wrap;background:#1b1b1b;padding:12px;max-height:480px;overflow:auto}a{color:#8cf}</style><a href=/reports>&larr; all</a><h2>' + esc(r.at) + ' ' + esc(r.hero) + ' v' + esc(r.version) + '</h2><p><b>' + esc(r.comment) + '</b></p><p>' + esc(r.state) + '</p><p>' + links + ' &middot; <a href=/reports/' + m[1] + '/log>all in one</a> (' + Math.round(r.log.length / 1024) + ' KB)</p>' + secs);
   }
-  const rows = listReports().map(r => '<tr style="opacity:' + (r.done ? .45 : 1) + '"><td>' + esc(r.at.replace('T', ' ').slice(0, 16)) + '</td><td>' + esc(r.hero) + '</td><td>' + esc(r.version) + '</td><td><a href=/reports/' + r.id + '>' + esc(r.comment.slice(0, 140)) + '</a></td><td><form method=post action=/reports/' + r.id + '/done><button>' + (r.done ? 'reopen' : 'fixed') + '</button></form></td></tr>').join('');
+  const all = listReports();
+  const count = new Map();
+  for (const r of all) count.set(r.version, (count.get(r.version) || 0) + 1);
+  const shown = version ? all.filter(r => r.version === version) : all;
+  const manual = shown.filter(r => !r.comment.startsWith('[auto]')).length;
+  const note = query.has('removed') ? '<p>Удалено: ' + (Number(query.get('removed')) || 0) + '. Статистика сохранена.' + (Number(query.get('waiting')) ? ' Ещё не посчитаны и оставлены: ' + Number(query.get('waiting')) + ', повторите через минуту.' : '') + '</p>' : '';
+  const filter = '<form><select name=version onchange="this.form.submit()"><option value="">Все версии (' + all.length + ')</option>' + [...count].sort((a, b) => newest(a[0], b[0])).filter(x => x[0]).map(([v, n]) => '<option value="' + esc(v) + '"' + (v === version ? ' selected' : '') + '>' + esc(v) + ' (' + n + ')</option>').join('') + '</select></form>';
+  const wipe = shown.length ? '<form method=post action=/reports/clear onsubmit="return confirm(\'Удалить показанные репорты? Вернуть их нельзя. Статистика на /stats останется.\')"><input type=hidden name=version value="' + esc(version) + '"><input type=hidden name=until value="' + shown[0].id + '"><button>' + (version ? 'Очистить ' + esc(version) : 'Очистить все') + ' (' + shown.length + ')</button>' + (manual ? ' <label><input type=checkbox name=keep value=1> оставить ручные жалобы (' + manual + ')</label>' : '') + '</form>' : '';
+  const rows = shown.map(r => '<tr style="opacity:' + (r.done ? .45 : 1) + '"><td>' + esc(r.at.replace('T', ' ').slice(0, 16)) + '</td><td>' + esc(r.hero) + '</td><td>' + esc(r.version) + '</td><td><a href=/reports/' + r.id + '>' + esc(r.comment.slice(0, 140)) + '</a></td><td><form method=post action="/reports/' + r.id + '/done' + esc(back) + '"><button>' + (r.done ? 'reopen' : 'fixed') + '</button></form></td></tr>').join('');
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end('<meta charset=utf-8><title>Bug reports</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}td{padding:6px 10px;border-bottom:1px solid #333;vertical-align:top}a{color:#8cf}</style><h2>Bug reports</h2><table>' + rows + '</table>');
+  res.end('<meta charset=utf-8><title>Bug reports</title><style>body{font:14px system-ui;margin:24px;background:#111;color:#ddd}td{padding:6px 10px;border-bottom:1px solid #333;vertical-align:top}a{color:#8cf}.bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:12px 0}select,button{font:inherit;color:inherit;background:#222;border:1px solid #444;border-radius:4px;padding:4px 8px}</style><h2>Bug reports</h2>' + note + '<div class=bar>' + filter + wipe + '</div><table>' + rows + '</table>');
 }
 
 const servePilot = require('./dashboard/pilot.js').mount(path.join(__dirname, 'pilot'));

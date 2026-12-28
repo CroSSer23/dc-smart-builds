@@ -45,20 +45,20 @@ function cfgRows(data){
 }
 function options(key,label){
   const s=$(key),v=s.value;
-  const vals=[...new Set(all.map(r=>r[key]))].sort((a,b)=>key==='hero'?heroName(a).localeCompare(heroName(b)):a-b);
+  const vals=[...new Set(all.map(r=>r[key]))].sort((a,b)=>key==='hero'?heroName(a).localeCompare(heroName(b)):key==='ver'?b.localeCompare(a,'en',{numeric:true}):a-b);
   s.length=1;
   for(const x of vals)s.add(new Option(label(x),x));
   if(vals.some(x=>String(x)===v))s.value=v;
 }
 function render(){
   const cutoff=new Date(Date.now()-86400000*(days-1)).toISOString().slice(0,10);
-  const selected=r=>['hero','level'].every(k=>!$(k).value||String(r[k])===$(k).value);
+  const selected=r=>['hero','level','ver'].every(k=>!$(k).value||String(r[k])===$(k).value);
   const context=all.filter(r=>(!days||r.day>=cutoff)&&selected(r));
   const round=$('round').value;
   const runs=context.filter(r=>!round||String(r.round)===round);
   const data=runs.filter(r=>r.w||r.l);
   const {w,l,n}=totals(data);
-  $('reset').disabled=!days&&!round&&!$('level').value&&!$('hero').value;
+  $('reset').disabled=!days&&!round&&!$('level').value&&!$('hero').value&&!$('ver').value;
   for(const b of $('period').children)b.setAttribute('aria-pressed',+b.dataset.days===days);
   $('totals').innerHTML=[['Забеги',n],['Победы',w,'win'],['Поражения',l,'lose'],['Винрейт',pct(w,n)]].map(([name,v,c],i)=>'<div class="metric"><span>'+name+'</span><div class="ratio"><b class="'+(v&&c||'')+'">'+v+'</b>'+(i===3?track(w,l):'')+'</div></div>').join('');
   $('empty').hidden=n>0;
@@ -183,7 +183,7 @@ function feed(runs){
   $('feedCount').textContent=runs.length?'Показано '+shown.length+' из '+runs.length:'';
   $('feed').innerHTML=shown.length?table(['Время','Герой','Сложность','Итог','Раунд','Смертей','Конфиг','Версия'],shown.map(r=>{
     const [t,c]=results[r.result]||['—',''],k=esc(r.k),on=r.k===openMatch;
-    return '<tr class="run" data-match="'+k+'" tabindex="0" aria-expanded="'+on+'"><td>'+new Date(r.at).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</td><td>'+heroName(r.hero)+'</td><td>'+difficulty(r.level)+'</td><td class="'+c+'">'+t+'</td><td>'+(r.round||'?')+'</td><td>'+r.deaths+'</td><td class="cfgName">'+esc(r.cfgn||(r.cfg&&r.cfg!=='none'?r.cfg:'—'))+'</td><td>'+esc(r.ver||'—')+'</td></tr>'+(on?'<tr class="open"><td colspan="8">'+detail(r)+'</td></tr>':'');
+    return '<tr class="run" data-match="'+k+'" tabindex="0" aria-expanded="'+on+'"><td>'+new Date(r.at).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</td><td>'+heroName(r.hero)+'</td><td>'+difficulty(r.level)+'</td><td class="'+c+'">'+t+'</td><td>'+(r.round||'?')+'</td><td>'+r.deaths+'</td><td class="cfgName">'+esc(r.cfgn||(r.cfg&&r.cfg!=='none'?r.cfg:'—'))+'</td><td>'+esc(r.ver==='?'?'—':r.ver)+'</td></tr>'+(on?'<tr class="open"><td colspan="8">'+detail(r)+'</td></tr>':'');
   }).join('')):blank('Нет матчей с такими фильтрами');
   $('more').hidden=shown.length>=runs.length;
 }
@@ -223,7 +223,7 @@ document.addEventListener('click',e=>{
     const s=$(b.dataset.pick);
     s.value=s.value===b.dataset.key?'':b.dataset.key;
   }else if(b.dataset.days!==undefined)days=+b.dataset.days;
-  else if(b.id==='reset'){days=0;for(const k of ['level','hero','round'])$(k).value=''}
+  else if(b.id==='reset'){days=0;for(const k of ['level','hero','round','ver'])$(k).value=''}
   else if(b.id==='more'){page++;render();return}
   else if(b.dataset.all){open.has(b.dataset.all)?open.delete(b.dataset.all):open.add(b.dataset.all);render();return}
   else return;
@@ -239,9 +239,10 @@ async function refresh(){
     if(!res.ok)throw Error();
     const d=await res.json();
     for(const [id,c] of configCache)if(!c||c==='error')configCache.delete(id);
-    all=d.runs.map(r=>({...r,k:r.at+r.hero+r.level+r.round+r.deaths+r.dur,w:+(r.result==='win'),l:+(r.result==='loss')}));
+    all=d.runs.map(r=>({...r,ver:r.ver||'?',k:r.at+r.hero+r.level+r.round+r.deaths+r.dur,w:+(r.result==='win'),l:+(r.result==='loss')}));
     options('hero',heroName);
     options('level',difficulty);
+    options('ver',v=>v==='?'?'Версия неизвестна':v);
     options('round',n=>n?'Раунд '+n:'Раунд неизвестен');
     render();
     loaded=true;
