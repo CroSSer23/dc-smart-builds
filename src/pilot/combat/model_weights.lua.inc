@@ -69,4 +69,6 @@ function PILOT.brain(key, t)
 	return net, why
 end
 shared.brain_state = function() return PILOT.brain_held end
+shared.brain_file = function() return PILOT.brain_file(), PILOT.brains.version, PILOT.brains.file end
+shared.brain_reload = function() if PILOT.brain_held then PILOT.brain_held.t = -math.huge end end
 

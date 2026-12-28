@@ -252,7 +252,7 @@ local function updater(opt)
 		DC_VERSION = "1.5.2",
 		os = setmetatable({clock = function() return clock.t end}, {__index = os}),
 	}
-	fragment('__modules[#__modules + 1] = {"pilot_update", (function()', "local suite = {}", env)
+	fragment('__modules[#__modules + 1] = {"pilot_update", (function()', '__modules[#__modules + 1] = {"update_notice"', env)
 	local upd = env.__modules[1][2]
 	local st
 	for i = 1, 60 do

@@ -4,6 +4,7 @@ local PAGES = __require("assets.dc_menu")
 local shared = __require("assets.dc_shared")
 
 local BASE = "https://lua.vadymloves.beer/pilot/"
+local MIRROR = "https://raw.githubusercontent.com/CroSSer23/dc-smart-builds/main/pilot/"
 local CFG = "dc_pilot_update"
 local NAME = "carnival_pilot.lua"
 local EVERY, RETRY, MIN_SIZE = 3600, 600, 500000
@@ -12,18 +13,21 @@ local PART, PART_TRIES, STALE_RETRY = 262144, 5, 20
 
 local RU = PAGES.is_ru
 local S = RU and {
-	group = "Обновления", auto = "Обновлять автоматически", auto_tip = "Проверяет сервер при запуске и раз в час. Вне матча сразу перезагружает скрипты.",
+	group = "Обновления", auto = "Обновлять автоматически", auto_tip = "Проверяет сервер при запуске и раз в час, сам скачивает новый скрипт и веса модели. Вне матча сразу перезагружает скрипты. Выключено: только показывает уведомление, что вышло обновление.",
 	idle = "Проверить обновления", checking = "Проверяю...", latest = "Последняя версия %s", available = "Обновить до %s",
 	loading = "Скачиваю %s...", loading_pct = "Скачиваю %s: %d%%", done = "Обновлено до %s, перезагрузить", err_net = "Сервер не ответил, повторить", err_file = "Файл битый, повторить",
 	err_write = "Не могу записать файл", err_path = "Не нашёл файл скрипта",
+	w_available = "Скачать новые веса", w_loading = "Скачиваю веса", w_loading_pct = "Скачиваю веса: %d%%", w_done = "Веса обновлены",
 } or {
-	group = "Updates", auto = "Update automatically", auto_tip = "Checks the server on start and every hour. Outside a match it reloads scripts right away.",
+	group = "Updates", auto = "Update automatically", auto_tip = "Checks the server on start and every hour, downloads the new script and model weights. Outside a match it reloads scripts right away. Off: only shows a notice that an update is out.",
 	idle = "Check for updates", checking = "Checking...", latest = "Latest version %s", available = "Update to %s",
 	loading = "Downloading %s...", loading_pct = "Downloading %s: %d%%", done = "Updated to %s, reload", err_net = "Server did not answer, retry", err_file = "File came broken, retry",
-	err_write = "Cannot write the script file", err_path = "Script file not found",
+	err_write = "Cannot write the file", err_path = "Script file not found",
+	w_available = "Download new weights", w_loading = "Downloading weights", w_loading_pct = "Downloading weights: %d%%", w_done = "Weights updated",
 }
 
 local st = {st = "idle", latest = nil, err = nil, next_check = 0, first = true, path = nil, reload_at = nil, shown = nil, retry_at = nil, retries = 0, tries = {}}
+local wt = {st = "idle", retries = 0}
 
 local function plan_retry(delay)
 	if delay then
@@ -94,18 +98,21 @@ local function save(path, body)
 	return back ~= nil and #back == #body
 end
 
-local function get(file, done, timeout)
-	local job = st.job
-	local url = BASE .. file .. (file:find("?", 1, true) and "&" or "?") .. "t=" .. os.time()
-	local ok, sent = pcall(HTTP.Request, "GET", url, {timeout = timeout or 30}, function(res)
-		if job ~= st.job then return end
+local function get(o, file, done, timeout)
+	local job, data = o.job, {timeout = timeout or 30}
+	local name, from, len = file:match("^([^?]+)%?from=(%d+)&len=(%d+)$")
+	local url = (o.mirror and MIRROR or BASE) .. (o.mirror and name or file)
+	if o.mirror and name then data.headers = {["Range"] = string.format("bytes=%d-%d", from, from + len - 1), ["Accept-Encoding"] = "identity"} end
+	url = url .. (url:find("?", 1, true) and "&" or "?") .. "t=" .. os.time()
+	local ok, sent = pcall(HTTP.Request, "GET", url, data, function(res)
+		if job ~= o.job then return end
 		local code = tonumber(res and res.code)
-		local body = code == 200 and type(res.response) == "string" and res.response or nil
+		local body = (code == 200 or code == 206 and name ~= nil) and type(res.response) == "string" and res.response or nil
 		if not body then
-			Log.Write(string.format("[CarnivalPilot] update http %s: code %s, error %s %s", file, tostring(res and res.code), tostring(res and res.error_code), tostring(res and res.error_message)))
+			Log.Write(string.format("[CarnivalPilot] update http %s%s: code %s, error %s %s", o.mirror and "github " or "", file, tostring(res and res.code), tostring(res and res.error_code), tostring(res and res.error_message)))
 		end
 		local okd, err = pcall(done, body)
-		if not okd then st.st, st.err = "error", "err_net"; Log.Write("[CarnivalPilot] update error: " .. tostring(err)) end
+		if not okd then o.st, o.err = "error", "err_net"; Log.Write("[CarnivalPilot] update error: " .. tostring(err)) end
 	end, "dc_pilot_update_" .. file)
 	if not ok or sent == false then
 		Log.Write("[CarnivalPilot] update http " .. file .. ": not sent " .. tostring(sent))
@@ -123,14 +130,16 @@ end
 
 local install
 
-local function check(manual)
-	if st.st == "checking" or st.st == "loading" or st.st == "done" then return end
+local function check(manual, mirror)
+	if not mirror and st.st == "checking" or st.st == "loading" or st.st == "done" then return end
+	st.mirror, st.manual = mirror, manual
 	st.st, st.err, st.since = "checking", nil, os.clock()
 	st.job = (st.job or 0) + 1
-	get("latest.txt", function(body)
+	get(st, "latest.txt", function(body)
 		local v = body and body:match("^%s*(%d+%.%d+%.[%d%.]*%d)%s*$")
 		if not v then
-			st.st, st.err = manual and "error" or "idle", "err_net"
+			if not mirror then return check(manual, true) end
+			st.st, st.err, st.mirror = manual and "error" or "idle", "err_net", nil
 			return
 		end
 		Config.WriteInt(CFG, "checked", os.time())
@@ -155,53 +164,92 @@ local function fail(want, why, detail)
 		plan_retry(STALE_RETRY)
 		return
 	end
+	if not st.mirror and (why == "err_net" or why == "err_file") then
+		Log.Write(string.format("[CarnivalPilot] update %s: %s %s, trying github", want, why, tostring(detail or "")))
+		st.st, st.mirror = "error", true
+		return install()
+	end
+	st.mirror = nil
 	if why == "err_file" or why == "err_write" then st.tries[want] = (st.tries[want] or 0) + 1 end
 	st.st, st.err = "error", why == "stale" and "err_file" or why
 	Log.Write(string.format("[CarnivalPilot] update %s failed: %s %s", want, why, tostring(detail or "")))
 	plan_retry()
 end
 
-local function write(want, path, body)
+local function replace(path, body)
 	local old = read(path)
-	if old and not save(path .. ".backup", old) then return fail(want, "err_write", "backup") end
+	if old and not save(path .. ".backup", old) then return "backup" end
 	local tmp = path .. ".tmp"
-	if not save(tmp, body) then return fail(want, "err_write", "tmp") end
+	if not save(tmp, body) then return "tmp" end
 	pcall(os.remove, path)
 	local okr, moved = pcall(os.rename, tmp, path)
 	if not okr or not moved then
 		if not save(path, body) then
 			if old then save(path, old) end
-			return fail(want, "err_write", "script")
+			return "file"
 		end
 		pcall(os.remove, tmp)
 	end
+end
+
+local function write(want, path, body)
+	local bad = replace(path, body)
+	if bad then return fail(want, "err_write", bad) end
 	st.st, st.retries, st.retry_at, st.pct = "done", 0, nil, nil
 	Config.WriteInt(CFG, "tried", num(want))
 	Log.Write("[CarnivalPilot] updated to " .. want)
 end
 
-local function by_parts(want, path, total, sum)
-	local buf, from, fails = {}, 0, 0
+local function by_parts(o, file, total, sum, judge, done)
+	local keep = o.keep
+	if not keep or keep.sum ~= sum then
+		keep = {sum = sum, buf = {}, from = 0}
+		o.keep = keep
+	end
+	local fails, whole = 0, false
 	local function step()
+		local buf, from = keep.buf, keep.from
 		if from >= total then
+			o.keep = nil
 			local body = table.concat(buf)
-			local why = verdict(body, want, total, sum)
-			if why then return fail(want, why, "parts " .. #body .. "/" .. total) end
-			return write(want, path, body)
+			return done(body, judge(body), "parts " .. #body .. "/" .. total)
 		end
-		st.since, st.pct = os.clock(), math.floor(from * 100 / total)
-		get(NAME .. "?from=" .. from .. "&len=" .. PART, function(body)
+		o.since, o.pct = os.clock(), math.floor(from * 100 / total)
+		get(o, file .. "?from=" .. from .. "&len=" .. PART, function(body)
+			if body and #body == total then
+				keep.buf, keep.from = {body}, total
+				return step()
+			end
+			if body and o.mirror and from + PART < total then body = body:match("^.*\n") end
 			if body and #body > 0 and #body <= PART and from + #body <= total then
 				buf[#buf + 1] = body
-				from, fails = from + #body, 0
+				keep.from, fails = from + #body, 0
 				return step()
 			end
 			fails = fails + 1
-			if fails >= PART_TRIES then return fail(want, body and "err_file" or "err_net", "part at " .. from) end
+			if fails >= PART_TRIES and o.mirror and not whole then
+				whole, o.since, o.limit = true, os.clock(), 130
+				return get(o, file, function(all)
+					if all and #all == total then keep.buf, keep.from = {all}, total end
+					step()
+				end, 120)
+			end
+			if fails >= PART_TRIES then return done(nil, body and "err_file" or "err_net", "part at " .. from) end
 			step()
 		end, 60)
 	end
 	step()
+end
+
+local function pull(o, file, total, sum, judge, done)
+	o.since, o.limit = os.clock(), 130
+	get(o, file, function(body)
+		local why = judge(body)
+		if not why or why == "stale" then return done(body, why) end
+		Log.Write(string.format("[CarnivalPilot] update full download %s (%s of %d bytes), trying parts", why, tostring(body and #body), total))
+		o.since, o.limit = os.clock(), 75
+		by_parts(o, file, total, sum, judge, done)
+	end, 120)
 end
 
 install = function()
@@ -214,21 +262,95 @@ install = function()
 	end
 	st.job = (st.job or 0) + 1
 	st.st, st.err, st.since, st.pct, st.limit = "loading", nil, os.clock(), nil, 130
-	get("manifest.txt", function(m)
+	get(st, "manifest.txt", function(m)
 		local v, size, sum = (m or ""):match("^%s*(%d+%.%d+%.[%d%.]*%d)%s+(%d+)%s+(%x%x%x%x%x%x%x%x)%s*$")
 		size = tonumber(size)
 		if v and num(v) < num(want) then return fail(want, "stale", "manifest " .. v) end
 		if v ~= want or not size or size < MIN_SIZE then return fail(want, "err_net", "manifest " .. tostring(m and m:sub(1, 60))) end
 		sum = sum:lower()
-		st.since = os.clock()
-		get(NAME, function(body)
-			local why = verdict(body, want, size, sum)
-			if not why then return write(want, path, body) end
-			if why == "stale" then return fail(want, why) end
-			Log.Write(string.format("[CarnivalPilot] update full download %s (%s of %d bytes), trying parts", why, tostring(body and #body), size))
-			st.since, st.limit = os.clock(), 75
-			by_parts(want, path, size, sum)
-		end, 120)
+		pull(st, NAME, size, sum, function(body) return verdict(body, want, size, sum) end, function(body, why, detail)
+			if why then return fail(want, why, detail) end
+			write(want, path, body)
+		end)
+	end)
+end
+
+local function weights_here(path, version)
+	local ok, f = pcall(io.open, path, "rb")
+	if not ok or not f then return 0 end
+	local have, stamp = (f:read(64) or ""):match("^carnival_weights (%S+) (%d+)")
+	local size = f:seek("end") or 0
+	f:seek("set", math.max(0, size - 8))
+	local tail = f:read(8) or ""
+	f:close()
+	return have == version and tail:find("\nend%s*$") and tonumber(stamp) or 0
+end
+
+local weights_check
+local function weights_failed(why, detail)
+	if not wt.mirror and why ~= "err_write" then
+		Log.Write("[CarnivalPilot] weights " .. tostring(wt.latest) .. ": " .. why .. " " .. tostring(detail or "") .. ", trying github")
+		wt.st = "error"
+		return weights_check(true, true)
+	end
+	wt.mirror = nil
+	wt.st, wt.err, wt.pct = "error", why, nil
+	Log.Write("[CarnivalPilot] weights " .. tostring(wt.latest) .. " failed: " .. why .. " " .. tostring(detail or ""))
+	if upd.ui_auto:Get() and wt.retries < AUTO_RETRY_MAX then
+		wt.retries, wt.retry_at = wt.retries + 1, os.clock() + AUTO_RETRY
+	end
+end
+
+local function outdated(new) return weights_here(new.path, new.version) < tonumber(new.stamp) end
+
+local function weights_missed(mirror)
+	local held = wt.held
+	wt.st, wt.held = "idle", nil
+	if mirror and held and outdated(held) then
+		wt.new = held
+		weights_failed("err_net", "no newer weights on github")
+	end
+end
+
+local function weights_install()
+	local new = wt.new
+	if not new or wt.st == "loading" or wt.st == "checking" then return end
+	if not outdated(new) then
+		wt.st, wt.new = "idle", nil
+		return
+	end
+	wt.job = (wt.job or 0) + 1
+	wt.st, wt.err, wt.pct, wt.retry_at, wt.limit = "loading", nil, nil, nil, 75
+	by_parts(wt, new.file, new.size, new.sum, function(body)
+		if #body ~= new.size or not body:find("^carnival_weights " .. new.version .. " " .. new.stamp .. "%s") or not body:find("\nend%s*$", -8) then return "err_file" end
+		if string.format("%08x", shared.hash32(body)) ~= new.sum then return "err_file" end
+	end, function(body, why, detail)
+		if why then return weights_failed(why, detail) end
+		if not outdated(new) then
+			wt.st, wt.new, wt.pct = "idle", nil, nil
+			return
+		end
+		local bad = replace(new.path, body)
+		if bad then return weights_failed("err_write", bad) end
+		wt.st, wt.pct, wt.retries, wt.new = "done", nil, 0, nil
+		if shared.brain_reload then shared.brain_reload() end
+		Log.Write("[CarnivalPilot] weights updated to " .. new.stamp)
+	end)
+end
+
+weights_check = function(now, mirror)
+	if not mirror and wt.st == "checking" or wt.st == "loading" or not shared.brain_file then return end
+	local path, version, file = shared.brain_file()
+	wt.job, wt.mirror, wt.now = (wt.job or 0) + 1, mirror, now
+	wt.held, wt.new = wt.new or wt.held, nil
+	wt.st, wt.err, wt.since, wt.limit, wt.pct, wt.retry_at = "checking", nil, os.clock(), 45, nil, nil
+	get(wt, "weights.txt", function(m)
+		local v, stamp, size, sum = (m or ""):match("^%s*(%d+)%s+(%d+)%s+(%d+)%s+(%x%x%x%x%x%x%x%x)%s*$")
+		if not v and not mirror then return weights_check(now, true) end
+		if v ~= version or tonumber(stamp) <= weights_here(path, version) then return weights_missed(mirror) end
+		wt.st, wt.latest, wt.held = "available", stamp, nil
+		wt.new = {path = path, file = file, version = version, stamp = stamp, size = tonumber(size), sum = sum:lower()}
+		if now or upd.ui_auto:Get() then weights_install() end
 	end)
 end
 
@@ -238,29 +360,65 @@ upd.ui_auto = g:Find("Pilot Auto Update") or g:Switch("Pilot Auto Update", true,
 pcall(upd.ui_auto.ForceLocalization, upd.ui_auto, S.auto)
 pcall(upd.ui_auto.ToolTip, upd.ui_auto, S.auto_tip)
 upd.ui_btn = g:Find("Pilot Update Action") or g:Button("Pilot Update Action", function() end)
-upd.ui_btn:SetCallback(function()
+local function script_waits()
+	return st.st == "available" or st.st == "error" and st.latest ~= nil and num(st.latest) > num(DC_VERSION)
+end
+local function weights_wait() return wt.new ~= nil and (wt.st == "available" or wt.st == "error") end
+local function act_weights()
+	if not weights_wait() then return end
+	wt.retries = 0
+	if wt.st == "error" then weights_check(true) else weights_install() end
+end
+local function act()
 	if st.st == "done" then
 		st.reload_at, st.reload_manual = os.clock() + 0.2, true
-	elseif st.st == "available" or (st.st == "error" and st.latest and num(st.latest) > num(DC_VERSION) and st.err ~= "err_path") then
+	elseif script_waits() and st.err ~= "err_path" then
 		install()
+	elseif weights_wait() then
+		act_weights()
 	else
+		wt.due, wt.retries = true, 0
 		check(true)
 	end
-end)
+end
+upd.ui_btn:SetCallback(act)
 
 local function in_game()
 	return Engine.IsInGame and Engine.IsInGame() == true
 end
 
+shared.update_state = function()
+	return {script = st.st, version = st.latest, waits = script_waits(), pct = st.pct, err = st.err and S[st.err], auto = upd.ui_auto:Get() == true,
+		weights = wt.st, stamp = wt.latest, w_waits = weights_wait(), w_pct = wt.pct, w_err = wt.err and S[wt.err], in_game = in_game(), act = act, act_weights = act_weights,
+		just = Config.ReadInt(CFG, "tried", 0) == num(DC_VERSION)}
+end
+
+local function weights_tick(now)
+	if (wt.st == "checking" or wt.st == "loading") and now - (wt.since or now) > (wt.limit or 45) then
+		wt.job = (wt.job or 0) + 1
+		if wt.st == "loading" then weights_failed("err_net", "timeout") elseif not wt.mirror then weights_check(wt.now, true) else weights_missed(true) end
+	end
+	if in_game() or st.st == "checking" or st.st == "loading" or st.st == "done" then return end
+	if wt.retry_at and now >= wt.retry_at then
+		wt.retry_at = nil
+		if wt.st == "error" and upd.ui_auto:Get() then weights_check() end
+	elseif wt.due then
+		wt.due = nil
+		weights_check()
+	end
+end
+
 function upd.OnFrame()
 	local now = os.clock()
+	weights_tick(now)
 	if (st.st == "checking" or st.st == "loading") and now - (st.since or now) > (st.st == "loading" and st.limit or 45) then
 		local was = st.st
 		st.job = (st.job or 0) + 1
 		st.st, st.err = "error", "err_net"
 		if was == "loading" then
-			Log.Write("[CarnivalPilot] update timed out at " .. tostring(st.pct or 0) .. "%")
-			plan_retry()
+			fail(st.latest, "err_net", "timed out at " .. tostring(st.pct or 0) .. "%")
+		elseif not st.mirror then
+			check(st.manual, true)
 		end
 	end
 	if st.retry_at and now >= st.retry_at then
@@ -278,11 +436,13 @@ function upd.OnFrame()
 	if st.st == "done" and upd.ui_auto:Get() and not in_game() and not st.reload_at then
 		st.reload_at = now + 2
 	end
-	local key = st.st .. (st.err or "") .. tostring(st.latest) .. tostring(st.pct)
+	local key = st.st .. (st.err or "") .. tostring(st.latest) .. tostring(st.pct) .. wt.st .. tostring(wt.pct)
 	if key ~= st.shown then
 		st.shown = key
 		local text
-		if st.st == "error" then text = S[st.err or "err_net"]
+		if (st.st == "latest" or st.st == "idle") and (wt.st == "available" or wt.st == "loading" or wt.st == "done") then text = wt.pct and string.format(S.w_loading_pct, wt.pct) or S["w_" .. wt.st]
+		elseif st.st == "latest" and wt.st == "error" then text = S[wt.err or "err_net"]
+		elseif st.st == "error" then text = S[st.err or "err_net"]
 		elseif st.st == "idle" then text = S.idle
 		elseif st.st == "checking" then text = S.checking
 		elseif st.st == "latest" then text = string.format(S.latest, DC_VERSION)
@@ -292,9 +452,8 @@ function upd.OnFrame()
 	end
 	if now < 5 or now < st.next_check then return end
 	st.next_check = now + RETRY
-	if not upd.ui_auto:Get() then return end
 	if not st.first and os.time() - Config.ReadInt(CFG, "checked", 0) < EVERY then return end
-	st.first = false
+	st.first, wt.due, wt.retries = false, true, 0
 	check(false)
 end
 

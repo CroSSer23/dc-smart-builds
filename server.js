@@ -9,7 +9,7 @@ const REFRESH_MS = Number(process.env.REFRESH_MIN || 20) * 60000;
 const CACHE = process.env.CACHE_FILE || path.join(__dirname, 'data', 'dc_smart_builds.json');
 const ALIAS = { timbersaw: 'shredder', windranger: 'windrunner', 'bex-and-bogg': 'bex' };
 const FILES = { '/fetch.js': true, '/unflatten.js': true };
-const PILOT = { '/pilot/latest.txt': true, '/pilot/carnival_pilot.lua': true, '/pilot/manifest.txt': true };
+const PILOT = { '/pilot/latest.txt': true, '/pilot/carnival_pilot.lua': true, '/pilot/manifest.txt': true, '/pilot/weights.txt': true, '/pilot/carnival_pilot_weights.txt': true };
 const UA = { 'User-Agent': 'Mozilla/5.0 (dc-smart-builds)' };
 
 let body = fs.existsSync(CACHE) ? fs.readFileSync(CACHE) : null;

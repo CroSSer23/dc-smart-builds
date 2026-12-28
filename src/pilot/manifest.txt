@@ -291,4 +291,5 @@ party/accept.lua.inc
 party/coordinator.lua.inc
 party/frame.lua.inc
 core/update.lua.inc
+core/update_notice.lua.inc
 core/dispatch.lua.inc

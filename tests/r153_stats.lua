@@ -247,14 +247,14 @@ local U = {MIN_SIZE = 500000, PART = 262144, PART_TRIES = 5, NAME = "carnival_pi
 	shared = {hash32 = hash32}, Log = {Write = noop}, os = {clock = function() return 0 end}}
 U.num = fragment("local function num(v)", "local function script_path()", U, "\nreturn num")
 U.verdict = fragment("local function verdict(", "local install", U, "\nreturn verdict")
-U.by_parts = fragment("local function by_parts(", "install = function()", U, "\nreturn by_parts")
+U.by_parts, U.pull = fragment("local function by_parts(", "install = function()", U, "\nreturn by_parts, pull")
 local install = fragment("install = function()", "local g = PAGES.group(", U, "\nreturn install")
 local function body_of(v, mid)
 	return '\r\nlocal DC_VERSION = "' .. v .. '"\r\n' .. ("x = 1\r\n"):rep(40000) .. mid .. ("y = 2\r\n"):rep(40000) .. "return suite"
 end
 local good, served, outcome = body_of("1.5.3", "z = 3\r\n"), nil, nil
 local sum = string.format("%08x", hash32(good))
-U.get = function(file, cb)
+U.get = function(_, file, cb)
 	local body = served[file:match("^[^?]+")]
 	local from, len = file:match("from=(%d+)&len=(%d+)")
 	if from and type(body) == "function" then body = body(tonumber(from)) end
@@ -267,9 +267,9 @@ U.script_path = function() return "C:\\s\\carnival_pilot.lua" end
 local function update(manifest, full, part)
 	U.st, outcome = {latest = "1.5.3", tries = {}}, nil
 	served = {["manifest.txt"] = manifest, [U.NAME] = full}
-	if part then U.get = (function(get) return function(file, cb)
+	if part then U.get = (function(get) return function(o, file, cb)
 		if file:find("from=", 1, true) then served[U.NAME] = part end
-		return get(file, cb)
+		return get(o, file, cb)
 	end end)(U.get) end
 	install()
 	return outcome

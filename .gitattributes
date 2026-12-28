@@ -1,5 +1,8 @@
-pilot/carnival_pilot.lua text eol=crlf
+pilot/carnival_pilot.lua -text
 pilot/latest.txt text eol=lf
+pilot/carnival_pilot_weights.txt -text
 src/pilot/** text eol=lf
 scripts/*.py text eol=lf
 tests/** text eol=lf
+pilot/manifest.txt text eol=lf
+pilot/weights.txt text eol=lf
