@@ -1,3 +1,40 @@
+function hb.mr_flight(leap)
+	local len, speed = special(leap, {"leap_distance", "distance"}), special(leap, {"leap_speed"})
+	if len <= 0 then len = 650 end
+	return len, (Ability.GetCastPoint(leap, false) or 0) + len / (speed > 0 and speed or 1300)
+end
+function hb.mr_escape(hero, ctx, allow, units, hx, hy)
+	local t = GameRules.GetGameTime()
+	if ctx.hp >= 0.55 or ctx.no_dash or ctx.free_window or ctx.exit_rush or ctx.spotlight or rd.shared.dc_spotlight_active
+		or t < (rd.shared.dodge_until or 0) or hb.enemies_in(units, hx, hy, 320) < 2 or NPC.IsChannellingAbility(hero)
+		or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_ROOTED)
+		or (hb.leap_owner == hero and hb.leap_t and t >= hb.leap_t and t - hb.leap_t < 1.0) then return false end
+	local leap = hb.find_ab(hero, {"mirana_leap_dc", "mirana_leap"}, allow)
+	if not leap or not hb.ready_ok(hero, leap, ctx) then return false end
+	if ctx.hp >= 0.30 and Ability.GetCurrentCharges and Ability.GetCurrentCharges(leap) == 1 then return false end
+	local fx, fy = hb.hero_forward(hero)
+	if not fx then return false end
+	local len, eta = hb.mr_flight(leap)
+	local point = has(hb.ab_beh(leap), B_POINT)
+	local best, x, y = 300, nil, nil
+	for _, angle in ipairs(point and {0, 0.82, -0.82, 1.42, -1.42, 3.14159} or {0}) do
+		local c, s = math.cos(angle), math.sin(angle)
+		local lx, ly = hx + (fx * c - fy * s) * len, hy + (fy * c + fx * s) * len
+		local clear = math.huge
+		for _, u in ipairs(ctx.units) do
+			clear = math.min(clear, dist(lx, ly, u.x, u.y), dist(lx, ly, u.x + (u.vx or 0) * eta, u.y + (u.vy or 0) * eta))
+		end
+		if clear > best and fight.safe_dash(ctx, lx, ly, true, eta)
+			and (not ctx.landing_safe or ctx.landing_safe(hero, lx, ly, eta + 0.38, true, true)) then best, x, y = clear, lx, ly end
+	end
+	if not x then return false end
+	local ok, cp
+	if point then ok, cp = hb.cast_pos(leap, x, y, ctx) else ok, cp = hb.cast_nt(leap, ctx) end
+	if not ok then return false end
+	hb.leap_owner, hb.leap_t = hero, t
+	ctx.aim_log = string.format(" | leap away (%.0f,%.0f) clear=%.0f hp=%.2f point=%s", x, y, math.min(best, 9999), ctx.hp, tostring(point))
+	return true, math.max(cp or 0, eta), false
+end
 function hb.mr_leap(hero, ctx, allow, hx, hy)
 	if ctx.dodge_pending or ctx.no_dash or ctx.free_window or ctx.dodge_only or ctx.spotlight or rd.shared.dc_spotlight_active
 		or ctx.exit_rush or ctx.kiting or ctx.trapped or ctx.leap_hold or ctx.hp < 0.60
@@ -11,10 +48,7 @@ function hb.mr_leap(hero, ctx, allow, hx, hy)
 		or NPC.HasModifier(hero, "modifier_mirana_leap_dc_buff") or NPC.GetMana(hero) < 2 * (Ability.GetManaCost(leap) or 0) then return false end
 	local t = GameRules.GetGameTime()
 	if hb.leap_owner == hero and hb.leap_t and t >= hb.leap_t and t - hb.leap_t < 2.0 then return false end
-	local len = special(leap, {"leap_distance", "distance"})
-	if len <= 0 then len = 650 end
-	local speed = special(leap, {"leap_speed"})
-	local eta = (Ability.GetCastPoint(leap, false) or 0) + len / (speed > 0 and speed or 1300)
+	local len, eta = hb.mr_flight(leap)
 	local reach = (NPC.GetAttackRange(hero) or 0) + (NPC.GetAttackRangeBonus(hero) or 0)
 	if reach <= 0 then reach = 600 end
 	local saddle = fight.has_relic(hero, "moonstrider_saddle")
@@ -149,6 +183,8 @@ function hb.mirana(hero, ctx, allow_fn)
 	if #units == 0 or ctx.dodge_only or ctx.dodge_pending then return false end
 	local H = __require("assets.dc_hazard")
 	if H and H.finale_channel_unsafe and H.finale_channel_unsafe(hero, GameRules.GetGameTime()) then return false end
+	local fled, ecp, einst = hb.mr_escape(hero, ctx, allow_fn, units, hx, hy)
+	if fled then return fled, ecp, einst end
 	local dmg = attack_damage(hero)
 	local flare = hb.find_ab(hero, {"mirana_solar_flare_dc", "mirana_solar_flare"}, allow_fn)
 	local sunb = fight.has_relic(hero, "sunburst_quiver")
