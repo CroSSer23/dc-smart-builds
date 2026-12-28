@@ -54,6 +54,35 @@ function hb.kisses(hero, ctx, units, allow_fn)
 	if x then return hb.cast_pos(ult, x, y, ctx) end
 	return false
 end
+function hb.sf_hop(hero, ctx, units, allow_fn)
+	if not (ctx.kiting or ctx.trapped) or ctx.hp > 0.70 or ctx.no_dash or ctx.dodge_only or ctx.dodge_pending
+		or NPC.IsChannellingAbility(hero) then return false end
+	local hx, hy = origin(hero)
+	local crowd = hb.enemies_in(units, hx, hy, 340)
+	if crowd < 3 then return false end
+	local cook = hb.find_ab(hero, {"snapfire_firesnap_cookie", "snapfire_firesnap_cookie_dc"}, allow_fn)
+	if not cook or not hb.ready_ok(hero, cook, ctx) then return false end
+	local fx, fy = hb.hero_forward(hero)
+	if not fx then return false end
+	local function kv(name, def)
+		local v = special(cook, {name})
+		return v > 0 and v or def
+	end
+	local jump = kv("jump_horizontal_distance", kv("jump_distance", 420))
+	local eta = fight.cast_delay(cook, 0.2) + kv("self_cast_delay", 0.3) + special(cook, {"pre_hop_duration"}) + kv("jump_duration", 0.484)
+	local x, y = hx + fx * jump, hy + fy * jump
+	local after = 0
+	for _, u in ipairs(ctx.units) do
+		if u.visible ~= false and not u.decoy and (u.hp or 1) > 0 then
+			local d = math.min(dist(x, y, u.x, u.y), dist(x, y, u.x + (u.vx or 0) * eta, u.y + (u.vy or 0) * eta))
+			if d < 470 and fight.elite(u) then return false end
+			if d < 340 then after = after + 1 end
+		end
+	end
+	if after > 1 or not hb.dashok(ctx, x, y, true) or not fight.safe_dash(ctx, x, y, true, eta) then return false end
+	ctx.aim_log = string.format(" hop out crowd=%d landing=%d", crowd, after)
+	return hb.cast_tgt(cook, hero, ctx)
+end
 function hb.snapfire(hero, ctx, allow_fn)
 	fight.i3_ctx(ctx)
 	local hx, hy = origin(hero)
@@ -80,6 +109,8 @@ function hb.snapfire(hero, ctx, allow_fn)
 		end
 	end
 	if #units == 0 then return false end
+	local out, out_cp, out_inst = hb.sf_hop(hero, ctx, units, allow_fn)
+	if out then return out, out_cp, out_inst end
 	if not volley then
 		local ok, cp, inst = hb.kisses(hero, ctx, units, allow_fn)
 		if ok then return ok, cp, inst end
