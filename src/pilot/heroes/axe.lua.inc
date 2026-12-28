@@ -250,6 +250,20 @@ do
 		return (not GridNav or not GridNav.IsTraversable or GridNav.IsTraversable(Vector(x, y, Entity.GetAbsOrigin(ctx.hero).z)))
 			and fight.safe_dash(ctx, x, y, escape, eta)
 	end
+	function hb.axe_landing(ctx, x, y, eta, radius, t)
+		local n, risk = 0, 0
+		for _, u in ipairs(ctx.units) do
+			if fight.volley_target(u, true) then
+				local gap = dist(x, y, u.x + (u.vx or 0) * eta, u.y + (u.vy or 0) * eta)
+				if gap <= radius and not (fight.elite(u) or u.caster_boss or boss_unit(u)) then
+					if fight.expected_health(u, Entity.GetHealth(u.npc), t, eta) > 0 then n = n + 1 end
+				elseif gap < math.min(420, math.max(275, (u.reach or 150) + 64)) then
+					risk = risk + (fight.elite(u) and 3 or 1)
+				end
+			end
+		end
+		return n, risk
+	end
 	function fight.axe_escape(hero, ctx, goal, slack, allow_fn)
 		if not goal or ctx.no_dash or ctx.dodge_pending or ctx.dodge_only or fight.brawl then return false end
 		local hx, hy = origin(hero)
@@ -272,17 +286,7 @@ do
 				local gain = d - dist(x, y, goal.x, goal.y)
 				local eta = 0.1 + reach / speed
 				if gain >= 192 and leap_ok(ctx, x, y, eta, true) then
-					local n, risk = 0, 0
-					for _, u in ipairs(ctx.units) do
-						if fight.volley_target(u, true) then
-							local gap = dist(x, y, u.x + (u.vx or 0) * eta, u.y + (u.vy or 0) * eta)
-							if gap <= radius and not (fight.elite(u) or u.caster_boss or boss_unit(u)) then
-								if fight.expected_health(u, Entity.GetHealth(u.npc), t, eta) > 0 then n = n + 1 end
-							elseif gap < math.min(420, math.max(275, (u.reach or 150) + 64)) then
-								risk = risk + (fight.elite(u) and 3 or 1)
-							end
-						end
-					end
+					local n, risk = hb.axe_landing(ctx, x, y, eta, radius, t)
 					local score = gain + math.min(n, 5) * 105 - risk * 220
 					if risk <= 1 and (n >= 2 or (ctx.hp < 0.46 and n > 0) or (ctx.hp < 0.30 and risk == 0 and near >= 2))
 						and (not rank or score > rank) then best, rank = {x = x, y = y, gain = gain, n = n}, score end
@@ -420,6 +424,12 @@ do
 		if not x then return end
 		local dt = 0.1 + dist(hx, hy, x, y) / speed
 		if not leap_ok(ctx, x, y, dt) then return end
+		local t = GameRules.GetGameTime()
+		local _, risk = hb.axe_landing(ctx, x, y, dt, radius - 12, t)
+		if risk > (ctx.hp >= 0.80 and 6 or ctx.hp >= 0.60 and 4 or 1) then
+			local _, here = hb.axe_landing(ctx, hx, hy, dt, radius - 12, t)
+			if risk > here then return end
+		end
 		local creeps, major, boss = 0, 0, false
 		for _, u in ipairs(active) do
 			if dist(x, y, u.x + (u.vx or 0) * dt, u.y + (u.vy or 0) * dt) <= radius then
@@ -429,7 +439,7 @@ do
 			end
 		end
 		if boss or creeps + major >= 3 or (major > 0 and creeps >= 1) or (whet and creeps >= 2) then
-			return x, y, "creeps=" .. creeps .. " captains=" .. major
+			return x, y, "creeps=" .. creeps .. " captains=" .. major .. " left=" .. risk
 		end
 	end
 
