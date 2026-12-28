@@ -26,6 +26,10 @@ local M = {
 	is_ru = ru,
 	folds = {},
 	moved = {},
+	full = true,
+	want = {},
+	briefs = {},
+	brief_rows = {},
 }
 
 function M.group(page, name)
@@ -49,7 +53,73 @@ function M.moved_switch(from, to, id, default, icon)
 	return control
 end
 
+local function changed(row)
+	for i = 3, #row do if changed(row[i]) then return true end end
+	local w, default = row[1], row[2]
+	if default == nil then return false end
+	local ok, differs = pcall(function()
+		if type(default) ~= "function" then return w:Get() ~= default end
+		for _, id in ipairs(w:List()) do if w:Get(id) ~= default(id) then return true end end
+		return false
+	end)
+	return not ok or differs
+end
+
+local function draw(brief)
+	local any = M.full
+	for _, row in ipairs(brief) do
+		local on = M.want[row[1]] ~= false and (M.full or row.open)
+		any = any or on
+		if on ~= row.shown then
+			row.shown = on
+			pcall(row[1].Visible, row[1], on)
+		end
+	end
+	if brief.group and any ~= brief.shown then
+		brief.shown = any
+		pcall(brief.group.Visible, brief.group, any)
+	end
+end
+
+function M.show(w, on)
+	M.want[w] = on
+	local row = M.brief_rows[w]
+	if not row then
+		pcall(w.Visible, w, on)
+		return
+	end
+	row.open = row.open or on and changed(row)
+	draw(row.brief)
+end
+
+function M.brief(rows, group)
+	local brief = {group = group}
+	for _, row in ipairs(rows) do
+		if row[1] then
+			row.brief, row.open = brief, changed(row)
+			brief[#brief + 1], M.brief_rows[row[1]] = row, row
+		end
+	end
+	M.briefs[#M.briefs + 1] = brief
+	draw(brief)
+end
+
+function M.sync_brief()
+	M.full = M.all == nil or M.all:Get() == true
+	for _, brief in ipairs(M.briefs) do
+		for _, row in ipairs(brief) do row.open = changed(row) end
+		draw(brief)
+	end
+end
+
 function M.sync_folds()
+	if M.all and M.all:Get() ~= M.full then M.sync_brief() end
+	if not M.full then
+		for _, brief in ipairs(M.briefs) do
+			for _, row in ipairs(brief) do row.open = row.open or changed(row) end
+			draw(brief)
+		end
+	end
 	for _, s in ipairs(M.moved) do pcall(s) end
 	for _, f in ipairs(M.folds) do
 		local ok, v = pcall(f.pred or f.parent.Get, f.parent)
@@ -57,7 +127,7 @@ function M.sync_folds()
 		if on ~= f.shown then
 			f.shown = on
 			for _, c in ipairs(f.children) do
-				if c and c.Visible then pcall(c.Visible, c, on) end
+				if c then M.show(c, on) end
 			end
 		end
 	end
@@ -70,6 +140,15 @@ function M.reveal(parent, children, pred)
 end
 
 pcall(function() M.start = M.group(M.main, "Quick start") end)
+pcall(function()
+	local all = M.start:Find("Show All Settings") or M.start:Switch("Show All Settings", false, "\u{f1de}")
+	all:ForceLocalization(ru and "Все настройки" or "All settings")
+	all:ToolTip(__tipwrap(ru and "Показывает редкие и тонкие настройки на всех страницах. Скрытые настройки продолжают работать со своими значениями. Изменённые вами видны всегда."
+		or "Shows rare and fine-tuning settings on every page. Hidden settings keep working with their values. The ones you changed are always visible."))
+	all:SetCallback(M.sync_brief)
+	M.all = all
+end)
+M.sync_brief()
 
 return M
 end

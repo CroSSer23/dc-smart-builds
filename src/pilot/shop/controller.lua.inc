@@ -170,7 +170,7 @@ do
 	do
 		local function sync_lives_vis()
 			local show_boss = not (ui.max_lives and ui.max_lives:Get() == true)
-			if ui.boss_lives and ui.boss_lives.Visible then pcall(ui.boss_lives.Visible, ui.boss_lives, show_boss) end
+			PAGES.show(ui.boss_lives, show_boss)
 		end
 		ui.max_lives:SetCallback(sync_lives_vis)
 		sync_lives_vis()
@@ -245,6 +245,11 @@ do
 	ui.custom_guide:ToolTip(__tipwrap(S.guide_custom_tip))
 	PAGES.reveal(ui.shop_mode, {ui.next_boss}, function(w) return w:Get() >= 2 end)
 	PAGES.reveal(ui.shop_mode, {ui.survivability}, function(w) return w:Get() ~= 3 end)
+	PAGES.brief({
+		{ui.refresh_stats}, {ui.custom_guide, false}, {ui.mobility, false}, {ui.souvenir_focus, false}, {ui.survivability, false},
+		{ui.bp_src, 0}, {ui.adaptive, false}, {ui.item_rules, true, {ui.kunkka_sabre, false}}, {ui.next_boss, 0},
+		{ui.auto_pin, true}, {ui.manual_pin, true}, {ui.cleanse, true}, {ui.protect, true}, {ui.sell_weak, true}, {ui.build_history, false},
+	})
 
 	local dbg_menu = PAGES.group(PAGES.shop, "Shop Debug")
 	dbg_menu:ForceLocalization(language_code == "ru" and "Отладка" or "Debug")
@@ -260,6 +265,7 @@ do
 		ui.local_cheats:ForceLocalization(ru and "Читы для локального теста" or "Local test cheats")
 		ui.local_cheats:ToolTip(__tipwrap(ru and "sv_cheats, god mode, host_timescale 3. Только в своём лобби. Выключение возвращает timescale 1" or "sv_cheats, god mode, host_timescale 3. Own lobby only. Off restores timescale 1"))
 	end
+	PAGES.brief({{ui.profile, false}, {ui.plan_panel, false}, {ui.local_cheats, false}}, dbg_menu)
 end
 
 local font = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600)

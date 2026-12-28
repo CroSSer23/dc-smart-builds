@@ -280,6 +280,14 @@ do
 	PAGES.reveal(ui.native_games, {ui.uni_unstick}, function(w) return w:Get() ~= true end)
 	PAGES.reveal(ui.auto_dc_end, {ui.auto_dc_delay})
 	PAGES.reveal(ui.auto_leave, {ui.leave_dc_wait}, function(w) return w:Get() ~= 0 end)
+	PAGES.brief({
+		{ui.lock_camera, true}, {ui.show_round, true}, {ui.show_timer, true}, {ui.level, true}, {ui.party_roles, true},
+		{ui.uni_unstick, true}, {ui.spotlight, true}, {ui.boss_coins, true}, {ui.save_coffins, true},
+		{ui.auto_dc_delay, 3}, {ui.safe_leave, true}, {ui.auto_reconnect, true}, {ui.leave_dc_wait, 240}, {ui.leave_abandon, true},
+		{ui.surrender, false, {ui.surrender_time, 300}},
+		{ui.yield_manual, true}, {ui.manual_dodge, false}, {ui.manual_saves, false}, {ui.dodge_yield, 550}, {ui.debug, false},
+	})
+	PAGES.brief({{ui.route, false}}, pilot_g)
 end
 
 local font = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600)

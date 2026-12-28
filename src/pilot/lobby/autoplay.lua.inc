@@ -178,6 +178,7 @@ ui.unlock:ForceLocalization(S.unlock)
 ui.unlock:ToolTip(__tipwrap(S.unlock_tip))
 ui.apply_now = upgrade_group:Find("Apply Now") or upgrade_group:Button("Apply Now", function() end)
 ui.apply_now:ForceLocalization(S.apply_now)
+PAGES.brief({{ui.farm, false}, {ui.build, 0}, {ui.buy_points, false}, {ui.apply_now}})
 
 local warn_shown
 local function sync_priority()

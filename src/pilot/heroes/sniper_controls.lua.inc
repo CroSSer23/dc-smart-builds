@@ -42,6 +42,7 @@ do
 	ui.finish:ToolTip(__tipwrap(S.finish_tip))
 	ui.finish:Set("sniper", saved:Get())
 	ui.finish:SetCallback(function() saved:Set(ui.finish:Get("sniper")) end)
+	PAGES.brief({{ui.finish, function(key) return key == "sniper" end}}, captains)
 end
 
 local TAG = "dc_sniper"

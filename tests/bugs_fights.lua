@@ -594,7 +594,7 @@ check("Sniper's saved captain switch moves into the list and stays in step", fun
 		function finish.SetCallback(w, cb) w.cb = cb end
 		groups.Sniper = {Find = function() end, Switch = function() return saved end, Visible = function(_, v) shown.group = v end}
 		groups.Captains = {ForceLocalization = function() end, Find = function() return finish end}
-		assert(load("do\n" .. cut(first, last), "menu", "t", setmetatable({PAGES = {group = function(_, name) return groups[name] end}, ui = {}, S = {finish_tip = ""}, __tipwrap = function(v) return v end}, {__index = _G})))()
+		assert(load("do\n" .. cut(first, last), "menu", "t", setmetatable({PAGES = {group = function(_, name) return groups[name] end, brief = function() end}, ui = {}, S = {finish_tip = ""}, __tipwrap = function(v) return v end}, {__index = _G})))()
 		assert(#finish.ids == 5 and finish:Get("mirana") and not finish:Get("axe"), "an older list lost its heroes")
 		assert(finish:Get("sniper") == on, "saved choice lost")
 		assert(shown.switch == false and shown.group == false, "the old switch is still shown")

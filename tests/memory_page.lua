@@ -603,6 +603,9 @@ local TUCKED = {pt_abuse = {"Power Treads Abuse", "Use Items", true}, ally_wind 
 check("fight page is short, rare switches live in the gears", function()
 	local s = world({memory = sample()})
 	local tasks = s.groups[s.P.fight .. "/What It Does"]
+	eq(shown(tasks), "Fight, Combat Style, Use Items")
+	s.P.all:Set(true)
+	s.P.sync_folds()
 	eq(shown(tasks), "Fight, Combat Style, Use Items, Level Spells, Party Roles")
 	for key, t in pairs(TUCKED) do
 		local w = s.P.bot_ui[key]
@@ -644,6 +647,8 @@ check("shop page shows a setting only where it works", function()
 	eq(ui.kunkka_sabre, ui.item_rules.gear.items["Kunkka Echo Sabre"], "hero rule is not in the gear")
 	local head = "\tPAGES.reveal(ui.shop_mode, {ui.next_boss}"
 	s.run(region(head, head, "\n\n\tlocal dbg_menu"), {PAGES = s.P, ui = ui})
+	eq(ui.survivability.visible, false, "rare setting shown in the short menu")
+	s.P.all:Set(true)
 	for mode, want in pairs({[0] = "false true", [1] = "false true", [2] = "true true", [3] = "true false", [5] = "true true"}) do
 		ui.shop_mode.v = mode
 		s.P.sync_folds()

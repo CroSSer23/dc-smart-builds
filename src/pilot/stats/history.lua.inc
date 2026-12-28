@@ -21,6 +21,7 @@ local cfg_label = group:Find("Config Name") or group:Input("Config Name", "")
 cfg_label:ForceLocalization(ru and "Название конфига" or "Config name")
 cfg_label:ToolTip(__tipwrap(ru and "Необязательно. Сохраняется вместе с конфигом Umbrella и попадает в отчёты, чтобы было видно, с каким конфигом играли."
 	or "Optional. Saved with the Umbrella config and sent with reports, so results can be compared by config."))
+menu.brief({{enabled, true}, {journal, true}, {cfg_label, ""}})
 local cfg_lines, cfg_text, cfg_parts = {}, nil, {}
 local CFG_PRIVATE = {"Telegram", "Party", "Bug Report", "TG Key", "Server URL", "Config Name", "Token", "Note"}
 local function cfg_private(key, val)

@@ -104,7 +104,7 @@ check("combo spell list stays hidden while it is empty", function()
 	end}
 	local spells = {}
 	local ui = {}
-	local env = {ui = ui, menu = menu, S = {}, __tipwrap = tostring, CONFIG = "c",
+	local env = {ui = ui, menu = menu, S = {}, __tipwrap = tostring, CONFIG = "c", PAGES = {show = function(w, on) w:Visible(on) end},
 		NPC = {GetUnitName = function() return "npc_dota_hero_axe" end}, Ability = {GetName = function(a) return a end},
 		Config = {ReadInt = function() return 1 end},
 		fight = {hero_spells = function() return spells end, spell_setting = function(n) return n, 1 end, spell_icon_path = function(n) return n end}}

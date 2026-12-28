@@ -97,6 +97,7 @@ local erase = button(lessons, "Forget All", "\u{f2ed}", ERASE,
 	tr("Удаляет уроки всех героев и всю статистику на этой странице. Файл журнала забегов не удаляется.",
 		"Deletes lessons of all heroes and all statistics on this page. The run journal file is not deleted."),
 	function() confirm("all", "all", function() memory.reset_all() end) end)
+P.brief({{forget}, {erase}})
 
 local CAUSES = {"crowd", "exit", "boss", "blocked", "combat", "unknown"}
 local CAUSE = tr({crowd = "окружение", exit = "у выхода", boss = "босс", blocked = "застревание", combat = "обычный бой", unknown = "неизвестно"},

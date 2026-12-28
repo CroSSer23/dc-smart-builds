@@ -35,6 +35,7 @@ ui.roshan:ForceLocalization(S.roshan)
 ui.roshan:ToolTip(__tipwrap(S.roshan_tip))
 ui.objectives = visuals_group:Find("Objective Labels") or visuals_group:Switch("Objective Labels", true, "\u{f024}")
 ui.objectives:ForceLocalization(S.objectives)
+PAGES.brief({{ui.roshan, true}, {ui.objectives, true}}, visuals_group)
 
 ui.font = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, 600)
 

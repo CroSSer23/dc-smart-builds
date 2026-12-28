@@ -135,7 +135,7 @@ local function boot(w)
 		w.decoded = w.decoded + 1
 		return decode(s)
 	end}
-	local modules = {["assets.dc_menu"] = {main = "Main", service = "Service", group = function() return group end},
+	local modules = {["assets.dc_menu"] = {main = "Main", service = "Service", group = function() return group end, brief = function() end},
 		["assets.dc_shared"] = shared, ["assets.dc_stats"] = stats, ["assets.JSON"] = codec}
 	local function open(path, mode)
 		w.opened = w.opened + 1

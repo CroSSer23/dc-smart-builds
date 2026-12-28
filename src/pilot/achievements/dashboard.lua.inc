@@ -104,6 +104,7 @@ ui.dump:ForceLocalization(S.dump)
 ui.dump:ToolTip(__tipwrap(S.dump_tip))
 ui.import_legacy = ach_group:Find("Import Old Achievement Cache") or ach_group:Button("Import Old Achievement Cache", function() end)
 ui.import_legacy:ToolTip(__tipwrap(S.import_tip))
+PAGES.brief({{ui.dump}, {ui.import_legacy}})
 local labelled_account, import_result
 
 local function sync_modes()

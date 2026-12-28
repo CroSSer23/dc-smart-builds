@@ -57,7 +57,7 @@ ui.beats:ForceLocalization(S.beats)
 ui.abilities = menu:Find("Combo Abilities") or menu:MultiSelect("Combo Abilities", {}, true)
 ui.abilities:ForceLocalization(S.abilities)
 ui.abilities:ToolTip(__tipwrap(S.abilities_tip))
-ui.abilities:Visible(#ui.abilities:List() > 0)
+PAGES.show(ui.abilities, #ui.abilities:List() > 0)
 
 local item_list = {}
 for _, name in ipairs(fight.COMBO_ITEMS) do
@@ -71,6 +71,7 @@ do
 end
 ui.items:ForceLocalization(S.items)
 ui.items:ToolTip(__tipwrap(S.items_tip))
+PAGES.brief({{ui.beats, false}, {ui.abilities, function() return true end}, {ui.items, function(name) return fight.ITEMS[name] ~= nil and not fight.ITEMS[name].dodge end}})
 
 local shown = ""
 
@@ -92,7 +93,7 @@ local function refresh_abilities(hero)
 	local list = {}
 	for _, name in ipairs(names) do list[#list + 1] = {name, fight.spell_icon_path(name), spell_allowed(name)} end
 	ui.abilities:Update(list, true)
-	ui.abilities:Visible(#list > 0)
+	PAGES.show(ui.abilities, #list > 0)
 end
 
 ui.abilities:SetCallback(function(this)

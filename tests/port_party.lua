@@ -30,7 +30,7 @@ local function write(_, k, v) storage[k] = v end
 local payload, steam_id = nil, "76561197960265729"
 local modules = {
 	["assets.dc_shared"] = shared,
-	["assets.dc_menu"] = {group = widget, find = noop, reveal = noop},
+	["assets.dc_menu"] = {group = widget, find = noop, reveal = noop, brief = noop},
 	["assets.JSON"] = {
 		encode = function(_, p) payload = p return "payload" end,
 		decode = function() return response end

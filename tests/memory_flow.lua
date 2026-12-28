@@ -66,7 +66,7 @@ local function world(files, cfg, store)
 	local function make(_, id, v) return widget(id, v) end
 	local group = {Find = function(_, id) return w.items[id] end, Switch = make, Input = make, Bind = make, Label = function(_, id) return widget(id) end,
 		Button = function(_, id) return widget(id) end, Combo = function(_, id, _, v) return widget(id, v) end, ForceLocalization = noop}
-	local menu = {main = "Autoplay", service = "Leave & Service", memory = "Memory & Stats", is_ru = false, group = function() return group end,
+	local menu = {main = "Autoplay", service = "Leave & Service", memory = "Memory & Stats", is_ru = false, group = function() return group end, brief = function() end,
 		bot_ui = {enable = widget("Enable", true), fight_style = widget("Combat Style", 0)}, shop_ui = {}}
 	local codec = {}
 	function codec.encode(_, v)

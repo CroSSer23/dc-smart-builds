@@ -45,6 +45,7 @@ ui.golem:ToolTip(__tipwrap(S.golem_tip))
 ui.dodge = menu:Find("Golem dodge") or menu:Switch("Golem dodge", true)
 ui.dodge:ForceLocalization(S.dodge)
 ui.dodge:ToolTip(__tipwrap(S.dodge_tip))
+PAGES.brief({{ui.enable, true}, {ui.focus, 0}, {ui.golem, true}, {ui.dodge, true}}, menu)
 fight.summon_ui = ui
 
 return minions

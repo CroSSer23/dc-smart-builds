@@ -121,7 +121,7 @@ local function group()
 		Button = function() return widget() end,
 	}
 end
-local menu = {main = "Main", service = "Service", group = function() return group() end}
+local menu = {main = "Main", service = "Service", group = function() return group() end, brief = function() end}
 
 local DIR = "C:\\cheat"
 local RUNS = DIR .. "\\dc_pilot_runs.jsonl"
