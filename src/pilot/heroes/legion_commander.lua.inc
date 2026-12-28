@@ -142,7 +142,9 @@ function hb.legion_rescue(hero, ctx, allow_fn, frontline, barrier_cost)
 	local team = Entity.GetTeamNum(hero)
 	local units = ctx.units
 	local pyre = fight.has_relic(hero, "pyrebrand") and not ctx.exit_rush and not ctx.dodge_pending
-	local best, score, urgent
+	local best, score, urgent, struck
+	local drops = {}
+	for _, a in ipairs(units and hb.support_rows(hero, ctx) or {}) do drops[a.unit] = a.drop end
 	local function consider(mate)
 		if not Entities.Contains(mate) or not Entity.IsAlive(mate) or Entity.IsDormant(mate) or Entity.GetTeamNum(mate) ~= team
 			or NPC.IsIllusion(mate) or fight.is_double(mate) or NPC.HasState(mate, OUT_OF_GAME) then return end
@@ -162,13 +164,15 @@ function hb.legion_rescue(hero, ctx, allow_fn, frontline, barrier_cost)
 			end
 		end
 		local early = frontline and mate == hero and hp > 0.65 and hp <= 0.82 and fight.can_heal(hero)
+		local drop = drops[mate] or 0
+		local hit = mate ~= hero and drop >= 0.04 and hp <= 0.86 and (ctx.mana or 1) >= 0.28 and fight.can_heal(mate)
 		if cc == 0 and hp > 0.65 then
-			if not early and (burn == 0 or (ctx.mana or 1) < 0.28) then return end
+			if not early and not hit and (burn == 0 or (ctx.mana or 1) < 0.28) then return end
 			if barrier_cost and fight.order_mana(hero, ctx) < barrier_cost + (Ability.GetManaCost(pta) or 0) then return end
 		end
-		local rank = cc * 2 + (hp <= 0.25 and 3 or 0) + 1 - hp + math.min(pressure, 3) * 0.04
-		if hp > 0.65 and cc == 0 then rank = early and 0.30 or 0.28 * burn / (burn + 80) end
-		if not best or rank > score then best, score, urgent = mate, rank, cc > 0 or hp <= 0.25 end
+		local rank = cc * 2 + (hp <= 0.25 and 3 or 0) + 1 - hp + math.min(pressure, 3) * 0.04 + math.min(0.5, drop * 2)
+		if hp > 0.65 and cc == 0 and not hit then rank = early and 0.30 or 0.28 * burn / (burn + 80) end
+		if not best or rank > score then best, score, urgent, struck = mate, rank, cc > 0 or hp <= 0.25, drop end
 	end
 	consider(hero)
 	for _, mate in ipairs(fight.heroes()) do
@@ -176,6 +180,7 @@ function hb.legion_rescue(hero, ctx, allow_fn, frontline, barrier_cost)
 	end
 	if not best or (not urgent and ctx.max_cast_point and (Ability.GetCastPoint(pta, false) or 0) > ctx.max_cast_point) then return false end
 	if best == hero and frontline and not urgent and ctx.hp > 0.65 then ctx.aim_log = " press=frontline" end
+	if best ~= hero and struck > 0 then ctx.aim_log = string.format(" press=ally hit=%.2f", struck) end
 	local beh = hb.ab_beh(pta)
 	if has(beh, B_POINT) and not has(beh, B_UNIT) then
 		local x, y = origin(best)
@@ -264,6 +269,13 @@ function hb.lc_arena_plan(hero, ctx, ult, t, delay)
 	end
 	if #group < 4 or near < 3 then return nil end
 	local picked
+	local mates = {}
+	local horn = fight.has_relic(hero, "commanders_warhorn")
+	if horn then
+		for _, a in ipairs(hb.support_rows(hero, ctx)) do
+			if a.unit ~= hero then mates[#mates + 1] = a end
+		end
+	end
 	local function worth_casting(x, y, hits)
 		if hits < 4 then return false end
 		local n, close, gain, leaders = 0, 0, 0, 0
@@ -277,8 +289,10 @@ function hb.lc_arena_plan(hero, ctx, ult, t, delay)
 		if n < 4 or close < 3 then return false end
 		if opening and (n < 8 or close < 5) then return false end
 		if not ending and (gain < cap or (leaders == 0 and n < 6)) then return false end
-		picked = {x = x, y = y, r = r, duration = duration, count = n, close = close, gain = gain, cap = cap}
-		return true
+		local rank = horn and gain + n * 0.01 + hb.enemies_in(mates, x, y, inner) * 0.15 - dist(hx, hy, x, y) * 0.00001
+		if horn and picked and rank <= picked.rank then return false end
+		picked = {x = x, y = y, r = r, duration = duration, count = n, close = close, gain = gain, cap = cap, rank = rank}
+		return not horn
 	end
 	fight.best_circle(hx, hy, group, inner, reach, 0, nil, false, nil, worth_casting)
 	return picked
