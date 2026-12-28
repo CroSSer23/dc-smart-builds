@@ -42,11 +42,11 @@ local function world(o)
 		__require = function(n) return n == "assets.dc_shared" and shared or {is_ru = true, service = "svc", group = function() return group end} end,
 		__tipwrap = tostring,
 		os = {clock = function() return W.t end, time = function() return 1790000000 + math.floor(W.t) end,
-			remove = function(p) W.files[p] = nil return true end, rename = function(a, b) W.files[b], W.files[a] = W.files[a], nil return true end},
+			remove = function(p) W.files[p] = nil return true end, rename = function(a, b) if (o.locked and a == PATH .. ".tmp") or (o.windows and W.files[b]) then return nil end W.files[b], W.files[a] = W.files[a], nil return true end},
 		io = {open = function(p, mode)
 			if mode == "wb" then
-				if o.readonly then return nil end
-				return {write = function(self, s) W.files[p] = s return self end, close = function() return true end}
+				if o.readonly or o.locked and p == PATH then return nil end
+				return {write = function(self, s) W.files[p] = o.corrupt and p == PATH .. ".tmp" and ("!" .. s:sub(2)) or s return self end, close = function() return true end}
 			end
 			local body, at = W.files[p], 0
 			if not body then return nil end
@@ -120,6 +120,26 @@ check("new weights arrive by themselves and are used without a reload", function
 		assert(not have or W.files[PATH .. ".backup"] == OLD, "no copy of the old weights")
 		W.tick(20)
 		assert(#W.drawn == 0, "the card never goes away")
+	end
+end)
+
+check("the update button names the date of the installed weights", function()
+	local W = world({have = OLD, server = OLD})
+	W.tick(6)
+	assert(W.button.text:find("веса от 27.12", 1, true), W.button.text)
+	W = world({server = OLD, readonly = true})
+	W.tick(6)
+	assert(not W.button.text:find("веса от", 1, true), W.button.text)
+end)
+
+check("a failed replacement leaves the installed file intact", function()
+	local ok = world({have = OLD, server = NEW, windows = true})
+	ok.tick(6)
+	assert(ok.files[PATH] == NEW and ok.files[PATH .. ".backup"] == OLD)
+	for _, flag in ipairs({"locked", "corrupt"}) do
+		local W = world({have = OLD, server = NEW, [flag] = true})
+		W.tick(6)
+		assert(W.files[PATH] == OLD and not W.brain, flag)
 	end
 end)
 

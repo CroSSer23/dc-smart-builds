@@ -13,14 +13,14 @@ local PART, PART_TRIES, STALE_RETRY = 262144, 5, 20
 
 local RU = PAGES.is_ru
 local S = RU and {
-	group = "Обновления", auto = "Обновлять автоматически", auto_tip = "Проверяет сервер при запуске и раз в час, сам скачивает новый скрипт и веса модели. Вне матча сразу перезагружает скрипты. Выключено: только показывает уведомление, что вышло обновление.",
-	idle = "Проверить обновления", checking = "Проверяю...", latest = "Последняя версия %s", available = "Обновить до %s",
+	group = "Обновления", auto = "Обновлять скрипт и веса модели", auto_tip = "Проверяет сервер при запуске и раз в час, сам скачивает новый скрипт и веса модели. Вне матча сразу перезагружает скрипты. Выключено: только показывает уведомление, что вышло обновление.",
+	idle = "Проверить обновления", checking = "Проверяю...", latest = "Последняя версия %s", w_date = ", веса от %s.%s", available = "Обновить до %s",
 	loading = "Скачиваю %s...", loading_pct = "Скачиваю %s: %d%%", done = "Обновлено до %s, перезагрузить", err_net = "Сервер не ответил, повторить", err_file = "Файл битый, повторить",
 	err_write = "Не могу записать файл", err_path = "Не нашёл файл скрипта",
 	w_available = "Скачать новые веса", w_loading = "Скачиваю веса", w_loading_pct = "Скачиваю веса: %d%%", w_done = "Веса обновлены",
 } or {
-	group = "Updates", auto = "Update automatically", auto_tip = "Checks the server on start and every hour, downloads the new script and model weights. Outside a match it reloads scripts right away. Off: only shows a notice that an update is out.",
-	idle = "Check for updates", checking = "Checking...", latest = "Latest version %s", available = "Update to %s",
+	group = "Updates", auto = "Update script and model weights", auto_tip = "Checks the server on start and every hour, downloads the new script and model weights. Outside a match it reloads scripts right away. Off: only shows a notice that an update is out.",
+	idle = "Check for updates", checking = "Checking...", latest = "Latest version %s", w_date = ", weights from %s.%s", available = "Update to %s",
 	loading = "Downloading %s...", loading_pct = "Downloading %s: %d%%", done = "Updated to %s, reload", err_net = "Server did not answer, retry", err_file = "File came broken, retry",
 	err_write = "Cannot write the file", err_path = "Script file not found",
 	w_available = "Download new weights", w_loading = "Downloading weights", w_loading_pct = "Downloading weights: %d%%", w_done = "Weights updated",
@@ -95,7 +95,7 @@ local function save(path, body)
 	local closed = f:close()
 	if written == nil or not closed then return false end
 	local back = read(path)
-	return back ~= nil and #back == #body
+	return back == body
 end
 
 local function get(o, file, done, timeout)
@@ -181,15 +181,22 @@ local function replace(path, body)
 	if old and not save(path .. ".backup", old) then return "backup" end
 	local tmp = path .. ".tmp"
 	if not save(tmp, body) then return "tmp" end
-	pcall(os.remove, path)
-	local okr, moved = pcall(os.rename, tmp, path)
-	if not okr or not moved then
-		if not save(path, body) then
-			if old then save(path, old) end
-			return "file"
-		end
-		pcall(os.remove, tmp)
+	local function move(a, b)
+		local ok, moved = pcall(os.rename, a, b)
+		return ok and moved
 	end
+	if move(tmp, path) then return end
+	local prior = path .. ".rollback"
+	if not old or not move(path, prior) then
+		pcall(os.remove, tmp)
+		return "file"
+	end
+	if not move(tmp, path) then
+		if not move(prior, path) and not save(path, old) then return "rollback" end
+		pcall(os.remove, tmp)
+		return "file"
+	end
+	pcall(os.remove, prior)
 end
 
 local function write(want, path, body)
@@ -284,6 +291,13 @@ local function weights_here(path, version)
 	local tail = f:read(8) or ""
 	f:close()
 	return have == version and tail:find("\nend%s*$") and tonumber(stamp) or 0
+end
+
+local function weights_date()
+	if not shared.brain_file then return "" end
+	local path, version = shared.brain_file()
+	local month, day = tostring(weights_here(path, version)):match("^%d%d%d%d(%d%d)(%d%d)")
+	return day and string.format(S.w_date, day, month) or ""
 end
 
 local weights_check
@@ -445,7 +459,7 @@ function upd.OnFrame()
 		elseif st.st == "error" then text = S[st.err or "err_net"]
 		elseif st.st == "idle" then text = S.idle
 		elseif st.st == "checking" then text = S.checking
-		elseif st.st == "latest" then text = string.format(S.latest, DC_VERSION)
+		elseif st.st == "latest" then text = string.format(S.latest, DC_VERSION) .. weights_date()
 		elseif st.st == "loading" and st.pct then text = string.format(S.loading_pct, tostring(st.latest), st.pct)
 		else text = string.format(S[st.st], tostring(st.latest)) end
 		pcall(upd.ui_btn.ForceLocalization, upd.ui_btn, text)
