@@ -262,11 +262,12 @@ function ext.airlock_hud(raw)
 	return false
 end
 
-function plates.travel_time(hero, from, to)
+function plates.travel_time(hero, from, to, plain)
 	if not to then return math.huge end
 	local ok, length = plates.path_ok(from, to)
 	local speed = math.max(100, NPC.GetMoveSpeed(hero) or 300)
 	if not ok then return 1.6 * (to - from):Length2D() / speed end
+	if plain then return math.max(length, (to - from):Length2D()) / speed end
 	return math.max(1.2 * length, 1.35 * (to - from):Length2D()) / speed
 end
 

@@ -330,7 +330,7 @@ check("door mobility runs during the Roshan chase and after a push ban", functio
 	env.t_now = 10.2
 	fn()
 	assert(#boosts == 1, "negative: mobility retried inside its throttle")
-	local db = between("function plates.door_boost(", "function plates.exit_farm(")
+	local db = between("function plates.door_boost(", "local function stage_step(")
 	assert(db:find("plates.door_through_pt(hero, goal, run.exit_route and run.exit_route.step or 0)", 1, true), "door boost ignores the route step")
 end)
 

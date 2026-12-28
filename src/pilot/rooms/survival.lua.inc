@@ -99,7 +99,7 @@
 				end
 			end
 			if run._is_sb and ui.fight:Get() and eff_d > 600 and not carrying_crystal(hero)
-				and ((not free_wave and (flood or left <= travel + buf + 4)) or (in_danger and (hp_now < 0.38 or overwhelmed)))
+				and ((not free_wave and (flood or left <= travel + buf + 4)) or (in_danger and not (calm and free_wave) and (hp_now < 0.38 or overwhelmed)))
 				and (cw >= 3 or (cw > 0 and hp_now < 0.48))
 				and plates.sb_exit_cover(hero, pos, bend or hold, t_fl) then
 				set_task("to_exit")

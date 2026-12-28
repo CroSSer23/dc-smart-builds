@@ -123,9 +123,12 @@ local function stage_step(hero)
 		local boss_just_died = (not roshan_live) and is_boss_room_now
 			and (ui.boss_coins and ui.boss_coins:Get())
 		if boss_just_died and not run.boss_killed_at then run.boss_killed_at = t_now end
-		local greedy = run.greedy_until ~= 0 and ui.fight:Get() and ui.fight_style and ui.fight_style:Get() == 2
+		local greedy = run.greedy_until ~= 0 and ui.fight:Get() and (ui.fight_style and ui.fight_style:Get() == 2 and "bold"
+			or open and not run.in_vestibule and ui.exit_farm:Get() and "careful")
+		if not greedy and run.greedy_until ~= 0 then run.greedy_until = nil end
+		local bold = greedy == "bold"
 		local exit_time = (greedy or boss_just_died) and plates.travel_time(hero, pos, exit_goal) or math.huge
-		local g_left = fleft and fleft > 0 and hp_frac(hero) < 0.6 and fleft or nil
+		local g_left = fleft and fleft > 0 and (not bold or hp_frac(hero) < 0.6) and fleft or nil
 		if boss_just_died and not run.backstage_since and run.objectives.GetBackstage ~= true
 			and (exit_goal - pos):Length2D() > 420 and finale_phase ~= 3 and (t_now - (run.boss_killed_at or t_now)) < 10 and hp_frac(hero) > 0.25 then
 			local sweep_r = (fleft == nil or fleft > 14) and 3000 or 1400
@@ -151,14 +154,15 @@ local function stage_step(hero)
 			log("sideshow done -> exit")
 		end
 		local g_rs = roshan_live and math.max(450, NPC.GetMoveSpeed(roshan) or 0)
-		local g_margin = g_rs and fight.dist(roshan_pos.x, roshan_pos.y, exit_goal.x, exit_goal.y) / g_rs - exit_time or math.huge
+		local g_eta = greedy and g_rs and fight.dist(roshan_pos.x, roshan_pos.y, exit_goal.x, exit_goal.y) / g_rs or math.huge
+		local g_margin = g_eta < math.huge and g_eta - plates.travel_time(hero, pos, exit_goal, true) or math.huge
 		local g_out = greedy and run.greedy_until and run.greedy_out
 		if g_out and roshan_live then g_out.rosh, g_out.seen_at = true, t_now end
 		if g_out and g_out.away then
 			if run.in_vestibule or (run.exit_route and (run.exit_route.phase or "approach") ~= "approach") then
 				run.greedy_until = 0
 			elseif g_out.n < 4 and t_now - g_out.at >= 3 and hp_frac(hero) >= 0.6
-				and ((not roshan_live and not g_out.rosh) or (roshan_live and (roshan_dist or 0) >= 2700 and g_margin >= 6)) then
+				and ((not roshan_live and not g_out.rosh) or (roshan_live and (roshan_dist or 0) >= 2700 and g_eta - exit_time >= 8)) then
 				g_out.away = nil
 				run.backstage_since, run.exit_route, run.last_move, run.greedy_hp, run.greedy_hold, run.greedy_seen = nil, nil, nil, nil, nil, t_now
 				log("greedy: back to the fight", string.format("roshan %.0f", roshan_live and roshan_dist or -1))
@@ -172,10 +176,12 @@ local function stage_step(hero)
 			local g_ed = (exit_goal - pos):Length2D()
 			local g_why, g_stay = nil, nil
 			local g_seen = run.greedy_out.rosh
-			local g_crowd = g_hp < 0.6 or g_margin < 6
+			local g_fit = bold and g_hp >= 0.6
+			local g_lead = bold and 0 or 1.25 * (shared.memory_level and shared.memory_level("exit") or 0)
+			local g_crowd = not g_fit or (g_hp < 0.8 and g_eta - exit_time or g_margin) < 6
 			local g_ms = math.max(100, NPC.GetMoveSpeed(hero) or 300)
 			local g_team, g_near = ally_anchor(hero, pos.x, pos.y)
-			local g_with_team = g_team and fight.dist(pos.x, pos.y, g_team.x, g_team.y) < 1200 and (g_near or math.huge) < 1200 and g_hp > 0.55
+			local g_with_team = bold and g_team and fight.dist(pos.x, pos.y, g_team.x, g_team.y) < 1200 and (g_near or math.huge) < 1200 and g_hp > 0.55
 			local function g_worth(u, d)
 				local back = fight.dist(u.x, u.y, exit_goal.x, exit_goal.y)
 				if g_left then return d <= 700 or back <= math.min(3000, (g_left - exit_time - 6) * 120) end
@@ -185,19 +191,20 @@ local function stage_step(hero)
 			end
 			if t_now >= run.greedy_until then
 				g_why = "time cap"
-			elseif g_hp < 0.40 then
+			elseif g_hp < (bold and 0.40 or 0.6) then
 				g_why, g_stay = "low hp", true
 			elseif g_gh and t_now - g_gh.t < 2 and g_hp < 0.6 and g_gh.hp - g_hp > 0.12 then
 				g_why, g_stay = "taking damage", true
-			elseif roshan_live and ((roshan_dist or math.huge) < 2200 or g_margin < 4) then
+			elseif roshan_live and ((roshan_dist or math.huge) < 2200 or g_margin < 3.5
+				or (not bold or g_hp < 0.8) and g_eta - exit_time < 4 + g_lead) then
 				g_why, g_stay = "roshan near", true
-			elseif g_left and g_left <= exit_time + 8 then
+			elseif g_left and g_left <= exit_time + 8 + g_lead then
 				g_why, g_stay = "phase timer", true
 			elseif not g_left and not roshan_live and g_seen and t_now - (run.greedy_out.seen_at or 0) > 3 and g_ed > 3200 then
 				g_why, g_stay = "far from exit", true
 			end
 			if not g_gh or t_now - g_gh.t > 1.5 then run.greedy_hp = {t = t_now, hp = g_hp} end
-			local g_pack, g_far, g_fd = {}, nil, g_seen and 3000 or 9000
+			local g_pack, g_far, g_fd = {}, nil, (g_seen or not bold) and 3000 or 9000
 			if not g_why then
 				local g_all = fight.enemies(hero, pos, g_fd)
 				size_up(g_all, hero)
@@ -218,10 +225,10 @@ local function stage_step(hero)
 						if d <= 1400 then g_pack[#g_pack + 1] = u else g_far, g_fd = u, d end
 					end
 				end
-				if not g_why and g_crowd and g_close >= (NPC.IsRanged(hero) and 2 or 3) * (g_hp >= 0.6 and (g_with_team or not NPC.IsRanged(hero)) and 2 or 1) then g_why, g_stay = "surrounded", true end
+				if not g_why and g_crowd and g_close >= (NPC.IsRanged(hero) and 2 or 3) * (g_fit and (g_with_team or not NPC.IsRanged(hero)) and 2 or 1) then g_why, g_stay = "surrounded", true end
 				if #g_pack > 0 or g_far then run.greedy_seen = t_now end
-				if not g_why and t_now - (run.greedy_seen or t_now) > (g_left and 30 or #g_reach > 0 and 12 or 4) then g_why = "no mobs" end
-				if g_crowd and not g_with_team and crowd_weight(hero, g_all, 700) > engage_limit(hero, g_hp) * (g_hp >= 0.6 and 2.25 or 1.25) then g_why, g_stay = "heavy pack", true end
+				if not g_why and t_now - (run.greedy_seen or t_now) > (bold and (g_left and 30 or #g_reach > 0 and 12) or 4) then g_why = "no mobs" end
+				if g_crowd and not g_with_team and crowd_weight(hero, g_all, 700) > engage_limit(hero, g_hp) * (g_fit and 2.25 or 1.25) then g_why, g_stay = "heavy pack", true end
 			end
 			if not g_why then
 				if #g_pack > 0 then
@@ -258,13 +265,14 @@ local function stage_step(hero)
 				return true
 			end
 			run.greedy_logged, run.greedy_hp, run.greedy_hold, run.greedy_seen = nil, nil, nil, nil
-			if g_stay then
+			if g_stay and bold then
 				local o = run.greedy_out or {n = 0}
 				run.greedy_out, o.away, o.at, o.n = o, true, t_now, o.n + 1
 			else
 				run.greedy_until = 0
 			end
-			log("greedy: done (" .. g_why .. "), " .. (g_stay and "to the gate" or "entering exit"))
+			log("greedy: done (" .. g_why .. "), " .. (g_stay and bold and "to the gate" or "entering exit"),
+				g_rs and string.format("roshan %.0f speed %.0f margin %.1f", roshan_dist or -1, NPC.GetMoveSpeed(roshan) or 0, g_margin) or "")
 		end
 		if not run.backstage_since and open then
 			run.backstage_since = t_now

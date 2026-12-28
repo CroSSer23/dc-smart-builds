@@ -28,9 +28,9 @@ V.__sub = function(a, b) return setmetatable({x = a.x - b.x, y = a.y - b.y, z = 
 function V:Length2D() return math.sqrt(self.x * self.x + self.y * self.y) end
 local function vec(x, y) return setmetatable({x = x, y = y, z = 0}, V) end
 
-check("roshan_at is stamped before the farm branch", function()
+check("roshan_at is stamped before the exit context", function()
 	local function run_it(live, route)
-		fragment("\t\tlocal dist_exit = (exit_goal - pos):Length2D()\n", "\t\tif not route.farm_done and (route.farm_at",
+		fragment("\t\tlocal dist_exit = (exit_goal - pos):Length2D()\n", "\t\tif run._dctx then plates.exit_dodge_ctx(",
 			{exit_goal = vec(900, 0), pos = vec(0, 0), route = route, roshan_live = live, t_now = 7})
 		return route
 	end

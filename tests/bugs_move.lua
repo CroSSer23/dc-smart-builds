@@ -65,7 +65,7 @@ local function exit_world(o)
 	env.shared = {journal = false}
 	env.ext = {enabled = no, same_walk = yes, PURSUIT = {}, block_orders = {},
 		remember_walk = function(p, a, t, d) run.last_move = {pos = p, attack = a, until_t = t + d, sent_t = t} end}
-	env.plates = {exit_farm = no, door_boost = no, is_old_point = no, techies_depart = no, grapple_exit = no, cm_depart = no,
+	env.plates = {door_boost = no, is_old_point = no, techies_depart = no, grapple_exit = no, cm_depart = no,
 		axe_exit_cover = no, ally_info = function() return 0, {}, nil end,
 		breakout_step = function() W.breakouts = W.breakouts + 1 W.breakout_at = W.breakout_at or W.t - 100 return true end}
 	env.fight = {heroes = function() return {} end, brawl = false, busy = no, spell_silenced = no, dist = gap,
@@ -78,7 +78,7 @@ local function exit_world(o)
 			return out
 		end}
 	env.spot = {active = false}
-	env.ui = {fight = {Get = yes}, items = {Get = yes}, ported_extra = {Get = yes}, exit_farm = {Get = no}, objectives = {Get = yes}}
+	env.ui = {fight = {Get = yes}, items = {Get = yes}, ported_extra = {Get = yes}, objectives = {Get = yes}}
 	env.PILOT = {yielding = no, spell_ok = yes, brain_item_ok = yes}
 	env.now = function() return W.t end
 	env.log = function() end

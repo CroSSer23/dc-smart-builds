@@ -131,21 +131,23 @@ check("greedy: leaves later than the other styles", function()
 	assert(not go(true, 14, 2, 5), "goes back to the fight once the commit is over")
 end)
 
-local stage = "return function(hero, pos, exit_goal, fleft, roshan_live, roshan, roshan_pos, roshan_dist)\nlocal t_now, boss_just_died = now(), false\n"
+local stage = "return function(hero, pos, exit_goal, fleft, roshan_live, roshan, roshan_pos, roshan_dist)\nlocal t_now, boss_just_died, open = now(), false, not shut\n"
 	.. cut("local greedy = run.greedy_until ~= 0 and", "\t\tif boss_just_died and not run.backstage_since and")
-	.. cut("local g_rs = roshan_live and", "\t\tif not run.backstage_since and open then") .. "\nend"
+	.. cut("local enc_side = run.encounter", "\t\tif not run.backstage_since and open then") .. "\nend"
 local function after_timer(o)
 	local w = {t = 100, hp = 1, log = {}, fights = 0, walks = 0, mobs = o.mobs or {}}
-	local env = {run = {had_survive_obj = true, objectives = {}, arrow = o.exit, arrow_at = 100}, now = function() return w.t end,
-		ui = {fight = toggle(true), fight_style = toggle(2)}, plates = {travel_time = function(_, a, b) return (a - b):Length2D() / 300 end},
+	local env = {run = {had_survive_obj = true, objectives = {}, arrow = o.exit, arrow_at = 100}, shared = {}, shut = o.shut, now = function() return w.t end,
+		ui = {fight = toggle(true), fight_style = toggle(o.style or 2), exit_farm = toggle(o.farm)},
+		plates = {travel_time = function(_, a, b, plain) return (a - b):Length2D() / (o.speed or 300) * (o.pad and not plain and 1.35 or 1) end},
 		hp_frac = function() return w.hp end, wants = no, Vector = vec, stalled = no, size_up = function() end, spot = {filter_reachable = function(_, u) return u, true end, mark_bad_target = function() end}, DC_COMBAT = {}, set_task = function(a) w.task = a end,
-		fight = {dist = dist, enemies = function() return w.mobs end}, NPC = {IsRanged = yes, GetMoveSpeed = function() return 300 end}, ORDER = {},
-		ally_anchor = function() return nil end, crowd_weight = function() return 0 end, engage_limit = function() return 5 end,
-		combat_step = function() w.fights = w.fights + 1 return true end, walk_to = function() w.walks = w.walks + 1 end,
+		fight = {dist = dist, enemies = function() return w.mobs end}, NPC = {IsRanged = o.melee and no or yes, GetMoveSpeed = function() return o.speed or 300 end}, ORDER = {},
+		ally_anchor = function() return o.team, 100 end, crowd_weight = function() return w.weight or 0 end, engage_limit = function() return 5 end,
+		combat_step = function() w.fights, w.careful = w.fights + 1, w.env.DC_COMBAT.careful() return true end, walk_to = function() w.walks = w.walks + 1 end,
 		order = function() end, log = function(s) w.log[#w.log + 1] = s end}
+	w.env = env
 	local step = chunk(stage, env)
 	function w.step(fleft, rp)
-		return step("H", w.pos or vec(0, 0), o.exit, fleft, rp ~= nil, rp and "R", rp, rp and rp:Length2D() or math.huge)
+		return step("H", w.pos or vec(0, 0), o.exit, fleft, rp ~= nil, rp and "R", rp, rp and (rp - (w.pos or vec(0, 0))):Length2D() or math.huge)
 	end
 	return w
 end
@@ -250,6 +252,173 @@ check("greedy: walks to the team fight instead of waiting inside", function()
 		assert(w.step(nil) == true, "entered after " .. i .. "s: " .. tostring(w.log[#w.log]))
 	end
 	assert(w.walks == 21, "walked " .. w.walks)
+end)
+
+local creeps = {{x = 300, y = 0, name = "m"}}
+local function last(w) return tostring(w.log[#w.log]) end
+check("a healthy hero far from the door stays until Roshan is a real danger", function()
+	local w = after_timer({exit = vec(2200, 0), pad = true, mobs = creeps})
+	assert(w.step(0, vec(-2800, 0)) == true and w.fights == 1, "Roshan is 5000 from the door: " .. last(w))
+	w = after_timer({exit = vec(2200, 0), pad = true, mobs = creeps})
+	assert(not w.step(0, vec(-2100, 0)) and last(w):find("roshan near", 1, true), "Roshan is close to the hero")
+	w = after_timer({exit = vec(2200, 0), pad = true, mobs = creeps})
+	assert(not w.step(0, vec(2200, 4500)) and last(w):find("roshan near", 1, true), "Roshan reaches the door too soon")
+end)
+check("a hurt hero keeps the wider reserve", function()
+	local function at(hp)
+		local w = after_timer({exit = vec(3287, 0), speed = 491, pad = true, mobs = creeps})
+		w.hp = hp
+		return w.step(0, vec(-2413, 0)) == true, last(w)
+	end
+	assert(at(1), "a full-hp hero stays")
+	local stays, why = at(0.66)
+	assert(not stays and why:find("roshan near", 1, true), "a hero at 66% leaves")
+end)
+check("a hurt hero keeps the crowd guards while Roshan is coming", function()
+	local function at(hp, rx, o, weight)
+		o.pad, o.mobs = true, o.mobs or creeps
+		local w = after_timer(o)
+		w.hp, w.weight = hp, weight
+		return w.step(0, vec(rx, 0)) == true, last(w)
+	end
+	local elite = {{x = 300, y = 0, name = "e", big = true}}
+	for _, hp in ipairs({0.66, 0.78}) do
+		for _, d in ipairs({6500, 6750, 7000}) do
+			local stays, why = at(hp, 3287 - d, {exit = vec(3287, 0), speed = 491}, 20)
+			assert(not stays and why:find("heavy pack", 1, true), hp .. " with Roshan " .. d .. " from the door: " .. why)
+		end
+		local stays, why = at(hp, 1500 - 5100, {exit = vec(1500, 0), speed = 350}, 20)
+		assert(not stays and why:find("heavy pack", 1, true), "short walk: " .. why)
+		stays, why = at(hp, 3287 - 6750, {exit = vec(3287, 0), speed = 491, mobs = elite})
+		assert(not stays and why:find("big enemy", 1, true), "elite: " .. why)
+	end
+	assert(at(1, 3287 - 6750, {exit = vec(3287, 0), speed = 491}, 20), "a full-hp hero takes that crowd")
+	assert(at(0.66, 3287 - 9000, {exit = vec(3287, 0), speed = 491}, 20), "Roshan is far enough for a hurt hero too")
+end)
+check("Roshan on the way causes one retreat, not a run back and forth", function()
+	for _, speed in ipairs({200, 260, 320, 450}) do
+		local w = after_timer({exit = vec(2600, 0), speed = 350, pad = true, mobs = creeps})
+		w.pos = vec(0, 0)
+		local gap, first = 6000, nil
+		for i = 0, 400 do
+			w.t = 100 + i * 0.1
+			if w.step(0, vec(2600 - gap, 0)) ~= true then
+				first = first or i * 0.1
+				w.pos = vec(w.pos.x + 35, 0)
+			end
+			if w.pos.x > 2500 then break end
+			gap = gap - speed * 0.1
+		end
+		local left, back = 0, 0
+		for _, s in ipairs(w.log) do
+			if s:find("to the gate", 1, true) then left = left + 1 end
+			if s:find("back to the fight", 1, true) then back = back + 1 end
+		end
+		assert(first and first > 2 and w.pos.x > 2500, speed .. ": left after " .. tostring(first))
+		assert(left == 1 and back == 0, speed .. ": left " .. left .. " times")
+	end
+end)
+
+local function careful(o)
+	o.style, o.farm, o.pad, o.exit, o.mobs = o.style or 0, o.farm ~= false, true, o.exit or vec(700, 0), o.mobs or creeps
+	return after_timer(o)
+end
+check("the open exit switch keeps a careful hero in the fight while it is safe", function()
+	for style = 0, 1 do
+		local w = careful({style = style})
+		for i = 0, 5 do
+			w.t = 100 + i
+			assert(w.step(0, vec(-5000, 0)) == true, "left after " .. i .. "s: " .. last(w))
+		end
+		assert(w.fights == 6 and w.careful == true, "fought " .. w.fights)
+		assert(careful({style = style}).step(nil) == true, "Roshan is not out yet")
+		w.hp = 0.55
+		assert(not w.step(0, vec(-5000, 0)) and last(w):find("low hp", 1, true) and last(w):find("entering exit", 1, true), "leaves below 60%")
+		w.hp, w.t = 1, 110
+		assert(not w.step(0, vec(-5000, 0)) and not w.step(nil) and w.fights == 6, "a careful hero does not come back")
+	end
+end)
+check("a careful hero leaves on a crowd, a big enemy, Roshan or the clock at full hp", function()
+	local function why(o, fleft, rp, weight)
+		local w = careful(o)
+		w.weight = weight
+		assert(not w.step(fleft, rp) and w.fights == 0, "stayed")
+		return last(w)
+	end
+	assert(why({team = vec(0, 100)}, nil, nil, 7):find("heavy pack", 1, true))
+	assert(why({melee = true, team = vec(0, 100), mobs = {{x = 100, y = 0}, {x = 0, y = 100}, {x = -100, y = 0}}}):find("surrounded", 1, true))
+	assert(why({team = vec(0, 100), mobs = {{x = 300, y = 0, big = true}}}):find("big enemy", 1, true))
+	assert(why({}, 0, vec(-2100, 0)):find("roshan near", 1, true))
+	assert(why({exit = vec(2200, 0)}, 0, vec(-2800, 0)):find("roshan near", 1, true))
+	assert(why({}, 9):find("phase timer", 1, true))
+	local w = after_timer({exit = vec(700, 0), mobs = creeps})
+	w.weight = 7
+	assert(w.step(nil) == true, "negative: a greedy hero takes that crowd")
+	w = careful({mobs = {}})
+	assert(w.step(nil) == true, "waits a little")
+	w.t = 105
+	assert(not w.step(nil) and last(w):find("no mobs", 1, true), "goes when nobody comes")
+end)
+check("the switch changes nothing when off, before the door opens, in boss and bonus rooms or for greedy", function()
+	local function idle(w, what)
+		assert(w.step(nil) == nil and w.step(0, vec(-5000, 0)) == nil and w.fights == 0 and w.walks == 0 and #w.log == 0 and w.env.run.greedy_until == nil, what)
+	end
+	for style = 0, 1 do
+		idle(careful({style = style, farm = false}), "switch off")
+		idle(careful({style = style, shut = true}), "closed door")
+		local w = careful({style = style})
+		w.env.run.had_survive_obj, w.env.run.had_boss_obj = nil, true
+		idle(w, "boss room")
+		w = careful({style = style})
+		w.env.run.encounter = "bonus_tight_rope"
+		assert(w.step(nil) == nil and w.fights == 0 and w.env.run.greedy_until == 0, "bonus room")
+	end
+	for _, farm in ipairs({true, false}) do
+		local w = careful({style = 2, farm = farm})
+		w.hp = 0.55
+		assert(w.step(nil) == true and w.fights == 1, "greedy has its own limits")
+	end
+end)
+
+check("a switch or style changed during the fight gives the exit rush back at once", function()
+	local rush = "return function(t)\nreturn true\n" .. cut("and (t >= (run.greedy_until or 0)", "\n\t\tand (run.backstage_since ~= nil") .. "\nend"
+	local function begin(style)
+		local w = careful({style = style})
+		w.on = {fight = true, style = style, farm = true}
+		w.env.ui = {fight = {Get = function() return w.on.fight end}, fight_style = {Get = function() return w.on.style end},
+			exit_farm = {Get = function() return w.on.farm end}}
+		function w.rush() return chunk(rush, {run = w.env.run})(w.t) end
+		assert(w.step(nil) == true and w.fights == 1 and not w.rush(), "fights at the door")
+		w.t = 101
+		return w
+	end
+	local w = begin(0)
+	w.on.farm = false
+	assert(w.step(nil) == nil and w.fights == 1 and w.rush(), "switch off")
+	w.on.farm = true
+	assert(w.step(nil) == true and w.fights == 2 and not w.rush(), "switch on again")
+	w = begin(2)
+	w.on.style, w.on.farm = 0, false
+	assert(w.step(nil) == nil and w.rush(), "style changed")
+	w = begin(1)
+	w.on.fight = false
+	assert(w.step(nil) == nil and w.rush(), "fighting off")
+	w = begin(0)
+	w.hp = 0.55
+	assert(not w.step(nil) and w.rush(), "left the fight")
+	w.hp, w.on.farm = 1, false
+	assert(w.step(nil) == nil, "switch off after leaving")
+	w.on.farm = true
+	assert(w.step(nil) == nil and w.fights == 1, "leaving stays final")
+end)
+
+local charge = "return function(hp_now, overwhelmed, calm, free_wave, flood)\nlocal hero, pos, bend, hold, t_fl, eff_d, cw, left, travel, buf = 1, 1, nil, 1, 100, 2000, 9, 30, 5, 5\n"
+	.. "local in_danger = hp_now < 0.44 or overwhelmed\n" .. cut("if run._is_sb and ui.fight:Get() and eff_d > 600", "\t\t\tlocal leaving = run.hold and") .. "\nend"
+check("a calm Spirit Breaker does not charge out of a free wave", function()
+	local go = chunk(charge, {run = {_is_sb = true}, ui = {fight = toggle(true)}, plates = {sb_exit_cover = yes}, carrying_crystal = no, set_task = function() end})
+	assert(not go(1, true, true, true), "a crowd alone does not send him to the door")
+	assert(go(0.35, true, false, true) and go(0.5, true, false, true), "a hurt hero still escapes")
+	assert(go(1, true, true, false, true), "the clock still sends him")
 end)
 
 assert(#failed == 0, table.concat(failed, "\n"))

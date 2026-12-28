@@ -19,7 +19,7 @@ local TEXT = {
 		auto_dc_end = "Fast Leave After Match", auto_dc_end_tip = "Disconnects on the post-game screen so Auto-Search queues faster.",
 		auto_dc_delay = "Leave Delay", auto_dc_delay_tip = "Seconds to wait after victory or defeat before disconnecting.",
 		fight = "Cast Spells", fight_tip = "Uses abilities in combat and aims AoE at groups.",
-		fight_style = "Combat Style", fight_style_tip = "Careful (old, pre-2.5) attacks less and plays safer: pulls back earlier, keeps more berth, saves ults for bosses. Aggressive (current) dives in the same way it does now. Greedy fights like Aggressive, but leaves for the exit later and, once it opens, keeps carefully killing small mobs right at the door. It goes in after 3s with no mobs, below 40% HP, when HP drops fast or it gets surrounded, with a big enemy within 700, or while Roshan is still a few seconds away.",
+		fight_style = "Combat Style", fight_style_tip = "Careful (old, pre-2.5) attacks less and plays safer: pulls back earlier, keeps more berth, saves ults for bosses. Aggressive (current) dives in the same way it does now. Greedy fights like Aggressive, but once the exit opens it stays and keeps fighting. It heads for the door below 40% HP or when Roshan is within 2200 or would reach the door only a few seconds after the hero. A hero below 80% HP keeps a bigger lead on Roshan. A crowd or a big enemy nearby sends it out below 60% HP or when Roshan is on the way; a sharp HP drop or the timer only below 60% HP. It returns to the fight when HP and distance to Roshan allow, and goes in when there is nobody left to fight. Does not apply in boss and bonus rooms.",
 		fight_style_modes = {"Careful (old)", "Aggressive (current)", "Greedy"},
 		level = "Auto-Level", level_tip = "Levels ultimate first, then priority spells for your hero.",
 		objectives = "Quests & Shop", objectives_tip = "Talks to NPCs, opens chests, buys items, steps on ready plates.",
@@ -69,7 +69,7 @@ local TEXT = {
 		auto_dc_end = "Быстрый выход в конце", auto_dc_end_tip = "Сразу делает disconnect после матча, чтобы быстрее искать новый.",
 		auto_dc_delay = "Задержка выхода", auto_dc_delay_tip = "Пауза на экране итогов перед выходом.",
 		fight = "Скиллы в бою", fight_tip = "Использует способности и кидает AoE в скопления врагов.",
-		fight_style = "Стиль боя", fight_style_tip = "Старый (до 2.5) — меньше агрессии: отступает раньше, держит дистанцию, бережёт ульту под босса. Нынешний — как сейчас, врывается в толпу. Жадина — дерётся как Нынешний, но уходит к выходу позже, а когда дверь открылась, аккуратно добивает мелких мобов у самой двери. Заходит после 3 с без мобов, при ХП ниже 40%, при быстрой потере ХП или окружении, при крупном враге ближе 700 или когда Рошану осталось несколько секунд до двери.",
+		fight_style = "Стиль боя", fight_style_tip = "Старый (до 2.5) — меньше агрессии: отступает раньше, держит дистанцию, бережёт ульту под босса. Нынешний — как сейчас, врывается в толпу. Жадина — дерётся как Нынешний, но когда дверь открылась, остаётся и продолжает бой. Уходит к двери при ХП ниже 40%, когда Рошан ближе 2200 или окажется у двери всего на несколько секунд позже героя. При ХП ниже 80% запас до Рошана больше. Толпа или крупный враг рядом отправляют к двери при ХП ниже 60% или когда Рошан на подходе, резкая потеря ХП и таймер — только при ХП ниже 60%. Возвращается в бой, когда позволяют ХП и расстояние до Рошана, и заходит, когда бить некого. В комнатах с боссом и бонусных не действует.",
 		fight_style_modes = {"Старый (аккуратный)", "Нынешний (агрессивный)", "Жадина (Greedy)"},
 		level = "Прокачка скиллов", level_tip = "Автоматически качает ульту и приоритетные навыки героя.",
 		objectives = "Квесты и лавка", objectives_tip = "NPC, сундуки, автозакуп в лавке, плиты готовности и выход за кулисы.",
@@ -206,8 +206,8 @@ do
 	ui.spotlight = switch(objg, "Boss Spotlight", true, "\u{f185}", S.spotlight, S.spotlight_tip)
 	ui.exit_farm = switch(objg, "Farm Open Gate", true, "\u{f51e}",
 		language_code == "ru" and "Фарм у открытого выхода" or "Farm at the open exit",
-		language_code == "ru" and "Бьёт с места, пока хватает времени уйти от Рошана. Отступает при угрозе, здоровье ниже 75% или мане ниже 35%."
-		or "Attack in place while there is time to escape Roshan. Retreat under threat or below 75% health or 35% mana.")
+		language_code == "ru" and "Для стилей «Старый» и «Нынешний»: когда дверь открылась, герой осторожно добивает мелких мобов. Заходит при здоровье ниже 60%, при толпе или крупном враге рядом, когда подходит Рошан, кончается таймер или мобов больше нет. В комнатах с боссом и бонусных не действует. На «Жадину» не влияет, у неё свои правила."
+		or "For the Careful and Aggressive styles: once the exit opens, the hero keeps carefully killing small mobs. It goes in below 60% health, with a crowd or a big enemy nearby, when Roshan is coming, when the timer runs out or when no mobs are left. Does not apply in boss and bonus rooms. Greedy has its own rules and ignores this switch.")
 	ui.boss_coins = switch(objg, "Loot Boss Coins", true, "\u{f51e}", S.boss_coins, S.boss_coins_tip)
 	ui.save_coffins = switch(objg, "Cogliacci: Save Ally Coffins", true, "\u{f21e}",
 		language_code == "ru" and "Коляччи: спасать из гроба" or "Cogliacci: Save Ally Coffins",

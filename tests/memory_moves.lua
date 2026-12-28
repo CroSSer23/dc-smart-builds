@@ -168,27 +168,25 @@ check("the escape itself accepts the earlier threshold", function()
 	eq(peel(3, 0.54, four, gate), peel(0, 0.54, four, gate), "gate escape unchanged") eq(peel(0, 0.54, four, gate), false) eq(peel(0, 0.52, four, gate), true)
 end)
 
-check("an exit lesson ends the farm at the open gate earlier", function()
-	local FARM = "local plates = plates\n" .. cut("function plates.exit_farm(", "local function stage_step(")
-	local function farms(make, rosh, left)
-		local run = {objectives = {}}
-		local env = {ui = {exit_farm = toggle(true), fight = toggle(true), chicken = toggle(false)}, run = run, shared = make(run),
-			fight = {brawl = false, largo_active = no, kk_ship_pending = no, enemies = function() return {{npc = "creep", x = 100, y = 0, hp = 300}} end, dist = d2, elite = no},
-			spot = {active = false, point_hazard = zero}, TAG = "t", Vector = vec, ORDER = {DOTA_UNIT_ORDER_ATTACK_TARGET = 4},
-			NPC = {IsStunned = no, IsChannellingAbility = no, GetMana = function() return 100 end, GetMaxMana = function() return 100 end,
-				GetMoveSpeed = function(u) return u == "rosh" and 450 or 300 end, GetAttackRange = function() return 150 end, GetAttackRangeBonus = zero, IsRunning = no},
-			Entity = {GetAbsOrigin = function() return vec(0, 0) end, IsAlive = yes, IsDormant = no}, hp_frac = function() return 0.9 end, clear_line = yes,
-			attack_point = function() return 0.3 end, attack_interval = function() return 1.4 end, face_time = function() return 0.1 end,
-			order = yes, log = noop, set_task = noop, plates = {}, ext = {swing_note = noop}}
-		compile(FARM, env)()
-		return env.plates.exit_farm("h", {goal = vec(400, 0), phase = "approach", depth = -300}, "rosh", vec(-rosh, 0), 10, left)
+check("an exit lesson ends the careful fight at the open door earlier", function()
+	local STAY = "return function(hero, pos, exit_goal, fleft, roshan_live, roshan, roshan_pos, roshan_dist)\nlocal t_now, boss_just_died, open = 10, false, true\n"
+		.. cut("local greedy = run.greedy_until ~= 0 and", "\t\tif boss_just_died and not run.backstage_since and")
+		.. cut("local g_rs = roshan_live and", "\t\tif not run.backstage_since and open then") .. "\nend"
+	local function stays(make, rosh, left)
+		local run = {objectives = {}, had_survive_obj = true}
+		local env = {ui = {exit_farm = toggle(true), fight = toggle(true), fight_style = toggle(0)}, run = run, shared = make(run),
+			fight = {enemies = function() return {{npc = "creep", x = 100, y = 0, hp = 300}} end, dist = d2}, Vector = vec, ORDER = {}, DC_COMBAT = {},
+			spot = {filter_reachable = function(_, u) return u end}, NPC = {GetMoveSpeed = function() return 300 end, IsRanged = no}, hp_frac = function() return 0.9 end,
+			plates = {travel_time = function(_, p, q, plain) return (plain and 1 or 1.35) * (p - q):Length2D() / 300 end}, ally_anchor = noop,
+			wants = no, stalled = no, size_up = noop, crowd_weight = zero, engage_limit = function() return 5 end, combat_step = yes, walk_to = noop, order = noop, log = noop, set_task = noop}
+		return compile(STAY, env)()("h", vec(0, 0), vec(400, 0), left, true, "rosh", vec(-rosh, 0), rosh) == true
 	end
 	for _, off in ipairs(OFF) do
-		eq(farms(off[2], 9000, 4.5), true, off[1]) eq(farms(off[2], 9000, 4.4), false, off[1]) eq(farms(off[2], 2500), true, off[1]) eq(farms(off[2], 2400), false, off[1])
+		eq(stays(off[2], 9000, 9.9), true, off[1]) eq(stays(off[2], 9000, 9.7), false, off[1]) eq(stays(off[2], 2220), true, off[1]) eq(stays(off[2], 2190), false, off[1])
 	end
 	for level = 1, 3 do
-		eq(farms(at(level), 9000, 4.4 + 1.25 * level), false, "timer, level " .. level) eq(farms(at(level), 9000, 4.5 + 1.25 * level), true, "timer, level " .. level)
-		eq(farms(at(level), 2500 + 562 * (level - 1)), false, "Roshan, level " .. level) eq(farms(at(level), 2500 + 563 * level), true, "Roshan, level " .. level)
+		eq(stays(at(level), 9000, 9.7 + 1.25 * level), false, "timer, level " .. level) eq(stays(at(level), 9000, 9.9 + 1.25 * level), true, "timer, level " .. level)
+		eq(stays(at(level), 2200 + 562 * level), false, "Roshan, level " .. level) eq(stays(at(level), 2220 + 563 * level), true, "Roshan, level " .. level)
 	end
 end)
 

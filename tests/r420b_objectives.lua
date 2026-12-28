@@ -180,82 +180,17 @@ check("globe bomb markers and impacts become hazards", function()
 	assert(env.side.hazards[9] == nil, "negative: gold drop made a hazard")
 end)
 
-local function farm_env(o)
-	local orders, logs = {}, {}
-	local units = o.units or {{npc = "creep", x = 100, y = 0, hp = 300, name = "npc_dota_creep"}}
-	local env = {
-		ui = {exit_farm = toggle(o.farm ~= false), fight = toggle(true), chicken = toggle(false)},
-		fight = {brawl = false, largo_active = no, kk_ship_pending = no, enemies = function() return units end, dist = d2, elite = no},
-		run = {objectives = {}}, shared = {}, spot = {active = false, point_hazard = zero}, TAG = "dc_selfplay",
-		NPC = {IsStunned = no, IsChannellingAbility = no, GetMana = function() return 100 end, GetMaxMana = function() return 100 end,
-			GetMoveSpeed = function(u) return u == "rosh" and 450 or 300 end, GetAttackRange = function() return 150 end,
-			GetAttackRangeBonus = zero, IsAttacking = no, IsRunning = no, GetHullRadius = function() return 24 end},
-		Entity = {GetAbsOrigin = function() return vec(0, 0) end, IsAlive = yes, IsDormant = no, IsEntity = yes},
-		hp_frac = function() return o.hp or 0.9 end, clear_line = yes, Vector = vec,
-		attack_point = function() return 0.3 end, attack_interval = function() return 1.4 end, face_time = function() return 0.1 end,
-		order = function(kind, target) orders[#orders + 1] = {kind = kind, target = target} return true end, ORDER = ORDER,
-		log = function(...) logs[#logs + 1] = {...} end, set_task = function(a, b) orders.task = a .. ":" .. b end,
-		plates = {}, ext = {swing_note = function() end},
-	}
-	fragment("function plates.exit_farm(", "local function stage_step(", env, nil, "local plates = plates\n")
-	return env, orders, logs
-end
-
-check("Farm Open Gate swings in place while Roshan is far", function()
-	local env, orders = farm_env({})
-	local route = {goal = vec(400, 0), phase = "approach", depth = -300}
-	assert(env.plates.exit_farm("hero", route, "rosh", vec(-2600, 0), 10, nil) == true, "no farm at the open gate")
-	assert(orders[1].kind == ORDER.DOTA_UNIT_ORDER_ATTACK_TARGET and orders[1].target == "creep" and orders.task == "fight:exit farm", "no swing")
-	assert(route.farm_at == 10 and env.run.swing and env.run.swing.target == "creep", "farm state not kept")
-end)
-
-check("negative: Farm Open Gate leaves on threat, Roshan, health or toggle", function()
-	local route = function() return {goal = vec(400, 0), phase = "approach", depth = -300} end
-	assert(farm_env({hp = 0.7}).plates.exit_farm("hero", route(), "rosh", vec(-2600, 0), 10) == false, "farmed below 75%")
-	assert(farm_env({}).plates.exit_farm("hero", route(), "rosh", vec(-1500, 0), 10) == false, "farmed with Roshan close")
-	assert(farm_env({farm = false}).plates.exit_farm("hero", route(), "rosh", vec(-2600, 0), 10) == false, "farmed with the toggle off")
-	local big = {{npc = "brute", x = 100, y = 0, hp = 900, big = true}}
-	assert(farm_env({units = big}).plates.exit_farm("hero", route(), "rosh", vec(-2600, 0), 10) == false, "farmed beside a big enemy")
-	assert(farm_env({}).plates.exit_farm("hero", route(), "rosh", vec(-2600, 0), 10, 3) == false, "farmed past the phase timer")
-end)
-
-local boss_a, boss_b = span("\t\tlocal enc_c = (run.encounter or \"\"):lower()\n\t\tlocal is_boss_room_now", "\t\tlocal boss_just_died")
-local BOSS_ROOM = src:sub(boss_a, boss_b - 1)
-local function vest(o)
-	local calls, logs = {}, {}
-	local route = o.route or {phase = "approach", goal = vec(500, 0), depth = -300}
-	local env = {
-		plates = {exit_plan = function() return route end, exit_dodge_ctx = function() end,
-			exit_farm = function(...) calls[#calls + 1] = {...} return o.farm == true end},
-		hero = "hero", exit_goal = vec(500, 0), t_now = 10, run = {encounter = o.enc or "combat_2_trolls", objectives = {}, swing = {}},
-		pos = vec(0, 0), roshan_live = true, roshan = "rosh", roshan_pos = vec(-2600, 0), open = true, fleft = 40,
-		hp_frac = function() return 0.9 end, PILOT = {yielding = no}, log = function(...) logs[#logs + 1] = {...} end,
-	}
-	local r = fragment("local route = plates.exit_plan(hero, exit_goal, t_now)", "\t\tlocal past_threshold = route.phase", env,
-		"\nreturn 'fell'\nend", HEAD .. BOSS_ROOM)()
-	return r, calls, route, env, logs
-end
-
-check("open gate offers Farm Open Gate within 700 of the door", function()
-	local r, calls = vest({farm = true})
-	assert(r == true and #calls == 1 and calls[1][3] == "rosh" and calls[1][5] == 10 and calls[1][6] == 40, "farm branch missing")
-	local r2, calls2, route2 = vest({enc = "combat_5_boss_ringmaster", farm = true})
-	assert(r2 == "fell" and #calls2 == 0 and route2.farm_done == true, "negative: farmed in a boss room")
-	local route3 = {phase = "approach", goal = vec(500, 0), depth = -300, farm_at = 8}
-	local r3, _, _, env3, logs3 = vest({route = route3, farm = false})
-	assert(r3 == "fell" and route3.farm_done == true and env3.run.swing == nil and logs3[1][1] == "exit farm ended", "farm end not logged")
-end)
-
-check("exit dodge context waits while farming", function()
-	local probes = 0
-	local env = {run = {backstage_since = 1}, Entity = {GetAbsOrigin = function() probes = probes + 1 return nil end},
-		hp_frac = function() return 0.9 end, plates = {}}
-	fragment("local function next_exit_turn(", "function plates.follow_exit_bend(", env)
+check("the exit context waits while the hero stays at the open door", function()
+	local env = {run = {}, Entity = {GetAbsOrigin = function() return vec(0, 0) end}, hp_frac = function() return 0.9 end, plates = {exit_approach = function() end}}
+	fragment("local function next_exit_turn(", "function plates.exit_approach(", env, "\nplates.turn = next_exit_turn")
+	env.next_exit_turn = env.plates.turn
+	fragment("function plates.exit_dodge_ctx(", "function plates.follow_exit_bend(", env)
 	local ctx = {}
-	env.plates.exit_dodge_ctx(ctx, "hero", vec(500, 0), {phase = "approach", farm_at = 5}, 10)
-	assert(probes == 0 and ctx.exit_run == false, "dodger got the exit lane while farming")
-	env.plates.exit_dodge_ctx(ctx, "hero", vec(500, 0), {phase = "approach", farm_at = 5, farm_done = true}, 10)
-	assert(probes == 1, "negative: finished farm still mutes the exit context")
+	env.plates.exit_dodge_ctx(ctx, "hero", vec(500, 0), nil, 10)
+	assert(not (ctx.exit_run or ctx.exit_lane or ctx.rush_door or ctx.exit_flow), "dodger got the exit lane while fighting")
+	env.run.backstage_since = 1
+	env.plates.exit_dodge_ctx(ctx, "hero", vec(500, 0), {phase = "approach", goal = vec(500, 0)}, 10)
+	assert(ctx.exit_lane and ctx.rush_door and ctx.exit_flow, "negative: a leaving hero still has no exit context")
 end)
 
 local function boost(o)
@@ -275,7 +210,7 @@ local function boost(o)
 		fight = {item_buff_active = no, shukuchi = no, note_blink = function() end, enemies = function() return {} end,
 			cast_delay = zero, nether_ward = no}, spell_user_enabled = yes, log = function() end, set_task = function() end, TAG = "dc_selfplay",
 	}
-	fragment("function plates.door_boost(", "function plates.exit_farm(", env, nil, "local plates = plates\n")
+	fragment("function plates.door_boost(", "local function stage_step(", env, nil, "local plates = plates\n")
 	return env.plates.door_boost("hero", vec(0, 0), vec(800, 0), o.dist or 800, 10), casts
 end
 
