@@ -160,6 +160,20 @@ function hb.line_hits(ctx, x, y, width, delay, speed)
 	end
 	return count, first
 end
+function hb.facing_hits(hero, units, length, half, delay)
+	local nx, ny = hb.hero_forward(hero)
+	if not nx then return end
+	local hx, hy = origin(hero)
+	local n, score = 0, 0
+	for _, u in ipairs(units) do
+		local dx, dy = u.x - hx + (u.vx or 0) * delay, u.y - hy + (u.vy or 0) * delay
+		local along = dx * nx + dy * ny
+		if u.visible ~= false and not u.decoy and not u.attack_only and along >= 0 and along <= length and math.abs(dx * ny - dy * nx) <= half then
+			n, score = n + 1, score + (u.weight or 1)
+		end
+	end
+	return n, score
+end
 function hb.cast_pos(ab, x, y, ctx)
 	if not hb.on_turn(ab, ctx) then return hb.reject(ab, ctx) end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
