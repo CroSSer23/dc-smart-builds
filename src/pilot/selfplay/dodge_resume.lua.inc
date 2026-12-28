@@ -101,7 +101,7 @@ function ext.on_order(src, data)
 			is_manual = true
 			if data.target and (attack or ord == ORDER.DOTA_UNIT_ORDER_CAST_TARGET) then run.hand_target = {npc = data.target, t = t} end
 		else
-			if not ext.yield_orders[ord] then return end
+			if not ext.yield_orders[ord] or src == "added" and (ord == ORDER.DOTA_UNIT_ORDER_CAST_NO_TARGET or ord == ORDER.DOTA_UNIT_ORDER_CAST_TOGGLE) then return end
 		end
 	else
 		if not ext.yield_orders[ord] then return end

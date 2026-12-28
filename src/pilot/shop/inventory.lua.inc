@@ -140,7 +140,7 @@ local function slot_change(item, consumed, state, prof, v, fallback_cost, is_pin
 		min_mult = 0.35
 		if mult < 0.76 then mult = 0.76 end
 	end
-	if mult < min_mult and (used_n or 0) >= 2 and consumed_max_c >= 1200 and not B.EARLY_JUNK[item] and not B.NEVER_BUY[item] then
+	if mult < min_mult and (used_n or 0) >= 2 and (consumed_max_c >= 1200 or mult > 0 and B.is_late_shop() and B.same_count(state.counts, item) == 0) and not B.EARLY_JUNK[item] and not B.NEVER_BUY[item] then
 		mult = min_mult
 	end
 	if mult < min_mult then

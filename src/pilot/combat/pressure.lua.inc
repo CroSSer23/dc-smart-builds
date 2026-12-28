@@ -155,9 +155,13 @@ function PILOT.coffin_ok(hero, hx, hy, box, units, t)
 	local eta, walk = PILOT.rescue_time(hero, box, d, hit, t)
 	local fallback = walk == 0 and (not b or (ttk > 12 and fight.dist(hx, hy, b.x, b.y)
 		> (NPC.GetAttackRange(hero) or 150) + (NPC.GetAttackRangeBonus(hero) or 0) + 120))
-	local ok = eta ~= nil and ((eta <= 8 and eta < ttk) or fallback)
+	local calm = true
+	for _, u in ipairs(units or {}) do
+		if u.prio_destroy and u.visible ~= false and not u.decoy and fight.dist(hx, hy, u.x, u.y) <= 2100 and not spot.is_bad_target(u.npc, t) then calm = false end
+	end
+	local ok = eta ~= nil and ((eta <= 8 and eta < ttk) or (calm and eta <= (run.focus == n and 40 or 30) and eta * 2 < ttk) or fallback)
 	run.jl("j_coffin", 2, string.format("hp %.0f d %.0f eta %.1f ttk %.1f ok %s", Entity.GetHealth(n) or 0, d, eta or -1, math.min(ttk, 999), tostring(ok)))
-	return ok, ok and eta - (run.focus == n and 0.45 or 0) or nil
+	return ok, ok and eta - (run.focus == n and math.max(0.45, eta * 0.5) or 0) or nil
 end
 
 function PILOT.yielding(t)

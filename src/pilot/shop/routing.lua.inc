@@ -80,6 +80,17 @@ function B.plan_allows(c, o, counts)
 	local relic = id:match("^item_dark_carnival_relic_(.+)$")
 	if relic then return B.bp_souv(relic) ~= nil end
 	if o.kind == "life" or o.kind == "scroll" or o.kind == "affix" or TOOL_GOLD[id] or id == "item_aghanims_shard" then return true end
+	if o.kind == "craft" and #(o.consumed or {}) >= 2 and B.is_late_shop() and B.owned_cap_count(shop.state) >= B.max_items_cap()
+		and not (ITEM_DATA[id] and ITEM_DATA[id].boots) and B.same_count(counts or shop.counts, id) == 0 then
+		local free = o.mult ~= 0 and (o.cost or o.price or 0) <= (shop.money or 0) and not B.route_blocked(c, o, counts or shop.counts)
+		for _, part in ipairs(o.consumed) do
+			if B.wanted(part) or B.same_count(p.required, part) > 0 then free = false end
+			for _, card in ipairs(shop.offers or {}) do
+				if card.pinned and card.item and card.item ~= id and (B.same_item(part, card.item) or B.is_part_of(part, card.item)) then free = false end
+			end
+		end
+		if free then return true end
+	end
 	local row = p.by[id] or p.path[id]
 	return row ~= nil and row.reason == "priority" and not row.done
 end
