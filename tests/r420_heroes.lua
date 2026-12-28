@@ -161,6 +161,7 @@ local function hb_env(o)
 	local hb = {}
 	local env = {hb = hb, origin = function() return 0, 0 end, dist = d2, has = function(flags, bit) return flags % (bit * 2) >= bit end,
 		B_NO_TARGET = 4, B_PASSIVE = 2, rd = {shared = {}}, special = zero,
+		GameRules = {GetGameTime = function() return 10 end}, Entity = {GetHealth = function() return 100 end, GetMaxHealth = function() return 100 end},
 		NPC = {GetMana = function() return 200 end, HasModifier = no},
 		fight = {has_relic = function(_, r) return o.relic == r end, elite = no,
 			can_strike = function(_, u) return o.strike and o.strike[u.npc] end,
