@@ -148,6 +148,7 @@
 			run.breakout = nil
 			return true
 		end
+		if trapped and run._is_sb and not is_rooted and plates.sb_flee(hero, pos, t) then return true end
 		local moving, pinned = plates.breakout_step(hero, pos, close_n, t, retreat_hint or goal or anchor or goal_final, press,
 			not (run._is_largo or NPC.HasState(hero, Enum.ModifierState.MODIFIER_STATE_DISARMED)))
 		if moving then return true end

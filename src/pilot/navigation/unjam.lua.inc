@@ -16,6 +16,12 @@ function plates.exit_unjam(hero, pos, units, goal, t)
 	end
 	local held = NPC.IsStunned(hero) or NPC.IsChannellingAbility(hero) or shared.dc_spotlight_active or shared.dc_dodger_pending
 	local act = run.breakout
+	if run._is_sb and not held and ui.fight:Get() and not ext.hold_ground(hero) and #crowd() >= 5 then
+		local jam = run.exit_jam
+		local stuck = act and act.dest and act.t and act.room == run.encounter and t - act.t > 0.26 and t < act.until_t and (act.pos - pos):Length2D() < 26
+			or jam and jam.room == run.encounter and t >= jam.last and t - jam.last <= 0.65 and t - jam.since >= 0.4 and (jam.pos - pos):Length2D() <= 62
+		if plates.sb_exit_cover(hero, pos, goal, t, stuck and true or nil) then return true end
+	end
 	if act and act.dest and act.t and act.room == run.encounter and t >= act.t and t < act.until_t and not held
 		and (act.dest - pos):Length2D() > 45 then
 		local close = crowd()
@@ -165,7 +171,7 @@ function plates.arc_cover(hero, units, t, slack, hp, boxed, step)
 	return true
 end
 
-function plates.sb_exit_cover(hero, pos, goal, t)
+function plates.sb_exit_cover(hero, pos, goal, t, jammed)
 	if fight.spell_silenced(hero) then return false end
 	if shared.dc_dodger_pending or shared.dc_spotlight_active or hero_restricted(hero)
 		or fight.busy(hero) or t < (run.next_order or 0) or (run.sb_check and t >= run.sb_check and t - run.sb_check < 0.14)
@@ -173,7 +179,8 @@ function plates.sb_exit_cover(hero, pos, goal, t)
 	run.sb_check = t
 	local units = fight.enemies(hero, pos, 2380)
 	local ctx = fight.context(hero, units, nil, "dc_selfplay", ext.enabled())
-	ctx.danger_fn, ctx.exit_rush, ctx.kiting, ctx.max_cast_point = shared.danger_at, true, true, 0.15
+	ctx.danger_fn, ctx.exit_rush, ctx.kiting, ctx.max_cast_point = shared.danger_at, true, true, 0.36
+	ctx.wave_left, ctx.door_open, ctx.exit_goal, ctx.jammed = phase_left(), backstage_open(), goal, jammed
 	local function route(x, y)
 		local p = Vector(x, y, pos.z)
 		return clear_line(pos, p) and plates.clear_line_wide(pos, p, 20)
@@ -183,6 +190,24 @@ function plates.sb_exit_cover(hero, pos, goal, t)
 	ext.pt_on_cast(hero, cp or 0)
 	run.sb_exit_cast = t + (cp or 0) + 0.13
 	run.next_order, run.last_move, run.path = run.sb_exit_cast, nil, nil
+	return true
+end
+
+function plates.sb_flee(hero, pos, t)
+	if shared.dc_dodger_pending or shared.dc_spotlight_active or spot.active or hero_restricted(hero) or fight.spell_silenced(hero)
+		or fight.busy(hero) or t < (run.next_order or 0) or t < (shared.dodge_until or 0) or not ui.fight:Get() or ext.hold_ground(hero) then return false end
+	if run.sb_flee_at and t >= run.sb_flee_at and t - run.sb_flee_at < 0.14 then return false end
+	run.sb_flee_at = t
+	local ctx = fight.context(hero, fight.enemies(hero, pos, 2380), nil, "dc_selfplay", ext.enabled())
+	ctx.danger_fn, ctx.trapped = shared.danger_at, true
+	spot.boss_context(ctx)
+	if run._dodger and run._dodger.primal_close and run._dodger.primal_close(hero, t) then return false end
+	ctx.wave_left, ctx.door_open, ctx.exit_goal = phase_left(), backstage_open(), exit_spot(hero)
+	local cast, cp = fight.sb_flee(hero, ctx, PILOT.spell_ok)
+	if not cast then return false end
+	log("brain", "spirit_breaker", fight.last_cast_nm or "charge", "units", #ctx.units, ctx.aim_log or "")
+	ext.pt_on_cast(hero, cp or 0)
+	run.next_order, run.last_move, run.path, run.breakout, run.body_jam = t + (cp or 0) + 0.13, nil, nil, nil, nil
 	return true
 end
 

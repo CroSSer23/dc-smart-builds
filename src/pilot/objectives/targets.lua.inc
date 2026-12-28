@@ -194,6 +194,11 @@ local function carrying_crystal(hero)
 	return hero ~= nil and NPC.HasModifier(hero, "modifier_dark_carnival_retrieval_carrier")
 end
 
+function ext.hold_ground(hero)
+	return run.pack_stand == now() or run.guard_zone or run.minigame or run.survive_boss or run.dialog or run.interaction or run.in_airlock or fight.brawl
+		or wants("StandOnPressurePlate") or carrying_crystal(hero) or false
+end
+
 local function crystal_vip(hero)
 	local vip = closest(hero, alive_named(OPT .. "escort_vip"))
 		or closest(hero, alive_named(OPT .. "retrieval_vip"))

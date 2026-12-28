@@ -146,6 +146,7 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			ctx.leave_time = ext.leave_time(hero, Entity.GetAbsOrigin(hero))
 		end
 	end
+	if hkl:find("spirit_breaker", 1, true) then ctx.hold_ground = ext.hold_ground(hero) end
 	if survive_only and hkl:find("spirit_breaker", 1, true) then
 		ctx.wave_left = phase_left()
 		if ctx.wave_left and ctx.wave_left <= 55 then ctx.exit_goal = exit_spot(hero) end

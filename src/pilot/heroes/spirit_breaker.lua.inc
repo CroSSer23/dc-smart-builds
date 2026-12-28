@@ -22,6 +22,50 @@ function hb.sb_landing(units, x, y, lead, except, cap)
 	end
 	return n
 end
+function hb.sb_chain_ok(hero, ctx, chg, stray)
+	if not fight.has_relic(hero, "frenzied_whistle") then return true end
+	if (NPC.GetMana(hero) or 0) < 2 * math.max(1, Ability.GetManaCost(chg) or 0) then return true end
+	if ctx.door_open then return false end
+	local left, g = ctx.wave_left, ctx.exit_goal
+	if not left then return true end
+	local hx, hy = origin(hero)
+	return left > 8 + ((g and dist(hx, hy, g.x, g.y) or 0) + (stray or 2800)) / math.max(225, NPC.GetMoveSpeed(hero) or 300)
+end
+function fight.sb_flee(hero, ctx, allow_fn)
+	if ctx.max_cast_point and ctx.max_cast_point < 0.2 then return false end
+	if ctx.hold_ground or ctx.dodge_pending or ctx.dodge_only or ctx.no_dash or ctx.exit_rush or ctx.boss_fight or hb.sb_charging(hero) then return false end
+	local hx, hy = origin(hero)
+	local crowd = hb.enemies_in(ctx.units, hx, hy, 420)
+	if crowd < 5 then return false end
+	local chg = hb.find_ab(hero, {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}, allow_fn)
+	if not chg or not hb.sb_chain_ok(hero, ctx, chg) then return false end
+	local limit, mind = ctx.max_cast_point, ctx.mind
+	ctx.max_cast_point, ctx.mind = 0.36, nil
+	local ok, cp, inst = false, nil, nil
+	if hb.ready_ok(hero, chg, ctx) then
+		local speed = math.max(500, (NPC.GetMoveSpeed(hero) or 300) + special(chg, {"movement_speed"}))
+		local cap = math.min(ctx.hp < 0.35 and 2 or 4, math.floor(crowd / 2))
+		local g = ctx.exit_goal
+		local best, score
+		for _, u in ipairs(ctx.units) do
+			local d = dist(hx, hy, u.x, u.y)
+			if d >= 650 and d <= 2200 and hb.sb_valid(u) and not (u.big or u.hero or u.elite) then
+				local lead = math.min(1.45, 0.1 + d / speed)
+				local x, y = u.x + (u.vx or 0) * lead, u.y + (u.vy or 0) * lead
+				local pack = hb.sb_landing(ctx.units, x, y, lead, u, cap)
+				local sc = math.min(d, 1400) - pack * 250 - (g and dist(x, y, g.x, g.y) * 0.4 or 0)
+				if pack <= cap and dist(hx, hy, x, y) >= 600 and (not score or sc > score) and hb.sb_can_return(ctx, hx, hy, x, y, lead)
+					and fight.safe_dash(ctx, u.x, u.y, true) and fight.safe_dash(ctx, x, y, true) then best, score = u, sc end
+			end
+		end
+		if best then
+			ok, cp, inst = hb.cast_tgt(chg, best.npc, ctx)
+			if ok then ctx.aim_log = " out of the crowd " .. crowd end
+		end
+	end
+	ctx.max_cast_point, ctx.mind = limit, mind
+	return ok, cp, inst
+end
 function fight.sb_exit(hero, ctx, goal, allow_fn, route)
 	if not goal or ctx.dodge_pending or ctx.no_dash or hb.sb_charging(hero) then return false end
 	local hx, hy = origin(hero)
@@ -40,7 +84,7 @@ function fight.sb_exit(hero, ctx, goal, allow_fn, route)
 	end
 	local chg = hb.find_ab(hero, {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}, allow_fn)
 	local best, score
-	if chg and len >= 570 and not fight.has_relic(hero, "frenzied_whistle") and hb.ready_ok(hero, chg, ctx) then
+	if chg and len >= 570 and (ctx.jammed and (ctx.door_open or (ctx.wave_left or 99) > 7) or hb.sb_chain_ok(hero, ctx, chg, 0)) and hb.ready_ok(hero, chg, ctx) then
 		local speed = math.max(500, (NPC.GetMoveSpeed(hero) or 300) + special(chg, {"movement_speed"}))
 		local cap = ctx.hp < 0.33 and 1 or (ctx.hp < 0.62 and 2 or 4)
 		for _, u in ipairs(ctx.units) do
@@ -196,6 +240,10 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 			return hb.cast_nt(bull, ctx)
 		end
 	end
+	if ctx.kiting or ctx.trapped or ctx.hp < 0.6 then
+		local ok, cp, inst = fight.sb_flee(hero, ctx, allow_fn)
+		if ok then return ok, cp, inst end
+	end
 	local pp = hb.find_ab(hero, {"spirit_breaker_planar_pocket"}, allow_fn)
 	if pp and hb.ready_ok(hero, pp, ctx) then
 		if hb.enemies_in(units, hx, hy, 700) >= 2 or ctx.big then
@@ -255,7 +303,7 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 	local names = {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}
 	local chg = hb.find_ab(hero, names, allow_fn)
 	local gate = not chg and (hb.find_ab(hero, names) and "switched off" or hb.sb_missing(hero, names)) or not wave_ok and "wave end"
-		or ctx.exit_rush and "exit rush" or ctx.kiting and "kiting" or ctx.dodge_pending and "dodge"
+		or ctx.exit_rush and "exit rush" or ctx.kiting and (ctx.hp < 0.6 or ctx.hold_ground) and "kiting" or ctx.dodge_pending and "dodge"
 		or Ability.IsActivated and Ability.IsActivated(chg) == false and "deactivated" or not hb.ready_ok(hero, chg, ctx) and "not ready" or ctx.hp < 0.46 and "health"
 	if gate then
 		if gate ~= "not ready" or (Ability.GetCooldown(chg) or 0) <= 0 then ctx.charge_gate = {gate} end
@@ -269,9 +317,7 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 			local cost = math.max(1, Ability.GetManaCost(chg) or 0)
 			local extra = math.min(2, math.max(0, math.floor(mana / cost) - 1))
 			if extra > 0 then
-				local back = ctx.exit_goal and dist(hx, hy, ctx.exit_goal.x, ctx.exit_goal.y) or 0
-				local deadline = 9 + (back + extra * 2500) / math.max(225, NPC.GetMoveSpeed(hero) or 300)
-				if ctx.door_open or ctx.wave_left and ctx.wave_left <= deadline then
+				if not hb.sb_chain_ok(hero, ctx, chg) then
 					ctx.charge_gate = {ctx.door_open and "whistle door open" or "whistle wave end"}
 					return false
 				end

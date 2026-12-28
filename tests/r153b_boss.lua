@@ -165,7 +165,7 @@ end)
 check("Arc Warden cover peels and fires on a crowded exit approach", function()
 	local plates, run, used = {}, {}, {}
 	local name = "npc_dota_hero_arc_warden"
-	fragment("function plates.arc_cover(hero, units, t, slack, hp, boxed, step)", "function plates.sb_exit_cover(hero, pos, goal, t)", {
+	fragment("function plates.arc_cover(hero, units, t, slack, hp, boxed, step)", "function plates.sb_exit_cover(", {
 		plates = plates, run = run, shared = {}, spot = {active = false}, hero_restricted = no, ext = {enabled = yes, pt_on_cast = no}, PILOT = {spell_ok = yes},
 		NPC = {GetUnitName = function() return name end, IsStunned = no, IsChannellingAbility = no},
 		fight = {busy = no, context = function() return {} end,
