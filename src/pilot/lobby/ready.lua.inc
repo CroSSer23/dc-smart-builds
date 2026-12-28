@@ -213,7 +213,7 @@ function autoplay.OnFrame()
 	if selecting and not was_selecting then
 		gc.known, gc.saved, gc.pending = false, false, nil
 		pick.tried, pick.current, pick.since, pick.done, pick.ready_sent, pick.ready_at, pick.ready_tries = {}, nil, 0, false, false, 0, 0
-		pick.select_started, pick.rot_order, pick.last_order = t, nil, nil
+		pick.select_started, pick.last_order = t, nil
 		tickets.account = nil
 		pool_status(nil)
 		local m = pick_mode()

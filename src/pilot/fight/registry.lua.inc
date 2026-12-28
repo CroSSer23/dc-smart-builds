@@ -155,8 +155,9 @@ function hb.best_ally(hero, rng, mode, units)
 	return best
 end
 hb.hero_forward = inv_hero_forward
-function hb.reject(ab, ctx)
+function hb.reject(ab, ctx, why)
 	ctx.rejected = ctx.rejected or {}
+	ctx.reject_why = why
 	ctx.rejected[ab] = true
 	return false
 end
@@ -194,21 +195,21 @@ function hb.cast_nt(ab, ctx)
 	return true, cp, (cp <= 0.03 and has(flags, B_NO_TARGET) and not has(flags, 128))
 end
 function hb.cast_tgt(ab, tgt, ctx)
-	if not (tgt and Entities.Contains(tgt)) then return hb.reject(ab, ctx) end
-	if not hb.on_turn(ab, ctx, tgt) then return hb.reject(ab, ctx) end
-	if not fight.target_ready(ctx, ab, tgt)
-		or not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt)) then return hb.reject(ab, ctx) end
+	if not (tgt and Entities.Contains(tgt)) then return hb.reject(ab, ctx, "ready check") end
+	if not hb.on_turn(ab, ctx, tgt) then return hb.reject(ab, ctx, "model wait") end
+	if not fight.target_ready(ctx, ab, tgt) then return hb.reject(ab, ctx, "ready check") end
+	if not fight.cast_route_ok(ctx.tag, ab, Entity.GetAbsOrigin(tgt)) then return hb.reject(ab, ctx, "route") end
 	if ctx.hero and tgt ~= ctx.hero and Entity.GetTeamNum(tgt) ~= Entity.GetTeamNum(ctx.hero) then
-		if Entity.IsNPC(tgt) and (NPC.HasModifier(tgt, "modifier_dark_carnival_elite_shell_counterspell") or not fight.hittable(tgt)) then return hb.reject(ab, ctx) end
+		if Entity.IsNPC(tgt) and (NPC.HasModifier(tgt, "modifier_dark_carnival_elite_shell_counterspell") or not fight.hittable(tgt)) then return hb.reject(ab, ctx, "ready check") end
 		local r = hb.ab_range(ctx.hero, ab, 0)
 		if r > 0 then
 			local hx, hy = origin(ctx.hero)
 			local tx, ty = origin(tgt)
-			if dist(hx, hy, tx, ty) > math.max(r, 150) + 150 then return hb.reject(ab, ctx) end
+			if dist(hx, hy, tx, ty) > math.max(r, 150) + 150 then return hb.reject(ab, ctx, "range") end
 		end
 	end
 	local cp = Ability.GetCastPoint(ab, false) or Ability.GetCastPoint(ab, true) or 0
-	if Ability.CastTarget(ab, tgt, false, ctx.push == true, true, ctx.tag) == false then return hb.reject(ab, ctx) end
+	if Ability.CastTarget(ab, tgt, false, ctx.push == true, true, ctx.tag) == false then return hb.reject(ab, ctx, "game") end
 	mark(ab)
 	ctx.cast_name = Ability.GetName(ab)
 	return true, cp, false

@@ -27,7 +27,7 @@ local TEXT = {
 		pick_delay = "Pick Delay", pick_delay_tip = "Waits this long after hero selection opens before the first pick.",
 		slot_stagger = "Party Slot Stagger", slot_stagger_tip = "Extra delay per team slot so teammates do not race for the same hero.",
 		pick_retry = "Retry Delay", pick_retry_tip = "Time to wait for a pick to register before trying the next hero.",
-		farm = "Farm Scarce Tickets", farm_tip = "Ranks heroes by their event ticket count, fewest first. Ties keep the current order. Purchases still need their own switches.",
+		farm = "Farm Scarce Tickets", farm_tip = "Ranks heroes by their event ticket count, fewest first. Ties keep the current order. Rotate Checked ranks only heroes not played this round. Purchases still need their own switches.",
 		pool = {
 			d5_wait = "5+ · waiting for clears and available heroes",
 			d5_nodata = "5+ · no progress data, pick manually",
@@ -67,7 +67,7 @@ local TEXT = {
 		pick_delay = "Задержка пика", pick_delay_tip = "Ждёт столько после начала выбора героев перед первым пиком.",
 		slot_stagger = "Сдвиг по слоту", slot_stagger_tip = "Доп. задержка на каждый слот команды, чтобы союзники не брали одного героя.",
 		pick_retry = "Повтор пика", pick_retry_tip = "Сколько ждать подтверждения пика перед следующим героем.",
-		farm = "Фармить дефицитные билеты", farm_tip = "Учитывает сумму билетов героя при выборе и открытии: меньше билетов — раньше. При равенстве порядок сохраняется. Покупки включаются отдельно.",
+		farm = "Фармить дефицитные билеты", farm_tip = "Учитывает сумму билетов героя при выборе и открытии: меньше билетов — раньше. При равенстве порядок сохраняется. В режиме чередования — только среди ещё не сыгранных в этом круге. Покупки включаются отдельно.",
 		pool = {
 			d5_wait = "5+ · жду данные о победах и доступных героях",
 			d5_nodata = "5+ · нет данных о победах, выберите вручную",

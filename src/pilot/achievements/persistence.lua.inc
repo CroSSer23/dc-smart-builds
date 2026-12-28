@@ -48,6 +48,7 @@ function M.save()
 		gc_synced = M.gc_synced == true or nil,
 		pending_diff5 = M.pending_diff5,
 		collection_recent = M.collection_recent,
+		rotation_round = M.rotation_round,
 		panel_sv = M.panel_sv,
 		panel_rl = M.panel_rl,
 		updated_at = os.time(),
@@ -78,7 +79,7 @@ function M.load(force)
 	account, account_epoch = id, account_epoch + 1
 	M.souvenirs, M.relics, M.diff5_heroes, M.gc_actions = {}, {}, {}, {}
 	M.pending_souvenirs, M.first_boss_cleared, M.gc_synced = {}, false, false
-	M.pending_diff5, M.collection_recent = {}, {}
+	M.pending_diff5, M.collection_recent, M.rotation_round = {}, {}, nil
 	M.panel_sv, M.panel_rl = nil, nil
 	last_tip_times, seen_inactive_tips = {}, {}
 	scanned_inactive_panels = setmetatable({}, {__mode = "k"})
@@ -107,6 +108,7 @@ function M.load(force)
 				if type(h) == "string" and h:match("^[%a_]+$") then M.collection_recent[#M.collection_recent + 1] = h end
 			end
 		end
+		if type(data.rotation_round) == "table" then M.rotation_round = data.rotation_round end
 		M.gc_synced = data.gc_synced == true
 		M.panel_sv = math.tointeger(tonumber(data.panel_sv))
 		M.panel_rl = math.tointeger(tonumber(data.panel_rl))

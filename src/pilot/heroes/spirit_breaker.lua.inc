@@ -171,6 +171,17 @@ function hb.sb_bonus(ctx, beam, trail, hx, hy, x, y, speed)
 	end
 	return bonus + math.min(count, 5) * 0.18 + math.min(heal, 1.45)
 end
+function hb.sb_missing(hero, names)
+	local state = "no ability"
+	for _, name in ipairs(names) do
+		local ab = NPC.GetAbility(hero, name)
+		if hb.valid_ab(ab) then
+			if not Ability.IsHidden(ab) then return (Ability.GetLevel(ab) or 0) > 0 and "deactivated" or "not learned" end
+			state = "hidden"
+		end
+	end
+	return state
+end
 function hb.spirit_breaker(hero, ctx, allow_fn)
 	fight.i3_ctx(ctx)
 	local t = GameRules.GetGameTime()
@@ -241,8 +252,14 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 			end
 		end
 	end
-	local chg = hb.find_ab(hero, {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}, allow_fn)
-	if chg and wave_ok and not ctx.exit_rush and not ctx.kiting and not ctx.dodge_pending and hb.ready_ok(hero, chg, ctx) and ctx.hp >= 0.46 then
+	local names = {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}
+	local chg = hb.find_ab(hero, names, allow_fn)
+	local gate = not chg and (hb.find_ab(hero, names) and "switched off" or hb.sb_missing(hero, names)) or not wave_ok and "wave end"
+		or ctx.exit_rush and "exit rush" or ctx.kiting and "kiting" or ctx.dodge_pending and "dodge"
+		or Ability.IsActivated and Ability.IsActivated(chg) == false and "deactivated" or not hb.ready_ok(hero, chg, ctx) and "not ready" or ctx.hp < 0.46 and "health"
+	if gate then
+		if gate ~= "not ready" or (Ability.GetCooldown(chg) or 0) <= 0 then ctx.charge_gate = {gate} end
+	else
 		local whistle = fight.has_relic(hero, "frenzied_whistle")
 		local dice = fight.has_relic(hero, "heavy_dice")
 		local repeated = false
@@ -252,11 +269,14 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 			local cost = math.max(1, Ability.GetManaCost(chg) or 0)
 			local extra = math.min(2, math.max(0, math.floor(mana / cost) - 1))
 			if extra > 0 then
-				repeated = true
 				local back = ctx.exit_goal and dist(hx, hy, ctx.exit_goal.x, ctx.exit_goal.y) or 0
 				local deadline = 9 + (back + extra * 2500) / math.max(225, NPC.GetMoveSpeed(hero) or 300)
-				if ctx.hp < 0.7 or (ctx.wave_left and ctx.wave_left <= deadline) or (#units < 3 and not ctx.big)
-					or hb.enemies_in(units, hx, hy, 550) >= 9 or mana < (1 + extra) * cost + reserve then return false end
+				if ctx.wave_left and ctx.wave_left <= deadline then
+					ctx.charge_gate = {"whistle wave end"}
+					return false
+				end
+				repeated = not (ctx.hp < 0.7 or (#units < 3 and not ctx.big)
+					or hb.enemies_in(units, hx, hy, 550) >= 9 or mana < (1 + extra) * cost + reserve)
 			end
 		end
 		local speed = math.max(500, (NPC.GetMoveSpeed(hero) or 300) + special(chg, {"movement_speed"}))
@@ -266,7 +286,8 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 		local g = ctx.exit_goal
 		local beam = hb.sb_beam(hero, hx, hy)
 		local trail = fight.has_relic(hero, "spectral_prowlers")
-		local best_u, best_s = nil, -math.huge
+		local best_u, best_s, miss_s = nil, -math.huge, -math.huge
+		ctx.charge_gate = {"no target in range"}
 		for i = 1, #units do
 			local u = units[i]
 			local d = dist(hx, hy, u.x, u.y)
@@ -278,16 +299,24 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 				local s = (u.weight or 1) + math.min(6, n) * (dice and 1.0 or 0.78) - d / 1800
 				if regalia then s = s + math.floor(d / 600) * 0.65 end
 				if beam or trail then s = s + hb.sb_bonus(ctx, beam, trail, hx, hy, x, y, speed) end
-				if repeated and not u.big and not u.hero and n < 3 then s = -math.huge end
-				if not beyond and (u.big or u.hero or n >= 2) and (not whistle or ctx.hp >= 0.60 or u.big) and s > best_s and dist(hx, hy, x, y) <= 1600
-					and hb.sb_can_return(ctx, hx, hy, x, y, lead) and hb.sb_landing(landing_units, x, y, lead, u, cap) <= cap
-					and fight.safe_dash(ctx, u.x, u.y) and fight.safe_dash(ctx, x, y) then
-					best_s, best_u = s, u
+				if s > best_s then
+					local miss = beyond and "past the exit" or not (u.big or u.hero or n >= (repeated and 3 or 2)) and "few hits"
+						or whistle and ctx.hp < 0.60 and not u.big and "whistle health" or dist(hx, hy, x, y) > 1600 and "too far"
+						or not hb.sb_can_return(ctx, hx, hy, x, y, lead) and "no way back"
+						or hb.sb_landing(landing_units, x, y, lead, u, cap) > cap and "crowded landing"
+						or not (fight.safe_dash(ctx, u.x, u.y) and fight.safe_dash(ctx, x, y)) and "unsafe path"
+					if not miss then
+						best_s, best_u = s, u
+					elseif s > miss_s then
+						miss_s, ctx.charge_gate = s, {miss, d, n}
+					end
 				end
 			end
 		end
 		if best_u then
-			return hb.cast_tgt(chg, best_u.npc, ctx)
+			local ok, cp, inst = hb.cast_tgt(chg, best_u.npc, ctx)
+			ctx.charge_gate = not ok and {"refused by " .. (ctx.reject_why or "game") .. ", cast range " .. (Ability.GetCastRange(chg) or 0), dist(hx, hy, best_u.x, best_u.y), 0} or nil
+			return ok, cp, inst
 		end
 	end
 	return false

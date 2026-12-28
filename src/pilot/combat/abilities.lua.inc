@@ -290,6 +290,10 @@ function fight_step(hero, units, on_the_move, no_attack, opts)
 			return true
 		end
 	end
+	if ctx.charge_gate and not hb_fired then
+		local g = ctx.charge_gate
+		run.jl("j_charge", 10, g[1], string.format("d %.0f hits %d units %d hp %.2f", g[2] or 0, g[3] or 0, #units, ctx.hp))
+	end
 	if hb_fired then
 		log("brain", hkl, fight.last_cast_nm or "-", "units", #units, opts.kiting and "(kite)" or "", ctx.aim_log or "")
 		if ctx.mind then

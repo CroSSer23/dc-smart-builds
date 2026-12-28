@@ -28,13 +28,17 @@ local function ticket_rank(list)
 	local counts = tickets.counts
 	if not (ui.farm:Get() and ui.auto_pick:Get() and rewards and counts and tickets.account == gc.account
 		and tickets.world == TICKET_WORLD[gc.season]) then return list end
-	local d5 = diff5_active()
+	local d5, latest, played = diff5_active(), nil, {}
+	if pick_mode() == 3 then
+		latest = (ACH.collection_recent or {})[1]
+		for _, hero in ipairs(ACH.rotation_round or ACH.collection_recent or {}) do played[hero] = 1 end
+	end
 	local scored = {}
 	for i, hero in ipairs(list) do
 		local ids = rewards[hero]
 		local total = ids and 0 or math.huge
 		for _, id in ipairs(ids or {}) do total = total + (counts[id] or 0) end
-		scored[i] = {hero = hero, total = total, index = i, done = d5 and ACH.has_diff5(hero) and 1 or 0}
+		scored[i] = {hero = hero, total = total, index = i, done = hero == latest and 2 or played[hero] or d5 and ACH.has_diff5(hero) and 1 or 0}
 	end
 	table.sort(scored, function(a, b)
 		if a.done ~= b.done then return a.done < b.done end
@@ -71,6 +75,14 @@ local function remember_selection(hero)
 	local mode = pick_mode()
 	local recent = ACH.collection_recent or {}
 	if mode < 3 or mode > 6 or recent[1] == hero then return end
+	if mode == 3 then
+		local round, again = {hero}, false
+		for _, h in ipairs(ACH.rotation_round or recent) do
+			again = again or h == hero
+			round[#round + 1] = h
+		end
+		ACH.rotation_round = again and {hero} or round
+	end
 	local fresh = {hero}
 	for _, h in ipairs(recent) do
 		if h ~= hero and HEROES[h] and #fresh < 31 then fresh[#fresh + 1] = h end
@@ -139,6 +151,27 @@ local function selected_hero_id()
 	return (ok and td and td.selected_hero_id) or 0
 end
 
+local function rotated_order(order)
+	local signature = table.concat(order, ",") .. "|" .. table.concat(ACH.collection_recent or {}, ",")
+	if pick.rot_order and pick.rot_signature == signature then return pick.rot_order end
+	pick.rot_signature = signature
+	local fresh, ages, rank = {}, {}, {}
+	for i, nm in ipairs(ACH.collection_recent or {}) do ages[nm] = i end
+	for i, nm in ipairs(order) do fresh[i] = nm end
+	for i = #fresh, 2, -1 do
+		local j = math.random(1, i)
+		fresh[i], fresh[j] = fresh[j], fresh[i]
+	end
+	for i, nm in ipairs(fresh) do rank[nm] = i end
+	table.sort(fresh, function(a, b)
+		local x, y = ages[a] or 32, ages[b] or 32
+		if x ~= y then return x > y end
+		return rank[a] < rank[b]
+	end)
+	pick.rot_order = fresh
+	return fresh
+end
+
 local function chosen_hero()
 	local sid = selected_hero_id()
 	if sid > 0 then
@@ -147,7 +180,9 @@ local function chosen_hero()
 		end
 	end
 	if pick.current then return pick.current end
-	local o = ranked((hero_order()))
+	local o = hero_order()
+	if pick_mode() == 3 and #o >= 2 then o = rotated_order(o) end
+	o = ranked(o)
 	for _, name in ipairs(o) do
 		if is_unlocked(name) then return name end
 	end
