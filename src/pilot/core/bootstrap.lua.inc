@@ -1,5 +1,5 @@
 
-local DC_VERSION = "1.6.0"
+local DC_VERSION = "1.6.1"
 
 local Config = (function()
 	local c = type(Config) == "table" and Config or {}
