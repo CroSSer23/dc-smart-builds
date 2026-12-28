@@ -123,17 +123,66 @@ function fight.void_portal(plan, t, safe, waiting)
 	return bx, by
 end
 
+function hb.vs_watch(ctx, ar, hx, hy, x, y, nx, ny, offset, rng)
+	local speed, arm = special(ar, {"projectile_speed"}), special(ar, {"activation_delay"})
+	local length, width = special(ar, {"remnant_watch_distance"}), special(ar, {"remnant_watch_radius"})
+	if speed <= 0 then speed = 900 end
+	if length <= 0 then length = 450 end
+	if width <= 0 then width = 130 end
+	local cp = fight.cast_delay(ar, 0)
+	local function count(dx, dy)
+		local px, py = x - dx * offset, y - dy * offset
+		local d = dist(hx, hy, px, py)
+		if d > rng then return -1 end
+		local lead, n = cp + d / speed + math.max(0, arm), 0
+		for _, u in ipairs(ctx.units) do
+			if u.visible ~= false and not (u.decoy or u.attack_only or u.immune) and (u.hp or 1) > 0 then
+				for i = 0, 2 do
+					local t = lead + i * 0.25
+					local rx, ry = u.x + (u.vx or 0) * t - px, u.y + (u.vy or 0) * t - py
+					local along = rx * dx + ry * dy
+					if along >= 0 and along <= length and math.abs(rx * dy - ry * dx) <= width then n = n + 1 end
+				end
+			end
+		end
+		return n
+	end
+	local base = count(nx, ny)
+	local best, bx, by = base, nx, ny
+	for i = 1, 11 do
+		local c, s = math.cos(i * math.pi / 6), math.sin(i * math.pi / 6)
+		local dx, dy = nx * c - ny * s, ny * c + nx * s
+		local n = count(dx, dy)
+		if n > best then best, bx, by = n, dx, dy end
+	end
+	if best > base then ctx.aim_log = string.format(" lane=%d straight=%d", best, base) end
+	return bx, by
+end
+function hb.vs_gloves(hero, ctx)
+	if ctx.hp < 0.60 or ctx.kiting or ctx.trapped or not hb.rlc(hero, "reverberating_gloves") or not NPC.GetModifier then return false end
+	for _, name in ipairs({"modifier_void_spirit_resonant_pulse_physical_buff", "modifier_void_spirit_resonant_pulse_physical_buff_dc"}) do
+		local mod = NPC.GetModifier(hero, name)
+		if mod then
+			local ok, die = pcall(Modifier.GetDieTime, mod)
+			if ok and type(die) == "number" and die > GameRules.GetGameTime() + 0.1 then return true end
+		end
+	end
+	return false
+end
 function hb.vs_strike(hero, ctx, step, hx, hy, near)
 	if not step or ctx.no_dash or ctx.exit_rush or ctx.dodge_pending or ctx.hp < 0.44 or not hb.ready_ok(hero, step, ctx) then return false end
 	local units = ctx.units
 	local cap = special(step, {"max_travel_distance"})
 	local rng = hb.ab_range(hero, step, cap > 0 and cap or 900)
 	if cap > 0 then rng = math.min(rng, cap) end
-	if ctx.hp < 0.65 and Ability.GetCurrentCharges then
-		local okc, charges = pcall(Ability.GetCurrentCharges, step)
-		if okc and charges == 1 then return false end
-	end
 	local eager = hb.rlc(hero, "dimensional_blade") or hb.rlc(hero, "aether_echoes")
+	if ctx.hp < ((ctx.boss_fight or eager) and 0.65 or 0.85) and Ability.GetCurrentCharges then
+		local okc, charges = pcall(Ability.GetCurrentCharges, step)
+		if okc and charges == 1 then
+			if ctx.hp >= 0.65 then hb.note("step_reserve", string.format("hp=%.2f", ctx.hp)) end
+			return false
+		end
+	end
 	local x, y, sc, hits = fight.best_line(hx, hy, units, 200, rng, 0, 0.15, ctx.focus)
 	if not x or not (hits >= 2 or sc >= 2.2 or (eager and hits >= 1 and (ctx.big or sc >= 1.5))) then return false end
 	local dx, dy = x - hx, y - hy
@@ -173,7 +222,8 @@ function hb.void_spirit(hero, ctx, allow_fn)
 	end
 	local rp = hb.find_ab(hero, {"void_spirit_resonant_pulse_dc", "void_spirit_resonant_pulse"}, allow_fn)
 	if rp and hb.ready_ok(hero, rp, ctx) and hb.future_hits(units, hx, hy, hb.radius(rp, 500), Ability.GetCastPoint(rp, false) or 0) >= 1 then
-		return hb.cast_nt(rp, ctx)
+		if not hb.vs_gloves(hero, ctx) then return hb.cast_nt(rp, ctx) end
+		hb.note("pulse_hold")
 	end
 	local ok, cp, inst = hb.vs_strike(hero, ctx, step, hx, hy, near)
 	if ok then return ok, cp, inst end
@@ -187,10 +237,9 @@ function hb.void_spirit(hero, ctx, allow_fn)
 			if dl >= 1 then
 				local nx, ny = dx / dl, dy / dl
 				local offset = dl >= 450 and not ctx.boss_fight and 210 or 120
-				if dis and dl <= 490 and dl >= 180 and phase <= 1.2 and hb.ready_ok(hero, dis, ctx)
-					and (NPC.GetMana(hero) or 0) >= (Ability.GetManaCost(dis) or 0) + (Ability.GetManaCost(ar) or 0) then
-					offset = dl - 96
-				end
+				local follow = dis and dl <= 490 and dl >= 180 and phase <= 1.2 and hb.ready_ok(hero, dis, ctx)
+					and (NPC.GetMana(hero) or 0) >= (Ability.GetManaCost(dis) or 0) + (Ability.GetManaCost(ar) or 0)
+				if follow then offset = dl - 96 else nx, ny = hb.vs_watch(ctx, ar, hx, hy, x, y, nx, ny, offset, rng) end
 				local px, py = x - nx * offset, y - ny * offset
 				local ok, cp, inst = hb.cast_vec(ar, px, py, x + nx * 350, y + ny * 350, ctx)
 				if ok then hb.void_pull = {hero = hero, t = now, x = px, y = py, nx = nx, ny = ny} end

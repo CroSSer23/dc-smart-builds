@@ -15,7 +15,7 @@ local function world(o)
 	local relics = {}
 	for _, r in ipairs(o.relics or {}) do relics[r] = true end
 	local hb = {}
-	local fight = {i3_ctx = function() end, has_relic = function(_, k) return relics[k] == true end, i3_landing_units = function() end,
+	local fight = {elite = function(u) return u.elite or u.big or u.hero end, i3_ctx = function() end, has_relic = function(_, k) return relics[k] == true end, i3_landing_units = function() end,
 		managed_spell = yes, safe_dash = function() return not o.unsafe end, target_ready = function() return o.refuse ~= "ready check" end,
 		cast_route_ok = function() return o.refuse ~= "route" end, hittable = yes}
 	local function origin(e)
@@ -26,7 +26,7 @@ local function world(o)
 		precious_ok = yes, has = function() return false end, B_POINT = 1, B_UNIT = 2, GameRules = {GetGameTime = function() return 100 end},
 		mark = function() end, Entities = {Contains = yes},
 		Entity = {IsAlive = yes, IsNPC = yes, GetAbsOrigin = function() return {x = 0, y = 0, z = 0} end, GetTeamNum = function(e) return e == hero and 2 or 3 end},
-		NPC = {GetMoveSpeed = function() return 400 end, GetMana = function() return o.mana or 1000 end, HasModifier = function() return false end,
+		NPC = {IsStunned = function() return false end, IsChannellingAbility = function() return false end, GetAbilityByIndex = function() end, GetMoveSpeed = function() return 400 end, GetMana = function() return o.mana or 1000 end, HasModifier = function() return false end,
 			GetCastRangeBonus = function() return 0 end,
 			GetAbility = function(_, n) return n == chg.name and not o.absent and chg or nil end},
 		Ability = {IsHidden = function() return o.hidden == true end, GetLevel = function() return o.level or 1 end, IsActivated = function() return not o.inactive end,

@@ -2,6 +2,7 @@ function hb.ursa(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local units = ctx.units
 	local count, elite = hb.contact(ctx, 390, 0.28)
+	local lost = hb.ursa_loss(hero)
 	local enr = hb.find_ab(hero, {"ursa_enrage_dc", "ursa_enrage"}, allow_fn)
 	if enr and not hb.has_mod(hero, "modifier_ursa_enrage") and not hb.has_mod(hero, "modifier_ursa_enrage_dc") and hb.ready_ok(hero, enr, ctx) then
 		local paws = fight.has_relic(hero, "rampage_paws")
@@ -9,6 +10,10 @@ function hb.ursa(hero, ctx, allow_fn)
 			and not (ctx.exit_rush or ctx.dodge_only or ctx.dodge_pending)
 		if pressured or (ctx.hp < 0.54 and hb.enemies_in(units, hx, hy, 450) >= 1)
 			or (not ctx.kiting and not ctx.dodge_pending and ((paws and (count >= 3 or elite)) or (ctx.big and count >= 2))) then
+			return hb.cast_nt(enr, ctx)
+		end
+		if lost >= 0.20 and count > 0 and not (ctx.exit_rush or ctx.dodge_only or ctx.dodge_pending) then
+			ctx.aim_log = string.format(" lost=%.0f%% hp=%.0f%%", lost * 100, ctx.hp * 100)
 			return hb.cast_nt(enr, ctx)
 		end
 		if ctx.mind and ctx.mind.want[3] and count > 0 and (ctx.hp < 0.85 or count >= 2 or elite) and not (ctx.exit_rush or ctx.dodge_only or ctx.dodge_pending) then
@@ -47,6 +52,26 @@ function hb.ursa(hero, ctx, allow_fn)
 	end
 	if able and count > 0 and not dirty then return hb.ursa_shock(hero, ctx, es, hx, hy) end
 	return false
+end
+function hb.ursa_loss(hero)
+	local t, hp, max = GameRules.GetGameTime(), Entity.GetHealth(hero), Entity.GetMaxHealth(hero)
+	local s = hb.ursa_hits
+	if not s or s.hero ~= hero or t < s.t or t - s.t > 1 or hp <= 0 then
+		hb.ursa_hits = {hero = hero, t = t, hp = hp, max = max}
+		return 0
+	end
+	local toggled = rd.rearm or t - (rd.armlet_toggle_t or -99) < 0.8
+	local ext = rd.shared.ext_toggle_at
+	for _, name in ipairs({"item_armlet", "item_berserkers_sabatons"}) do
+		local at = ext and ext[name]
+		toggled = toggled or (at and t >= at and t - at < 0.8)
+	end
+	if hp < s.hp and max == s.max and not toggled then s[#s + 1] = {t = t, hp = s.hp - hp} end
+	s.t, s.hp, s.max = t, hp, max
+	while s[1] and t - s[1].t > 2 do table.remove(s, 1) end
+	local sum = 0
+	for _, hit in ipairs(s) do sum = sum + hit.hp end
+	return sum / math.max(1, max)
 end
 function hb.ursa_shock(hero, ctx, es, hx, hy)
 	if ctx.no_dash or ctx.kiting or ctx.exit_rush or ctx.dodge_pending or rd.shared.dc_dodger_pending or ctx.dodge_only then return false end

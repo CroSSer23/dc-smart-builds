@@ -130,7 +130,8 @@ end
 do
 	local env={rd={shared={}},origin=function() return 0,0 end, special=function() return 0 end,
 		dist=function(x,y,a,b) return math.sqrt((x-a)^2+(y-b)^2) end,
-		Entity={GetAbsOrigin=function() return {z=0} end}, NPC={HasModifier=no},
+		Entity={GetAbsOrigin=function() return {z=0} end,GetHealth=function() return 1 end,GetMaxHealth=function() return 1 end}, NPC={HasModifier=no},
+		GameRules={GetGameTime=function() return 1 end},
 		hb={find_ab=function(_,names) if names[1]=="ursa_earthshock" then return 1 end end,
 			ready_ok=yes, hero_forward=function() return 1,0 end, unsafe=no, mc_open=yes, cast_nt=yes, contact=function() return 0,false end},
 		fight={safe_dash=yes,has_relic=no,volley_target=yes,elite=no}}

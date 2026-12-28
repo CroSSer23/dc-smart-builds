@@ -40,7 +40,7 @@ function hb.reset()
 	hb.ship, hb.kk_pending, hb.marci_lift, hb.shell, hb.void_pull, hb.tmad, hb.tazer_buff = nil, nil, nil, nil, nil, nil, nil
 	hb.medic_windup_t, hb.leap_t, hb.zones, hb.gyro_mis, hb.gyro_flak, hb.oracle_edict = nil, nil, nil, nil, nil, nil
 	hb.sb_ward_check, hb.sb_ward_at, hb.axe_rotor, hb.axe_drum, hb.tide_hit = nil, nil, nil, nil, nil
-	hb.axe_gather = nil
+	hb.axe_gather, hb.told, hb.vac_wait, hb.ursa_hits, hb.sb_casts, fight.berserk_wait = nil, nil, nil, nil, nil, nil
 	hb.bul_t = nil
 	hb.cm_field, hb.cm_clone, hb.cm_observe, hb.cm_team = nil, nil, nil, nil
 	hb.spear, hb.troll_hatchet_t, hb.support_samples, hb.summon_target = nil, nil, nil, {}

@@ -226,6 +226,71 @@ function hb.sb_missing(hero, names)
 	end
 	return state
 end
+function hb.sb_casting(npc, t)
+	if NPC.IsChannellingAbility(npc) then return "channel" end
+	local seen = hb.sb_casts or setmetatable({}, {__mode = "k"})
+	hb.sb_casts = seen
+	for i = 0, 15 do
+		local ab = NPC.GetAbilityByIndex(npc, i)
+		if hb.valid_ab(ab) and Ability.IsInAbilityPhase(ab) then
+			local c = seen[npc]
+			if not c or c.ab ~= ab or t < c.last or t - c.last > 0.4 then
+				c = {ab = ab, at = t}
+				seen[npc] = c
+				hb.note("elite_cast", Ability.GetName(ab), fight.cast_delay(ab, 0))
+			end
+			c.last = t
+			return "cast", fight.cast_delay(ab, 0) - (t - c.at) - 0.25
+		end
+	end
+	seen[npc] = nil
+end
+function hb.sb_interrupt(hero, ctx, allow_fn, t)
+	if ctx.boss_fight or fight.brawl or ctx.kiting or ctx.dodge_pending or ctx.exit_rush or ctx.no_dash or ctx.hp < 0.36
+		or (ctx.wave_left and ctx.wave_left <= 6) then return false end
+	local hx, hy = origin(hero)
+	local ns, chg, around
+	for _, u in ipairs(ctx.units) do
+		local d = dist(hx, hy, u.x, u.y)
+		if d <= 900 and not u.hero and fight.elite(u) and not (u.big and fight.is_dc_boss_name(u.name)) and hb.sb_valid(u) and not NPC.IsStunned(u.npc) then
+			local kind, left = hb.sb_casting(u.npc, t)
+			if kind then
+				around = around or fight.i3_landing_units(ctx) or ctx.units
+				chg = chg or hb.find_ab(hero, {"spirit_breaker_charge_of_darkness_dc", "spirit_breaker_charge_of_darkness"}, allow_fn)
+				if chg and d > 390 and ctx.hp >= 0.52 and hb.ready_ok(hero, chg, ctx) and hb.sb_chain_ok(hero, ctx, chg) then
+					local speed = math.max(500, (NPC.GetMoveSpeed(hero) or 300) + special(chg, {"movement_speed"}))
+					local lead = fight.cast_delay(chg, 0) + 0.1 + d / speed
+					local cap = ctx.hp < 0.62 and 3 or (hb.sb_bulldozing(hero) and 7 or 5)
+					if (not left or left >= lead) and hb.sb_can_return(ctx, hx, hy, u.x, u.y, lead)
+						and hb.sb_landing(around, u.x, u.y, lead, u, cap) <= cap and fight.safe_dash(ctx, u.x, u.y) then
+						local ok, cp, inst = hb.cast_tgt(chg, u.npc, ctx)
+						if ok then
+							ctx.aim_log = string.format(" interrupt %s d=%.0f left=%s", kind, d, left and string.format("%.2f", left) or "?")
+							return ok, cp, inst
+						end
+					end
+				end
+				ns = ns or hb.find_ab(hero, {"spirit_breaker_nether_strike_dc", "spirit_breaker_nether_strike"}, allow_fn)
+				if ns and kind == "channel" and d <= hb.ab_range(hero, ns, 750) and hb.ready_ok(hero, ns, ctx) then
+					local lead = fight.cast_delay(ns, 1)
+					local beh = hb.ab_beh(ns)
+					local cap = ctx.hp < 0.62 and 3 or 5
+					if hb.sb_can_return(ctx, hx, hy, u.x, u.y, lead) and hb.sb_landing(around, u.x, u.y, lead, u, cap) <= cap
+						and fight.safe_dash(ctx, u.x, u.y, false, lead) then
+						local ok, cp, inst
+						if has(beh, B_POINT) then ok, cp, inst = hb.cast_pos(ns, u.x, u.y, ctx)
+						elseif has(beh, B_UNIT) then ok, cp, inst = hb.cast_tgt(ns, u.npc, ctx) end
+						if ok then
+							ctx.aim_log = string.format(" interrupt channel d=%.0f", d)
+							return ok, cp, inst
+						end
+					end
+				end
+			end
+		end
+	end
+	return false
+end
 function hb.spirit_breaker(hero, ctx, allow_fn)
 	fight.i3_ctx(ctx)
 	local t = GameRules.GetGameTime()
@@ -233,6 +298,11 @@ function hb.spirit_breaker(hero, ctx, allow_fn)
 	if hb.sb_charging(hero) or ctx.dodge_only then return false end
 	local hx, hy = origin(hero)
 	local units = ctx.units
+	local mind = ctx.mind
+	ctx.mind = nil
+	local cut, cut_cp, cut_inst = hb.sb_interrupt(hero, ctx, allow_fn, t)
+	ctx.mind = mind
+	if cut then return cut, cut_cp, cut_inst end
 	local regalia = fight.has_relic(hero, "imperators_regalia")
 	local bull = hb.find_ab(hero, {"spirit_breaker_bulldoze_dc", "spirit_breaker_bulldoze"}, allow_fn)
 	if bull and not hb.sb_bulldozing(hero) and hb.ready_ok(hero, bull, ctx) then
