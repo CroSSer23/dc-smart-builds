@@ -134,13 +134,33 @@ function hb.dark_seer(hero, ctx, allow_fn)
 	local can_combo = wall_ready and (precious_ok(ctx) or (mirror and important))
 	if vac and hb.ready_ok(hero, vac, ctx) then
 		local rng = hb.ab_range(hero, vac, 550)
+		local focus = ctx.focus
+		local knuckles = hb.rlc(hero, "quantum_knuckles")
+		for _, u in ipairs(knuckles and units or {}) do
+			if fight.elite(u) and not (u.immune or u.attack_only) and dist(hx, hy, u.x, u.y) <= 850 then knuckles = false; break end
+		end
+		if knuckles then focus = nil end
 		local rad = hb.radius(vac, 450)
 		local delay = fight.cast_delay(vac, 0) + 0.06
 		local budget = (NPC.GetMana(hero) or 0) - (Ability.GetManaCost(vac) or 0)
 		local pair = can_combo and budget >= (Ability.GetManaCost(wall) or 0)
-		local x, y, sc, hits = fight.best_circle(hx, hy, units, rad, pair and math.min(wr, rng) or rng, delay, ctx.focus, true)
+		local x, y, sc, hits = fight.best_circle(hx, hy, units, rad, pair and math.min(wr, rng) or rng, delay, focus, true)
 		local hold = sync and x and hits <= 3 and hb.future_hits(units, x, y, rad, math.min(1.2, wall_cd + delay)) >= hits
 			and dist(hx, hy, x, y) <= wr and budget >= (Ability.GetManaCost(wall) or 0)
+		if knuckles and x and hits < 5 and not (ctx.trapped or ctx.kiting or ctx.hp < 0.4) then
+			local soon = hb.future_hits(units, x, y, rad, delay + 0.45)
+			if soon >= hits + 2 then
+				local w = hb.vac_wait
+				if not w or w.hero ~= hero or t < w.t or t - w.t > 4 then
+					w = {hero = hero, t = t}
+					hb.vac_wait = w
+				end
+				if t - w.t < 1.1 then
+					hold, can_combo = true, false
+					hb.note("vacuum_wait", hits, soon)
+				end
+			end
+		end
 		if x and not hold and (hits >= 3 or (hits >= 2 and sc >= 2.8) or sc >= 3.5 or (press and (hits >= 2 or (important and sc >= 2.9))))
 			and (not can_combo or pair or ctx.trapped or ctx.hp < 0.4) then
 			ctx.aim_log = string.format(" vacuum=%d at=%.0f,%.0f pair=%s", hits, x, y, tostring(pair))
