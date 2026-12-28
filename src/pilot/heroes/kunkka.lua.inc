@@ -121,6 +121,17 @@ end
 function hb.kk_torrent_delay(q)
 	return (Ability.GetCastPoint(q, false) or 0.4) + hb.kv(q, "delay", 1.6)
 end
+function hb.kk_boat_path(list, hx, hy, x, y, r)
+	local dx, dy = x - hx, y - hy
+	local d = math.sqrt(dx * dx + dy * dy)
+	if d < 1 then return false end
+	for _, v in ipairs(list) do
+		local rx, ry = v.x - hx, v.y - hy
+		local along = (rx * dx + ry * dy) / d
+		if along > 0 and along < d and math.abs(rx * dy - ry * dx) <= 90 * d and (v.x - x) ^ 2 + (v.y - y) ^ 2 > r * r then return true end
+	end
+	return false
+end
 function hb.kk_aim_torrent(hero, ctx, tor, hx, hy, plan)
 	local lead = hb.kk_torrent_delay(tor)
 	local base = lead
@@ -144,11 +155,13 @@ function hb.kk_aim_torrent(hero, ctx, tor, hx, hy, plan)
 					break
 				end
 			end
-			if not important and (hits < 1 or (hits < 2 and (plan or ctx.mana < 0.35))) then return false end
+			local boat = not important and not plan and hits == 1 and ctx.mana < 0.35
+				and fight.has_relic(hero, "tiny_boat") and hb.kk_boat_path(list, hx, hy, x, y, r)
+			if not important and not boat and (hits < 1 or (hits < 2 and (plan or ctx.mana < 0.35))) then return false end
 			local ok, cp, inst = hb.cast_pos(tor, x, y, ctx)
 			if ok then
 				hb.kk_note(hero, tor, lead)
-				ctx.aim_log = string.format(" | Q=(%.0f,%.0f) lift=%.2f hits=%d", x, y, lead, hits)
+				ctx.aim_log = string.format(" | Q=(%.0f,%.0f) lift=%.2f hits=%d%s", x, y, lead, hits, boat and " boat" or "")
 				cp = cp + (lead - base)
 			end
 			return ok, cp, inst
@@ -211,15 +224,17 @@ function hb.kk_combo(hero, ctx, allow_fn, hx, hy, tor)
 		if turn > 0.04 then
 			impact, wait = impact + turn, wait + turn
 		else
-			local good, important, victims = 0, false, {}
+			local good, near, important, victims = 0, 0, false, {}
 			for _, v in ipairs(landing) do
 				if (v.x - x) ^ 2 + (v.y - y) ^ 2 <= (sr * 0.9) ^ 2 then
 					victims[v.unit.npc] = true
 					good = good + 1
+					if (v.x - x) ^ 2 + (v.y - y) ^ 2 <= 90000 then near = near + 1 end
 					if fight.elite(v.unit) then important = true end
 				end
 			end
-			if not important and (good < 3 or not precious_ok(ctx)) then return nil end
+			local wheel = good == 2 and near == 2 and fight.has_relic(hero, "captains_wheel")
+			if not important and ((good < 3 and not wheel) or not precious_ok(ctx)) then return nil end
 			local ok, cp, inst = hb.cast_pos(ship, x, y, ctx)
 			if ok then
 				hb.kk_note(hero, ship, impact)
@@ -233,6 +248,25 @@ function hb.kk_combo(hero, ctx, allow_fn, hx, hy, tor)
 	end
 	return nil
 end
+function hb.kk_solo_ship(hero, ctx, allow_fn, hx, hy)
+	local boss = ctx.boss_u
+	if not ctx.boss_fight or not boss or boss.immune or hb.ship or ctx.kiting or ctx.exit_rush or ctx.dodge_only or ctx.dodge_pending
+		or not fight.boss_available(boss) then return false end
+	local tor = hb.find_ab(hero, {"kunkka_torrent_dc", "kunkka_torrent"})
+	if tor and ((Ability.GetCooldown(tor) or 0) <= 4 or hb.kk_charges(tor) > 0) then return false end
+	local ship = hb.find_ab(hero, {"kunkka_ghostship_dc", "kunkka_ghostship"}, allow_fn)
+	if not ship or not hb.ready_ok(hero, ship, ctx) then return false end
+	local impact = (Ability.GetCastPoint(ship, false) or 0.3) + hb.kv(ship, "ghostship_distance", 2000) / hb.kv(ship, "ghostship_speed", 650)
+	if ctx.wave_left and ctx.wave_left <= impact + 0.25 then return false end
+	local x, y = hb.kk_forecast(boss, hx, hy, impact, 0, GameRules.GetGameTime())
+	if not x or dist(hx, hy, x, y) > hb.ab_range(hero, ship, 1000) then return false end
+	local ok, cp, inst = hb.cast_pos(ship, x, y, ctx)
+	if ok then
+		hb.kk_note(hero, ship, impact)
+		ctx.aim_log = string.format(" | R solo boss (%.0f,%.0f) impact=%.2f Q cd=%.1f", x, y, impact, tor and Ability.GetCooldown(tor) or -1)
+	end
+	return ok, cp, inst
+end
 function fight.tide_cone(hero, point)
 	local ab = hb.find_ab(hero, {"kunkka_tidebringer", "kunkka_tidebringer_dc"})
 	if not ab then return end
@@ -240,7 +274,7 @@ function fight.tide_cone(hero, point)
 	if n > 0 then hb.tide_charged = ab end
 	if n <= 0 and (hb.tide_charged == ab or (Ability.GetCooldown(ab) or 0) > 0 or hb.kv(ab, "AbilityCharges", 0) > 0) then return end
 	local l = math.min(4, Ability.GetLevel(ab))
-	return {ab = ab, charges = n, delay = math.min(0.65, math.max(0, point or 0.3)), range = hb.kv(ab, "cleave_distance", 525 + 125 * l),
+	return {ab = ab, charges = n, each = fight.has_relic ~= nil and fight.has_relic(hero, "claddish_cutlass") and 10 or 7, delay = math.min(0.65, math.max(0, point or 0.3)), range = hb.kv(ab, "cleave_distance", 525 + 125 * l),
 		first = hb.kv(ab, "cleave_starting_width", 150), last = hb.kv(ab, "cleave_ending_width", 450 + 50 * l)}
 end
 function fight.cast_tide(hero, target, units, tag, allow, point, urgent)
@@ -284,7 +318,7 @@ function fight.cleave_score(cone, units, target, hx, hy)
 			end
 		end
 	end
-	return count * 7 + major * 8
+	return count * (cone.each or 7) + major * 8
 end
 function hb.kunkka(hero, ctx, allow_fn)
 	if ctx.dodge_only or ctx.exit_rush then return false end
@@ -293,6 +327,8 @@ function hb.kunkka(hero, ctx, allow_fn)
 	local tor = hb.find_ab(hero, {"kunkka_torrent_dc", "kunkka_torrent"}, allow_fn)
 	local fired, fcp, finst = hb.kk_combo(hero, ctx, allow_fn, hx, hy, tor)
 	if fired ~= nil then return fired, fcp, finst end
+	fired, fcp, finst = hb.kk_solo_ship(hero, ctx, allow_fn, hx, hy)
+	if fired then return fired, fcp, finst end
 	local ts = hb.find_ab(hero, {"kunkka_torrent_storm"}, allow_fn)
 	if ts and not ctx.dodge_pending and (not ctx.wave_left or ctx.wave_left > 2) and hb.ready_ok(hero, ts, ctx) and precious_ok(ctx) then
 		local x, y, sc, hits = fight.best_circle(hx, hy, units, 750, 1100, 0.5, ctx.focus)
