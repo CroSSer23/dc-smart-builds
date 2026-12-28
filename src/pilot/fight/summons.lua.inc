@@ -73,7 +73,7 @@ do
 					end
 					if fight.nothl and fight.nothl.soul == npc then
 						local near = fight.enemies(hero, Entity.GetAbsOrigin(npc), (NPC.GetAttackRange(npc) or 0) + (NPC.GetAttackRangeBonus(npc) or 0) + 50)
-						if #near > 0 then s_units = near end
+						if fight.pick_summon_focus(sx, sy, near, base_focus, mode) then s_units = near end
 					end
 					local tgt = fight.pick_summon_focus(sx, sy, s_units, base_focus, mode)
 					local mirror = spear and NPC.IsIllusion(npc) and NPC.GetUnitName(npc) == NPC.GetUnitName(hero)

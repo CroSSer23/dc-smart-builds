@@ -177,6 +177,8 @@ check("the soul attacks what is in range before a far boss", function()
 	W.foe({x = 3200, boss = true})
 	local near = W.foe({x = 2300})
 	assert(W.tick().at == near)
+	near.states = {[W.env.Enum.ModifierState.MODIFIER_STATE_ATTACK_IMMUNE] = true}
+	assert(W.tick(0.5).at.boss, "nothing near can be attacked")
 	near.dead = true
 	assert(W.tick(0.5).at.boss, "nothing near: the usual choice")
 end)
@@ -214,6 +216,11 @@ check("an unknown or uncontrolled soul gets no spells", function()
 	W.foe({x = 2300})
 	local last = W.tick()
 	assert(not (last and last.name), "the projection is over")
+	W = projected()
+	assert(W.fight.nothl_on(W.hero), "projecting")
+	W.step()
+	W.hero.mods = {modifier_item_dark_carnival_relic_nothl_sigil = true}
+	assert(not W.fight.nothl_on(W.hero), "the relic alone is not a projection")
 end)
 
 check("the body in danger still comes first", function()
@@ -223,6 +230,12 @@ check("the body in danger still comes first", function()
 	W.hero.hp = 300
 	local o = W.tick()
 	assert(o.name == "dazzle_shallow_grave" and o.at == W.hero and o.who == W.soul)
+	W = projected()
+	local ally = W.ally({x = 2200, hp = 100})
+	W.foe({x = 2300})
+	W.hero.hp, W.hero.states = 300, {[W.env.Enum.ModifierState.MODIFIER_STATE_INVULNERABLE] = true}
+	o = W.tick()
+	assert(o.name == "dazzle_shallow_grave" and o.at == ally, "a body that cannot be hurt needs no rescue")
 end)
 
 check("Poison Touch goes to the enemy that attacks a hurt ally", function()
@@ -249,10 +262,12 @@ check("mana for Shallow Grave is kept while an ally is in danger", function()
 		W.foe({x = 300})
 		local ally = W.ally({x = 330, hp = 450})
 		if change then change(W, grave, ally) end
-		local o = W.act()
-		return o and o.name
+		local o, ctx = W.act()
+		return o and o.name, W, ctx
 	end
-	assert(poison() == nil, "Grave can no longer be paid for")
+	local held, world_held, held_ctx = poison()
+	assert(held == nil, "Grave can no longer be paid for")
+	assert(not world_held.fight.cast_spell(world_held.hero.abs.dazzle_poison_touch, held_ctx), "the common spell loop must keep the mana too")
 	assert(poison(function(W) W.hero.mana = 400 end) == "dazzle_poison_touch", "enough mana for both")
 	assert(poison(function(_, grave) grave.cd = 20 end) == "dazzle_poison_touch", "Grave is far from ready")
 	assert(poison(function(_, _, ally) ally.hp = 900 end) == "dazzle_poison_touch", "nobody is in danger")
@@ -283,6 +298,10 @@ check("Purifying Flames without cover only on a calm ally that survives them", f
 	assert(not flames(function(w) w.friend.hp = 520 end), "not hurt enough")
 	assert(not flames(function(w) w.edict.cd = 2 end), "Fate's Edict is almost ready")
 	assert(not flames(nil, 6), "the ally was just hit")
+	assert(not flames(function(w)
+		local act = w.act
+		w.act = function(...) w.friend.hp = w.friend.hp - 5 return act(...) end
+	end), "a slow burn is damage as well")
 	assert(not flames(function(w) w.foe({x = 1000}) w.hero.x = -3000 w.friend.x = -2300 w.all[#w.all].x = -1600 end), "an enemy near the ally")
 	assert(not flames(function(w) w.danger = function(x) return x > 200 and 1 or 0 end end), "the ally stands in danger")
 	assert(not flames(function(w) w.doomed = true end), "a lethal hit is coming")
@@ -303,9 +322,15 @@ check("Frostbite roots the enemy that attacks a hurt ally", function()
 	o = W.act()
 	assert(o and o.name == frost.name and o.at == bully, "no peel")
 	W.step(3)
+	assert(W.act({breakout = true}) == nil, "breaking out of a pack is not the time to help")
+	W.step(3)
 	bully.mods.modifier_crystal_maiden_frostbite_dc = true
 	o = W.act()
 	assert(o and o.at ~= bully, "already rooted")
+	W.step(3)
+	bully.mods = {modifier_dark_carnival_elite_shell_counterspell = true}
+	o = W.act()
+	assert(o and o.at ~= bully, "a reflecting shell must not stop the other spells")
 	frost.flags = POINT
 	bully.mods = {}
 	W.step(3)

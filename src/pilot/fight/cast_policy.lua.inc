@@ -38,7 +38,8 @@ function fight.nothl_on(hero)
 	if s.f == f then return s.v end
 	local v = false
 	for _, m in ipairs(NPC.GetModifiers(hero) or {}) do
-		if (Modifier.GetName(m) or ""):find("nothl", 1, true) then v = true break end
+		local name = Modifier.GetName(m) or ""
+		if name:find("nothl", 1, true) and not name:find("nothl_sigil", 1, true) then v = true break end
 	end
 	if not v then
 		local e = NPC.GetAbility(hero, "dazzle_nothl_projection_end_dc") or NPC.GetAbility(hero, "dazzle_nothl_projection_end")

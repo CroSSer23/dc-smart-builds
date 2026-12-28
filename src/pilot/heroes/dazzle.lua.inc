@@ -56,11 +56,15 @@ function hb.dazzle(hero, ctx, allow_fn)
 	local hx, hy = origin(hero)
 	local orchid = fight.has_relic(hero, "hexbloom_orchid")
 	local pt = hb.find_ab(hero, {"dazzle_poison_touch", "dazzle_poison_touch_dc"}, allow_fn)
-	if pt and hb.ready_ok(hero, pt, ctx) and not (target and target.hp < 0.65) and not hb.grave_reserve(hero, ctx, pt, allow_fn) then
-		local range = hb.ab_range(hero, pt, 700)
-		local u = hb.ally_threat(hero, ctx, hx, hy, range, function(v) return fight.volley_target(v) and fight.target_ready(ctx, pt, v.npc) end)
-			or fight.kite_unit(ctx, pt, hx, hy, range, orchid and 400 or 280)
-		if fight.volley_target(u) then return hb.cast_tgt(pt, u.npc, ctx) end
+	if pt and hb.ready_ok(hero, pt, ctx) and not (target and target.hp < 0.65) then
+		if hb.grave_reserve(hero, ctx, pt, allow_fn) then
+			hb.reject(pt, ctx, "grave mana")
+		else
+			local range = hb.ab_range(hero, pt, 700)
+			local u = hb.ally_threat(hero, ctx, hx, hy, range, function(v) return fight.volley_target(v) and fight.target_ready(ctx, pt, v.npc) end)
+				or fight.kite_unit(ctx, pt, hx, hy, range, orchid and 400 or 280)
+			if fight.volley_target(u) then return hb.cast_tgt(pt, u.npc, ctx) end
+		end
 	end
 	if sw and (target or not hb.grave_reserve(hero, ctx, sw, allow_fn)) then
 		local first, rank
@@ -106,6 +110,7 @@ function fight.nothl_save(hero, tag, push, allow_fn)
 	if s.saved and t >= s.saved and t - s.saved < 0.6 then return true end
 	if s.busy and t < s.busy and s.busy - t < 2 then return true end
 	local low = Entity.GetHealth(hero) < 0.4 * Entity.GetMaxHealth(hero) and not hb.graved(hero)
+		and not (NPC.HasState and (NPC.HasState(hero, INVULNERABLE) or NPC.HasState(hero, UNTARGETABLE) or NPC.HasState(hero, OUT_OF_GAME)))
 	if not low and s.next and t < s.next and s.next - t < 1 then return false end
 	s.next = t + 0.15
 	local name, player = NPC.GetUnitName(hero), Players.GetLocal()
