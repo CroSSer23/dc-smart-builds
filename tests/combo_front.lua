@@ -76,7 +76,9 @@ local function world(abs)
 	hb.ab_beh, hb.ab_range, hb.radius = env.Ability.GetBehavior, function(_, a, r) return a.range or r end, function(_, r) return r end
 	hb.kvr, hb.has_mod = hb.radius, function(_, m) return W.mods[m] ~= nil end
 	hb.fhits, hb.allyok, hb.best_ally, hb.line_hits = hb.future_hits, yes, function() end, function() return 3 end
+	cut("function hb.reject(", "function hb.model_turn(", env)
 	local function cast(a, x, y, ctx)
+		if W.refuse == a.name or ctx.mind and W.name == "slow model" then return hb.reject(a, ctx) end
 		W.casts[#W.casts + 1] = {name = a.name, x = x, y = y, log = ctx.aim_log}
 		return true, a.cp, false
 	end
@@ -90,6 +92,7 @@ local function world(abs)
 		for k, v in pairs(o or {}) do ctx[k] = v end
 		W.casts, W.vec, W.ctx = {}, nil, ctx
 		fn(hero, ctx)
+		if W.casts[1] then W.casts[1].log = ctx.aim_log end
 		return W.casts[1] and W.casts[1].name, W.casts[1]
 	end
 	return W, env, hb, hero
@@ -151,6 +154,7 @@ do
 	assert(W.step(hb.dawnbreaker, pack) == HAM, "the hammer is thrown as before")
 	W.mods[SPIN] = {}
 	assert(not W.step(hb.dawnbreaker, pack) and noted(W, "starbreaker_kept"), "no hammer during Starbreaker")
+	assert(W.ctx.rejected and W.ctx.rejected[W.abs[HAM]], "the hammer is refused for a model start in the same step too")
 	W.mods[SPIN] = nil
 	W.abs[SB].cd, W.abs[HAM].hidden, W.abs[CONV] = 0, true, spell(CONV)
 	assert(not W.step(hb.dawnbreaker, pack) and noted(W, "hammer_out"), "no Starbreaker while the hammer can be called back")
@@ -197,6 +201,27 @@ do
 	assert(cut_by(W, hb, {hp = 0.45}) == NS, "a hurt hero uses Nether Strike on a channel")
 	W.elite.x = 300
 	assert(cut_by(W, hb) == NS, "a close channel is cut with Nether Strike")
+	W.elite.x, W.refuse = 700, CH
+	assert(cut_by(W, hb) == NS, "a refused Charge leaves the channel to Nether Strike")
+	W.refuse, W.name = nil, "slow model"
+	assert(cut_by(W, hb, {mind = {}}) == CH and W.ctx.mind, "an interrupt does not wait for the model")
+	W.name = nil
+	local env
+	W, hb, env = sb({channel = true, big = true, name = "boss"})
+	env.fight.is_dc_boss_name = function(n) return n == "boss" end
+	assert(not cut_by(W, hb), "a boss is no wave elite")
+	W, hb, env = sb({channel = true})
+	env.fight.i3_landing_units = function()
+		local far = {}
+		for i = 1, 7 do far[i] = mob(1000, i) end
+		return far
+	end
+	assert(not cut_by(W, hb), "a crowd beyond the fight range counts at the landing")
+	W, hb = sb()
+	W.elite.abs, W.refuse = {spell("long", {cp = 2.5, phase = true})}, CH
+	W.abs.spirit_breaker_bulldoze_dc = spell("spirit_breaker_bulldoze_dc", {beh = 4})
+	local _, bull = W.step(hb.spirit_breaker, {W.elite, mob(300, 0)})
+	assert(bull.name == "spirit_breaker_bulldoze_dc" and not bull.log, "a refused interrupt leaves no trace on the next spell")
 	W, hb = sb()
 	assert(not cut_by(W, hb), "an idle elite is no interrupt target")
 	W, hb = sb({abs = {spell("long", {cp = 2.5, phase = true})}})

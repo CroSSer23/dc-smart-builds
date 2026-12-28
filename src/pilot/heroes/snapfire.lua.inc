@@ -80,8 +80,9 @@ function hb.sf_hop(hero, ctx, units, allow_fn)
 		end
 	end
 	if after > 1 or not hb.dashok(ctx, x, y, true) or not fight.safe_dash(ctx, x, y, true, eta) then return false end
-	ctx.aim_log = string.format(" hop out crowd=%d landing=%d", crowd, after)
-	return hb.cast_tgt(cook, hero, ctx)
+	local ok, cp, inst = hb.cast_tgt(cook, hero, ctx)
+	if ok then ctx.aim_log = string.format(" hop out crowd=%d landing=%d", crowd, after) end
+	return ok, cp, inst
 end
 function hb.snapfire(hero, ctx, allow_fn)
 	fight.i3_ctx(ctx)

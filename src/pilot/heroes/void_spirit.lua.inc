@@ -162,8 +162,10 @@ function hb.vs_gloves(hero, ctx)
 	if ctx.hp < 0.60 or ctx.kiting or ctx.trapped or not hb.rlc(hero, "reverberating_gloves") or not NPC.GetModifier then return false end
 	for _, name in ipairs({"modifier_void_spirit_resonant_pulse_physical_buff", "modifier_void_spirit_resonant_pulse_physical_buff_dc"}) do
 		local mod = NPC.GetModifier(hero, name)
-		local ok, die = pcall(Modifier.GetDieTime, mod)
-		if mod and ok and type(die) == "number" and die > GameRules.GetGameTime() + 0.1 then return true end
+		if mod then
+			local ok, die = pcall(Modifier.GetDieTime, mod)
+			if ok and type(die) == "number" and die > GameRules.GetGameTime() + 0.1 then return true end
+		end
 	end
 	return false
 end

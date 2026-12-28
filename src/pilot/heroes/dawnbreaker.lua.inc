@@ -101,7 +101,8 @@ function hb.dawnbreaker(hero, ctx, allow_fn)
 		if ok then return ok, cp, inst end
 	end
 	if ctx.dodge_pending or ctx.dodge_only or ctx.exit_rush then return false end
-	local ch = not hb.db_spinning(hero) and hb.find_ab(hero, {"dawnbreaker_celestial_hammer"}, allow_fn)
+	local ch = hb.find_ab(hero, {"dawnbreaker_celestial_hammer"}, allow_fn)
+	if ch and hb.db_spinning(hero) then ch = hb.reject(ch, ctx, "starbreaker") end
 	local learned = sg or NPC.GetAbility(hero, "dawnbreaker_solar_guardian") or NPC.GetAbility(hero, "dawnbreaker_solar_guardian_dc")
 	local gleam = ch and learned and hb.valid_ab(learned) and (Ability.GetLevel(learned) or 0) > 0
 		and hb.ready_ok(hero, ch, ctx) and hb.rlc(hero, "gleaming_hammer")
