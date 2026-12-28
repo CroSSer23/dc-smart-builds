@@ -1278,7 +1278,9 @@ function hb.arc_warden(hero, ctx, allow_fn)
 	end
 	local td = hb.find_ab(hero, {"arc_warden_tempest_double_dc", "arc_warden_tempest_double"}, allow_fn)
 	if td and not ctx.last_hit and not ctx.exit_rush and not ctx.dodge_pending
-		and (not ctx.wave_left or ctx.wave_left > 2) and near_d <= 1550 and hb.aw_ready(hero, td, ctx, mild_limit) then
+		and (not ctx.wave_left or ctx.wave_left > 2)
+		and (near_d <= 1550 or (near_d <= 1800 and not clones[1] and #units >= 3 and not ctx.kiting and fight.has_relic(hero, "attunement_core")))
+		and hb.aw_ready(hero, td, ctx, mild_limit) then
 		if has(hb.ab_beh(td), B_NO_TARGET) and not has(hb.ab_beh(td), B_POINT) then
 			return hb.cast_nt(td, ctx)
 		end
